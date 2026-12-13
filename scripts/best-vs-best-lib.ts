@@ -128,14 +128,14 @@ export interface BenchOptions {
   tripo?: boolean;
   /** A work item of its own, so its spend is counted and capped apart from the other benches'. */
   workItem?: string;
-  /** The most this work item and this process may spend, in place of the default caps. */
+  /** The most this work item may spend, in place of the default work-item cap. The per-process
+   * ceiling stays `RUN_USD` either way. */
   capUsd?: number;
 }
 
 /** Writes the bench's settings in its work directory and opens its ledger. */
 export function openBench(options: BenchOptions = {}): Bench {
   const dir = workDir();
-  const runUsd = options.capUsd ?? RUN_USD;
   const workItem = options.workItem ?? "best-vs-best";
   mkdirSync(join(dir, "config"), { recursive: true });
   const path = join(dir, "config", "settings.json");
@@ -143,7 +143,7 @@ export function openBench(options: BenchOptions = {}): Bench {
   const file = {
     format: "assetgrove-settings/2",
     stateDir: join(dir, "state"),
-    caps: { runUsd, dailyUsd: BENCH_USD, workItemUsd: options.capUsd ?? BENCH_USD },
+    caps: { runUsd: RUN_USD, dailyUsd: BENCH_USD, workItemUsd: options.capUsd ?? BENCH_USD },
     headless: { operator: "best-vs-best-bench" },
     providers: {
       "vercel-ai-gateway": {
@@ -180,7 +180,7 @@ export function openBench(options: BenchOptions = {}): Bench {
   return {
     spentUsd,
     caller(routes, what, styleReferences) {
-      const left = Math.max(0, runUsd - (spentUsd() - start));
+      const left = Math.max(0, RUN_USD - (spentUsd() - start));
       const mapped = tripo ? served(routes) : routes;
       const provider = tripo ? new ProviderSet([gateway, tripo], mapped) : gateway.provider;
       const budget = new Budget(left, ledgerFor(ledger, provider, undefined));

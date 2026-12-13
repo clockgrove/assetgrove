@@ -23,16 +23,16 @@ Graded head-to-head (#987): a win needs both orders to favour one arm by at leas
 
 | Pair                         | Subjects | First arm wins | Second arm wins | Ties (within margin / orders disagree / no image) |
 | ---------------------------- | -------- | -------------- | --------------- | ------------------------------------------------- |
-| nb3 vs astra                 | 12       | 8              | 3               | 1 (1 / 0 / 0)                                     |
+| nb3 vs astra                 | 12       | 8              | 1               | 3 (3 / 0 / 0)                                     |
 | nb3 vs astra, sprite         | 5        | 5              | 0               | 0 (0 / 0 / 0)                                     |
 | nb3 vs astra, icon           | 3        | 2              | 1               | 0 (0 / 0 / 0)                                     |
 | nb3 vs astra, animation      | 2        | 1              | 0               | 1 (1 / 0 / 0)                                     |
-| nb3 vs astra, tile           | 2        | 0              | 2               | 0 (0 / 0 / 0)                                     |
-| nb3 vs neon-low              | 12       | 1              | 9               | 2 (2 / 0 / 0)                                     |
-| nb3 vs neon-low, sprite      | 5        | 0              | 5               | 0 (0 / 0 / 0)                                     |
-| nb3 vs neon-low, icon        | 3        | 0              | 3               | 0 (0 / 0 / 0)                                     |
+| nb3 vs astra, tile           | 2        | 0              | 0               | 2 (2 / 0 / 0)                                     |
+| nb3 vs neon-low              | 12       | 1              | 2               | 9 (9 / 0 / 0)                                     |
+| nb3 vs neon-low, sprite      | 5        | 0              | 0               | 5 (5 / 0 / 0)                                     |
+| nb3 vs neon-low, icon        | 3        | 0              | 2               | 1 (1 / 0 / 0)                                     |
 | nb3 vs neon-low, animation   | 2        | 1              | 0               | 1 (1 / 0 / 0)                                     |
-| nb3 vs neon-low, tile        | 2        | 0              | 1               | 1 (1 / 0 / 0)                                     |
+| nb3 vs neon-low, tile        | 2        | 0              | 0               | 2 (2 / 0 / 0)                                     |
 | astra vs neon-low            | 12       | 0              | 7               | 5 (4 / 0 / 1)                                     |
 | astra vs neon-low, sprite    | 5        | 0              | 5               | 0 (0 / 0 / 0)                                     |
 | astra vs neon-low, icon      | 3        | 0              | 2               | 1 (1 / 0 / 0)                                     |

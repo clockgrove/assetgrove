@@ -9,7 +9,7 @@
   "arms": {
     "prop-3d": {
       "model": "tripo/v2.5-20250123",
-      "settings": "`prop3dGenerator` on its default model3d route (Tripo), from one Nano Banana 3 front reference per subject, facing +z, 20000 triangles, 1024 px textures, identity off"
+      "settings": "`prop3dGenerator` on its default model3d route (Tripo), from one Nano Banana 3 front reference per subject, facing +z, 20000 triangles, 2048 px textures, identity off"
     },
     "astra": {
       "model": "openai/gpt-6.3-astra",
@@ -112,7 +112,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.03714,
@@ -136,7 +137,23 @@
         }
       },
       "what": "front reference of a wooden chair",
-      "file": "inputs/chair-front.png"
+      "file": "inputs/chair-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 1586,
+            "reasoning": 466
+          },
+          "costUsd": 0.03714,
+          "ms": 10299,
+          "requestId": "gen_01M9P9DNEB1Z9RRPKGHCCBE83D",
+          "prompt": "A wooden chair, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -147,7 +164,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0393075,
@@ -171,7 +189,23 @@
         }
       },
       "what": "front reference of a wooden barrel",
-      "file": "inputs/barrel-front.png"
+      "file": "inputs/barrel-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 1875,
+            "reasoning": 755
+          },
+          "costUsd": 0.0393075,
+          "ms": 8997,
+          "requestId": "gen_01M9P9KMYFVZE02EKTWZGN5QVR",
+          "prompt": "A wooden barrel, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -182,7 +216,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.040149,
@@ -206,7 +241,23 @@
         }
       },
       "what": "front reference of a tall wooden bookshelf",
-      "file": "inputs/bookshelf-front.png"
+      "file": "inputs/bookshelf-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 31,
+            "output": 1987,
+            "reasoning": 867
+          },
+          "costUsd": 0.040149,
+          "ms": 9065,
+          "requestId": "gen_01M9P9STDKD6717VNVV9SAK6SW",
+          "prompt": "A tall wooden bookshelf, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -217,7 +268,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.04422,
@@ -241,7 +293,23 @@
         }
       },
       "what": "front reference of a treasure chest",
-      "file": "inputs/chest-front.png"
+      "file": "inputs/chest-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2530,
+            "reasoning": 1410
+          },
+          "costUsd": 0.04422,
+          "ms": 18382,
+          "requestId": "gen_01M9P9ZJZAA2RMYM6YHWHDXSAA",
+          "prompt": "A treasure chest, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -252,7 +320,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.038679,
@@ -276,7 +345,23 @@
         }
       },
       "what": "front reference of a street lamp post",
-      "file": "inputs/lamp-post-front.png"
+      "file": "inputs/lamp-post-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 31,
+            "output": 1791,
+            "reasoning": 671
+          },
+          "costUsd": 0.038679,
+          "ms": 10590,
+          "requestId": "gen_01M9PA56RH6HMH3EGRVJEBKF13",
+          "prompt": "A street lamp post, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -287,7 +372,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0425925,
@@ -311,7 +397,23 @@
         }
       },
       "what": "front reference of a round stone well with a small roof",
-      "file": "inputs/well-front.png"
+      "file": "inputs/well-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 35,
+            "output": 2312,
+            "reasoning": 1192
+          },
+          "costUsd": 0.0425925,
+          "ms": 12714,
+          "requestId": "gen_01M9PA9E9QNHP38NSVZE7WARRB",
+          "prompt": "A round stone well with a small roof, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -322,7 +424,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0428685,
@@ -346,7 +449,23 @@
         }
       },
       "what": "front reference of a wooden hand cart with two wheels",
-      "file": "inputs/hand-cart-front.png"
+      "file": "inputs/hand-cart-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 34,
+            "output": 2349,
+            "reasoning": 1229
+          },
+          "costUsd": 0.0428685,
+          "ms": 16880,
+          "requestId": "gen_01M9PAG8VZH952AG86S5WD9DZ0",
+          "prompt": "A wooden hand cart with two wheels, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -357,7 +476,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0400575,
@@ -381,7 +501,23 @@
         }
       },
       "what": "front reference of a straight sword",
-      "file": "inputs/sword-front.png"
+      "file": "inputs/sword-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 1975,
+            "reasoning": 855
+          },
+          "costUsd": 0.0400575,
+          "ms": 9417,
+          "requestId": "gen_01M9PANHDDD22ADGDM63G4DZM5",
+          "prompt": "A straight sword, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -392,7 +528,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0414525,
@@ -416,7 +553,23 @@
         }
       },
       "what": "front reference of a sitting fox",
-      "file": "inputs/fox-front.png"
+      "file": "inputs/fox-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2161,
+            "reasoning": 1041
+          },
+          "costUsd": 0.0414525,
+          "ms": 13698,
+          "requestId": "gen_01M9PAT9G90TJSG5BG2C0DT0K9",
+          "prompt": "A sitting fox, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -427,7 +580,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.042885,
@@ -451,7 +605,23 @@
         }
       },
       "what": "front reference of a potted plant",
-      "file": "inputs/potted-plant-front.png"
+      "file": "inputs/potted-plant-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2352,
+            "reasoning": 1232
+          },
+          "costUsd": 0.042885,
+          "ms": 10687,
+          "requestId": "gen_01M9PAZM3B7EKYZECQ5ZM2896A",
+          "prompt": "A potted plant, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -462,7 +632,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0387015,
@@ -486,7 +657,23 @@
         }
       },
       "what": "front reference of a small leafy tree",
-      "file": "inputs/tree-front.png"
+      "file": "inputs/tree-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 31,
+            "output": 1794,
+            "reasoning": 674
+          },
+          "costUsd": 0.0387015,
+          "ms": 7229,
+          "requestId": "gen_01M9PB725GQD4SKGAEYPE1DF1C",
+          "prompt": "A small leafy tree, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     },
     {
       "operation": "still",
@@ -497,7 +684,8 @@
           "aspectRatio": "1:1",
           "imageSize": "1K",
           "maxOutputTokens": 4096
-        }
+        },
+        "thinking": "none sent"
       },
       "references": 0,
       "costUsd": 0.0413625,
@@ -521,7 +709,23 @@
         }
       },
       "what": "front reference of a slime creature",
-      "file": "inputs/slime-front.png"
+      "file": "inputs/slime-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2149,
+            "reasoning": 1029
+          },
+          "costUsd": 0.0413625,
+          "ms": 11287,
+          "requestId": "gen_01M9PBBR1736STP6J2303TGTKA",
+          "prompt": "A slime creature, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
     }
   ],
   "candidates": [
@@ -554,14 +758,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "85307411-3e32-4ca2-a49b-83eb424dd82e"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9P9HF91G9Q8R6BYMR1FR1RG"
         }
@@ -614,7 +818,8 @@
       "triangles": 19998,
       "bytes": 3559644,
       "checkUsd": 0.00004942,
-      "shown": "chair-prop-3d.glb.turntable.png"
+      "shown": "chair-prop-3d.glb.turntable.png",
+      "seed": 1033
     },
     {
       "subject": "chair",
@@ -650,7 +855,8 @@
           },
           "costUsd": 0.06144,
           "ms": 18972,
-          "requestId": "gen_01M9P9HHTJKZT7EKS0AFX1SQX1"
+          "requestId": "gen_01M9P9HHTJKZT7EKS0AFX1SQX1",
+          "prompt": "Make a low-poly 3D game model of a wooden chair as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -751,7 +957,8 @@
           },
           "costUsd": 0.059778,
           "ms": 49798,
-          "requestId": "gen_01M9P9JEYGRY156PHXABWG2MP1"
+          "requestId": "gen_01M9P9JEYGRY156PHXABWG2MP1",
+          "prompt": "Make a low-poly 3D game model of a wooden chair as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -833,14 +1040,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "1ce5c389-c969-4be5-ab76-8b0ff0cc96fd"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9P9PY6W71QEYFKJJMN4JBQE"
         }
@@ -893,7 +1100,8 @@
       "triangles": 19996,
       "bytes": 5192280,
       "checkUsd": 0.00004942,
-      "shown": "barrel-prop-3d.glb.turntable.png"
+      "shown": "barrel-prop-3d.glb.turntable.png",
+      "seed": 1036
     },
     {
       "subject": "barrel",
@@ -929,7 +1137,8 @@
           },
           "costUsd": 0.15268,
           "ms": 46125,
-          "requestId": "gen_01M9P9Q0H0S74M3FE6XEV9M652"
+          "requestId": "gen_01M9P9Q0H0S74M3FE6XEV9M652",
+          "prompt": "Make a low-poly 3D game model of a wooden barrel as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1030,7 +1239,8 @@
           },
           "costUsd": 0.057738,
           "ms": 45883,
-          "requestId": "gen_01M9P9RR8WGM5QXRWS7CQSPYPR"
+          "requestId": "gen_01M9P9RR8WGM5QXRWS7CQSPYPR",
+          "prompt": "Make a low-poly 3D game model of a wooden barrel as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1112,14 +1322,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "4332893e-43d4-4445-b4f7-2c47a26c132a"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9P9VXC84YR4D39Y91YKB9JW"
         }
@@ -1172,7 +1382,8 @@
       "triangles": 19980,
       "bytes": 3782804,
       "checkUsd": 0.00004942,
-      "shown": "bookshelf-prop-3d.glb.turntable.png"
+      "shown": "bookshelf-prop-3d.glb.turntable.png",
+      "seed": 1039
     },
     {
       "subject": "bookshelf",
@@ -1208,7 +1419,8 @@
           },
           "costUsd": 0.105168,
           "ms": 31783,
-          "requestId": "gen_01M9P9VZS7PGBXVJ836F74WCM0"
+          "requestId": "gen_01M9P9VZS7PGBXVJ836F74WCM0",
+          "prompt": "Make a low-poly 3D game model of a tall wooden bookshelf as a list of simple shapes. It is a static prop about 1.8 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1309,7 +1521,8 @@
           },
           "costUsd": 0.109431,
           "ms": 86161,
-          "requestId": "gen_01M9P9XNT5XNEQS6GPFBAAB19N"
+          "requestId": "gen_01M9P9XNT5XNEQS6GPFBAAB19N",
+          "prompt": "Make a low-poly 3D game model of a tall wooden bookshelf as a list of simple shapes. It is a static prop about 1.8 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1391,14 +1604,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "19c061e2-c76b-43fc-a747-a32889e09a4f"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PA22240FKJ2Q5S3W3011GJ"
         }
@@ -1451,7 +1664,8 @@
       "triangles": 19992,
       "bytes": 5666280,
       "checkUsd": 0.00004942,
-      "shown": "chest-prop-3d.glb.turntable.png"
+      "shown": "chest-prop-3d.glb.turntable.png",
+      "seed": 1042
     },
     {
       "subject": "chest",
@@ -1487,7 +1701,8 @@
           },
           "costUsd": 0.14144,
           "ms": 40323,
-          "requestId": "gen_01M9PA24M3KE9F1ZY84CTC92HN"
+          "requestId": "gen_01M9PA24M3KE9F1ZY84CTC92HN",
+          "prompt": "Make a low-poly 3D game model of a treasure chest as a list of simple shapes. It is a static prop about 0.6 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1588,7 +1803,8 @@
           },
           "costUsd": 0.082863,
           "ms": 60135,
-          "requestId": "gen_01M9PA3PVATW08CXQHQ1EP247K"
+          "requestId": "gen_01M9PA3PVATW08CXQHQ1EP247K",
+          "prompt": "Make a low-poly 3D game model of a treasure chest as a list of simple shapes. It is a static prop about 0.6 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1670,14 +1886,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "b3ea3e15-38eb-4a01-9b23-ed7f9fa33bed"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PA74YFXHVAF0VAJM79Q7NP"
         }
@@ -1730,7 +1946,8 @@
       "triangles": 19943,
       "bytes": 3394036,
       "checkUsd": 0.00004942,
-      "shown": "lamp-post-prop-3d.glb.turntable.png"
+      "shown": "lamp-post-prop-3d.glb.turntable.png",
+      "seed": 1045
     },
     {
       "subject": "lamp-post",
@@ -1766,7 +1983,8 @@
           },
           "costUsd": 0.082752,
           "ms": 24297,
-          "requestId": "gen_01M9PA76ZQXR8XR5BJ9PJASGSM"
+          "requestId": "gen_01M9PA76ZQXR8XR5BJ9PJASGSM",
+          "prompt": "Make a low-poly 3D game model of a street lamp post as a list of simple shapes. It is a static prop about 4 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1867,7 +2085,8 @@
           },
           "costUsd": 0.06684,
           "ms": 47477,
-          "requestId": "gen_01M9PA89AAPR0A2D8K8T5J8F4T"
+          "requestId": "gen_01M9PA89AAPR0A2D8K8T5J8F4T",
+          "prompt": "Make a low-poly 3D game model of a street lamp post as a list of simple shapes. It is a static prop about 4 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -1949,14 +2168,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "9f4bc2f2-659d-497d-91c3-45a2346cf463"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PACJEBAGRHM6E5G61VK07J"
         }
@@ -2009,7 +2228,8 @@
       "triangles": 19978,
       "bytes": 4390088,
       "checkUsd": 0.00004942,
-      "shown": "well-prop-3d.glb.turntable.png"
+      "shown": "well-prop-3d.glb.turntable.png",
+      "seed": 1048
     },
     {
       "subject": "well",
@@ -2045,7 +2265,8 @@
           },
           "costUsd": 0.178104,
           "ms": 50565,
-          "requestId": "gen_01M9PACN3PAXMNY0H2DE16JTPM"
+          "requestId": "gen_01M9PACN3PAXMNY0H2DE16JTPM",
+          "prompt": "Make a low-poly 3D game model of a round stone well with a small roof as a list of simple shapes. It is a static prop about 2 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2146,7 +2367,8 @@
           },
           "costUsd": 0.099732,
           "ms": 67936,
-          "requestId": "gen_01M9PAEH694F7G097QFKTJG0ZB"
+          "requestId": "gen_01M9PAEH694F7G097QFKTJG0ZB",
+          "prompt": "Make a low-poly 3D game model of a round stone well with a small roof as a list of simple shapes. It is a static prop about 2 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2228,14 +2450,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "bba3e1a6-d1f6-4dcf-9fef-0a100b52d5cf"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PAJQ954288F8V1XJZ6A0YQ"
         }
@@ -2288,7 +2510,8 @@
       "triangles": 19986,
       "bytes": 3806008,
       "checkUsd": 0.00004942,
-      "shown": "hand-cart-prop-3d.glb.turntable.png"
+      "shown": "hand-cart-prop-3d.glb.turntable.png",
+      "seed": 1051
     },
     {
       "subject": "hand-cart",
@@ -2324,7 +2547,8 @@
           },
           "costUsd": 0.115856,
           "ms": 33525,
-          "requestId": "gen_01M9PAJSTKQCZZ0RHZNK8Z92GQ"
+          "requestId": "gen_01M9PAJSTKQCZZ0RHZNK8Z92GQ",
+          "prompt": "Make a low-poly 3D game model of a wooden hand cart with two wheels as a list of simple shapes. It is a static prop about 1 m tall, a vehicle subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2425,7 +2649,8 @@
           },
           "costUsd": 0.076809,
           "ms": 56110,
-          "requestId": "gen_01M9PAM575ZCR0PPBD6G7T5Z1C"
+          "requestId": "gen_01M9PAM575ZCR0PPBD6G7T5Z1C",
+          "prompt": "Make a low-poly 3D game model of a wooden hand cart with two wheels as a list of simple shapes. It is a static prop about 1 m tall, a vehicle subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2507,14 +2732,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "3164100b-baef-4b6f-a15f-f7329f5844de"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PAQCFCQT3TR3S6CBWS7VP4"
         }
@@ -2567,7 +2792,8 @@
       "triangles": 19998,
       "bytes": 2574668,
       "checkUsd": 0.00004942,
-      "shown": "sword-prop-3d.glb.turntable.png"
+      "shown": "sword-prop-3d.glb.turntable.png",
+      "seed": 1054
     },
     {
       "subject": "sword",
@@ -2603,7 +2829,8 @@
           },
           "costUsd": 0.124704,
           "ms": 34668,
-          "requestId": "gen_01M9PAQE8HS8NYRKBKNYXNBX43"
+          "requestId": "gen_01M9PAQE8HS8NYRKBKNYXNBX43",
+          "prompt": "Make a low-poly 3D game model of a straight sword as a list of simple shapes. It is a static prop about 1 m tall, a weapon subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2704,7 +2931,8 @@
           },
           "costUsd": 0.063987,
           "ms": 58736,
-          "requestId": "gen_01M9PARV0N4JQJHXCE36S8V02E"
+          "requestId": "gen_01M9PARV0N4JQJHXCE36S8V02E",
+          "prompt": "Make a low-poly 3D game model of a straight sword as a list of simple shapes. It is a static prop about 1 m tall, a weapon subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2786,14 +3014,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "77f7a7e8-85d9-4547-8b03-f19a4889dd7d"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PAWH0P82HKN55J35TB4JKR"
         }
@@ -2846,7 +3074,8 @@
       "triangles": 19879,
       "bytes": 4659292,
       "checkUsd": 0.00004942,
-      "shown": "fox-prop-3d.glb.turntable.png"
+      "shown": "fox-prop-3d.glb.turntable.png",
+      "seed": 1057
     },
     {
       "subject": "fox",
@@ -2882,7 +3111,8 @@
           },
           "costUsd": 0.155136,
           "ms": 45750,
-          "requestId": "gen_01M9PAWKHGTQNV0C6EGTGKQT0J"
+          "requestId": "gen_01M9PAWKHGTQNV0C6EGTGKQT0J",
+          "prompt": "Make a low-poly 3D game model of a sitting fox as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -2983,7 +3213,8 @@
           },
           "costUsd": 0.069114,
           "ms": 53077,
-          "requestId": "gen_01M9PAYB4GGVR1YA21GYPW2PCA"
+          "requestId": "gen_01M9PAYB4GGVR1YA21GYPW2PCA",
+          "prompt": "Make a low-poly 3D game model of a sitting fox as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -3065,14 +3296,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "d6961791-1199-4e7e-a496-3e461aeb2da0"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PB1Z081ZMZCPHRYCR6HZ60"
         }
@@ -3125,7 +3356,8 @@
       "triangles": 19657,
       "bytes": 2734904,
       "checkUsd": 0.00004942,
-      "shown": "potted-plant-prop-3d.glb.turntable.png"
+      "shown": "potted-plant-prop-3d.glb.turntable.png",
+      "seed": 1060
     },
     {
       "subject": "potted-plant",
@@ -3161,7 +3393,8 @@
           },
           "costUsd": 0.284144,
           "ms": 78958,
-          "requestId": "gen_01M9PB21K0JXJKQBPXTXMRQ7JW"
+          "requestId": "gen_01M9PB21K0JXJKQBPXTXMRQ7JW",
+          "prompt": "Make a low-poly 3D game model of a potted plant as a list of simple shapes. It is a static prop about 0.6 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -3262,7 +3495,8 @@
           },
           "costUsd": 0.122304,
           "ms": 85342,
-          "requestId": "gen_01M9PB4SGDJ9R20K13NS8E4JQP"
+          "requestId": "gen_01M9PB4SGDJ9R20K13NS8E4JQP",
+          "prompt": "Make a low-poly 3D game model of a potted plant as a list of simple shapes. It is a static prop about 0.6 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -3344,14 +3578,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "812f6ce2-d310-429f-bb57-98a1ba4095c2"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PB98Y2SP0FEK7RQ70NPPQV"
         }
@@ -3404,7 +3638,8 @@
       "triangles": 19795,
       "bytes": 3598956,
       "checkUsd": 0.00004942,
-      "shown": "tree-prop-3d.glb.turntable.png"
+      "shown": "tree-prop-3d.glb.turntable.png",
+      "seed": 1063
     },
     {
       "subject": "tree",
@@ -3440,7 +3675,8 @@
           },
           "costUsd": 0.078304,
           "ms": 25357,
-          "requestId": "gen_01M9PB9BA4GRT4BHB1E7MZ0E15"
+          "requestId": "gen_01M9PB9BA4GRT4BHB1E7MZ0E15",
+          "prompt": "Make a low-poly 3D game model of a small leafy tree as a list of simple shapes. It is a static prop about 2.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -3541,7 +3777,8 @@
           },
           "costUsd": 0.076242,
           "ms": 53186,
-          "requestId": "gen_01M9PBAERVEMG6GE2ZGNC67GBQ"
+          "requestId": "gen_01M9PBAERVEMG6GE2ZGNC67GBQ",
+          "prompt": "Make a low-poly 3D game model of a small leafy tree as a list of simple shapes. It is a static prop about 2.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -3623,14 +3860,14 @@
         {
           "operation": "model3d",
           "model": "tripo/v2.5-20250123",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.3,
           "requestId": "6514a94e-f134-4237-b356-4ca051183e35"
         },
         {
           "operation": "model3d-facing",
           "model": "perplexity/pplx-decider-v1.2",
-          "thinking": "n/a",
+          "thinking": "none sent",
           "costUsd": 0.00004942,
           "requestId": "gen_01M9PBE017XE16JTGMXKEFEW18"
         }
@@ -3683,7 +3920,8 @@
       "triangles": 20000,
       "bytes": 2423792,
       "checkUsd": 0.00004942,
-      "shown": "slime-prop-3d.glb.turntable.png"
+      "shown": "slime-prop-3d.glb.turntable.png",
+      "seed": 1066
     },
     {
       "subject": "slime",
@@ -3719,7 +3957,8 @@
           },
           "costUsd": 0.079376,
           "ms": 22660,
-          "requestId": "gen_01M9PBE22F6ETJ7PGVV2JH0P1R"
+          "requestId": "gen_01M9PBE22F6ETJ7PGVV2JH0P1R",
+          "prompt": "Make a low-poly 3D game model of a slime creature as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -3820,7 +4059,8 @@
           },
           "costUsd": 0.063324,
           "ms": 61796,
-          "requestId": "gen_01M9PBFF06HPQ6678RNVMB1MEJ"
+          "requestId": "gen_01M9PBFF06HPQ6678RNVMB1MEJ",
+          "prompt": "Make a low-poly 3D game model of a slime creature as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
         }
       ],
       "retries": 0,
@@ -5173,6 +5413,7 @@
     }
   ],
   "notes": [
-    "The first check used textureMaxPx 1024 and one material per colour: every prop-3d failed budget-textureMaxPx and the code-made models failed budget-materials. The bench profile was set to Tripo's 2048 px output and the builder to one palette-texture material, and the candidates were rebuilt from their saved shape lists and re-checked with no new model call."
+    "The first check used textureMaxPx 1024 and one material per colour: every prop-3d failed budget-textureMaxPx and the code-made models failed budget-materials. The bench profile was set to Tripo's 2048 px output and the builder to one palette-texture material, and the candidates were rebuilt from their saved shape lists and re-checked with no new model call.",
+    "Provenance filled after the run from this script (`provenance`, no provider call): each code-made call's prompt, the front-reference prompts, the thinking each route sends (`none sent` where it sends none) and `prop-3d`'s seed, 1033 plus the candidate's place in the run as `generate` gave it. The prompts `prop-3d` builds for its own calls were not recorded at the run."
   ]
 }

@@ -2,7 +2,7 @@
 
 Can a language model that writes an asset as data, which Assetgrove's own code builds into the PNG or .glb, be an additional way to make assets? This bench makes 12 neutral subjects per medium with three arms each, one candidate per subject and arm, and puts every candidate through the same checks. No model-written code runs; every model returns JSON only.
 
-`node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|check|graded|report|rebuild|all]` re-runs it. Each step resumes from `results.json`. Every paid call reserved against the bench's cap and ledger (`openBench`, $15 for this bench).
+`node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|check|graded|report|rebuild|provenance|all]` re-runs it. Each step resumes from `results.json`. Every paid call reserved against the bench's cap and ledger (`openBench`: a work item of its own capped at $15, under the shared per-process ceiling).
 
 ## Arms
 
@@ -53,6 +53,12 @@ The recorded costs sum to $9.788: 2D $3.045 in candidates, $0.140 in inputs and 
 
 The first check used a `textureMaxPx` of 1024 and one material per colour. Every `prop-3d` candidate failed `budget-textureMaxPx`, because Tripo returns 2048 px, and the code-made ones failed `budget-materials`. The profile was set to 2048 and the builder to one palette-texture material. The candidates were rebuilt from their saved shape lists and re-checked with no new model call. The graded head-to-heads were kept, because the renders are identical.
 
+## After the run
+
+- **2D re-checked.** The code-made PNGs' asked output now names the background the prompt asked (transparent, opaque for tiles), so `output-settings` compares it as it does on `nb3`. No pass or fail changed.
+- **2D judged again.** The first judging gave the judge `nb3`'s provider-level return (1024x1024) beside the code-made arms' delivered file. Every 2D pair was judged again with each candidate's delivered file measured the same way ($0.001). The first tally was `nb3` against `astra` 8 / 3 / 1 and against `neon-low` 1 / 9 / 2; `neon-low`'s sprite wins became ties.
+- **Provenance filled** (`provenance`, no provider call): each code-made call's prompt, the tile and front-reference prompts, the thinking each route sends and the generators' seeds. `results.json`'s notes name what the run did not record.
+
 ## Results
 
 Full tables: [2D](2d/table.md), [3D](3d/table.md).
@@ -78,8 +84,8 @@ Inputs made once for `nb3` (2 Nano Banana 3 calls, $0.140, 81 s) are not in its 
 
 | Pair              | Subjects | First arm wins | Second arm wins | Ties (within margin / orders disagree / no image) |
 | ----------------- | -------- | -------------- | --------------- | ------------------------------------------------- |
-| nb3 vs astra      | 12       | 8              | 3               | 1 (1 / 0 / 0)                                     |
-| nb3 vs neon-low   | 12       | 1              | 9               | 2 (2 / 0 / 0)                                     |
+| nb3 vs astra      | 12       | 8              | 1               | 3 (3 / 0 / 0)                                     |
+| nb3 vs neon-low   | 12       | 1              | 2               | 9 (9 / 0 / 0)                                     |
 | astra vs neon-low | 12       | 0              | 7               | 5 (4 / 0 / 1)                                     |
 
 ### 3D

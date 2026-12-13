@@ -28,43 +28,52 @@ test("a valid pixel grid, fenced, builds a strip PNG of frames side by side", ()
   assert.equal(png.data[2 * 4 + 3], 0);
 });
 
-test("pixel grid faults are named", () => {
+const where = (faults: Array<{ code: string; at?: string }>) =>
+  faults.map((f) => `${f.code} ${f.at}`);
+
+test("pixel grid faults name their kind and place", () => {
   const faults = (text: string) => {
     const parsed = parsePixelGrid(text, ask);
     assert.equal(parsed.ok, false);
-    return parsed.ok ? [] : parsed.faults;
+    return parsed.ok ? [] : where(parsed.faults);
   };
-  assert.ok(faults(grid({ frames: [["abab", "ba"]] })).includes("frame 0 row 1 is 2 wide, not 4"));
-  assert.ok(
-    faults(grid({ frames: [["abab", "baqb"]] })).includes(
-      'colour "q" in frame 0 row 1 is not in the palette',
-    ),
-  );
-  assert.ok(faults(grid({ palette: { x: "red" } })).includes('palette entry "x" is not #rrggbb'));
-  assert.ok(faults(grid({ frames: [["abab"]] })).includes("frame 0 has 1 rows, not 2"));
-  assert.ok(faults(grid({ frames: [frame] })).includes("1 frames, not 4"));
-  assert.ok(faults("nope")[0]?.startsWith("not JSON"));
+  assert.deepEqual(faults(grid({ frames: [["abab", "ba"]] })), [
+    "frame-count frames",
+    "row-width frames[0][1]",
+  ]);
+  assert.ok(faults(grid({ frames: [["abab", "baqb"]] })).includes("unknown-colour frames[0][1]"));
+  assert.ok(faults(grid({ palette: { x: "red" } })).includes("palette-colour palette.x"));
+  assert.ok(faults(grid({ frames: [["abab"]] })).includes("row-count frames[0]"));
+  assert.deepEqual(faults("nope"), ["not-json undefined"]);
 });
 
-test("shape list faults are named and capped", () => {
+test("shape list faults name their kind and part, and are capped", () => {
   const part = { shape: "box", size: [1, 1, 1], color: "#ff0000", position: [0, 0, 0] };
   const faults = (parts: unknown[]) => {
     const parsed = parseShapeList(JSON.stringify({ parts }));
     assert.equal(parsed.ok, false);
-    return parsed.ok ? [] : parsed.faults;
+    return parsed.ok ? [] : where(parsed.faults);
   };
-  assert.ok(
-    faults([part, part, part, part, { ...part, shape: "cone" }]).includes(
-      'part 4: unknown shape "cone"',
-    ),
-  );
-  assert.ok(
-    faults([
-      { shape: "sphere", radius: -1, segments: 8, color: "#fff", position: [0, 0, 0] },
-    ]).includes("part 0: radius must be a positive number"),
-  );
-  assert.ok(faults(Array(61).fill(part)).includes("61 parts, at most 60"));
-  assert.equal(faults(Array(30).fill({})).length, 11);
+  assert.deepEqual(faults([part, part, part, part, { ...part, shape: "cone" }]), [
+    "unknown-shape parts[4].shape",
+  ]);
+  const sphere = { shape: "sphere", radius: -1, segments: 8, color: "#fff", position: [0, 0, 0] };
+  assert.deepEqual(faults([sphere]), ["part-field parts[0].color", "part-field parts[0].radius"]);
+  assert.deepEqual(faults(Array(61).fill(part)), ["too-many-parts parts"]);
+  const many = faults(Array(30).fill({}));
+  assert.equal(many.length, 11);
+  assert.equal(many.at(-1), "more undefined");
+});
+
+test("both parsers read a CRLF answer, fenced or not", () => {
+  const crlf = (text: string) => `\`\`\`json\r\n${text.replace(/\n/g, "\r\n")}\r\n\`\`\``;
+  const pixels = parsePixelGrid(crlf(JSON.stringify(JSON.parse(grid()), null, 2)), ask);
+  assert.ok(pixels.ok);
+  assert.deepEqual(pixels.grid.frames[0], frame);
+  const parts = [{ shape: "box", size: [1, 1, 1], color: "#ff0000", position: [0, 0, 0] }];
+  const shapes = parseShapeList(crlf(JSON.stringify({ parts }, null, 2)));
+  assert.ok(shapes.ok);
+  assert.deepEqual(shapes.parts, parts);
 });
 
 test("one of each shape builds a .glb that parses and validates", async () => {

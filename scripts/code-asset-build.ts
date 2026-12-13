@@ -6,17 +6,50 @@ import { createRaster, encodePng, parseHex, setPixel } from "../src/image/raster
 import { writeGlb } from "../src/model3d/glb.ts";
 import type { GltfDocument } from "../src/model3d/glb.ts";
 
-export type Parsed<T> = ({ ok: true } & T) | { ok: false; faults: string[] };
+/** One format fault: what kind, where in the data, and the words the retry names it with. */
+export interface Fault {
+  code:
+    | "not-json"
+    | "not-object"
+    | "palette-missing"
+    | "palette-key"
+    | "palette-colour"
+    | "frames-missing"
+    | "frame-count"
+    | "frame-type"
+    | "row-count"
+    | "row-type"
+    | "row-width"
+    | "unknown-colour"
+    | "parts-missing"
+    | "no-parts"
+    | "too-many-parts"
+    | "part-type"
+    | "part-field"
+    | "unknown-shape"
+    | "more";
+  /** Where the fault is, as a path into the JSON (`frames[0][1]`, `palette.x`, `parts[4].radius`). */
+  at?: string;
+  text: string;
+}
+
+export type Parsed<T> = ({ ok: true } & T) | { ok: false; faults: Fault[] };
 
 const FAULT_CAP = 10;
 
-function capped(faults: string[]): string[] {
+function capped(faults: Fault[]): Fault[] {
   if (faults.length <= FAULT_CAP) return faults;
-  return [...faults.slice(0, FAULT_CAP), `and ${faults.length - FAULT_CAP} more`];
+  return [
+    ...faults.slice(0, FAULT_CAP),
+    { code: "more", text: `and ${faults.length - FAULT_CAP} more` },
+  ];
 }
 
+/** The faults as the retry prompt and the results name them. */
+export const faultTexts = (faults: readonly Fault[]): string[] => faults.map((f) => f.text);
+
 /** The JSON object in a reply, tolerating a ```json fence or prose around it. */
-function readJson(text: string): { value: unknown } | { fault: string } {
+function readJson(text: string): { value: unknown } | { fault: Fault } {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   const body = (fenced?.[1] ?? text).trim();
   try {
@@ -30,7 +63,7 @@ function readJson(text: string): { value: unknown } | { fault: string } {
         // fall through to the first error
       }
     }
-    return { fault: `not JSON: ${(error as Error).message}` };
+    return { fault: { code: "not-json", text: `not JSON: ${(error as Error).message}` } };
   }
 }
 
@@ -68,16 +101,24 @@ export function parsePixelGrid(text: string, ask: PixelAsk): Parsed<{ grid: Pixe
   const read = readJson(text);
   if ("fault" in read) return { ok: false, faults: [read.fault] };
   const root = read.value;
-  if (!isObject(root)) return { ok: false, faults: ["the JSON is not an object"] };
-  const faults: string[] = [];
+  if (!isObject(root))
+    return { ok: false, faults: [{ code: "not-object", text: "the JSON is not an object" }] };
+  const faults: Fault[] = [];
+  const fault = (code: Fault["code"], at: string | undefined, text: string) =>
+    faults.push({ code, ...(at !== undefined && { at }), text });
   const palette: Record<string, string> = {};
-  if (!isObject(root.palette)) faults.push("palette is missing or not an object");
+  if (!isObject(root.palette))
+    fault("palette-missing", "palette", "palette is missing or not an object");
   else {
     for (const [key, value] of Object.entries(root.palette)) {
       if ([...key].length !== 1 || key === ".") {
-        faults.push(`palette key "${key}" is not a single character other than "."`);
+        fault(
+          "palette-key",
+          `palette.${key}`,
+          `palette key "${key}" is not a single character other than "."`,
+        );
       } else if (typeof value !== "string" || !HEX.test(value)) {
-        faults.push(`palette entry "${key}" is not #rrggbb`);
+        fault("palette-colour", `palette.${key}`, `palette entry "${key}" is not #rrggbb`);
       } else palette[key] = value;
     }
   }
@@ -86,33 +127,45 @@ export function parsePixelGrid(text: string, ask: PixelAsk): Parsed<{ grid: Pixe
     : Array.isArray(root.rows)
       ? [root.rows]
       : undefined;
-  if (!rawFrames) faults.push("frames (or rows) is missing or not an array");
+  if (!rawFrames) fault("frames-missing", "frames", "frames (or rows) is missing or not an array");
   else {
     if (rawFrames.length !== ask.frames) {
-      faults.push(`${rawFrames.length} frames, not ${ask.frames}`);
+      fault("frame-count", "frames", `${rawFrames.length} frames, not ${ask.frames}`);
     }
     const unknown = new Set<string>();
     rawFrames.forEach((frame, f) => {
       if (!Array.isArray(frame)) {
-        faults.push(`frame ${f} is not an array of rows`);
+        fault("frame-type", `frames[${f}]`, `frame ${f} is not an array of rows`);
         return;
       }
       if (frame.length !== ask.height) {
-        faults.push(`frame ${f} has ${frame.length} rows, not ${ask.height}`);
+        fault(
+          "row-count",
+          `frames[${f}]`,
+          `frame ${f} has ${frame.length} rows, not ${ask.height}`,
+        );
       }
       frame.forEach((row, r) => {
         if (typeof row !== "string") {
-          faults.push(`frame ${f} row ${r} is not a string`);
+          fault("row-type", `frames[${f}][${r}]`, `frame ${f} row ${r} is not a string`);
           return;
         }
         const cells = [...row];
         if (cells.length !== ask.width) {
-          faults.push(`frame ${f} row ${r} is ${cells.length} wide, not ${ask.width}`);
+          fault(
+            "row-width",
+            `frames[${f}][${r}]`,
+            `frame ${f} row ${r} is ${cells.length} wide, not ${ask.width}`,
+          );
         }
         for (const cell of cells) {
           if (cell !== "." && !(cell in palette) && !unknown.has(cell)) {
             unknown.add(cell);
-            faults.push(`colour "${cell}" in frame ${f} row ${r} is not in the palette`);
+            fault(
+              "unknown-colour",
+              `frames[${f}][${r}]`,
+              `colour "${cell}" in frame ${f} row ${r} is not in the palette`,
+            );
           }
         }
       });
@@ -188,46 +241,49 @@ function vector(v: unknown, n: number): number[] | undefined {
   return Array.isArray(v) && v.length === n && v.every(isNum) ? (v as number[]) : undefined;
 }
 
-function checkPart(p: unknown, i: number, faults: string[]): void {
-  const bad = (msg: string) => faults.push(`part ${i}: ${msg}`);
+function checkPart(p: unknown, i: number, faults: Fault[]): void {
+  const bad = (msg: string, field?: string, code: Fault["code"] = "part-field") =>
+    faults.push({ code, at: `parts[${i}]${field ? `.${field}` : ""}`, text: `part ${i}: ${msg}` });
   if (!isObject(p)) {
-    bad("is not an object");
+    bad("is not an object", undefined, "part-type");
     return;
   }
   const positive = (key: string) => {
-    if (!isNum(p[key]) || p[key] <= 0) bad(`${key} must be a positive number`);
+    if (!isNum(p[key]) || p[key] <= 0) bad(`${key} must be a positive number`, key);
   };
   const segments = () => {
     const s = p.segments;
     if (!isNum(s) || !Number.isInteger(s) || s < 3 || s > 64) {
-      bad("segments must be an integer from 3 to 64");
+      bad("segments must be an integer from 3 to 64", "segments");
     }
   };
   const points = (key: string, min: number, nonNegativeFirst: boolean) => {
     const pts = p[key];
-    if (!Array.isArray(pts) || pts.length < min) return bad(`${key} needs at least ${min} points`);
+    if (!Array.isArray(pts) || pts.length < min)
+      return bad(`${key} needs at least ${min} points`, key);
     pts.forEach((pt, k) => {
       const v = vector(pt, 2);
-      if (!v) bad(`${key} point ${k} must be [number, number]`);
+      if (!v) bad(`${key} point ${k} must be [number, number]`, `${key}[${k}]`);
       else if (nonNegativeFirst && (v[0] as number) < 0)
-        bad(`${key} point ${k} has a negative radius`);
+        bad(`${key} point ${k} has a negative radius`, `${key}[${k}]`);
     });
   };
-  if (typeof p.color !== "string" || !HEX.test(p.color)) bad("color must be #rrggbb");
-  if (!vector(p.position, 3)) bad("position must be [x, y, z] numbers");
+  if (typeof p.color !== "string" || !HEX.test(p.color)) bad("color must be #rrggbb", "color");
+  if (!vector(p.position, 3)) bad("position must be [x, y, z] numbers", "position");
   if (p.rotation !== undefined && !vector(p.rotation, 3))
-    bad("rotation must be [rx, ry, rz] numbers");
+    bad("rotation must be [rx, ry, rz] numbers", "rotation");
   switch (p.shape) {
     case "box": {
       const size = vector(p.size, 3);
-      if (!size || size.some((s) => s <= 0)) bad("size must be [w, h, d] positive numbers");
+      if (!size || size.some((s) => s <= 0)) bad("size must be [w, h, d] positive numbers", "size");
       break;
     }
     case "cylinder":
       for (const key of ["radiusTop", "radiusBottom"]) {
-        if (!isNum(p[key]) || p[key] < 0) bad(`${key} must be a number, 0 or more`);
+        if (!isNum(p[key]) || p[key] < 0) bad(`${key} must be a number, 0 or more`, key);
       }
-      if (p.radiusTop === 0 && p.radiusBottom === 0) bad("radiusTop and radiusBottom are both 0");
+      if (p.radiusTop === 0 && p.radiusBottom === 0)
+        bad("radiusTop and radiusBottom are both 0", "radiusTop");
       positive("height");
       segments();
       break;
@@ -249,7 +305,7 @@ function checkPart(p: unknown, i: number, faults: string[]): void {
       positive("depth");
       break;
     default:
-      bad(`unknown shape ${JSON.stringify(p.shape)}`);
+      bad(`unknown shape ${JSON.stringify(p.shape)}`, "shape", "unknown-shape");
   }
 }
 
@@ -257,12 +313,20 @@ export function parseShapeList(text: string): Parsed<{ parts: ShapePart[] }> {
   const read = readJson(text);
   if ("fault" in read) return { ok: false, faults: [read.fault] };
   if (!isObject(read.value) || !Array.isArray(read.value.parts)) {
-    return { ok: false, faults: ['the JSON has no "parts" array'] };
+    return {
+      ok: false,
+      faults: [{ code: "parts-missing", at: "parts", text: 'the JSON has no "parts" array' }],
+    };
   }
   const parts = read.value.parts as unknown[];
-  const faults: string[] = [];
-  if (parts.length === 0) faults.push("no parts");
-  if (parts.length > MAX_PARTS) faults.push(`${parts.length} parts, at most ${MAX_PARTS}`);
+  const faults: Fault[] = [];
+  if (parts.length === 0) faults.push({ code: "no-parts", at: "parts", text: "no parts" });
+  if (parts.length > MAX_PARTS)
+    faults.push({
+      code: "too-many-parts",
+      at: "parts",
+      text: `${parts.length} parts, at most ${MAX_PARTS}`,
+    });
   parts.forEach((p, i) => checkPart(p, i, faults));
   if (faults.length > 0) return { ok: false, faults: capped(faults) };
   return { ok: true, parts: parts as ShapePart[] };
