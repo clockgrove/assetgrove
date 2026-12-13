@@ -1,0 +1,198 @@
+{
+  "parts": [
+    {
+      "shape": "cylinder",
+      "color": "#5c6166",
+      "position": [0, 0.07, 0],
+      "radiusTop": 0.32,
+      "radiusBottom": 0.36,
+      "height": 0.14,
+      "segments": 8
+    },
+    {
+      "shape": "lathe",
+      "color": "#23272a",
+      "position": [0, 0.14, 0],
+      "profile": [
+        [0.28, 0],
+        [0.28, 0.08],
+        [0.22, 0.14],
+        [0.24, 0.18],
+        [0.18, 0.28],
+        [0.15, 0.45],
+        [0.19, 0.5],
+        [0.13, 0.56],
+        [0.11, 0.61]
+      ],
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#23272a",
+      "position": [0, 1.35, 0],
+      "radiusTop": 0.075,
+      "radiusBottom": 0.095,
+      "height": 1.2,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#363b40",
+      "position": [0, 1.95, 0],
+      "radius": 0.085,
+      "tube": 0.022,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#23272a",
+      "position": [0, 2.55, 0],
+      "radiusTop": 0.055,
+      "radiusBottom": 0.075,
+      "height": 1.2,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#363b40",
+      "position": [0, 3.12, 0],
+      "radius": 0.07,
+      "tube": 0.02,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#23272a",
+      "position": [0, 2.95, 0],
+      "rotation": [0, 0, 90],
+      "radiusTop": 0.018,
+      "radiusBottom": 0.018,
+      "height": 0.56,
+      "segments": 6
+    },
+    {
+      "shape": "sphere",
+      "color": "#363b40",
+      "position": [-0.29, 2.95, 0],
+      "radius": 0.032,
+      "segments": 8
+    },
+    {
+      "shape": "sphere",
+      "color": "#363b40",
+      "position": [0.29, 2.95, 0],
+      "radius": 0.032,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#23272a",
+      "position": [0, 3.2, 0],
+      "radiusTop": 0.14,
+      "radiusBottom": 0.06,
+      "height": 0.1,
+      "segments": 6
+    },
+    {
+      "shape": "cylinder",
+      "color": "#363b40",
+      "position": [0, 3.27, 0],
+      "radiusTop": 0.15,
+      "radiusBottom": 0.15,
+      "height": 0.04,
+      "segments": 6
+    },
+    {
+      "shape": "cylinder",
+      "color": "#fff3c4",
+      "position": [0, 3.48, 0],
+      "radiusTop": 0.2,
+      "radiusBottom": 0.13,
+      "height": 0.38,
+      "segments": 6
+    },
+    {
+      "shape": "sphere",
+      "color": "#ffffff",
+      "position": [0, 3.46, 0],
+      "radius": 0.06,
+      "segments": 8
+    },
+    {
+      "shape": "box",
+      "color": "#23272a",
+      "position": [0, 3.48, 0.175],
+      "rotation": [10.4, 0, 0],
+      "size": [0.022, 0.39, 0.022]
+    },
+    {
+      "shape": "box",
+      "color": "#23272a",
+      "position": [0.152, 3.48, 0.088],
+      "rotation": [10.4, 60, 0],
+      "size": [0.022, 0.39, 0.022]
+    },
+    {
+      "shape": "box",
+      "color": "#23272a",
+      "position": [0.152, 3.48, -0.088],
+      "rotation": [10.4, 120, 0],
+      "size": [0.022, 0.39, 0.022]
+    },
+    {
+      "shape": "box",
+      "color": "#23272a",
+      "position": [0, 3.48, -0.175],
+      "rotation": [10.4, 180, 0],
+      "size": [0.022, 0.39, 0.022]
+    },
+    {
+      "shape": "box",
+      "color": "#23272a",
+      "position": [-0.152, 3.48, -0.088],
+      "rotation": [10.4, 240, 0],
+      "size": [0.022, 0.39, 0.022]
+    },
+    {
+      "shape": "box",
+      "color": "#23272a",
+      "position": [-0.152, 3.48, 0.088],
+      "rotation": [10.4, 300, 0],
+      "size": [0.022, 0.39, 0.022]
+    },
+    {
+      "shape": "cylinder",
+      "color": "#363b40",
+      "position": [0, 3.69, 0],
+      "radiusTop": 0.23,
+      "radiusBottom": 0.22,
+      "height": 0.04,
+      "segments": 6
+    },
+    {
+      "shape": "cylinder",
+      "color": "#23272a",
+      "position": [0, 3.8, 0],
+      "radiusTop": 0.05,
+      "radiusBottom": 0.24,
+      "height": 0.18,
+      "segments": 6
+    },
+    {
+      "shape": "sphere",
+      "color": "#363b40",
+      "position": [0, 3.92, 0],
+      "radius": 0.04,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#23272a",
+      "position": [0, 3.98, 0],
+      "radiusTop": 0,
+      "radiusBottom": 0.025,
+      "height": 0.09,
+      "segments": 6
+    }
+  ]
+}

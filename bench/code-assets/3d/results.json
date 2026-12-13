@@ -1,0 +1,5419 @@
+{
+  "medium": "3d",
+  "title": "3D: props, a vehicle, a weapon and organic subjects, code-made against `prop-3d` on Tripo",
+  "judge": "perplexity/pplx-decider-v1.2",
+  "margin": {
+    "step": 1,
+    "source": "#987's pooled margin (one candidate a subject and arm)"
+  },
+  "arms": {
+    "prop-3d": {
+      "model": "tripo/v2.5-20250123",
+      "settings": "`prop3dGenerator` on its default model3d route (Tripo), from one Nano Banana 3 front reference per subject, facing +z, 20000 triangles, 2048 px textures, identity off"
+    },
+    "astra": {
+      "model": "openai/gpt-6.3-astra",
+      "settings": "shape list as JSON data through vision(json), no thinking option sent, at most one retry naming the faults"
+    },
+    "neon-low": {
+      "model": "google/gemini-4-neon",
+      "settings": "shape list as JSON data through vision(json), providerOptions.google.thinkingConfig.thinkingLevel \"low\", at most one retry naming the faults"
+    }
+  },
+  "checks": {
+    "gltf-validator": "the Khronos glTF validator on the delivered .glb",
+    "mesh-hierarchy": "one root and at least one mesh with triangles",
+    "glb-container": "core's container check",
+    "budget-*": "core's budgets: triangles, texture size, materials, bones, lods",
+    "bounds": "core's size check: the model's height against heightM",
+    "facing": "the prop facing decision on the delivered model against the front reference: passes when it names the forward side (yaw 0) or no clear front"
+  },
+  "subjects": [
+    {
+      "id": "chair",
+      "kind": "geometric",
+      "subject": "a wooden chair",
+      "heightM": 0.9
+    },
+    {
+      "id": "barrel",
+      "kind": "geometric",
+      "subject": "a wooden barrel",
+      "heightM": 0.9
+    },
+    {
+      "id": "bookshelf",
+      "kind": "geometric",
+      "subject": "a tall wooden bookshelf",
+      "heightM": 1.8
+    },
+    {
+      "id": "chest",
+      "kind": "geometric",
+      "subject": "a treasure chest",
+      "heightM": 0.6
+    },
+    {
+      "id": "lamp-post",
+      "kind": "geometric",
+      "subject": "a street lamp post",
+      "heightM": 4
+    },
+    {
+      "id": "well",
+      "kind": "geometric",
+      "subject": "a round stone well with a small roof",
+      "heightM": 2
+    },
+    {
+      "id": "hand-cart",
+      "kind": "vehicle",
+      "subject": "a wooden hand cart with two wheels",
+      "heightM": 1
+    },
+    {
+      "id": "sword",
+      "kind": "weapon",
+      "subject": "a straight sword",
+      "heightM": 1
+    },
+    {
+      "id": "fox",
+      "kind": "organic",
+      "subject": "a sitting fox",
+      "heightM": 0.5
+    },
+    {
+      "id": "potted-plant",
+      "kind": "organic",
+      "subject": "a potted plant",
+      "heightM": 0.6
+    },
+    {
+      "id": "tree",
+      "kind": "organic",
+      "subject": "a small leafy tree",
+      "heightM": 2.5
+    },
+    {
+      "id": "slime",
+      "kind": "organic",
+      "subject": "a slime creature",
+      "heightM": 0.5
+    }
+  ],
+  "extraCalls": [
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.03714,
+      "ms": 10299,
+      "requestId": "gen_01M9P9DNEB1Z9RRPKGHCCBE83D",
+      "tokens": {
+        "input": 30,
+        "output": 1586,
+        "reasoning": 466
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a wooden chair",
+      "file": "inputs/chair-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 1586,
+            "reasoning": 466
+          },
+          "costUsd": 0.03714,
+          "ms": 10299,
+          "requestId": "gen_01M9P9DNEB1Z9RRPKGHCCBE83D",
+          "prompt": "A wooden chair, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0393075,
+      "ms": 8997,
+      "requestId": "gen_01M9P9KMYFVZE02EKTWZGN5QVR",
+      "tokens": {
+        "input": 30,
+        "output": 1875,
+        "reasoning": 755
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a wooden barrel",
+      "file": "inputs/barrel-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 1875,
+            "reasoning": 755
+          },
+          "costUsd": 0.0393075,
+          "ms": 8997,
+          "requestId": "gen_01M9P9KMYFVZE02EKTWZGN5QVR",
+          "prompt": "A wooden barrel, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.040149,
+      "ms": 9065,
+      "requestId": "gen_01M9P9STDKD6717VNVV9SAK6SW",
+      "tokens": {
+        "input": 31,
+        "output": 1987,
+        "reasoning": 867
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a tall wooden bookshelf",
+      "file": "inputs/bookshelf-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 31,
+            "output": 1987,
+            "reasoning": 867
+          },
+          "costUsd": 0.040149,
+          "ms": 9065,
+          "requestId": "gen_01M9P9STDKD6717VNVV9SAK6SW",
+          "prompt": "A tall wooden bookshelf, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.04422,
+      "ms": 18382,
+      "requestId": "gen_01M9P9ZJZAA2RMYM6YHWHDXSAA",
+      "tokens": {
+        "input": 30,
+        "output": 2530,
+        "reasoning": 1410
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a treasure chest",
+      "file": "inputs/chest-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2530,
+            "reasoning": 1410
+          },
+          "costUsd": 0.04422,
+          "ms": 18382,
+          "requestId": "gen_01M9P9ZJZAA2RMYM6YHWHDXSAA",
+          "prompt": "A treasure chest, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.038679,
+      "ms": 10590,
+      "requestId": "gen_01M9PA56RH6HMH3EGRVJEBKF13",
+      "tokens": {
+        "input": 31,
+        "output": 1791,
+        "reasoning": 671
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a street lamp post",
+      "file": "inputs/lamp-post-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 31,
+            "output": 1791,
+            "reasoning": 671
+          },
+          "costUsd": 0.038679,
+          "ms": 10590,
+          "requestId": "gen_01M9PA56RH6HMH3EGRVJEBKF13",
+          "prompt": "A street lamp post, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0425925,
+      "ms": 12714,
+      "requestId": "gen_01M9PA9E9QNHP38NSVZE7WARRB",
+      "tokens": {
+        "input": 35,
+        "output": 2312,
+        "reasoning": 1192
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a round stone well with a small roof",
+      "file": "inputs/well-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 35,
+            "output": 2312,
+            "reasoning": 1192
+          },
+          "costUsd": 0.0425925,
+          "ms": 12714,
+          "requestId": "gen_01M9PA9E9QNHP38NSVZE7WARRB",
+          "prompt": "A round stone well with a small roof, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0428685,
+      "ms": 16880,
+      "requestId": "gen_01M9PAG8VZH952AG86S5WD9DZ0",
+      "tokens": {
+        "input": 34,
+        "output": 2349,
+        "reasoning": 1229
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a wooden hand cart with two wheels",
+      "file": "inputs/hand-cart-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 34,
+            "output": 2349,
+            "reasoning": 1229
+          },
+          "costUsd": 0.0428685,
+          "ms": 16880,
+          "requestId": "gen_01M9PAG8VZH952AG86S5WD9DZ0",
+          "prompt": "A wooden hand cart with two wheels, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0400575,
+      "ms": 9417,
+      "requestId": "gen_01M9PANHDDD22ADGDM63G4DZM5",
+      "tokens": {
+        "input": 30,
+        "output": 1975,
+        "reasoning": 855
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a straight sword",
+      "file": "inputs/sword-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 1975,
+            "reasoning": 855
+          },
+          "costUsd": 0.0400575,
+          "ms": 9417,
+          "requestId": "gen_01M9PANHDDD22ADGDM63G4DZM5",
+          "prompt": "A straight sword, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0414525,
+      "ms": 13698,
+      "requestId": "gen_01M9PAT9G90TJSG5BG2C0DT0K9",
+      "tokens": {
+        "input": 30,
+        "output": 2161,
+        "reasoning": 1041
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a sitting fox",
+      "file": "inputs/fox-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2161,
+            "reasoning": 1041
+          },
+          "costUsd": 0.0414525,
+          "ms": 13698,
+          "requestId": "gen_01M9PAT9G90TJSG5BG2C0DT0K9",
+          "prompt": "A sitting fox, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.042885,
+      "ms": 10687,
+      "requestId": "gen_01M9PAZM3B7EKYZECQ5ZM2896A",
+      "tokens": {
+        "input": 30,
+        "output": 2352,
+        "reasoning": 1232
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a potted plant",
+      "file": "inputs/potted-plant-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2352,
+            "reasoning": 1232
+          },
+          "costUsd": 0.042885,
+          "ms": 10687,
+          "requestId": "gen_01M9PAZM3B7EKYZECQ5ZM2896A",
+          "prompt": "A potted plant, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0387015,
+      "ms": 7229,
+      "requestId": "gen_01M9PB725GQD4SKGAEYPE1DF1C",
+      "tokens": {
+        "input": 31,
+        "output": 1794,
+        "reasoning": 674
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a small leafy tree",
+      "file": "inputs/tree-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 31,
+            "output": 1794,
+            "reasoning": 674
+          },
+          "costUsd": 0.0387015,
+          "ms": 7229,
+          "requestId": "gen_01M9PB725GQD4SKGAEYPE1DF1C",
+          "prompt": "A small leafy tree, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    },
+    {
+      "operation": "still",
+      "model": "google/gemini-nano-banana-3",
+      "settings": {
+        "size": "1024x1024",
+        "languageImage": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "maxOutputTokens": 4096
+        },
+        "thinking": "none sent"
+      },
+      "references": 0,
+      "costUsd": 0.0413625,
+      "ms": 11287,
+      "requestId": "gen_01M9PBBR1736STP6J2303TGTKA",
+      "tokens": {
+        "input": 30,
+        "output": 2149,
+        "reasoning": 1029
+      },
+      "output": {
+        "requested": {
+          "aspectRatio": "1:1",
+          "imageSize": "1K",
+          "outputFormat": "png"
+        },
+        "returned": {
+          "size": "1024x1024",
+          "transparent": false,
+          "outputFormat": "png"
+        }
+      },
+      "what": "front reference of a slime creature",
+      "file": "inputs/slime-front.png",
+      "calls": [
+        {
+          "operation": "still",
+          "model": "google/gemini-nano-banana-3",
+          "thinking": "none sent",
+          "tokens": {
+            "input": 30,
+            "output": 2149,
+            "reasoning": 1029
+          },
+          "costUsd": 0.0413625,
+          "ms": 11287,
+          "requestId": "gen_01M9PBBR1736STP6J2303TGTKA",
+          "prompt": "A slime creature, front view, the whole subject in frame, centred, on a plain white background, no text, no shadow on the ground."
+        }
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "subject": "chair",
+      "kind": "geometric",
+      "arm": "prop-3d",
+      "file": "chair-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 0.9
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 117118,
+        "requestId": "85307411-3e32-4ca2-a49b-83eb424dd82e"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "85307411-3e32-4ca2-a49b-83eb424dd82e"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9P9HF91G9Q8R6BYMR1FR1RG"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19998 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19998 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.9 m within 0.009 m (1%) of heightM 0.9 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.86",
+          "value": 0.8565283988172069
+        }
+      },
+      "passed": true,
+      "triangles": 19998,
+      "bytes": 3559644,
+      "checkUsd": 0.00004942,
+      "shown": "chair-prop-3d.glb.turntable.png",
+      "seed": 1033
+    },
+    {
+      "subject": "chair",
+      "kind": "geometric",
+      "arm": "astra",
+      "file": "chair-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.06144,
+        "ms": 18972,
+        "requestId": "gen_01M9P9HHTJKZT7EKS0AFX1SQX1",
+        "tokens": {
+          "input": 340,
+          "output": 1468,
+          "reasoning": 85
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 340,
+            "output": 1468,
+            "reasoning": 85
+          },
+          "costUsd": 0.06144,
+          "ms": 18972,
+          "requestId": "gen_01M9P9HHTJKZT7EKS0AFX1SQX1",
+          "prompt": "Make a low-poly 3D game model of a wooden chair as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 456 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 456 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 25 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.9 m within 0.009 m (1%) of heightM 0.9 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.85",
+          "value": 0.850649865028577
+        }
+      },
+      "passed": true,
+      "triangles": 456,
+      "bytes": 45216,
+      "checkUsd": 0.00004942,
+      "shown": "chair-astra.glb.turntable.png"
+    },
+    {
+      "subject": "chair",
+      "kind": "geometric",
+      "arm": "neon-low",
+      "file": "chair-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.059778,
+        "ms": 49798,
+        "requestId": "gen_01M9P9JEYGRY156PHXABWG2MP1",
+        "tokens": {
+          "input": 451,
+          "output": 3895,
+          "reasoning": 2139
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 451,
+            "output": 3895,
+            "reasoning": 2139
+          },
+          "costUsd": 0.059778,
+          "ms": 49798,
+          "requestId": "gen_01M9P9JEYGRY156PHXABWG2MP1",
+          "prompt": "Make a low-poly 3D game model of a wooden chair as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 304 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 304 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 4 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.9 m within 0.009 m (1%) of heightM 0.9 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.80",
+          "value": 0.7999496365841726
+        }
+      },
+      "passed": true,
+      "triangles": 304,
+      "bytes": 30544,
+      "checkUsd": 0.00004942,
+      "shown": "chair-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "barrel",
+      "kind": "geometric",
+      "arm": "prop-3d",
+      "file": "barrel-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 0.9
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 101161,
+        "requestId": "1ce5c389-c969-4be5-ab76-8b0ff0cc96fd"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "1ce5c389-c969-4be5-ab76-8b0ff0cc96fd"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9P9PY6W71QEYFKJJMN4JBQE"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19996 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19996 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.9 m within 0.009 m (1%) of heightM 0.9 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.91",
+          "value": 0.9061309797322489
+        }
+      },
+      "passed": true,
+      "triangles": 19996,
+      "bytes": 5192280,
+      "checkUsd": 0.00004942,
+      "shown": "barrel-prop-3d.glb.turntable.png",
+      "seed": 1036
+    },
+    {
+      "subject": "barrel",
+      "kind": "geometric",
+      "arm": "astra",
+      "file": "barrel-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.15268,
+        "ms": 46125,
+        "requestId": "gen_01M9P9Q0H0S74M3FE6XEV9M652",
+        "tokens": {
+          "input": 340,
+          "output": 3749,
+          "reasoning": 314
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 340,
+            "output": 3749,
+            "reasoning": 314
+          },
+          "costUsd": 0.15268,
+          "ms": 46125,
+          "requestId": "gen_01M9P9Q0H0S74M3FE6XEV9M652",
+          "prompt": "Make a low-poly 3D game model of a wooden barrel as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 2796 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 2796 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 28 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.9 m within 0.009 m (1%) of heightM 0.9 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.6252795293956043
+        }
+      },
+      "passed": true,
+      "triangles": 2796,
+      "bytes": 269824,
+      "checkUsd": 0.00004942,
+      "shown": "barrel-astra.glb.turntable.png"
+    },
+    {
+      "subject": "barrel",
+      "kind": "geometric",
+      "arm": "neon-low",
+      "file": "barrel-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.057738,
+        "ms": 45883,
+        "requestId": "gen_01M9P9RR8WGM5QXRWS7CQSPYPR",
+        "tokens": {
+          "input": 451,
+          "output": 3759,
+          "reasoning": 1955
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 451,
+            "output": 3759,
+            "reasoning": 1955
+          },
+          "costUsd": 0.057738,
+          "ms": 45883,
+          "requestId": "gen_01M9P9RR8WGM5QXRWS7CQSPYPR",
+          "prompt": "Make a low-poly 3D game model of a wooden barrel as a list of simple shapes. It is a static prop about 0.9 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1556 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1556 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 8 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.9 m within 0.009 m (1%) of heightM 0.9 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.94",
+          "value": 0.9418307705081562
+        }
+      },
+      "passed": true,
+      "triangles": 1556,
+      "bytes": 150720,
+      "checkUsd": 0.00004942,
+      "shown": "barrel-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "bookshelf",
+      "kind": "geometric",
+      "arm": "prop-3d",
+      "file": "bookshelf-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 1.8
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 61949,
+        "requestId": "4332893e-43d4-4445-b4f7-2c47a26c132a"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "4332893e-43d4-4445-b4f7-2c47a26c132a"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9P9VXC84YR4D39Y91YKB9JW"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19980 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19980 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1.8 m within 0.018 m (1%) of heightM 1.8 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.98",
+          "value": 0.9785608271067029
+        }
+      },
+      "passed": true,
+      "triangles": 19980,
+      "bytes": 3782804,
+      "checkUsd": 0.00004942,
+      "shown": "bookshelf-prop-3d.glb.turntable.png",
+      "seed": 1039
+    },
+    {
+      "subject": "bookshelf",
+      "kind": "geometric",
+      "arm": "astra",
+      "file": "bookshelf-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.105168,
+        "ms": 31783,
+        "requestId": "gen_01M9P9VZS7PGBXVJ836F74WCM0",
+        "tokens": {
+          "input": 341,
+          "output": 2561,
+          "reasoning": 124
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 341,
+            "output": 2561,
+            "reasoning": 124
+          },
+          "costUsd": 0.105168,
+          "ms": 31783,
+          "requestId": "gen_01M9P9VZS7PGBXVJ836F74WCM0",
+          "prompt": "Make a low-poly 3D game model of a tall wooden bookshelf as a list of simple shapes. It is a static prop about 1.8 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 720 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 720 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 49 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1.8 m within 0.018 m (1%) of heightM 1.8 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.96",
+          "value": 0.9630184053275163
+        }
+      },
+      "passed": true,
+      "triangles": 720,
+      "bytes": 70616,
+      "checkUsd": 0.00004942,
+      "shown": "bookshelf-astra.glb.turntable.png"
+    },
+    {
+      "subject": "bookshelf",
+      "kind": "geometric",
+      "arm": "neon-low",
+      "file": "bookshelf-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.109431,
+        "ms": 86161,
+        "requestId": "gen_01M9P9XNT5XNEQS6GPFBAAB19N",
+        "tokens": {
+          "input": 452,
+          "output": 7205,
+          "reasoning": 3997
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 452,
+            "output": 7205,
+            "reasoning": 3997
+          },
+          "costUsd": 0.109431,
+          "ms": 86161,
+          "requestId": "gen_01M9P9XNT5XNEQS6GPFBAAB19N",
+          "prompt": "Make a low-poly 3D game model of a tall wooden bookshelf as a list of simple shapes. It is a static prop about 1.8 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 824 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 824 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 17 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1.8 m within 0.018 m (1%) of heightM 1.8 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.96",
+          "value": 0.9559850583266084
+        }
+      },
+      "passed": true,
+      "triangles": 824,
+      "bytes": 80496,
+      "checkUsd": 0.00004942,
+      "shown": "bookshelf-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "chest",
+      "kind": "geometric",
+      "arm": "prop-3d",
+      "file": "chest-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 0.6
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 65197,
+        "requestId": "19c061e2-c76b-43fc-a747-a32889e09a4f"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "19c061e2-c76b-43fc-a747-a32889e09a4f"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PA22240FKJ2Q5S3W3011GJ"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19992 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19992 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.6 m within 0.006 m (1%) of heightM 0.6 m"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "the facing decision answers -x (yaw 270), probability 0.80",
+          "value": 0.7981327829312918
+        }
+      },
+      "passed": false,
+      "triangles": 19992,
+      "bytes": 5666280,
+      "checkUsd": 0.00004942,
+      "shown": "chest-prop-3d.glb.turntable.png",
+      "seed": 1042
+    },
+    {
+      "subject": "chest",
+      "kind": "geometric",
+      "arm": "astra",
+      "file": "chest-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.14144,
+        "ms": 40323,
+        "requestId": "gen_01M9PA24M3KE9F1ZY84CTC92HN",
+        "tokens": {
+          "input": 340,
+          "output": 3468,
+          "reasoning": 228
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 340,
+            "output": 3468,
+            "reasoning": 228
+          },
+          "costUsd": 0.14144,
+          "ms": 40323,
+          "requestId": "gen_01M9PA24M3KE9F1ZY84CTC92HN",
+          "prompt": "Make a low-poly 3D game model of a treasure chest as a list of simple shapes. It is a static prop about 0.6 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 2060 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 2060 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 29 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.6 m within 0.006 m (1%) of heightM 0.6 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.97",
+          "value": 0.973231057480325
+        }
+      },
+      "passed": true,
+      "triangles": 2060,
+      "bytes": 199248,
+      "checkUsd": 0.00004942,
+      "shown": "chest-astra.glb.turntable.png"
+    },
+    {
+      "subject": "chest",
+      "kind": "geometric",
+      "arm": "neon-low",
+      "file": "chest-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.082863,
+        "ms": 60135,
+        "requestId": "gen_01M9PA3PVATW08CXQHQ1EP247K",
+        "tokens": {
+          "input": 451,
+          "output": 5434,
+          "reasoning": 2590
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 451,
+            "output": 5434,
+            "reasoning": 2590
+          },
+          "costUsd": 0.082863,
+          "ms": 60135,
+          "requestId": "gen_01M9PA3PVATW08CXQHQ1EP247K",
+          "prompt": "Make a low-poly 3D game model of a treasure chest as a list of simple shapes. It is a static prop about 0.6 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1704 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1704 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 8 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.6 m within 0.006 m (1%) of heightM 0.6 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.96",
+          "value": 0.9647531086263363
+        }
+      },
+      "passed": true,
+      "triangles": 1704,
+      "bytes": 164976,
+      "checkUsd": 0.00004942,
+      "shown": "chest-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "lamp-post",
+      "kind": "geometric",
+      "arm": "prop-3d",
+      "file": "lamp-post-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 4
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 55153,
+        "requestId": "b3ea3e15-38eb-4a01-9b23-ed7f9fa33bed"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "b3ea3e15-38eb-4a01-9b23-ed7f9fa33bed"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PA74YFXHVAF0VAJM79Q7NP"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19943 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19943 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 4 m within 0.04 m (1%) of heightM 4 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.41487602077485397
+        }
+      },
+      "passed": true,
+      "triangles": 19943,
+      "bytes": 3394036,
+      "checkUsd": 0.00004942,
+      "shown": "lamp-post-prop-3d.glb.turntable.png",
+      "seed": 1045
+    },
+    {
+      "subject": "lamp-post",
+      "kind": "geometric",
+      "arm": "astra",
+      "file": "lamp-post-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.082752,
+        "ms": 24297,
+        "requestId": "gen_01M9PA76ZQXR8XR5BJ9PJASGSM",
+        "tokens": {
+          "input": 339,
+          "output": 2001,
+          "reasoning": 70
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 339,
+            "output": 2001,
+            "reasoning": 70
+          },
+          "costUsd": 0.082752,
+          "ms": 24297,
+          "requestId": "gen_01M9PA76ZQXR8XR5BJ9PJASGSM",
+          "prompt": "Make a low-poly 3D game model of a street lamp post as a list of simple shapes. It is a static prop about 4 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1832 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1832 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 16 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 4 m within 0.04 m (1%) of heightM 4 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.715798484923894
+        }
+      },
+      "passed": true,
+      "triangles": 1832,
+      "bytes": 177244,
+      "checkUsd": 0.00004942,
+      "shown": "lamp-post-astra.glb.turntable.png"
+    },
+    {
+      "subject": "lamp-post",
+      "kind": "geometric",
+      "arm": "neon-low",
+      "file": "lamp-post-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.06684,
+        "ms": 47477,
+        "requestId": "gen_01M9PA89AAPR0A2D8K8T5J8F4T",
+        "tokens": {
+          "input": 450,
+          "output": 4366,
+          "reasoning": 2331
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 450,
+            "output": 4366,
+            "reasoning": 2331
+          },
+          "costUsd": 0.06684,
+          "ms": 47477,
+          "requestId": "gen_01M9PA89AAPR0A2D8K8T5J8F4T",
+          "prompt": "Make a low-poly 3D game model of a street lamp post as a list of simple shapes. It is a static prop about 4 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 900 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 900 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 5 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 4 m within 0.04 m (1%) of heightM 4 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.47",
+          "value": 0.46998780453531086
+        }
+      },
+      "passed": true,
+      "triangles": 900,
+      "bytes": 87704,
+      "checkUsd": 0.00004942,
+      "shown": "lamp-post-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "well",
+      "kind": "geometric",
+      "arm": "prop-3d",
+      "file": "well-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 2
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 92621,
+        "requestId": "9f4bc2f2-659d-497d-91c3-45a2346cf463"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "9f4bc2f2-659d-497d-91c3-45a2346cf463"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PACJEBAGRHM6E5G61VK07J"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19978 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19978 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 2 m within 0.02 m (1%) of heightM 2 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.78",
+          "value": 0.7786123591078782
+        }
+      },
+      "passed": true,
+      "triangles": 19978,
+      "bytes": 4390088,
+      "checkUsd": 0.00004942,
+      "shown": "well-prop-3d.glb.turntable.png",
+      "seed": 1048
+    },
+    {
+      "subject": "well",
+      "kind": "geometric",
+      "arm": "astra",
+      "file": "well-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.178104,
+        "ms": 50565,
+        "requestId": "gen_01M9PACN3PAXMNY0H2DE16JTPM",
+        "tokens": {
+          "input": 343,
+          "output": 4384,
+          "reasoning": 309
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 343,
+            "output": 4384,
+            "reasoning": 309
+          },
+          "costUsd": 0.178104,
+          "ms": 50565,
+          "requestId": "gen_01M9PACN3PAXMNY0H2DE16JTPM",
+          "prompt": "Make a low-poly 3D game model of a round stone well with a small roof as a list of simple shapes. It is a static prop about 2 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1064 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1064 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 53 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 2 m within 0.02 m (1%) of heightM 2 m"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "the facing decision answers -z (yaw 180), probability 0.61",
+          "value": 0.6097032080567487
+        }
+      },
+      "passed": false,
+      "triangles": 1064,
+      "bytes": 103696,
+      "checkUsd": 0.00004942,
+      "shown": "well-astra.glb.turntable.png"
+    },
+    {
+      "subject": "well",
+      "kind": "geometric",
+      "arm": "neon-low",
+      "file": "well-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.099732,
+        "ms": 67936,
+        "requestId": "gen_01M9PAEH694F7G097QFKTJG0ZB",
+        "tokens": {
+          "input": 454,
+          "output": 6558,
+          "reasoning": 2778
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 454,
+            "output": 6558,
+            "reasoning": 2778
+          },
+          "costUsd": 0.099732,
+          "ms": 67936,
+          "requestId": "gen_01M9PAEH694F7G097QFKTJG0ZB",
+          "prompt": "Make a low-poly 3D game model of a round stone well with a small roof as a list of simple shapes. It is a static prop about 2 m tall, a geometric subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 844 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 844 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 16 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 2 m within 0.02 m (1%) of heightM 2 m"
+        },
+        "facing": {
+          "passed": false,
+          "detail": "the facing decision answers -z (yaw 180), probability 0.65",
+          "value": 0.6547847615770034
+        }
+      },
+      "passed": false,
+      "triangles": 844,
+      "bytes": 82424,
+      "checkUsd": 0.00004942,
+      "shown": "well-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "hand-cart",
+      "kind": "vehicle",
+      "arm": "prop-3d",
+      "file": "hand-cart-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 1
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 65973,
+        "requestId": "bba3e1a6-d1f6-4dcf-9fef-0a100b52d5cf"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "bba3e1a6-d1f6-4dcf-9fef-0a100b52d5cf"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PAJQ954288F8V1XJZ6A0YQ"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19986 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19986 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1 m within 0.01 m (1%) of heightM 1 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.82",
+          "value": 0.8205543462240992
+        }
+      },
+      "passed": true,
+      "triangles": 19986,
+      "bytes": 3806008,
+      "checkUsd": 0.00004942,
+      "shown": "hand-cart-prop-3d.glb.turntable.png",
+      "seed": 1051
+    },
+    {
+      "subject": "hand-cart",
+      "kind": "vehicle",
+      "arm": "astra",
+      "file": "hand-cart-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.115856,
+        "ms": 33525,
+        "requestId": "gen_01M9PAJSTKQCZZ0RHZNK8Z92GQ",
+        "tokens": {
+          "input": 342,
+          "output": 2828,
+          "reasoning": 211
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 342,
+            "output": 2828,
+            "reasoning": 211
+          },
+          "costUsd": 0.115856,
+          "ms": 33525,
+          "requestId": "gen_01M9PAJSTKQCZZ0RHZNK8Z92GQ",
+          "prompt": "Make a low-poly 3D game model of a wooden hand cart with two wheels as a list of simple shapes. It is a static prop about 1 m tall, a vehicle subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 4124 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 4124 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 26 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1 m within 0.01 m (1%) of heightM 1 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.60",
+          "value": 0.59767542973838
+        }
+      },
+      "passed": true,
+      "triangles": 4124,
+      "bytes": 397368,
+      "checkUsd": 0.00004942,
+      "shown": "hand-cart-astra.glb.turntable.png"
+    },
+    {
+      "subject": "hand-cart",
+      "kind": "vehicle",
+      "arm": "neon-low",
+      "file": "hand-cart-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.076809,
+        "ms": 56110,
+        "requestId": "gen_01M9PAM575ZCR0PPBD6G7T5Z1C",
+        "tokens": {
+          "input": 453,
+          "output": 5030,
+          "reasoning": 2370
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 453,
+            "output": 5030,
+            "reasoning": 2370
+          },
+          "costUsd": 0.076809,
+          "ms": 56110,
+          "requestId": "gen_01M9PAM575ZCR0PPBD6G7T5Z1C",
+          "prompt": "Make a low-poly 3D game model of a wooden hand cart with two wheels as a list of simple shapes. It is a static prop about 1 m tall, a vehicle subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1904 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1904 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 5 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1 m within 0.01 m (1%) of heightM 1 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.58",
+          "value": 0.5782934175638514
+        }
+      },
+      "passed": true,
+      "triangles": 1904,
+      "bytes": 184136,
+      "checkUsd": 0.00004942,
+      "shown": "hand-cart-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "sword",
+      "kind": "weapon",
+      "arm": "prop-3d",
+      "file": "sword-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 1
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 52895,
+        "requestId": "3164100b-baef-4b6f-a15f-f7329f5844de"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "3164100b-baef-4b6f-a15f-f7329f5844de"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PAQCFCQT3TR3S6CBWS7VP4"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19998 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19998 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1 m within 0.01 m (1%) of heightM 1 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.59",
+          "value": 0.5869341843691753
+        }
+      },
+      "passed": true,
+      "triangles": 19998,
+      "bytes": 2574668,
+      "checkUsd": 0.00004942,
+      "shown": "sword-prop-3d.glb.turntable.png",
+      "seed": 1054
+    },
+    {
+      "subject": "sword",
+      "kind": "weapon",
+      "arm": "astra",
+      "file": "sword-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.124704,
+        "ms": 34668,
+        "requestId": "gen_01M9PAQE8HS8NYRKBKNYXNBX43",
+        "tokens": {
+          "input": 338,
+          "output": 3050,
+          "reasoning": 40
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 338,
+            "output": 3050,
+            "reasoning": 40
+          },
+          "costUsd": 0.124704,
+          "ms": 34668,
+          "requestId": "gen_01M9PAQE8HS8NYRKBKNYXNBX43",
+          "prompt": "Make a low-poly 3D game model of a straight sword as a list of simple shapes. It is a static prop about 1 m tall, a weapon subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1600 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1600 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 28 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1 m within 0.01 m (1%) of heightM 1 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.59",
+          "value": 0.586800831153439
+        }
+      },
+      "passed": true,
+      "triangles": 1600,
+      "bytes": 154972,
+      "checkUsd": 0.00004942,
+      "shown": "sword-astra.glb.turntable.png"
+    },
+    {
+      "subject": "sword",
+      "kind": "weapon",
+      "arm": "neon-low",
+      "file": "sword-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.063987,
+        "ms": 58736,
+        "requestId": "gen_01M9PARV0N4JQJHXCE36S8V02E",
+        "tokens": {
+          "input": 449,
+          "output": 4176,
+          "reasoning": 2205
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 449,
+            "output": 4176,
+            "reasoning": 2205
+          },
+          "costUsd": 0.063987,
+          "ms": 58736,
+          "requestId": "gen_01M9PARV0N4JQJHXCE36S8V02E",
+          "prompt": "Make a low-poly 3D game model of a straight sword as a list of simple shapes. It is a static prop about 1 m tall, a weapon subject.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1448 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1448 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 10 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 1 m within 0.01 m (1%) of heightM 1 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.49",
+          "value": 0.49096216787623825
+        }
+      },
+      "passed": true,
+      "triangles": 1448,
+      "bytes": 140344,
+      "checkUsd": 0.00004942,
+      "shown": "sword-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "fox",
+      "kind": "organic",
+      "arm": "prop-3d",
+      "file": "fox-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 0.5
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 62100,
+        "requestId": "77f7a7e8-85d9-4547-8b03-f19a4889dd7d"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "77f7a7e8-85d9-4547-8b03-f19a4889dd7d"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PAWH0P82HKN55J35TB4JKR"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19879 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19879 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.5 m within 0.005 m (1%) of heightM 0.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.98",
+          "value": 0.984537253328158
+        }
+      },
+      "passed": true,
+      "triangles": 19879,
+      "bytes": 4659292,
+      "checkUsd": 0.00004942,
+      "shown": "fox-prop-3d.glb.turntable.png",
+      "seed": 1057
+    },
+    {
+      "subject": "fox",
+      "kind": "organic",
+      "arm": "astra",
+      "file": "fox-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.155136,
+        "ms": 45750,
+        "requestId": "gen_01M9PAWKHGTQNV0C6EGTGKQT0J",
+        "tokens": {
+          "input": 347,
+          "output": 3809,
+          "reasoning": 198
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 347,
+            "output": 3809,
+            "reasoning": 198
+          },
+          "costUsd": 0.155136,
+          "ms": 45750,
+          "requestId": "gen_01M9PAWKHGTQNV0C6EGTGKQT0J",
+          "prompt": "Make a low-poly 3D game model of a sitting fox as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 3936 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 3936 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 29 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.5 m within 0.005 m (1%) of heightM 0.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.98",
+          "value": 0.9799575653496182
+        }
+      },
+      "passed": true,
+      "triangles": 3936,
+      "bytes": 379380,
+      "checkUsd": 0.00004942,
+      "shown": "fox-astra.glb.turntable.png"
+    },
+    {
+      "subject": "fox",
+      "kind": "organic",
+      "arm": "neon-low",
+      "file": "fox-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.069114,
+        "ms": 53077,
+        "requestId": "gen_01M9PAYB4GGVR1YA21GYPW2PCA",
+        "tokens": {
+          "input": 458,
+          "output": 4516,
+          "reasoning": 2514
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 458,
+            "output": 4516,
+            "reasoning": 2514
+          },
+          "costUsd": 0.069114,
+          "ms": 53077,
+          "requestId": "gen_01M9PAYB4GGVR1YA21GYPW2PCA",
+          "prompt": "Make a low-poly 3D game model of a sitting fox as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1426 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1426 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 4 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.5 m within 0.005 m (1%) of heightM 0.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.98",
+          "value": 0.9795503758067495
+        }
+      },
+      "passed": true,
+      "triangles": 1426,
+      "bytes": 138336,
+      "checkUsd": 0.00004942,
+      "shown": "fox-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "potted-plant",
+      "kind": "organic",
+      "arm": "prop-3d",
+      "file": "potted-plant-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 0.6
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 68621,
+        "requestId": "d6961791-1199-4e7e-a496-3e461aeb2da0"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "d6961791-1199-4e7e-a496-3e461aeb2da0"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PB1Z081ZMZCPHRYCR6HZ60"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19657 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19657 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.6 m within 0.006 m (1%) of heightM 0.6 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.43",
+          "value": 0.4306788904964583
+        }
+      },
+      "passed": true,
+      "triangles": 19657,
+      "bytes": 2734904,
+      "checkUsd": 0.00004942,
+      "shown": "potted-plant-prop-3d.glb.turntable.png",
+      "seed": 1060
+    },
+    {
+      "subject": "potted-plant",
+      "kind": "organic",
+      "arm": "astra",
+      "file": "potted-plant-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.284144,
+        "ms": 78958,
+        "requestId": "gen_01M9PB21K0JXJKQBPXTXMRQ7JW",
+        "tokens": {
+          "input": 348,
+          "output": 7034,
+          "reasoning": 337
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 348,
+            "output": 7034,
+            "reasoning": 337
+          },
+          "costUsd": 0.284144,
+          "ms": 78958,
+          "requestId": "gen_01M9PB21K0JXJKQBPXTXMRQ7JW",
+          "prompt": "Make a low-poly 3D game model of a potted plant as a list of simple shapes. It is a static prop about 0.6 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 3752 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 3752 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 59 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.6 m within 0.006 m (1%) of heightM 0.6 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.7340436271559948
+        }
+      },
+      "passed": true,
+      "triangles": 3752,
+      "bytes": 361832,
+      "checkUsd": 0.00004942,
+      "shown": "potted-plant-astra.glb.turntable.png"
+    },
+    {
+      "subject": "potted-plant",
+      "kind": "organic",
+      "arm": "neon-low",
+      "file": "potted-plant-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.122304,
+        "ms": 85342,
+        "requestId": "gen_01M9PB4SGDJ9R20K13NS8E4JQP",
+        "tokens": {
+          "input": 458,
+          "output": 8062,
+          "reasoning": 1813
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 458,
+            "output": 8062,
+            "reasoning": 1813
+          },
+          "costUsd": 0.122304,
+          "ms": 85342,
+          "requestId": "gen_01M9PB4SGDJ9R20K13NS8E4JQP",
+          "prompt": "Make a low-poly 3D game model of a potted plant as a list of simple shapes. It is a static prop about 0.6 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1470 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1470 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 25 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.6 m within 0.006 m (1%) of heightM 0.6 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.6269852750598648
+        }
+      },
+      "passed": true,
+      "triangles": 1470,
+      "bytes": 142624,
+      "checkUsd": 0.00004942,
+      "shown": "potted-plant-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "tree",
+      "kind": "organic",
+      "arm": "prop-3d",
+      "file": "tree-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 2.5
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 67653,
+        "requestId": "812f6ce2-d310-429f-bb57-98a1ba4095c2"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "812f6ce2-d310-429f-bb57-98a1ba4095c2"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PB98Y2SP0FEK7RQ70NPPQV"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 19795 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 19795 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 2.5 m within 0.025 m (1%) of heightM 2.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.6765070979304111
+        }
+      },
+      "passed": true,
+      "triangles": 19795,
+      "bytes": 3598956,
+      "checkUsd": 0.00004942,
+      "shown": "tree-prop-3d.glb.turntable.png",
+      "seed": 1063
+    },
+    {
+      "subject": "tree",
+      "kind": "organic",
+      "arm": "astra",
+      "file": "tree-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.078304,
+        "ms": 25357,
+        "requestId": "gen_01M9PB9BA4GRT4BHB1E7MZ0E15",
+        "tokens": {
+          "input": 348,
+          "output": 1888,
+          "reasoning": 39
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 348,
+            "output": 1888,
+            "reasoning": 39
+          },
+          "costUsd": 0.078304,
+          "ms": 25357,
+          "requestId": "gen_01M9PB9BA4GRT4BHB1E7MZ0E15",
+          "prompt": "Make a low-poly 3D game model of a small leafy tree as a list of simple shapes. It is a static prop about 2.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1756 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1756 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 35 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 2.5 m within 0.025 m (1%) of heightM 2.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.711186187183225
+        }
+      },
+      "passed": true,
+      "triangles": 1756,
+      "bytes": 170092,
+      "checkUsd": 0.00004942,
+      "shown": "tree-astra.glb.turntable.png"
+    },
+    {
+      "subject": "tree",
+      "kind": "organic",
+      "arm": "neon-low",
+      "file": "tree-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.076242,
+        "ms": 53186,
+        "requestId": "gen_01M9PBAERVEMG6GE2ZGNC67GBQ",
+        "tokens": {
+          "input": 459,
+          "output": 4991,
+          "reasoning": 2640
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 459,
+            "output": 4991,
+            "reasoning": 2640
+          },
+          "costUsd": 0.076242,
+          "ms": 53186,
+          "requestId": "gen_01M9PBAERVEMG6GE2ZGNC67GBQ",
+          "prompt": "Make a low-poly 3D game model of a small leafy tree as a list of simple shapes. It is a static prop about 2.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1046 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1046 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 6 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 2.5 m within 0.025 m (1%) of heightM 2.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "no clear front (unclear), kept",
+          "value": 0.7243858500823572
+        }
+      },
+      "passed": true,
+      "triangles": 1046,
+      "bytes": 101788,
+      "checkUsd": 0.00004942,
+      "shown": "tree-neon-low.glb.turntable.png"
+    },
+    {
+      "subject": "slime",
+      "kind": "organic",
+      "arm": "prop-3d",
+      "file": "slime-prop-3d.glb",
+      "delivered": true,
+      "call": {
+        "operation": "model3d",
+        "model": "tripo/v2.5-20250123",
+        "settings": {
+          "providerOptions": {
+            "tripo": {
+              "modelVersion": "v2.5-20250123",
+              "texture": true,
+              "pbr": true
+            }
+          },
+          "forward": "+z",
+          "heightM": 0.5
+        },
+        "references": 1,
+        "costUsd": 0.30004942,
+        "ms": 64523,
+        "requestId": "6514a94e-f134-4237-b356-4ca051183e35"
+      },
+      "calls": [
+        {
+          "operation": "model3d",
+          "model": "tripo/v2.5-20250123",
+          "thinking": "none sent",
+          "costUsd": 0.3,
+          "requestId": "6514a94e-f134-4237-b356-4ca051183e35"
+        },
+        {
+          "operation": "model3d-facing",
+          "model": "perplexity/pplx-decider-v1.2",
+          "thinking": "none sent",
+          "costUsd": 0.00004942,
+          "requestId": "gen_01M9PBE017XE16JTGMXKEFEW18"
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 1 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 20000 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 20000 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 2048 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.5 m within 0.005 m (1%) of heightM 0.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.99",
+          "value": 0.9879533915278037
+        }
+      },
+      "passed": true,
+      "triangles": 20000,
+      "bytes": 2423792,
+      "checkUsd": 0.00004942,
+      "shown": "slime-prop-3d.glb.turntable.png",
+      "seed": 1066
+    },
+    {
+      "subject": "slime",
+      "kind": "organic",
+      "arm": "astra",
+      "file": "slime-astra.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-astra",
+        "model": "openai/gpt-6.3-astra",
+        "settings": {
+          "thinking": "default (none sent)"
+        },
+        "references": 0,
+        "costUsd": 0.079376,
+        "ms": 22660,
+        "requestId": "gen_01M9PBE22F6ETJ7PGVV2JH0P1R",
+        "tokens": {
+          "input": 347,
+          "output": 1915,
+          "reasoning": 97
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-astra",
+          "model": "openai/gpt-6.3-astra",
+          "thinking": "default (none sent)",
+          "tokens": {
+            "input": 347,
+            "output": 1915,
+            "reasoning": 97
+          },
+          "costUsd": 0.079376,
+          "ms": 22660,
+          "requestId": "gen_01M9PBE22F6ETJ7PGVV2JH0P1R",
+          "prompt": "Make a low-poly 3D game model of a slime creature as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 3552 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 3552 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 17 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.5 m within 0.005 m (1%) of heightM 0.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.98",
+          "value": 0.9842769190146591
+        }
+      },
+      "passed": true,
+      "triangles": 3552,
+      "bytes": 342412,
+      "checkUsd": 0.00004942,
+      "shown": "slime-astra.glb.turntable.png"
+    },
+    {
+      "subject": "slime",
+      "kind": "organic",
+      "arm": "neon-low",
+      "file": "slime-neon-low.glb",
+      "delivered": true,
+      "call": {
+        "operation": "code-asset-neon-low",
+        "model": "google/gemini-4-neon",
+        "settings": {
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "thinking": "low"
+        },
+        "references": 0,
+        "costUsd": 0.063324,
+        "ms": 61796,
+        "requestId": "gen_01M9PBFF06HPQ6678RNVMB1MEJ",
+        "tokens": {
+          "input": 458,
+          "output": 4130,
+          "reasoning": 1973
+        }
+      },
+      "calls": [
+        {
+          "operation": "code-asset-neon-low",
+          "model": "google/gemini-4-neon",
+          "thinking": "low",
+          "providerOptions": {
+            "google": {
+              "thinkingConfig": {
+                "thinkingLevel": "low"
+              }
+            }
+          },
+          "tokens": {
+            "input": 458,
+            "output": 4130,
+            "reasoning": 1973
+          },
+          "costUsd": 0.063324,
+          "ms": 61796,
+          "requestId": "gen_01M9PBFF06HPQ6678RNVMB1MEJ",
+          "prompt": "Make a low-poly 3D game model of a slime creature as a list of simple shapes. It is a static prop about 0.5 m tall, an organic subject, so build it from rounded shapes.\n\nBuild the whole subject recognisably from at most 60 parts, with sensible proportions and colours.\n\nReturn JSON only, no prose and no code: {\"parts\": [ ... ]} with at most 60 parts.\nUnits are metres, y is up, the object stands on y=0, its front faces +z.\nEvery part: {\"shape\": ..., \"color\": \"#rrggbb\", \"position\": [x,y,z], \"rotation\": [rx,ry,rz]?} plus the shape fields.\nrotation is optional, in degrees, applied X then Y then Z about the part's own origin, then the part is moved to position.\nShapes (all centred on position):\n- box: \"size\": [w,h,d]\n- cylinder: \"radiusTop\", \"radiusBottom\", \"height\", \"segments\" (radiusTop 0 is a cone)\n- sphere: \"radius\", \"segments\"\n- torus: \"radius\", \"tube\", \"segments\" (the ring lies in the xz plane)\n- lathe: \"profile\": [[radius, y], ...] walked bottom to top (at least 2 points), \"segments\" (revolved around y)\n- extrude: \"outline\": [[x, y], ...] (at least 3 points, in the xy plane), \"depth\" (extruded along z, centred on z=0)\n\"segments\" is an integer from 3 to 64."
+        }
+      ],
+      "retries": 0,
+      "checks": {
+        "gltf-validator": {
+          "passed": true,
+          "detail": "Khronos glTF validator 2.0.0-dev.3.10: 0 error(s), 0 warning(s)"
+        },
+        "mesh-hierarchy": {
+          "passed": true,
+          "detail": "1 scene root(s), 1 mesh(es), 1648 triangles"
+        },
+        "glb-container": {
+          "passed": true,
+          "detail": "a binary glTF 2.0, read by glTF-Transform: 2 node(s), 1 mesh(es), 0 animation(s)"
+        },
+        "budget-triangles": {
+          "passed": true,
+          "detail": "triangles 1648 within 20000"
+        },
+        "budget-textureMaxPx": {
+          "passed": true,
+          "detail": "textureMaxPx 10 within 2048"
+        },
+        "budget-materials": {
+          "passed": true,
+          "detail": "materials 1 within 8"
+        },
+        "budget-bones": {
+          "passed": true,
+          "detail": "bones 0 within 80"
+        },
+        "budget-lods": {
+          "passed": true,
+          "detail": "lods 1 within 1"
+        },
+        "bounds": {
+          "passed": true,
+          "detail": "height 0.5 m within 0.005 m (1%) of heightM 0.5 m"
+        },
+        "facing": {
+          "passed": true,
+          "detail": "the facing decision answers +z (yaw 0), probability 0.99",
+          "value": 0.9885243075018244
+        }
+      },
+      "passed": true,
+      "triangles": 1648,
+      "bytes": 159620,
+      "checkUsd": 0.00004942,
+      "shown": "slime-neon-low.glb.turntable.png"
+    }
+  ],
+  "graded": [
+    {
+      "subject": "chair",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a wooden chair, 0.9 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.8662585186302283,
+          "probabilities": {
+            "0": 0.007411588122301292,
+            "1": 0.03452301175748191,
+            "2": 0.30594898377582297,
+            "3": 0.42194029941778893,
+            "4": 0.20229264843219183,
+            "5": 0.02245476362751104,
+            "6": 0.005428704866901905
+          },
+          "toward": 0.1337414813697717
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.3689414072489203,
+          "probabilities": {
+            "0": 0.005131335621480993,
+            "1": 0.013806081908569067,
+            "2": 0.11022457891713881,
+            "3": 0.3973930194038585,
+            "4": 0.4297601206379079,
+            "5": 0.038642554323400795,
+            "6": 0.005042309187643798
+          },
+          "toward": 0.36894140724892033
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "barrel",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a wooden barrel, 0.9 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.9839801992067763,
+          "probabilities": {
+            "0": 0.028644666809799952,
+            "1": 0.11151926068944572,
+            "2": 0.26011305861975464,
+            "3": 0.1934973304425321,
+            "4": 0.27513320704827793,
+            "5": 0.11534485658402495,
+            "6": 0.015747619806164726
+          },
+          "toward": 0.016019800793223737
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.2608195513638734,
+          "probabilities": {
+            "0": 0.015650753888698667,
+            "1": 0.07554790245708025,
+            "2": 0.2135786988452144,
+            "3": 0.19300527802464756,
+            "4": 0.3466288089652312,
+            "5": 0.14094816563327134,
+            "6": 0.01464039218585667
+          },
+          "toward": 0.26081955136387336
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "chair",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a wooden chair, 0.9 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.548534173192329,
+          "probabilities": {
+            "0": 0.017948271810883813,
+            "1": 0.1298358864415115,
+            "2": 0.3698129982574662,
+            "3": 0.3014597493252996,
+            "4": 0.13600249327779831,
+            "5": 0.03896053617345065,
+            "6": 0.005980064713589889
+          },
+          "toward": 0.451465826807671
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.43976883998135,
+          "probabilities": {
+            "0": 0.00827951470046672,
+            "1": 0.026109384568414395,
+            "2": 0.10834973571396286,
+            "3": 0.3440665633875757,
+            "4": 0.4110776726732281,
+            "5": 0.09225317060874309,
+            "6": 0.00986395834760913
+          },
+          "toward": 0.4397688399813502
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "chair",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a wooden chair, 0.9 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.545739248451594,
+          "probabilities": {
+            "0": 0.020561011049994676,
+            "1": 0.13991143907913806,
+            "2": 0.36156506713907155,
+            "3": 0.29306188701882524,
+            "4": 0.12847042323530022,
+            "5": 0.04895071376938504,
+            "6": 0.007479458708285202
+          },
+          "toward": 0.45426075154840584
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.504424832268302,
+          "probabilities": {
+            "0": 0.007115997001447802,
+            "1": 0.027199317660207202,
+            "2": 0.09120032044342635,
+            "3": 0.34204932908351043,
+            "4": 0.4052487560672884,
+            "5": 0.1154358162631615,
+            "6": 0.011750463480958283
+          },
+          "toward": 0.504424832268302
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "barrel",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a wooden barrel, 0.9 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.383893842223254,
+          "probabilities": {
+            "0": 0.03630754086812607,
+            "1": 0.21899716117184412,
+            "2": 0.3636022839876879,
+            "3": 0.16769178981715785,
+            "4": 0.14176745114116515,
+            "5": 0.062255699024214385,
+            "6": 0.009378073989804636
+          },
+          "toward": 0.6161061577767462
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.6071832634844694,
+          "probabilities": {
+            "0": 0.009438054006813119,
+            "1": 0.04526556200407827,
+            "2": 0.12831346873317673,
+            "3": 0.19882384392013852,
+            "4": 0.4000579317662964,
+            "5": 0.20001933222854562,
+            "6": 0.01808180734095138
+          },
+          "toward": 0.6071832634844694
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "barrel",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a wooden barrel, 0.9 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.1465756939682583,
+          "probabilities": {
+            "0": 0.04612804598711737,
+            "1": 0.29815144370367885,
+            "2": 0.36285425290262224,
+            "3": 0.12355499898121806,
+            "4": 0.10600621106745207,
+            "5": 0.051804380901595025,
+            "6": 0.011500666456316219
+          },
+          "toward": 0.8534243060317417
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.9026105261692265,
+          "probabilities": {
+            "0": 0.008795870911964827,
+            "1": 0.03833320049447679,
+            "2": 0.08562499549130104,
+            "3": 0.12680207057643297,
+            "4": 0.4178373323926477,
+            "5": 0.29436738740680213,
+            "6": 0.028239142726374622
+          },
+          "toward": 0.9026105261692265
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "bookshelf",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a tall wooden bookshelf, 1.8 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.569961055066113,
+          "probabilities": {
+            "0": 0.018586988518098473,
+            "1": 0.12223794602418256,
+            "2": 0.3537193686217728,
+            "3": 0.3304373997448193,
+            "4": 0.13303051714792405,
+            "5": 0.035076575686985446,
+            "6": 0.006911204256217303
+          },
+          "toward": 0.43003894493388684
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.4497766040838123,
+          "probabilities": {
+            "0": 0.007445987235035844,
+            "1": 0.025451799702472827,
+            "2": 0.10200229589858194,
+            "3": 0.34092540468479104,
+            "4": 0.43139610507951126,
+            "5": 0.0847108661858854,
+            "6": 0.008067541213721725
+          },
+          "toward": 0.44977660408381226
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "bookshelf",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a tall wooden bookshelf, 1.8 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 3.162465625391602,
+          "probabilities": {
+            "0": 0.006106093512372476,
+            "1": 0.022925678159179435,
+            "2": 0.16389658873873242,
+            "3": 0.45542920263184083,
+            "4": 0.31755446345253574,
+            "5": 0.029286532982743075,
+            "6": 0.004801440522596078
+          },
+          "toward": -0.16246562539160214
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.3376403997869777,
+          "probabilities": {
+            "0": 0.00828494466464495,
+            "1": 0.03137531899072558,
+            "2": 0.13250571470367178,
+            "3": 0.36498546418478794,
+            "4": 0.3767319102371653,
+            "5": 0.07733026542814339,
+            "6": 0.008786381790861131
+          },
+          "toward": 0.3376403997869777
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "chest",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a treasure chest, 0.6 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.7355551768012227,
+          "probabilities": {
+            "0": 0.011428506445546707,
+            "1": 0.06136681862754463,
+            "2": 0.4034173737298516,
+            "3": 0.2712435583079615,
+            "4": 0.2144827285230787,
+            "5": 0.03267406449832508,
+            "6": 0.005386949867691718
+          },
+          "toward": 0.26444482319877727
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.32494984751945,
+          "probabilities": {
+            "0": 0.0073663471868628105,
+            "1": 0.023131067678168468,
+            "2": 0.1712934542199403,
+            "3": 0.3056437322843746,
+            "4": 0.42697315608967845,
+            "5": 0.059145405056288514,
+            "6": 0.006446837484686748
+          },
+          "toward": 0.3249498475194499
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "bookshelf",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a tall wooden bookshelf, 1.8 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.454493203455317,
+          "probabilities": {
+            "0": 0.0195370784370548,
+            "1": 0.14290095456736338,
+            "2": 0.3861885680651612,
+            "3": 0.30672846467904497,
+            "4": 0.11082350697091627,
+            "5": 0.027192872845925673,
+            "6": 0.006628554434533775
+          },
+          "toward": 0.5455067965446831
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.442737320069834,
+          "probabilities": {
+            "0": 0.007160779968738223,
+            "1": 0.025186902588638153,
+            "2": 0.0883982430136983,
+            "3": 0.3804249766770505,
+            "4": 0.4038641847546489,
+            "5": 0.08576721557930429,
+            "6": 0.009197697417921655
+          },
+          "toward": 0.4427373200698339
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "chest",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a treasure chest, 0.6 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.846605659935946,
+          "probabilities": {
+            "0": 0.024590755469766745,
+            "1": 0.12337104603753277,
+            "2": 0.24143455110633477,
+            "3": 0.3091401160007078,
+            "4": 0.20521241078868332,
+            "5": 0.08541120305296086,
+            "6": 0.010839917544013762
+          },
+          "toward": 0.15339434006405384
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.3037795628131477,
+          "probabilities": {
+            "0": 0.011075373674137672,
+            "1": 0.04901140675245832,
+            "2": 0.15299605422942977,
+            "3": 0.3253397699728218,
+            "4": 0.3450557732563577,
+            "5": 0.10659608803083444,
+            "6": 0.009925534083960281
+          },
+          "toward": 0.30377956281314766
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "chest",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a treasure chest, 0.6 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.5510818875712946,
+          "probabilities": {
+            "0": 0.03573007371536998,
+            "1": 0.17638381877688683,
+            "2": 0.31222289647907936,
+            "3": 0.24324641241328465,
+            "4": 0.1517860639910893,
+            "5": 0.07041562511370106,
+            "6": 0.010215109510588861
+          },
+          "toward": 0.4489181124287054
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.4843863892384594,
+          "probabilities": {
+            "0": 0.010490410062805926,
+            "1": 0.03995160432889675,
+            "2": 0.13039984987445805,
+            "3": 0.26645518317674394,
+            "4": 0.39097633452660707,
+            "5": 0.1499955106589424,
+            "6": 0.011731107371545792
+          },
+          "toward": 0.48438638923845945
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "lamp-post",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a street lamp post, 4 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.7673589010087873,
+          "probabilities": {
+            "0": 0.02610502117461935,
+            "1": 0.12191330727093402,
+            "2": 0.3026418112021431,
+            "3": 0.25144729434004826,
+            "4": 0.2150125387856492,
+            "5": 0.07151023018880978,
+            "6": 0.01136979703779614
+          },
+          "toward": 0.23264109899121266
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.223290324857478,
+          "probabilities": {
+            "0": 0.011944147204582844,
+            "1": 0.050094653693519044,
+            "2": 0.17622180882905203,
+            "3": 0.3343976350134848,
+            "4": 0.32985155548561923,
+            "5": 0.0867882721195288,
+            "6": 0.010701927654213144
+          },
+          "toward": 0.2232903248574778
+        }
+      ],
+      "costUsd": 0.00005408
+    },
+    {
+      "subject": "lamp-post",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a street lamp post, 4 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.4465468489094504,
+          "probabilities": {
+            "0": 0.04086883960549432,
+            "1": 0.19941060399792768,
+            "2": 0.33734517324512425,
+            "3": 0.19820911336683267,
+            "4": 0.15313112356124015,
+            "5": 0.06091681326446868,
+            "6": 0.010118332958912093
+          },
+          "toward": 0.5534531510905496
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.552817607129149,
+          "probabilities": {
+            "0": 0.01292502865098801,
+            "1": 0.04297171356848796,
+            "2": 0.1262667469636128,
+            "3": 0.2179204657951685,
+            "4": 0.41535911890175803,
+            "5": 0.1652270300790105,
+            "6": 0.019329896040974206
+          },
+          "toward": 0.5528176071291488
+        }
+      ],
+      "costUsd": 0.00005408
+    },
+    {
+      "subject": "lamp-post",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a street lamp post, 4 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.914265883600455,
+          "probabilities": {
+            "0": 0.01961938231927869,
+            "1": 0.09864224545605005,
+            "2": 0.2785331054501356,
+            "3": 0.2540757072538727,
+            "4": 0.26004860539777913,
+            "5": 0.0783498408459046,
+            "6": 0.010731113276979377
+          },
+          "toward": 0.08573411639954509
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.110087781589505,
+          "probabilities": {
+            "0": 0.014633992028768078,
+            "1": 0.06438097083140618,
+            "2": 0.2318894495813335,
+            "3": 0.2819587108173573,
+            "4": 0.31047538995173896,
+            "5": 0.08581870139997057,
+            "6": 0.010842785389425293
+          },
+          "toward": 0.11008778158950516
+        }
+      ],
+      "costUsd": 0.00005408
+    },
+    {
+      "subject": "well",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a round stone well with a small roof, 2 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.6928273084457115,
+          "probabilities": {
+            "0": 0.0493824647695163,
+            "1": 0.16738213777566158,
+            "2": 0.2833454042583898,
+            "3": 0.17626207223945686,
+            "4": 0.20349715613022523,
+            "5": 0.10480506804650222,
+            "6": 0.015325696780247991
+          },
+          "toward": 0.3071726915542885
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.51301298038303,
+          "probabilities": {
+            "0": 0.015759147422743813,
+            "1": 0.0539062786926755,
+            "2": 0.12794709116170988,
+            "3": 0.2261246238089332,
+            "4": 0.3767895643798057,
+            "5": 0.17915937678387855,
+            "6": 0.02031391775025331
+          },
+          "toward": 0.5130129803830301
+        }
+      ],
+      "costUsd": 0.00005424
+    },
+    {
+      "subject": "well",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a round stone well with a small roof, 2 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.177600774738894,
+          "probabilities": {
+            "0": 0.07358873948242002,
+            "1": 0.28573372748058173,
+            "2": 0.302062748254011,
+            "3": 0.15351046136701643,
+            "4": 0.11001617385494936,
+            "5": 0.06338342613668457,
+            "6": 0.011704723424336717
+          },
+          "toward": 0.8223992252611061
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.7588803732628513,
+          "probabilities": {
+            "0": 0.010998343580188514,
+            "1": 0.037551483839065765,
+            "2": 0.07627457364768525,
+            "3": 0.2152144520514657,
+            "4": 0.40220507392887095,
+            "5": 0.23222034745780837,
+            "6": 0.025535725494915413
+          },
+          "toward": 0.7588803732628513
+        }
+      ],
+      "costUsd": 0.00005424
+    },
+    {
+      "subject": "well",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a round stone well with a small roof, 2 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.935372344808002,
+          "probabilities": {
+            "0": 0.02349532475642353,
+            "1": 0.11865691814537557,
+            "2": 0.2876130727990364,
+            "3": 0.164038745946109,
+            "4": 0.2922780335695457,
+            "5": 0.10324651975301576,
+            "6": 0.01067138503049421
+          },
+          "toward": 0.0646276551919982
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.5094434161927452,
+          "probabilities": {
+            "0": 0.014908237651792068,
+            "1": 0.07352248652238666,
+            "2": 0.15717821493130357,
+            "3": 0.14385280945509588,
+            "4": 0.3824365878507422,
+            "5": 0.20835026149258373,
+            "6": 0.019751402096096063
+          },
+          "toward": 0.5094434161927452
+        }
+      ],
+      "costUsd": 0.00005424
+    },
+    {
+      "subject": "hand-cart",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a wooden hand cart with two wheels, 1 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.567829589431616,
+          "probabilities": {
+            "0": 0.045063538809724434,
+            "1": 0.1682283510091966,
+            "2": 0.3346432365401446,
+            "3": 0.17545819049147104,
+            "4": 0.1917566198925487,
+            "5": 0.07218666524396443,
+            "6": 0.012663398012950114
+          },
+          "toward": 0.4321704105683839
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.529881475212521,
+          "probabilities": {
+            "0": 0.018061816325870818,
+            "1": 0.058481595069867214,
+            "2": 0.13785595088511515,
+            "3": 0.17353661518679978,
+            "4": 0.40660197860222147,
+            "5": 0.18410204517761566,
+            "6": 0.021359998752509986
+          },
+          "toward": 0.5298814752125209
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "hand-cart",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a wooden hand cart with two wheels, 1 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.718921754573014,
+          "probabilities": {
+            "0": 0.018360085960236316,
+            "1": 0.11187267330703332,
+            "2": 0.38849792617396556,
+            "3": 0.17980647052507193,
+            "4": 0.22576885806318067,
+            "5": 0.06660553073296271,
+            "6": 0.009088455237549595
+          },
+          "toward": 0.2810782454269858
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.596981078491578,
+          "probabilities": {
+            "0": 0.00874206381196907,
+            "1": 0.022643638043271505,
+            "2": 0.12984479414333575,
+            "3": 0.19109953695814055,
+            "4": 0.5117381960242239,
+            "5": 0.12119416892403718,
+            "6": 0.014737602095022012
+          },
+          "toward": 0.5969810784915781
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "hand-cart",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a wooden hand cart with two wheels, 1 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 1.9593083932643987,
+          "probabilities": {
+            "0": 0.08925439140856253,
+            "1": 0.33645969550156757,
+            "2": 0.32348342747434994,
+            "3": 0.09741370180943074,
+            "4": 0.09353846812351137,
+            "5": 0.04961502920367356,
+            "6": 0.010235286478904246
+          },
+          "toward": 1.0406916067356013
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 4.106500892651528,
+          "probabilities": {
+            "0": 0.009760677832374444,
+            "1": 0.027112089555187874,
+            "2": 0.057473306403135645,
+            "3": 0.07725850850826459,
+            "4": 0.4482322191589425,
+            "5": 0.3412414031230648,
+            "6": 0.03892179541903024
+          },
+          "toward": 1.1065008926515283
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "sword",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a straight sword, 1 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 3.6450295330595424,
+          "probabilities": {
+            "0": 0.010235418615637166,
+            "1": 0.035973225771926715,
+            "2": 0.09894114262984197,
+            "3": 0.2072806843070972,
+            "4": 0.4640532028078027,
+            "5": 0.16797879733073515,
+            "6": 0.015537528536958948
+          },
+          "toward": -0.6450295330595424
+        },
+        {
+          "shownFirst": "astra",
+          "score": 2.355412427564528,
+          "probabilities": {
+            "0": 0.03789389837243417,
+            "1": 0.18507382250195037,
+            "2": 0.3907391305766314,
+            "3": 0.21073950906290487,
+            "4": 0.1290732223587414,
+            "5": 0.03853357547839295,
+            "6": 0.007946841648945007
+          },
+          "toward": -0.6445875724354719
+        }
+      ],
+      "costUsd": 0.00005404
+    },
+    {
+      "subject": "sword",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a straight sword, 1 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 3.3983076649104045,
+          "probabilities": {
+            "0": 0.013528635030099791,
+            "1": 0.052774642493687185,
+            "2": 0.14965854255403016,
+            "3": 0.2442364326134888,
+            "4": 0.39840950582907425,
+            "5": 0.12848483272582611,
+            "6": 0.01290740875379376
+          },
+          "toward": -0.3983076649104045
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 2.5651646273903377,
+          "probabilities": {
+            "0": 0.0271975640691402,
+            "1": 0.14271000015590532,
+            "2": 0.3782966235393726,
+            "3": 0.21054163171825557,
+            "4": 0.18121821452767756,
+            "5": 0.05085216904768348,
+            "6": 0.00918379694196546
+          },
+          "toward": -0.4348353726096623
+        }
+      ],
+      "costUsd": 0.00005404
+    },
+    {
+      "subject": "sword",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a straight sword, 1 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.7820719863051804,
+          "probabilities": {
+            "0": 0.017311683080806974,
+            "1": 0.08845371224827485,
+            "2": 0.33466090603949866,
+            "3": 0.28258512812651837,
+            "4": 0.2173631984099916,
+            "5": 0.050663948611071166,
+            "6": 0.008961423483838498
+          },
+          "toward": 0.21792801369481962
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.23775190087884,
+          "probabilities": {
+            "0": 0.010882933104544584,
+            "1": 0.0474359306970693,
+            "2": 0.19687615148546342,
+            "3": 0.28934311534949025,
+            "4": 0.3585581223130472,
+            "5": 0.0871206503921268,
+            "6": 0.00978309665825833
+          },
+          "toward": 0.2377519008788398
+        }
+      ],
+      "costUsd": 0.00005404
+    },
+    {
+      "subject": "fox",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a sitting fox, 0.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 3.8009534199306754,
+          "probabilities": {
+            "0": 0.020487003063016217,
+            "1": 0.09087555158442706,
+            "2": 0.10432883235833423,
+            "3": 0.10461238182471488,
+            "4": 0.28253291361481786,
+            "5": 0.3255285016319755,
+            "6": 0.07163481592271435
+          },
+          "toward": -0.8009534199306754
+        },
+        {
+          "shownFirst": "astra",
+          "score": 2.2498449512004712,
+          "probabilities": {
+            "0": 0.06796937284252919,
+            "1": 0.2875956243680112,
+            "2": 0.28755174410621936,
+            "3": 0.13799153357405444,
+            "4": 0.13211324665821636,
+            "5": 0.07595261944082449,
+            "6": 0.010825859010145052
+          },
+          "toward": -0.7501550487995288
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "fox",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a sitting fox, 0.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 3.2030075691273305,
+          "probabilities": {
+            "0": 0.04250435637848206,
+            "1": 0.13613709071389232,
+            "2": 0.16636756753049206,
+            "3": 0.1561631629989582,
+            "4": 0.26250034147132795,
+            "5": 0.20232039697081589,
+            "6": 0.03400708393603138
+          },
+          "toward": -0.20300756912733053
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 2.7382038458010034,
+          "probabilities": {
+            "0": 0.06312115263594258,
+            "1": 0.18284343706785522,
+            "2": 0.24028380603749896,
+            "3": 0.16374403366542398,
+            "4": 0.19195353480891722,
+            "5": 0.13257765827996296,
+            "6": 0.025476377504399118
+          },
+          "toward": -0.2617961541989966
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "fox",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a sitting fox, 0.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.438549647215521,
+          "probabilities": {
+            "0": 0.02751473954791072,
+            "1": 0.15010029217304927,
+            "2": 0.4372577322476951,
+            "3": 0.182522105741847,
+            "4": 0.1537594251902541,
+            "5": 0.041744358034938665,
+            "6": 0.007101347064305104
+          },
+          "toward": 0.5614503527844792
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.6093923412744098,
+          "probabilities": {
+            "0": 0.010062982265671927,
+            "1": 0.03977453928046924,
+            "2": 0.12723653150681297,
+            "3": 0.1768155203341788,
+            "4": 0.4610300897661036,
+            "5": 0.16990420216721716,
+            "6": 0.015176134679546262
+          },
+          "toward": 0.6093923412744098
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "potted-plant",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a potted plant, 0.6 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.8910095857736353,
+          "probabilities": {
+            "0": 0.019916105874170004,
+            "1": 0.09241441944549335,
+            "2": 0.25427494509087334,
+            "3": 0.33393479341432475,
+            "4": 0.21915961620742888,
+            "5": 0.07019828873255189,
+            "6": 0.010101831235157666
+          },
+          "toward": 0.10899041422636468
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.231222572103361,
+          "probabilities": {
+            "0": 0.009425888342604691,
+            "1": 0.04098419666681965,
+            "2": 0.16146553904079952,
+            "3": 0.386105726764972,
+            "4": 0.3124105816885903,
+            "5": 0.0783006146716186,
+            "6": 0.011307452824595285
+          },
+          "toward": 0.23122257210336095
+        }
+      ],
+      "costUsd": 0.00005416
+    },
+    {
+      "subject": "potted-plant",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a potted plant, 0.6 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.586480291803737,
+          "probabilities": {
+            "0": 0.027828225513664682,
+            "1": 0.14437190048716556,
+            "2": 0.3247706546322243,
+            "3": 0.28547183905396173,
+            "4": 0.1592600776377747,
+            "5": 0.05067256171211535,
+            "6": 0.007624740963093719
+          },
+          "toward": 0.41351970819626294
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.3469388014646757,
+          "probabilities": {
+            "0": 0.007686808667199196,
+            "1": 0.03239129635558415,
+            "2": 0.13741529709350186,
+            "3": 0.35936688916385373,
+            "4": 0.36431384839882275,
+            "5": 0.08859431209099418,
+            "6": 0.010231548230044109
+          },
+          "toward": 0.3469388014646757
+        }
+      ],
+      "costUsd": 0.00005416
+    },
+    {
+      "subject": "potted-plant",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a potted plant, 0.6 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 3.059501200182712,
+          "probabilities": {
+            "0": 0.009326071661088552,
+            "1": 0.038758556373345694,
+            "2": 0.2273144788957863,
+            "3": 0.39518761533520375,
+            "4": 0.2736914744447115,
+            "5": 0.04854587750584837,
+            "6": 0.00717592578401582
+          },
+          "toward": -0.05950120018271221
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.0332039700582087,
+          "probabilities": {
+            "0": 0.011611587895927774,
+            "1": 0.06029058810473257,
+            "2": 0.2244300959766386,
+            "3": 0.3609242625644667,
+            "4": 0.2807366150041156,
+            "5": 0.053707160434375574,
+            "6": 0.008299690019743138
+          },
+          "toward": 0.03320397005820874
+        }
+      ],
+      "costUsd": 0.00005416
+    },
+    {
+      "subject": "tree",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a small leafy tree, 2.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 3.651206654407513,
+          "probabilities": {
+            "0": 0.02258109121344249,
+            "1": 0.08193072089406755,
+            "2": 0.12490036337866882,
+            "3": 0.14831521323516367,
+            "4": 0.29698467375201776,
+            "5": 0.26513675311729323,
+            "6": 0.060151184409346525
+          },
+          "toward": -0.6512066544075128
+        },
+        {
+          "shownFirst": "astra",
+          "score": 2.593747006742753,
+          "probabilities": {
+            "0": 0.03948520522872041,
+            "1": 0.16808328247318702,
+            "2": 0.3155939320759566,
+            "3": 0.2041550845188362,
+            "4": 0.19330692440118194,
+            "5": 0.06747051885629168,
+            "6": 0.011905052445826342
+          },
+          "toward": -0.40625299325724695
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "tree",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a small leafy tree, 2.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.919081511190418,
+          "probabilities": {
+            "0": 0.007750843818146924,
+            "1": 0.03472602441025471,
+            "2": 0.3096291063705884,
+            "3": 0.36709557190522046,
+            "4": 0.2460601158597492,
+            "5": 0.028859930931914544,
+            "6": 0.005878406704125912
+          },
+          "toward": 0.08091848880958219
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.0192616157897563,
+          "probabilities": {
+            "0": 0.0068866175448695785,
+            "1": 0.029878620596606866,
+            "2": 0.26076209464411654,
+            "3": 0.38638457936004683,
+            "4": 0.2778600207208616,
+            "5": 0.03210341785966108,
+            "6": 0.00612464927383741
+          },
+          "toward": 0.01926161578975627
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "tree",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a small leafy tree, 2.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 3.560815859833396,
+          "probabilities": {
+            "0": 0.022807852525954568,
+            "1": 0.08398329716332871,
+            "2": 0.13532505299317968,
+            "3": 0.16752346657138323,
+            "4": 0.3016316912184124,
+            "5": 0.23528654507053987,
+            "6": 0.05344209445720156
+          },
+          "toward": -0.5608158598333959
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 2.7148240824567775,
+          "probabilities": {
+            "0": 0.03812222425861554,
+            "1": 0.15603622884979748,
+            "2": 0.291343405916327,
+            "3": 0.20027253024808414,
+            "4": 0.2082228768800949,
+            "5": 0.09362445957279159,
+            "6": 0.012378274274289242
+          },
+          "toward": -0.28517591754322247
+        }
+      ],
+      "costUsd": 0.0000542
+    },
+    {
+      "subject": "slime",
+      "arms": ["prop-3d", "astra"],
+      "ask": "a static game-ready 3D model of a slime creature, 0.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.8022492184043544,
+          "probabilities": {
+            "0": 0.03932295043706653,
+            "1": 0.1521182667970252,
+            "2": 0.24687064351668433,
+            "3": 0.21795942055444503,
+            "4": 0.23061479806246346,
+            "5": 0.09863131313312037,
+            "6": 0.014482607499195015
+          },
+          "toward": 0.19775078159564563
+        },
+        {
+          "shownFirst": "astra",
+          "score": 3.3960105986935885,
+          "probabilities": {
+            "0": 0.0181224784560974,
+            "1": 0.07435968141145063,
+            "2": 0.1441689078410078,
+            "3": 0.23452778368223817,
+            "4": 0.3375998903041054,
+            "5": 0.1679973604936162,
+            "6": 0.0232238978114842
+          },
+          "toward": 0.39601059869358846
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "slime",
+      "arms": ["prop-3d", "neon-low"],
+      "ask": "a static game-ready 3D model of a slime creature, 0.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "prop-3d",
+          "score": 2.740585177782107,
+          "probabilities": {
+            "0": 0.03894120579648597,
+            "1": 0.18245850883699502,
+            "2": 0.24494942471932477,
+            "3": 0.20536872536444592,
+            "4": 0.2044769812238106,
+            "5": 0.10861720583574422,
+            "6": 0.01518794822319359
+          },
+          "toward": 0.2594148222178929
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.8581195230136425,
+          "probabilities": {
+            "0": 0.014491702464491331,
+            "1": 0.05030908100707621,
+            "2": 0.09034724876234258,
+            "3": 0.14069200567420176,
+            "4": 0.3622024167398341,
+            "5": 0.29551501161238475,
+            "6": 0.046442533739669216
+          },
+          "toward": 0.8581195230136425
+        }
+      ],
+      "costUsd": 0.00005412
+    },
+    {
+      "subject": "slime",
+      "arms": ["astra", "neon-low"],
+      "ask": "a static game-ready 3D model of a slime creature, 0.5 m tall, shown as front and three-quarter turntable renders",
+      "orders": [
+        {
+          "shownFirst": "astra",
+          "score": 2.5778300822279805,
+          "probabilities": {
+            "0": 0.011534367640409007,
+            "1": 0.07742807735023395,
+            "2": 0.4340176843431085,
+            "3": 0.3076630865109121,
+            "4": 0.1431362630436967,
+            "5": 0.02049080218583168,
+            "6": 0.005729718925808046
+          },
+          "toward": 0.4221699177720195
+        },
+        {
+          "shownFirst": "neon-low",
+          "score": 3.30269785594075,
+          "probabilities": {
+            "0": 0.008225277386628932,
+            "1": 0.028736609266571823,
+            "2": 0.1658579372647911,
+            "3": 0.3304086151773392,
+            "4": 0.3916775447933146,
+            "5": 0.06625474922880624,
+            "6": 0.008839266882548087
+          },
+          "toward": 0.30269785594075005
+        }
+      ],
+      "costUsd": 0.00005412
+    }
+  ],
+  "notes": [
+    "The first check used textureMaxPx 1024 and one material per colour: every prop-3d failed budget-textureMaxPx and the code-made models failed budget-materials. The bench profile was set to Tripo's 2048 px output and the builder to one palette-texture material, and the candidates were rebuilt from their saved shape lists and re-checked with no new model call.",
+    "Provenance filled after the run from this script (`provenance`, no provider call): each code-made call's prompt, the front-reference prompts, the thinking each route sends (`none sent` where it sends none) and `prop-3d`'s seed, 1033 plus the candidate's place in the run as `generate` gave it. The prompts `prop-3d` builds for its own calls were not recorded at the run."
+  ]
+}

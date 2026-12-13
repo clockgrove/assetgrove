@@ -1286,3 +1286,37 @@ Under #987's margin, 71 of 72 pairs tie.
 A first run, its `holes` before-view misaligned, found 0/40 and 3/40.
 
 **Decision.** Native alpha fails less, so it is the default: `nativeAlpha` is `true` on Nano Banana 3 ([settings](settings.md#route-options)). Stage's cut-out stills ask for transparency, keep the returned alpha and matte only an opaque answer. Each candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that can't draw transparency (`openai/gpt-image-2`), or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded as before. Full-frame stills stay opaque.
+
+## Code-made assets: the bench (#1033, 2026-12-12)
+
+24 neutral subjects, 12 per medium, each made by three arms under the same checks (2D: `output-settings`, `pixel-grid`; 3D: validator, core's model checks, size, facing) and #987's one-step margin. $10.252 went through the bench's own cap and ledger ([README](../bench/code-assets/README.md), [2D table](../bench/code-assets/2d/table.md), [3D table](../bench/code-assets/3d/table.md)).
+
+| 2D arm                          | Passes | Cost per pass | Mean time |
+| ------------------------------- | ------ | ------------- | --------- |
+| `nb3`, Nano Banana 3            | 10/12  | $0.122        | 66 s      |
+| `astra`, `gpt-6.3-astra`        | 3/12   | $0.328        | 55 s      |
+| `neon-low`, `gemini-4-neon` low | 10/12  | $0.084        | 55 s      |
+
+| 3D arm           | Passes | Cost per pass | Mean time | Triangles | File size |
+| ---------------- | ------ | ------------- | --------- | --------- | --------- |
+| `prop-3d`, Tripo | 11/12  | $0.327        | 73 s      | 19,934    | 3,726 KB  |
+| `astra`          | 11/12  | $0.142        | 38 s      | 2,304     | 217 KB    |
+| `neon-low`       | 11/12  | $0.086        | 61 s      | 1,256     | 119 KB    |
+
+Inputs made once are outside these costs: 2 key poses for `nb3` ($0.140) and 12 front references for `prop-3d` ($0.489).
+
+Head-to-heads (first arm wins / second wins / ties). 2D: `nb3` against `neon-low` 1 / 2 / 9, against `astra` 8 / 1 / 3; `astra` against `neon-low` 0 / 7 / 5. 3D: 35 of 36 tie; `prop-3d` beat `neon-low` on the hand cart.
+
+## Code-made assets: the recommendation (#1033, 2026-12-12)
+
+By kind of asset, from the bench above:
+
+- **Pixel sprites: yes, on `neon-low`.** 5/5 pass, as `nb3`, and all 5 head-to-heads tie. $0.053 against $0.066 per pass, 45 s against 50 s. It adds an exact pixel size and an editable palette and grid. `astra` passes 0/5: rows of the wrong width after the retry.
+- **Inventory icons: yes, on `neon-low`.** 3/3 pass, as `nb3`; it wins 2 and ties 1. $0.046 against $0.110 per pass, 43 s against 73 s.
+- **4-frame animations: not yet.** `neon-low` 1/2, `nb3` 2/2 and one win. Two subjects.
+- **Seamless tiles: not decided.** `nb3` 0/2, each code-made arm 1/2, all tie. No seam check ran.
+- **Low-poly 3D props: yes, on `neon-low`.** 11/12 pass, as `prop-3d`. Per pass it costs $0.064 to $0.095 by kind against $0.300 to $0.360, with no reference image, about 16x fewer triangles and 30x smaller files, from an editable shape list. Its look is flat-coloured, not textured. Its one head-to-head loss is the only vehicle: offer vehicles after more vehicle subjects.
+
+**Recommendation.** A first-class additive operation on `google/gemini-4-neon` at `thinkingLevel: "low"` for pixel sprites, icons and low-poly 3D props other than vehicles. `astra` fails the 2D format and costs more in 3D. One candidate per subject and arm; a first judging, before metadata was measured on the delivered files, favoured `neon-low` on all sprites.
+
+**No operation, default or route changes here; the maintainer decides.**

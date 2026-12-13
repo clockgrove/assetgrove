@@ -1,0 +1,224 @@
+{
+  "parts": [
+    {
+      "shape": "cylinder",
+      "color": "#b89535",
+      "position": [0, 0.028, 0],
+      "rotation": [90, 0, 0],
+      "radiusTop": 0.028,
+      "radiusBottom": 0.028,
+      "height": 0.02,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#d4af37",
+      "position": [0, 0.028, 0.011],
+      "rotation": [90, 0, 0],
+      "radiusTop": 0.018,
+      "radiusBottom": 0.022,
+      "height": 0.006,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#d4af37",
+      "position": [0, 0.028, -0.011],
+      "rotation": [90, 0, 0],
+      "radiusTop": 0.022,
+      "radiusBottom": 0.018,
+      "height": 0.006,
+      "segments": 8
+    },
+    {
+      "shape": "sphere",
+      "color": "#992222",
+      "position": [0, 0.028, 0.014],
+      "radius": 0.009,
+      "segments": 8
+    },
+    {
+      "shape": "sphere",
+      "color": "#992222",
+      "position": [0, 0.028, -0.014],
+      "radius": 0.009,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#b89535",
+      "position": [0, 0.062, 0],
+      "radiusTop": 0.015,
+      "radiusBottom": 0.018,
+      "height": 0.016,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#4a2e1b",
+      "position": [0, 0.135, 0],
+      "radiusTop": 0.015,
+      "radiusBottom": 0.014,
+      "height": 0.132,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#382214",
+      "position": [0, 0.082, 0],
+      "radius": 0.0145,
+      "tube": 0.003,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#382214",
+      "position": [0, 0.098, 0],
+      "radius": 0.0147,
+      "tube": 0.003,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#382214",
+      "position": [0, 0.114, 0],
+      "radius": 0.0149,
+      "tube": 0.003,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#b89535",
+      "position": [0, 0.135, 0],
+      "radius": 0.0155,
+      "tube": 0.004,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#382214",
+      "position": [0, 0.156, 0],
+      "radius": 0.0151,
+      "tube": 0.003,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#382214",
+      "position": [0, 0.172, 0],
+      "radius": 0.0152,
+      "tube": 0.003,
+      "segments": 8
+    },
+    {
+      "shape": "torus",
+      "color": "#382214",
+      "position": [0, 0.188, 0],
+      "radius": 0.0153,
+      "tube": 0.003,
+      "segments": 8
+    },
+    {
+      "shape": "cylinder",
+      "color": "#b89535",
+      "position": [0, 0.203, 0],
+      "radiusTop": 0.018,
+      "radiusBottom": 0.0155,
+      "height": 0.014,
+      "segments": 8
+    },
+    {
+      "shape": "box",
+      "color": "#b89535",
+      "position": [0, 0.222, 0],
+      "size": [0.06, 0.028, 0.026]
+    },
+    {
+      "shape": "box",
+      "color": "#d4af37",
+      "position": [0, 0.222, 0.014],
+      "rotation": [0, 0, 45],
+      "size": [0.016, 0.016, 0.006]
+    },
+    {
+      "shape": "box",
+      "color": "#d4af37",
+      "position": [0, 0.222, -0.014],
+      "rotation": [0, 0, 45],
+      "size": [0.016, 0.016, 0.006]
+    },
+    {
+      "shape": "cylinder",
+      "color": "#b89535",
+      "position": [-0.072, 0.222, 0],
+      "rotation": [0, 0, 90],
+      "radiusTop": 0.008,
+      "radiusBottom": 0.012,
+      "height": 0.088,
+      "segments": 6
+    },
+    {
+      "shape": "cylinder",
+      "color": "#b89535",
+      "position": [0.072, 0.222, 0],
+      "rotation": [0, 0, -90],
+      "radiusTop": 0.008,
+      "radiusBottom": 0.012,
+      "height": 0.088,
+      "segments": 6
+    },
+    {
+      "shape": "sphere",
+      "color": "#d4af37",
+      "position": [-0.118, 0.222, 0],
+      "radius": 0.012,
+      "segments": 8
+    },
+    {
+      "shape": "sphere",
+      "color": "#d4af37",
+      "position": [0.118, 0.222, 0],
+      "radius": 0.012,
+      "segments": 8
+    },
+    {
+      "shape": "box",
+      "color": "#7a8590",
+      "position": [0, 0.252, 0],
+      "size": [0.056, 0.032, 0.015]
+    },
+    {
+      "shape": "extrude",
+      "color": "#cfd8e0",
+      "position": [0, 0.236, 0],
+      "outline": [[-0.027, 0], [0.027, 0], [0.019, 0.65], [0, 0.804], [-0.019, 0.65]],
+      "depth": 0.004
+    },
+    {
+      "shape": "extrude",
+      "color": "#aeb9c4",
+      "position": [0, 0.236, 0],
+      "outline": [[-0.017, 0], [0.017, 0], [0.011, 0.64], [0, 0.77], [-0.011, 0.64]],
+      "depth": 0.009
+    },
+    {
+      "shape": "extrude",
+      "color": "#dce4ec",
+      "position": [0, 0.236, 0],
+      "outline": [[-0.007, 0], [0.007, 0], [0.004, 0.63], [0, 0.73], [-0.004, 0.63]],
+      "depth": 0.013
+    },
+    {
+      "shape": "box",
+      "color": "#646f7a",
+      "position": [0, 0.51, 0.0068],
+      "size": [0.008, 0.48, 0.002]
+    },
+    {
+      "shape": "box",
+      "color": "#646f7a",
+      "position": [0, 0.51, -0.0068],
+      "size": [0.008, 0.48, 0.002]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "palette": {
+    "a": "#1a1c2c",
+    "b": "#8c1d2b",
+    "c": "#d92b3a",
+    "d": "#ff595e",
+    "e": "#ffffff",
+    "f": "#5c3a21",
+    "g": "#3b7d3b",
+    "h": "#6ab04c"
+  },
+  "frames": [
+    [
+      "................................",
+      "................................",
+      "................aa..............",
+      "...............affa.aaa.........",
+      "...............afaaahgha........",
+      "...............aafahggga........",
+      "..........aaaaa.afaaaaa.........",
+      "........aacccccaafacccaa........",
+      ".......acddccccaaacccccca.......",
+      "......acdddcccccccccccccca......",
+      ".....acddeedccccccccccccbba.....",
+      "....acddeedccccccccccccccbba....",
+      "....acddeddccccccccccccccbba....",
+      "...acdddcccccccccccccccccbbba...",
+      "...acddccccccccccccccccccbbba...",
+      "...acddccccccccccccccccccbbba...",
+      "...acddccccccccccccccccccbbba...",
+      "...acdcccccccccccccccccccbbba...",
+      "...acccccccccccccccccccccbbba...",
+      "....acccccccccccccccccccbbba....",
+      "....abcccccccccccccccccbbbba....",
+      "....abccccccccccccccccbbbbba....",
+      ".....abccccccccccccccbbbbba.....",
+      ".....abbcccccccccccccbbbbba.....",
+      "......abbcccccccccccbbbbba......",
+      ".......abbbccccccbbbbbbba.......",
+      "........abbbbbbbbbbbbbba........",
+      ".........aabbbbaaabbbaa.........",
+      "...........aaaa..aaaa...........",
+      "................................",
+      "................................",
+      "................................"
+    ]
+  ]
+}
