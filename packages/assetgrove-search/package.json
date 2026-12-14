@@ -81,12 +81,12 @@
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
-    "@lancedb/lancedb": "0.42.0",
+    "@lancedb/lancedb": "0.42.1",
     "apache-arrow": "21.2.0",
     "pngjs": "7.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@clockgrove/assetgrove": "link:../..",
     "@types/node": "24.19.2",
     "@types/pngjs": "6.0.5",
