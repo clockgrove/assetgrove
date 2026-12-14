@@ -168,10 +168,10 @@ importers:
     dependencies:
       '@huggingface/transformers':
         specifier: 4.3.2
-        version: 4.3.2(@types/node@24.19.2)
+        version: 4.3.2(@types/node@24.19.4)
       '@lancedb/lancedb':
         specifier: 0.42.1
-        version: 0.42.1(@types/node@24.19.2)(apache-arrow@21.2.0)
+        version: 0.42.1(@types/node@24.19.4)(apache-arrow@21.2.0)
       apache-arrow:
         specifier: 21.2.0
         version: 21.2.0
@@ -186,8 +186,8 @@ importers:
         specifier: link:../..
         version: link:../..
       '@types/node':
-        specifier: 24.19.2
-        version: 24.19.2
+        specifier: 24.19.4
+        version: 24.19.4
       '@types/pngjs':
         specifier: 6.0.5
         version: 6.0.5
@@ -530,8 +530,8 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@types/node@24.19.2':
-    resolution: {integrity: sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==}
+  '@types/node@24.19.4':
+    resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
   '@types/node@25.9.9':
     resolution: {integrity: sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w==}
@@ -844,13 +844,13 @@ snapshots:
 
   '@huggingface/tokenizers@0.2.0': {}
 
-  '@huggingface/transformers@4.3.2(@types/node@24.19.2)':
+  '@huggingface/transformers@4.3.2(@types/node@24.19.4)':
     dependencies:
       '@huggingface/jinja': 0.5.13
       '@huggingface/tokenizers': 0.2.0
       onnxruntime-node: 1.30.0
       onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
-      sharp: 0.35.5(@types/node@24.19.2)
+      sharp: 0.35.5(@types/node@24.19.4)
     transitivePeerDependencies:
       - '@types/node'
 
@@ -981,7 +981,7 @@ snapshots:
   '@lancedb/lancedb-win32-x64-msvc@0.42.1':
     optional: true
 
-  '@lancedb/lancedb@0.42.1(@types/node@24.19.2)(apache-arrow@21.2.0)':
+  '@lancedb/lancedb@0.42.1(@types/node@24.19.4)(apache-arrow@21.2.0)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       apache-arrow: 21.2.0
@@ -994,7 +994,7 @@ snapshots:
       '@lancedb/lancedb-linux-x64-musl': 0.42.1
       '@lancedb/lancedb-win32-arm64-msvc': 0.42.1
       '@lancedb/lancedb-win32-x64-msvc': 0.42.1
-      '@types/node': 24.19.2
+      '@types/node': 24.19.4
 
   '@opentelemetry/api@1.10.0': {}
 
@@ -1018,7 +1018,7 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@types/node@24.19.2':
+  '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
 
@@ -1028,7 +1028,7 @@ snapshots:
 
   '@types/pngjs@6.0.5':
     dependencies:
-      '@types/node': 24.19.2
+      '@types/node': 24.19.4
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
@@ -1185,7 +1185,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 24.19.2
+      '@types/node': 24.19.4
       long: 5.3.2
 
   reflect-metadata@0.2.2: {}
@@ -1196,7 +1196,7 @@ snapshots:
     dependencies:
       type-fest: 0.20.2
 
-  sharp@0.35.5(@types/node@24.19.2):
+  sharp@0.35.5(@types/node@24.19.4):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -1227,7 +1227,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.5
       '@img/sharp-win32-ia32': 0.35.5
       '@img/sharp-win32-x64': 0.35.5
-      '@types/node': 24.19.2
+      '@types/node': 24.19.4
 
   tslib@2.9.1: {}
 
