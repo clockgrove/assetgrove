@@ -11,7 +11,7 @@ import type * as Cats from "colorjs.io/src/CATs.js";
 
 /**
  * colorjs.io, loaded on first use by literal specifiers a bundler follows. TypeScript reads the
- * parts used from ./colorjs/ (`paths` in tsconfig.json), not the package's DOM-typed declarations.
+ * parts used from types/colorjs/ (`paths` in tsconfig.json), not the package's DOM-typed declarations.
  */
 type ColorJs = typeof Fn & typeof Cats;
 let lib: ColorJs;

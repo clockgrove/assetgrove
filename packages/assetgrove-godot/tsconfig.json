@@ -16,8 +16,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "paths": {
-      "colorjs.io/fn": ["../../src/image/colorjs/fn.d.ts"],
-      "colorjs.io/src/CATs.js": ["../../src/image/colorjs/cats.d.ts"]
+      "colorjs.io/fn": ["../../types/colorjs/fn.d.ts"],
+      "colorjs.io/src/CATs.js": ["../../types/colorjs/cats.d.ts"]
     }
   },
   "include": [
