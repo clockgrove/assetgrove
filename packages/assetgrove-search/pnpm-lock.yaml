@@ -168,10 +168,10 @@ importers:
     dependencies:
       '@huggingface/transformers':
         specifier: 4.3.2
-        version: 4.3.2(@types/node@24.19.2)
+        version: 4.3.2(@types/node@26.6.11)
       '@lancedb/lancedb':
         specifier: 0.42.1
-        version: 0.42.1(@types/node@24.19.2)(apache-arrow@21.2.0)
+        version: 0.42.1(@types/node@26.6.11)(apache-arrow@21.2.0)
       apache-arrow:
         specifier: 21.2.0
         version: 21.2.0
@@ -186,8 +186,8 @@ importers:
         specifier: link:../..
         version: link:../..
       '@types/node':
-        specifier: 24.19.2
-        version: 24.19.2
+        specifier: 26.6.11
+        version: 26.6.11
       '@types/pngjs':
         specifier: 6.0.5
         version: 6.0.5
@@ -530,11 +530,11 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@types/node@24.19.2':
-    resolution: {integrity: sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==}
-
   '@types/node@25.9.9':
     resolution: {integrity: sha512-b4e2xxj/yMeT2hNlD6x7zNFiQK2Dlmkb9CQ6v3/1G2RezKN4YS2lcEv8lzGm1mhs4f2lM4yNAMI/zUDBZBBt7w==}
+
+  '@types/node@26.6.11':
+    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
 
   '@types/pngjs@6.0.5':
     resolution: {integrity: sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==}
@@ -786,6 +786,9 @@ packages:
   undici-types@7.24.6:
     resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
+
 ignoredOptionalDependencies:
   - '@huggingface/transformers'
   - openai
@@ -844,13 +847,13 @@ snapshots:
 
   '@huggingface/tokenizers@0.2.0': {}
 
-  '@huggingface/transformers@4.3.2(@types/node@24.19.2)':
+  '@huggingface/transformers@4.3.2(@types/node@26.6.11)':
     dependencies:
       '@huggingface/jinja': 0.5.13
       '@huggingface/tokenizers': 0.2.0
       onnxruntime-node: 1.30.0
       onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
-      sharp: 0.35.5(@types/node@24.19.2)
+      sharp: 0.35.5(@types/node@26.6.11)
     transitivePeerDependencies:
       - '@types/node'
 
@@ -981,7 +984,7 @@ snapshots:
   '@lancedb/lancedb-win32-x64-msvc@0.42.1':
     optional: true
 
-  '@lancedb/lancedb@0.42.1(@types/node@24.19.2)(apache-arrow@21.2.0)':
+  '@lancedb/lancedb@0.42.1(@types/node@26.6.11)(apache-arrow@21.2.0)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       apache-arrow: 21.2.0
@@ -994,7 +997,7 @@ snapshots:
       '@lancedb/lancedb-linux-x64-musl': 0.42.1
       '@lancedb/lancedb-win32-arm64-msvc': 0.42.1
       '@lancedb/lancedb-win32-x64-msvc': 0.42.1
-      '@types/node': 24.19.2
+      '@types/node': 26.6.11
 
   '@opentelemetry/api@1.10.0': {}
 
@@ -1018,17 +1021,17 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@types/node@24.19.2':
-    dependencies:
-      undici-types: 7.24.6
-
   '@types/node@25.9.9':
     dependencies:
       undici-types: 7.24.6
 
+  '@types/node@26.6.11':
+    dependencies:
+      undici-types: 8.9.0
+
   '@types/pngjs@6.0.5':
     dependencies:
-      '@types/node': 24.19.2
+      '@types/node': 26.6.11
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
@@ -1185,7 +1188,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 24.19.2
+      '@types/node': 26.6.11
       long: 5.3.2
 
   reflect-metadata@0.2.2: {}
@@ -1196,7 +1199,7 @@ snapshots:
     dependencies:
       type-fest: 0.20.2
 
-  sharp@0.35.5(@types/node@24.19.2):
+  sharp@0.35.5(@types/node@26.6.11):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -1227,7 +1230,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.5
       '@img/sharp-win32-ia32': 0.35.5
       '@img/sharp-win32-x64': 0.35.5
-      '@types/node': 24.19.2
+      '@types/node': 26.6.11
 
   tslib@2.9.1: {}
 
@@ -1257,3 +1260,5 @@ snapshots:
       '@typescript/typescript-win32-x64': 7.0.2
 
   undici-types@7.24.6: {}
+
+  undici-types@8.9.0: {}
