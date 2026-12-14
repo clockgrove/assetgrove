@@ -6,41 +6,18 @@
  */
 import { createRaster } from "./raster.ts";
 import type { Raster } from "./raster.ts";
-
-/** A colorjs.io colour space, as this module uses one. */
-interface ColorSpace {
-  readonly id: string;
-  readonly white: readonly number[];
-}
-interface PlainColor {
-  space: ColorSpace;
-  coords: readonly (number | null)[];
-  alpha: number;
-}
-
-/** The parts of colorjs.io this module uses. */
-interface ColorJs {
-  /** ΔE OK: the Euclidean distance of two colours in OKLab. */
-  deltaEOK(a: PlainColor, b: PlainColor): number;
-  /** `color` in `space`; a powerless coordinate (an achromatic hue) is null or NaN. */
-  to(color: PlainColor, space: ColorSpace): PlainColor;
-  /** The XYZ chromatic adaptation matrix from white `from` to white `to` by transform `method`. */
-  adapt(from: readonly number[], to: readonly number[], method: string): number[][];
-  OKLab: ColorSpace;
-  OKLCH: ColorSpace;
-  sRGB: ColorSpace;
-  XYZ_D65: ColorSpace;
-}
+import type * as Fn from "colorjs.io/fn";
+import type * as Cats from "colorjs.io/src/CATs.js";
 
 /**
- * colorjs.io, loaded on first use by a specifier TypeScript does not follow: its own types
- * reference the DOM library, which clashes with Node's web types, so the parts used are typed above.
+ * colorjs.io, loaded on first use by literal specifiers a bundler follows. TypeScript reads the
+ * parts used from types/colorjs/ (`paths` in tsconfig.json), not the package's DOM-typed declarations.
  */
-const COLORJS = "colorjs.io";
+type ColorJs = typeof Fn & typeof Cats;
 let lib: ColorJs;
 async function loadColorJs(): Promise<ColorJs> {
-  const [fn, cats] = await Promise.all([import(`${COLORJS}/fn`), import(`${COLORJS}/src/CATs.js`)]);
-  return { ...fn, adapt: cats.adapt } as ColorJs;
+  const [fn, cats] = await Promise.all([import("colorjs.io/fn"), import("colorjs.io/src/CATs.js")]);
+  return { ...fn, adapt: cats.adapt };
 }
 
 /** Clusters closer than this colour difference (ΔE OK, Euclidean in OKLab) are one colour. */
@@ -85,12 +62,12 @@ export interface Measurement {
   saturation: { min: number; max: number };
 }
 
-const colour = (space: ColorSpace, coords: readonly number[]) => ({ space, coords, alpha: 1 });
+const colour = (space: Fn.ColorSpace, coords: readonly number[]) => ({ space, coords, alpha: 1 });
 const unit = (n: number) => Math.min(1, Math.max(0, n));
 const round = (n: number, digits: number) => Number(n.toFixed(digits));
 
 /** An sRGB colour, clamped into its gamut, as 8-bit channels. */
-function bytes(s: ColorSpace, coords: readonly number[]): [number, number, number] {
+function bytes(s: Fn.ColorSpace, coords: readonly number[]): [number, number, number] {
   const rgb = lib.to(colour(s, coords), lib.sRGB).coords;
   return rgb.map((c) => Math.round(unit(Number(c) || 0) * 255)) as [number, number, number];
 }
