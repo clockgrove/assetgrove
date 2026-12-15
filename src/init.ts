@@ -21,7 +21,7 @@ import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extens
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
-import { suggestRoles, type SuggestedRole } from "./providers/set.ts";
+import { limitProviderIds, suggestRoles, type SuggestedRole } from "./providers/set.ts";
 import type { Settings } from "./settings.ts";
 import type { TargetProfile } from "./types.ts";
 
@@ -179,6 +179,8 @@ export interface InitStep {
   settings?: Record<string, boolean>;
   /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
   suggestedRoles?: Record<string, SuggestedRole>;
+  /** For the settings step: the ids `settings_change` takes as `provider` under these settings. */
+  providerIds?: string[];
   /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
   referenceImages?: { orientation: "applied"; metadata: "removed" };
 }
@@ -604,6 +606,7 @@ export async function initProject(
       }),
     );
   const providers = options.providers ?? [];
+  const providerIds = limitProviderIds(context.settings, providers, adapters);
   const steps: InitStep[] = [
     {
       id: "guard",
@@ -632,7 +635,8 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change so the person declares the caps and the provider's limit; only their confirmation writes ${context.settings.path}. Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      detail: `The agent calls settings_change so the person declares the caps and the provider's limit; only their confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its provider argument takes ${providerIds.join(", ")} (providerIds), one a call; a limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      ...(providerIds.length > 0 && { providerIds }),
       ...(providers.length > 0 && { suggestedRoles: suggestRoles(providers, adapters) }),
     },
     ...gitSteps(root),

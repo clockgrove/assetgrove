@@ -65,7 +65,7 @@ export const CORE_PEER = "^1.0.0";
 export const CORE_PACKAGE = {
   dir: ".",
   name: "@clockgrove/assetgrove",
-  files: ["dist", "policy", "skills"],
+  files: ["dist", "policy", "rig", "skills"],
 } as const;
 
 /** Core's skill. */

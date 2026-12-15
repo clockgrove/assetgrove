@@ -39,10 +39,10 @@ Sets up a target repository, returning next steps. Never interactive; calls no m
 It returns:
 
 - `defaults`: each option init filled, with its value.
-- `steps` (`{id, status, detail}`): the guard, files, Git LFS, the `--harness` key recipe, `settings` (call `settings_change`), `spend-check` and notices.
+- `steps` (`{id, status, detail}`): guard, files, Git LFS, the `--harness` key recipe, `settings` (`settings_change`, `provider` from `providerIds`), `spend-check` and notices.
 - `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default).
 - `providers`: each route's operation, host, provider terms and retention.
-- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, and any `delegation`.
+- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, any `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `harness`, `providers`, `overwrite`.
 

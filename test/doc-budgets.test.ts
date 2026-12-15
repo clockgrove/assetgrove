@@ -26,7 +26,7 @@ const BUDGETS: Record<string, number> = {
   "docs/props-3d.md": 1050,
   "docs/look-dev.md": 1950,
   "docs/materials.md": 1450,
-  "docs/examples/rig/README.md": 750,
+  "rig/README.md": 750,
   "docs/extensions.md": 3956,
   "docs/release.md": 1900,
   "CONTRIBUTING.md": 500,

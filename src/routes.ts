@@ -1416,10 +1416,16 @@ export function routeFields(
 export class RouteUnavailableError extends Error {
   readonly code = "route_unavailable";
   readonly operation: string;
-  constructor(operation: string, message: string) {
+  /**
+   * When the settings hold no provider entry: the ids to declare first with `settings change
+   * --provider <id>`, any one of which would serve the operation by its default route.
+   */
+  readonly providerIds?: readonly string[];
+  constructor(operation: string, message: string, providerIds?: readonly string[]) {
     super(message);
     this.name = "RouteUnavailableError";
     this.operation = operation;
+    if (providerIds !== undefined) this.providerIds = providerIds;
   }
 }
 
@@ -1517,13 +1523,17 @@ const STAND_IN_ADAPTER = "scripted";
  * the override sets replaces the default's, one it leaves out is kept on the same pair and absent on
  * a changed one; those that differ from the route's own default (the adapter's model route when the
  * override names one, else the default of the route's own provider) are its `keyedRouteOptions`. Throws `RouteUnavailableError` when the result names no
- * configured provider whose adapter has the role's capability.
+ * configured provider whose adapter has the role's capability. `declarable` is given only when the
+ * settings hold no provider entry: the adapters a first entry can be declared for, the preferred
+ * one first. The refusal then names the step that comes before any route (`providerIds`): the
+ * preferred adapter when its default routes serve the operation, else every one whose do.
  */
 export function resolveRoute(
   settings: Pick<Settings, "roles" | "routes">,
   operation: string,
   providers: readonly RouteProvider[],
   operations: Readonly<Record<string, string>> = OPERATION_ROLES,
+  declarable: readonly RouteProvider["adapter"][] = [],
 ): Route {
   const role = roleOf(operation, operations);
   const capability = role !== undefined ? ROLE_CAPABILITY[role] : undefined;
@@ -1532,10 +1542,10 @@ export function resolveRoute(
     .join(" or ");
   const what = `the ${operation} operation${role !== undefined ? ` (role ${role})` : ""}`;
   // An operation of a kind, outside core's table, takes its role's default where its adapter has none of its own.
-  const defaultFor = (p: RouteProvider): Route | undefined =>
-    p.adapter.defaultRoutes?.[operation] ??
+  const defaultFor = ({ adapter }: Pick<RouteProvider, "adapter">): Route | undefined =>
+    adapter.defaultRoutes?.[operation] ??
     (role !== undefined && !Object.hasOwn(OPERATION_ROLES, operation)
-      ? p.adapter.defaultRoutes?.[ROLE_DEFAULT_OPERATION[role] ?? ""]
+      ? adapter.defaultRoutes?.[ROLE_DEFAULT_OPERATION[role] ?? ""]
       : undefined);
   const candidates = providers
     .filter((p) => p.adapter.id !== STAND_IN_ADAPTER && defaultFor(p))
@@ -1648,6 +1658,16 @@ export function resolveRoute(
   } else if (fallback !== undefined) {
     route = fallback;
   } else {
+    const serving = declarable
+      .filter((adapter) => adapter.id !== STAND_IN_ADAPTER && defaultFor({ adapter }))
+      .map((adapter) => adapter.id);
+    const first = serving[0] === declarable[0]?.id ? serving.slice(0, 1) : serving;
+    if (first.length > 0)
+      throw new RouteUnavailableError(
+        operation,
+        `route unavailable: the developer settings hold no provider, so none serves ${what}; first declare one and the limit its key carries, which a person confirms: assetgrove settings change --provider ${first.join("|")} --limit-kind <kind>`,
+        first,
+      );
     throw new RouteUnavailableError(
       operation,
       `route unavailable: no configured provider serves ${what}; set ${fields} in the developer settings to a configured provider${capability !== undefined ? ` whose adapter has the ${capability} capability` : ""}`,
@@ -1757,12 +1777,13 @@ export function resolveRoutes(
   settings: Pick<Settings, "roles" | "routes">,
   providers: readonly RouteProvider[],
   operations: Readonly<Record<string, string>> = OPERATION_ROLES,
+  declarable: readonly RouteProvider["adapter"][] = [],
 ): Routes {
   const resolved: Record<string, Route> = {};
   const unavailable = new Map<string, RouteUnavailableError | RouteAmbiguousError>();
   for (const operation of knownOperations(settings, operations)) {
     try {
-      resolved[operation] = resolveRoute(settings, operation, providers, operations);
+      resolved[operation] = resolveRoute(settings, operation, providers, operations, declarable);
     } catch (error) {
       if (!(error instanceof RouteUnavailableError || error instanceof RouteAmbiguousError)) {
         throw error;
@@ -1777,7 +1798,8 @@ export function resolveRoutes(
         if (error instanceof RouteAmbiguousError) {
           throw new RouteAmbiguousError(error.operation, error.candidates, error.field);
         }
-        if (error !== undefined) throw new RouteUnavailableError(error.operation, error.message);
+        if (error !== undefined)
+          throw new RouteUnavailableError(error.operation, error.message, error.providerIds);
       }
       return Reflect.get(target, key, receiver) as unknown;
     },

@@ -24,7 +24,7 @@ import { enforcePromptPolicy } from "../policy/text.ts";
 import { resolveRoutes, roleOf, OPERATION_ROLES } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import type { Settings } from "../settings.ts";
-import { CORE_ADAPTERS, createProviders } from "./adapter.ts";
+import { adapterOf, CORE_ADAPTERS, createProviders, gatewayAdapter } from "./adapter.ts";
 import type { ConfiguredProvider, ProviderAdapter } from "./adapter.ts";
 
 /** The provider that serves a call, and the id its calls are recorded under. */
@@ -100,9 +100,18 @@ export class ProviderSet implements GenerationProvider {
     } = {},
   ): ProviderSet {
     const configured = createProviders(settings, options);
+    // With no provider entry, an unserved route's refusal names the one to declare first: the
+    // id init's settings step names, ahead of core's other adapters.
+    const first = limitProviderIds(settings, []);
+    const declarable =
+      Object.keys(settings.providers).length > 0
+        ? []
+        : [...CORE_ADAPTERS].sort(
+            (a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id)),
+          );
     const set = new ProviderSet(
       configured,
-      resolveRoutes(settings, configured, options.operations),
+      resolveRoutes(settings, configured, options.operations, declarable),
       options.script !== undefined,
       options.promptAllow ?? [],
     );
@@ -184,6 +193,26 @@ export class ProviderSet implements GenerationProvider {
   decide(_request: DecisionRequest): Promise<DecisionResult> {
     return this.#direct();
   }
+}
+
+/**
+ * The ids `settings change` takes as its provider under these settings (`checkChange`): every
+ * entry of the settings, then each core adapter of `asked` (init's `--providers`) that no entry
+ * uses. With neither entries nor `asked` it is the gateway's id, the adapter whose key the key
+ * recipe registers. A limit confirmed for a core adapter id with no entry creates the entry.
+ * init's settings step returns them, and a `route_unavailable` refusal under settings with no
+ * provider names the same one (`ProviderSet.fromSettings`).
+ */
+export function limitProviderIds(
+  settings: Pick<Settings, "providers">,
+  asked: readonly string[],
+  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
+): string[] {
+  const entries = Object.keys(settings.providers).sort();
+  const used = new Set(entries.map((id) => adapterOf(id, settings.providers[id]!, adapters)?.id));
+  const wanted = entries.length > 0 || asked.length > 0 ? asked : [gatewayAdapter.id];
+  const core = new Set(CORE_ADAPTERS.map((adapter) => adapter.id));
+  return [...entries, ...wanted.filter((id) => core.has(id) && !used.has(id))];
 }
 
 /** A role's suggested route: the adapter that would serve it and the model. */

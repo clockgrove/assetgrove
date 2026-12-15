@@ -51,7 +51,9 @@ target directory's name; defaults lists each option init filled and the value it
 
 Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
 written), files, the key recipe's steps for --harness (needs-person), settings (needs-person: the
-agent calls settings_change), spend-check (to-run) and two notices; bibleQuestions to draft the
+agent calls settings_change with a provider from the step's providerIds, which are the settings'
+provider entries, else the adapter whose entry a confirmed limit creates), spend-check (to-run)
+and two notices; bibleQuestions to draft the
 bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
 values and their source); adapters, each adapter of a listed extension pack with its hosts and key
 variable; packSettings, each listed pack's settings (its extensionSettings block with the pack's

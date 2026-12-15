@@ -78,7 +78,7 @@ Every option but `--directory` has a default: `--profile-preset sprite-32` (use 
 
 It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. It leaves identical files alone and refuses to overwrite a changed one without `--overwrite`.
 
-It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question, which has no default. Its `providers` field says where each route sends data; providers may retain it. Reference images go without their metadata.
+It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question (no default). Its `providers` field says where each route sends data; providers may retain it. Reference images go metadata-free.
 
 ## 5. Settings: caps and the provider's limit
 
@@ -88,7 +88,7 @@ The developer settings are one file per user, outside every repository. Make its
 mkdir -p ~/.config/assetgrove
 ```
 
-The agent calls `settings_change` with the caps and your provider's limit. Only your confirmation writes them: in the form, or with `npx assetgrove confirm <id>`. It can also add a pack, such as search. Provider endpoints and roles are hand edits ([settings.md](settings.md)). Then check each provider's limit:
+The agent calls `settings_change` with the caps and your provider's limit, under the id `init` names (`vercel-ai-gateway`). Only your confirmation writes them: in the form, or with `npx assetgrove confirm <id>`. It can also add a pack, such as search. Provider endpoints and roles are hand edits ([settings.md](settings.md)). Then check each provider's limit:
 
 ```sh
 npx assetgrove spend check
