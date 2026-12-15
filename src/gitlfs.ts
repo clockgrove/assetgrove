@@ -6,7 +6,7 @@
 import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { gitDirSet } from "./env.ts";
 import { InputError } from "./errors.ts";
 
@@ -106,9 +106,12 @@ export function requireWorkTree(path: string): void {
   if (!insideWorkTree(path)) throw new GitRequiredError(path);
 }
 
-/** The version line of `git lfs version`, or undefined when Git LFS is not installed. */
+/**
+ * The version line of `git lfs version`, or undefined when Git LFS is not installed. Like the two
+ * readings below, it takes a directory that may not exist yet (init's preview of a new library).
+ */
 export function lfsVersion(cwd: string): string | undefined {
-  const result = git(cwd, ["lfs", "version"]);
+  const result = git(existingDir(cwd), ["lfs", "version"]);
   return result.status === 0 ? result.stdout.trim() : undefined;
 }
 
@@ -196,7 +199,8 @@ export function withBlock(text: string): string {
 }
 
 /** Whether the repository's pre-push hook runs Git LFS. */
-export function lfsHooksInstalled(cwd: string): boolean {
+export function lfsHooksInstalled(dir: string): boolean {
+  const cwd = existingDir(dir);
   const result = git(cwd, ["rev-parse", "--git-path", "hooks/pre-push"]);
   if (result.status !== 0) return false;
   const hook = result.stdout.trim();
@@ -208,19 +212,42 @@ export function lfsHooksInstalled(cwd: string): boolean {
   }
 }
 
-/** The bytes of the LFS objects committed under `dir`, from `git lfs ls-files`; 0 when none. */
+/** A pointer file's most bytes (the Git LFS specification): a larger blob is never read. */
+const POINTER_MAX_BYTES = 1024;
+
+/**
+ * The bytes of the LFS objects committed under `dir`: the sizes the pointer files in HEAD's tree
+ * name; 0 when none. It reads Git's own objects and never runs `git lfs ls-files`, which writes
+ * `lfs.repositoryformatversion` into the repository's config: init changes nothing it does not list.
+ */
 export function lfsSize(dir: string): number {
-  const prefix = git(dir, ["rev-parse", "--show-prefix"]).stdout.trim();
-  const result = git(dir, ["lfs", "ls-files", "--json"]);
-  if (result.status !== 0) return 0;
-  try {
-    const parsed = JSON.parse(result.stdout) as {
-      files: Array<{ name: string; size: number }> | null;
-    };
-    return (parsed.files ?? [])
-      .filter((file) => file.name.startsWith(prefix))
-      .reduce((sum, file) => sum + file.size, 0);
-  } catch {
-    return 0;
+  const cwd = existingDir(dir);
+  // The part of `dir` that does not exist yet is appended as written: nothing there is a link.
+  const rest = relative(cwd, resolve(dir)).split(sep).filter(Boolean);
+  const prefix = `${git(cwd, ["rev-parse", "--show-prefix"]).stdout.trim()}${rest.join("/")}`;
+  const tree = git(cwd, [
+    ...["ls-tree", "-r", "-l", "-z", "--full-tree", "HEAD"],
+    ...(prefix === "" ? [] : ["--", prefix.replace(/\/$/, "")]),
+  ]);
+  if (tree.status !== 0) return 0;
+  const small = tree.stdout
+    .split("\0")
+    .map((entry) => /^\d+ blob ([0-9a-f]+) +(\d+)\t/.exec(entry))
+    .filter((match) => match !== null && Number(match[2]) < POINTER_MAX_BYTES)
+    .map((match) => match![1]!);
+  if (small.length === 0) return 0;
+  const blobs = spawnSync("git", ["cat-file", "--batch"], { cwd, input: small.join("\n") });
+  if (blobs.status !== 0) return 0;
+  let total = 0;
+  for (let at = 0; at < blobs.stdout.length; ) {
+    // Each object is `<oid> blob <bytes>`, a newline, its content and a newline.
+    const end = blobs.stdout.indexOf(10, at);
+    const bytes = Number(blobs.stdout.subarray(at, end).toString().split(" ")[2]);
+    const text = blobs.stdout.subarray(end + 1, end + 1 + bytes).toString();
+    const size = /^size (\d+)$/m.exec(text);
+    if (text.startsWith("version https://git-lfs.github.com/spec/v1\n") && size)
+      total += Number(size[1]);
+    at = end + 1 + bytes + 1;
   }
+  return total;
 }

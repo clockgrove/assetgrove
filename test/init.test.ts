@@ -1,7 +1,14 @@
 import { resetSettings, settingsPath, writeSettings } from "./fixtures/env.ts";
 import { git } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, symlinkSync, realpathSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
@@ -9,12 +16,15 @@ import { after, test } from "node:test";
 import { parseDocument } from "yaml";
 import { commands } from "../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../src/commands/runner.ts";
-import { routeDataFlows } from "../src/dataflows.ts";
+import { providerFacts } from "../src/dataflows.ts";
 import { REFUSED_VARIABLES, replaceEnv } from "../src/env.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { searchSteps } from "../src/init.ts";
-import { loadSettings } from "../src/settings.ts";
+import { OPERATION_ROLES, OPERATION_SENDS } from "../src/routes.ts";
+import { LIMIT_KINDS, loadSettings } from "../src/settings.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
+import { Client } from "@modelcontextprotocol/client";
 
 const temporary: string[] = [];
 after(() => {
@@ -24,6 +34,7 @@ after(() => {
 // Built at run time, so this tracked file never holds an assignment.
 const OPENAI = ["OPENAI", "API", "KEY"].join("_");
 const GATEWAY = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
+const TRIPO = ["TRIPO", "API", "KEY"].join("_");
 const KEY_VALUE = `agk-test-${"fedcba9876543210"}-synthetic-init`;
 
 function tempDir(): string {
@@ -43,7 +54,10 @@ interface Result {
 /** The parsed --json output. */
 interface InitJson {
   defaults: Record<string, string>;
-  files: Array<{ path: string; role: string; status: string }>;
+  files: Array<{ path: string; role: string; status: string; adds?: string[] }>;
+  preview?: boolean;
+  apply: { command: string; mcp: { tool: string; arguments: Record<string, unknown> } };
+  sentKinds: Record<string, string>;
   steps: Array<{
     id: string;
     status: string;
@@ -51,7 +65,19 @@ interface InitJson {
     detail: string;
     providerIds?: string[];
   }>;
-  providers: unknown;
+  providers: Array<{
+    providerId: string;
+    declared: boolean;
+    host: string | null;
+    upstreams: string[];
+    keyEnv: string;
+    keySeen: boolean;
+    signUpUrl: string;
+    keyUrl: string;
+    limitKinds: string[];
+    receives: Record<string, string[]>;
+  }>;
+  keys: Array<Record<string, unknown>>;
   audioQuestions: Array<{
     field: string;
     question: string;
@@ -301,13 +327,13 @@ test("the settings step needs a person and the key recipe steps follow per harne
     });
     assert.ok(recipe.steps.length > 0);
     const ids = steps.map((s) => s.id);
-    const keySteps = steps.slice(ids.indexOf("files") + 1, ids.indexOf("settings"));
+    const keySteps = steps.slice(ids.indexOf("accounts") + 1, ids.indexOf("settings"));
     assert.deepEqual(
       keySteps.map((s) => s.id),
       recipe.steps.map((s) => s.id),
     );
     for (const step of keySteps) assert.equal(step.status, "needs-person", step.id);
-    assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(routeDataFlows(settings))));
+    assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(providerFacts(settings))));
     // The data-flow notice says how a reference image leaves (#1088).
     const retention = result.json.steps.find((s) => s.id === "notice.retention");
     assert.deepEqual((retention as { referenceImages?: unknown }).referenceImages, {
@@ -328,6 +354,167 @@ function freshMachine(): Record<string, string> {
     ...{ XDG_STATE_HOME: state, LOCALAPPDATA: state },
   };
 }
+
+/** Every file under `dir` and the machine's folders, `.git` included, with its content and mtime. */
+async function everything(dir: string, machine: Record<string, string>) {
+  const out: Record<string, string> = {};
+  const roots = [dir, dirname(machine["XDG_CONFIG_HOME"]!)];
+  for (const root of roots)
+    for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const path = join(entry.parentPath, entry.name);
+      out[path] = `${(await stat(path)).mtimeMs}:${await readFile(path, "base64")}`;
+    }
+  return out;
+}
+
+const APPLIED: Record<string, string> = {
+  "would-write": "written",
+  "would-change": "changed",
+  "would-overwrite": "overwritten",
+  unchanged: "unchanged",
+};
+
+test("init --preview writes nothing, and the same call without it changes exactly the files it listed (#1073)", async () => {
+  const machine = freshMachine();
+  const dir = tempDir();
+  await writeFile(join(dir, ".gitignore"), "node_modules/\n");
+  const args = (...more: string[]) => initArgs(dir, "Synthetic world", more);
+  const before = await everything(dir, machine);
+
+  const preview = await cli(args("--preview"), machine);
+  assert.equal(preview.code, 0, preview.stderr);
+  assert.deepEqual(await everything(dir, machine), before);
+  assert.deepEqual([preview.json.preview, preview.json.conflicts], [true, []]);
+  assert.deepEqual(preview.json.apply.mcp.arguments, {
+    directory: dir,
+    profilePreset: "sprite-32",
+    stylePreset: "cozy-storybook",
+    world: "Synthetic world",
+  });
+
+  // The same call for real reports each file as the preview said it would, and the tree, the
+  // settings and state folders and .git differ in those paths alone.
+  const real = await cli(args(), machine);
+  assert.equal(real.code, 0, real.stderr);
+  assert.deepEqual(
+    real.json.files,
+    preview.json.files.map((f) => ({ ...f, status: APPLIED[f.status] })),
+  );
+  const after = await everything(dir, machine);
+  assert.deepEqual(
+    Object.keys({ ...before, ...after })
+      .filter((path) => after[path] !== before[path])
+      .sort(),
+    real.json.files
+      .filter((f) => f.status !== "unchanged")
+      .map((f) => f.path)
+      .sort(),
+  );
+  const ignore = preview.json.files.find((f) => f.role === "gitignore")!;
+  assert.equal(ignore.status, "would-change");
+  assert.deepEqual((await readFile(ignore.path, "utf8")).split("\n").filter(Boolean), [
+    "node_modules/",
+    ...ignore.adds!,
+  ]);
+  const lfs = preview.json.files.find((f) => f.role === "gitattributes")!;
+  assert.ok(lfs.adds!.some((line) => line.includes("filter=lfs")));
+  assert.ok(lfs.adds!.every((line) => readFileSync(lfs.path, "utf8").split("\n").includes(line)));
+
+  // A differing file: the preview says the call would refuse, and it does; with --overwrite the
+  // preview says it would be replaced, and still writes nothing.
+  const bible = real.json.files.find((f) => f.role === "bible")!.path;
+  await writeFile(bible, "edited\n");
+  const edited = await everything(dir, machine);
+  const conflict = await cli(args("--preview"), machine);
+  assert.equal(conflict.code, 0, conflict.stderr);
+  assert.deepEqual(conflict.json.conflicts, [bible]);
+  assert.equal(conflict.json.files.find((f) => f.path === bible)!.status, "conflict");
+  assert.equal(conflict.json.steps.find((s) => s.id === "files")!.status, "refused");
+  const refused = await cli(args(), machine);
+  assert.deepEqual([refused.code, refused.json.conflicts], [2, [bible]]);
+  const replace = await cli(args("--overwrite", "--preview"), machine);
+  assert.equal(replace.json.files.find((f) => f.path === bible)!.status, "would-overwrite");
+  assert.deepEqual(await everything(dir, machine), edited);
+});
+
+test("over MCP with no settings file, init previews and its apply arguments write what it listed, and doctor says whether the server sees a listed provider's key", async () => {
+  const dir = tempDir();
+  const client = new Client({ name: "assetgrove-init-test", version: "0.0.0" });
+  await connectMcp(client, { env: { ...process.env, ...freshMachine(), [TRIPO]: KEY_VALUE } });
+  try {
+    const call = async (name: string, args: Record<string, unknown>) =>
+      (await client.callTool({ name, arguments: args })).structuredContent as InitJson;
+    const preview = await call("init", { directory: dir, preview: true });
+    assert.deepEqual(await snapshot(dir), {});
+    assert.ok(preview.files.length > 0);
+    assert.ok(preview.files.every((f) => f.status === "would-write"));
+    assert.deepEqual(preview.apply.mcp, { tool: "init", arguments: { directory: dir } });
+    const real = await call("init", preview.apply.mcp.arguments);
+    assert.deepEqual(
+      real.files,
+      preview.files.map((f) => ({ ...f, status: "written" })),
+    );
+    assert.deepEqual(Object.keys(await snapshot(dir)).sort(), real.files.map((f) => f.path).sort());
+
+    const doctor = await call("doctor", { target: dir, offline: true, providers: "tripo" });
+    assert.deepEqual(
+      doctor.keys.map((k) => [k["provider"], k["declared"], k["keyEnv"], k["keySeen"]]),
+      [["tripo", false, TRIPO, true]],
+    );
+    assert.ok(!JSON.stringify(doctor).includes(KEY_VALUE));
+  } finally {
+    await client.close();
+  }
+});
+
+test("with no settings file, init --providers lists each provider's account, key and what it receives, and doctor reports each key (#1074)", async () => {
+  const machine = { ...freshMachine(), [TRIPO]: KEY_VALUE };
+  const dir = tempDir();
+  const asked = ["--providers", "vercel-ai-gateway,tripo"];
+  const result = await cli(initArgs(dir, "Synthetic world", [...asked, "--preview"]), machine);
+  assert.equal(result.code, 0, result.stderr);
+  const [gateway, tripo] = result.json.providers as [
+    InitJson["providers"][0],
+    InitJson["providers"][0],
+  ];
+  assert.deepEqual(
+    [gateway.providerId, gateway.declared, gateway.host, gateway.keyEnv, gateway.keySeen],
+    ["vercel-ai-gateway", false, "ai-gateway.vercel.sh", GATEWAY, false],
+  );
+  assert.deepEqual(
+    [tripo.providerId, tripo.declared, tripo.host, tripo.keyEnv, tripo.keySeen, tripo.upstreams],
+    ["tripo", false, "api.tripo3d.ai", TRIPO, true, []],
+  );
+  assert.ok(gateway.upstreams.includes("google"));
+  for (const provider of [gateway, tripo]) {
+    assert.ok(URL.canParse(provider.signUpUrl) && URL.canParse(provider.keyUrl));
+    assert.ok(provider.limitKinds.length > 0);
+    for (const kind of provider.limitKinds)
+      assert.ok((LIMIT_KINDS as readonly string[]).includes(kind), kind);
+  }
+  // A photo goes only to the providers of the routes that carry one; Tripo is sent the bible's
+  // references and handles of its own models. Every core operation says what it carries.
+  assert.deepEqual(gateway.receives["photos"], ["turnaround", "reference-view"]);
+  assert.deepEqual(tripo.receives, {
+    photos: [],
+    references: ["model3d"],
+    sources: [],
+    library: [],
+    generated: ["rig3d", "clips3d"],
+  });
+  assert.deepEqual(Object.keys(result.json.sentKinds), Object.keys(tripo.receives));
+  assert.deepEqual(Object.keys(OPERATION_SENDS), Object.keys(OPERATION_ROLES));
+  assert.equal(result.json.steps.find((s) => s.id === "accounts")!.status, "needs-person");
+
+  const doctor = await cli(["doctor", "--target", dir, "--offline", ...asked, "--json"], machine);
+  assert.deepEqual(
+    doctor.json.keys.map((k) => [k["provider"], k["keyEnv"], k["keySeen"], k["keyUrl"]]),
+    [gateway, tripo].map((p) => [p.providerId, p.keyEnv, p.keySeen, p.keyUrl]),
+  );
+  for (const output of [result, doctor])
+    assert.ok(!output.stdout.includes(KEY_VALUE) && !output.stderr.includes(KEY_VALUE));
+});
 
 /** `confirm <id>` on that machine, as the person at its terminal who accepts. */
 async function confirmOn(machine: Record<string, string>, id: string) {

@@ -335,9 +335,12 @@ test("init lists a loaded pack's operation in its data flows, routed by its role
       },
       { settings, env: {}, extensions },
     );
-    const flow = result.providers.find((f) => f.operation === "pixel:still");
-    assert.ok(flow, "pixel:still is listed");
-    assert.equal(flow.providerId, "gateway");
+    const serving = result.providers.find((p) =>
+      p.routes.some((r) => r.operation === "pixel:still"),
+    );
+    assert.equal(serving?.providerId, "gateway");
+    // A kind's own operation has no entry in core's table: what it carries is not declared.
+    assert.deepEqual(serving.undeclaredOperations, ["pixel:still"]);
   } finally {
     resetSettings();
   }
