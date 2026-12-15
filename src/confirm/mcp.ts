@@ -16,7 +16,7 @@ import type { ClientCapabilities, ElicitRequestFormParams } from "@modelcontextp
 import { ConfirmationError } from "../approvals.ts";
 import { PlanChangedError } from "../planning.ts";
 import { LIMIT_KINDS } from "../settings.ts";
-import { packLabel } from "../settings-write.ts";
+import { limitField, limitFormField, packLabel } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
 import { describeRequest } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
@@ -104,8 +104,10 @@ function pickChoices(request: ConfirmRequest): string[] {
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
 
 /**
- * The settings form's fields: each proposed value filled in as its default, the limit's kind an
- * enum and `acceptUnlimited` its own Boolean, and the holds to acknowledge as comma-separated ids.
+ * The settings form's fields: each proposed value filled in as its default; for each provider's
+ * limit, in the request's order, its kind (an enum), amount, period and `acceptUnlimited` (its own
+ * Boolean) as `limit<N>Kind`, `limit<N>Usd`, `limit<N>Period` and `limit<N>AcceptUnlimited`, each
+ * titled with the provider; and the holds to acknowledge as comma-separated ids.
  */
 function settingsFields(change: SettingsChange): FormProperties {
   const properties: FormProperties = {};
@@ -118,34 +120,34 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: value,
     };
   }
-  if (change.limit !== undefined) {
-    const { provider, limit } = change.limit;
-    properties["limitKind"] = {
+  for (const [i, { provider, limit }] of (change.limits ?? []).entries()) {
+    const path = limitField(provider);
+    properties[limitFormField(i, "Kind")] = {
       type: "string",
-      title: `providers.${provider}.limit.kind`,
-      description: `the kind of limit the ${provider} key carries`,
+      title: `${provider}: limit kind`,
+      description: `the kind of limit the ${provider} key carries (${path}.kind)`,
       enum: [...LIMIT_KINDS],
       default: limit.kind,
     };
     if (limit.usd !== undefined)
-      properties["limitUsd"] = {
+      properties[limitFormField(i, "Usd")] = {
         type: "number",
-        title: `providers.${provider}.limit.usd`,
-        description: "the limit in USD",
+        title: `${provider}: limit amount in USD`,
+        description: `the ${provider} limit in USD (${path}.usd)`,
         minimum: 0,
         default: limit.usd,
       };
     if (limit.period !== undefined)
-      properties["limitPeriod"] = {
+      properties[limitFormField(i, "Period")] = {
         type: "string",
-        title: `providers.${provider}.limit.period`,
-        description: "the period the limit resets on",
+        title: `${provider}: limit period`,
+        description: `the period the ${provider} limit resets on (${path}.period)`,
         default: limit.period,
       };
-    properties["acceptUnlimited"] = {
+    properties[limitFormField(i, "AcceptUnlimited")] = {
       type: "boolean",
-      title: `providers.${provider}.limit.acceptUnlimited`,
-      description: 'accept a key with no limit; kind "unlimited" is written only when true',
+      title: `${provider}: accept a key with no limit`,
+      description: `kind "unlimited" is written for ${provider} only when true (${path}.acceptUnlimited)`,
       default: limit.acceptUnlimited === true,
     };
   }

@@ -39,7 +39,7 @@ Sets up a target repository, returning next steps. Never interactive; calls no m
 It returns:
 
 - `defaults`: each option init filled, with its value.
-- `steps` (`{id, status, detail}`): guard, files, Git LFS, the `--harness` key recipe, `settings` (`settings_change`, `provider` from `providerIds`), `spend-check` and notices.
+- `steps` (`{id, status, detail}`): guard, files, Git LFS, the `--harness` key recipe, `settings` (`settings_change`, limit `provider` from `providerIds`), `spend-check` and notices.
 - `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default).
 - `providers`: each route's operation, host, provider terms and retention.
 - `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, any `delegation`.
@@ -88,18 +88,18 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--provider <id> --limit-kind <kind> [--limit-usd <usd>] [--limit-period <period>] [--accept-unlimited]] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
 ```
 
-Proposes a change only a person's confirmation writes: caps, a provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` (checked blob ids) and `extensions` packages.
+Proposes a change only a person's confirmation writes, all or none: caps, providers' `limit`s, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` (checked blob ids) and `extensions` packages.
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
-- `--limit-kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` needs `acceptUnlimited`, else it goes under `notWritten`.
-- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`. Headless, it exits 8 and writes nothing.
+- `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
+- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
 - An unknown provider, hold id or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
 
 ### `extensions`
 
@@ -124,12 +124,12 @@ MCP tool: `extensions_setup`, argument `name`.
 ### `extensions add`
 
 ```text
-extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--provider --limit-kind [--limit-usd] [--limit-period] [--accept-unlimited]] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
+extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
 ```
 
 Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
-MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `provider`, `limitKind`, `limitUsd`, `limitPeriod`, `acceptUnlimited`, `acknowledgeHolds`, `acknowledgeBlobs`.
+MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `acknowledgeHolds`, `acknowledgeBlobs`.
 
 ### `doctor`
 

@@ -13,6 +13,7 @@ import type { ProviderLimit } from "../settings.ts";
 import {
   CAP_FIELDS,
   applySettingsChange,
+  changeFields,
   checkChange,
   editedChange,
   normalChange,
@@ -21,6 +22,7 @@ import {
 } from "../settings-write.ts";
 import type {
   ChangeResult,
+  ProposedLimit,
   ProposedPack,
   SettingsChange,
   SettingsRequest,
@@ -189,47 +191,96 @@ Read-only: never writes the settings; settings change proposes a change for a pe
   },
 });
 
+/** One provider's limit as the tool's `limits` argument names it. */
+export interface LimitArg {
+  provider: string;
+  kind: string;
+  usd?: number;
+  period?: string;
+  acceptUnlimited?: boolean;
+}
+
 /** The options of `settings change`, which `extensions add` takes too. */
 export interface SettingsChangeArgs {
   runUsd?: number;
   dailyUsd?: number;
   workItemUsd?: number;
-  provider?: string;
-  limitKind?: string;
-  limitUsd?: number;
-  limitPeriod?: string;
-  acceptUnlimited?: boolean;
+  /** The CLI's `--limit`, one per provider: `provider=<id>,kind=<kind>[,usd=...][,period=...]`. */
+  limit?: string[];
+  /** The tool's limits, one per provider. */
+  limits?: LimitArg[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
   extension?: string[];
   extensions?: string[];
 }
 
+const LIMIT_KEYS = ["provider", "kind", "usd", "period", "acceptUnlimited"] as const;
+
+/** How one `--limit` value is written. */
+export const LIMIT_FLAG_FORMAT =
+  "provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]";
+
 /**
- * The change a call proposes, from its flat arguments and the extension packages it adds as they
- * resolved; exit 2 for a limit field with no provider.
+ * One `--limit` value as the limit it names. Each part is `<key>=<value>`, split at commas, each
+ * key given once; exit 2 for any other key, a part with no `=`, a missing provider or kind, an
+ * amount that is not a number or an `acceptUnlimited` that is not true or false.
+ */
+function limitOfFlag(text: string): LimitArg {
+  const bad = (why: string) =>
+    new InputError(`--limit "${text}" ${why}; write it as ${LIMIT_FLAG_FORMAT}`);
+  const parts = new Map<string, string>();
+  for (const part of text.split(",")) {
+    const at = part.indexOf("=");
+    const key = (at < 0 ? part : part.slice(0, at)).trim();
+    if (at < 0) throw bad(`has "${part}", which names no value`);
+    if (!(LIMIT_KEYS as readonly string[]).includes(key))
+      throw bad(`has the unknown key "${key}" (the keys are ${LIMIT_KEYS.join(", ")})`);
+    if (parts.has(key)) throw bad(`gives ${key} twice`);
+    parts.set(key, part.slice(at + 1).trim());
+  }
+  const provider = parts.get("provider");
+  const kind = parts.get("kind");
+  if (provider === undefined || provider === "") throw bad("names no provider");
+  if (kind === undefined || kind === "") throw bad("names no kind");
+  const usd = parts.get("usd");
+  if (usd !== undefined && (usd === "" || !Number.isFinite(Number(usd))))
+    throw bad(`has usd "${usd}", which is not a number`);
+  const accept = parts.get("acceptUnlimited");
+  if (accept !== undefined && accept !== "true" && accept !== "false")
+    throw bad(`has acceptUnlimited "${accept}", which is neither true nor false`);
+  const period = parts.get("period");
+  return {
+    provider,
+    kind,
+    ...(usd !== undefined && { usd: Number(usd) }),
+    ...(period !== undefined && { period }),
+    ...(accept !== undefined && { acceptUnlimited: accept === "true" }),
+  };
+}
+
+/**
+ * The change a call proposes, from its arguments and the extension packages it adds as they
+ * resolved: every cap, and one limit per `--limit` (the tool's `limits` entry); exit 2 for a
+ * `--limit` value `limitOfFlag` refuses.
  */
 export function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]): SettingsChange {
   const caps: SettingsChange["caps"] = {};
   for (const field of CAP_FIELDS) if (args[field] !== undefined) caps[field] = args[field];
-  const limitFields = [args.limitKind, args.limitUsd, args.limitPeriod, args.acceptUnlimited];
-  if (args.provider === undefined && limitFields.some((v) => v !== undefined))
-    throw new InputError("a limit needs --provider <id>: the provider whose limit it is");
-  if (args.provider !== undefined && args.limitKind === undefined)
-    throw new InputError("--provider needs --limit-kind: the kind of limit its key carries");
-  return {
-    ...(Object.keys(caps).length > 0 && { caps }),
-    ...(args.provider !== undefined && {
+  const limits = [...(args.limit ?? []).map(limitOfFlag), ...(args.limits ?? [])].map(
+    (named): ProposedLimit => ({
+      provider: named.provider,
       limit: {
-        provider: args.provider,
-        limit: {
-          kind: args.limitKind as ProviderLimit["kind"],
-          ...(args.limitUsd !== undefined && { usd: args.limitUsd }),
-          ...(args.limitPeriod !== undefined && { period: args.limitPeriod }),
-          ...(args.acceptUnlimited !== undefined && { acceptUnlimited: args.acceptUnlimited }),
-        },
+        kind: named.kind as ProviderLimit["kind"],
+        ...(named.usd !== undefined && { usd: named.usd }),
+        ...(named.period !== undefined && { period: named.period }),
+        ...(named.acceptUnlimited !== undefined && { acceptUnlimited: named.acceptUnlimited }),
       },
     }),
+  );
+  return {
+    ...(Object.keys(caps).length > 0 && { caps }),
+    ...(limits.length > 0 && { limits }),
     ...(args.acknowledgeHolds !== undefined && { acknowledgeHolds: args.acknowledgeHolds }),
     ...(args.acknowledgeBlobs !== undefined && { acknowledgeBlobs: args.acknowledgeBlobs }),
     ...(packs.length > 0 && { extensions: packs }),
@@ -261,13 +312,19 @@ export type Proposal =
       unchanged: string[];
     };
 
-/** The `error.confirmation` of a settings request that waits on `assetgrove confirm <id>`. */
+/**
+ * The `error.confirmation` of a settings request that waits on `assetgrove confirm <id>`: the
+ * command to run, the field paths that one confirmation writes, and the lines the person will read.
+ */
 export function settingsConfirmation(request: SettingsRequest): SettingsConfirmation {
   return {
     kind: "settings",
     id: request.id,
     summary: request.summary,
     confirmCommand: `assetgrove confirm ${request.id}`,
+    fields: changeFields(request.body.change),
+    request: request.details,
+    change: request.body.change,
   };
 }
 
@@ -338,26 +395,45 @@ export const settingsChangeCommand = defineCommand<SettingsChangeArgs>({
   name: "settings change",
   tool: "settings_change",
   summary:
-    "propose caps, a provider limit, hold or file acknowledgements or extension packs for a person to confirm",
-  details: `Proposes a change to the developer settings that only a person's confirmation writes:
-the caps (--run-usd, --daily-usd, --work-item-usd), one provider's limit (--provider with
---limit-kind, --limit-usd, --limit-period and --accept-unlimited) and spend holds to acknowledge
-(--acknowledge-holds) and Git blob ids of files whose key-named assignments are not live keys
-(--acknowledge-blobs, written to keyGuard.acknowledgedBlobs) and extension packages to add to the
-extensions list (--extension <package>, repeatable; the tool's extensions argument). Each package
-must resolve from the project (the current directory) and declare an api and core peer range this
-Assetgrove loads; the confirmation names it with the version that resolved, and a package already
-listed is reported unchanged and not written again. An MCP client with form elicitation shows the person a form with the
-proposed values filled in; on accept the values the person submitted are written. Without one it
-exits 8 confirmation_required, the request saved to <stateDir>/pending/<id>.json, and
-\`assetgrove confirm <id>\` at a terminal writes it (method terminal). Writes only those fields and
-a confirmedBy entry per field path (extensions.<package> per package added); every other byte of the file stays as it was. A limit for a
-core adapter id with no provider entry creates the entry with only limit. Kind unlimited is written
-only with acceptUnlimited true. Headless settings exit 8 confirmation_required and write nothing.
-Exits 2 for a provider that is neither in the settings nor a core adapter id, a hold id
-<stateDir>/holds.jsonl does not list, a blob id that is not 40 or 64 hex digits, or a package that
-does not resolve or whose api core does not load, before anything is asked. Declining exits 8
-confirmation_declined. With no settings file, a write creates one; the result names its path.`,
+    "propose caps, provider limits, hold or file acknowledgements or extension packs for a person to confirm once",
+  details: `Proposes a change to the developer settings that only a person's confirmation writes,
+all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), a limit for
+each provider named (--limit ${LIMIT_FLAG_FORMAT},
+repeatable, one per provider; the tool's limits argument, a list of {provider, kind, usd?,
+period?, acceptUnlimited?}), spend holds to acknowledge (--acknowledge-holds), Git blob ids of
+files whose key-named assignments are not live keys (--acknowledge-blobs, written to
+keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list (--extension
+<package>, repeatable; the tool's extensions argument). Each package must resolve from the project
+(the current directory) and declare an api and core peer range this Assetgrove loads; the
+confirmation names it with the version that resolved, and a package already listed is reported
+unchanged and not written again.
+
+The confirmation names each cap and each provider with its limit's amount, kind and period in
+words, one line per field path. The request's id is the digest of the whole change (every cap,
+and every provider with its kind, amount, period and acceptUnlimited; limits in order of provider
+id), so a confirmation covers exactly those fields and values: a change with one added, removed
+or altered is another request. An MCP client with form elicitation shows the person a form with
+the proposed values filled in (per limit, in that order, limit<N>Kind, limit<N>Usd,
+limit<N>Period and limit<N>AcceptUnlimited); on accept the values the person submitted are
+written. Without one it exits 8 confirmation_required, the request saved to
+<stateDir>/pending/<id>.json, and \`assetgrove confirm <id>\` at a terminal writes it (method
+terminal); error.confirmation holds that command (confirmCommand), the field paths it writes
+(fields), the lines the person will read (request) and the change as values (change). Headless settings exit 8
+confirmation_required and write nothing. Declining exits 8 confirmation_declined.
+
+One confirmation writes every field in one write of the file, or none when any is refused. It
+writes only those fields and a confirmedBy entry per field path (caps.<field> per cap,
+providers.<id>.limit per provider, extensions.<package> per package added); every other byte of
+the file stays as it was. A limit for a core adapter id with no provider entry creates the entry
+with only limit. Kind unlimited is written only with acceptUnlimited true; without it that limit
+is listed under notWritten, as the confirmation said. With no settings file, a write creates one;
+the result names its path.
+
+Exits 2, before anything is asked, for a --limit not written as above, two limits naming one
+provider, a period that is not a plain label of up to 40 letters, digits, spaces, dots, hyphens
+or underscores (any other is a hand edit of the file), a provider that is neither in the
+settings nor a core adapter id, a hold id <stateDir>/holds.jsonl does not list, a blob id that is
+not 40 or 64 hex digits, or a package that does not resolve or whose api core does not load.`,
   input: {
     type: "object",
     properties: {
@@ -376,26 +452,40 @@ confirmation_declined. With no settings file, a write creates one; the result na
         description: "the proposed work-item cap (caps.workItemUsd), USD",
         minimum: 0,
       },
-      provider: {
-        type: "string",
+      limit: {
+        type: "array",
+        items: { type: "string" },
+        description: `one provider's proposed limit, as ${LIMIT_FLAG_FORMAT}; repeatable, one per provider. provider is a settings entry or a core adapter id (which creates an entry holding only the limit); kind is ${LIMIT_KINDS.join(", ")}`,
+        placeholder: "<provider=id,kind=kind,...>",
+        cliOnly: true,
+      },
+      limits: {
+        type: "array",
         description:
-          "the provider id whose limit is proposed: a settings entry, or a core adapter id (which creates an entry holding only the limit)",
-        placeholder: "<id>",
-      },
-      limitKind: {
-        type: "string",
-        description: `the limit's kind: ${LIMIT_KINDS.join(", ")}`,
-        placeholder: "<kind>",
-      },
-      limitUsd: { type: "number", description: "the limit in USD", minimum: 0 },
-      limitPeriod: {
-        type: "string",
-        description: "the period the limit resets on, for example monthly",
-        placeholder: "<period>",
-      },
-      acceptUnlimited: {
-        type: "boolean",
-        description: 'accept a key with no limit; kind "unlimited" is written only with it',
+          "the proposed limits, one entry per provider: {provider, kind, usd?, period?, acceptUnlimited?}; one confirmation writes them all",
+        items: {
+          type: "object",
+          properties: {
+            provider: {
+              type: "string",
+              description:
+                "the provider id: a settings entry, or a core adapter id (which creates an entry holding only the limit)",
+            },
+            kind: { type: "string", description: `the limit's kind: ${LIMIT_KINDS.join(", ")}` },
+            usd: { type: "number", description: "the limit in USD", minimum: 0 },
+            period: {
+              type: "string",
+              description: "the period the limit resets on, for example monthly",
+            },
+            acceptUnlimited: {
+              type: "boolean",
+              description: 'accept a key with no limit; kind "unlimited" is written only with it',
+            },
+          },
+          required: ["provider", "kind"],
+          additionalProperties: false,
+        },
+        toolOnly: true,
       },
       acknowledgeHolds: {
         type: "array",
@@ -446,7 +536,14 @@ confirmation_declined. With no settings file, a write creates one; the result na
         return refusal(
           "confirmation_required",
           "headless settings cannot change the developer settings: a person runs settings change with attended settings",
-          { id: request.id, kind: request.kind, request: request.details, written: [], unchanged },
+          {
+            id: request.id,
+            kind: request.kind,
+            request: request.details,
+            change: request.body.change,
+            written: [],
+            unchanged,
+          },
           describeRequest(request),
         );
       case "declined":

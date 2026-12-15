@@ -180,8 +180,9 @@ making the pick or write request again from its run, import and grouping. A poli
 borderline prompt-policy answer (from the route's confirmAt up to its refuseAt): it shows the
 command, the request digest, the policy text hash, the deciding model and its probability, and
 only a person clears it. A command a file names (kind command, id its hash) writes
-<configDir>/approvals/<id>.json. A settings change (kind settings, id its digest) writes its fields
-and their confirmedBy entries (method terminal) into the settings file it names. The request runs on the next try. CLI only; exits 2 without a TTY
+<configDir>/approvals/<id>.json. A settings change (kind settings, id its digest) names each cap and
+each provider's limit in words, rebuilt from the saved body, and writes all of its fields or none,
+with their confirmedBy entries (method terminal), into the settings file it names. The request runs on the next try. CLI only; exits 2 without a TTY
 on stdin and stderr, with no pending request of that id, or when the saved request (or its run,
 import or grouping) no longer makes that id. Declining exits 8 confirmation_declined.`,
   input: {
@@ -235,7 +236,12 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
           "",
         );
       }
-      const fields = { id: request.id, kind: request.kind, request: request.details };
+      const fields = {
+        id: request.id,
+        kind: request.kind,
+        request: request.details,
+        change: request.body.change,
+      };
       if (!(await ctx.prompt.confirm(request))) return decline(request, fields);
       const result = await applySettingsChange(ctx.settings, request.body.change, {
         method: "terminal",
