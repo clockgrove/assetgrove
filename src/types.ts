@@ -236,7 +236,7 @@ export interface LoadedReference {
   mediaType: string;
   bytes: Uint8Array;
   sha256: string;
-  /** Set when the bytes are a region of the file (src/image/region.ts). */
+  /** Set when the bytes are a region of the file, or a HEIC or HEIF re-encoded (src/image/region.ts). */
   region?: SourceRegion;
   /** Set when the image is marked `use: local` (src/local-use.ts): it is never sent to a provider. */
   local?: LocalImage;
@@ -244,7 +244,8 @@ export interface LoadedReference {
 
 /**
  * A region cropped from a source image: its selector, and the whole file's sha256, media type and
- * embedded digital source type (a crop carries no metadata, so the file's mark is kept here).
+ * embedded digital source type (a crop carries no metadata, so the file's mark is kept here). A
+ * HEIC or HEIF read whole has one too, with no selector or mask: its bytes are a re-encoding.
  */
 export interface SourceRegion {
   /** The box's selector (`xywh=…`), when one is given. */

@@ -173,6 +173,7 @@
   { "file": "test/release/handoff-paths.test.ts", "suite": "release" },
   { "file": "test/release/handoff-presets.test.ts", "suite": "release" },
   { "file": "test/release/handoff-usage.test.ts", "suite": "release" },
+  { "file": "test/release/heic.test.ts", "suite": "release" },
   { "file": "test/release/identity-cast.test.ts", "suite": "release" },
   { "file": "test/release/identity-cli.test.ts", "suite": "release" },
   { "file": "test/release/identity-eval.test.ts", "suite": "release" },

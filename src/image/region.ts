@@ -17,9 +17,10 @@ import type { LocalImage } from "../local-use.ts";
 import { readDigitalSourceType } from "../metadata.ts";
 import { isLfsPointer, referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
-import { createRaster, decodeImage, decodePngWithAlpha, encodePng } from "./raster.ts";
+import { decodeAs } from "./decode.ts";
+import { encodeDecodedHeif, isHeif } from "./heif-decode.ts";
+import { createRaster, decodePngWithAlpha, encodePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
-import { decodeWebp } from "./webp-decode.ts";
 
 /** The syntax, as error messages and help name it. */
 export const REGION_SYNTAX =
@@ -170,12 +171,16 @@ export interface SourceImage {
 /**
  * Reads option `option`'s image. With a region, the box is cropped and re-encoded as a lossless PNG;
  * a box outside the image, of zero size, or on a file that does not decode is bad input naming the
- * option.
+ * option. A HEIC or HEIF is always decoded, at its displayed orientation, since nothing reads the
+ * file itself. Read whole, it too becomes a lossless PNG, or with `reference` (an image a model is
+ * sent or a bible keeps) what `encodeDecodedHeif` writes; `region` then holds only the file's own
+ * hash and type.
  */
 export async function readSourceImage(
   value: string,
   option: string,
   baseDir = process.cwd(),
+  { reference = false } = {},
 ): Promise<SourceImage> {
   const { path, selector, mask, use } = splitImageArg(value, option, baseDir);
   const full = resolve(baseDir, path);
@@ -192,16 +197,9 @@ export async function readSourceImage(
   const read = noteRead(full, path, file, use === "local" ? suffixSource(option) : undefined);
   const local = read ? { local: read } : {};
   const mediaType = sniffMediaType(file);
-  if (selector === undefined && mask === undefined)
-    return { path, bytes: file, mediaType, ...local };
-  let image: Raster;
-  try {
-    image = mediaType === "image/webp" ? await decodeWebp(file, path) : decodeImage(file);
-  } catch (error) {
-    throw new InputError(`${option} ${path}: a region or mask needs a PNG, JPEG or WebP image`, {
-      cause: error,
-    });
-  }
+  const whole = selector === undefined && mask === undefined;
+  if (whole && !isHeif(mediaType)) return { path, bytes: file, mediaType, ...local };
+  let image = await decodeAs(file, mediaType, `${option} ${path}`);
   if (selector !== undefined) {
     const box = regionBox(selector, image.width, image.height);
     if (box === undefined)
@@ -229,8 +227,9 @@ export async function readSourceImage(
   const embedded = readDigitalSourceType(file, mediaType);
   return {
     path,
-    bytes: encodePng(image),
-    mediaType: "image/png",
+    ...(whole && reference
+      ? encodeDecodedHeif(image)
+      : { bytes: encodePng(image), mediaType: "image/png" }),
     region: {
       ...(selector !== undefined && { selector }),
       ...(maskRecord && { mask: maskRecord }),
@@ -249,7 +248,7 @@ export async function loadSourceReference(
   role: string,
   baseDir = process.cwd(),
 ): Promise<LoadedReference> {
-  const image = await readSourceImage(value, option, baseDir);
+  const image = await readSourceImage(value, option, baseDir, { reference: true });
   const problem = referenceImageProblem(image.bytes, resolve(baseDir, image.path));
   if (problem) throw new InputError(`${option} ${image.path} ${problem}`);
   return {

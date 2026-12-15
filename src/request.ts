@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { frameSize } from "./frames.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { READ_IMAGE_TYPES } from "./image/decode.ts";
+import { decodeHeif, encodeDecodedHeif, isHeif } from "./image/heif-decode.ts";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
 import { lfsPullCommand } from "./library/lfs.ts";
@@ -50,6 +52,15 @@ export function sniffMediaType(bytes: Uint8Array): string {
   if (head.subarray(0, 4).toString("latin1") === "RIFF") {
     return head.subarray(8, 12).toString("latin1") === "WEBP" ? "image/webp" : "audio/wav";
   }
+  if (head.subarray(4, 8).toString("latin1") === "ftyp") {
+    // An ISO base media file names what it holds in its brands: the major, then the compatible.
+    const end = Math.min(head.readUInt32BE(0), bytes.length);
+    const brands = [head.subarray(8, 12).toString("latin1")];
+    for (let at = 16; at + 4 <= end; at += 4)
+      brands.push(Buffer.from(bytes.subarray(at, at + 4)).toString("latin1"));
+    if (brands.includes("heic") || brands.includes("heix")) return "image/heic";
+    if (brands[0] === "mif1") return "image/heif";
+  }
   return "application/octet-stream";
 }
 
@@ -85,7 +96,8 @@ export function referenceImageProblem(bytes: Uint8Array, path?: string): string 
       : `is a Git LFS pointer, not the image: fetch it with \`${lfsPullCommand(path)}\` and run again`;
   }
   const mediaType = sniffMediaType(bytes);
-  if (!mediaType.startsWith("image/")) return "is not an image of a known type";
+  if (!mediaType.startsWith("image/"))
+    return `is not an image of a type Assetgrove reads (${READ_IMAGE_TYPES.join(", ")})`;
   if (mediaType === "image/webp") {
     return wellFormedWebp(bytes) ? undefined : "is not a decodable image/webp";
   }
@@ -100,7 +112,8 @@ export function referenceImageProblem(bytes: Uint8Array, path?: string): string 
 /**
  * Loads a reference image for a model call. Every reference reaches the model through here, so a
  * file that is not a decodable image (such as a Git LFS pointer) is refused as invalid input
- * before anything is spent.
+ * before anything is spent. A HEIC or HEIF goes on as `encodeDecodedHeif` writes it, with the
+ * file's own hash and type in `region`, as a source image's does (src/image/region.ts).
  */
 export async function loadReference(
   path: string,
@@ -108,21 +121,25 @@ export async function loadReference(
   baseDir: string,
 ): Promise<LoadedReference> {
   const full = resolve(baseDir, path);
-  let bytes: Uint8Array;
+  let file: Uint8Array;
   try {
-    bytes = new Uint8Array(await readFile(full));
+    file = new Uint8Array(await readFile(full));
   } catch (error) {
     throw new InputError(`cannot read the ${role} image ${full}`, { cause: error });
   }
-  const problem = referenceImageProblem(bytes, full);
+  const fileType = sniffMediaType(file);
+  const sent = isHeif(fileType)
+    ? encodeDecodedHeif(await decodeHeif(file, `the ${role} image ${full}`))
+    : { bytes: file, mediaType: fileType };
+  const problem = referenceImageProblem(sent.bytes, full);
   if (problem) throw new InputError(`the ${role} image ${full} ${problem}`);
-  const local = noteRead(full, path, bytes);
+  const local = noteRead(full, path, file);
   return {
     role,
     path,
-    mediaType: sniffMediaType(bytes),
-    bytes,
-    sha256: sha256(bytes),
+    ...sent,
+    sha256: sha256(sent.bytes),
+    ...(sent.bytes !== file && { region: { sha256: sha256(file), mediaType: fileType } }),
     ...(local && { local }),
   };
 }
