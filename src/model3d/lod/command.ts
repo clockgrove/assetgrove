@@ -9,6 +9,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { InputError } from "../../errors.ts";
 import { readRun, writeRun } from "../../loop.ts";
+import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../metadata.ts";
 import { checkWrites } from "../../paths.ts";
 import type { RunRecord, StagedCandidate } from "../../loop.ts";
 import { sha256 } from "../../request.ts";
@@ -186,6 +187,15 @@ async function givenSource(options: LodOptions): Promise<Source> {
   }
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
+  }
+  // Hand-off refuses media of no declared source type (`prepareOne`, src/handoff.ts), and the
+  // chain keeps the model's own mark: a run that could not be handed off is not staged.
+  const declared =
+    provenance.digitalSourceType ?? readDigitalSourceType(model.bytes, GLB_MEDIA_TYPE);
+  if (!declared || declared === "undeclared") {
+    throw new InputError(
+      `neither the provenance record nor ${basename(model.path)} declares the model's digital source type; state it in the record, for example "digitalSourceType": "${DIGITAL_SOURCE_TYPES.human}" for a model made by hand`,
+    );
   }
   // A handed-off model may be meshopt-compressed: the chain is made from its decoded geometry.
   const bytes = await uncompressedGlb(model.bytes);

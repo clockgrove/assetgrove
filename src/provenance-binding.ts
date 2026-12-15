@@ -16,7 +16,7 @@
  * hands its media off again.
  */
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { canCarryCredentials, readCredentials } from "./credentials.ts";
 import { InputError } from "./errors.ts";
 import { callsSha256, canonicalJson, sha256Hex } from "./library/canonical.ts";
@@ -391,10 +391,10 @@ function maskedView(view: unknown, actual: unknown, slots: Map<string, string>):
  * Reads a provenance file named with media and checks it is that media's record
  * (`checkProvenance`, with its `options`). Throws an InputError when it is not JSON.
  *
- * The record returned states its cost. A record's `costUsd` is the sum of its calls' costs
- * (src/loop.ts), so a record of no call that states none, as one written by hand for a model made
- * outside Assetgrove may, cost nothing: 0. Any other cost that is not a number is not a record
- * Assetgrove wrote, and is refused.
+ * The record returned is whole: a record of no call states what it left unsaid (`withoutCalls`),
+ * so the run a command stages from it hands off. A record's `costUsd` is the sum of its calls'
+ * costs (src/loop.ts), so that record cost nothing: 0. Any other cost that is not a number is not
+ * a record Assetgrove wrote, and is refused.
  */
 export async function readNamedProvenance(
   provenancePath: string,
@@ -414,17 +414,45 @@ export async function readNamedProvenance(
       `the provenance file ${provenancePath} is not an Assetgrove provenance record`,
     );
   }
-  const record = await checkProvenance(
+  const checked = await checkProvenance(
     {
       media,
       provenance: { path: provenancePath, bytes, value: value as Provenance },
     },
     options,
   );
+  const record = checked.calls.length === 0 ? withoutCalls(checked, basename(media.path)) : checked;
   const cost: unknown = record.costUsd;
   if (typeof cost === "number" && Number.isFinite(cost)) return record;
-  if (cost === undefined && record.calls.length === 0) return { ...record, costUsd: 0 };
   throw new InputError(
     `the provenance file ${provenancePath} is not an Assetgrove provenance record: its costUsd is not a number`,
   );
+}
+
+/**
+ * A record of no call with what it leaves unsaid stated: one written by hand for a model made
+ * outside Assetgrove may be `{ "calls": [] }` alone. No model, prompt or provider made the media,
+ * so each is stated as `stage-source` states it of a file the developer already has (src/source/):
+ * the route `source:file`, no bible, no cost, and the time it was taken in. What the record does
+ * state is kept. Its licence is not stated here: hand-off declares every output under the licence
+ * the target takes (`requireLicensable`, src/license.ts), and refuses a third-party `origin` whose
+ * terms do not allow it.
+ */
+function withoutCalls(record: Provenance, file: string): Provenance {
+  const at = new Date().toISOString();
+  const unsaid = Object.entries({
+    generator: "file",
+    route: "source:file",
+    models: [],
+    prompt: `Taken from ${file} as made; no model call.`,
+    parameters: {},
+    requestIds: [],
+    referenceHashes: [],
+    bibleVersion: "none",
+    providerTerms: [],
+    startedAt: at,
+    finishedAt: at,
+    costUsd: 0,
+  }).filter(([key]) => (record as unknown as Record<string, unknown>)[key] == null);
+  return { ...record, ...Object.fromEntries(unsaid) };
 }

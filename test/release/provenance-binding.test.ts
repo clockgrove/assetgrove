@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { developmentSigner, signCredentials } from "../../src/credentials.ts";
 import { encodePng } from "../../src/image/raster.ts";
+import { parseCard } from "../../src/library/card.ts";
 import { parseReview, writeReview } from "../../src/library/review.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
 import {
@@ -251,25 +252,8 @@ test("media made outside Assetgrove goes through rig and pick, and the record sa
   const model = join(w.dir, "outside.glb");
   await writeFile(model, syntheticQuadruped({ providerRig: true }));
   const provenance = join(w.dir, "outside.provenance.json");
-  await writeFile(
-    provenance,
-    JSON.stringify({
-      generator: "character-3d",
-      route: "hand",
-      models: [],
-      prompt: "modelled by hand",
-      parameters: { gait: "quadruped", heightM: 0.45 },
-      requestIds: [],
-      referenceHashes: [],
-      bibleVersion: "2026-11-10",
-      license: "MIT",
-      providerTerms: [],
-      startedAt: "2026-11-10T00:00:00.000Z",
-      finishedAt: "2026-11-10T00:00:01.000Z",
-      calls: [],
-    }),
-  );
-  // The record states no cost: no call, so nothing was spent.
+  // The record states no call and nothing else: no cost, route, bible or time.
+  await writeFile(provenance, JSON.stringify({ calls: [] }));
   const r = await rig(w, model, provenance);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const priced = await altered(w, provenance, "priced.json", (p) => (p.costUsd = "free"));
@@ -285,6 +269,15 @@ test("media made outside Assetgrove goes through rig and pick, and the record sa
   const manifest = await readJson(join(asset(w), "manifest.json"));
   assert.equal(manifest.provenance.madeOutsideAssetgrove, true);
   assert.equal(manifest.provenance.binding.mediaSha256, sidecar.binding.mediaSha256);
+  // What the record left unsaid is stated, so the card reads back whole.
+  assert.deepEqual(
+    [sidecar.route, sidecar.bibleVersion, sidecar.models],
+    ["source:file", "none", []],
+  );
+  const card = parseCard(await readFile(join(asset(w), "kit.md"), "utf8"), "kit.md").data as Doc;
+  assert.deepEqual([card.bible, card.license], ["none", "MIT"]);
+  assert.equal(card.generated.at, sidecar.finishedAt);
+  assert.ok(card.generated.by.endsWith(` via ${sidecar.route}`), card.generated.by);
 });
 
 test("media another tool marked as model-made hands off with a record of no calls, and the confirmation, sidecar and manifest say no licence grant was checked", async () => {

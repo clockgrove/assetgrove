@@ -422,7 +422,12 @@ async function lodWorld(): Promise<Args> {
   await writeFile(files.model, lodModel());
   await writeFile(
     files.provenance,
-    JSON.stringify({ ...modelProvenance, generator: "model3d", parameters: {} }),
+    JSON.stringify({
+      ...modelProvenance,
+      generator: "model3d",
+      parameters: {},
+      digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+    }),
   );
   await writeFile(
     files.spec,
