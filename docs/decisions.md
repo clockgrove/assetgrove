@@ -1038,6 +1038,16 @@ A phone photo names where, when and on what device it was taken, and is stored t
 - **Records** name the file by its own sha256 and media type (`region`); a call's reference hash is of the bytes sent.
 - **Refused, not sent:** a file whose container does not read.
 
+## No image leaves in a provider call with its metadata (#1088)
+
+References are cleaned where they are loaded (the entry above). Other images reach a provider too. Library media, which `import --spec` and `library adopt` take with the bytes a developer gave, goes to `audit`, `request-change`, a hosted embedder and every vision check, and a pack may send a file it read itself.
+
+- **One place.** `Caller.record` (`src/calls.ts`) builds every request from images passed through `leaving` (`src/image/sent.ts`), which is `sentImage` as stored. Metadata goes; the pixels, colour profile and mark stay. An EXIF orientation is not applied: Assetgrove and an engine draw library media as stored. A clean file goes on unchanged.
+- **Records.** A call names each image by the sha256 of the bytes loaded, so library media keeps its version's hash.
+- **Not at import.** Rewriting a bought or hand-edited file as it enters the library would drop its rights text and content credentials from the asset that ships, and change the bytes its origin record names. Only what leaves is cleaned.
+- **Cleaned where loaded too:** `search find --like` and `materials --albedo`, as displayed; a `request-change` reference, as displayed, and mask, as stored. The copies kept beside the review record, which can be committed, are those bytes.
+- **Sent as it is:** a file of a type Assetgrove does not read.
+
 ## Metadata is removed at the container; `exif-reader` reads the orientation (#1088)
 
 - **Orientation: `exif-reader`**, pinned exactly (MIT, 44 kB installed, no dependency, install script or native binary, released 2025-12). It parses the EXIF block Assetgrove hands it from a JPEG `APP1`, PNG `eXIf` or WebP `EXIF`. A block it cannot read means shown as stored, as a viewer shows it.

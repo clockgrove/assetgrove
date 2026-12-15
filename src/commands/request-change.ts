@@ -563,25 +563,31 @@ function selectorOf(
   return { type: "FragmentSelector", conformsTo: MEDIA_FRAGMENTS, value };
 }
 
+/**
+ * A region's mask or reference file as it is sent and kept beside the record, which may be
+ * committed: without its metadata (`sentImage`, #1088), a reference as displayed and a mask with
+ * its pixels as stored.
+ */
+async function sentFile(path: string, kind: "mask" | "reference") {
+  let file: Uint8Array;
+  try {
+    file = new Uint8Array(await readFile(path));
+  } catch {
+    throw new InputError(`cannot read ${path}`);
+  }
+  return sentImage(file, path, { asStored: kind === "mask" });
+}
+
 /** Copies a mask or reference into `<assetId>.review/<sha256>.<ext>`; its path from the record. */
 async function copyBeside(
   asset: LoadedAsset,
   path: string,
+  kind: "mask" | "reference",
   written: string[],
 ): Promise<{ rel: string; bytes: Uint8Array; sha256: string }> {
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await readFile(path));
-  } catch {
-    throw new InputError(`cannot read ${path}`);
-  }
+  const { bytes, mediaType } = await sentFile(path, kind);
   const hash = sha256Hex(bytes);
-  const ext =
-    extname(path)
-      .slice(1)
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "") || extensionOf(sniffMediaType(bytes) ?? "");
-  const rel = `${asset.assetId}.review/${hash}.${ext}`;
+  const rel = `${asset.assetId}.review/${hash}.${extensionOf(mediaType)}`;
   const full = join(asset.dir, rel);
   if (!existsSync(full)) {
     await writeAtomic(full, bytes);
@@ -627,10 +633,10 @@ async function recordRequests(
     for (const region of prepared.regions) {
       const mask =
         region.shape.kind === "mask"
-          ? await copyBeside(asset, region.shape.path, files)
+          ? await copyBeside(asset, region.shape.path, "mask", files)
           : undefined;
       const refs = [];
-      for (const path of region.refs) refs.push(await copyBeside(asset, path, files));
+      for (const path of region.refs) refs.push(await copyBeside(asset, path, "reference", files));
       const selector = selectorOf(
         region,
         region.frame !== undefined
@@ -692,9 +698,9 @@ function editPrompt(regions: readonly Region[], masked: boolean, keepRest: boole
   return lines.join("\n");
 }
 
-/** A region's reference image as it leaves: as displayed, without its metadata (`sentImage`). */
+/** A region's reference image as it leaves, the bytes `copyBeside` keeps. */
 async function loadRef(path: string, role: string): Promise<LoadedReference> {
-  const sent = await sentImage(new Uint8Array(await readFile(path)), path);
+  const sent = await sentFile(path, "reference");
   return { role, path, ...sent, sha256: sha256(sent.bytes) };
 }
 
@@ -929,7 +935,7 @@ version is appended with answers naming the requests. The run that made the asse
         let maskBytes: Uint8Array | undefined;
         let maskPath = "regions";
         if (only?.kind === "mask") {
-          const file = new Uint8Array(await readFile(only.path));
+          const file = (await sentFile(only.path, "mask")).bytes;
           const decoded = decodeImage(file);
           if (decoded.width === before.width && decoded.height === before.height) {
             maskBytes = file;

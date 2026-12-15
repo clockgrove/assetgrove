@@ -16,7 +16,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -360,7 +360,7 @@ test("a reference of each type is loaded without its metadata, its pixels and ma
   }
 });
 
-test("look sample and bible anchor add read a photo with an orientation tag as displayed; the anchor kept has no metadata", async () => {
+test("look sample and bible anchor add read a photo with an orientation tag as displayed; the anchor kept, listed and sent has no metadata, also for a photo inside the bible folder", async () => {
   const { w, bible } = await world();
   const sampled = await cli(["look", "sample", "--image", PORTRAIT, "--segment", "none", "--json"]);
   assert.equal(sampled.code, 0, sampled.stdout + sampled.stderr);
@@ -368,16 +368,29 @@ test("look sample and bible anchor add read a photo with an orientation tag as d
   assert.deepEqual([measured.width, measured.height], [48, 64]);
 
   const add = ["bible", "anchor", "add", "--bible", bible, "--role", "positive", "--json"];
+  // A photo inside the bible folder is not listed in place: the bible lists a copy without its metadata.
+  const inside = join(w.bibleDir, "inside.jpg");
+  await copyFile(PORTRAIT, inside);
   for (const [image, region, shown] of [
     [PORTRAIT, null, ROTATED_SHOWN],
     [`${PORTRAIT}#xywh=24,0,24,32`, { x: 24, y: 0, w: 24, h: 32 }, [RED, RED, RED, RED]],
+    [inside, null, ROTATED_SHOWN],
   ] as const) {
     const added = await cli([...add, "--image", image]);
     assert.equal(added.code, 0, added.stdout + added.stderr);
     const anchor = doc(added.stdout);
     assert.deepEqual(anchor["region"], region);
+    assert.match(anchor["anchor"].path, /^anchors\//);
     const stored = await bytesOf(join(w.bibleDir, anchor["anchor"].path));
     assert.deepEqual(await carried(stored, anchor["mediaType"]), []);
     assert.deepEqual(quadrants(decodeImage(stored)), shown);
+    // What a later call sends of the anchor the bible lists is that file, as it is.
+    const sent = await loadReference(anchor["anchor"].path, "anchor", w.bibleDir);
+    assert.deepEqual([sent.bytes, sent.region], [stored, undefined]);
   }
+  const listed = (await readFile(bible, "utf8")).match(
+    /anchors\/inside-[0-9a-f]{12}\.jpg|inside\.jpg/g,
+  );
+  assert.deepEqual(listed?.length, 1, "the bible lists the copy, not the photo given");
+  assert.match(listed![0]!, /^anchors\//);
 });

@@ -1,7 +1,12 @@
 /**
- * A developer's image as it leaves for a provider or is kept by a bible (#1088): as displayed, and
- * without its metadata. Every loader of a reference image goes through `sentImage`
- * (`loadReference`, `readSourceImage`, the near-match search), so none keeps its own copy.
+ * An image as it leaves for a provider (#1088): without its metadata, and a developer's own image
+ * as displayed. The one place that decides it, so no caller keeps its own copy:
+ *
+ * - Every loader of a developer's image goes through `sentImage` (`loadReference`,
+ *   `readSourceImage`, the near-match search, `search find --like`, `materials --albedo`,
+ *   `request-change`), and so does what a bible or a review record keeps of one.
+ * - Every provider call sends each image through `leaving` (src/calls.ts), so library media, which
+ *   `import --spec` and `library adopt` take with the bytes a developer gave, leaves clean too.
  */
 import jpeg from "jpeg-js";
 import { InputError } from "../errors.ts";
@@ -12,7 +17,7 @@ import {
   readMarkedModels,
 } from "../metadata.ts";
 import { sha256, sniffMediaType } from "../request.ts";
-import type { SourceRegion } from "../types.ts";
+import type { LoadedReference, SourceRegion } from "../types.ts";
 import { decodeAs, READ_IMAGE_TYPES } from "./decode.ts";
 import {
   exifOrientation,
@@ -57,10 +62,17 @@ export interface SentImage {
  * - A digital source type mark the file carries (src/metadata.ts) is written back alone and kept
  *   in `region`, so a file that carries only the mark as Assetgrove writes it goes on unchanged.
  *
+ * `asStored` leaves an EXIF orientation unapplied: a mask, and library media, which Assetgrove and
+ * an engine draw as stored, lose the tag with the rest and keep their pixels.
+ *
  * A file that is not an image of a type read, or whose container does not read, is bad input:
  * what cannot be cleaned is not sent.
  */
-export async function sentImage(file: Uint8Array, name: string): Promise<SentImage> {
+export async function sentImage(
+  file: Uint8Array,
+  name: string,
+  { asStored = false } = {},
+): Promise<SentImage> {
   const fileType = sniffMediaType(file);
   if (!READ_IMAGE_TYPES.includes(fileType))
     throw new InputError(
@@ -68,7 +80,7 @@ export async function sentImage(file: Uint8Array, name: string): Promise<SentIma
     );
   let sent: { bytes: Uint8Array; mediaType: string } | undefined;
   let mark: SourceRegion["digitalSourceType"];
-  if (isHeif(fileType) || exifOrientation(file, fileType) !== 1) {
+  if (isHeif(fileType) || (!asStored && exifOrientation(file, fileType) !== 1)) {
     sent = encodeDisplayed(await decodeAs(file, fileType, name));
     if (fileType === "image/jpeg" && sent.mediaType === fileType)
       sent.bytes = withJpegSegments(sent.bytes, jpegColourProfile(file));
@@ -89,7 +101,10 @@ export async function sentImage(file: Uint8Array, name: string): Promise<SentIma
       cause: error,
     });
   }
-  if (sent.mediaType === fileType && Buffer.compare(sent.bytes, file) === 0)
+  if (
+    sent.mediaType === fileType &&
+    (sent.bytes === file || Buffer.compare(sent.bytes, file) === 0)
+  )
     return { bytes: file, mediaType: fileType };
   return {
     ...sent,
@@ -99,4 +114,15 @@ export async function sentImage(file: Uint8Array, name: string): Promise<SentIma
       ...(mark !== undefined && { digitalSourceType: mark }),
     },
   };
+}
+
+/**
+ * `ref` as a provider call sends it: as stored, without its metadata. One a loader took through
+ * `sentImage` is clean already and goes on as it is. `sha256` still names the bytes the caller
+ * loaded, which a record holds. A file of a type Assetgrove does not read is sent as it is.
+ */
+export async function leaving<R extends LoadedReference>(ref: R): Promise<R> {
+  if (!READ_IMAGE_TYPES.includes(sniffMediaType(ref.bytes))) return ref;
+  const sent = await sentImage(ref.bytes, ref.path, { asStored: true });
+  return sent.bytes === ref.bytes ? ref : { ...ref, bytes: sent.bytes, mediaType: sent.mediaType };
 }

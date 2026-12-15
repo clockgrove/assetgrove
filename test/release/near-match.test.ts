@@ -29,10 +29,10 @@ import { spendRequest } from "../../src/runs/execute.ts";
 import { dryRunOutcome } from "../../src/commands/result.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
-import { encodePngChunk } from "../../src/metadata.ts";
 import { sniffMediaType } from "../../src/request.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../../src/search/near-match.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
+import { withComment } from "../fixtures/synthetic.ts";
 
 const lib = fixtureLibrary();
 const stateDir = mkdtempSync(join(tmpdir(), "assetgrove-near-"));
@@ -162,11 +162,10 @@ test("a reference with an unusual extension is still used; a HEIC goes to the sl
     const text = join(dir, "notes.png");
     writeFileSync(text, "not an image");
     const heic = fileURLToPath(new URL("../fixtures/heic/rotated.heic", import.meta.url));
-    // The library's PNG with a made-up text chunk, as a tool or camera writes one, before IEND.
+    // The library's PNG with a made-up text chunk.
     const png = readFileSync(odd);
-    const comment = encodePngChunk({ type: "tEXt", data: Buffer.from("Comment\0taken at 0,0") });
     const tagged = join(dir, "tagged.png");
-    writeFileSync(tagged, Buffer.concat([png.subarray(0, -12), comment, png.subarray(-12)]));
+    writeFileSync(tagged, withComment(png));
     const types: string[] = [];
     const sent: Uint8Array[] = [];
     const typed: SearchSlot = {

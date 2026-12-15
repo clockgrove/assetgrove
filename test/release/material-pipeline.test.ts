@@ -24,6 +24,7 @@ import {
 } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
+import { withComment } from "../fixtures/synthetic.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { runMaterials } from "../../src/material/pipeline.ts";
@@ -217,6 +218,9 @@ const FLICKER_ENTRY = {
 
 test("material pipeline emits aligned native 1x/2x maps, provenance and lit review", async () => {
   const f = await setup();
+  // The albedo given carries a made-up text chunk besides its mark.
+  const albedo = await readFile(f.options.albedoPath);
+  await writeFile(f.options.albedoPath, withComment(albedo));
   const result = await runMaterials(f.options);
   assert.equal(result.passed, true);
   assert.equal(result.outputs.length, 12);
@@ -245,6 +249,8 @@ test("material pipeline emits aligned native 1x/2x maps, provenance and lit revi
   assert.equal(record.costUsd, 0.1);
   const vision = f.provider.calls.find((c) => c.kind === "vision");
   assert.equal(vision?.request.images.length, 3);
+  // material-qa is sent the albedo without the text chunk, its mark kept (#1088).
+  assert.deepEqual(Buffer.from(vision!.request.images[0]!.bytes), albedo);
   assert.match(await readFile(join(f.dir, "out", "preview.html"), "utf8"), /dusk-rain.png/);
   const report = JSON.parse(await readFile(result.reportPath, "utf8"));
   assert.equal(report.calls[0].operation, "material-qa");

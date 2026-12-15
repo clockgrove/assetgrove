@@ -9,7 +9,7 @@
 import "./fixtures/env.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -17,8 +17,10 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { REFUSED_VARIABLES } from "../src/env.ts";
+import { encodePng } from "../src/image/raster.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { GAME, fixtureLibrary } from "./fixtures/library.ts";
+import { drawSubject, withComment } from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const cliPath = join(root, "src", "cli.ts");
@@ -48,12 +50,14 @@ writeFileSync(
 );
 writeFileSync(
   join(pkg, "index.js"),
-  `export default function extension() {
+  `import { writeFileSync } from "node:fs";
+export default function extension() {
   return {
     api: 3,
     name: "search-stub",
     search: {
       async find(query, ctx) {
+        if (query.like && "image" in query.like) writeFileSync(${JSON.stringify(join(lib.dir, "liked"))}, query.like.image);
         let rows = (await ctx.library.list(query.sources)).filter((i) => i.source === "pick");
         const words = (query.words ?? "").toLowerCase().split(/\\s+/).filter(Boolean);
         rows = rows.filter((i) => words.every((w) => (i.text ?? "").toLowerCase().includes(w)));
@@ -223,6 +227,13 @@ test("find by words, --like and --where returns the same JSON on the CLI and as 
   const unknown = await cli(["find", "--where", "colour=red", "--json"]);
   assert.equal(unknown.code, 2);
   assert.equal(doc(unknown).error.code, "invalid_input");
+
+  // An image file for --like reaches the slot, which embeds it, without its metadata (#1088).
+  const clean = encodePng(drawSubject(16));
+  writeFileSync(join(lib.dir, "like.png"), withComment(clean));
+  const liked = await cli(["find", "--like", "like.png", "--json"]);
+  assert.equal(liked.code, 0, liked.stderr);
+  assert.deepEqual(readFileSync(join(lib.dir, "liked")), Buffer.from(clean));
 });
 
 test("an AWS variable that could redirect index data exits 2 settings_invalid before a search command when the store is s3://, unless environment.allow lists it", async () => {

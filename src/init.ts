@@ -659,7 +659,7 @@ export async function initProject(
       id: "notice.retention",
       status: "notice",
       detail:
-        "Providers may retain what they receive, including prompts and reference images. A reference image (a photo, an anchor, a bible's or spec's reference) is sent as displayed, with its metadata removed: where and when it was taken and the device that took it (EXIF, XMP, IPTC) stay on this machine. providers lists each route's host, upstream vendor and the terms recorded for it. prices lists each default route's price per unit.",
+        "Providers may retain what they receive, including prompts and reference images. Every image is sent with its metadata removed: where and when it was taken and the device that took it (EXIF, XMP, IPTC) stay on this machine. A reference image (a photo, an anchor, a bible's or spec's reference) is sent as displayed. providers lists each route's host, upstream vendor and the terms recorded for it. prices lists each default route's price per unit.",
       referenceImages: { orientation: "applied", metadata: "removed" },
     },
   ];

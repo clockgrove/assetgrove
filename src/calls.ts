@@ -14,6 +14,7 @@ import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
 import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import { leaving } from "./image/sent.ts";
 import { currentCommand, refuseLocal } from "./local-use.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
@@ -61,6 +62,9 @@ import {
   STYLE_REFERENCE_PLAIN_LEAD,
 } from "./request.ts";
 import type { LayoutLabel, PromptLayout } from "./request.ts";
+
+/** A reference as a request carries it. */
+const bytesOf = (ref: LoadedReference) => ({ mediaType: ref.mediaType, bytes: ref.bytes });
 
 /**
  * Budgeted, recorded provider calls. Each call reserves its route's estimate (the ceiling), or the
@@ -155,7 +159,8 @@ export class Caller {
     references: LoadedReference[],
     parameters: Record<string, unknown>,
     seed: number | undefined,
-    request: (route: Route) => CallTypes[K][0],
+    /** Builds the request; `sent` is `references` as they leave (`leaving`), in the same order. */
+    request: (route: Route, sent: LoadedReference[]) => CallTypes[K][0],
     direct: (provider: GenerationProvider, request: CallTypes[K][0]) => Promise<CallTypes[K][1]>,
     keyedParameters?: KeyedCallParameters | AudioParameters,
     accept?: (result: CallTypes[K][1]) => boolean,
@@ -239,7 +244,8 @@ export class Caller {
       );
     // The route's estimate, or the call's own forecast, is the ceiling: the most one call may cost.
     const ceilingUsd = forecastUsd ?? route.estimatedCostUsd;
-    const sent = request(route);
+    // The one place a request is built: no image reaches it but through `leaving` (#1088).
+    const sent = request(route, await Promise.all(references.map(leaving)));
     let estimated: number | undefined;
     // After confirmation and before reserving: the provider's own estimate may only lower it.
     const amount = async (): Promise<number> => {
@@ -810,11 +816,11 @@ export class Caller {
       mask === undefined ? references : [...references, mask],
       parameters,
       sendSeed,
-      (r) => ({
+      (r, sent) => ({
         model: r.model,
         prompt: sentPrompt,
-        references: references.map((ref) => ({ mediaType: ref.mediaType, bytes: ref.bytes })),
-        ...(mask !== undefined && { mask: { mediaType: mask.mediaType, bytes: mask.bytes } }),
+        references: sent.slice(0, references.length).map(bytesOf),
+        ...(mask !== undefined && { mask: bytesOf(sent[references.length]!) }),
         ...(r.size !== undefined && { size: r.size }),
         ...(sendSeed !== undefined && { seed: sendSeed }),
         ...(sentOptions(r) !== undefined && { providerOptions: sentOptions(r) }),
@@ -954,11 +960,11 @@ export class Caller {
       last === undefined ? [first] : [first, last],
       parameters,
       sendSeed,
-      (r) => ({
+      (r, sent) => ({
         model: r.model,
         prompt,
-        firstFrame: { mediaType: first.mediaType, bytes: first.bytes },
-        ...(last !== undefined && { lastFrame: { mediaType: last.mediaType, bytes: last.bytes } }),
+        firstFrame: bytesOf(sent[0]!),
+        ...(last !== undefined && { lastFrame: bytesOf(sent[1]!) }),
         ...(options.durationS !== undefined && { durationS: options.durationS }),
         ...(sendSeed !== undefined && { seed: sendSeed }),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
@@ -1001,10 +1007,10 @@ export class Caller {
       views,
       parameters,
       sendSeed,
-      (r) => ({
+      (r, sent) => ({
         model: r.model,
         prompt,
-        views: views.map((v) => ({ view: v.view, mediaType: v.mediaType, bytes: v.bytes })),
+        views: views.map((v, i) => ({ view: v.view, ...bytesOf(sent[i]!) })),
         ...(sendSeed !== undefined && { seed: sendSeed }),
         ...(maxTriangles !== undefined && { maxTriangles }),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
@@ -1105,12 +1111,9 @@ export class Caller {
       images,
       parameters,
       undefined,
-      (r) => ({
+      (r, sent) => ({
         model: r.model,
-        input:
-          "image" in input
-            ? { image: { mediaType: input.image.mediaType, bytes: input.image.bytes } }
-            : { text: input.text },
+        input: "image" in input ? { image: bytesOf(sent[0]!) } : { text: input.text },
         dimensions,
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
       }),
@@ -1169,10 +1172,10 @@ export class Caller {
       images,
       parameters,
       undefined,
-      (r) => ({
+      (r, sent) => ({
         model: r.model,
         prompt,
-        images: images.map((ref) => ({ mediaType: ref.mediaType, bytes: ref.bytes })),
+        images: sent.map(bytesOf),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
         ...(options?.json && { json: true as const }),
         ...(maxOutputTokens !== undefined && { maxOutputTokens }),
@@ -1211,10 +1214,10 @@ export class Caller {
         images,
         parameters,
         undefined,
-        (r) => ({
+        (r, sent) => ({
           model: r.model,
           prompt,
-          images: images.map((ref) => ({ mediaType: ref.mediaType, bytes: ref.bytes })),
+          images: sent.map(bytesOf),
           question,
           operation,
         }),

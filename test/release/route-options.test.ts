@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { tripoAdapter } from "../../src/providers/adapter.ts";
 import { resolveRoute } from "../../src/routes.ts";
@@ -42,7 +43,7 @@ function routeOf(providerOptions?: Record<string, Record<string, unknown>>): Rou
 const changed = { tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: false } };
 
 function view(): LoadedReference & { view: string } {
-  const bytes = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const bytes = encodePng(createRaster(1, 1));
   return {
     role: "turnaround",
     path: "front.png",

@@ -235,6 +235,7 @@ export interface LoadedReference {
   path: string;
   mediaType: string;
   bytes: Uint8Array;
+  /** Of `bytes` as loaded. A call sends them without any metadata they carry (`leaving`). */
   sha256: string;
   /** Set when the bytes are not the file's: a region of it, or the file as `sentImage` changed it. */
   region?: SourceRegion;

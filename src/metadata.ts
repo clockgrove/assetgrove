@@ -1,5 +1,5 @@
 import { InputError } from "./errors.ts";
-import { inflateSync } from "node:zlib";
+import { crc32, inflateSync } from "node:zlib";
 import { read as readKtx2, write as writeKtx2 } from "ktx-parse";
 import type { TransformStep } from "./transform/types.ts";
 import wavefile from "wavefile";
@@ -361,14 +361,6 @@ function embedJpeg(bytes: Uint8Array, value: DigitalSourceType, options: MarkOpt
   if (scan.xmp)
     return Buffer.concat([b.subarray(0, scan.xmp.start), segment, b.subarray(scan.xmp.end)]);
   return Buffer.concat([b.subarray(0, scan.insertAt), segment, b.subarray(scan.insertAt)]);
-}
-function crc32(bytes: Buffer): number {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
 }
 export function encodePngChunk(chunk: Chunk): Buffer {
   const b = Buffer.alloc(chunk.data.length + 12);
