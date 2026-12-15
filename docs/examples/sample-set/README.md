@@ -17,5 +17,6 @@ Where things are:
 - `assets/atlas/`: the shared atlas page, as PNG and KTX2, and its index (`atlas-pack`).
 - `assets/godot/`: the SpriteFrames and the TileSet Godot built.
 - `specs/`, `refs/`, `sources/`: the requests, the reference images, and the script that writes the sound's source.
+- `threejs/`: a page that loads the robot in Three.js and plays its walk ([threejs.md](../../threejs.md#the-example-page)).
 
 Every item's review is pending: picked, not approved. Each pick was confirmed under headless settings; its records name that operator.

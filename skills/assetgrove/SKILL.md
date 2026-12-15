@@ -114,6 +114,7 @@ The target profile's `handoff` lists presets, applied in order at `pick` and `wr
 
 - A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part, and let them choose.
 - `atlas check` re-reads every committed `atlas-pack` atlas offline, so a game's CI can run it.
+- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene: its files, units, clip names and loop flags. Ask the person before adding a file or a dependency to their game.
 - Every library write rewrites the credits report, `credits.report.json` and `credits.report.md` at the library root. `library check` reports a stale one (`credits_stale`).
 
 ## Sound
