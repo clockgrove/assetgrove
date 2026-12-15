@@ -8,13 +8,13 @@ You need:
 - Git with Git LFS;
 - Godot 4.7.2 on your `PATH` as `godot`;
 - a game repository with `project.godot` at its root;
-- one provider key, with a spend limit set at the provider.
+- a Vercel AI Gateway key, and a Tripo key for 3D, each with a provider-side spend limit.
 
 Run every command in the game repository, yourself or through the agent.
 
 ## 1. Install
 
-Install a pinned version as a dev dependency; `<v>` is a version from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove). Then keep the packages out of Git and out of Godot's import:
+Install a pinned version as a dev dependency; `<v>` is a version from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove). Then keep the packages out of Git and Godot's import:
 
 ```sh
 npm install -D --save-exact @clockgrove/assetgrove@<v> # timed-run: install
@@ -22,7 +22,7 @@ echo "node_modules/" >> .gitignore
 touch node_modules/.gdignore
 ```
 
-This page needs no pack. The optional Godot pack builds Godot resources for strips, tile sets, models and sounds; the [launch guide](launch-guide.md#1-versioned-source-everything-lives-in-the-games-repository) sets it up.
+This page needs no pack; the optional Godot pack ([launch guide](launch-guide.md#1-versioned-source-everything-lives-in-the-games-repository)) builds Godot resources for strips, tile sets, models and sounds.
 
 ## 2. Keys: register the server
 
@@ -44,7 +44,7 @@ Never put the key in the game repository or its `.mcp.json`.
 
 ## 3. doctor
 
-Before `init`, check every prerequisite. It needs no profile, calls no model and spends nothing:
+Before `init`, check every prerequisite; it calls no model and spends nothing:
 
 ```sh
 git lfs install
@@ -53,17 +53,17 @@ npx assetgrove doctor --json
 
 Read `ready.now`. When false, doctor exits 2 and `ready.fixes` lists the steps in order. `later` can wait.
 
-Before the first paid step, have the agent call the `doctor` tool: `keySeen` says whether the server sees each provider's key.
+Before the first paid step, have the agent call `doctor`: `keySeen` says whether the server sees each key.
 
 ## 4. init
 
-Ask the agent to set up Assetgrove. It runs the `init` tool, the same as:
+Ask the agent to set up Assetgrove; it runs the `init` tool, as:
 
 ```sh
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World" --json
 ```
 
-Every option but `--directory` has a default: `--profile-preset sprite-32` (`painted` for stills and scenes, `model-3d` for 3D models), `--style-preset cozy-storybook` and `--world` the folder's name; `defaults` lists each one init filled. Add `--real-subjects` for real pets or objects.
+Every option but `--directory` has a default: `--profile-preset sprite-32` (`painted` for stills and scenes, `model-3d` for 3D models), `--style-preset cozy-storybook` and `--world` the folder's name; `defaults` lists those filled. Add `--real-subjects` for real pets or objects.
 
 `init` writes:
 
@@ -76,9 +76,9 @@ Every option but `--directory` has a default: `--profile-preset sprite-32` (`pai
 | `assets/source/.gitattributes`       | Git LFS rules for the library's media                        |
 | `.gitignore`                         | rules for the output folders                                 |
 
-It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. Identical files stay; a changed one is refused without `--overwrite`.
+It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. Identical files stay; a changed one is refused without `--overwrite`. `--preview` writes nothing and lists it all.
 
-It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question (no default). Its `providers` field says where each route sends data; providers may retain it. Reference images go metadata-free.
+It returns the steps still to take, the bible's questions and the `audio.loudness` question (no default). Its `providers` field gives each provider's sign-up and key pages and what it receives; providers may retain it. Reference images go metadata-free.
 
 ## 5. Settings: caps and the provider's limit
 

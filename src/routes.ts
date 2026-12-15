@@ -1405,7 +1405,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   "fix-scale": ["sources", "generated"],
   [PROMPT_POLICY_OPERATION]: [],
   [BRIEF_POLICY_OPERATION]: [],
-  [REFERENCE_VIEW_OPERATION]: ["references"],
+  [REFERENCE_VIEW_OPERATION]: ["photos", "references"],
   [MODEL3D_FACING_OPERATION]: ["references", "generated"],
   [LOOKDEV_MARKING_OPERATION]: ["references", "library", "generated"],
   [STALENESS_OPERATION]: ["library"],

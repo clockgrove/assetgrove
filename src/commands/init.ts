@@ -204,7 +204,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
           return [
             `- ${p.providerId}${p.vendor ? ` (${p.vendor})` : ""}: ${p.host ?? "no host"}${p.upstreams.length > 0 ? `, upstream ${p.upstreams.join(", ")}` : ""}; ${p.keyEnv ? `key ${p.keyEnv} ${p.keySeen ? "seen" : "not seen"}` : "no key"}${p.declared ? "" : "; not in the settings yet"}`,
             `  sign up: ${p.signUpUrl ?? "not recorded"}; key page: ${p.keyUrl ?? "not recorded"}; limit kinds: ${p.limitKinds?.join(", ") ?? "not recorded"}`,
-            `  receives beside text: ${kinds.join(", ") || "nothing"}${p.undeclaredOperations.length > 0 ? `; not declared for ${p.undeclaredOperations.join(", ")}` : ""}`,
+            `  receives beside text: ${kinds.join(", ") || "nothing"}${p.receives.photos.length > 0 ? "" : "; no photos"}${p.undeclaredOperations.length > 0 ? `; not declared for ${p.undeclaredOperations.join(", ")}` : ""}`,
             `  routes: ${p.routes.map((r) => r.operation).join(", ") || "none"}`,
           ];
         }),

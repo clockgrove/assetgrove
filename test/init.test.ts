@@ -493,9 +493,9 @@ test("with no settings file, init --providers lists each provider's account, key
     for (const kind of provider.limitKinds)
       assert.ok((LIMIT_KINDS as readonly string[]).includes(kind), kind);
   }
-  // A photo goes to the turnaround route's provider alone; Tripo is sent the bible's references
-  // and handles of its own models. Every core operation says what it carries.
-  assert.deepEqual(gateway.receives["photos"], ["turnaround"]);
+  // A photo goes only to the providers of the routes that carry one; Tripo is sent the bible's
+  // references and handles of its own models. Every core operation says what it carries.
+  assert.deepEqual(gateway.receives["photos"], ["turnaround", "reference-view"]);
   assert.deepEqual(tripo.receives, {
     photos: [],
     references: ["model3d"],

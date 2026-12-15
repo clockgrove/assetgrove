@@ -79,9 +79,14 @@ test("init lists a listed pack's adapter, hosts and key recipe", async () => {
     },
   ]);
 
-  const still = doc.providers.find((f: { operation: string }) => f.operation === "still");
-  assert.equal(still.providerId, "paint");
-  assert.equal(still.host, "api.keyed.example");
+  // The pack's provider, with its own key variable; a pack adapter that records no account has
+  // no pages or limit kinds to relay.
+  const paint = doc.providers.find((p: { providerId: string }) => p.providerId === "paint");
+  assert.deepEqual(
+    [paint.adapter, paint.host, paint.keyEnv, paint.signUpUrl, paint.keyUrl, paint.limitKinds],
+    ["keyed:paint", "api.keyed.example", "KEYED_API_KEY", null, null, null],
+  );
+  assert.ok(paint.routes.some((r: { operation: string }) => r.operation === "still"));
 
   const step = (id: string) => doc.steps.find((s: { id: string }) => s.id === id);
   assert.ok(
