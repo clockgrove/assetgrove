@@ -24,42 +24,39 @@ A paid command (one `estimate` takes) runs in two steps.
 ### `init`
 
 ```text
-init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
 ```
 
-Sets up a target repository, returning next steps. Never interactive; calls no model. `--world` defaults to the folder name.
+Sets up a target repository, returning next steps. Non-interactive; calls no model. `--world` defaults to the folder name. Writes:
 
-- Writes `.assetgrove/profile.json` from `sprite-32` (default; pixel sprites, 32x32 frames), `sprite-64` (smooth sprites, 64x64) or `painted` (painted stills and `fullFrame` scenes; no frame size).
-- Writes `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
-- Writes the prompt template, `art-direction` skill (in `.claude/skills/` and `.agents/skills/`) and output-folder `.gitignore` rules.
-- Writes one marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
-- Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git.
-- Never commits, runs `git lfs install`, or writes a key, the settings file or a harness config.
+- `.assetgrove/profile.json` from `sprite-32` (default; pixel, 32x32), `sprite-64` (smooth, 64x64), `painted` (stills, `fullFrame` scenes; no frame size) or `model-3d` (`character-3d`, `prop-3d`; `model3d` budgets, no `animationFamily`).
+- `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real pets or objects (returns `realism`); each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
+- The prompt template, `art-direction` skill (`.claude/skills/`, `.agents/skills/`) and output-folder `.gitignore` rules.
+- One marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
 
-It returns:
+Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git. Never commits, runs `git lfs install`, or writes a key, settings or harness config.
 
-- `defaults`: each option init filled, with its value.
-- `steps` (`{id, status, detail}`): guard, files, Git LFS, the `--harness` key recipe, `settings` (`settings_change`, `provider` from `providerIds`), `spend-check` and notices.
-- `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default).
-- `providers`: each route's operation, host, provider terms and retention.
-- `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, any `delegation`.
+Returns:
 
-MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `harness`, `providers`, `overwrite`.
+- `defaults`: each option init filled, with its value; `steps` (`{id, status, detail}`): guard, files, Git LFS, `--harness` key recipe, `settings` (`settings_change`, `provider` from `providerIds`), `spend-check` and notices.
+- `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default); `providers`: each route's operation, host, terms and retention; `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, any `delegation`.
+
+MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`.
 
 ### `bible`
 
 ```text
 bible describe --bible <BIBLE.md> [--json]
 bible preset --bible <BIBLE.md> --preset <preset> [--json]
-bible preview --look <file.json> --style-preset <id> [--world <name>] [--json]
+bible preview --look <file.json> --style-preset <id> [--world <name>] [--real-subjects] [--json]
 bible swatch --bible <BIBLE.md> --out <file.png>
 bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license]
 bible anchor remove --bible <BIBLE.md> --path <path>
 ```
 
-`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
-MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
+MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
 
 ### `migrate`
 
@@ -235,22 +232,19 @@ MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out
 ### `turnaround`
 
 ```text
-turnaround --subject <id> --photo <file>... --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+turnaround --subject <id> --photo <file>... --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--check-photos] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Turns a subject's photos, scene photos included, into turnaround candidates, one image call each. Each candidate is a four-view sheet (front, three-quarter, side, back) in the bible's look. A flat subject gets no side view.
+Turns a subject's photos, scene photos included, into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
 
-- Each sheet is cut into views and matted. A candidate is rejected when:
-  - a cell is empty;
-  - a figure touches its cell's edge;
-  - a matte leaves a background edge (`--max-halo`, default 0.005);
-  - a view shows more than the subject (`turnaround:not-subject`).
+- `--check-photos`: no sheet; one `reference-view` decision per photo; returns `coverage`, `missing`, `spentUsd`. `--dry-run`: `plan.shots`, `plan.photoCheck`.
+- Sheets are cut into views and matted. Rejected: an empty cell, a figure touching its cell's edge, a matte's background edge (`--max-halo`, default 0.005), a view showing more than the subject (`turnaround:not-subject`).
 - Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.
-- Photos reach only the turnaround provider, as displayed, without metadata. Records name each by label and sha256, never path.
+- Photos reach only the turnaround provider, or the check's, as displayed, without metadata. Records name label and sha256, never path.
 
 See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
-MCP tool: `turnaround`, arguments `subject`, `photo` (array of paths), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `workItem`, `runs`, `round`.
+MCP tool: `turnaround`, arguments `subject`, `photo` (array of paths), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `checkPhotos`, `workItem`, `runs`, `round`.
 
 ### `vary`
 

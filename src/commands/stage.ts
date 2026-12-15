@@ -11,13 +11,17 @@ import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
-import { CHARACTER_3D_KIND, PROP_3D_KIND } from "../model3d/profile.ts";
+import { CHARACTER_3D_KIND, PROP_3D_KIND, characterSpec } from "../model3d/profile.ts";
+import { clipDeliveries } from "../model3d/clip-map.ts";
+import { CLIPS_OPERATION } from "../model3d/generator.ts";
+import { unusableSpend, formatUnusableSpend } from "../runs/unusable-spend.ts";
 import { coreModelSettings } from "../model3d/core-checks.ts";
 import type { StagePlan } from "../loop.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../types.ts";
 import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
-import type { Route } from "../routes.ts";
+import { CLIP_MAP_OPERATION } from "../routes.ts";
+import type { Route, Routes } from "../routes.ts";
 import { chooseStyleReferences, fileHashes, stillSends } from "../style-references.ts";
 import { dryRunOutcome, formatPlan, formatRun, formatStyleReferences, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -58,6 +62,24 @@ function budgetOf(profile: TargetProfile, spec: AssetSpec): NonNullable<StagePla
   };
 }
 
+/** Each requested clip family's delivery, read from the routes and the profile with no call. */
+function clipsOf(
+  profile: TargetProfile,
+  spec: AssetSpec,
+  routes: Routes,
+  candidates: number,
+): NonNullable<StagePlan["clips"]> {
+  const route = (operation: string) =>
+    Object.hasOwn(routes, operation) ? routes[operation] : undefined;
+  return clipDeliveries({
+    character: characterSpec(spec),
+    profile,
+    clipsRoute: route(CLIPS_OPERATION),
+    mapRoute: route(CLIP_MAP_OPERATION),
+    candidates,
+  });
+}
+
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
 async function prepare(args: StageArgs, ctx: RunContext) {
   const candidates = args.candidates ?? DEFAULT_CANDIDATES;
@@ -88,7 +110,13 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     bible: bible.value,
   });
   const plan = [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind)
-    ? { ...planned, budget: budgetOf(profile.value, spec.value) }
+    ? {
+        ...planned,
+        budget: budgetOf(profile.value, spec.value),
+        ...(spec.value.kind === CHARACTER_3D_KIND && {
+          clips: clipsOf(profile.value, spec.value, routes, candidates),
+        }),
+      }
     : planned;
   const jobs = mergeJobs([
     ...jobsOf(plan.perCandidate, routes, candidates),
@@ -171,6 +199,8 @@ work-item limits, writes nothing and needs no key.
 A character-3d spec makes rigged, animated .glb candidates from the subject's approved
 turnaround: its 3D calls go to Tripo (TRIPO_API_KEY from the environment) and its identity call to
 the gateway; turntable renders are written beside each candidate (docs/characters-3d.md).
+Its --dry-run says in plan.clips whether each clip family is delivered, may come back missing or
+will; a run totals what its rejected candidates and missing clips cost in unusableSpend.
 A prop-3d spec makes static .glb props and structures the same way, with no rig or clip calls,
 sized by heightM or a bounds box (docs/props-3d.md).
 A sprite-strip spec needs an approved keyPose: stage a still of the pose first, choose one
@@ -298,9 +328,14 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
   // of run.json's count, as run.json's `rejections` (still returned) does; a candidate that failed
   // to generate is in `errors`.
   const filtered = run.rejections ?? [];
-  const masked = withSharedText({ runDir, ...run, candidates, filtered }, sharedTexts(bible));
+  // What the run paid for that no staged candidate can use (#1090), totalled from the record.
+  const unusable = unusableSpend(run);
+  const masked = withSharedText(
+    { runDir, ...run, candidates, filtered, unusableSpend: unusable },
+    sharedTexts(bible),
+  );
   const fields = { ...masked, sharedText: [...masked.sharedText, ...summaries] };
-  const human = formatRun(run, runDir);
+  const human = [formatRun(run, runDir), ...formatUnusableSpend(unusable)].join("\n");
   if (run.candidates.length > 0) return { exitCode: 0, fields, human };
   if (run.stopped) return refusal("cap_refused", run.stopped, fields, human);
   if (run.errors.length > 0 && run.errors.length === run.filtered) {

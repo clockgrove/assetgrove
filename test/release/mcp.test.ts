@@ -52,7 +52,10 @@ const ANIMATION_SCRIPT = fileURLToPath(new URL("../fixtures/animation-script.ts"
 const TURNAROUND_SCRIPT = fileURLToPath(
   new URL("../fixtures/turnaround-script.ts", import.meta.url),
 );
-approve(LOOKDEV_SCRIPT, ANIMATION_SCRIPT, TURNAROUND_SCRIPT);
+const PHOTO_VIEW_SCRIPT = fileURLToPath(
+  new URL("../fixtures/photo-view-script.ts", import.meta.url),
+);
+approve(LOOKDEV_SCRIPT, ANIMATION_SCRIPT, TURNAROUND_SCRIPT, PHOTO_VIEW_SCRIPT);
 const temporary: string[] = [];
 const clients: Client[] = [];
 
@@ -1527,4 +1530,52 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
       assert.equal(tool._meta?.[MARK], undefined, tool.name);
     else assert.equal(tool._meta?.[MARK] === true, command.confirm !== undefined, tool.name);
   }
+});
+
+test("turnaround's checkPhotos over MCP: estimate plans the photo check, and the tool reports coverage", async () => {
+  const w = await syntheticWorld();
+  const dir = realpathSync(w.dir);
+  temporary.push(dir);
+  const photos = [join(dir, "fern-1.png"), join(dir, "fern-2.png")];
+  await writeFile(photos[0]!, encodePng(drawSubject(80, 3)));
+  await writeFile(photos[1]!, encodePng(drawSubject(80, -3)));
+  await writeFile(join(dir, "profile.json"), JSON.stringify(w.profile));
+  const args = {
+    subject: "fern",
+    photo: photos,
+    bible: await writeStyleBible(join(dir, "bible", "BIBLE.md"), w.bible),
+    profile: join(dir, "profile.json"),
+    runs: join(dir, "runs"),
+    checkPhotos: true,
+  };
+  const client = await connect(["--provider-script", PHOTO_VIEW_SCRIPT]);
+
+  // A tool has no --dry-run: `estimate` returns the command's dry-run document.
+  const planned = await client.callTool({
+    name: "estimate",
+    arguments: { command: "turnaround", args },
+  });
+  assert.equal(planned.isError, false, JSON.stringify(planned.content));
+  const plan = (planned.structuredContent as { plan: Doc }).plan;
+  assert.equal(plan["kind"], "turnaround-photo-check");
+  assert.equal((plan["photoCheck"] as Doc)["planned"], true);
+  assert.equal(existsSync(args.runs), false);
+
+  const ran = await client.callTool({ name: "turnaround", arguments: args });
+  assert.equal(ran.isError, false, JSON.stringify(ran.content));
+  const check = ran.structuredContent as Doc;
+  assert.deepEqual(
+    (check["coverage"] as Array<{ view: string; covered: boolean }>).map((c) => [
+      c.view,
+      c.covered,
+    ]),
+    [
+      ["front", true],
+      ["three-quarter", false],
+      ["side", true],
+      ["back", false],
+    ],
+  );
+  assert.deepEqual(check["missing"], ["three-quarter", "back"]);
+  assert.ok((check["spentUsd"] as number) > 0);
 });

@@ -11,6 +11,7 @@ import { resampleTo } from "../../image/resample.ts";
 import { encodeAnimatedWebp } from "../../image/webp.ts";
 import { flattenFrame } from "../../animation/preview.ts";
 import type { Reason } from "../../types.ts";
+import { noGaitOrMotion } from "../clip-map.ts";
 import { parseGlb, writeGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
 import { renderView } from "../render.ts";
@@ -79,12 +80,7 @@ export async function rigCharacter(options: {
     else if (motion) {
       clips.push(generateMotion(family, motion, rig.motions, skeleton, mesh, sole, skin));
     } else {
-      missing.push({
-        family,
-        why:
-          `the target declares no gait profile or motion for "${family}" ` +
-          `(model3d.gaits.${family} or model3d.motions.${family})`,
-      });
+      missing.push({ family, why: noGaitOrMotion(family) });
     }
   }
   const bytes = writeGlb(

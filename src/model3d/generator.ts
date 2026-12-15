@@ -537,7 +537,9 @@ export const character3dGenerator: Generator = {
           bounds: { min: bounds.min.map(round), max: bounds.max.map(round) },
           gait: character.gait,
           facing: facingParameters,
-          missingClips: missing,
+          // The templates' contract is `{ family, why }`; what the family's decision cost is
+          // provenance, kept in `parameters.missingClips` below.
+          missingClips: missing.map(({ family, why }) => ({ family, why })),
           ...(plan.mapped.length > 0 && { mappedClips: plan.mapped }),
           ...(unmatched.length > 0 && { unmatchedClips: unmatched }),
           ...identityFields,

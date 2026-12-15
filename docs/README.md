@@ -40,6 +40,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 ## Hand off, review and keep assets
 
 - [handoff.md](handoff.md): engine presets and atlases.
+- [threejs.md](threejs.md): a 3D character in a Three.js scene.
 - [library.md](library.md): browsing and reviewing assets.
 - [storage.md](storage.md): storage levels.
 - [disclosure.md](disclosure.md): AI marks and disclosure.

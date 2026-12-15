@@ -7,7 +7,7 @@ import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
-import { ART_DIRECTION_SKILL, BIBLE_PRESETS, serializeBible } from "./bible.ts";
+import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
 import { routeDataFlows, type RouteDataFlow } from "./dataflows.ts";
 import type { Env } from "./env.ts";
@@ -113,16 +113,81 @@ function paintedProfile(): TargetProfile {
   } as unknown as TargetProfile;
 }
 
+/**
+ * A profile for 3D characters and props (docs/characters-3d.md, docs/props-3d.md): the `model3d`
+ * section, no sprite frame size, and files keyed by the asset id alone, the manifest beside its
+ * model inside the library root. The manifest's fields are the sample set's, the ones
+ * docs/threejs.md reads (`source.path`, `bounds`, `clips`); clips are a character's alone, so
+ * they are optional.
+ */
+function model3dProfile(): TargetProfile {
+  return {
+    format: formatLine("target-profile"),
+    name: "my-game",
+    license: "NOASSERTION",
+    values: { creator: "" },
+    model3d: {
+      format: "glb",
+      budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+      forward: "+z",
+      units: "m",
+    },
+    layout: {
+      media: "assets/source/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+      manifest: "assets/source/{{spec.assetId}}/{{spec.assetId}}.manifest.json",
+    },
+    manifest: {
+      assetManifestVersion: 1,
+      assetId: "{{spec.assetId}}",
+      kind: "{{spec.kind}}",
+      source: {
+        digitalSourceType: "{{provenance.digitalSourceType?}}",
+        path: "{{output.path}}",
+        mediaType: "{{output.mediaType}}",
+        creator: "{{profile.creator}}",
+        tool: "assetgrove",
+      },
+      license: "{{profile.license}}",
+      review: { status: "pending" },
+      bounds: "{{output.bounds}}",
+      triangles: "{{output.triangles}}",
+      textureMaxPx: "{{output.textureMaxPx}}",
+      materials: "{{output.materials}}",
+      bones: "{{output.bones}}",
+      lods: "{{output.lods}}",
+      clips: "{{output.clips?}}",
+      missingClips: "{{output.missingClips?}}",
+      contentHash: "{{output.sha256}}",
+    },
+    review: { path: "review.status", pending: "pending" },
+  } as unknown as TargetProfile;
+}
+
 /** The target profile presets init starts from. */
 export const PROFILE_PRESETS: Record<string, () => TargetProfile> = {
   "sprite-32": () => spriteProfile(32, true),
   "sprite-64": () => spriteProfile(64, false),
   painted: paintedProfile,
+  "model-3d": model3dProfile,
 };
 
 /** The presets init uses when the caller names none. */
 export const DEFAULT_PROFILE_PRESET = "sprite-32";
 export const DEFAULT_STYLE_PRESET = "cozy-storybook";
+
+/**
+ * `axes.realism` when the subjects are real (pets, objects the developer owns): the look stays
+ * stylised, and each subject keeps its own shape where the presets ask for invented forms.
+ */
+export const REAL_SUBJECTS_REALISM =
+  "clearly stylised, faithful to each real subject's own shape, colours and markings";
+
+/** What the written bible's `axes.realism` says, and which input set it. */
+export interface RealismOrigin {
+  field: "axes.realism";
+  value: string;
+  from: "look" | "realSubjects" | "stylePreset";
+}
 
 /** The options init filled because the caller left them out, with the value it used. */
 export interface InitDefaults {
@@ -144,6 +209,8 @@ export interface InitOptions {
   overwrite?: boolean;
   /** A JSON file with the bible's look; what it leaves out comes from the style preset. */
   look?: string;
+  /** The subjects are real: the bible and its presets get {@link REAL_SUBJECTS_REALISM}. */
+  realSubjects?: boolean;
 }
 
 export type FileRole =
@@ -236,6 +303,10 @@ export interface InitResult {
   /** Each default route's list price, read from core's route table with no key. */
   prices: RoutePrice[];
   files: InitFile[];
+  realism: RealismOrigin;
+  /** With a look: the bible fields it set, and those the style preset did. */
+  fromLook?: string[];
+  fromPreset?: string[];
 }
 
 /** The questions the agent asks the developer to draft BIBLE.md with them. */
@@ -313,25 +384,49 @@ export function withDefaults(options: InitOptions): {
   return { options: { ...options, ...defaults } as ResolvedOptions, defaults };
 }
 
-/** The BIBLE.md `init` writes for a preset, world and look, and which fields the look set. */
+/** A style preset, with the realism of real subjects when the caller says they are. */
+function stylePreset(name: string, realSubjects: boolean | undefined): ArtBible {
+  const style = BIBLE_PRESETS[name];
+  if (!style)
+    throw new InputError(
+      `unknown style preset ${name}; use one of ${Object.keys(BIBLE_PRESETS).join(", ")}`,
+    );
+  const data = structuredClone(style);
+  if (realSubjects) data.axes.realism = REAL_SUBJECTS_REALISM;
+  return data;
+}
+
+/**
+ * The BIBLE.md `init` writes for a preset, world and look, which fields the look set, and what
+ * its realism axis says.
+ */
 export async function previewBible(options: {
   stylePreset: string;
   world?: string;
   look?: string;
-}): Promise<{ bible: string; fromLook: string[]; fromPreset: string[] }> {
-  const style = BIBLE_PRESETS[options.stylePreset];
-  if (!style)
-    throw new InputError(
-      `unknown style preset ${options.stylePreset}; use one of ${Object.keys(BIBLE_PRESETS).join(", ")}`,
-    );
+  realSubjects?: boolean;
+}): Promise<{ bible: string; fromLook: string[]; fromPreset: string[]; realism: RealismOrigin }> {
+  let data = stylePreset(options.stylePreset, options.realSubjects);
   const world = options.world ?? "Your world";
   if (!world.trim()) throw new LookError("world", "must be a non-empty string");
-  let data = structuredClone(style);
   data.world = world;
   data.referenceLicense = "NOASSERTION";
   const look = options.look === undefined ? undefined : await readLook(options.look);
   if (look !== undefined) data = applyLook(data, look);
-  return { bible: serializeBible(data, bibleProse(world)), ...lookOrigins(data, look) };
+  const origins = lookOrigins(data, look);
+  const from = origins.fromLook.includes("axes.realism")
+    ? "look"
+    : options.realSubjects
+      ? "realSubjects"
+      : "stylePreset";
+  return {
+    bible: serializeBible(data, bibleProse(world)),
+    fromLook: origins.fromLook,
+    fromPreset: origins.fromPreset.filter(
+      (field) => from !== "realSubjects" || field !== "axes.realism",
+    ),
+    realism: { field: "axes.realism", value: data.axes.realism, from },
+  };
 }
 
 /** Every project file init wants and its content, apart from .gitignore. */
@@ -356,10 +451,10 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
       content: `${JSON.stringify(profile(), null, 2)}\n`,
     },
     { path: biblePath, role: "bible", content: bible },
-    ...Object.entries(BIBLE_PRESETS).map(([name, value]) => ({
+    ...Object.keys(BIBLE_PRESETS).map((name) => ({
       path: join(dirname(biblePath), "presets", `${name}.md`),
       role: "style-preset" as const,
-      content: serializeBible(value, prose, "style-preset"),
+      content: serializeBible(stylePreset(name, options.realSubjects), prose, "style-preset"),
     })),
     { path: join(directory, TEMPLATE_PATH), role: "template", content: template },
     ...SKILL_ROOTS.map((root) => ({
@@ -569,6 +664,7 @@ export async function initProject(
     throw error;
   }
   const files = await writeProjectFiles({ ...options, directory });
+  const { realism, fromLook, fromPreset } = await previewBible(options);
   const root = libraryConfig(PROFILE_PRESETS[options.profilePreset]!(), directory).root;
   files.push(await writeGitattributes(root));
   const written = files.filter((f) => f.status !== "unchanged").length;
@@ -677,5 +773,7 @@ export async function initProject(
     }),
     prices: defaultRoutePrices(),
     files,
+    realism,
+    ...(options.look !== undefined && { fromLook, fromPreset }),
   };
 }

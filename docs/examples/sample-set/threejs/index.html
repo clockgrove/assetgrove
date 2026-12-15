@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Assetgrove sample set: the robot in Three.js</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      canvas {
+        display: block;
+      }
+      #status {
+        position: fixed;
+        left: 12px;
+        top: 12px;
+        color: #e8e8e8;
+        font: 14px system-ui, sans-serif;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="status">Loading the robot…</div>
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { loadCharacter, playClip } from "./character.js";
+
+      const status = document.getElementById("status");
+      try {
+        // The manifest the hand-off wrote: the model's path from the sample set's root, its
+        // bounds in metres and each clip's loop flag.
+        const manifest = await (await fetch("../assets/manifests/robot.json")).json();
+        const height = manifest.bounds.max[1];
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        document.body.append(renderer.domElement);
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x20242b);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2));
+        const sun = new THREE.DirectionalLight(0xffffff, 2);
+        sun.position.set(2, 4, 3);
+        scene.add(sun, new THREE.GridHelper(10, 10, 0x8899aa, 0x445566)); // 1 m squares
+
+        // The model stands on y = 0, centred, facing +z: the camera sits in front and to one side.
+        const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+        camera.position.set(height * 1.4, height * 1.1, height * 2.6);
+        camera.lookAt(0, height / 2, 0);
+        const resize = () => {
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+        };
+        window.addEventListener("resize", resize);
+        resize();
+
+        const robot = await loadCharacter(new GLTFLoader(), `../${manifest.source.path}`);
+        scene.add(robot.scene);
+        const [walk] = manifest.clips;
+        playClip(robot, walk.name, manifest.clips);
+        status.textContent = `robot: ${walk.name} (${walk.loop ? "loops" : "plays once"}), ${height.toFixed(2)} m tall`;
+
+        const timer = new THREE.Timer();
+        renderer.setAnimationLoop(() => {
+          timer.update();
+          robot.mixer.update(timer.getDelta());
+          renderer.render(scene, camera);
+        });
+      } catch (error) {
+        // A SyntaxError here usually means the .glb is a Git LFS pointer: run `git lfs pull`.
+        status.textContent = `The robot did not load: ${error.message}`;
+        throw error;
+      }
+    </script>
+  </body>
+</html>
