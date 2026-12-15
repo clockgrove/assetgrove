@@ -10,12 +10,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cli as runCli } from "../src/testing/cli.ts";
 import type { CliCallResult } from "../src/testing/cli.ts";
+import { loadStyleBible } from "../src/inputs.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { resetSettings, writeSettings } from "./fixtures/env.ts";
 import { encodePng } from "../src/image/raster.ts";
 import { parseGlb } from "../src/model3d/glb.ts";
 import { clips as clipsOf, measure } from "../src/model3d/scene.ts";
+import type { BibleReference } from "../src/types.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("./fixtures/model3d-script.ts", import.meta.url));
@@ -601,6 +603,48 @@ test("a profile without model3d, or a spec without a gait, is refused before any
   const t = await cli(["stage", ...noTier.base, "--dry-run", "--json"]);
   assert.equal(t.code, 2, t.stdout + t.stderr);
   assert.match(doc(t)["error"].message, /tier "phone" is not declared in model3d\.tiers/);
+});
+
+test("a subject the bible shows no front view of is refused at the plan step, dry run and run alike (#1082)", async () => {
+  // The world's references declare front, left and back; each case keeps or changes some.
+  const withReferences = async (edit: (refs: BibleReference[]) => BibleReference[]) => {
+    const w = await world();
+    const bible = (await loadStyleBible(join(w.dir, "BIBLE.md"))).value;
+    await writeStyleBible(join(w.dir, "BIBLE.md"), {
+      ...bible,
+      references: edit(bible.references),
+    });
+    return w;
+  };
+  const real = (w: { runs: string }) => ["--runs", w.runs, "--provider-script", SCRIPT];
+  for (const edit of [
+    // The subject is declared, with no reference at all; then with a left and a back view only.
+    () => [],
+    (refs: BibleReference[]) => refs.filter((r) => r.view !== "front"),
+  ]) {
+    const w = await withReferences(edit);
+    for (const mode of [["--dry-run"], real(w)]) {
+      const r = await cli(["stage", ...w.base, ...mode, "--json"]);
+      assert.equal(r.code, 2, r.stdout + r.stderr);
+      const error = doc(r)["error"];
+      assert.equal(error.code, "invalid_input");
+      assert.match(error.message, /\bturnaround\b/, "the error names the command that fixes it");
+      // No run directory: refused before the confirmation and the run's first call.
+      assert.equal(existsSync(w.runs), false, "no run was opened");
+    }
+  }
+  // A reference with no declared view may be the front: its view call is forecast, not refused.
+  const undeclared = await withReferences((refs) =>
+    refs
+      .filter((r) => r.view !== "front")
+      .map(({ view, ...r }) => (view === "back" ? r : { ...r, view })),
+  );
+  const r = await cli(["stage", ...undeclared.base, "--dry-run", "--json"]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.deepEqual(
+    doc(r)["plan"].perRequest.map((c: { operation: string }) => c.operation),
+    ["reference-view"],
+  );
 });
 
 test("a character-3d spec that names a tier sends the profile's triangle budget, not the tier's (#662)", async () => {

@@ -41,7 +41,7 @@ import {
   loadReferenceViews,
   planReferenceViews,
   requireFront,
-  subjectBibleReferences,
+  requireSubjectReferences,
   viewRecord,
 } from "./views.ts";
 import type { ViewedReference } from "./views.ts";
@@ -86,12 +86,7 @@ async function subjectReferences(
   call: GeneratorContext["call"],
   cache: ReferenceViewCache,
 ): Promise<ViewedReference[]> {
-  const refs = subjectBibleReferences(spec, bible);
-  if (refs.length === 0) {
-    throw new InputError(
-      `the style bible has no approved references for subject "${subjectOf(spec)}"`,
-    );
-  }
+  const refs = requireSubjectReferences(spec, bible);
   const viewed = await loadReferenceViews(call, refs, bibleDir, cache);
   requireFront(viewed);
   return [...viewed.filter((r) => r.view === "front"), ...viewed.filter((r) => r.view !== "front")];
@@ -228,8 +223,9 @@ export const character3dGenerator: Generator = {
   },
 
   planRequest(spec: AssetSpec, profile: TargetProfile, routes: Routes, bible: StyleBible) {
-    // One view call per reference that declares no view, once per request.
-    const calls = planReferenceViews(subjectBibleReferences(spec, bible), routes);
+    // One view call per reference that declares no view, once per request. A subject the bible
+    // shows to have no front view is refused here, so the dry run refuses it as the run does.
+    const calls = planReferenceViews(requireSubjectReferences(spec, bible), routes);
     if (declaresRig(profile)) return calls;
     // One clip-map decision per requested family that is not exactly a library clip, once per run.
     const mapped = familiesToMap(characterSpec(spec), routes[CLIPS_OPERATION]);

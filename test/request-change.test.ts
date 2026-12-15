@@ -1020,7 +1020,17 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     const named = JSON.parse(kept);
     named.spec.subject = term;
     await writeFile(sourceRunFile, JSON.stringify(named));
-    const refused = await runCommand(requestChangeCommand, { ...args, bible }, context());
+    // The bible's references name that subject too: a subject with none is refused first (#1082).
+    const namedBible = join(dir, "bible-named.md");
+    await writeStyleBible(namedBible, {
+      ...view,
+      references: view.references.map((r) => ({ ...r, subject: term })),
+    });
+    const refused = await runCommand(
+      requestChangeCommand,
+      { ...args, bible: namedBible },
+      context(),
+    );
     assert.equal(refused.exitCode, 9, refused.error?.message);
     assert.equal(refused.error?.code, "prompt_refused");
     await writeFile(sourceRunFile, kept);
