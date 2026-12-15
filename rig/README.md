@@ -1,15 +1,15 @@
 # Four-legged rigs and walks
 
-Two skeleton templates for four-legged characters, each with a walk gait and a profile fragment. The fields are described in [characters-3d.md](../../characters-3d.md#shared-rig-and-generated-gait). `test/formats.test.ts` loads each fragment as a target profile and parses each template and its walk.
+Two skeleton templates for four-legged characters, each with a walk gait. They ship in the `@clockgrove/assetgrove` package, so a target profile names them and copies no file. The fields are described in [characters-3d.md](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#shared-rig-and-generated-gait).
 
-| Files                                                                                               | Feet        | Fits                                                                      |
-| --------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
-| `quadruped-template.json`, `walk.json`, `profile-fragment.json`                                     | plantigrade | a short-legged, low-slung animal that puts its whole foot down            |
-| `quadruped-digitigrade-template.json`, `walk-digitigrade.json`, `profile-fragment-digitigrade.json` | digitigrade | a long-legged animal that walks on its toes, with a raised hock and wrist |
+| `model3d.rig.template`             | `model3d.gaits.walk`                    | Feet        | Fits                                                                      |
+| ---------------------------------- | --------------------------------------- | ----------- | ------------------------------------------------------------------------- |
+| `assetgrove:quadruped-plantigrade` | `assetgrove:quadruped-plantigrade-walk` | plantigrade | a short-legged, low-slung animal that puts its whole foot down            |
+| `assetgrove:quadruped-digitigrade` | `assetgrove:quadruped-digitigrade-walk` | digitigrade | a long-legged animal that walks on its toes, with a raised hock and wrist |
 
-Pick by how the animal stands at rest: if its heels and wrists are off the ground, use the digitigrade files. The plantigrade template lays raised feet flat, which takes the wrists and ankles outside their stance limits.
+Pick by how the animal stands at rest: if its heels and wrists are off the ground, use the digitigrade pair. The plantigrade template lays raised feet flat, which takes the wrists and ankles outside their stance limits.
 
-Each profile fragment holds the `model3d.rig` and `model3d.gaits.walk` a target profile needs; its walk is the same as the matching walk file. Treat every number as a starting point for your own character.
+`assetgrove:<name>` is the file `templates/<name>.json` or `gaits/<name>.json` in this directory. Any other name exits 2, listing the shipped ones.
 
 ## Shared conventions
 
@@ -36,8 +36,22 @@ Each profile fragment holds the `model3d.rig` and `model3d.gaits.walk` a target 
 
 ## Applying it to a model
 
-Merge a fragment's `model3d` into your target profile, and put its template where `rig.template` resolves relative to that profile. To compare against reference frames, add `"reference": "<dir of frames>"` to the walk, relative to the profile. Then run:
+Name a pair in your target profile's `model3d`:
+
+```json
+"rig": { "template": "assetgrove:quadruped-digitigrade", "kind": "quadruped" },
+"gaits": { "walk": "assetgrove:quadruped-digitigrade-walk" }
+```
+
+Then run:
 
 ```sh
 npx assetgrove rig --model model.glb --provenance provenance.json --spec character-3d.json --profile profile.json
 ```
+
+Treat every number as a starting point for your own character:
+
+- To tune a walk, put the walk file's fields in the profile in place of its name and change them. To compare against reference frames, add `"reference": "<dir of frames>"` there, relative to the profile.
+- To change a template, copy its file beside the profile and name it by path.
+
+A release may change a shipped file. Each model's provenance records the sha256 of the template and of each gait it was rigged with.

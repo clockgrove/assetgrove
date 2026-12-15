@@ -10,7 +10,8 @@ import { writeProjectFiles } from "../src/init.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { encodePng } from "../src/image/raster.ts";
 import { loadProfile, loadStyleBible } from "../src/inputs.ts";
-import { parseGait, parseTemplate } from "../src/model3d/rig/template.ts";
+import { loadRig } from "../src/model3d/rig/template.ts";
+import type { TargetProfile } from "../src/types.ts";
 import {
   FormatError,
   formatLine,
@@ -198,31 +199,22 @@ test("every fixture under test/fixtures, every preset and every file in docs/exa
     const preset = await loadBible(join(presets, name), "style-preset");
     assert.equal(preset.data.format, formatLine("style-preset"));
   }
-  // docs/examples: the profile fragment is a target profile; the rig template and gait are not
-  // shared kinds and load through their own validators.
-  const examples = join(ROOT, "docs/examples/rig");
-  const files = (await readdir(examples)).filter((name) => name.endsWith(".json")).sort();
-  assert.deepEqual(files, [
-    "profile-fragment-digitigrade.json",
-    "profile-fragment.json",
-    "quadruped-digitigrade-template.json",
-    "quadruped-template.json",
-    "walk-digitigrade.json",
-    "walk.json",
+  // rig/: each shipped template and walk loads through the rig loader, by the name a profile
+  // gives it; they are not shared kinds, so each has its own validator.
+  assert.deepEqual((await readdir(join(ROOT, "rig/templates"))).sort(), [
+    "quadruped-digitigrade.json",
+    "quadruped-plantigrade.json",
   ]);
-  for (const [profile, templateFile, walk] of [
-    ["profile-fragment.json", "quadruped-template.json", "walk.json"],
-    [
-      "profile-fragment-digitigrade.json",
-      "quadruped-digitigrade-template.json",
-      "walk-digitigrade.json",
-    ],
-  ] as const) {
-    await loadProfile(join(examples, profile));
-    const template = parseTemplate(
-      JSON.parse(await readFile(join(examples, templateFile), "utf8")),
-    );
-    parseGait(JSON.parse(await readFile(join(examples, walk), "utf8")), template, walk);
+  assert.deepEqual((await readdir(join(ROOT, "rig/gaits"))).sort(), [
+    "quadruped-digitigrade-walk.json",
+    "quadruped-plantigrade-walk.json",
+  ]);
+  for (const name of ["assetgrove:quadruped-plantigrade", "assetgrove:quadruped-digitigrade"]) {
+    const model3d = { rig: { template: name, kind: "quadruped" }, gaits: { walk: `${name}-walk` } };
+    const rig = await loadRig({ ...syntheticProfile(), model3d } as unknown as TargetProfile, dir);
+    assert.equal(rig.templatePath, name);
+    assert.equal(rig.template.joints.length, 30);
+    assert.equal(rig.gaits["walk"]?.footfall.length, 4);
   }
 });
 

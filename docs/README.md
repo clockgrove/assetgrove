@@ -31,7 +31,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [animation.md](animation.md): strips and animation QA.
 - [rendered-sprites.md](rendered-sprites.md): sprites from a `.glb`.
 - [props-3d.md](props-3d.md): static 3D props.
-- [characters-3d.md](characters-3d.md): rigged, animated 3D characters, with [skeleton templates](examples/rig/README.md).
+- [characters-3d.md](characters-3d.md): rigged, animated 3D characters, with [skeleton templates](../rig/README.md).
 - [look-dev.md](look-dev.md): refining a 3D character.
 - [materials.md](materials.md): material maps.
 - [audio.md](audio.md): sound.

@@ -7,7 +7,7 @@ Core is published to npm as `@clockgrove/assetgrove`, and each pack under its ow
 A pack is a directory under `packages/` whose `package.json` has an `assetgrove` field. `scripts/packs.ts` lists them. CI, release and the gate read that list, so a new pack needs no edit to any of them.
 
 - **CI** (`ci.yml`): one `pack (<directory>, <system>)` leg per pack and system runs the pack's `pnpm check` and `pnpm test` ([which per change](#the-release-suite)). The required `ci` check needs every leg.
-- **Packing**: core ships `dist/`, `skills/` and `policy/`. A pack's `prepack` compiles `src/` to `dist/`, since Node does not strip types under `node_modules`. Its tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`, with `assetgrove.entry` under `./dist/`.
+- **Packing**: core ships `dist/`, `skills/`, `policy/` and `rig/`. A pack's `prepack` compiles `src/` to `dist/`, since Node does not strip types under `node_modules`. Its tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`, with `assetgrove.entry` under `./dist/`.
 - **Tests**: each package's `test/package.test.ts` checks that listing and imports the packed entry with type stripping off. Core's tests the tarball `ASSETGROVE_TEST_TARBALL` names, a pack's the tarball in its `out/`; each packs fresh otherwise.
 - **Gate**: `package` checks every pack's `package.json`, `skill-install` installs each pack's skill, and `ci-main` requires every pack's leg.
 

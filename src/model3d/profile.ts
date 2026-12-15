@@ -55,8 +55,11 @@ export interface Model3dProfile {
    * clip library.
    */
   rig?: import("./rig/template.ts").RigProfile;
-  /** Gait profiles per clip family, for example `walk` (assetgrove#84). */
-  gaits?: Record<string, import("./rig/template.ts").GaitProfile>;
+  /**
+   * Gait profiles per clip family, for example `walk` (assetgrove#84). A string names a gait
+   * shipped in the package's `rig/gaits/`, as `assetgrove:<name>`.
+   */
+  gaits?: Record<string, import("./rig/template.ts").GaitProfile | string>;
   /** Clip families besides locomotion: idles, gestures and interactions (assetgrove#135). */
   motions?: Record<string, import("./rig/template.ts").MotionProfile>;
   /** Fur groom maps per season (assetgrove#82; docs/look-dev.md). */

@@ -333,7 +333,7 @@ function twoPackTree(): string {
     JSON.stringify({
       name: "@clockgrove/assetgrove",
       version: "1.0.0",
-      files: ["skills", "dist", "policy"],
+      files: ["skills", "dist", "policy", "rig"],
     }),
   );
   for (const [dir, skill] of [
