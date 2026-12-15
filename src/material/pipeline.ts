@@ -19,7 +19,9 @@ import { InputError } from "../errors.ts";
 import { commandIdentity, defaultGate, requireApproval, resolveProgram } from "../approvals.ts";
 import type { ApprovalGate, CommandKind, CommandStep } from "../approvals.ts";
 import { licenseFields } from "../license.ts";
+import { decodeAs } from "../image/decode.ts";
 import { decodeImage, encodePng } from "../image/raster.ts";
+import { sentImage } from "../image/sent.ts";
 import type { Raster } from "../image/raster.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import type { AssetSpec, LoadedReference, QaResult, Reason, TargetProfile } from "../types.ts";
@@ -185,10 +187,12 @@ export async function runMaterials(options: {
   if (Object.values(grid).some((n) => !Number.isInteger(n) || n < 1))
     throw new InputError("invalid material frame grid");
   const albedoBytes = new Uint8Array(await readFile(options.albedoPath));
-  const albedo = decodeImage(albedoBytes);
+  const albedoType = sniffMediaType(albedoBytes);
+  // As displayed, like the copy `material-qa` is sent (#1088).
+  const albedo = await decodeAs(albedoBytes, albedoType, options.albedoPath);
   origins.set(
     albedo,
-    readDigitalSourceType(albedoBytes, sniffMediaType(albedoBytes)) ??
+    readDigitalSourceType(albedoBytes, albedoType) ??
       options.digitalSourceType ??
       DIGITAL_SOURCE_TYPES.undeclared,
   );
@@ -216,7 +220,13 @@ export async function runMaterials(options: {
       parameters: Record<string, unknown>;
     }
   >();
-  const ref = imageReference(albedoBytes, "neutral-key-light albedo", resolve(options.albedoPath));
+  const sent = await sentImage(albedoBytes, options.albedoPath);
+  const ref: LoadedReference = {
+    role: "neutral-key-light albedo",
+    path: resolve(options.albedoPath),
+    ...sent,
+    sha256: sha256(sent.bytes),
+  };
   const sources = await Promise.all(
     (derivation.lightSources ?? []).map(async (s) => ({
       name: s.name,

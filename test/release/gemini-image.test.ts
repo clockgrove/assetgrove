@@ -23,7 +23,7 @@ import type { Routes } from "../../src/routes.ts";
 const providers = [{ id: "gw", adapter: gatewayAdapter }];
 const NB3 = "google/gemini-nano-banana-3";
 const PRO = "google/gemini-3-pro-image";
-const PNG = { mediaType: "image/png", bytes: new Uint8Array([137, 80, 78, 71]) };
+const PNG = { mediaType: "image/png", bytes: encodePng(createRaster(1, 1)) };
 
 const resolve = (model: string, extra: Record<string, unknown> = {}) =>
   resolveRoute(

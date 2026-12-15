@@ -35,7 +35,7 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { cli as inProcess } from "../../src/testing/cli.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { overlap } from "../fixtures/overlap.ts";
-import { drawSubject } from "../fixtures/synthetic.ts";
+import { drawSubject, withComment } from "../fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const lib = fixtureLibrary({ bulk: 6 });
@@ -48,10 +48,11 @@ after(async () => {
 const SET = `asset://${GAME}/by-tag/bulk/`;
 const OFF = `asset://${GAME}/bulk-005`;
 
-// The off-style member: a larger image, which the scripted style answer scores low.
+// The off-style member: a larger image, which the scripted style answer scores low when it
+// arrives as these bytes. Its library file also carries a made-up text chunk, as a file
+// `import --spec` took with its bytes as given can: the provider is sent it without (#1088).
 const offBytes = encodePng(drawSubject(64, 2));
-writeFileSync(join(lib.root, "bulk", "bulk-005.png"), offBytes);
-const THRESHOLD = offBytes.length - 1;
+writeFileSync(join(lib.root, "bulk", "bulk-005.png"), withComment(offBytes));
 
 // A bible with one positive anchor and a lock for the bulk set's subject.
 const art = join(lib.dir, ".assetgrove", "art-direction");
@@ -87,7 +88,7 @@ export default {
   image() { throw new Error("no image generation"); },
   vision(request) {
     log("vision", request);
-    const score = request.images[0].bytes.length > ${THRESHOLD} ? 0.4 : 0.75;
+    const score = request.images[0].bytes.length === ${offBytes.length} ? 0.4 : 0.75;
     return { text: "\`\`\`json\\n" + JSON.stringify({ styleScore: score, reason: "synthetic" }) + "\\n\`\`\`", costUsd: 0.001 };
   },
   decide(request) {

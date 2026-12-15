@@ -235,8 +235,9 @@ export interface LoadedReference {
   path: string;
   mediaType: string;
   bytes: Uint8Array;
+  /** Of `bytes` as loaded. A call sends them without any metadata they carry (`leaving`). */
   sha256: string;
-  /** Set when the bytes are a region of the file, or a HEIC or HEIF re-encoded (src/image/region.ts). */
+  /** Set when the bytes are not the file's: a region of it, or the file as `sentImage` changed it. */
   region?: SourceRegion;
   /** Set when the image is marked `use: local` (src/local-use.ts): it is never sent to a provider. */
   local?: LocalImage;
@@ -244,8 +245,9 @@ export interface LoadedReference {
 
 /**
  * A region cropped from a source image: its selector, and the whole file's sha256, media type and
- * embedded digital source type (a crop carries no metadata, so the file's mark is kept here). A
- * HEIC or HEIF read whole has one too, with no selector or mask: its bytes are a re-encoding.
+ * embedded digital source type (a crop carries no metadata, so the file's mark is kept here). An
+ * image read whole has one too, with no selector or mask, when its bytes are not the file's: its
+ * metadata was removed, or it was decoded as displayed and encoded again (src/image/sent.ts).
  */
 export interface SourceRegion {
   /** The box's selector (`xywh=…`), when one is given. */

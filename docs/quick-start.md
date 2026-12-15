@@ -78,7 +78,7 @@ Every option but `--directory` has a default: `--profile-preset sprite-32` (use 
 
 It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. It leaves identical files alone and refuses to overwrite a changed one without `--overwrite`.
 
-It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question, which has no default. Its `providers` field says where each route sends data; providers may retain what they receive.
+It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question (no default). Its `providers` field says where each route sends data; providers may retain it. Reference images go metadata-free.
 
 ## 5. Settings: caps and the provider's limit
 

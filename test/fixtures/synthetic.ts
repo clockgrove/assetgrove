@@ -12,6 +12,7 @@ import type { ArtBible } from "../../src/bible.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { ImageRequest, ReportedImageSettings } from "../../src/gateway/provider.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { encodePngChunk } from "../../src/metadata.ts";
 import { bibleMarkdown } from "../../src/testing/samples.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import type { AssetSpec, StyleBible, TargetProfile } from "../../src/types.ts";
@@ -22,6 +23,13 @@ export const VALIDATOR = fileURLToPath(new URL("./validator.ts", import.meta.url
 function fill(r: Raster, rgb: [number, number, number]): void {
   for (let y = 0; y < r.height; y++)
     for (let x = 0; x < r.width; x++) setPixel(r, x, y, [...rgb, 255]);
+}
+
+/** `png` with a made-up text chunk before its IEND, as a tool or a camera writes one (#1088). */
+export function withComment(png: Uint8Array): Buffer {
+  const comment = encodePngChunk({ type: "tEXt", data: Buffer.from("Comment\0taken at 0,0") });
+  const b = Buffer.from(png);
+  return Buffer.concat([b.subarray(0, -12), comment, b.subarray(-12)]);
 }
 
 /** A grey "fox" blob: body, a darker mask band and a light belly, offset by `dx`. */

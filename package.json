@@ -89,6 +89,7 @@
     "asn1js": "4.1.0",
     "cbor2": "2.4.2",
     "colorjs.io": "0.7.1",
+    "exif-reader": "2.0.3",
     "fast-xml-parser": "5.12.1",
     "gltf-validator": "2.0.0-dev.3.10",
     "jpeg-js": "0.4.4",

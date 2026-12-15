@@ -26,8 +26,8 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
   and the frames of the tag named the spec's animationFamily (every frame when the file has no
   tags) are staged as a strip. The provenance records the source file's path and sha256, the tag
   and the frames read, so a pick keeps the lineage.
-- A single-frame kind (such as still): a PNG, JPEG, WebP, HEIC or HEIF, read by its bytes (a HEIC
-  or HEIF as displayed). Its pixels are staged as drawn, as a PNG: no resizing, background removal
+- A single-frame kind (such as still): a PNG, JPEG, WebP, HEIC or HEIF, read by its bytes, as
+  displayed (its rotation applied). Its pixels are staged as drawn, as a PNG: no resizing, background removal
   or model check. The provenance records the file's name, sha256 and media type as sourceFile. A
   region suffix (file#xywh=x,y,w,h) stages only that box; a mask suffix (file#mask=m.png, or
   file#xywh=x,y,w,h&mask=m.png) makes every pixel the mask excludes transparent. sourceFile then

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
+import { crc32 } from "node:zlib";
 import { sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
 import type { TempProject } from "@clockgrove/assetgrove/testing";
 import entry from "../src/extension.ts";
@@ -299,7 +300,16 @@ test("labels carry over a re-import of the same cells with changed pixels, and a
   assert.equal(moved.error?.code, "invalid_input", moved.human);
 });
 
-test("--propose-labels reads one vision call into labels for the drawn cells only and stages nothing, and a changed vocabulary is a new request", async () => {
+/** `png` with a made-up text chunk before its IEND, as a tool or a camera writes one. */
+function withComment(png: Uint8Array): Buffer {
+  const chunk = Buffer.from("\0\0\0\0tEXtComment\0taken at 0,0\0\0\0\0", "latin1");
+  chunk.writeUInt32BE(chunk.length - 12);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  const b = Buffer.from(png);
+  return Buffer.concat([b.subarray(0, -12), chunk, b.subarray(-12)]);
+}
+
+test("--propose-labels reads one vision call, sent the sheet without its metadata, into labels for the drawn cells only and stages nothing, and a changed vocabulary is a new request", async () => {
   const reply = JSON.stringify({
     cells: {
       r0c0: LABEL,
@@ -311,7 +321,7 @@ test("--propose-labels reads one vision call into labels for the drawn cells onl
   write("reply.txt", `Here you go: ${reply}`);
   const providerScript = write(
     "script-labels.mjs",
-    'import { readFileSync } from "node:fs";\nconst text = readFileSync(new URL("./reply.txt", import.meta.url), "utf8");\nexport default { image: () => ({ images: [] }), vision: () => ({ text }) };\n',
+    'import { readFileSync, writeFileSync } from "node:fs";\nconst text = readFileSync(new URL("./reply.txt", import.meta.url), "utf8");\nconst seen = (request) => writeFileSync(new URL("./seen.png", import.meta.url), request.images[0].bytes);\nexport default { image: () => ({ images: [] }), vision: (request) => (seen(request), { text }) };\n',
   );
   const route = { provider: "scripted", model: "scripted/tiles", estimatedCostUsd: 0.01 };
   project.writeSettings({ roles: { vision: route } }, { attended: true });
@@ -319,7 +329,7 @@ test("--propose-labels reads one vision call into labels for the drawn cells onl
     project.run(
       "import",
       {
-        sheet: write("meadow.png", boughtSheet()),
+        sheet: write("meadow.png", withComment(boughtSheet())),
         spec: write(
           "spec.json",
           JSON.stringify({ kind: "tiles:sheet", assetId: "meadow", fields: { grid: BOUGHT_GRID } }),
@@ -340,6 +350,8 @@ test("--propose-labels reads one vision call into labels for the drawn cells onl
   const cells = { r0c0: LABEL, r0c1: { kind: "wall", walkable: false, draw: "above" } };
   assert.deepEqual(outcome.fields["read"], { cellLabels: { grid: BOUGHT_GRID, cells } });
   assert.equal(outcome.fields["candidate"], undefined);
+  // The sheet given carries a text chunk; the model is sent it without (core's #1088).
+  assert.deepEqual(readFileSync(join(project.dir, "seen.png")), Buffer.from(boughtSheet()));
 
   mkdirSync(join(project.dir, ".assetgrove"));
   write(

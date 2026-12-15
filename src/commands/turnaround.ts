@@ -103,8 +103,10 @@ model it was measured on and stays advisory on any other (docs/decisions.md).
 Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
 exits 5 qa_found_nothing when no candidate passes.
 The photos are read where they are and go only to the turnaround route's provider; the records
-name each by a label, sha256, media type and region when one is given, never its path. A HEIC or
-HEIF photo is decoded and sent as displayed; its record keeps the file's own sha256 and type.
+name each by a label, sha256, media type and region when one is given, never its path. A photo
+is cropped, shown and sent as displayed (a HEIC's rotation, a JPEG's EXIF orientation) and without
+its metadata (EXIF, XMP, IPTC: where and when it was taken, and the device); its record keeps the
+file's own sha256 and type.
 --dry-run prints the photos as the record names them, the planned calls, the cost forecast and
 the spend left under the daily and work-item limits, writes nothing and needs no key.
 A person then picks one candidate with pick --run (no --target), which writes its views beside

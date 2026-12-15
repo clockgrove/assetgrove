@@ -18,7 +18,9 @@ import { readDigitalSourceType } from "../metadata.ts";
 import { isLfsPointer, referenceImageProblem, sha256, sniffMediaType } from "../request.ts";
 import type { LoadedReference, SourceRegion } from "../types.ts";
 import { decodeAs } from "./decode.ts";
-import { encodeDecodedHeif, isHeif } from "./heif-decode.ts";
+import { exifOrientation } from "./file-metadata.ts";
+import { isHeif } from "./heif-decode.ts";
+import { sentImage } from "./sent.ts";
 import { createRaster, decodePngWithAlpha, encodePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
 
@@ -169,12 +171,13 @@ export interface SourceImage {
 }
 
 /**
- * Reads option `option`'s image. With a region, the box is cropped and re-encoded as a lossless PNG;
- * a box outside the image, of zero size, or on a file that does not decode is bad input naming the
- * option. A HEIC or HEIF is always decoded, at its displayed orientation, since nothing reads the
- * file itself. Read whole, it too becomes a lossless PNG, or with `reference` (an image a model is
- * sent or a bible keeps) what `encodeDecodedHeif` writes; `region` then holds only the file's own
- * hash and type.
+ * Reads option `option`'s image. With a region, the box is cropped from the image as displayed and
+ * re-encoded as a lossless PNG; a box outside the image, of zero size, or on a file that does not
+ * decode is bad input naming the option. Read whole with `reference` (an image a model is sent or
+ * a bible keeps), it is what `sentImage` gives: as displayed, without its metadata. Read whole
+ * without, it is the file itself, unless its pixels are not as displayed (a HEIC or HEIF, or an
+ * EXIF orientation to apply): then it too is decoded and becomes a lossless PNG. Whenever the
+ * bytes are not the file's, `region` holds the file's own hash and type.
  */
 export async function readSourceImage(
   value: string,
@@ -198,7 +201,10 @@ export async function readSourceImage(
   const local = read ? { local: read } : {};
   const mediaType = sniffMediaType(file);
   const whole = selector === undefined && mask === undefined;
-  if (whole && !isHeif(mediaType)) return { path, bytes: file, mediaType, ...local };
+  if (whole && reference)
+    return { path, ...(await sentImage(file, `${option} ${path}`)), ...local };
+  if (whole && !isHeif(mediaType) && exifOrientation(file, mediaType) === 1)
+    return { path, bytes: file, mediaType, ...local };
   let image = await decodeAs(file, mediaType, `${option} ${path}`);
   if (selector !== undefined) {
     const box = regionBox(selector, image.width, image.height);
@@ -227,9 +233,8 @@ export async function readSourceImage(
   const embedded = readDigitalSourceType(file, mediaType);
   return {
     path,
-    ...(whole && reference
-      ? encodeDecodedHeif(image)
-      : { bytes: encodePng(image), mediaType: "image/png" }),
+    bytes: encodePng(image),
+    mediaType: "image/png",
     region: {
       ...(selector !== undefined && { selector }),
       ...(maskRecord && { mask: maskRecord }),

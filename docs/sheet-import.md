@@ -142,7 +142,7 @@ With a spec of kind `sprite-strip`, `import --spec` imports the file as a contac
 
 ## A still you already have
 
-With a single-frame kind such as `still`, `stage-source --source <file> --spec <spec.json> --profile <profile.json>` stages a PNG, JPEG, WebP, HEIC or HEIF (a HEIC or HEIF as displayed). It becomes candidate `c1` of a run. It makes no model call, needs no key and spends nothing.
+With a single-frame kind such as `still`, `stage-source --source <file> --spec <spec.json> --profile <profile.json>` stages a PNG, JPEG, WebP, HEIC or HEIF, as displayed. It becomes candidate `c1` of a run. It makes no model call, needs no key and spends nothing.
 
 - It must be the spec's `frames` size, else the profile's, with a visible pixel (exit 2 otherwise).
 - Pixels are staged as drawn, as a PNG: not resized, matted or recoloured. A JPEG is staged opaque.

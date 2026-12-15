@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { ProviderError } from "../../src/errors.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
@@ -64,7 +65,7 @@ test("a gateway embeddings route to a model that cannot embed images and text in
 });
 
 function image(): LoadedReference {
-  const bytes = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const bytes = encodePng(createRaster(1, 1));
   return {
     role: "search",
     path: "x",

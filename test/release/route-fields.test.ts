@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { gatewayAdapter, stabilityAdapter, tripoAdapter } from "../../src/providers/adapter.ts";
 import { ROUTE_FIELDS, defaultRoutes, resolveRoute } from "../../src/routes.ts";
@@ -200,7 +201,7 @@ test("a route on default fields keeps today's keys; a changed field gets a new k
   assert.equal(mergeJobs([jobOf("model3d", base), jobOf("model3d", turned)]).length, 2);
 
   // The call key: the default's is exactly the old field set; the changed field makes a new call.
-  const bytes = new Uint8Array([137, 80, 78, 71, 9]);
+  const bytes = encodePng(createRaster(1, 1));
   const reference: LoadedReference & { view: string } = {
     role: "turnaround",
     path: "front.png",

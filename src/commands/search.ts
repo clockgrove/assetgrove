@@ -27,6 +27,7 @@ import type {
 } from "../extension/api.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import type { ProviderSet } from "../providers/set.ts";
+import { sentImage } from "../image/sent.ts";
 import { sniffMediaType } from "../request.ts";
 import { EMBED_OPERATION, STYLE_OUTLIER_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
@@ -389,11 +390,13 @@ async function findQuery(args: FindArgs, game: string): Promise<SearchQuery> {
   if (args.like !== undefined) {
     if (args.like.startsWith("asset://")) like = { address: args.like };
     else {
+      let file: Uint8Array;
       try {
-        like = { image: new Uint8Array(await readFile(args.like)) };
+        file = new Uint8Array(await readFile(args.like));
       } catch (error) {
         throw new InputError(`--like ${args.like} cannot be read`, { cause: error });
       }
+      like = { image: (await sentImage(file, `--like ${args.like}`)).bytes };
     }
   }
   return {

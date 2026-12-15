@@ -8,29 +8,12 @@
  * This calls libheif's own functions, not the package's `HeifDecoder` class, which prints a
  * failure to standard output, where a command's JSON and the MCP server's messages go.
  */
-import jpeg from "jpeg-js";
 import { InputError } from "../errors.ts";
-import { encodePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
-
-/** The JPEG quality a decoded photo goes on at. */
-const JPEG_QUALITY = 92;
 
 /** Whether a file's media type, as its signature names it, is one `decodeHeif` reads. */
 export function isHeif(mediaType: string): boolean {
   return mediaType === "image/heic" || mediaType === "image/heif";
-}
-
-/**
- * The file a decoded HEIC or HEIF goes on as when a model is sent it or a bible keeps it, since
- * no provider, contact sheet or raster path reads the original: a JPEG at `JPEG_QUALITY`, or a
- * lossless PNG when a pixel is not opaque, which a JPEG cannot hold. A 12-megapixel photo is
- * about 2 MB as that JPEG and 30 MB as a PNG (docs/decisions.md).
- */
-export function encodeDecodedHeif(image: Raster): { bytes: Uint8Array; mediaType: string } {
-  for (let i = 3; i < image.data.length; i += 4)
-    if (image.data[i] !== 255) return { bytes: encodePng(image), mediaType: "image/png" };
-  return { bytes: new Uint8Array(jpeg.encode(image, JPEG_QUALITY).data), mediaType: "image/jpeg" };
 }
 
 export async function decodeHeif(bytes: Uint8Array, name = "image"): Promise<Raster> {

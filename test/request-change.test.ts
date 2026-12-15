@@ -40,7 +40,7 @@ import type { StyleBible } from "../src/types.ts";
 import { libraryProfile } from "./fixtures/library.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { context, flat, inProject, project, script, walkStrip } from "./fixtures/request-change.ts";
-import { PALETTE, drawSubject, writeStyleBible } from "./fixtures/synthetic.ts";
+import { PALETTE, drawSubject, withComment, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -397,7 +397,9 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
   // The edit also paints outside the box; delivered in place, none of it reaches the candidate.
   const s = await script(p.dir, { outside: 200 });
   const ref = join(p.dir, "ref.png");
-  await writeFile(ref, encodePng(flat(8, 8, [10, 200, 10])));
+  // The reference carries a made-up text chunk.
+  const clean = encodePng(flat(8, 8, [10, 200, 10]));
+  await writeFile(ref, withComment(clean));
   const args = {
     address: p.card,
     region: ["0,0,10,10 ref ref.png : the lamp glass redder"],
@@ -455,8 +457,8 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
     assert.equal(target["ag:version"], v1);
     // The 10 px box on the 40×40 still is recorded in percent, so it fits a version of another size.
     assert.equal((target["selector"] as { value: string }).value, "xywh=percent:0,0,25,25");
-    // The reference is copied beside the record under its sha256.
-    const refSha = sha(await readFile(ref));
+    // The reference is copied beside the record without its text chunk (#1088), under that sha256.
+    const refSha = sha(clean);
     const copied = join(p.dir, "assets", "lamp.review", `${refSha}.png`);
     assert.ok(existsSync(copied), copied);
     assert.match(JSON.stringify(editing[0]!.body), new RegExp(`lamp.review/${refSha}.png`));
@@ -467,6 +469,8 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
       version: v1,
       answers: editing.map((a) => a.id),
     });
+    // The reference left without its text chunk (#1088): the calls name the clean bytes.
+    for (const c of run.candidates) assert.equal(c.provenance.referenceHashes[1], sha(clean));
 
     // The same request again: the finished run, no call, no new annotation.
     const again = await runCommand(requestChangeCommand, args, context());
@@ -478,13 +482,13 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
   });
 });
 
-test("a mask=PATH region sends that file; changing a region, note, mask or reference changes the digest", async () => {
+test("a mask=PATH region sends that file without its metadata; changing a region, note, mask or reference changes the digest", async () => {
   const p = await project();
   const s = await script(p.dir);
   const mask = flat(40, 40, [0, 0, 0]);
   for (let y = 0; y < 12; y++)
     for (let x = 0; x < 12; x++) setPixel(mask, x, y, [255, 255, 255, 255]);
-  await writeFile(join(p.dir, "mask.png"), encodePng(mask));
+  await writeFile(join(p.dir, "mask.png"), withComment(encodePng(mask)));
   const mask2 = flat(40, 40, [0, 0, 0]);
   setPixel(mask2, 1, 1, [255, 255, 255, 255]);
   await writeFile(join(p.dir, "mask2.png"), encodePng(mask2));
@@ -516,13 +520,14 @@ test("a mask=PATH region sends that file; changing a region, note, mask or refer
     );
     assert.equal(done.exitCode, 0, done.error?.message);
     const [call] = await s.calls();
-    assert.equal(call!.mask, sha(await readFile(join(p.dir, "mask.png"))), "the file itself");
+    // Sent and kept beside the record without its text chunk (#1088), its pixels as they are.
+    const maskSha = sha(encodePng(mask));
+    assert.equal(call!.mask, maskSha);
     const record = parseReview(await readFile(p.review, "utf8"), p.review);
     const target = record.annotations.find((a) => a.motivation === "editing")!.target as Record<
       string,
       unknown
     >;
-    const maskSha = sha(await readFile(join(p.dir, "mask.png")));
     assert.equal(target["ag:mask"], `lamp.review/${maskSha}.png`);
     assert.ok(existsSync(join(p.dir, "assets", "lamp.review", `${maskSha}.png`)));
   });
