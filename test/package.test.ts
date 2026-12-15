@@ -58,6 +58,7 @@ function assertContents(paths: string[]): void {
     "dist/testing/index.js",
     "dist/testing/index.d.ts",
     "skills/assetgrove/SKILL.md",
+    "skills/assetgrove/references/first-run.md",
     "policy/blocklist.json",
     "rig/README.md",
     "rig/templates/quadruped-plantigrade.json",

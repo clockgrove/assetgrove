@@ -32,7 +32,7 @@ asset://assetgrove-sample-set/robot/  pending
 - **A run is one request's directory under `.assetgrove/runs/`.** Models propose candidates, post-processing brings each to spec, and deterministic QA drops failures. A model-backed check filters only once measured against labels ([why](docs/decisions.md#model-backed-checks-advisory-at-01)).
 - **Spend is bounded before it happens.** By default a person confirms each paid run. A call that would pass a cap is refused (exit 3). The provider's limit is the hard one ([caps](docs/settings.md#caps-and-ledger)).
 - **A person picks and approves.** `delegation` can let an agent pick or confirm spend, never approve ([delegation](docs/settings.md#delegation)).
-- **Agents drive it through MCP.** After step 1 below, `npx assetgrove mcp` serves every command but `confirm` as a tool; without an install, run `npx -y -p @clockgrove/assetgrove@<v> assetgrove mcp`. `npx skills add clockgrove/assetgrove` installs the agent skill, or copy `skills/assetgrove/` into `.claude/skills/` or `.agents/skills/`. Decide on the [exit code](skills/assetgrove/SKILL.md#exit-codes), never the message.
+- **Agents drive it through MCP.** After step 1 below, `npx assetgrove mcp` serves every command but `confirm` as a tool; without an install, run `npx -y -p @clockgrove/assetgrove@<v> assetgrove mcp`. `npx skills add clockgrove/assetgrove` installs the agent skill, or copy `skills/assetgrove/` into `.claude/skills/` or `.agents/skills/`. Decide on the [exit code](skills/assetgrove/SKILL.md#exit-codes), never the message. An agent leading someone new follows [first-run.md](skills/assetgrove/references/first-run.md).
 
 ## Quick start
 
@@ -77,7 +77,7 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --dry-run
 ```
 
-Success prints `dry run: plan, … nothing spent`, the forecast and spend left, and no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
+It prints the forecast and spend left, and writes no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
 
 **6. Generate with a provider key (paid)**, the key never in a file:
 

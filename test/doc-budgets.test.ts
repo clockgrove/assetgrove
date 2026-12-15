@@ -17,6 +17,7 @@ const BUDGETS: Record<string, number> = {
   "docs/README.md": 320,
   "skills/assetgrove/SKILL.md": 2750,
   "skills/assetgrove/references/commands.md": 7113,
+  "skills/assetgrove/references/first-run.md": 1400,
   "skills/art-direction/SKILL.md": 200,
   "skills/art-direction/references/bible-format.md": 1000,
   "docs/library.md": 5423,
