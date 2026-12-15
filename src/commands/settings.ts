@@ -413,9 +413,9 @@ words, one line per field path. The request's id is the digest of the whole chan
 and every provider with its kind, amount, period and acceptUnlimited; limits in order of provider
 id), so a confirmation covers exactly those fields and values: a change with one added, removed
 or altered is another request. An MCP client with form elicitation shows the person a form with
-the proposed values filled in (per limit, in that order, limit<N>Kind, limit<N>Usd,
-limit<N>Period and limit<N>AcceptUnlimited); on accept the values the person submitted are
-written. Without one it exits 8 confirmation_required, the request saved to
+the proposed values filled in (per limit, in that order, limit<N>Kind, limit<N>AcceptUnlimited
+and, for a limit proposed with one, limit<N>Usd and limit<N>Period); on accept the values the
+person submitted are written. Without one it exits 8 confirmation_required, the request saved to
 <stateDir>/pending/<id>.json, and \`assetgrove confirm <id>\` at a terminal writes it (method
 terminal); error.confirmation holds that command (confirmCommand), the field paths it writes
 (fields), the lines the person will read (request) and the change as values (change). Headless settings exit 8
@@ -430,8 +430,10 @@ is listed under notWritten, as the confirmation said. With no settings file, a w
 the result names its path.
 
 Exits 2, before anything is asked, for a --limit not written as above, two limits naming one
-provider, a period that is not a plain label of up to 40 letters, digits, spaces, dots, hyphens
-or underscores (any other is a hand edit of the file), a provider that is neither in the
+provider, an amount that would print with an exponent (1e21 and over, or under 0.000001), a
+period that is not one word of 1 to 40 letters, digits, hyphens or underscores starting with a
+letter or digit (any other is a hand edit of the file), a shown value holding a control character,
+a provider that is neither in the
 settings nor a core adapter id, a hold id <stateDir>/holds.jsonl does not list, a blob id that is
 not 40 or 64 hex digits, or a package that does not resolve or whose api core does not load.`,
   input: {

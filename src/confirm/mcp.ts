@@ -141,7 +141,7 @@ function settingsFields(change: SettingsChange): FormProperties {
       properties[limitFormField(i, "Period")] = {
         type: "string",
         title: `${provider}: limit period`,
-        description: `the period the ${provider} limit resets on (${path}.period)`,
+        description: `the period the ${provider} limit resets on, one word such as monthly (${path}.period)`,
         default: limit.period,
       };
     properties[limitFormField(i, "AcceptUnlimited")] = {

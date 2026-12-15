@@ -74,20 +74,32 @@ export interface ChangeResult {
   unchanged: string[];
 }
 
+/**
+ * An amount a change may carry: a number of USD, 0 or more, that prints as plain digits. One
+ * that prints with an exponent (1e21 and over, or under 0.000001) is refused: a person could read
+ * `$1e+21` as one dollar.
+ */
 const usd = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && !String(value).includes("e");
+const USD_RULE = "a number of USD from 0 to under 1e21, and 0.000001 or more when not 0";
+
+/** An amount as a person reads it: the digits that are written, the whole part grouped in threes. */
+function dollars(value: number): string {
+  const [whole, fraction] = String(value).split(".");
+  const grouped = whole!.replace(/\B(?=(\d{3})+$)/g, ",");
+  return `$${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
+}
 
 /** Control and format characters (line breaks, escapes, direction overrides): never in shown text. */
 const UNSHOWABLE = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
-/** A period a change may propose: a short plain label, such as `monthly` or `30 days`. */
-const PERIOD = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
+/** A period a change may carry: one plain word, such as `monthly` or `30-days`. */
+const PERIOD = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
 
 /**
  * Refuses (exit 2) limits a confirmation could not show as one true line each: two for one
- * provider, a provider id holding a control or format character, or a period that is not a short
- * plain label. The period is the one free text a caller gives that a person then reads, and text
- * with escapes, line breaks or padding could redraw the lines before they answer. (A period of any
- * other form is a hand edit of the file.)
+ * provider, or a period that is not one plain word. A period is free text a caller gives that a
+ * person then reads inside the limit's line, where spaced words could contradict the kind or the
+ * amount beside it. (A period of any other form is a hand edit of the file.)
  */
 function checkShownLimits(limits: readonly ProposedLimit[]): void {
   const seen = new Set<string>();
@@ -97,13 +109,26 @@ function checkShownLimits(limits: readonly ProposedLimit[]): void {
     if (seen.has(provider))
       throw new InputError(`two limits name provider "${provider}": give one limit per provider`);
     seen.add(provider);
-    if (UNSHOWABLE.test(provider))
+    if (
+      limit.period !== undefined &&
+      (typeof limit.period !== "string" || !PERIOD.test(limit.period))
+    )
       throw new InputError(
-        `provider id ${JSON.stringify(provider)} holds a control character: a limit names its provider in plain text`,
+        `the limit of provider "${provider}": period must be one word of 1 to 40 letters, digits, hyphens or underscores, starting with a letter or digit, such as monthly`,
       );
-    if (limit.period !== undefined && !PERIOD.test(limit.period))
+  }
+}
+
+/**
+ * Refuses (exit 2) a request any of whose shown lines holds a control or format character: an
+ * escape sequence or line break in one value (a provider id, a package's version from its
+ * package.json) could erase or redraw the other lines before the person answers.
+ */
+function checkShownLines(details: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(details)) {
+    if (UNSHOWABLE.test(name) || UNSHOWABLE.test(typeof value === "string" ? value : ""))
       throw new InputError(
-        `the limit of provider "${provider}": period must be a plain label of 1 to 40 letters, digits, spaces, dots, hyphens or underscores, such as monthly`,
+        `the settings change cannot be shown for confirmation: ${JSON.stringify(name)} holds a control character (${JSON.stringify(value)})`,
       );
   }
 }
@@ -141,7 +166,7 @@ export function checkChange(
   }
   for (const [field, value] of caps) {
     if (!(CAP_FIELDS as readonly string[]).includes(field) || !usd(value))
-      throw new InputError(`caps.${field} must be a number of USD, 0 or more`);
+      throw new InputError(`caps.${field} must be ${USD_RULE}`);
   }
   checkShownLimits(limits);
   for (const { provider, limit } of limits) {
@@ -149,7 +174,7 @@ export function checkChange(
     if (!(LIMIT_KINDS as readonly string[]).includes(limit.kind))
       throw new InputError(`${of}: kind must be one of ${LIMIT_KINDS.join(", ")}`);
     if (limit.usd !== undefined && !usd(limit.usd))
-      throw new InputError(`${of}: usd must be a number of USD, 0 or more`);
+      throw new InputError(`${of}: usd must be ${USD_RULE}`);
     if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
       throw new InputError(
         `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
@@ -262,7 +287,8 @@ export function limitField(provider: string): string {
  * and for kind `unlimited` whether a key with no limit is accepted (it is written only then).
  */
 export function limitWords({ provider, limit }: ProposedLimit): string {
-  const amount = limit.usd !== undefined ? `limit of $${limit.usd}` : "limit with no amount stated";
+  const amount =
+    limit.usd !== undefined ? `limit of ${dollars(limit.usd)}` : "limit with no amount stated";
   const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
   const unlimited =
     limit.kind !== "unlimited"
@@ -281,7 +307,7 @@ export function limitWords({ provider, limit }: ProposedLimit): string {
 function changeDetails(change: SettingsChange): Record<string, unknown> {
   const details: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(change.caps ?? {}))
-    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of $${value}`;
+    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed);
   if (change.acknowledgeHolds !== undefined)
@@ -319,7 +345,7 @@ export function changeFields(change: SettingsChange): string[] {
  * body, which holds the whole canonical change: every cap, and every provider with its kind,
  * amount, period and `acceptUnlimited`. A request with a field added, removed or changed is
  * another id. What a person is shown is made here from that same body, one line per field. Exit 2
- * for limits `checkShownLimits` refuses.
+ * for limits `checkShownLimits` refuses and for a line `checkShownLines` refuses.
  */
 export function settingsRequest(settingsPath: string, change: SettingsChange): SettingsRequest {
   const normal = normalChange(change);
@@ -327,6 +353,7 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
   const body = { command: "settings change" as const, settings: settingsPath, change: normal };
   const id = digestOf(body);
   const details = { settings: settingsPath, ...changeDetails(normal), digest: id };
+  checkShownLines(details);
   return {
     kind: "settings",
     id,
@@ -365,9 +392,10 @@ export function limitFormField(
 
 /**
  * The change a person accepted in the settings form: each proposed field takes the submitted
- * value when the form sent one. A field the change did not propose is never taken: a limit keeps
- * the provider it was proposed for, a provider the change did not name gets none, and a hold the
- * change did not propose is dropped. Exit 2 when a submitted value is of the wrong type.
+ * value when the form sent one. A field the form did not offer is never taken: a limit keeps the
+ * provider it was proposed for and gets an amount or a period only when it was proposed with one,
+ * a provider or cap the change did not name gets nothing, and a hold the change did not propose
+ * is dropped. Exit 2 when a submitted value is of the wrong type.
  */
 export function editedChange(
   proposed: SettingsChange,
@@ -376,7 +404,7 @@ export function editedChange(
   const number = (field: string, fallback: number | undefined): number | undefined => {
     const value = content[field];
     if (value === undefined) return fallback;
-    if (!usd(value)) throw new InputError(`the form's ${field} must be a number of USD, 0 or more`);
+    if (!usd(value)) throw new InputError(`the form's ${field} must be ${USD_RULE}`);
     return value;
   };
   const caps: Partial<Record<CapField, number>> = {};
@@ -387,13 +415,14 @@ export function editedChange(
     const kind = content[field("Kind")] ?? was.kind;
     if (typeof kind !== "string" || !(LIMIT_KINDS as readonly string[]).includes(kind))
       throw new InputError(`the form's ${field("Kind")} must be one of ${LIMIT_KINDS.join(", ")}`);
-    const period = content[field("Period")] ?? was.period;
+    // The form offers an amount or a period only for a limit proposed with one.
+    const period = was.period === undefined ? undefined : (content[field("Period")] ?? was.period);
     if (period !== undefined && typeof period !== "string")
       throw new InputError(`the form's ${field("Period")} must be text`);
     const accept = content[field("AcceptUnlimited")] ?? was.acceptUnlimited;
     if (accept !== undefined && typeof accept !== "boolean")
       throw new InputError(`the form's ${field("AcceptUnlimited")} must be true or false`);
-    const usdValue = number(field("Usd"), was.usd);
+    const usdValue = was.usd === undefined ? undefined : number(field("Usd"), was.usd);
     return {
       provider,
       limit: {

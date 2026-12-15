@@ -15,7 +15,7 @@ import { pickRequest } from "./pick.ts";
 import { batchEntries, pickBatchRequest } from "./pick-batch.ts";
 import type { UsageInput } from "./pick.ts";
 import { rebuildApproveRequest } from "./review.ts";
-import { applySettingsChange, rebuiltSettingsRequest } from "../settings-write.ts";
+import { applySettingsChange, checkChange, rebuiltSettingsRequest } from "../settings-write.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import { writeRequest } from "./write-families.ts";
@@ -236,6 +236,8 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
           "",
         );
       }
+      // Checked before it is shown, so a person is never asked about a change that cannot be written.
+      checkChange(request.body.change, ctx.settings);
       const fields = {
         id: request.id,
         kind: request.kind,

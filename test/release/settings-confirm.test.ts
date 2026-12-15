@@ -253,6 +253,7 @@ test("a value the person edits in the form goes to the provider its field names,
     content: {
       ...Object.fromEntries(Object.entries(properties(form)).map(([k, v]) => [k, v["default"]])),
       limit1Usd: 9,
+      limit2Period: "weekly",
       limit3Kind: "prepaid",
       limit3Usd: 1000,
       dailyUsd: 1000,
@@ -567,39 +568,63 @@ test("a pending change edited after it was proposed is refused unasked, and writ
   };
   let asked = 0;
   const person: ConfirmPort = { method: "tty", confirm: async () => ++asked > 0 };
+  const refused = async (pending: Doc, what: string) => {
+    await writeFile(pendingFile(id), JSON.stringify(pending));
+    const outcome = await inProcess(["confirm", id], person);
+    assert.equal(outcome.exitCode, 2, what);
+    assert.equal(outcome.error?.code, "invalid_input", what);
+  };
   for (const [what, edit] of Object.entries(edits)) {
-    // Once under the id it was proposed with, once with the id made again for the edited body.
-    for (const rehash of [false, true]) {
-      const pending = JSON.parse(original) as Doc;
-      edit(pending["body"].change);
-      if (rehash) pending["id"] = digestOf(pending["body"]);
-      await writeFile(pendingFile(id), JSON.stringify(pending));
-      const outcome = await inProcess(["confirm", id], person);
-      assert.equal(outcome.exitCode, 2, `${what}, rehash ${rehash}`);
-      assert.equal(outcome.error?.code, "invalid_input", what);
-    }
+    const pending = JSON.parse(original) as Doc;
+    edit(pending["body"].change);
+    await refused(pending, what);
   }
+  // An edited body whose id was made again is another request: the id asked for does not open it.
+  const other = JSON.parse(original) as Doc;
+  edits["another amount"]!(other["body"].change);
+  await refused({ ...other, id: digestOf(other["body"]) }, "the id made again");
   assert.equal(asked, 0);
   assert.equal(read(), bytes);
 });
 
-test("a confirmed change one of whose limits is refused writes none of its fields", async () => {
-  writeSettings({ providers: { scripted: {}, studio: { adapter: "scripted" } } });
+test("a confirmed change whose result the settings would refuse writes none of its fields", async () => {
   useAttended();
+  // openai-compatible is a core adapter id, so the change is asked; its entry needs a baseURL.
   const { id } = await proposed([
     ...["--run-usd", "5", "--limit", `provider=${TRIPO},kind=prepaid,usd=10`],
-    ...["--limit", "provider=studio,kind=prepaid,usd=10"],
+    ...["--limit", "provider=openai-compatible,kind=prepaid,usd=10"],
   ]);
-  // The second provider's entry is gone by the time the person confirms.
-  writeSettings({ providers: { scripted: {} } });
-  useAttended();
   const bytes = read();
-  const outcome = await inProcess(["confirm", id], port(true));
+  let asked = 0;
+  const outcome = await inProcess(["confirm", id], {
+    method: "tty",
+    confirm: async () => ++asked > 0,
+  });
+  assert.equal(asked, 1);
   assert.equal(outcome.exitCode, 2, JSON.stringify(outcome.fields));
   assert.equal(read(), bytes);
 });
 
-test("settings change refuses two limits for one provider, a malformed --limit and text that could redraw the confirmation, before anything is asked", async () => {
+test("a pending change that can no longer be written is refused before the person is asked", async () => {
+  writeSettings({ providers: { scripted: {}, studio: { adapter: "scripted" } } });
+  useAttended();
+  const { id } = await proposed(["--limit", "provider=studio,kind=prepaid,usd=10"]);
+  // The provider's entry is gone by the time the person confirms.
+  writeSettings({ providers: { scripted: {} } });
+  useAttended();
+  let asked = 0;
+  const outcome = await inProcess(["confirm", id], {
+    method: "tty",
+    confirm: async () => ++asked > 0,
+  });
+  assert.equal(outcome.exitCode, 2);
+  assert.equal(asked, 0);
+});
+
+test("settings change refuses two limits for one provider, a malformed --limit and text or an amount that could mislead the confirmation, before anything is asked", async () => {
+  // A provider id a person wrote with an escape sequence in it.
+  const escaped = "st\u001b[2Kudio";
+  writeSettings({ providers: { scripted: {}, [escaped]: { adapter: "scripted" } } });
   useAttended();
   const bytes = read();
   const pending = async () =>
@@ -614,7 +639,10 @@ test("settings change refuses two limits for one provider, a malformed --limit a
     [`provider=${TRIPO},kind=prepaid,usd=ten`],
     [`provider=${TRIPO},usd=10`],
     [`${one},period=monthly\u001b[1A\u001b[2K`],
+    [`${one},period=monthly kind unlimited`],
     [`${one},period=${"m".repeat(41)}`],
+    [`provider=${TRIPO},kind=prepaid,usd=1e21`],
+    [`provider=${escaped},kind=prepaid,usd=10`],
   ]) {
     const refused = await inProcess([
       "settings",
@@ -626,8 +654,12 @@ test("settings change refuses two limits for one provider, a malformed --limit a
   }
   assert.deepEqual(await pending(), before);
   assert.equal(read(), bytes);
-  // The longest period a change may propose is asked like any other.
-  await proposed(["--limit", `${one},period=${"m".repeat(40)}`]);
+  // The longest period and the largest amount short of an exponent are asked like any other.
+  const asked = await proposed([
+    "--limit",
+    `provider=${TRIPO},kind=prepaid,usd=1e20,period=${"m".repeat(40)}`,
+  ]);
+  assert.ok(String(asked["request"][`providers.${TRIPO}.limit`]).includes("$100,000,000,000,"));
 });
 
 test("acknowledging a hold through the tool clears spend_hold", async () => {
