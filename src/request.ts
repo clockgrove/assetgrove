@@ -3,7 +3,7 @@ import { frameSize } from "./frames.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { READ_IMAGE_TYPES } from "./image/decode.ts";
-import { decodeHeif, encodeDecodedHeif, isHeif } from "./image/heif-decode.ts";
+import { sentImage } from "./image/sent.ts";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
 import { lfsPullCommand } from "./library/lfs.ts";
@@ -112,8 +112,9 @@ export function referenceImageProblem(bytes: Uint8Array, path?: string): string 
 /**
  * Loads a reference image for a model call. Every reference reaches the model through here, so a
  * file that is not a decodable image (such as a Git LFS pointer) is refused as invalid input
- * before anything is spent. A HEIC or HEIF goes on as `encodeDecodedHeif` writes it, with the
- * file's own hash and type in `region`, as a source image's does (src/image/region.ts).
+ * before anything is spent. It goes on as `sentImage` gives it: as displayed, without its
+ * metadata. When that is not the file itself, the file's own hash and type are in `region`, as a
+ * source image's are (src/image/region.ts).
  */
 export async function loadReference(
   path: string,
@@ -121,27 +122,20 @@ export async function loadReference(
   baseDir: string,
 ): Promise<LoadedReference> {
   const full = resolve(baseDir, path);
+  const name = `the ${role} image ${full}`;
   let file: Uint8Array;
   try {
     file = new Uint8Array(await readFile(full));
   } catch (error) {
-    throw new InputError(`cannot read the ${role} image ${full}`, { cause: error });
+    throw new InputError(`cannot read ${name}`, { cause: error });
   }
-  const fileType = sniffMediaType(file);
-  const sent = isHeif(fileType)
-    ? encodeDecodedHeif(await decodeHeif(file, `the ${role} image ${full}`))
-    : { bytes: file, mediaType: fileType };
+  const pointer = isLfsPointer(file) ? referenceImageProblem(file, full) : undefined;
+  if (pointer) throw new InputError(`${name} ${pointer}`);
+  const sent = await sentImage(file, name);
   const problem = referenceImageProblem(sent.bytes, full);
-  if (problem) throw new InputError(`the ${role} image ${full} ${problem}`);
+  if (problem) throw new InputError(`${name} ${problem}`);
   const local = noteRead(full, path, file);
-  return {
-    role,
-    path,
-    ...sent,
-    sha256: sha256(sent.bytes),
-    ...(sent.bytes !== file && { region: { sha256: sha256(file), mediaType: fileType } }),
-    ...(local && { local }),
-  };
+  return { role, path, ...sent, sha256: sha256(sent.bytes), ...(local && { local }) };
 }
 
 /** A swatch image of the palette: one 16 px square per colour, in bible order. */

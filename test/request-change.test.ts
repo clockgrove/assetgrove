@@ -32,6 +32,7 @@ import {
 } from "../src/image/raster.ts";
 import { BIBLE_PATH } from "../src/init.ts";
 import { parseReview, versionStatus } from "../src/library/review.ts";
+import { encodePngChunk } from "../src/metadata.ts";
 import { readRun } from "../src/loop.ts";
 import { packageBlocklist } from "../src/policy/blocklist.ts";
 import { providerSet } from "../src/providers/index.ts";
@@ -397,7 +398,10 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
   // The edit also paints outside the box; delivered in place, none of it reaches the candidate.
   const s = await script(p.dir, { outside: 200 });
   const ref = join(p.dir, "ref.png");
-  await writeFile(ref, encodePng(flat(8, 8, [10, 200, 10])));
+  // The reference carries a made-up text chunk before IEND, as a tool or camera writes one.
+  const clean = Buffer.from(encodePng(flat(8, 8, [10, 200, 10])));
+  const comment = encodePngChunk({ type: "tEXt", data: Buffer.from("Comment\0taken at 0,0") });
+  await writeFile(ref, Buffer.concat([clean.subarray(0, -12), comment, clean.subarray(-12)]));
   const args = {
     address: p.card,
     region: ["0,0,10,10 ref ref.png : the lamp glass redder"],
@@ -467,6 +471,8 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
       version: v1,
       answers: editing.map((a) => a.id),
     });
+    // The reference left without its text chunk (#1088): the calls name the clean bytes.
+    for (const c of run.candidates) assert.equal(c.provenance.referenceHashes[1], sha(clean));
 
     // The same request again: the finished run, no call, no new annotation.
     const again = await runCommand(requestChangeCommand, args, context());

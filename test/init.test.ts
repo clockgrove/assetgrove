@@ -300,6 +300,12 @@ test("the settings step needs a person and the key recipe steps follow per harne
     );
     for (const step of keySteps) assert.equal(step.status, "needs-person", step.id);
     assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(routeDataFlows(settings))));
+    // The data-flow notice says how a reference image leaves (#1088).
+    const retention = result.json.steps.find((s) => s.id === "notice.retention");
+    assert.deepEqual((retention as { referenceImages?: unknown }).referenceImages, {
+      orientation: "applied",
+      metadata: "removed",
+    });
   }
 });
 

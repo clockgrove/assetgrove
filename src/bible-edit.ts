@@ -20,6 +20,7 @@ import {
 } from "./bible.ts";
 import { InputError } from "./errors.ts";
 import { decodeAs } from "./image/decode.ts";
+import { exifOrientation } from "./image/file-metadata.ts";
 import { loadSourceReference, regionBox } from "./image/region.ts";
 import { imageSize } from "./model3d/scene.ts";
 import { REFERENCE_VIEWS } from "./model3d/views.ts";
@@ -226,8 +227,8 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     throw error;
   }
   const inPlace = image.region ? undefined : insideDir(resolve(cwd, image.path), document.dir);
-  // A region's bytes are a PNG; a HEIC or HEIF read whole is re-encoded, as a JPEG when opaque.
-  const reencoded = image.mediaType === "image/jpeg" ? ".jpg" : ".png";
+  // Bytes that are not the file's (a region, or an image `sentImage` changed) are named by their type.
+  const reencoded = { "image/jpeg": ".jpg", "image/webp": ".webp" }[image.mediaType] ?? ".png";
   const ext = image.region ? reencoded : extname(image.path).toLowerCase() || ".img";
   const path =
     inPlace ??
@@ -260,8 +261,12 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
   let region = null;
   if (image.region?.selector !== undefined) {
     const file = new Uint8Array(await readFile(resolve(cwd, image.path)));
-    // A type whose header `imageSize` does not read (a HEIC) is decoded for its displayed size.
-    const original = imageSize(file) ?? (await decodeAs(file, image.region.mediaType, image.path));
+    // The displayed size: a HEIC, whose header `imageSize` does not read, and an image with an
+    // EXIF orientation to apply are decoded for it.
+    const type = image.region.mediaType;
+    const original =
+      (exifOrientation(file, type) === 1 ? imageSize(file) : undefined) ??
+      (await decodeAs(file, type, image.path));
     const box = original && regionBox(image.region.selector, original.width, original.height);
     if (box) region = { x: box.x, y: box.y, w: box.width, h: box.height };
   }

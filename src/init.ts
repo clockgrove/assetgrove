@@ -179,6 +179,8 @@ export interface InitStep {
   settings?: Record<string, boolean>;
   /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
   suggestedRoles?: Record<string, SuggestedRole>;
+  /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
+  referenceImages?: { orientation: "applied"; metadata: "removed" };
 }
 
 export interface BibleQuestion {
@@ -653,7 +655,8 @@ export async function initProject(
       id: "notice.retention",
       status: "notice",
       detail:
-        "Providers may retain what they receive, including prompts and reference images. providers lists each route's host, upstream vendor and the terms recorded for it. prices lists each default route's price per unit.",
+        "Providers may retain what they receive, including prompts and reference images. A reference image (a photo, an anchor, a bible's or spec's reference) is sent as displayed, with its metadata removed: where and when it was taken and the device that took it (EXIF, XMP, IPTC) stay on this machine. providers lists each route's host, upstream vendor and the terms recorded for it. prices lists each default route's price per unit.",
+      referenceImages: { orientation: "applied", metadata: "removed" },
     },
   ];
   return {

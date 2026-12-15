@@ -4,7 +4,7 @@
 
 The subject may be a character, a prop or a structure. Ordinary scene photos work, since a check rejects any view that shows more than the subject. Tight crops help: less scene means less for the model to draw by mistake. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
-A photo is a PNG, a JPEG, or a HEIC or HEIF, the default on an iPhone. A HEIC or HEIF is decoded as the phone displays it, with the file's rotation and mirror applied. It is sent whole as a JPEG, or its region as a PNG. Its record keeps the file's own sha256 and media type, `image/heic` ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
+A photo is a PNG, a JPEG, or a HEIC or HEIF, the default on an iPhone. It is used as the phone displays it: a HEIC's rotation and mirror, and a JPEG's EXIF orientation, are applied before a region is cropped, the contact sheet is drawn or the photo is sent. A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG. The record keeps the file's own sha256 and media type, such as `image/heic` ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
@@ -65,7 +65,7 @@ Per candidate `c<n>/` in the run directory: `sheet.png` and one PNG per view (`f
 
 ## Photos stay with the developer
 
-Photos are never copied or committed. They are read in place and go only to the turnaround route's provider. Records name each photo by a label (`photo 1`), sha256 and media type, never its path. `contact.png` shows the photos, so it stays in the run directory, which `init` git-ignores.
+Photos are never copied or committed. They are read in place and go only to the turnaround route's provider, without their metadata: where and when a photo was taken and the device that took it (EXIF, XMP, IPTC) are removed first ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata-1088)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` shows the photos, so it stays in the run directory, which `init` git-ignores.
 
 The [prompt policy](prompt-policy.md) checks the request's text. It cannot judge an image, so what a photo shows is the developer's responsibility.
 

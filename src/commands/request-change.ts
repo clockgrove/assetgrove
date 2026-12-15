@@ -68,6 +68,7 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { applyStability, kindQaRegistry, mergeFiltering } from "../qa/stability.ts";
 import { parseRegions } from "../regions.ts";
 import type { Region } from "../regions.ts";
+import { sentImage } from "../image/sent.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import {
   DEFAULT_RUNS,
@@ -691,11 +692,10 @@ function editPrompt(regions: readonly Region[], masked: boolean, keepRest: boole
   return lines.join("\n");
 }
 
+/** A region's reference image as it leaves: as displayed, without its metadata (`sentImage`). */
 async function loadRef(path: string, role: string): Promise<LoadedReference> {
-  const bytes = new Uint8Array(await readFile(path));
-  const mediaType = sniffMediaType(bytes);
-  if (mediaType === undefined) throw new InputError(`${path} is not an image`);
-  return { role, path, mediaType, bytes, sha256: sha256(bytes) };
+  const sent = await sentImage(new Uint8Array(await readFile(path)), path);
+  return { role, path, ...sent, sha256: sha256(sent.bytes) };
 }
 
 /** One candidate made by the job, before it is staged. */

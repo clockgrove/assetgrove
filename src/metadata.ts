@@ -272,12 +272,12 @@ function readXmp(xml: string): DigitalSourceType | undefined {
   return undefined;
 }
 
-interface Chunk {
+export interface Chunk {
   type: string;
   data: Buffer;
 }
-const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-function pngChunks(bytes: Uint8Array): Chunk[] {
+export const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+export function pngChunks(bytes: Uint8Array): Chunk[] {
   const b = Buffer.from(bytes);
   if (!b.subarray(0, 8).equals(pngSignature)) throw new Error("invalid PNG signature");
   const chunks: Chunk[] = [];
@@ -289,6 +289,8 @@ function pngChunks(bytes: Uint8Array): Chunk[] {
       type: b.toString("ascii", offset + 4, offset + 8),
       data: b.subarray(offset + 8, offset + 8 + length),
     });
+    // The image ends at IEND: bytes after it are no part of the PNG.
+    if (chunks.at(-1)?.type === "IEND") break;
     offset += length + 12;
   }
   return chunks;
@@ -368,7 +370,7 @@ function crc32(bytes: Buffer): number {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
-function encodePngChunk(chunk: Chunk): Buffer {
+export function encodePngChunk(chunk: Chunk): Buffer {
   const b = Buffer.alloc(chunk.data.length + 12);
   b.writeUInt32BE(chunk.data.length);
   b.write(chunk.type, 4, 4, "ascii");
@@ -376,19 +378,21 @@ function encodePngChunk(chunk: Chunk): Buffer {
   b.writeUInt32BE(crc32(b.subarray(4, b.length - 4)), b.length - 4);
   return b;
 }
-function webpChunks(bytes: Uint8Array): Chunk[] {
+export function webpChunks(bytes: Uint8Array): Chunk[] {
   const b = Buffer.from(bytes);
   if (
     b.toString("ascii", 0, 4) !== "RIFF" ||
     b.toString("ascii", 8, 12) !== "WEBP" ||
-    b.readUInt32LE(4) + 8 !== b.length
+    b.readUInt32LE(4) + 8 > b.length
   )
     throw new Error("invalid WebP container");
+  // The image ends where its RIFF header says: bytes after that are no part of the WebP.
+  const end = b.readUInt32LE(4) + 8;
   const chunks: Chunk[] = [];
-  for (let offset = 12; offset < b.length; ) {
-    if (offset + 8 > b.length) throw new Error("truncated WebP chunk");
+  for (let offset = 12; offset < end; ) {
+    if (offset + 8 > end) throw new Error("truncated WebP chunk");
     const length = b.readUInt32LE(offset + 4);
-    if (offset + 8 + length + (length & 1) > b.length) throw new Error("truncated WebP chunk");
+    if (offset + 8 + length + (length & 1) > end) throw new Error("truncated WebP chunk");
     chunks.push({
       type: b.toString("ascii", offset, offset + 4),
       data: b.subarray(offset + 8, offset + 8 + length),
@@ -397,7 +401,7 @@ function webpChunks(bytes: Uint8Array): Chunk[] {
   }
   return chunks;
 }
-function encodeWebpChunk(chunk: Chunk): Buffer {
+export function encodeWebpChunk(chunk: Chunk): Buffer {
   const b = Buffer.alloc(8 + chunk.data.length + (chunk.data.length & 1));
   b.write(chunk.type, 0, 4, "ascii");
   b.writeUInt32LE(chunk.data.length, 4);
