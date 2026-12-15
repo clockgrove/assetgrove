@@ -103,7 +103,7 @@ ${source}`,
 }
 
 /** What a browser gives Three.js's loaders and Node lacks; installed once, only where missing. */
-function installBrowserServices() {
+export function installBrowserServices() {
   const g = globalThis as Record<string, unknown>;
   g["self"] ??= globalThis; // GLTFLoader reads `self.URL`
   g["Worker"] ??= BlobWorker;
@@ -139,7 +139,7 @@ function installBrowserServices() {
 }
 
 /** A loading manager that reads local files only: a `file:` URL becomes a `blob:` URL of its bytes. */
-function offlineManager() {
+export function offlineManager() {
   const manager = new LoadingManager();
   manager.setURLModifier((url) => {
     if (url.startsWith("blob:") || url.startsWith("data:")) return url;
