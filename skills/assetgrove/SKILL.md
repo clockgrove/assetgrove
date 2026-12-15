@@ -59,9 +59,9 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Stage candidates
 
-1. `stage --dry-run --json`: check the planned calls and the forecast.
+1. `stage --dry-run --json`: check the planned calls and the forecast. For a `character-3d` spec, tell the person each `plan.clips[]` family whose `delivery` is `map` (it may come back missing) or `cannot` (it will).
 2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give the person the id, then run it again.
-3. Hand the run directory and candidate IDs to the person.
+3. Hand the run directory and candidate IDs to the person. Report `unusableSpend`: what rejected candidates and missing clips cost (`usd`). Its `otherUsd` is spend outside any staged or rejected candidate, such as `errors`.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest refreshing it when they approve art that shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
