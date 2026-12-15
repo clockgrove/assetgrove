@@ -46,6 +46,7 @@ const BUDGETS: Record<string, number> = {
   "docs/target-profile.md": 2802,
   "docs/generation-knobs.md": 2669,
   "docs/handoff.md": 2650,
+  "docs/threejs.md": 950,
   "docs/transform.md": 2500,
   "packages/assetgrove-godot/README.md": 2827,
   "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md": 2650,

@@ -37,6 +37,8 @@ A strip's `output.bounds` (`x`, `y`, `width`, `height`) is the smallest box, fro
 
 Three.js loads a hand-off with `GLTFLoader` (meshopt and KTX2 included), `KTX2Loader`, `ImageBitmapLoader` and `AudioLoader`. `node scripts/three-load.ts <dir>` loads every item of a hand-off directory with them and names each failure ([decisions.md](decisions.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser-745)).
 
+[threejs.md](threejs.md) takes a picked 3D character into a scene: where its files are, loading it, playing a clip by its family and reading each clip's loop flag.
+
 ## Packed atlas pages
 
 `atlas-pack` packs every image handed off through it onto shared PNG pages, with one index:
