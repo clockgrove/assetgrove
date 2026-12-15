@@ -7,6 +7,7 @@ import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -252,8 +253,16 @@ test("media made outside Assetgrove goes through rig and pick, and the record sa
   const model = join(w.dir, "outside.glb");
   await writeFile(model, syntheticQuadruped({ providerRig: true }));
   const provenance = join(w.dir, "outside.provenance.json");
-  // The record states no call and nothing else: no cost, route, bible or time.
+  // The record states no call and nothing else. Nothing declares the model's source type, so it
+  // is refused before a run is staged, naming the field.
   await writeFile(provenance, JSON.stringify({ calls: [] }));
+  const undeclared = doc(await rig(w, model, provenance))["error"];
+  assert.equal(undeclared.code, "invalid_input");
+  assert.match(undeclared.message, /digitalSourceType/);
+  assert.equal(existsSync(w.runs), false);
+  // With it stated the record still states no cost, route, bible or time.
+  const human = DIGITAL_SOURCE_TYPES.human;
+  await writeFile(provenance, JSON.stringify({ calls: [], digitalSourceType: human }));
   const r = await rig(w, model, provenance);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const priced = await altered(w, provenance, "priced.json", (p) => (p.costUsd = "free"));
@@ -276,6 +285,7 @@ test("media made outside Assetgrove goes through rig and pick, and the record sa
   );
   const card = parseCard(await readFile(join(asset(w), "kit.md"), "utf8"), "kit.md").data as Doc;
   assert.deepEqual([card.bible, card.license], ["none", "MIT"]);
+  assert.equal(card.origin.digitalSourceType, human);
   assert.equal(card.generated.at, sidecar.finishedAt);
   assert.ok(card.generated.by.endsWith(` via ${sidecar.route}`), card.generated.by);
 });

@@ -87,7 +87,11 @@ async function prepare(args: LookDevArgs, ctx: RunContext) {
     providers,
     candidates: 1,
   });
-  return { spec, bible, profile, providers, routes, capUsd, plan, work };
+  // Last, the record is the model's own with its source type declared: checked in the plan step so
+  // a refusal comes before the run's first call, the prompt-policy check. A dry run decodes neither.
+  const model = args.dryRun ? undefined : await readModel(args.model);
+  const provenance = model && (await readProvenance(args.provenance, model));
+  return { spec, bible, profile, providers, routes, capUsd, plan, work, model, provenance };
 }
 
 export const lookDevCommand = defineCommand<LookDevArgs>({
@@ -150,10 +154,8 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
     const ledger = spendLedger(ctx, args.workItem);
-    const { spec, bible, profile, providers, routes, capUsd, plan, work } = await prepare(
-      args,
-      ctx,
-    );
+    const { spec, bible, profile, providers, routes, capUsd, plan, work, model, provenance } =
+      await prepare(args, ctx);
     if (args.dryRun) {
       const human = [
         `look-dev: ${plan.calls.length} call(s), forecast ${usd(plan.estimateUsd)} against the $${plan.capUsd.toFixed(2)} cap`,
@@ -172,10 +174,9 @@ model3d.lookdev.capUsd or $3 and is reserved before any call (docs/look-dev.md).
     }
     // The runner opened the request's run directory `<runs>/r-<16 hex>/`; look-dev runs in it.
     const dir = ctx.run?.dir ?? work.runDir;
-    const model = await readModel(args.model);
     const { run, runDir, passed } = await lookDev({
-      model,
-      provenance: await readProvenance(args.provenance, model),
+      model: model!,
+      provenance: provenance!,
       spec: spec.value,
       specDir: spec.dir,
       bible: bible.value,

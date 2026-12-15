@@ -29,6 +29,7 @@ import {
   readMarkedCallsSha256,
   readMarkedModels,
 } from "./metadata.ts";
+import type { DigitalSourceType } from "./metadata.ts";
 import type { Provenance, ProvenanceBinding } from "./types.ts";
 
 /** A provenance file that is not the record of the media it is named with: exit 2. */
@@ -391,8 +392,9 @@ function maskedView(view: unknown, actual: unknown, slots: Map<string, string>):
  * Reads a provenance file named with media and checks it is that media's record
  * (`checkProvenance`, with its `options`). Throws an InputError when it is not JSON.
  *
- * The record returned is whole: a record of no call states what it left unsaid (`withoutCalls`),
- * so the run a command stages from it hands off. A record's `costUsd` is the sum of its calls'
+ * The record returned is whole: it states the media's digital source type (`declaredSourceType`),
+ * and a record of no call states what it left unsaid (`withoutCalls`), so the run a command stages
+ * from it hands off. A record's `costUsd` is the sum of its calls'
  * costs (src/loop.ts), so that record cost nothing: 0. Any other cost that is not a number is not
  * a record Assetgrove wrote, and is refused.
  */
@@ -422,10 +424,31 @@ export async function readNamedProvenance(
     options,
   );
   const record = checked.calls.length === 0 ? withoutCalls(checked, basename(media.path)) : checked;
+  const digitalSourceType = declaredSourceType(record, media);
   const cost: unknown = record.costUsd;
-  if (typeof cost === "number" && Number.isFinite(cost)) return record;
+  if (typeof cost === "number" && Number.isFinite(cost)) return { ...record, digitalSourceType };
   throw new InputError(
     `the provenance file ${provenancePath} is not an Assetgrove provenance record: its costUsd is not a number`,
+  );
+}
+
+/**
+ * The digital source type media named with its record declares: the record's, else the media's
+ * own mark. Media neither declares is refused, naming where to state it: hand-off would refuse it
+ * (`prepareOne`, src/handoff.ts), and a guess would put on its card a source nobody stated.
+ */
+export function declaredSourceType(
+  record: Pick<Provenance, "digitalSourceType">,
+  media: Pick<NamedProvenance["media"], "path" | "bytes" | "mediaType">,
+): DigitalSourceType {
+  const stated = record.digitalSourceType;
+  const declared =
+    stated && stated !== "undeclared"
+      ? stated
+      : readDigitalSourceType(media.bytes, media.mediaType);
+  if (declared && declared !== "undeclared") return declared;
+  throw new InputError(
+    `neither the provenance record nor ${basename(media.path)} declares a digital source type; state it in the record, for example "digitalSourceType": "${DIGITAL_SOURCE_TYPES.human}" for media made by hand`,
   );
 }
 

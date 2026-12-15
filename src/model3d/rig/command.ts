@@ -8,16 +8,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { InputError } from "../../errors.ts";
 import { checkWrites } from "../../paths.ts";
-import {
-  DIGITAL_SOURCE_TYPES,
-  embedDigitalSourceType,
-  metadataStep,
-  readDigitalSourceType,
-} from "../../metadata.ts";
-import type { DigitalSourceType } from "../../metadata.ts";
+import { embedDigitalSourceType, metadataStep } from "../../metadata.ts";
 import { readRun, writeRun } from "../../loop.ts";
 import type { RunRecord, StagedCandidate } from "../../loop.ts";
-import { readNamedProvenance } from "../../provenance-binding.ts";
+import { declaredSourceType, readNamedProvenance } from "../../provenance-binding.ts";
 import { sha256 } from "../../request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../types.ts";
 import { uncompressedGlb } from "../compress.ts";
@@ -60,6 +54,11 @@ export async function rerig(
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
   }
+  // Refused before any call or write when neither the record nor the model declares it.
+  const digitalSourceType = declaredSourceType(provenance, {
+    ...options.model,
+    mediaType: GLB_MEDIA_TYPE,
+  });
   const rig = await loadRig(profile, options.profileDir);
   const sourceSha256 = sha256(options.model.bytes);
   // A handed-off model may be meshopt-compressed: it is re-rigged from its decoded geometry.
@@ -102,11 +101,6 @@ export async function rerig(
     artifacts.push(name);
   }
 
-  const digitalSourceType: DigitalSourceType =
-    provenance.digitalSourceType && provenance.digitalSourceType !== "undeclared"
-      ? provenance.digitalSourceType
-      : (readDigitalSourceType(options.model.bytes, GLB_MEDIA_TYPE) ??
-        DIGITAL_SOURCE_TYPES.generated);
   const bytes = embedDigitalSourceType(candidate.bytes, GLB_MEDIA_TYPE, digitalSourceType);
   const parameters = {
     ...provenance.parameters,

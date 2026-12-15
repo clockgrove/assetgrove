@@ -373,7 +373,9 @@ Every record Assetgrove writes beside media also carries `binding`: `mediaSha256
 
 A record with no calls, on media whose mark names no calls and no model, hands off marked `madeOutsideAssetgrove: true`. `fix-frame` drops the mark when it adds a call.
 
-**Such a record may be `{ "calls": [] }` alone.** `rig`, `lod` and `look-dev` state what it leaves unsaid as `stage-source` states it of a file: route `source:file`, bible `none`, no model, cost 0, and the time it is read. So the run they stage hands off and its card is whole. They state no licence: hand-off declares the target's. A `costUsd` that is not a number exits 2. `lod` exits 2 when neither the record nor the model declares a digital source type, since `pick` would refuse its run; `rig` and `look-dev` take such a model as model-made.
+**Such a record may be as short as `{ "calls": [] }`.** `rig`, `lod` and `look-dev` state what it leaves unsaid as `stage-source` states it of a file: route `source:file`, bible `none`, no model, cost 0, and the time it is read. So the run they stage hands off and its card is whole. They state no licence: hand-off declares the target's. A `costUsd` that is not a number exits 2.
+
+**Nothing guesses a source type.** When neither the record's `digitalSourceType` nor the model's own mark declares one, `rig`, `lod` and `look-dev` exit 2 before any call or run, naming the field with an example. `pick` would refuse the run, and a guess would put on the card a source nobody stated. Assetgrove's own candidates and hand-offs carry both.
 
 **Media another tool marked as model-made hands off, with the unchecked licence stated.** When the digital source type is `trainedAlgorithmicMedia` or `compositeWithTrainedAlgorithmicMedia`, the record gets `modelMadeOutsideAssetgrove: { digitalSourceType, licenceGrantChecked: false }`. It is derived from the media on every check, never read from the file. `pick`'s confirmation warns of it and lists the candidates as `licenceGrantUnchecked`. Refusing such media would block another tool's model in `lod`, `rig` or `look-dev`; the person confirming decides.
 

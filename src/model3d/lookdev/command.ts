@@ -23,11 +23,11 @@ import type { RunRecord, StagedCandidate } from "../../loop.ts";
 import { thinkingLevelOf } from "../../image-output.ts";
 import {
   DIGITAL_SOURCE_TYPES,
+  combineDigitalSourceTypes,
   embedDigitalSourceType,
   metadataStep,
-  readDigitalSourceType,
 } from "../../metadata.ts";
-import type { DigitalSourceType } from "../../metadata.ts";
+import { declaredSourceType } from "../../provenance-binding.ts";
 import { sha256, styleNotes, subjectOf } from "../../request.ts";
 import {
   imageCallEstimateUsd,
@@ -1175,6 +1175,12 @@ export async function lookDev(
   if (!provenance || typeof provenance !== "object" || !Array.isArray(provenance.calls)) {
     throw new InputError("the provenance file is not an Assetgrove provenance record");
   }
+  // Refused before any call or write when neither the record nor the model declares it. Look-dev
+  // repaints the model from a model's output, so a source no model made becomes a composite.
+  const digitalSourceType = combineDigitalSourceTypes([
+    declaredSourceType(provenance, { ...options.model, mediaType: GLB_MEDIA_TYPE }),
+    DIGITAL_SOURCE_TYPES.generated,
+  ]);
   const plan = planLookdev(
     profile,
     options.routes,
@@ -2073,11 +2079,6 @@ export async function lookDev(
     });
   }
 
-  const digitalSourceType: DigitalSourceType =
-    provenance.digitalSourceType && provenance.digitalSourceType !== "undeclared"
-      ? provenance.digitalSourceType
-      : (readDigitalSourceType(options.model.bytes, GLB_MEDIA_TYPE) ??
-        DIGITAL_SOURCE_TYPES.generated);
   const bytes = embedDigitalSourceType(raw, GLB_MEDIA_TYPE, digitalSourceType);
   const calls = [...provenance.calls, ...caller.records];
   const outputGrant = grantOf(calls);
