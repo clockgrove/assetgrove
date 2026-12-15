@@ -59,7 +59,7 @@ interface InitJson {
     source: string;
   }>;
   conflicts: string[];
-  error: { code: string };
+  error: { code: string; providerIds?: string[] };
 }
 
 async function cli(args: string[], extra: Record<string, string> = {}): Promise<Result> {
@@ -382,6 +382,38 @@ test("with no settings file, the README's settings change and init's settings st
     provider,
     "anthropic",
   ]);
+});
+
+test("with no provider in the settings a paid command's route_unavailable names the ids init's settings step names; with one, none", async () => {
+  const machine = freshMachine();
+  const dir = tempDir();
+  const init = await cli(initArgs(dir), machine);
+  assert.equal(init.code, 0, init.stderr);
+  const spec = join(dir, "fern.json");
+  await writeFile(
+    spec,
+    JSON.stringify({ kind: "still", assetId: "fern", animationFamily: "idle" }),
+  );
+  const plan = [
+    "plan",
+    ...["--spec", spec, "--bible", join(dir, ".assetgrove", "art-direction", "BIBLE.md")],
+    ...["--profile", join(dir, ".assetgrove", "profile.json"), "--out", join(dir, "plan.json")],
+    ...["--dry-run", "--json"],
+  ];
+  const unconfigured = await cli(plan, machine);
+  assert.equal(unconfigured.code, 2, unconfigured.stdout);
+  assert.equal(unconfigured.json.error.code, "route_unavailable");
+  assert.deepEqual(
+    unconfigured.json.error.providerIds,
+    init.json.steps.find((s) => s.id === "settings")!.providerIds,
+  );
+
+  // A provider that serves no image route: the settings name the route, not a provider to declare.
+  writeSettings({ providers: { anthropic: { limit: { kind: "prepaid", usd: 5 } } } });
+  const unrouted = await cli(plan);
+  assert.equal(unrouted.code, 2, unrouted.stdout);
+  assert.equal(unrouted.json.error.code, "route_unavailable");
+  assert.equal(unrouted.json.error.providerIds, undefined);
 });
 
 test("bible init is gone", async () => {

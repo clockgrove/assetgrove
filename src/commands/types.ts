@@ -116,6 +116,11 @@ export interface Failure {
   terms?: Array<Omit<TermsProblem, "reason">>;
   /** For `prompt_refused`: the policy check that refused the prompt. */
   policy?: PromptPolicyRecord;
+  /**
+   * For `route_unavailable` under settings with no provider entry: the provider ids to declare
+   * first with `settings change`, as init's settings step names them.
+   */
+  providerIds?: string[];
   limit?: {
     name: string;
     workItem?: string;
