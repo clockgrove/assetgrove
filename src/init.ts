@@ -19,14 +19,9 @@ import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
 import { adapterKeyEnv, HARNESSES, keyRecipe, type Harness } from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
-import {
-  adapterOf,
-  CORE_ADAPTERS,
-  gatewayAdapter,
-  type ProviderAdapter,
-} from "./providers/adapter.ts";
+import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
-import { suggestRoles, type SuggestedRole } from "./providers/set.ts";
+import { limitProviderIds, suggestRoles, type SuggestedRole } from "./providers/set.ts";
 import type { Settings } from "./settings.ts";
 import type { TargetProfile } from "./types.ts";
 
@@ -521,24 +516,6 @@ function checkOptions(options: InitOptions, adapters: readonly ProviderAdapter[]
     if (!known.includes(id))
       throw new InputError(`unknown provider adapter ${id}; use one of ${known.join(", ")}`);
   return harness as Harness;
-}
-
-/**
- * The ids `settings change` takes as its provider under these settings (`checkChange`): every
- * entry of the settings, then each core adapter of `--providers` that no entry uses. With neither
- * entries nor `--providers` it is the gateway's id, the adapter whose key the key recipe registers.
- * A limit confirmed for a core adapter id with no entry creates the entry.
- */
-function limitProviderIds(
-  settings: Pick<Settings, "providers">,
-  asked: readonly string[],
-  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
-): string[] {
-  const entries = Object.keys(settings.providers).sort();
-  const used = new Set(entries.map((id) => adapterOf(id, settings.providers[id]!, adapters)?.id));
-  const wanted = entries.length > 0 || asked.length > 0 ? asked : [gatewayAdapter.id];
-  const core = new Set(CORE_ADAPTERS.map((adapter) => adapter.id));
-  return [...entries, ...wanted.filter((id) => core.has(id) && !used.has(id))];
 }
 
 /**

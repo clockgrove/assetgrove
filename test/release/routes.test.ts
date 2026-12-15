@@ -101,6 +101,26 @@ test("a role no configured provider serves exits 2 route_unavailable with no led
   }
 });
 
+test("with no provider entry a route's refusal names what to declare: init's adapter when it serves the operation, else each core adapter that does", () => {
+  const routes = ProviderSet.fromSettings(settingsOf({}), { env: {} }).routes as unknown as Record<
+    string,
+    unknown
+  >;
+  const declare = (operation: string): readonly string[] | undefined => {
+    try {
+      assert.fail(`${operation} resolved to ${JSON.stringify(routes[operation])}`);
+    } catch (error) {
+      if (!(error instanceof RouteUnavailableError)) throw error;
+      return error.providerIds;
+    }
+  };
+  assert.deepEqual(declare("edit"), ["vercel-ai-gateway"]);
+  assert.deepEqual(declare("model3d"), ["tripo"]);
+  assert.deepEqual(declare("audio"), ["stability", "elevenlabs"]);
+  // No core adapter embeds by default: the refusal still names the route to set.
+  assert.equal(declare("embed"), undefined);
+});
+
 test("overriding only the model of a gateway route resolves with no outputGrant and no providerTerms; an override with its own keeps them", () => {
   const providers = { gateway: { adapter: "vercel-ai-gateway" } };
   const plain = ProviderSet.fromSettings(settingsOf(providers), { env: {} }).routes;

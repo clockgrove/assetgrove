@@ -49,6 +49,7 @@ export function classify(error: unknown): Failure {
     const confirmation = (error as { confirmation?: Failure["confirmation"] }).confirmation;
     const problems = (error as { problems?: Failure["problems"] }).problems;
     const policy = (error as { policy?: unknown }).policy;
+    const providerIds = (error as { providerIds?: unknown }).providerIds;
     return {
       code: code as ErrorCode,
       message,
@@ -58,6 +59,8 @@ export function classify(error: unknown): Failure {
       ...(code === "format_unsupported" && typeof reason === "string" && { reason }),
       ...(confirmation !== undefined && { confirmation }),
       ...(code === "handoff_check_failed" && Array.isArray(problems) && { problems }),
+      ...(code === "route_unavailable" &&
+        Array.isArray(providerIds) && { providerIds: providerIds as string[] }),
     };
   }
   if (error instanceof TemplateValueError) {
