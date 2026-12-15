@@ -79,7 +79,7 @@ async function world() {
   const dir = realpathSync(w.dir);
   temporary.push(dir);
   gitTarget(dir);
-  const bible = await syntheticBibleMd(w);
+  const bible = realpathSync(await syntheticBibleMd(w));
   const profile = join(dir, "profile.json");
   const spec = join(dir, "shelter.json");
   const script = join(dir, "paid.mjs");
@@ -114,10 +114,13 @@ async function world() {
 }
 type World = Awaited<ReturnType<typeof world>>;
 
-/** Proposes `list` on the CLI: a JSON file of `{command, args}`. */
-async function propose(w: World, list: unknown, prompt?: ConfirmPort) {
+/** Proposes `list` on the CLI, run in `from`: a JSON file of `{command, args}`. */
+async function propose(w: World, list: unknown, prompt?: ConfirmPort, from = process.cwd()) {
   await writeFile(join(w.dir, "list.json"), JSON.stringify(list));
-  return cli(["spend", "batch", join(w.dir, "list.json"), "--provider-script", w.script], prompt);
+  const argv = ["spend", "batch", join(w.dir, "list.json"), "--provider-script", w.script];
+  const back = process.cwd();
+  process.chdir(from);
+  return cli(argv, prompt).finally(() => process.chdir(back));
 }
 
 /** Runs one listed run on the CLI, with `more` arguments over its own. */
@@ -147,17 +150,23 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
   const w = await world();
   const asked: ConfirmRequest[] = [];
   const list = [w.check, w.fern, w.stage];
-  const { batch, totalUsd, runs } = (await ran(propose(w, list, port(true, asked)))).fields as Doc;
-  // What the person read: one line per run, its amount and what it is first, the total alone.
-  const lines = describeRequest(asked[0] as ConfirmRequest).split("\n");
-  assert.equal(lines[0], `3 runs would spend up to ${usd(totalUsd)} in total, each as listed`);
-  const leads = ["turnaround fern --check-photos; ", "turnaround fern; ", "stage fern; "];
-  for (const [i, lead] of leads.entries()) {
-    const amounts = `up to ${usd(runs[i].forecastUsd)} (cap $${runs[i].capUsd.toFixed(2)})`;
-    const start = `  run ${i + 1}: ${amounts} for ${lead}candidates 1; `;
-    assert.equal(lines[i + 1]?.slice(0, start.length), start);
-  }
-  assert.deepEqual(lines.slice(4), [`  total: up to ${usd(totalUsd)}`, `  digest: ${batch}`]);
+  // Proposed from the project's directory, where its paths read short.
+  const proposed = await ran(propose(w, list, port(true, asked), w.dir));
+  const { batch, totalUsd, runs } = proposed.fields as Doc;
+  // What the person read: one line per run, its amounts and what it is first; the total alone;
+  // what every run shares said once; paths as they read from the directory, which is named.
+  const run = (i: number, what: string) =>
+    `  run ${i + 1}: up to ${usd(runs[i].forecastUsd)} (cap $${runs[i].capUsd.toFixed(2)}) for ${what}`;
+  assert.deepEqual(describeRequest(asked[0] as ConfirmRequest).split("\n"), [
+    `3 runs would spend up to ${usd(totalUsd)} in total, each as listed`,
+    run(0, "turnaround fern --check-photos; candidates 1; photo photo-0.png, photo-1.png"),
+    run(1, "turnaround fern; candidates 1; photo photo-0.png, photo-1.png"),
+    run(2, "stage fern; candidates 1; spec shelter.json"),
+    `  total: up to ${usd(totalUsd)}`,
+    "  every run: bible bible/BIBLE.md; profile profile.json",
+    `  paths: relative to ${w.dir}`,
+    `  digest: ${batch}`,
+  ]);
   // The id covers each run's command, arguments, digest, forecast and cap, the order and the sum.
   const keys = ["command", "args", "digest", "forecastUsd", "capUsd"];
   const listed = runs.map((r: Doc) => Object.fromEntries(keys.map((k) => [k, r[k]])));
@@ -414,11 +423,14 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
   assert.equal(forms.length, 3);
   assert.deepEqual(Object.keys(forms[2]?.["requestedSchema"].properties), ["approve"]);
   const shown = forms[2]?.["message"].split("\n");
-  assert.equal(shown.length, 5);
-  assert.match(
+  // The server runs outside the project, so each path is shown whole.
+  const amounts = `up to ${usd(proposed["runs"][1].forecastUsd)} (cap $5.00)`;
+  assert.equal(shown.length, 6);
+  assert.equal(
     shown[2],
-    /^ {2}run 2: up to \$[\d.]+ \(cap \$[\d.]+\) for turnaround moss; candidates 1; /,
+    `  run 2: ${amounts} for turnaround moss; candidates 1; photo ${w.moss.args["photo"][0]}`,
   );
+  assert.equal(shown[4], `  every run: bible ${w.bible}; profile ${w.moss.args["profile"]}`);
 
   // Proposed through the tool: run 1 through the tool, run 2 on the CLI, the same digests.
   const [fern, moss] = proposed["runs"] as [Doc, Doc];
@@ -427,6 +439,12 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
   assert.equal(viaTool["digest"], fern["digest"]);
   const viaCli = await ran(start(w, { command: moss["command"], args: moss["args"] }));
   assert.equal(viaCli.fields["digest"], moss["digest"]);
+  // Proposed on the CLI: the tool runs it under the same digest.
+  const ivy = w.sheet("ivy");
+  const onCli = (await ran(propose(w, [ivy], port(true)))).fields["runs"] as Doc[];
+  const crossed = await call("turnaround", ivy.args);
+  assert.equal(crossed["ok"], true, JSON.stringify(crossed["error"]));
+  assert.equal(crossed["digest"], onCli[0]?.["digest"]);
   assert.equal(forms.length, 3, "no run asked again");
   for (const [i, run] of [viaTool, viaCli.fields].entries()) {
     const { confirmation } = await json(run["runDir"] as string, "run.json");

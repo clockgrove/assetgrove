@@ -13,6 +13,7 @@
  * request that differs from the one listed has another digest and no record: it asks on its own.
  */
 import { readFile, writeFile } from "node:fs/promises";
+import { isAbsolute, relative } from "node:path";
 import { ConfirmationError } from "../approvals.ts";
 import {
   confirmationPath,
@@ -142,22 +143,35 @@ const shown = (value: unknown): string =>
 /** Arguments no request digest covers (where a run is staged and counted): not confirmed, not shown. */
 const UNCOVERED: ReadonlySet<string> = new Set(["runs", "workItem"]);
 
+/** A path inside `here`, the directory this call runs in, as it reads from there; else as given. */
+function fromHere(value: unknown, here: string | undefined): unknown {
+  if (here === undefined || typeof value !== "string" || !isAbsolute(value)) return value;
+  const inside = relative(here, value);
+  return inside === "" || inside.startsWith("..") || isAbsolute(inside) ? value : inside;
+}
+
 /**
  * A run's one line: its forecast and cap, then what it is (the command, its subject and any flag
- * it sets), then its other arguments as given.
+ * it sets), then its other arguments, each placed by `place` (a path as it is shown). `every`
+ * names the arguments said once for the whole list, which the line leaves out.
  */
-function runLine(run: PlannedRun): string {
+function runLine(
+  run: PlannedRun,
+  place: (value: unknown) => unknown,
+  every: ReadonlySet<string>,
+): string {
   const flags: string[] = [];
   const rest: string[] = [];
-  // Numbers before text, so the long file paths come last.
+  // Numbers before text, so the file paths come last.
   const short = (value: unknown) => (typeof value === "number" ? 0 : 1);
   const given = Object.entries(run.args).sort(([, a], [, b]) => short(a) - short(b));
   for (const [name, value] of given) {
-    if (UNCOVERED.has(name) || (name === "subject" && value === run.subject)) continue;
+    if (UNCOVERED.has(name) || every.has(name)) continue;
+    if (name === "subject" && value === run.subject) continue;
     if (value === true) flags.push(`--${flagName(name)}`);
     else {
-      const text = Array.isArray(value) ? value.map(shown).join(", ") : shown(value);
-      rest.push(`${flagName(name)} ${text}`);
+      const values = Array.isArray(value) ? value : [value];
+      rest.push(`${flagName(name)} ${values.map((v) => shown(place(v))).join(", ")}`);
     }
   }
   // The amounts come first: nothing an argument holds can be read as one.
@@ -239,6 +253,9 @@ async function planRun(
  * The batch's request: every entry planned now, then one request whose body lists each run's
  * command, arguments, request digest, forecast and cap in the order given, and the total. What a
  * person is shown is made here from the same runs: one line per run and the total on its own.
+ * Two things shorten the lines and change nothing the digest covers: a path inside the directory
+ * this call runs in is shown from there (`paths` names that directory), and a text argument every
+ * run names alike, such as the bible, is said once (`every run`).
  * An entry that cannot be planned, spends nothing, is already confirmed or finished, or is listed
  * twice throws a RunError.
  */
@@ -248,7 +265,6 @@ export async function spendBatchRequest(
   providerScript?: string,
 ): Promise<{ request: KindRequest; runs: PlannedRun[]; totalUsd: number }> {
   const runs: PlannedRun[] = [];
-  const lines: Record<string, string> = {};
   for (const [i, entry] of entries.entries()) {
     try {
       const run = await planRun(entry, i, ctx, providerScript);
@@ -263,7 +279,6 @@ export async function spendBatchRequest(
           "unshowable",
           "an argument holds a control character or a run of spaces, so it cannot be shown",
         );
-      lines[`run ${i + 1}`] = runLine(run);
       runs.push(run);
     } catch (error) {
       if (error instanceof RunError) throw error;
@@ -284,6 +299,26 @@ export async function spendBatchRequest(
     forecastUsd: totalUsd,
   };
   const id = digestOf(body);
+  const here = unshowable(process.cwd()) ? undefined : process.cwd();
+  let shortened = false as boolean;
+  const place = (value: unknown) => {
+    const placed = fromHere(value, here);
+    if (placed !== value) shortened = true;
+    return placed;
+  };
+  const [first, ...others] = runs;
+  const alike = Object.entries(others.length > 0 ? (first?.args ?? {}) : {}).filter(
+    ([name, value]) =>
+      typeof value === "string" &&
+      name !== "subject" &&
+      !UNCOVERED.has(name) &&
+      others.every((run) => run.args[name] === value),
+  );
+  const every = new Set(alike.map(([name]) => name));
+  const lines = Object.fromEntries(
+    runs.map((run, i) => [`run ${i + 1}`, runLine(run, place, every)]),
+  );
+  const everyRun = alike.map(([name, value]) => `${flagName(name)} ${shown(place(value))}`);
   // The total is a sum, not a budget: each run reserves against every limit when it runs.
   const paidUsd = runs.reduce((sum, run) => sum + (run.paid ? run.forecastUsd : 0), 0);
   const short = spendLedger(ctx, ctx.workItem)
@@ -299,6 +334,8 @@ export async function spendBatchRequest(
       details: {
         ...lines,
         total: `up to ${usd(totalUsd)}`,
+        ...(everyRun.length > 0 && { "every run": everyRun.join("; ") }),
+        ...(shortened && { paths: `relative to ${shown(here)}` }),
         ...(short && {
           limit: `only ${usd(short.remainingUsd)} is left under the ${limitLabel(short)}: a run that does not fit is refused`,
         }),
@@ -444,7 +481,9 @@ async function runBatch(
     },
     human: [
       `confirmed ${runs.length} run${runs.length === 1 ? "" : "s"}, up to ${usd(totalUsd)} in total (batch ${request.id})`,
-      ...runs.map((run, i) => `  run ${i + 1}: ${runLine(run)}`),
+      ...Object.entries(request.details).flatMap(([name, value]) =>
+        name === "digest" ? [] : [`  ${name}: ${String(value)}`],
+      ),
       NEXT,
     ].join("\n"),
   };
@@ -460,7 +499,8 @@ confirmation for exactly that list. The CLI reads the list from a JSON file; the
 runs. Each entry is {command, args}: a paid command and its tool arguments, as estimate takes them,
 and nothing else (no amount, count or pattern). One request, whose digest covers every run's
 command, arguments, request digest, forecast and cap, their order and the total, shows each run on
-one line (its forecast and what it is first) and the total on its own line; a person accepts or
+one line (its forecast and what it is first) and the total on its own line, with paths inside
+the current directory shown from it and a text argument every run shares said once; a person accepts or
 declines the list as a whole, through the same form, prompt or \`assetgrove confirm <id>\` as any
 spend, and a list that changes while it is being confirmed exits 2 (plan_changed at a form or
 prompt, invalid_input from confirm). Accepting writes
