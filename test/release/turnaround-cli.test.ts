@@ -15,6 +15,7 @@ import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { encodePng } from "../../src/image/raster.ts";
+import { SHOT_GUIDANCE, shotList } from "../../src/turnaround-photos.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import {
   drawSubject,
@@ -26,8 +27,10 @@ import {
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
 const SCRIPT_3D = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
+const SCRIPT_PHOTOS = fileURLToPath(new URL("../fixtures/photo-view-script.ts", import.meta.url));
 approve(SCRIPT);
 approve(SCRIPT_3D);
+approve(SCRIPT_PHOTOS);
 
 interface Result {
   code: number;
@@ -104,6 +107,122 @@ test("--dry-run plans one sheet per candidate and one subject decision per view,
   assert.equal(jobs.find((j) => j.operation === "turnaround")?.count, 2);
   assert.equal(jobs.find((j) => j.operation === "turnaround-subject")?.count, 8);
   assert.equal(existsSync(w.runs), false);
+  // The shot list (#1080), and what checking the two photos against it first would cost.
+  const plan = doc(r)["plan"];
+  assert.deepEqual(plan.shots, shotList());
+  assert.equal(plan.photoCheck.flag, "--check-photos");
+  assert.equal(plan.photoCheck.calls, 2);
+  assert.ok(plan.photoCheck.estimateUsd > 0);
+});
+
+test("the help and docs/turnaround.md give the shot list the dry run returns", async () => {
+  const help = await cli(["turnaround", "--help"]);
+  assert.equal(help.code, 0, help.stderr);
+  const page = await readFile(join(root, "docs", "turnaround.md"), "utf8");
+  for (const [view, guidance] of Object.entries(SHOT_GUIDANCE)) {
+    assert.ok(help.stdout.includes(`${view}: ${guidance}`), `help: ${view}`);
+    assert.ok(page.includes(guidance), `docs/turnaround.md: ${view}`);
+  }
+});
+
+test("--check-photos reports each wanted view as covered or missing, with its cost, and makes no sheet", async () => {
+  const w = await world();
+  const args = ["turnaround", ...w.base, "--check-photos", "--provider-script", SCRIPT_PHOTOS];
+  // Its forecast is the check's alone: one decision per photo, no sheet call.
+  const planned = await cli([...args, "--dry-run", "--json"]);
+  assert.equal(planned.code, 0, planned.stdout + planned.stderr);
+  const jobs = doc(planned)["jobs"] as { operation: string; count: number }[];
+  assert.equal(jobs.find((j) => j.operation === "reference-view")?.count, 2);
+  assert.equal(
+    jobs.some((j) => j.operation.startsWith("turnaround")),
+    false,
+  );
+  const forecast = doc(planned)["plan"].photoCheck;
+  assert.equal(forecast.paid, true);
+  assert.equal(forecast.estimateUsd, doc(planned)["plan"].estimateUsd);
+
+  const log = join(w.dir, "decisions.log");
+  const r = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const check = doc(r);
+  assert.deepEqual(
+    check["coverage"].map((c: { view: string; covered: boolean; photos: string[] }) => [
+      c.view,
+      c.covered,
+      c.photos,
+    ]),
+    [
+      ["front", true, ["photo 1"]],
+      ["three-quarter", false, []],
+      ["side", true, ["photo 2"]],
+      ["back", false, []],
+    ],
+  );
+  assert.deepEqual(check["missing"], ["three-quarter", "back"]);
+  assert.equal(check["coverage"][3].guidance, SHOT_GUIDANCE.back);
+  assert.deepEqual(
+    check["photos"].map((p: { label: string; sha256: string; view: string }) => [
+      p.label,
+      p.sha256,
+      p.view,
+    ]),
+    [
+      ["photo 1", w.photoShas[0], "front"],
+      ["photo 2", w.photoShas[1], "left"],
+    ],
+  );
+  // The cost is stated, and it is the two decisions': the script's image call would have failed.
+  assert.equal(check["paid"], true);
+  assert.ok(check["spentUsd"] > 0);
+  assert.ok(
+    Math.abs(check["spentUsd"] - check["photos"][0].costUsd - check["photos"][1].costUsd) < 1e-9,
+  );
+  const runDir: string = check["runDir"];
+  assert.equal(existsSync(join(runDir, "turnaround.json")), false);
+  assert.equal(existsSync(join(runDir, "c1")), false);
+  for (const photo of w.photos) assert.ok(!r.stdout.includes(photo));
+
+  // The run's record, as the executor writes it for every paid run: the whole result in
+  // state.json, the spend and its confirmation in run.json, and one journal entry per call with
+  // the photo's hash, the model, the cost and the answer.
+  const json = async (...file: string[]) =>
+    JSON.parse(await readFile(join(runDir, ...file), "utf8"));
+  const state = await json("state.json");
+  assert.equal(state.status, "finished");
+  for (const field of ["coverage", "missing", "photos", "spentUsd"])
+    assert.deepEqual(state.outcome.fields[field], check[field], field);
+  const run = await json("run.json");
+  assert.equal(run.spentUsd, check["spentUsd"]);
+  assert.equal(run.confirmation.kind, "spend");
+  const journal = await Promise.all(
+    (await readdir(join(runDir, "calls"))).map((f) => json("calls", f)),
+  );
+  assert.deepEqual(
+    journal
+      .filter((c) => c.operation === "reference-view")
+      .map((c) => [
+        c.record.referenceHashes[0],
+        c.record.model,
+        c.record.costUsd,
+        c.result.answer.choice,
+      ])
+      .sort(),
+    check["photos"]
+      .map((p: Record<string, unknown>) => [p["sha256"], p["model"], p["costUsd"], p["view"]])
+      .sort(),
+  );
+
+  // The same request again returns the finished run: no decision is made and nothing is spent.
+  const ledger: string = doc(planned)["spend"].ledger;
+  const spent = await readFile(ledger, "utf8");
+  const again = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  assert.equal(doc(again)["reused"], true);
+  for (const field of ["coverage", "missing", "photos", "spentUsd", "runDir"])
+    assert.deepEqual(doc(again)[field], check[field], field);
+  assert.equal((await readFile(log, "utf8")).trim().split("\n").length, 2);
+  assert.equal(await readFile(ledger, "utf8"), spent);
+  assert.equal((await readdir(join(runDir, "calls"))).length, journal.length);
 });
 
 test("photos to a picked turnaround, and the lock is read by later runs with no hand edit", async () => {

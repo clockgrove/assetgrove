@@ -232,22 +232,19 @@ MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out
 ### `turnaround`
 
 ```text
-turnaround --subject <id> --photo <file>... --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+turnaround --subject <id> --photo <file>... --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--check-photos] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Turns a subject's photos, scene photos included, into turnaround candidates, one image call each. Each candidate is a four-view sheet (front, three-quarter, side, back) in the bible's look. A flat subject gets no side view.
+Turns a subject's photos, scene photos included, into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
 
-- Each sheet is cut into views and matted. A candidate is rejected when:
-  - a cell is empty;
-  - a figure touches its cell's edge;
-  - a matte leaves a background edge (`--max-halo`, default 0.005);
-  - a view shows more than the subject (`turnaround:not-subject`).
+- `--check-photos`: no sheet; one `reference-view` decision per photo; returns `coverage`, `missing`, `spentUsd`. `--dry-run`: `plan.shots`, `plan.photoCheck`.
+- Sheets are cut into views and matted. Rejected: an empty cell, a figure touching its cell's edge, a matte's background edge (`--max-halo`, default 0.005), a view showing more than the subject (`turnaround:not-subject`).
 - Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.
-- Photos reach only the turnaround provider, as displayed, without metadata. Records name each by label and sha256, never path.
+- Photos reach only the turnaround provider, or the check's, as displayed, without metadata. Records name label and sha256, never path.
 
 See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
-MCP tool: `turnaround`, arguments `subject`, `photo` (array of paths), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `workItem`, `runs`, `round`.
+MCP tool: `turnaround`, arguments `subject`, `photo` (array of paths), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `checkPhotos`, `workItem`, `runs`, `round`.
 
 ### `vary`
 
