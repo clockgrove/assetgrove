@@ -4,16 +4,23 @@
  * the tool's) finds under the digest it computes itself.
  */
 import "../fixtures/env.ts";
-import { approve, confirmationsDir, stateDir, writeSettings } from "../fixtures/env.ts";
+import {
+  approve,
+  approveProfile,
+  confirmationsDir,
+  stateDir,
+  writeSettings,
+} from "../fixtures/env.ts";
 import { FORMER_IMAGE_ROUTES } from "../fixtures/former-routes.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitResult } from "@modelcontextprotocol/client";
+import { loadBible } from "../../src/bible.ts";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand, toolInputSchema } from "../../src/commands/runner.ts";
 import { spendBatchCommand } from "../../src/commands/spend-batch.ts";
@@ -28,6 +35,7 @@ import {
   drawSubject,
   shelterSpec,
   syntheticBibleMd,
+  syntheticProfile,
   syntheticWorld,
 } from "../fixtures/synthetic.ts";
 
@@ -38,7 +46,8 @@ type Run = { command: string; args: Doc };
 const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url));
 const STILL = fixture("script.ts");
 const PHOTOS = fixture("photo-view-script.ts");
-approve(STILL, PHOTOS);
+const MODEL3D = fixture("model3d-script.ts");
+approve(STILL, PHOTOS, MODEL3D);
 
 const temporary: string[] = [];
 after(() => Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true }))));
@@ -451,4 +460,104 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
     assert.equal(confirmation.method, "elicitation");
     assert.equal(confirmation.batch.run, i + 1);
   }
+});
+
+test("the first run's order: two subjects' sheets on one bible, one spend answer and one pick answer write both locks; then both in 3D, one spend answer and one pick answer into one library", async () => {
+  attended();
+  const w = await world();
+  const asked: ConfirmRequest[] = [];
+  const proposed = await ran(propose(w, [w.fern, w.moss], port(true, asked)));
+  const runDirs: string[] = [];
+  for (const run of [w.fern, w.moss])
+    runDirs.push((await ran(start(w, run))).fields["runDir"] as string);
+  // Both runs started before any pick; the second pick applies to the bible the first rewrote.
+  await writeFile(
+    join(w.dir, "picks.json"),
+    JSON.stringify(runDirs.map((run) => ({ run, candidate: "c1" }))),
+  );
+  const picked = await ran(cli(["pick", "--batch", join(w.dir, "picks.json")], port(true, asked)));
+  assert.equal(asked.length, 2);
+  assert.deepEqual(
+    (picked.fields["entries"] as Doc[]).map((e) => e["outcome"]),
+    ["picked", "picked"],
+  );
+  const bible = (await loadBible(w.bible)).data;
+  for (const [i, subject] of ["fern", "moss"].entries()) {
+    const runId = basename((proposed.fields["runs"] as Doc[])[i]!["runDir"]);
+    assert.equal(bible.identities[subject]?.version, `${runId}/c1`);
+    assert.equal(bible.identities[subject]?.approved, true);
+    const anchors = bible.anchors.positive.filter((a) => a.subject === subject);
+    assert.ok(anchors.some((a) => a.path === `turnarounds/${subject}/three-quarter.png`));
+    const view = await json(w.dir, "bible", "turnarounds", subject, "front.provenance.json");
+    assert.deepEqual(
+      [view["confirmation"].digest, view["confirmation"].choice],
+      [asked[1]?.id, "c1"],
+    );
+  }
+
+  // Then each subject in 3D, from its new lock, both picked into one library with one answer.
+  const profile = {
+    ...syntheticProfile(),
+    name: "synthetic-grove-3d",
+    model3d: {
+      format: "glb",
+      budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+      forward: "+z",
+      units: "m",
+      turntable: { sizePx: 64 },
+    },
+    layout: {
+      media: "characters/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+      manifest: "characters/{{spec.assetId}}/manifest.json",
+    },
+    manifest: { assetId: "{{spec.assetId}}", review: { status: "pending" } },
+    validator: undefined,
+  };
+  // The game's own profile, which the library commands read.
+  const profilePath = join(w.dir, ".assetgrove", "profile.json");
+  await mkdir(join(w.dir, ".assetgrove"), { recursive: true });
+  await writeFile(profilePath, JSON.stringify(profile));
+  approveProfile(profile, { targetDir: w.dir });
+  const stages: Run[] = [];
+  for (const subject of ["fern", "moss"]) {
+    const spec = join(w.dir, `${subject}-3d.json`);
+    const asset = { kind: "character-3d", assetId: `${subject}-3d`, subject, gait: "biped" };
+    await writeFile(spec, JSON.stringify({ ...asset, clips: ["idle"], heightM: 0.5 }));
+    const args = { spec, bible: w.bible, profile: profilePath, runs: w.runs, candidates: 1 };
+    stages.push({ command: "stage", args });
+  }
+  const models: Doc[] = [];
+  process.env["SCRIPT_REFERENCE_VIEWS"] = JSON.stringify({
+    "character sheet": "front",
+    turnaround: "left",
+  });
+  try {
+    await writeFile(join(w.dir, "stages.json"), JSON.stringify(stages));
+    const list = ["spend", "batch", join(w.dir, "stages.json"), "--provider-script", MODEL3D];
+    await ran(cli(list, port(true, asked)));
+    for (const { command, args } of stages)
+      models.push((await ran(cli([command, ...flags(args), "--provider-script", MODEL3D]))).fields);
+  } finally {
+    delete process.env["SCRIPT_REFERENCE_VIEWS"];
+  }
+  assert.equal(asked.length, 3);
+  await writeFile(
+    join(w.dir, "models.json"),
+    JSON.stringify(models.map((m) => ({ run: m["runDir"], candidate: "c1", target: w.dir }))),
+  );
+  const placed = await ran(cli(["pick", "--batch", join(w.dir, "models.json")], port(true, asked)));
+  assert.equal(asked.length, 4);
+  assert.deepEqual(
+    (placed.fields["entries"] as Doc[]).map((e) => e["outcome"]),
+    ["picked", "picked"],
+  );
+  const listing = await cli(["ls", "asset://synthetic-grove-3d/", "--target", w.dir]);
+  assert.equal(listing.exitCode, 0, listing.error?.message);
+  for (const subject of ["fern", "moss"]) {
+    const manifest = await json(w.dir, "characters", `${subject}-3d`, "manifest.json");
+    assert.equal(manifest["assetId"], `${subject}-3d`);
+    assert.ok(JSON.stringify(listing.fields).includes(`${subject}-3d`), subject);
+  }
+  const check = await cli(["library", "check", "--target", w.dir]);
+  assert.equal(check.exitCode, 0, JSON.stringify(check.fields));
 });
