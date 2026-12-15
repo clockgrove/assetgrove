@@ -103,6 +103,8 @@ The other 3D outputs (`output.triangles`, `output.clips`, `output.bounds`, `outp
 
 **Hand-off.** `pick` writes the `.glb`, then each side file beside it through the profile's `layout`, as `<assetId>.<field>.png` (for example `fern.groom.winter.length.png`). Both are written before the manifest renders and the validator runs. Reading the maps in a fur material is the target's work. With `model3d.handoff.sideImages: "embedded"` ([Hand-off shape](characters-3d.md#hand-off-shape)), the images go inside the `.glb` and no side files are written.
 
+**Re-rigging.** [`rig`](characters-3d.md#shared-rig-and-generated-gait) reads a look-dev'd model's side images (relative `uri`s inside the model's directory) and counts them in the texture budget. It keeps the source's `asset.extras`, replacing only `rig`.
+
 ## Provenance and spend
 
 The run keeps the source model's provenance and adds:

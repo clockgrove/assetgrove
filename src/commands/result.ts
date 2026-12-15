@@ -248,6 +248,15 @@ export function formatPlan(plan: StagePlan): string {
         .join(", ")}` + (of.length > 0 ? ` (${of.join(", ")})` : ""),
     );
   }
+  for (const c of plan.clips ?? []) {
+    // Said before the spend: which requested families the run may not deliver, and at what cost.
+    const said = {
+      direct: `delivered (${c.by}${c.clip !== undefined ? ` ${c.clip}` : ""})`,
+      map: `may be missing: a clip-map decision maps it or lists it in missingClips (~${usd(c.ifMissingUsd ?? 0)} charged if missing)`,
+      cannot: "will be missing: listed in missingClips, nothing charged for it",
+    }[c.delivery];
+    lines.push(`clip ${c.family}: ${said}; ~${usd(c.forecastUsd)} of the forecast`);
+  }
   if (plan.composition) {
     lines.push(`composition reference: ${plan.composition.image}`);
     for (const l of plan.composition.landmarks)
