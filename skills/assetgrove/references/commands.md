@@ -246,7 +246,7 @@ Turns a subject's photos, scene photos included, into turnaround candidates, one
   - a matte leaves a background edge (`--max-halo`, default 0.005);
   - a view shows more than the subject (`turnaround:not-subject`).
 - Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.
-- Photos go only to the turnaround provider, as displayed, without metadata. Records name each by label and sha256, never path.
+- Photos reach only the turnaround provider, as displayed, without metadata. Records name each by label and sha256, never path.
 
 See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
