@@ -19,7 +19,12 @@ import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
 import { adapterKeyEnv, HARNESSES, keyRecipe, type Harness } from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
-import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
+import {
+  adapterOf,
+  CORE_ADAPTERS,
+  gatewayAdapter,
+  type ProviderAdapter,
+} from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
 import { suggestRoles, type SuggestedRole } from "./providers/set.ts";
 import type { Settings } from "./settings.ts";
@@ -179,6 +184,8 @@ export interface InitStep {
   settings?: Record<string, boolean>;
   /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
   suggestedRoles?: Record<string, SuggestedRole>;
+  /** For the settings step: the ids `settings_change` takes as `provider` under these settings. */
+  providerIds?: string[];
 }
 
 export interface BibleQuestion {
@@ -517,6 +524,24 @@ function checkOptions(options: InitOptions, adapters: readonly ProviderAdapter[]
 }
 
 /**
+ * The ids `settings change` takes as its provider under these settings (`checkChange`): every
+ * entry of the settings, then each core adapter of `--providers` that no entry uses. With neither
+ * entries nor `--providers` it is the gateway's id, the adapter whose key the key recipe registers.
+ * A limit confirmed for a core adapter id with no entry creates the entry.
+ */
+function limitProviderIds(
+  settings: Pick<Settings, "providers">,
+  asked: readonly string[],
+  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
+): string[] {
+  const entries = Object.keys(settings.providers).sort();
+  const used = new Set(entries.map((id) => adapterOf(id, settings.providers[id]!, adapters)?.id));
+  const wanted = entries.length > 0 || asked.length > 0 ? asked : [gatewayAdapter.id];
+  const core = new Set(CORE_ADAPTERS.map((adapter) => adapter.id));
+  return [...entries, ...wanted.filter((id) => core.has(id) && !used.has(id))];
+}
+
+/**
  * The search steps (design sections 7.1 and 7.8): a needs-person step when the search package is
  * installed in the project but the settings do not list it, so installing it loads nothing; and,
  * with a shared remote store configured, the notice of what the bucket's readers can see.
@@ -602,6 +627,7 @@ export async function initProject(
       }),
     );
   const providers = options.providers ?? [];
+  const providerIds = limitProviderIds(context.settings, providers, adapters);
   const steps: InitStep[] = [
     {
       id: "guard",
@@ -630,7 +656,8 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change so the person declares the caps and the provider's limit; only their confirmation writes ${context.settings.path}. Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      detail: `The agent calls settings_change so the person declares the caps and the provider's limit; only their confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its provider argument takes ${providerIds.join(", ")} (providerIds), one a call; a limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      ...(providerIds.length > 0 && { providerIds }),
       ...(providers.length > 0 && { suggestedRoles: suggestRoles(providers, adapters) }),
     },
     ...gitSteps(root),

@@ -20,8 +20,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
   "format": "assetgrove-settings/2",
   "caps": { "runUsd": 5, "dailyUsd": 10, "workItemUsd": 5 },
   "providers": {
-    "gateway": {
-      "adapter": "vercel-ai-gateway",
+    "vercel-ai-gateway": {
       "limit": { "kind": "key-budget", "usd": 20, "period": "monthly" },
     },
   },
@@ -285,7 +284,7 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 `assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, one provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` packages (`--extension`, repeatable). A person confirms each write: in an MCP form, which writes their submission, or with `assetgrove confirm <id>` after exit 8 `confirmation_required`. Headless settings exit 8 and write nothing.
 
-A write changes only those fields and their `confirmedBy.<field path>` (one per added package), creating a missing core provider entry or file. Each package must resolve from the project with an `api` core accepts, else it exits 2 unasked; the confirmation shows each version, marking a listed one `unchanged`.
+A write changes only those fields and their `confirmedBy.<field path>` (one per added package), creating a missing file or core adapter's entry (`--provider vercel-ai-gateway`). Each package must resolve from the project with an `api` core accepts, else it exits 2 unasked; the confirmation shows each version, marking a listed one `unchanged`.
 
 ## Delegation
 
