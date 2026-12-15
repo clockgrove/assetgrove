@@ -94,7 +94,10 @@ test("init lists a listed pack's adapter, hosts and key recipe", async () => {
   );
   assert.match(step("claude-code.user-scope").detail, /KEYED_API_KEY \(keyed:paint\)/);
 
-  assert.equal(step("settings").suggestedRoles.image.provider, "keyed:paint");
+  // One provider serves each operation it routes, so the settings need no role: none names the
+  // adapter's id, which is not a provider of these settings (`paint` is).
+  const { suggestedRoles, suggestedRoutes } = step("settings");
+  assert.deepEqual([suggestedRoles, suggestedRoutes], [{}, {}]);
 });
 
 test("the human output lists the pack's adapter", async () => {
