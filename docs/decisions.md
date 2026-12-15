@@ -241,6 +241,15 @@ Two bounds answer two different questions, so they are separate:
 - **The cut's speck bound.** Turnaround's exact-grid cut judges each cell alone (`cellAlone` in the slice options). A cell is empty when its largest matte figure covers less than 0.5% of the cell's area (`SPECK_FRACTION`, `src/sheet/slice.ts`). On a 512x1024 cell that is about 2,600 px: above matte noise and below any real figure. Every other sheet kind keeps the slicer's size drop between neighbouring figures.
 - **The flat rule.** A subject is flat when its depth is under 10% of its width (`FLAT_DEPTH_RATIO`, `src/turnaround.ts`). Its side view is then an edge-on line that shows no shape the other views don't. A panel 2.4 m wide and 0.1 m deep is flat; a counter 2.4 m wide and 0.65 m deep gets four views.
 
+## A turnaround's photo check reports and never refuses (#1080)
+
+`turnaround --check-photos` says which of the sheet's views a subject's photos cover ([turnaround.md](turnaround.md#which-photos)), so an agent can ask for a missing one before any sheet is paid for.
+
+- **One decision per photo, on the `reference-view` route.** It asks the question that route already answers for a 3D reference, which view an image shows, with the same options, so it adds no route, price or setting. A profile of either side covers `side`; `sheet` and `detail` cover no view.
+- **Its own run.** The flag plans, confirms and spends only those decisions, and makes no sheet. A sheet run does not repeat it: that would add calls to every turnaround's forecast and pay again for photos already checked.
+- **It never refuses.** The judgement is not measured against labels ([bars](#model-backed-checks-advisory-at-01)), and a turnaround draws a view no photo shows from the others. The result names each view as covered or missing and leaves the choice to the person.
+- **No cache.** A repeated request returns its finished run; a changed set of photos is judged again, at the route's estimate per photo.
+
 ## A prop is oriented by its front reference, never rejected for facing (#649)
 
 A bowl, a shrub or a fence panel has no face, so the character facing question failed such props after their paid model call.
@@ -988,6 +997,15 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 - **Offline.** `three` and `@audio/decode` are exact dev dependencies. Files reach the loaders as `blob:` URLs; non-local URLs are refused.
 - **Items, by file name:** glTF and GLB (failing when a declared texture fails), an `atlas-pack` index with its pages and frames, PNG and JPEG with any strip frames, KTX2 and audio. Any other media file fails, named.
 - `release-suite.yml` takes a `three-handoff` input directory, which the test loads too (`ASSETGROVE_THREE_HANDOFF`).
+
+## The Three.js guide's calls are the example page's module (#1084)
+
+[threejs.md](threejs.md) shows the calls of `docs/examples/sample-set/threejs/character.js`. The example page imports that module, and `test/release/threejs-guide.test.ts` runs it in Node, so the sample is code that ran.
+
+- **The fixture is a real hand-off.** `rig` fits a shipped four-legged rig with a walk, an idle and a one-shot, and `pick` writes it. The test loads the picked `.glb` and its manifest, plays each clip and compares the file's loop flags and size with the manifest's. It also loads the sample set's robot when Git LFS has fetched it.
+- **No new dependency.** The test uses the load test's pinned `three` and its browser services (above). Core and the packs import nothing from Three.js.
+- **The page takes Three.js from jsDelivr**, at an exact version in its import map. A static page has no install step, and Three.js's installation guide shows this route. The repository's `node_modules` would need `pnpm install` and a server at the repository root.
+- **Plain JavaScript.** A browser loads the module as it is, so it has no types; the test declares the two functions it calls.
 
 ## Sounds you already have: Ogg and M4A are decoded by the approved FFmpeg (#755)
 

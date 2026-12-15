@@ -51,7 +51,7 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Set up a target
 
-1. Run `doctor` and read `ready`: while `ready.now` is false, run `ready.fixes` in order and run `doctor` again. Then run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and every provider's limit in one call (the person confirms once), and `spend check`. Give each `limits` entry a `provider` from the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file), never another name: an id that is neither a settings entry nor a core adapter id exits 2. A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
+1. Run `doctor` and read `ready`: while `ready.now` is false, run `ready.fixes` in order and run `doctor` again. Then run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. Each entry's `provider` comes from the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file), never another name: an id that is neither a settings entry nor a core adapter id exits 2. A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
 2. Draft the bible with the person from `bibleQuestions`. Show them `providers`: where each route sends data.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
@@ -59,27 +59,31 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Stage candidates
 
-1. `stage --dry-run --json`: check the planned calls and the forecast.
+1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
 2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give the person the id, then run it again.
-3. Hand the run directory and candidate IDs to the person.
+3. Hand the run directory and candidate IDs to the person. Report `unusableSpend`: rejected candidates' and missing clips' cost.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest refreshing it when they approve art that shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
 ### Make a subject's references from photos
 
-Run `turnaround --dry-run --json` with `--subject` and each `--photo`, then `turnaround --json` once the person confirms the spend. Show them `contact.png` in the run directory. They run `pick --run <run> --candidate <id>` (no `--target`), which writes the views and the subject's identity lock into the bible. Photos go only to the turnaround route's provider. The prompt policy cannot judge an image, so what a photo shows is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+1. Say which photos: one per view (front, three-quarter, side, back), whole subject in each. Offer both ways: pick from their camera roll, or take them now.
+2. `turnaround --check-photos --json`, `--dry-run` first: report each `missing` view. More are optional.
+3. Likewise `turnaround --json`. Show `contact.png`; they `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
+
+Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
 ### Fill a character's directions
 
-When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model instead, free.
+When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model, free.
 
-Once the person confirms the spend, run it. It writes one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): run again with that facing in `generateFacings`.
+Once the person confirms the spend, run it: one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
 
-Then check the set with `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
+Then check the set: `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
 ### Animation cycles
 
-`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model instead, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets keep drifting between frames, or for a motion with many in-betweens. It costs more per accepted strip; dry-run both to compare. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets keep drifting between frames, or for motion with many in-betweens. It costs more per accepted strip; dry-run both to compare. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 `render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
@@ -114,6 +118,7 @@ The target profile's `handoff` lists presets, applied in order at `pick` and `wr
 
 - A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part, and let them choose.
 - `atlas check` re-reads every committed `atlas-pack` atlas offline, so a game's CI can run it.
+- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene: its files, units, clip names and loop flags. Ask the person before adding a file or a dependency to their game.
 - Every library write rewrites the credits report, `credits.report.json` and `credits.report.md` at the library root. `library check` reports a stale one (`credits_stale`).
 
 ## Sound

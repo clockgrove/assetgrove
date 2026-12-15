@@ -35,7 +35,10 @@ export const EMBED_OPERATION = "embed";
 export const PROMPT_POLICY_OPERATION = "prompt-policy";
 /** The brief policy's model check: Boolean decisions on whether text departs from the style bible. */
 export const BRIEF_POLICY_OPERATION = "brief-policy";
-/** Which view a 3D request's reference image shows: one typed choice decision per image. */
+/**
+ * Which view an image of a subject shows: one typed choice decision per image, on a 3D request's
+ * reference (src/model3d/views.ts) or a turnaround's photo (src/turnaround-photos.ts).
+ */
 export const REFERENCE_VIEW_OPERATION = "reference-view";
 /** Which way a generated 3D model faces (#365): one typed choice decision per candidate. */
 export const MODEL3D_FACING_OPERATION = "model3d-facing";

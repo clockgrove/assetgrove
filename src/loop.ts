@@ -2,6 +2,7 @@ import { ConfirmationError } from "./approvals.ts";
 import type { BudgetKey } from "./model3d/profile.ts";
 import { ReferenceViewCache } from "./model3d/views.ts";
 import { ClipMapCache } from "./model3d/clip-map.ts";
+import type { ClipDelivery } from "./model3d/clip-map.ts";
 import type { PromptPolicyRecord } from "./policy/text.ts";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -122,6 +123,11 @@ export interface StagePlan {
   withinCap: boolean;
   /** The budget a 3D candidate is generated and checked against. */
   budget?: { limits: Record<BudgetKey, number>; tier?: string; tierClass?: string };
+  /**
+   * A 3D character's requested clip families (#1090): whether each is delivered, may be missing or
+   * will be, and what it adds to the forecast.
+   */
+  clips?: ClipDelivery[];
   /** A still's composition reference and landmarks (#916), as the spec gives them. */
   composition?: Composition;
   /** A full-frame still (#954): why it is kept whole and opaque, with no background removal. */
