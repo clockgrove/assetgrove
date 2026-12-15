@@ -28,7 +28,6 @@ import type { ReferenceView } from "./model3d/views.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
 import {
   imageCallEstimateUsd,
-  PHOTO_ROLE,
   tierForecast,
   TURNAROUND_OPERATION,
   TURNAROUND_SUBJECT_OPERATION,
@@ -461,7 +460,8 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
       );
     }
     photos.push({
-      role: PHOTO_ROLE,
+      role: "photo",
+      photo: true,
       path: `photo ${i + 1}`,
       mediaType: image.mediaType,
       bytes,

@@ -107,7 +107,7 @@ async function run(
 }
 
 /** A bible and a target profile written by `init` into a repository of their own. */
-async function initFiles(): Promise<{ bible: string; profile: string; flows: unknown[] }> {
+async function initFiles(): Promise<{ bible: string; profile: string; providers: unknown[] }> {
   const target = realpathSync(mkdtempSync(join(home, "init-")));
   execFileSync("git", ["init", "-q", target]);
   const init = await project.run(
@@ -126,7 +126,7 @@ async function initFiles(): Promise<{ bible: string; profile: string; flows: unk
   return {
     bible: pathOf("bible"),
     profile: pathOf("profile"),
-    flows: init.fields["providers"] as unknown[],
+    providers: init.fields["providers"] as unknown[],
   };
 }
 
@@ -370,8 +370,18 @@ test("a route whose adapter lacks embed exits 2 route_unavailable before any res
   assert.equal(embedEntries().length, ledger);
 
   hosted();
-  const flows = (await initFiles()).flows as { operation: string; providerId: string }[];
-  assert.equal(flows.find((f) => f.operation === "embed")?.providerId, "scripted");
+  // init lists one entry per provider: the embedding provider routes `embed`, and is said to
+  // receive the library's images on it.
+  const providers = (await initFiles()).providers as {
+    providerId: string;
+    routes: { operation: string }[];
+    receives: Record<string, string[]>;
+  }[];
+  const embedding = providers.filter((p) => p.routes.some((r) => r.operation === "embed"));
+  assert.deepEqual(
+    embedding.map((p) => [p.providerId, p.receives["library"]!.includes("embed")]),
+    [["scripted", true]],
+  );
 });
 
 test("a hosted find without words brings the index up to date first: it forecasts the new image, asks once, and a repeat pays nothing", async () => {

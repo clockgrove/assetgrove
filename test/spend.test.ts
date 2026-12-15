@@ -15,7 +15,7 @@ import { Budget, BudgetExceededError } from "../src/budget.ts";
 import { CallRefusedError, Caller } from "../src/calls.ts";
 import { InputError, ProviderError } from "../src/errors.ts";
 import { ScriptedProvider } from "../src/gateway/scripted.ts";
-import { defaultRoutes, PHOTO_ROLE } from "../src/routes.ts";
+import { defaultRoutes } from "../src/routes.ts";
 import { DEFAULT_CAPS } from "../src/settings.ts";
 import { SpendLedger, SpendLimitError, markTarget } from "../src/spend.ts";
 import { ledgerPath as fixtureLedger, stateDir, writeSettings } from "./fixtures/env.ts";
@@ -392,15 +392,19 @@ test("a photo leaves only on an operation declared to carry photos: any other ca
       budget: new Budget(5, l),
       routes: oldRoutes,
     });
-    const photo = {
-      role: PHOTO_ROLE,
+    // A bible may name a reference's role `photo`: only a file given as --photo is one.
+    const named = {
+      role: "photo",
       path: "photo 1",
       mediaType: "image/png",
       bytes: new Uint8Array([1]),
       sha256: "0",
     };
+    const photo = { ...named, photo: true as const };
     await assert.rejects(call.image("still", "a fox", [photo]), CallRefusedError);
     assert.deepEqual([counts.image, limit(l, "daily")?.spentUsd], [0, 0]);
+    await call.image("still", "a fox", [named]);
+    assert.equal(counts.image, 1);
   }));
 
 test("every paid Caller call reserves in the budget's ledger with its route and settles at its cost", () =>
