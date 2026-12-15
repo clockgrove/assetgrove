@@ -6,3 +6,5 @@ minimumReleaseAgeExclude:
   - "@ai-sdk/provider-utils@5.0.81"
   - "@ai-sdk/provider@4.0.38"
   - ai@7.0.173
+allowBuilds:
+  esbuild: false
