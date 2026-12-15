@@ -51,8 +51,8 @@ export interface UnusableSpend {
    * `spentUsd` less the staged and rejected candidates' costs: the run's own prompt-policy check,
    * and what candidates listed in `errors` and failed calls were charged. Not part of `usd`.
    */
-  otherUsd: number;
-  /** The run's `spentUsd`: `stagedCandidatesUsd + rejectedCandidatesUsd + otherUsd`. */
+  outsideCandidatesUsd: number;
+  /** The run's `spentUsd`: `stagedCandidatesUsd + rejectedCandidatesUsd + outsideCandidatesUsd`. */
   spentUsd: number;
 }
 
@@ -139,7 +139,10 @@ export function unusableSpend(run: RunRecord): UnusableSpend {
     rejectedCandidates,
     missingClips,
     stagedCandidatesUsd,
-    otherUsd: Math.max(0, total([run.spentUsd, -stagedCandidatesUsd, -rejectedCandidatesUsd])),
+    outsideCandidatesUsd: Math.max(
+      0,
+      total([run.spentUsd, -stagedCandidatesUsd, -rejectedCandidatesUsd]),
+    ),
     spentUsd: run.spentUsd,
   };
 }
@@ -158,6 +161,12 @@ export function formatUnusableSpend(spend: UnusableSpend): string[] {
     ...(spend.missingClips.length > 0
       ? [
           `  missing clips ${usd(spend.missingClipsUsd)}: ${spend.missingClips.map((m) => `${m.family} ${usd(m.costUsd)}`).join(", ")}`,
+        ]
+      : []),
+    // Not in the total: it holds the run's own prompt-policy check beside what failed.
+    ...(spend.outsideCandidatesUsd > 0
+      ? [
+          `  outside staged and rejected candidates ${usd(spend.outsideCandidatesUsd)}: the prompt-policy check, candidates that failed to generate and failed calls`,
         ]
       : []),
   ];

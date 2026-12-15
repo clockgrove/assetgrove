@@ -585,7 +585,8 @@ test("over budget fails with the measured value, and the rejection keeps its cos
   assert.equal(unusable.usd, unusable.rejectedCandidatesUsd, "the decision is not counted twice");
   assert.equal(unusable.stagedCandidatesUsd, 0);
   assert.ok(
-    Math.abs(unusable.spentUsd - unusable.rejectedCandidatesUsd - unusable.otherUsd) < 1e-9,
+    Math.abs(unusable.spentUsd - unusable.rejectedCandidatesUsd - unusable.outsideCandidatesUsd) <
+      1e-9,
   );
   assert.equal(unusable.spentUsd, run["spentUsd"]);
 });
