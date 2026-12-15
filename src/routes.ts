@@ -1362,9 +1362,6 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [VIDEO_OPERATION]: "video",
 };
 
-/** The role a developer's photo is loaded with (`loadPhotos`); the call layer knows a photo by it. */
-export const PHOTO_ROLE = "photo";
-
 /** The kinds of image or model a call can carry beside its text, each as init describes it. */
 export const SENT_KINDS = {
   photos: "the files given as --photo, as displayed and without their metadata",
@@ -1381,7 +1378,7 @@ export type SentKind = keyof typeof SENT_KINDS;
 /**
  * What each operation's calls can carry beside their text: the most its call sites send, so a
  * provider is told of a kind when any route to it can carry one. None: text only. A call that
- * carries a photo on an operation not listed with `photos` is refused (src/calls.ts), so a
+ * carries a photo (`LoadedReference.photo`) on an operation not listed with `photos` is refused (src/calls.ts), so a
  * provider init says receives none never gets one. An operation outside this table (a kind's
  * own, a settings route of another name) is reported as undeclared.
  */
