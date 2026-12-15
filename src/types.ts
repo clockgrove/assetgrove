@@ -705,6 +705,12 @@ export interface ConfirmationRecord {
   savedPlan?: string;
   /** A plan's spend confirmation: the one apply run of that saved plan it covers. */
   coveredRun?: RunBinding;
+  /** A run's spend record a batch confirmation wrote: the batch, and this run's place in its list. */
+  batch?: { id: string; run: number; of: number; totalUsd: number };
+  /** A spend batch's own record: the runs it listed, in order, as its digest covers them. */
+  runs?: { command: string; digest: string; forecastUsd: number; capUsd: number }[];
+  /** A spend batch's own record: when its runs' records were written. */
+  issuedAt?: string;
 }
 
 /** The run directory a confirmation is bound to, and when that run finished (then it pays for none). */

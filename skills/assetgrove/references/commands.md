@@ -6,12 +6,12 @@ One section per command: usage, behaviour, MCP tool and arguments. All take `--h
 
 A paid command (one `estimate` takes) runs in two steps.
 
-- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, the request `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read.
-- **Real run.** A person confirms the spend, by headless settings, a record at `<configDir>/confirmations/<hex>.json`, an MCP client's form or the TTY prompt. Otherwise it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
+- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, `digest` and `runDir`. It spends and writes nothing, ledger included. Its only provider call is an ElevenLabs account read.
+- **Real run.** A person confirms the spend (several at once: `spend batch`): headless settings, a `<configDir>/confirmations/<hex>.json` record, an MCP form or the TTY prompt. Else it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
 - The run lives in `r-<first 16 hex of the digest>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
 - A repeated finished request returns its run with `reused: true`, calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
-- When the request carries prompt text, its first call is the prompt policy's model check. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
+- A request with prompt text first calls the prompt policy's model check. It fails closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
 
 [Commands](../SKILL.md#commands) lists commands that write into the target. A [delegation](../SKILL.md#delegation) may answer a person's confirmation within its scopes.
 
@@ -264,12 +264,10 @@ request-change <address> --region "<x,y,w,h|mask=PATH|t=START,END> [frame N|view
 
 Makes a new version's candidates from regions marked on the current one. A box is pixels, or percent when every value ends in `%`.
 
-| Asset            | Regions                     | Job                                                                                                   |
-| ---------------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
-| image            | box or `mask=PATH`          | A masked edit when the `edit` route's adapter declares `mask` (core's `openai` and `scripted` do); else a whole-image edit. |
-| strip            | every region names `frame N` | `fix-frame`'s path, one edit per frame.                                                               |
-| 3D (`.glb`)      | every region names `view N` | Another round of the 3D kind with the note. Needs `--bible`.                                          |
-| audio            | `t=START,END` in seconds    | Another round of the kind from its brief, with the notes.                                             |
+- Image, box or `mask=PATH`: a masked edit when the `edit` route's adapter declares `mask` (core's `openai` and `scripted` do); else a whole-image edit.
+- Strip, every region names `frame N`: `fix-frame`'s path, one edit per frame.
+- 3D (`.glb`), every region names `view N`: another round of the 3D kind with the note. Needs `--bible`.
+- Audio, `t=START,END` in seconds: another round of the kind from its brief, with the notes.
 
 Mixed region types, or a region overflowing the asset, exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
 
@@ -522,15 +520,13 @@ review <address> [--candidate <id>] [--version <n|sha256>] [--comment <text>] [-
 
 Appends one annotation to a review record. The address is an asset's card, media or review record, or a run directory with `--candidate`. `--version` defaults to current.
 
-| Option          | Does                                                                              |
-| --------------- | --------------------------------------------------------------------------------- |
-| `--comment`     | Comments. Anchor it with `--frames`, `--cell` or `--time`, checked against the version. |
-| `--reply`       | Replies, with `--comment`, to the annotation it names.                           |
-| `--resolve`     | Closes a request; `--comment` is its note.                                        |
-| `--reject`      | Rejects with a reason.                                                            |
-| `--placeholder` | Marks that exact version as a placeholder, which a release `deliver` refuses.     |
+- `--comment`: comments. Anchor it with `--frames`, `--cell` or `--time`, checked against the version.
+- `--reply`: replies, with `--comment`, to the annotation it names.
+- `--resolve`: closes a request; `--comment` is its note.
+- `--reject`: rejects with a reason.
+- `--placeholder`: marks that exact version as a placeholder, which a release `deliver` refuses.
 
-Give at most one of `--reply`, `--resolve` and `--reject`. No confirmation, no spend. An agent comments only when the person asks, and never rejects or marks a placeholder on its own.
+Give at most one of `--reply`, `--resolve` and `--reject`. No confirmation, no spend. An agent comments only when asked, and never rejects or marks a placeholder unasked.
 
 MCP tool: `review`, arguments `address`, `candidate`, `version`, `comment`, `reply`, `resolve`, `reject`, `placeholder`, `frames`, `cell`, `time`.
 
@@ -565,7 +561,7 @@ MCP tool: `library_adopt`, arguments `address`, `asset`, `original`, `target`, `
 card edit <address> [--title <text>] [--description <text>] [--tag <tag>]... [--label <label>]... [--body <markdown>] [--field <name=value>]... [--json]
 ```
 
-Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only when a person asks.
+Changes a card's person fields. `--tag` or `--label` (repeatable) replaces the tags, resolving vocabulary aliases. `--body` replaces the Markdown after the front matter. `--field` sets a field Assetgrove does not own; a machine field exits 2 `card_field_owned`. No confirmation, no spend. An agent runs it only when asked.
 
 MCP tool: `card_edit`, arguments `address`, `title`, `description`, `tag`, `label`, `body`, `field`.
 
@@ -847,7 +843,7 @@ spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile
 
 Spends and writes nothing.
 
-MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`. The provider script flag is CLI-only.
+MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`.
 
 ### `spend reconcile`
 
@@ -857,7 +853,17 @@ spend reconcile [--provider-script <module>] [--json]
 
 Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs went unreported. A ledger-provider gap above the margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
-MCP tool: `spend_reconcile`, no arguments. The provider script flag is CLI-only.
+MCP tool: `spend_reconcile`, no arguments.
+
+### `spend batch`
+
+```text
+spend batch <file.json> [--provider-script <module>] [--json]
+```
+
+One spend confirmation for a JSON list of paid runs, `{command, args}` each as `estimate` takes, nothing open-ended. Accepting spends nothing; call each of `runs` before any pick. Each runs once unasked, under every cap; `run.json` names the batch. A changed run asks alone. `entry` names a run refusing the list.
+
+MCP tool: `spend_batch`, arguments `runs`.
 
 ### `runs list`
 

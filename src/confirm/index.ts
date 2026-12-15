@@ -185,6 +185,8 @@ export async function requireConfirmation(
     person?: boolean;
     /** No delegation answers it either: only a person at a prompt or `assetgrove confirm` does. */
     undelegated?: boolean;
+    /** No stored record answers it: a spend batch takes its stored answer itself, once. */
+    fresh?: boolean;
   } = {},
 ): Promise<ConfirmationRecord> {
   const { settings, prompt } = gate;
@@ -209,7 +211,9 @@ export async function requireConfirmation(
     await writeConfirmation(settings.configDir, record);
     return record;
   }
-  const stored = await readConfirmation(settings.configDir, request.kind, request.id);
+  const stored = options.fresh
+    ? undefined
+    : await readConfirmation(settings.configDir, request.kind, request.id);
   if (stored !== undefined) {
     if (runDir === undefined) return stored;
     if (bindingAllows(stored.run, runDir)) {

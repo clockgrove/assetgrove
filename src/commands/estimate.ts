@@ -1,8 +1,7 @@
 import { InputError } from "../errors.ts";
 import { canSpend } from "./context.ts";
-import { commands } from "./registry.ts";
 import { runCommand, toolInputSchema, validateArgs } from "./runner.ts";
-import type { CommandSpec, RunContext } from "./types.ts";
+import type { CommandSpec, Outcome, RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 
 interface EstimateArgs {
@@ -16,12 +15,50 @@ interface EstimateArgs {
  * The paid command an estimate names; a free or unknown command, or one that spends nothing under
  * these settings (find and search index with the local model), is invalid input.
  */
-function paidCommand(name: string, ctx: RunContext): CommandSpec {
+async function paidCommand(name: string, ctx: RunContext): Promise<CommandSpec> {
+  // Loaded when called: the registry imports this module, and the commands that plan through it.
+  const { commands } = await import("./registry.ts");
   const spec = commands.find((c) => c.name === name || (c.tool !== null && c.tool === name));
   if (spec === undefined) throw new InputError(`unknown command "${name}"`);
   if (!canSpend(spec, ctx) || spec.plan === undefined)
     throw new InputError(`${spec.name} spends nothing, so it has no estimate`);
   return spec;
+}
+
+/**
+ * A paid command's `--dry-run` outcome from its tool arguments (`given`), with the scripted
+ * provider and work item filled in as a tool call's are: what `estimate` returns, and what a spend
+ * batch plans each of its runs with (src/commands/spend-batch.ts).
+ */
+export async function estimateOutcome(
+  command: string,
+  given: unknown,
+  ctx: RunContext,
+  fill: { workItem?: string | undefined; providerScript?: string | undefined } = {},
+): Promise<{ spec: CommandSpec; outcome: Outcome }> {
+  const spec = await paidCommand(command, ctx);
+  if (given === null || typeof given !== "object" || Array.isArray(given))
+    throw new InputError("--args must be a JSON object");
+  const args = given as Record<string, unknown>;
+  // The arguments are the command's tool arguments: no CLI-only option such as --dry-run.
+  await validateArgs({ ...spec, input: toolInputSchema(spec) }, args);
+  // A call that takes no plan step spends nothing (find without --outliers, local model).
+  if (spec.planned?.(args, ctx) === false)
+    throw new InputError(`${spec.name} spends nothing, so it has no estimate`);
+  const workItem = fill.workItem ?? ctx.workItem;
+  const providerScript = fill.providerScript ?? ctx.providerScript;
+  const properties = spec.input.properties;
+  const outcome = await runCommand(
+    spec,
+    {
+      ...(providerScript !== undefined && "providerScript" in properties && { providerScript }),
+      ...(workItem !== undefined && "workItem" in properties && { workItem }),
+      ...args,
+      dryRun: true,
+    },
+    ctx,
+  );
+  return { spec, outcome };
 }
 
 export const estimateCommand = defineCommand<EstimateArgs>({
@@ -65,29 +102,8 @@ local model, except find with --outliers, which asks paid style-outlier decision
   positionals: [{ name: "command" }],
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args, ctx) {
-    const spec = paidCommand(args.command, ctx);
-    const given = args.args ?? {};
-    if (typeof given !== "object" || Array.isArray(given))
-      throw new InputError("--args must be a JSON object");
-    // The arguments are the command's tool arguments: no CLI-only option such as --dry-run.
-    await validateArgs({ ...spec, input: toolInputSchema(spec) }, given);
-    // A call that takes no plan step spends nothing (find without --outliers, local model).
-    if (spec.planned?.(given, ctx) === false)
-      throw new InputError(`${spec.name} spends nothing, so it has no estimate`);
-    const workItem = args.workItem ?? ctx.workItem;
-    const providerScript = args.providerScript ?? ctx.providerScript;
-    const properties = spec.input.properties;
     // The document is that command's --dry-run document, its name included (design section 5).
-    const outcome = await runCommand(
-      spec,
-      {
-        ...(providerScript !== undefined && "providerScript" in properties && { providerScript }),
-        ...(workItem !== undefined && "workItem" in properties && { workItem }),
-        ...given,
-        dryRun: true,
-      },
-      ctx,
-    );
+    const { spec, outcome } = await estimateOutcome(args.command, args.args ?? {}, ctx, args);
     return { ...outcome, command: spec.name };
   },
 });
