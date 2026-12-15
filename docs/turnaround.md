@@ -1,10 +1,10 @@
 # Turnarounds from photos
 
-`turnaround` redraws a subject from its photos, in the bible's look, as turnaround candidates: front, three-quarter, side and back views of the subject alone. A person picks one, and its views become the subject's references and identity lock for character and 3D runs. A turnaround needs photos; a description alone is not enough.
+`turnaround` redraws a subject from its photos, in the bible's look, as turnaround candidates: front, three-quarter, side and back views of the subject alone. A person picks one, and its views become the subject's references and identity lock for character and 3D runs. It needs photos: a description alone is not enough.
 
-The subject may be a character, a prop or a structure. Ordinary scene photos work, since a check rejects any view that shows more than the subject. Tight crops help: less scene means less for the model to draw by mistake. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
+The subject may be a character, a prop or a structure. Scene photos work, since a check rejects any view showing more than the subject. Tight crops help. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
-A photo is a PNG, a JPEG, or a HEIC or HEIF, the default on an iPhone. It is used as the phone displays it: a HEIC's rotation and mirror, and a JPEG's EXIF orientation, are applied before a region is cropped, the contact sheet is drawn or the photo is sent. A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG. The record keeps the file's own sha256 and media type, such as `image/heic` ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
+A photo is a PNG, a JPEG, or a HEIC or HEIF, an iPhone's default. It is used as displayed: a HEIC's rotation and mirror, and a JPEG's EXIF orientation, are applied before it is cropped, shown or sent. A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG. The record keeps the file's own sha256 and media type ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
@@ -14,15 +14,26 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c1
 assetgrove stage ... # reads the picked views
 ```
 
-Options: `--subject <id>`, `--photo <file>` (repeat per photo), `--bible` and `--profile` are required. `--candidates` defaults to 3, `--max-halo <fraction>` to 0.005, `--runs` to `.assetgrove/runs` and `--cap` to the settings' `caps.runUsd`. It also takes `--round`, `--work-item`, `--provider-script`, `--dry-run` and `--json`. The MCP tool `turnaround` takes the same inputs.
+Options: `--subject <id>`, `--photo <file>` (repeat per photo), `--bible` and `--profile` are required. `--candidates` defaults to 3, `--max-halo <fraction>` to 0.005, `--runs` to `.assetgrove/runs` and `--cap` to the settings' `caps.runUsd`. It also takes `--check-photos`, `--round`, `--work-item`, `--provider-script`, `--dry-run` and `--json`. The MCP tool `turnaround` takes the same inputs.
 
-`--dry-run` shows the photos as the record names them (`plan.photos`) and the forecast; a person confirms the spend, and every call is reserved against the cap and the ledger. The run is in `<runs>/r-<16 hex>/`.
+`--dry-run` shows the shot list (`plan.shots`), the photos as the record names them (`plan.photos`) and the forecast; a person confirms the spend, and every call is reserved against the cap and the ledger. The run is in `<runs>/r-<16 hex>/`.
+
+## Which photos
+
+One photo per view the sheet holds; a flat subject needs no `side`:
+
+- `front`: the whole subject facing the camera, at its eye level
+- `three-quarter`: the whole subject turned halfway between front and side
+- `side`: the whole subject in profile, its own left side if its sides differ
+- `back`: the whole subject from directly behind
+
+`--check-photos` makes no sheet: one `reference-view` decision per photo, forecast in `plan.photoCheck`, says which view it shows. It returns `coverage` (each view, `covered` or not, and its `photos`), `missing` and `spentUsd`, and never refuses: a missing view is drawn from the others.
 
 ## What is sent
 
 One image call per candidate on the `turnaround` route, a model that redraws from references ([models.md](models.md)). `routes.turnaround` in the settings overrides it, and `roles.edit` applies when that is unset ([settings.md](settings.md)). The photos are sent as references, in the order given.
 
-Each call asks for one sheet of the views in reading order: front, three-quarter, side (the subject's own left) and back. It asks for the named subject alone on a plain background, with no other animals, people, objects, ground or sky. The views take the bible's palette, mood, style notes and the subject's description, not the photos' look. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the style notes without the `proportions` axis; `character` is the default ([target-profile.md](target-profile.md#style-bible)).
+Each call asks for one sheet of the views in reading order: front, three-quarter, side (the subject's own left) and back. It asks for the subject alone on a plain background. The views take the bible's palette, mood, style notes and the subject's description, not the photos' look. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the style notes without the `proportions` axis; `character` is the default ([target-profile.md](target-profile.md#style-bible)).
 
 ## Proportions and the sheet's layout
 
@@ -35,9 +46,9 @@ The cells take the subject's declared shape from `subjects.<subject>.bounds` (or
 | above 0.8, under 1.25        | 2 x 2, 1024x1024           | square                |
 | 1.25 or more (wide)          | 2 x 2, 1536x1024           | 3:2, wider than tall  |
 
-The prompt states the grid, the cell's shape, and a clear margin of 10% of the cell on every side. When the size is known it also gives each cell's pixel size and borders. A figure the cell's edge cuts off still fails.
+The prompt states the grid, the cell's shape, and a clear margin of 10% of the cell on every side. When the size is known it also gives each cell's pixel size and borders.
 
-**Flat subjects.** A subject is flat when its depth is under a tenth of its width, so its side view would be an edge-on line. A fence panel 2.4 m wide and 0.1 m deep is flat; a post 0.1 m wide and deep is not. A flat subject's sheet holds three views, front, three-quarter and back:
+**Flat subjects.** A subject is flat when its depth is under a tenth of its width, so its side view would be an edge-on line. A flat subject's sheet holds three views (front, three-quarter, back):
 
 - one column of 3 at 1024x1536 (2:1 cells) when it is at least as wide as tall;
 - else one row of 3 at 1536x1024 (1:2 cells).
@@ -48,26 +59,26 @@ Its run, checks and pick use those three. `turnaround.json`'s `layout` lists the
 
 Each sheet is cut on its layout's exact grid and each view is matted. A candidate is rejected, with its reasons kept, when:
 
-- a cell is empty: its largest figure covers under 0.5% of the cell. Each cell is judged alone, so a narrow side view or a slender post still counts;
+- a cell is empty: its largest figure covers under 0.5% of the cell. Each cell is judged alone, so a narrow side view still counts;
 - a figure touches its cell's edge;
 - a view's matte leaves a background edge (the halo and leftover-background checks, limit `--max-halo`);
 - a view shows something besides the subject (`turnaround:not-subject`).
 
-**`turnaround:not-subject`.** One `turnaround-subject` decision per view is shown the view before the matte, its name and the subject's description. Parts the description names count as the subject, and so do back views and edge-on profiles. It answers `alone`, or what else the view shows: an animal, a person, scenery or another object. Any other answer, or a failed decision, is a failing reason.
+**`turnaround:not-subject`.** One `turnaround-subject` decision per view is shown the view before the matte, its name and the subject's description. Parts the description names count as the subject, and so do back views and edge-on profiles. It answers `alone`, or what else the view shows: an animal, a person, scenery or another object. Any other answer, or a failed decision, fails.
 
-The check is model-backed: it rejects only on a model it was measured on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([decisions.md](decisions.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views-638)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`. The labelled set is `test/fixtures/turnaround-subject/`, measured by `scripts/turnaround-subject-set.ts`.
+The check is model-backed: it rejects only on a model it was measured on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([decisions.md](decisions.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views-638)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`.
 
 The command exits 0 when at least one candidate passes, else 5 `qa_found_nothing`.
 
 ## Files
 
-Per candidate `c<n>/` in the run directory: `sheet.png` and one PNG per view (`front.png`, `three-quarter.png`, `side.png`, `back.png`). Beside them, `turnaround.json` (the layout and each check's `filtering`) and `contact.png`, one row per candidate beside the photos. Choose from `contact.png`.
+Per candidate `c<n>/` in the run directory: `sheet.png` and one PNG per view (`<view>.png`). Beside them, `turnaround.json` (the layout and each check's `filtering`) and `contact.png`, one row per candidate beside the photos. Choose from `contact.png`.
 
 ## Photos stay with the developer
 
-Photos are never copied or committed. They are read in place and go only to the turnaround route's provider, without their metadata: where and when a photo was taken and the device that took it (EXIF, XMP, IPTC) are removed first ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata-1088)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` shows the photos, so it stays in the run directory, which `init` git-ignores.
+Photos are never copied or committed. They are read in place and go only to the turnaround route's provider, or the `reference-view` route's for `--check-photos`, without their metadata: where and when a photo was taken and its device (EXIF, XMP, IPTC) are removed first ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata-1088)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` shows the photos, so it stays in the run directory, which `init` git-ignores.
 
-The [prompt policy](prompt-policy.md) checks the request's text. It cannot judge an image, so what a photo shows is the developer's responsibility.
+The [prompt policy](prompt-policy.md) checks text, not images: what a photo shows is the developer's responsibility.
 
 ## Picking
 
@@ -80,4 +91,4 @@ It writes each view to `turnarounds/<subject>/<view>.png` beside the bible, with
 
 ## Afterwards
 
-`stage`, `generate-sheet`, and `plan` and `apply` of a character send the views as its references. Identity is scored against the lock by `import` and `generate-sheet` of a sheet, `apply` of a character plan, `character-3d` `stage`, `look-dev`, `audit` and `identity-eval`. A 2D `stage` makes no identity call. A `character-3d` `stage` reads the views, `front` required, as its approved turnaround ([characters-3d.md](characters-3d.md)). The bible needs no hand edit.
+`stage`, `generate-sheet`, and `plan` and `apply` of a character send the views as its references. Identity is scored against the lock by `import` and `generate-sheet` of a sheet, `apply` of a character plan, `character-3d` `stage`, `look-dev`, `audit` and `identity-eval`. A 2D `stage` makes no identity call. A `character-3d` `stage` reads the views, `front` required, as its approved turnaround ([characters-3d.md](characters-3d.md)).

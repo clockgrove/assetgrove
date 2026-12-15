@@ -67,7 +67,11 @@ New-image calls send the bible's `styleReferences`, up to the route's count. Nev
 
 ### Make a subject's references from photos
 
-Run `turnaround --dry-run --json` with `--subject` and each `--photo`, then `turnaround --json` once the person confirms the spend. Show them `contact.png` in the run directory. They run `pick --run <run> --candidate <id>` (no `--target`), which writes the views and the subject's identity lock into the bible. Photos go only to the turnaround route's provider. The prompt policy cannot judge an image, so what a photo shows is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+1. Tell the person which photos to give: one per view (front, three-quarter, side, back), each showing the whole subject (`turnaround --help` has guidance). Offer both ways: pick from their camera roll, or take them now.
+2. Run `turnaround --check-photos --dry-run --json` with `--subject` and each `--photo`, then without `--dry-run` once they confirm the spend. Tell them each `missing` view and its `coverage` guidance; a missing view is drawn from the others, so more are optional.
+3. Run `turnaround --dry-run --json`, then `turnaround --json` once they confirm. Show them the run's `contact.png`; they run `pick --run <run> --candidate <id>` (no `--target`), which writes the views and identity lock into the bible.
+
+Photos go only to the turnaround and `reference-view` routes' providers. The prompt policy cannot judge an image: what photos show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
 ### Fill a character's directions
 

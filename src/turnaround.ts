@@ -6,7 +6,8 @@
  * sheet is cut by its exact grid and matted, and one decision per view asks whether it shows the
  * subject alone; a person picks one candidate, and its views become the subject's
  * references and identity lock in the bible. The photos are read where they are and sent only to
- * the route's provider; Assetgrove never copies them.
+ * the route's provider (and, for the photo check of src/turnaround-photos.ts, the `reference-view`
+ * route's); Assetgrove never copies them.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -107,7 +108,7 @@ export interface TurnaroundRecord {
   promptPolicy?: unknown;
 }
 
-function requireSubject(subject: string): void {
+export function requireSubject(subject: string): void {
   if (!SUBJECT_SLUG.test(subject))
     throw new InputError(
       `subject "${subject}" must be a plain name: letters, digits, dot, dash and underscore`,

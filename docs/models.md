@@ -31,7 +31,7 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 | `prompt-policy`                            | Whether a request's prompt text asks to copy a protected name ([prompt-policy.md](prompt-policy.md#the-model-check)). |
 | `brief-policy`                             | Whether a brief departs from a protected bible field ([generation-knobs.md](generation-knobs.md)).                    |
 | `brief-clamp`, `ui-asset`, `style-verdict` | Plan and apply choices ([generation-knobs.md](generation-knobs.md)).                                                  |
-| `reference-view`                           | Which view a 3D reference shows.                                                                                      |
+| `reference-view`                           | Which view a 3D reference or turnaround photo shows.                                                                  |
 | `model3d-facing`                           | Which way a generated 3D model faces ([characters-3d.md](characters-3d.md), [props-3d.md](props-3d.md)).              |
 | `clip-map`                                 | Which library clip a requested 3D animation family is ([characters-3d.md](characters-3d.md)).                         |
 | `lookdev-marking`                          | Whether an identity marking is `kept`, `drifted` or `missing` ([look-dev.md](look-dev.md)).                           |
@@ -79,7 +79,7 @@ Neither default decisions model has a cut in `policy/prompt-policy-cuts.json`, s
 
 ## Local-only recipe
 
-Everything 2D except `edit` runs with no network on two loopback OpenAI-compatible servers:
+Everything 2D except `edit` runs offline on two loopback OpenAI-compatible servers:
 
 - an image server: `/v1/images/generations` and `/v1/images/edits`;
 - a chat server: `/v1/chat/completions` with image input and a JSON-schema `response_format`.
