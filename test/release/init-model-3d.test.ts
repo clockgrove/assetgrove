@@ -11,8 +11,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { LoopRepeat } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { parse } from "yaml";
+import { installBrowserServices, offlineManager } from "../../scripts/three-load.ts";
 import { BIBLE_PRESETS } from "../../src/bible.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -21,6 +24,11 @@ import { drawSubject } from "../fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 approve(SCRIPT);
+// The module docs/threejs.md shows, at its path, as test/release/threejs-guide.test.ts loads it.
+const guide = await import(
+  new URL("../../docs/examples/sample-set/threejs/character.js", import.meta.url).href
+);
+installBrowserServices();
 
 const temporary: string[] = [];
 after(() => {
@@ -113,7 +121,19 @@ test("a project from init's model-3d preset forecasts, stages and picks a 3D cha
     assert.ok(!relative(root, picked["manifestPath"]).startsWith(".."), picked["manifestPath"]);
     const manifest = JSON.parse(await readFile(picked["manifestPath"], "utf8"));
     assert.equal(manifest.kind, spec.kind);
-    assert.ok(manifest.model.triangles > 0);
+    assert.ok(manifest.triangles > 0);
+
+    // The manifest has the names docs/threejs.md reads, so the guide's calls run on it as written.
+    assert.equal(join(dir, manifest.source.path), picked["mediaPath"]);
+    assert.deepEqual(Object.keys(manifest.bounds), ["min", "max"]);
+    if (spec.clips === undefined) {
+      assert.equal(manifest.clips, undefined);
+      continue;
+    }
+    assert.deepEqual(manifest.clips.map(Object.keys), [["name", "durationMs", "loop"]]);
+    const model = pathToFileURL(join(dir, manifest.source.path)).href;
+    const loaded = await guide.loadCharacter(new GLTFLoader(offlineManager()), model);
+    assert.equal(guide.playClip(loaded, spec.clips[0], manifest.clips).loop, LoopRepeat);
   }
 });
 

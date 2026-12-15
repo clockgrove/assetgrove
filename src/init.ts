@@ -116,7 +116,9 @@ function paintedProfile(): TargetProfile {
 /**
  * A profile for 3D characters and props (docs/characters-3d.md, docs/props-3d.md): the `model3d`
  * section, no sprite frame size, and files keyed by the asset id alone, the manifest beside its
- * model inside the library root. A clip or a gait is a character's alone, so each is optional.
+ * model inside the library root. The manifest's fields are the sample set's, the ones
+ * docs/threejs.md reads (`source.path`, `bounds`, `clips`); clips are a character's alone, so
+ * they are optional.
  */
 function model3dProfile(): TargetProfile {
   return {
@@ -139,7 +141,7 @@ function model3dProfile(): TargetProfile {
       assetId: "{{spec.assetId}}",
       kind: "{{spec.kind}}",
       source: {
-        kind: "generated",
+        digitalSourceType: "{{provenance.digitalSourceType?}}",
         path: "{{output.path}}",
         mediaType: "{{output.mediaType}}",
         creator: "{{profile.creator}}",
@@ -147,16 +149,14 @@ function model3dProfile(): TargetProfile {
       },
       license: "{{profile.license}}",
       review: { status: "pending" },
-      model: {
-        triangles: "{{output.triangles}}",
-        textureMaxPx: "{{output.textureMaxPx}}",
-        materials: "{{output.materials}}",
-        bones: "{{output.bones}}",
-        lods: "{{output.lods}}",
-        bounds: "{{output.bounds}}",
-        gait: "{{output.gait?}}",
-        clips: "{{output.clips?}}",
-      },
+      bounds: "{{output.bounds}}",
+      triangles: "{{output.triangles}}",
+      textureMaxPx: "{{output.textureMaxPx}}",
+      materials: "{{output.materials}}",
+      bones: "{{output.bones}}",
+      lods: "{{output.lods}}",
+      clips: "{{output.clips?}}",
+      missingClips: "{{output.missingClips?}}",
       contentHash: "{{output.sha256}}",
     },
     review: { path: "review.status", pending: "pending" },

@@ -65,7 +65,9 @@ sprites, 64x64 frames, soft alpha), painted (painted stills and scenes: no frame
 its own size, soft alpha; a scene sets "fullFrame": true on its still spec), model-3d (3D characters
 and props: character-3d and prop-3d specs as .glb, a model3d section with its budgets, no frame
 size; a model and its manifest sit in one folder named by the spec's assetId, inside the library
-root, and neither needs animationFamily).
+root, and neither needs animationFamily; the manifest holds source.path, bounds {min, max}, the
+measured counts and, for a character, clips [{name, durationMs, loop}] and any missingClips, the
+names docs/threejs.md reads).
 Style presets: ${Object.keys(BIBLE_PRESETS).join(", ")}.
 Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
   input: {
