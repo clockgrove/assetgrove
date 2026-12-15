@@ -200,7 +200,7 @@ test("a request with no front view is refused before the 3D call, naming each re
   const p = provider({ "character sheet": "sheet", "left side": "left" });
   await assert.rejects(stage(stageOptions(w, p)), (error: Error) => {
     assert.ok(error instanceof InputError);
-    assert.match(error.message, /no approved reference shows the character's front view/);
+    assert.match(error.message, /no approved reference shows the subject's front view/);
     assert.match(
       error.message,
       /refs\/ref-0\.png \("character sheet"\): sheet \(judged, p 0\.90\)/,

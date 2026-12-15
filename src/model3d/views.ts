@@ -83,10 +83,15 @@ const TURNAROUND_FIX =
  * refused when the bible alone decides they show no front view: the subject has none, or every one
  * declares a view and none is `front`. A plan step and its run both start here, so a dry run
  * refuses what the run would, with no call. A reference with no declared view may yet be judged
- * to show the front; `requireFront` decides that once it is.
+ * to show the front; `requireFront` decides that once it is. `byLook` as in
+ * `subjectBibleReferences`.
  */
-export function requireSubjectReferences(spec: AssetSpec, bible: StyleBible): BibleReference[] {
-  const references = subjectBibleReferences(spec, bible);
+export function requireSubjectReferences(
+  spec: AssetSpec,
+  bible: StyleBible,
+  options: { byLook?: boolean } = {},
+): BibleReference[] {
+  const references = subjectBibleReferences(spec, bible, options);
   if (references.length === 0) {
     throw new InputError(
       `the style bible has no approved references for subject "${subjectOf(spec)}", so no call was made: ` +
@@ -313,7 +318,7 @@ export function describeViews(references: ReferenceViewNote[]): string {
 export function requireFront(references: ReferenceViewNote[]): void {
   if (references.some((r) => r.view === "front")) return;
   throw new InputError(
-    `no approved reference shows the character's front view, so no paid 3D call was made: ` +
+    `no approved reference shows the subject's front view, so no paid 3D call was made: ` +
       `${describeViews(references)}. To add a front view, ${TURNAROUND_FIX}, ` +
       `or declare "view": "front" on the reference that shows it`,
   );

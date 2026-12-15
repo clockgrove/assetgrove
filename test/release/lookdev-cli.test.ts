@@ -771,10 +771,33 @@ test("look-dev judges views a role does not name, keeps left and right apart, an
   const refused = await cli(lookDevArgs(w, input), env);
   assert.equal(refused.code, 2, refused.stdout + refused.stderr);
   const error = doc(refused)["error"];
-  assert.match(error.message, /no approved reference shows the character's front view/);
+  assert.match(error.message, /no approved reference shows the subject's front view/);
   assert.match(error.message, /\("character sheet"\): sheet \(declared\)/);
   assert.match(error.message, /\("right side"\): right \(declared\)/);
   assert.equal(await restyledViews(w.runs), before, "no view was restyled");
+});
+
+test("look-dev refuses a subject the bible shows no front view of at the plan step, dry run and run alike", async () => {
+  // The subject has no reference at all; then a left and a back view only.
+  for (const keep of [() => false, (view?: string) => view !== "front"]) {
+    const w = await world();
+    const bible = (await loadStyleBible(w.files.bible)).value;
+    await writeStyleBible(w.files.bible, {
+      ...bible,
+      references: bible.references.filter((r) => keep(r.view)),
+    });
+    // Neither mode gets as far as reading the model.
+    const input = await unreadInputs(w);
+    for (const mode of [["--dry-run"], []]) {
+      const r = await cli([...lookDevArgs(w, input), ...mode]);
+      assert.equal(r.code, 2, r.stdout + r.stderr);
+      const error = doc(r)["error"];
+      assert.equal(error.code, "invalid_input");
+      assert.match(error.message, /\bturnaround\b/, "the error names the command that fixes it");
+      // No run directory: refused before the confirmation and the run's first call.
+      assert.equal(existsSync(w.runs), false, "no run was opened");
+    }
+  }
 });
 
 test("a marking judged kept passes however far its measured colour moved", async () => {
