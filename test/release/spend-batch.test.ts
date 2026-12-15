@@ -163,7 +163,7 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
     run(1, "turnaround fern; candidates 1; photo photo-0.png, photo-1.png"),
     run(2, "stage fern; candidates 1; spec shelter.json"),
     `  total: up to ${usd(totalUsd)}`,
-    "  every run: bible bible/BIBLE.md; profile profile.json",
+    `  every run: bible ${join("bible", "BIBLE.md")}; profile profile.json`,
     `  paths: relative to ${w.dir}`,
     `  digest: ${batch}`,
   ]);
