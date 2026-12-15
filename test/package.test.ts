@@ -234,7 +234,8 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     await mkdir(rigged);
     const file = (name: string) => join(rigged, name);
     await writeFile(file("model.glb"), syntheticQuadruped({ digitigrade: true }));
-    await writeFile(file("provenance.json"), JSON.stringify({ calls: [] }));
+    const digitalSourceType = "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCreation";
+    await writeFile(file("provenance.json"), JSON.stringify({ calls: [], digitalSourceType }));
     await writeFile(
       file("spec.json"),
       JSON.stringify({
