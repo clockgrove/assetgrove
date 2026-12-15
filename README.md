@@ -45,10 +45,10 @@ npm install -D --save-exact @clockgrove/assetgrove@<v>
 echo "node_modules/" >> .gitignore
 ```
 
-**2. Declare your provider's limit**, here a [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) key's budget. `settings change` exits 8 and prints the `confirm` line that writes the developer settings ([who writes them](docs/settings.md#who-writes-the-file)):
+**2. Declare your provider's limit**, here a [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) key's budget. `settings change` exits 8 and prints the `confirm` line that writes the developer settings ([who writes them](docs/settings.md#who-writes-the-file)); repeat `--limit` per provider:
 
 ```sh
-npx assetgrove settings change --provider vercel-ai-gateway --limit-kind key-budget --limit-usd 20 --limit-period monthly
+npx assetgrove settings change --limit provider=vercel-ai-gateway,kind=key-budget,usd=20,period=monthly
 npx assetgrove confirm <id>
 ```
 

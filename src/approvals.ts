@@ -118,6 +118,12 @@ export interface SettingsConfirmation {
   id: string;
   summary: string;
   confirmCommand: string;
+  /** The field paths the one confirmation writes, each with its own `confirmedBy` entry. */
+  fields: string[];
+  /** The lines the person will read, by field path: each cap and each provider's limit in words. */
+  request: Record<string, unknown>;
+  /** The change the id hashes, as values: `caps`, `limits` (in order of provider id) and the rest. */
+  change: object;
 }
 
 /** What exit 8 asks a person to confirm: a command, or a spend, pick, write or settings request. */

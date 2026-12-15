@@ -1,9 +1,9 @@
 /**
  * The one writer of the developer settings (design sections 2 and 7): `settings change` proposes
- * caps, a provider's limit, hold acknowledgements and extension packages, a person confirms them, and
- * `applySettingsChange` edits the file in place with `jsonc-parser`, changing only those fields and
- * one `confirmedBy` entry per field path, so every other byte stays as it was. A limit for a core
- * adapter id with no provider entry creates the entry with only `limit`.
+ * caps, each provider's limit, hold acknowledgements and extension packages, a person confirms them
+ * all at once, and `applySettingsChange` edits the file in place with `jsonc-parser`, changing only
+ * those fields and one `confirmedBy` entry per field path, so every other byte stays as it was. A
+ * limit for a core adapter id with no provider entry creates the entry with only `limit`.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -33,13 +33,19 @@ export interface ProposedPack {
   version: string | null;
 }
 
+/** One provider's limit as a change proposes it. */
+export interface ProposedLimit {
+  provider: string;
+  limit: ProviderLimit;
+}
+
 /**
- * What a person is asked to write: caps, one provider's limit, hold acknowledgements and the
- * extension packages to add to `extensions`.
+ * What a person is asked to write: caps, a limit for each provider named (one per provider), hold
+ * acknowledgements and the extension packages to add to `extensions`.
  */
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
-  limit?: { provider: string; limit: ProviderLimit };
+  limits?: ProposedLimit[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
   extensions?: ProposedPack[];
@@ -68,13 +74,69 @@ export interface ChangeResult {
   unchanged: string[];
 }
 
+/**
+ * An amount a change may carry: a number of USD, 0 or more, that prints as plain digits. One
+ * that prints with an exponent (1e21 and over, or under 0.000001) is refused: a person could read
+ * `$1e+21` as one dollar.
+ */
 const usd = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && !String(value).includes("e");
+const USD_RULE = "a number of USD from 0 to under 1e21, and 0.000001 or more when not 0";
+
+/** An amount as a person reads it: the digits that are written, the whole part grouped in threes. */
+function dollars(value: number): string {
+  const [whole, fraction] = String(value).split(".");
+  const grouped = whole!.replace(/\B(?=(\d{3})+$)/g, ",");
+  return `$${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
+}
+
+/** Control and format characters (line breaks, escapes, direction overrides): never in shown text. */
+const UNSHOWABLE = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+/** A period a change may carry: one plain word, such as `monthly` or `30-days`. */
+const PERIOD = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+
+/**
+ * Refuses (exit 2) limits a confirmation could not show as one true line each: two for one
+ * provider, or a period that is not one plain word. A period is free text a caller gives that a
+ * person then reads inside the limit's line, where spaced words could contradict the kind or the
+ * amount beside it. (A period of any other form is a hand edit of the file.)
+ */
+function checkShownLimits(limits: readonly ProposedLimit[]): void {
+  const seen = new Set<string>();
+  for (const { provider, limit } of limits) {
+    if (typeof provider !== "string" || provider.trim() === "")
+      throw new InputError("each limit must name a provider id");
+    if (seen.has(provider))
+      throw new InputError(`two limits name provider "${provider}": give one limit per provider`);
+    seen.add(provider);
+    if (
+      limit.period !== undefined &&
+      (typeof limit.period !== "string" || !PERIOD.test(limit.period))
+    )
+      throw new InputError(
+        `the limit of provider "${provider}": period must be one word of 1 to 40 letters, digits, hyphens or underscores, starting with a letter or digit, such as monthly`,
+      );
+  }
+}
+
+/**
+ * Refuses (exit 2) a request any of whose shown lines holds a control or format character: an
+ * escape sequence or line break in one value (a provider id, a package's version from its
+ * package.json) could erase or redraw the other lines before the person answers.
+ */
+function checkShownLines(details: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(details)) {
+    if (UNSHOWABLE.test(name) || UNSHOWABLE.test(typeof value === "string" ? value : ""))
+      throw new InputError(
+        `the settings change cannot be shown for confirmation: ${JSON.stringify(name)} holds a control character (${JSON.stringify(value)})`,
+      );
+  }
+}
 
 /**
  * Refuses (exit 2 `invalid_input`) a change that proposes nothing, a negative cap, a limit kind
- * that is not one of `LIMIT_KINDS`, a provider id that is neither in the settings nor a core
- * adapter id, or a hold id `<stateDir>/holds.jsonl` does not list.
+ * that is not one of `LIMIT_KINDS`, two limits for one provider, a provider id that is neither in
+ * the settings nor a core adapter id, or a hold id `<stateDir>/holds.jsonl` does not list.
  */
 export function checkChange(
   change: SettingsChange,
@@ -84,9 +146,10 @@ export function checkChange(
   const holds = change.acknowledgeHolds ?? [];
   const blobs = change.acknowledgeBlobs ?? [];
   const packs = change.extensions ?? [];
+  const limits = change.limits ?? [];
   if (
     caps.length === 0 &&
-    change.limit === undefined &&
+    limits.length === 0 &&
     holds.length === 0 &&
     blobs.length === 0 &&
     packs.length === 0
@@ -103,17 +166,15 @@ export function checkChange(
   }
   for (const [field, value] of caps) {
     if (!(CAP_FIELDS as readonly string[]).includes(field) || !usd(value))
-      throw new InputError(`caps.${field} must be a number of USD, 0 or more`);
+      throw new InputError(`caps.${field} must be ${USD_RULE}`);
   }
-  if (change.limit !== undefined) {
-    const { provider, limit } = change.limit;
-    if (provider.trim() === "") throw new InputError("provider must name a provider id");
+  checkShownLimits(limits);
+  for (const { provider, limit } of limits) {
+    const of = `the limit of provider "${provider}"`;
     if (!(LIMIT_KINDS as readonly string[]).includes(limit.kind))
-      throw new InputError(`limit kind must be one of ${LIMIT_KINDS.join(", ")}`);
+      throw new InputError(`${of}: kind must be one of ${LIMIT_KINDS.join(", ")}`);
     if (limit.usd !== undefined && !usd(limit.usd))
-      throw new InputError("limit usd must be a number of USD, 0 or more");
-    if (limit.period !== undefined && limit.period.trim() === "")
-      throw new InputError("limit period must not be empty");
+      throw new InputError(`${of}: usd must be ${USD_RULE}`);
     if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
       throw new InputError(
         `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
@@ -160,7 +221,23 @@ function recheckPacks(packs: readonly ProposedPack[], cwd: string): void {
   }
 }
 
-/** The change in a canonical shape: caps in field order, holds deduplicated in order. */
+/** A limit in its canonical shape; `acceptUnlimited` is true only for kind `unlimited`. */
+function normalLimit({ provider, limit }: ProposedLimit): ProposedLimit {
+  return {
+    provider,
+    limit: {
+      kind: limit.kind,
+      ...(limit.usd !== undefined && { usd: limit.usd }),
+      ...(limit.period !== undefined && { period: limit.period }),
+      acceptUnlimited: limit.kind === "unlimited" && limit.acceptUnlimited === true,
+    },
+  };
+}
+
+/**
+ * The change in a canonical shape: caps in field order, limits in order of provider id (so the
+ * order they were given in never changes the request), holds deduplicated in order.
+ */
 export function normalChange(change: SettingsChange): SettingsChange {
   const caps: Partial<Record<CapField, number>> = {};
   for (const field of CAP_FIELDS) {
@@ -176,19 +253,12 @@ export function normalChange(change: SettingsChange): SettingsChange {
     seen.add(pack.package);
     packs.push({ package: pack.package, version: pack.version ?? null });
   }
+  const limits = (change.limits ?? [])
+    .map(normalLimit)
+    .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
-    ...(change.limit !== undefined && {
-      limit: {
-        provider: change.limit.provider,
-        limit: {
-          kind: change.limit.limit.kind,
-          ...(change.limit.limit.usd !== undefined && { usd: change.limit.limit.usd }),
-          ...(change.limit.limit.period !== undefined && { period: change.limit.limit.period }),
-          acceptUnlimited: change.limit.limit.acceptUnlimited === true,
-        },
-      },
-    }),
+    ...(limits.length > 0 && { limits }),
     ...(holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs.length > 0 && { extensions: packs }),
@@ -200,18 +270,46 @@ export function packLabel(pack: ProposedPack): string {
   return pack.version !== null ? `${pack.package}@${pack.version}` : pack.package;
 }
 
-/** The flat fields a person is shown for a change, in order. */
+/** Each cap as a person reads it. */
+const CAP_WORDS: Record<CapField, string> = {
+  runUsd: "run cap",
+  dailyUsd: "daily cap",
+  workItemUsd: "work-item cap",
+};
+
+/** The field path a limit is written to, which its `confirmedBy` entry is named for. */
+export function limitField(provider: string): string {
+  return `providers.${provider}.limit`;
+}
+
+/**
+ * One provider's limit as a person reads it: the provider, the kind, the amount and the period,
+ * and for kind `unlimited` whether a key with no limit is accepted (it is written only then).
+ */
+export function limitWords({ provider, limit }: ProposedLimit): string {
+  const amount =
+    limit.usd !== undefined ? `limit of ${dollars(limit.usd)}` : "limit with no amount stated";
+  const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
+  const unlimited =
+    limit.kind !== "unlimited"
+      ? ""
+      : unaccepted(limit)
+        ? ", a key with no limit not accepted, so this limit is not written"
+        : ", a key with no limit accepted";
+  return `${provider}: ${amount}, kind ${limit.kind}${period}${unlimited}`;
+}
+
+/**
+ * The flat fields a person is shown for a change, in order: each named by the field path its
+ * `confirmedBy` entry records (the packages share `extensions`), each cap and each provider's limit
+ * in words.
+ */
 function changeDetails(change: SettingsChange): Record<string, unknown> {
   const details: Record<string, unknown> = {};
-  for (const [field, value] of Object.entries(change.caps ?? {})) details[`caps.${field}`] = value;
-  if (change.limit !== undefined) {
-    const { provider, limit } = change.limit;
-    details["provider"] = provider;
-    details["limit.kind"] = limit.kind;
-    if (limit.usd !== undefined) details["limit.usd"] = limit.usd;
-    if (limit.period !== undefined) details["limit.period"] = limit.period;
-    details["limit.acceptUnlimited"] = limit.acceptUnlimited === true;
-  }
+  for (const [field, value] of Object.entries(change.caps ?? {}))
+    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
+  for (const proposed of change.limits ?? [])
+    details[limitField(proposed.provider)] = limitWords(proposed);
   if (change.acknowledgeHolds !== undefined)
     details["spend.acknowledgedHolds"] = change.acknowledgeHolds.join(", ");
   if (change.acknowledgeBlobs !== undefined)
@@ -221,12 +319,41 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
   return details;
 }
 
-/** The request of a change to the settings file at `settingsPath`; its id is its body's digest. */
+/** True for a limit that is never written: kind `unlimited` without `acceptUnlimited`. */
+function unaccepted(limit: ProviderLimit): boolean {
+  return limit.kind === "unlimited" && limit.acceptUnlimited !== true;
+}
+
+/**
+ * The field paths a confirmation of `change` writes, in the order they are shown: every field it
+ * proposes but a limit that is `unaccepted`.
+ */
+export function changeFields(change: SettingsChange): string[] {
+  return [
+    ...Object.keys(change.caps ?? {}).map((field) => `caps.${field}`),
+    ...(change.limits ?? [])
+      .filter((proposed) => !unaccepted(proposed.limit))
+      .map((proposed) => limitField(proposed.provider)),
+    ...(change.acknowledgeHolds !== undefined ? ["spend.acknowledgedHolds"] : []),
+    ...(change.acknowledgeBlobs !== undefined ? ["keyGuard.acknowledgedBlobs"] : []),
+    ...(change.extensions ?? []).map((pack) => `extensions.${pack.package}`),
+  ];
+}
+
+/**
+ * The request of a change to the settings file at `settingsPath`. Its id is the digest of its
+ * body, which holds the whole canonical change: every cap, and every provider with its kind,
+ * amount, period and `acceptUnlimited`. A request with a field added, removed or changed is
+ * another id. What a person is shown is made here from that same body, one line per field. Exit 2
+ * for limits `checkShownLimits` refuses and for a line `checkShownLines` refuses.
+ */
 export function settingsRequest(settingsPath: string, change: SettingsChange): SettingsRequest {
   const normal = normalChange(change);
+  checkShownLimits(normal.limits ?? []);
   const body = { command: "settings change" as const, settings: settingsPath, change: normal };
   const id = digestOf(body);
   const details = { settings: settingsPath, ...changeDetails(normal), digest: id };
+  checkShownLines(details);
   return {
     kind: "settings",
     id,
@@ -255,10 +382,20 @@ export function rebuiltSettingsRequest(request: ConfirmRequest): SettingsRequest
   }
 }
 
+/** The settings form's field of limit `index` (from 0, in the request's order): `limit<N><Part>`. */
+export function limitFormField(
+  index: number,
+  part: "Kind" | "Usd" | "Period" | "AcceptUnlimited",
+): string {
+  return `limit${index + 1}${part}`;
+}
+
 /**
  * The change a person accepted in the settings form: each proposed field takes the submitted
- * value when the form sent one. A field the change did not propose is never taken, and a hold
- * the change did not propose is dropped. Exit 2 when a submitted value is of the wrong type.
+ * value when the form sent one. A field the form did not offer is never taken: a limit keeps the
+ * provider it was proposed for and gets an amount or a period only when it was proposed with one,
+ * a provider or cap the change did not name gets nothing, and a hold the change did not propose
+ * is dropped. Exit 2 when a submitted value is of the wrong type.
  */
 export function editedChange(
   proposed: SettingsChange,
@@ -267,27 +404,27 @@ export function editedChange(
   const number = (field: string, fallback: number | undefined): number | undefined => {
     const value = content[field];
     if (value === undefined) return fallback;
-    if (!usd(value)) throw new InputError(`the form's ${field} must be a number of USD, 0 or more`);
+    if (!usd(value)) throw new InputError(`the form's ${field} must be ${USD_RULE}`);
     return value;
   };
   const caps: Partial<Record<CapField, number>> = {};
   for (const [field, value] of Object.entries(proposed.caps ?? {}))
     caps[field as CapField] = number(field, value)!;
-  let limit: SettingsChange["limit"];
-  if (proposed.limit !== undefined) {
-    const was = proposed.limit.limit;
-    const kind = content["limitKind"] ?? was.kind;
+  const limits = (proposed.limits ?? []).map(({ provider, limit: was }, i): ProposedLimit => {
+    const field = (part: Parameters<typeof limitFormField>[1]) => limitFormField(i, part);
+    const kind = content[field("Kind")] ?? was.kind;
     if (typeof kind !== "string" || !(LIMIT_KINDS as readonly string[]).includes(kind))
-      throw new InputError(`the form's limitKind must be one of ${LIMIT_KINDS.join(", ")}`);
-    const period = content["limitPeriod"] ?? was.period;
+      throw new InputError(`the form's ${field("Kind")} must be one of ${LIMIT_KINDS.join(", ")}`);
+    // The form offers an amount or a period only for a limit proposed with one.
+    const period = was.period === undefined ? undefined : (content[field("Period")] ?? was.period);
     if (period !== undefined && typeof period !== "string")
-      throw new InputError("the form's limitPeriod must be text");
-    const accept = content["acceptUnlimited"] ?? was.acceptUnlimited;
+      throw new InputError(`the form's ${field("Period")} must be text`);
+    const accept = content[field("AcceptUnlimited")] ?? was.acceptUnlimited;
     if (accept !== undefined && typeof accept !== "boolean")
-      throw new InputError("the form's acceptUnlimited must be true or false");
-    const usdValue = number("limitUsd", was.usd);
-    limit = {
-      provider: proposed.limit.provider,
+      throw new InputError(`the form's ${field("AcceptUnlimited")} must be true or false`);
+    const usdValue = was.usd === undefined ? undefined : number(field("Usd"), was.usd);
+    return {
+      provider,
       limit: {
         kind: kind as ProviderLimit["kind"],
         ...(usdValue !== undefined && { usd: usdValue }),
@@ -295,7 +432,7 @@ export function editedChange(
         acceptUnlimited: accept === true,
       },
     };
-  }
+  });
   let holds = proposed.acknowledgeHolds;
   const listed = content["acknowledgeHolds"];
   if (holds !== undefined && listed !== undefined) {
@@ -333,7 +470,7 @@ export function editedChange(
   }
   return normalChange({
     ...(Object.keys(caps).length > 0 && { caps }),
-    ...(limit !== undefined && { limit }),
+    ...(limits.length > 0 && { limits }),
     ...(holds !== undefined && holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs !== undefined && blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs !== undefined && packs.length > 0 && { extensions: packs }),
@@ -414,8 +551,9 @@ function current(text: string): Pick<Settings, "providers" | "extensions"> & {
 
 /**
  * Writes a confirmed change into the settings file: only the changed fields and one
- * `confirmedBy.<field path>` entry each. A limit of kind `unlimited` without `acceptUnlimited`
- * is not written. Each extension package the file's `extensions` list lacks is appended, after it
+ * `confirmedBy.<field path>` entry each (`providers.<id>.limit` per provider), all in one write
+ * of the file or, when anything below refuses, none. A limit of kind `unlimited` without
+ * `acceptUnlimited` is not written, as the person was shown. Each extension package the file's `extensions` list lacks is appended, after it
  * is checked again from the project at `cwd`, with its own `confirmedBy.extensions.<package>`; one
  * already listed is reported `unchanged`. With no file, it creates one holding the format line and the change. Which
  * provider entries exist and which holds are acknowledged are read from the file as it is now,
@@ -440,7 +578,7 @@ export async function applySettingsChange(
     text = setInPlace(text, at, value);
   };
   const written: string[] = [];
-  let created: string | undefined;
+  const created: string[] = [];
   const notWritten: ChangeResult["notWritten"] = [];
   const at = new Date().toISOString();
   const confirmedBy = {
@@ -455,28 +593,27 @@ export async function applySettingsChange(
     set(["caps", field], value);
     written.push(`caps.${field}`);
   }
-  if (change.limit !== undefined) {
-    const { provider, limit } = change.limit;
-    const field = `providers.${provider}.limit`;
-    if (limit.kind === "unlimited" && limit.acceptUnlimited !== true) {
+  for (const { provider, limit } of change.limits ?? []) {
+    const field = limitField(provider);
+    if (unaccepted(limit)) {
       notWritten.push({
         field,
         reason: 'kind "unlimited" needs acceptUnlimited: true; the provider stays undeclared',
       });
-    } else {
-      const entry = {
-        kind: limit.kind,
-        ...(limit.usd !== undefined && { usd: limit.usd }),
-        ...(limit.period !== undefined && { period: limit.period }),
-        ...(limit.kind === "unlimited" && { acceptUnlimited: true }),
-      };
-      if (Object.hasOwn(now.providers, provider)) set(["providers", provider, "limit"], entry);
-      else {
-        set(["providers", provider], { limit: entry });
-        created = provider;
-      }
-      written.push(field);
+      continue;
     }
+    const entry = {
+      kind: limit.kind,
+      ...(limit.usd !== undefined && { usd: limit.usd }),
+      ...(limit.period !== undefined && { period: limit.period }),
+      ...(limit.kind === "unlimited" && { acceptUnlimited: true }),
+    };
+    if (Object.hasOwn(now.providers, provider)) set(["providers", provider, "limit"], entry);
+    else {
+      set(["providers", provider], { limit: entry });
+      created.push(provider);
+    }
+    written.push(field);
   }
   const holds = change.acknowledgeHolds ?? [];
   if (holds.length > 0) {
@@ -518,7 +655,7 @@ export async function applySettingsChange(
   try {
     const env = withConfigOverride(trial);
     const loaded = loadSettings({ env });
-    if (created !== undefined) createProvider(created, loaded.providers[created]!, { env, path });
+    for (const id of created) createProvider(id, loaded.providers[id]!, { env, path });
     // A pack the person confirmed is loaded as every run context would load it, so a pack whose
     // entry cannot load is refused here rather than written and refused by every later command.
     if (added.length > 0) await loadExtensions({ ...loaded, path }, cwd);

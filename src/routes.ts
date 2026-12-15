@@ -1421,7 +1421,7 @@ export class RouteUnavailableError extends Error {
   readonly operation: string;
   /**
    * When the settings hold no provider entry: the ids to declare first with `settings change
-   * --provider <id>`, any one of which would serve the operation by its default route.
+   * --limit provider=<id>,...`, any one of which would serve the operation by its default route.
    */
   readonly providerIds?: readonly string[];
   constructor(operation: string, message: string, providerIds?: readonly string[]) {
@@ -1668,7 +1668,7 @@ export function resolveRoute(
     if (first.length > 0)
       throw new RouteUnavailableError(
         operation,
-        `route unavailable: the developer settings hold no provider, so none serves ${what}; first declare one and the limit its key carries, which a person confirms: assetgrove settings change --provider ${first.join("|")} --limit-kind <kind>`,
+        `route unavailable: the developer settings hold no provider, so none serves ${what}; first declare one and the limit its key carries, which a person confirms: assetgrove settings change --limit provider=${first.join("|")},kind=<kind>,usd=<usd>`,
         first,
       );
     throw new RouteUnavailableError(
