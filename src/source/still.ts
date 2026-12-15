@@ -1,14 +1,13 @@
 /**
- * A still image the developer already has (PNG, JPEG or WebP), taken as drawn for a single-frame
- * kind: decoded by its own bytes, required at the spec's frame size (else the profile's), and
- * staged as PNG with its pixels unchanged and the declared source type embedded. Nothing is
- * resized, matted or judged by a model; provenance names the file by its name and hash.
+ * A still image the developer already has (a type `decodeAs` reads), taken as drawn for a
+ * single-frame kind: decoded by its own bytes, required at the spec's frame size (else the
+ * profile's), and staged as PNG with its pixels unchanged and the declared source type embedded.
+ * Nothing is resized, matted or judged by a model; provenance names the file by its name and hash.
  */
 import { basename } from "node:path";
 import { InputError } from "../errors.ts";
-import { decodeImage, encodePng, stripBounds } from "../image/raster.ts";
-import type { Raster } from "../image/raster.ts";
-import { decodeWebp } from "../image/webp-decode.ts";
+import { decodeAs } from "../image/decode.ts";
+import { encodePng, stripBounds } from "../image/raster.ts";
 import { embedDigitalSourceType, metadataStep } from "../metadata.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { alphaThreshold } from "../style.ts";
@@ -17,23 +16,11 @@ import type { Point, TargetProfile } from "../types.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
 import { regionFields } from "../image/region.ts";
 
-/** The file's pixels, by the decoder its own signature names. */
-async function decodeStill(bytes: Uint8Array, mediaType: string, name: string): Promise<Raster> {
-  if (mediaType === "image/webp") return decodeWebp(bytes, name);
-  try {
-    return decodeImage(bytes);
-  } catch (error) {
-    throw new InputError(`${name} is not an image Assetgrove decodes (PNG, JPEG or WebP)`, {
-      cause: error,
-    });
-  }
-}
-
 export async function stageStill(input: SourceInput): Promise<StagedMedia> {
   const { bytes, spec, profile } = input;
   const name = basename(input.path);
   const mediaType = sniffMediaType(bytes);
-  const image = await decodeStill(bytes, mediaType, name);
+  const image = await decodeAs(bytes, mediaType, name);
   // A profile with no frame size (the painted preset) takes a still at its own size.
   const sized = profile.frames;
   const width = spec.frames?.width ?? sized?.width ?? image.width;

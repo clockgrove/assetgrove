@@ -4,6 +4,8 @@
 
 The subject may be a character, a prop or a structure. Ordinary scene photos work, since a check rejects any view that shows more than the subject. Tight crops help: less scene means less for the model to draw by mistake. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
+A photo is a PNG, a JPEG, or a HEIC or HEIF, the default on an iPhone. A HEIC or HEIF is decoded as the phone displays it, with the file's rotation and mirror applied. It is sent whole as a JPEG, or its region as a PNG. Its record keeps the file's own sha256 and media type, `image/heic` ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
+
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
   --bible art/BIBLE.md --profile art/target-profile.json --dry-run
@@ -14,7 +16,7 @@ assetgrove stage ... # reads the picked views
 
 Options: `--subject <id>`, `--photo <file>` (repeat per photo), `--bible` and `--profile` are required. `--candidates` defaults to 3, `--max-halo <fraction>` to 0.005, `--runs` to `.assetgrove/runs` and `--cap` to the settings' `caps.runUsd`. It also takes `--round`, `--work-item`, `--provider-script`, `--dry-run` and `--json`. The MCP tool `turnaround` takes the same inputs.
 
-`--dry-run` shows the forecast; a person confirms the spend, and every call is reserved against the cap and the ledger. The run is in `<runs>/r-<16 hex>/`.
+`--dry-run` shows the photos as the record names them (`plan.photos`) and the forecast; a person confirms the spend, and every call is reserved against the cap and the ledger. The run is in `<runs>/r-<16 hex>/`.
 
 ## What is sent
 

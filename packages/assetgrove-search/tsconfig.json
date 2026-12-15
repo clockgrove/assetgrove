@@ -25,6 +25,7 @@
     "scripts",
     "test",
     "../../bench",
+    "../../src/libheif-js.d.ts",
     "../../src/model3d/gltf-validator.d.ts",
     "../../src/spdx-expression-parse.d.ts"
   ]

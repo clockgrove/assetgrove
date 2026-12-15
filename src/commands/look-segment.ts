@@ -6,12 +6,12 @@ import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { sniffMediaType } from "../request.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeAs } from "../image/decode.ts";
+import { encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { crop, regionBox, splitImageArg } from "../image/region.ts";
 import { maskRaster, previewRaster, segment } from "../image/segment.ts";
 import type { PixelBox } from "../image/segment.ts";
-import { decodeWebp } from "../image/webp-decode.ts";
 import { LOCAL_SUFFIX, noteRead, suffixSource } from "../local-use.ts";
 import type { LocalImage } from "../local-use.ts";
 import { defineCommand } from "./types.ts";
@@ -50,13 +50,11 @@ async function readImage(value: string) {
     const bytes = new Uint8Array(await readFile(full));
     // A local image is read as usual and recorded by sha256 (#939).
     local = noteRead(full, path, bytes, use === "local" ? suffixSource("--image") : undefined);
-    image =
-      sniffMediaType(bytes) === "image/webp" ? await decodeWebp(bytes, path) : decodeImage(bytes);
+    image = await decodeAs(bytes, sniffMediaType(bytes), path);
   } catch (error) {
-    throw new InputError(
-      `cannot read --image ${full} as a PNG, JPEG or WebP image: ${(error as Error).message}`,
-      { cause: error },
-    );
+    throw new InputError(`cannot read --image ${full} as an image: ${(error as Error).message}`, {
+      cause: error,
+    });
   }
   if (selector === undefined) return { path, image, origin: { x: 0, y: 0 }, local };
   const box = regionBox(selector, image.width, image.height);

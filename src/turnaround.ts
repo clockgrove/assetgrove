@@ -433,12 +433,17 @@ export async function judgeSubject(
     : { check: NOT_SUBJECT_CHECK, passed: false, reason: failures.join("; "), source: "decision" };
 }
 
+/** How a record names the photos: each by its label, its file's sha256 and media type, and its region. */
+export function photoRecords(photos: LoadedReference[]) {
+  return photos.map((p) => ({ label: p.path, ...sourceRecord(p) }));
+}
+
 /** Reads the photos where they are. Their labels, never their paths, go on into the record. */
 export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
   if (paths.length === 0) throw new InputError("a turnaround needs at least one photo");
   const photos: LoadedReference[] = [];
   for (const [i, path] of paths.entries()) {
-    const image = await readSourceImage(path, "--photo");
+    const image = await readSourceImage(path, "--photo", undefined, { reference: true });
     const { bytes } = image;
     const full = resolve(image.path);
     const problem = referenceImageProblem(bytes, full);
@@ -716,7 +721,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     runId: basename(runDir),
     subject,
     bible: { path: resolve(options.biblePath), sha256: options.bibleSha256 },
-    photos: photos.map((p) => ({ label: p.path, ...sourceRecord(p) })),
+    photos: photoRecords(photos),
     layout,
     candidates: results,
     filtering: [...filtering.values()],

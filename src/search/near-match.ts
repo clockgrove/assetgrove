@@ -12,6 +12,7 @@ import type { RunContext } from "../commands/types.ts";
 import type { SearchFindResult, SearchHit } from "../extension/api.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { GenerationBrief } from "../planning.ts";
+import { decodeHeif, encodeDecodedHeif, isHeif } from "../image/heif-decode.ts";
 import { sniffMediaType, subjectOf } from "../request.ts";
 import { loadAssets, mediaPath, openProject, projectDir } from "../tree/project.ts";
 import type { Project } from "../tree/project.ts";
@@ -175,8 +176,12 @@ export async function nearMatchesFor(
     const referenceFiles: string[] = [];
     for (const path of new Set(referencePaths)) {
       const bytes = new Uint8Array(await readFile(path));
-      if (!sniffMediaType(bytes).startsWith("image/")) continue;
-      references.push(bytes);
+      const type = sniffMediaType(bytes);
+      if (!type.startsWith("image/")) continue;
+      // A HEIC or HEIF goes to the slot as it goes to a model (`loadReference`).
+      references.push(
+        isHeif(type) ? encodeDecodedHeif(await decodeHeif(bytes, path)).bytes : bytes,
+      );
       referenceFiles.push(path);
     }
     const words = [brief?.purpose, brief?.appearsIn, brief?.mood, brief?.context]

@@ -19,6 +19,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { SearchSlot } from "../../src/extension/api.ts";
 import type { RunContext } from "../../src/commands/types.ts";
 import type { StyleBible } from "../../src/types.ts";
@@ -27,6 +28,7 @@ import { spendRequest } from "../../src/runs/execute.ts";
 import { dryRunOutcome } from "../../src/commands/result.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import { sniffMediaType } from "../../src/request.ts";
 import { nearMatchesFor, subjectReferencePaths } from "../../src/search/near-match.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 
@@ -150,22 +152,32 @@ test("lists at most three when the slot returns more", async () => {
   );
 });
 
-test("a reference with an unusual extension is still used", async () => {
+test("a reference with an unusual extension is still used, and a HEIC goes to the slot decoded", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-near-refs-")));
   try {
     const odd = join(dir, "lantern.reference-image");
     copyFileSync(join(lib.dir, "assets", "lantern.png"), odd);
     const text = join(dir, "notes.png");
     writeFileSync(text, "not an image");
+    const heic = fileURLToPath(new URL("../fixtures/heic/rotated.heic", import.meta.url));
+    const types: string[] = [];
+    const typed: SearchSlot = {
+      ...slot,
+      async nearMatch(query, ctx) {
+        types.push(...query.references.map(sniffMediaType));
+        return (slot.nearMatch as NonNullable<SearchSlot["nearMatch"]>)(query, ctx);
+      },
+    };
     seen.length = 0;
     const near = await nearMatchesFor(
       { kind: "still", assetId: "lantern" },
-      [odd, odd, text],
-      context(slot),
+      [odd, odd, text, heic],
+      context(typed),
     );
-    assert.deepEqual(seen, [{ kind: "still", subject: "lantern", references: 1 }]);
+    assert.deepEqual(seen, [{ kind: "still", subject: "lantern", references: 2 }]);
+    assert.deepEqual(types, ["image/png", "image/jpeg"]);
     // The slot's reference index names the file it came from.
-    assert.deepEqual(near.matches[0]?.why, { words: true, references: [odd] });
+    assert.deepEqual(near.matches[0]?.why, { words: true, references: [odd, heic] });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

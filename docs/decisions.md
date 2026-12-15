@@ -998,6 +998,25 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 - Not `sharp` (a native binary), nor a hand-written VP8/VP8L decoder while a library fits.
 - The decoded pixels are staged as a PNG, so every raster path takes the still. `sourceFile.sha256` keeps the original file's hash.
 
+## HEIC and HEIF images are decoded by libheif through `libheif-js` (#1068)
+
+A HEIC or HEIF, a phone's default photo format, is read wherever a source or reference image is (`src/image/decode.ts`).
+
+- **Decoder: `libheif-js`**, pinned exactly (LGPL-3.0): libheif and libde265 as WebAssembly, about 9 MB unpacked, with no install script, native binary or dependency. `src/image/heif-decode.ts` imports it only when such a file is read.
+- **LGPL.** The audio entries pass over LGPL packages where a permissive one fits; none does here. Core's build bundles no dependency, so it stays a separate, replaceable package. A bundler of the CLI should leave it external.
+- **Not the MIT decoders**, measured on libheif-written files and phone photos: `@stacksjs/ts-heic` 0.0.4 ignores the crop box (`clap`) and refuses 10-bit files; `@ohah/heic` 0.2.0 mirrors on the other axis from libheif and FFmpeg. Each is under three months old.
+- **Not `heic-decode`**, the usual wrapper: it leaves `libheif-js` unpinned and uses its `HeifDecoder` class, which prints a failure to standard output, where a command's JSON and the MCP server's messages go. Core calls libheif's own functions.
+- **As displayed.** libheif applies the file's rotation, mirror and crop (`irot`, `imir`, `clap`), not the EXIF orientation. The colour profile is not carried over: a Display P3 photo is read as sRGB.
+
+## A HEIC or HEIF reference goes on as a JPEG, its region as a PNG (#1068)
+
+No provider, contact sheet or raster path reads a HEIC or HEIF file itself, so its decoded pixels go on (`readSourceImage`, `loadReference`).
+
+- A region or mask gives a lossless PNG, as any image's does. So does a whole image a command takes as the asset (`stage-source`, `import --sheet`).
+- A whole image a model is sent or a bible keeps (a photo, an anchor, a reference) is written as a JPEG at quality 92, or as a PNG when a pixel is not opaque, which a JPEG cannot hold (`encodeDecodedHeif`).
+- Measured on a 12-megapixel phone photo of 1.3 MB: 1.7 MB as that JPEG, 31.7 MB as a PNG (`encodePng`), which a provider may refuse for its size.
+- Records keep the file's own sha256 and media type; a call's reference hash is of the bytes sent.
+
 ## Tripo rig and retarget versions (#769)
 
 Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarget of humanoid presets fails on that rig with error_code 1004. Tripo's Python SDK API reference (`docs/API.md`, "rig / rig_model") lists the rig versions and which presets retarget onto which. Humanoid presets go onto a `v1.0-20240301` (biped only) or `v3.0-20260909` rig. Quadruped presets go only onto `v2.5-20260210`. A rig sent with no `model_version` runs as `v1.0-20240301`.

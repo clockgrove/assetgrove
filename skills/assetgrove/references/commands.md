@@ -205,7 +205,7 @@ stage-source --source <file> --spec <spec.json> --profile <profile.json> [--runs
 Stages a file the developer already has as candidate `c1`: no model call, key or spend. The spec's kind decides what the file is:
 
 - A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
-- A single-frame kind (`still`): a PNG, JPEG or WebP. Stages the pixels as drawn, or the [region](#image-regions)'s, as a PNG.
+- A single-frame kind (`still`): a PNG, JPEG, WebP or HEIC. Stages the pixels as drawn, or the [region](#image-regions)'s, as a PNG.
 - An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need `audio.ffmpeg`.
 
 An image's canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.

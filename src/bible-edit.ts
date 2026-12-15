@@ -19,6 +19,7 @@ import {
   type BibleDocument,
 } from "./bible.ts";
 import { InputError } from "./errors.ts";
+import { decodeAs } from "./image/decode.ts";
 import { loadSourceReference, regionBox } from "./image/region.ts";
 import { imageSize } from "./model3d/scene.ts";
 import { REFERENCE_VIEWS } from "./model3d/views.ts";
@@ -225,7 +226,9 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     throw error;
   }
   const inPlace = image.region ? undefined : insideDir(resolve(cwd, image.path), document.dir);
-  const ext = image.region ? ".png" : extname(image.path).toLowerCase() || ".img";
+  // A region's bytes are a PNG; a HEIC or HEIF read whole is re-encoded, as a JPEG when opaque.
+  const reencoded = image.mediaType === "image/jpeg" ? ".jpg" : ".png";
+  const ext = image.region ? reencoded : extname(image.path).toLowerCase() || ".img";
   const path =
     inPlace ??
     `anchors/${basename(image.path, extname(image.path))}-${image.sha256.slice(0, 12)}${ext}`;
@@ -256,7 +259,9 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
   const size = imageSize(image.bytes);
   let region = null;
   if (image.region?.selector !== undefined) {
-    const original = imageSize(new Uint8Array(await readFile(resolve(cwd, image.path))));
+    const file = new Uint8Array(await readFile(resolve(cwd, image.path)));
+    // A type whose header `imageSize` does not read (a HEIC) is decoded for its displayed size.
+    const original = imageSize(file) ?? (await decodeAs(file, image.region.mediaType, image.path));
     const box = original && regionBox(image.region.selector, original.width, original.height);
     if (box) region = { x: box.x, y: box.y, w: box.width, h: box.height };
   }
