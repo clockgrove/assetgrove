@@ -7,8 +7,10 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { parseDocument } from "yaml";
+import { commands } from "../src/commands/registry.ts";
+import { parseCommandLine, runCommand } from "../src/commands/runner.ts";
 import { routeDataFlows } from "../src/dataflows.ts";
-import { REFUSED_VARIABLES } from "../src/env.ts";
+import { REFUSED_VARIABLES, replaceEnv } from "../src/env.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { searchSteps } from "../src/init.ts";
@@ -42,7 +44,13 @@ interface Result {
 interface InitJson {
   defaults: Record<string, string>;
   files: Array<{ path: string; role: string; status: string }>;
-  steps: Array<{ id: string; status: string; tool?: string; detail: string }>;
+  steps: Array<{
+    id: string;
+    status: string;
+    tool?: string;
+    detail: string;
+    providerIds?: string[];
+  }>;
   providers: unknown;
   audioQuestions: Array<{
     field: string;
@@ -301,6 +309,79 @@ test("the settings step needs a person and the key recipe steps follow per harne
     for (const step of keySteps) assert.equal(step.status, "needs-person", step.id);
     assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(routeDataFlows(settings))));
   }
+});
+
+/** A machine with no settings file: the default locations, under a new folder outside any project. */
+function freshMachine(): Record<string, string> {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-init-machine-")));
+  temporary.push(home);
+  const [config, state] = [join(home, "config"), join(home, "state")];
+  return {
+    ASSETGROVE_CONFIG: "",
+    ...{ XDG_CONFIG_HOME: config, APPDATA: config },
+    ...{ XDG_STATE_HOME: state, LOCALAPPDATA: state },
+  };
+}
+
+/** `confirm <id>` on that machine, as the person at its terminal who accepts. */
+async function confirmOn(machine: Record<string, string>, id: string) {
+  const restore = replaceEnv({ ...process.env, ...machine });
+  try {
+    const command = commands.find((c) => c.name === "confirm")!;
+    return await runCommand(command, parseCommandLine(command, [id]).args, {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: { method: "tty", confirm: async () => true },
+    });
+  } finally {
+    restore();
+  }
+}
+
+test("with no settings file, the README's settings change and init's settings step name one provider id, and following them declares its limit with no refused call (#1076)", async () => {
+  const machine = freshMachine();
+  const settingsStep = async (more: string[] = []) => {
+    const result = await cli(initArgs(tempDir(), "Synthetic world", more), machine);
+    assert.equal(result.code, 0, result.stderr);
+    return result.json.steps.find((s) => s.id === "settings")!;
+  };
+  // The quick start's own command line, as written.
+  const readme = await readFile(join(import.meta.dirname, "..", "README.md"), "utf8");
+  const line = [...readme.matchAll(/```sh\r?\n([\s\S]*?)```/g)]
+    .flatMap((block) => block[1]!.split(/\r?\n/))
+    .find((command) => command.startsWith("npx assetgrove settings change "));
+  assert.ok(line, "the README's quick start declares the limit with settings change");
+  const args = line.trim().split(/\s+/).slice(2);
+  const provider = args[args.indexOf("--provider") + 1]!;
+
+  // Before any file exists, init names that same id: the one whose entry a confirmed limit creates.
+  assert.deepEqual((await settingsStep()).providerIds, [provider]);
+
+  // The command refuses nothing: it waits on the person (exit 8), and their confirm writes the limit.
+  const asked = await cli([...args, "--json"], machine);
+  assert.equal(asked.code, 8, asked.stdout);
+  const { code, confirmation } = (
+    asked.json as unknown as { error: { code: string; confirmation: { kind: string; id: string } } }
+  ).error;
+  assert.equal(code, "confirmation_required");
+  assert.equal(confirmation.kind, "settings");
+  const confirmed = await confirmOn(machine, confirmation.id);
+  assert.equal(confirmed.exitCode, 0, JSON.stringify(confirmed.error));
+  assert.deepEqual(confirmed.fields["written"], [`providers.${provider}.limit`]);
+
+  const checked = (await cli(["settings", "check", "--json"], machine)).json as unknown as {
+    providers: Array<{ provider: string; limit: { declared: boolean } }>;
+  };
+  assert.deepEqual(
+    checked.providers.map((p) => [p.provider, p.limit.declared]),
+    [[provider, true]],
+  );
+  // With the entry written init names it, then a core adapter --providers asks for that has none.
+  assert.deepEqual((await settingsStep()).providerIds, [provider]);
+  assert.deepEqual((await settingsStep(["--providers", "anthropic"])).providerIds, [
+    provider,
+    "anthropic",
+  ]);
 });
 
 test("bible init is gone", async () => {

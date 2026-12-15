@@ -45,21 +45,14 @@ npm install -D --save-exact @clockgrove/assetgrove@<v>
 echo "node_modules/" >> .gitignore
 ```
 
-**2. Write the developer settings** at the path `npx assetgrove settings path` prints, after making its folder (`mkdir -p ~/.config/assetgrove` by default). This one declares your [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) limit:
+**2. Declare your provider's limit**, here a [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) key's budget. `settings change` exits 8 and prints the `confirm` line that writes the developer settings ([who writes them](docs/settings.md#who-writes-the-file)):
 
-```json
-{
-  "format": "assetgrove-settings/2",
-  "providers": {
-    "gateway": {
-      "adapter": "vercel-ai-gateway",
-      "limit": { "kind": "key-budget", "usd": 20, "period": "monthly" }
-    }
-  }
-}
+```sh
+npx assetgrove settings change --provider vercel-ai-gateway --limit-kind key-budget --limit-usd 20 --limit-period monthly
+npx assetgrove confirm <id>
 ```
 
-`npx assetgrove settings check` then reports `limit declared` for `gateway`.
+`npx assetgrove settings check` then reports `limit declared` for `vercel-ai-gateway`, the id agents pass to `settings_change`.
 
 **3. Run `doctor`**; when `ready.now` is false it exits 2 and `ready.fixes` lists the steps:
 

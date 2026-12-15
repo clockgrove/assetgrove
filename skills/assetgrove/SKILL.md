@@ -51,7 +51,7 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Set up a target
 
-1. Run `doctor` and read `ready`: while `ready.now` is false, run `ready.fixes` in order and run `doctor` again. Then run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and provider limit (the person confirms), and `spend check`.
+1. Run `doctor` and read `ready`: while `ready.now` is false, run `ready.fixes` in order and run `doctor` again. Then run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and provider limit (the person confirms), and `spend check`. Pass `settings_change` a `provider` from the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file), never another name: an id that is neither a settings entry nor a core adapter id exits 2.
 2. Draft the bible with the person from `bibleQuestions`. Show them `providers`: where each route sends data.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
