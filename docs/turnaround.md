@@ -4,7 +4,7 @@
 
 The subject may be a character, a prop or a structure. Scene photos work, since a check rejects any view showing more than the subject. Tight crops help. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
-A photo is a PNG, a JPEG, or a HEIC or HEIF, an iPhone's default. It is used as displayed: a HEIC's rotation and mirror, and a JPEG's EXIF orientation, are applied before it is cropped, shown or sent. A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG. The record keeps the file's own sha256 and media type ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
+A photo is a PNG, JPEG, HEIC or HEIF (an iPhone's default). It is used as displayed: a HEIC's rotation and mirror, and a JPEG's EXIF orientation, are applied before it is cropped, shown or sent. A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG. The record keeps the file's own sha256 and media type ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
@@ -16,7 +16,7 @@ assetgrove stage ... # reads the picked views
 
 Options: `--subject <id>`, `--photo <file>` (repeat per photo), `--bible` and `--profile` are required. `--candidates` defaults to 3, `--max-halo <fraction>` to 0.005, `--runs` to `.assetgrove/runs` and `--cap` to the settings' `caps.runUsd`. It also takes `--check-photos`, `--round`, `--work-item`, `--provider-script`, `--dry-run` and `--json`. The MCP tool `turnaround` takes the same inputs.
 
-`--dry-run` shows the shot list (`plan.shots`), the photos as the record names them (`plan.photos`) and the forecast; a person confirms the spend, and every call is reserved against the cap and the ledger. The run is in `<runs>/r-<16 hex>/`.
+`--dry-run` shows the shot list (`plan.shots`), the photos as the record names them (`plan.photos`) and the forecast; a person confirms the spend (several runs at once: `spend batch`), and every call is reserved against the cap and the ledger. The run is in `<runs>/r-<16 hex>/`.
 
 ## Which photos
 
@@ -68,7 +68,7 @@ Each sheet is cut on its layout's exact grid and each view is matted. A candidat
 
 The check is model-backed: it rejects only on a model it was measured on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([decisions.md](decisions.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views-638)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`.
 
-The command exits 0 when at least one candidate passes, else 5 `qa_found_nothing`.
+It exits 0 when a candidate passes, else 5 `qa_found_nothing`.
 
 ## Files
 

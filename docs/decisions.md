@@ -804,6 +804,22 @@ A decline exits 8 `confirmation_declined` and saves the request too. `assetgrove
 
 No plan field or argument approves spend; a plan carrying `approved` exits 2 `plan_changed`. A grouping's `status: "confirmed"` grants nothing; the write confirmation authorizes the write.
 
+## One spend confirmation may cover a named list of runs (#1078)
+
+A developer who agreed to four runs answered four forms.
+
+`spend batch` plans each listed run with its own plan step and asks one spend confirmation whose digest covers each run's command, arguments, request digest, forecast and cap, their order and the total. Accepting writes each run the spend record a single confirmation writes, naming the batch. Where money is spent is unchanged: a run finds, binds and consumes its digest's record.
+
+- **Exact.** A request differing from the listed one (inputs, options, price, forecast up or down, cap) has another digest and no record: it asks on its own. Nothing open-ended can be listed.
+- **No headroom.** The total is a sum, not a budget. Confirming reserves nothing; every cap and limit applies per run.
+- **Independent runs only.** A run needing a pick or another run's result is listed once its request exists. A turnaround pick rewrites the bible, so listed runs start before any pick.
+- **No expiry**, as for a single confirmation.
+- **Never replaced.** A listed run already confirmed, started or finished refuses the list.
+- **Once.** A list whose records were written asks again.
+- **Standing answers.** Headless settings and a spend delegation confirm each run as it runs; a list records nothing ahead.
+
+Rejected: a `batch` argument on every paid command, refusing a changed run as `plan_changed`; running the runs inside the batch call; a total used as a budget.
+
 ## Delegation answers by the agent's own call (#657)
 
 Delegation answers a confirmation by the agent's own call, for the scopes in `delegation.scopes` (`pick`, `spend`, `command`; [settings.md](settings.md#delegation)).

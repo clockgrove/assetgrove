@@ -311,6 +311,7 @@
   { "file": "test/release/sheet-matte.test.ts", "suite": "release" },
   { "file": "test/release/sheet-register.test.ts", "suite": "release" },
   { "file": "test/release/sheet-slice.test.ts", "suite": "release" },
+  { "file": "test/release/spend-batch.test.ts", "suite": "release" },
   { "file": "test/release/spend-regions.test.ts", "suite": "release" },
   { "file": "test/release/stability-adapter.test.ts", "suite": "release" },
   { "file": "test/release/stage-cutout.test.ts", "suite": "release" },

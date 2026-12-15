@@ -516,6 +516,15 @@ async function stripWorld() {
   return files;
 }
 
+/** The stage row's arguments: the still of the row world. */
+const stageArgs = () => ({
+  spec: join(paths.world(), "spec.json"),
+  bible: join(paths.world(), "bible", "BIBLE.md"),
+  profile: join(paths.world(), "profile.json"),
+  runs: join(paths.world(), "runs"),
+  candidates: 1,
+});
+
 const rows: Row[] = [
   { tool: "ops", prepare: async () => ({}) },
   {
@@ -570,31 +579,21 @@ const rows: Row[] = [
     tool: "stage",
     prepare: async () => {
       await world();
-      const dir = paths.world();
-      return {
-        spec: join(dir, "spec.json"),
-        bible: join(dir, "bible", "BIBLE.md"),
-        profile: join(dir, "profile.json"),
-        runs: join(dir, "runs"),
-        candidates: 1,
-      };
+      return stageArgs();
     },
   },
+  { tool: "estimate", prepare: async () => ({ command: "stage", args: stageArgs() }) },
+  // The CLI reads the list from a file. A run over its cap refuses the list on both sides, so
+  // neither leaves a record the other would find.
   {
-    tool: "estimate",
+    tool: "spend_batch",
     prepare: async () => {
-      const dir = paths.world();
-      return {
-        command: "stage",
-        args: {
-          spec: join(dir, "spec.json"),
-          bible: join(dir, "bible", "BIBLE.md"),
-          profile: join(dir, "profile.json"),
-          runs: join(dir, "runs"),
-          candidates: 1,
-        },
-      };
+      const runs = [{ command: "stage", args: { ...stageArgs(), cap: 0.0001 } }];
+      await writeFile(join(work, "runs.json"), JSON.stringify(runs));
+      return { runs };
     },
+    cli: () => ({ file: join(work, "runs.json") }),
+    exitCode: 3,
   },
   {
     tool: "pick",

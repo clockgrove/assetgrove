@@ -53,6 +53,7 @@ import { rigCommand } from "./rig.ts";
 import { runsListCommand, runsShowCommand } from "./runs.ts";
 import { settingsChangeCommand, settingsCommand } from "./settings.ts";
 import { spendCommand, spendReconcileCommand } from "./spend.ts";
+import { spendBatchCommand } from "./spend-batch.ts";
 import { findCommand, searchIndexCommand, searchStatusCommand } from "./search.ts";
 import { requestChangeCommand } from "./request-change.ts";
 import { stageCommand } from "./stage.ts";
@@ -127,6 +128,7 @@ export const commands: readonly CommandSpec[] = [
   storageFetchCommand,
   spendCommand,
   spendReconcileCommand,
+  spendBatchCommand,
   runsListCommand,
   runsShowCommand,
   lsCommand,

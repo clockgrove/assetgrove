@@ -33,17 +33,15 @@ Headless settings are the operator's, never an agent's. Without a delegation, th
 
 Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init` and `doctor` show it, and `settings show` lists it. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person. It is recorded with method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
 
-| Scope     | Answers                                                                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pick`    | `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` in every batch entry), else exit 2. A pick with `--labels` is never delegated. |
-| `spend`   | Spend confirmations only. Every cap and limit still applies.                                                                                                |
-| `command` | The exact hash of a gated command (a validator, a material command, a provider script, a pack tool), for that run only.                                    |
+- `pick`: `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` in every batch entry), else exit 2. A pick with `--labels` is never delegated.
+- `spend`: Spend confirmations only. Every cap and limit still applies.
+- `command`: The exact hash of a gated command (a validator, a material command, a provider script, a pack tool), for that run only.
 
 `approve`, `library adopt`, `card accept`, `write-families`, a borderline prompt-policy clearance and `settings change` are never delegated. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#delegation).
 
 ## Packs
 
-`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list leave them out and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` switches a pack on in one step: it installs the version core loads, proposes the settings change that lists it (one confirmation, which can carry caps and a provider limit too) and then runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup, such as the search model download; `assetgrove extensions` shows each download's size first.
+`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list leave them out and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` switches a pack on in one step: it installs the version core loads, proposes the settings change that lists it (one confirmation, caps and provider limits too) and then runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup, such as the search model download; `assetgrove extensions` shows each download's size first.
 
 The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio`, built by a pinned headless Godot. Its [assetgrove-godot](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) skill describes them.
 
@@ -70,6 +68,7 @@ New-image calls send the bible's `styleReferences`, up to the route's count. Nev
 1. Say which photos: one per view (front, three-quarter, side, back), whole subject in each. Offer both ways: pick from their camera roll, or take them now.
 2. `turnaround --check-photos --json`, `--dry-run` first: report each `missing` view. More are optional.
 3. Likewise `turnaround --json`. Show `contact.png`; they `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
+4. Several subjects: confirm every check and sheet once with `spend_batch`, starting each before any pick, which rewrites the bible. After the picks, batch the 3D `stage` runs.
 
 Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
@@ -93,7 +92,7 @@ When the provider's rig or clips fail a four-legged `character-3d` candidate, us
 
 ### After a pick
 
-- `review` and `card edit` ask no confirmation. An agent may add a comment or reply with `review`, and edit a card's person fields with `card edit`, when the person asks. Never run `review --reject` or `review --placeholder` unless the person tells you to.
+- `review` and `card edit` ask no confirmation. An agent may add a comment or reply with `review`, and edit a card's person fields with `card edit`, when asked. Never run `review --reject` or `review --placeholder` unless told to.
 - `card describe <address> --propose` writes a suggestion without changing the card; check its `--dry-run` forecast first. Give the person the proposal path. They apply it with `card accept <proposal> --field description` and/or `--field labels`.
 - Every asset has a storage level, public < private < local, never looser than its origin's terms allow. `storage set`, `storage push` and `storage fetch` change it and move private media. See [docs/storage.md](https://github.com/clockgrove/assetgrove/blob/main/docs/storage.md).
 
@@ -101,7 +100,7 @@ When the provider's rig or clips fail a four-legged `character-3d` candidate, us
 
 When several runs wait for a pick, send the person each run's contact sheet and ask for every choice in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?, profile?}`. The person confirms the one form. Never answer it yourself; only a `pick` delegation does, with every entry naming its `candidate`.
 
-- An entry whose candidate exactly matches a tracked version fails the batch: that run must be picked alone, where a person chooses the duplicate outcome.
+- An entry whose candidate exactly matches a tracked version fails the batch: pick that run alone, where a person chooses the duplicate outcome.
 - A failing entry writes nothing for the whole batch. Fix it and call again.
 - A validator that rejects an entry exits 6 `validator_rejected` after every entry is written.
 - When a write fails after shared `atlas-pack` pages were written, `unwrittenInAtlas` lists the entries to pick again.
@@ -146,7 +145,7 @@ Decide on the exit and `error.code`, never on the message.
 - 3: the run's cap or a spend limit across runs, also when a dry-run forecast is over either.
 - 4: a missing key where a call needs one (`VERCEL_AI_GATEWAY_API_KEY`, or `TRIPO_API_KEY` for a 3D stage), or every candidate failed to generate.
 - 5: no candidate passed, or a check failed.
-- 6: a hand-off preset's check or the target's validator rejected what was written; `error.problems` lists each problem. Or `library check` found records that disagree. Or a stored file's bytes are wrong or missing.
+- 6: a hand-off preset's check or the target's validator rejected what was written; `error.problems` lists each. Or `library check` found records that disagree. Or a stored file's bytes are wrong or missing.
 - 7: the provider's output grant, or a third-party origin's terms, do not allow the output. Nothing is written.
 - 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). A blocklist refusal spends nothing. A model-check refusal spends only that check. Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
 

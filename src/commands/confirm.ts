@@ -7,6 +7,7 @@ import {
 } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { readPending, removePending } from "../confirm/pending.ts";
+import { InputError } from "../errors.ts";
 import { describeRequest, namedBatch } from "../confirm/prompt.ts";
 import type { ConfirmRequest } from "../confirm/prompt.ts";
 import { policyRequest, spendShown } from "../runs/execute.ts";
@@ -17,7 +18,9 @@ import type { UsageInput } from "./pick.ts";
 import { rebuildApproveRequest } from "./review.ts";
 import { applySettingsChange, checkChange, rebuiltSettingsRequest } from "../settings-write.ts";
 import { refusal } from "./result.ts";
+import { SPEND_BATCH, batchRuns, spendBatchRequest } from "./spend-batch.ts";
 import { defineCommand } from "./types.ts";
+import type { RunContext } from "./types.ts";
 import { writeRequest } from "./write-families.ts";
 import { rebuildAcceptRequest } from "../library/suggestions.ts";
 import { rebuildAdoptRequest } from "../library/adopt.ts";
@@ -25,7 +28,8 @@ import type { AudioLoudness } from "../audio/profile.ts";
 
 /**
  * A pending spend, pick or write request as a person is shown it, rebuilt from what its id hashes
- * and never from the saved summary, details or choices: a spend's from its verified body; a
+ * and never from the saved summary, details or choices: a spend's from its verified body (a list
+ * of runs by planning each run again from its command and arguments); a
  * pick's and a write's by making the request again from its body (the run's candidates, the
  * import and the grouping; an approve's or adopt's card) and requiring the same id. A pick that
  * replaces an asset lists its known usage again (`usage`), as the pick itself showed it. Undefined
@@ -35,6 +39,7 @@ async function shownRequest(
   request: ConfirmRequest,
   usage: UsageInput,
   loudness: AudioLoudness | undefined,
+  ctx: RunContext,
 ): Promise<KindRequest | undefined> {
   if (!verifiedRequest(request)) return undefined;
   const { body } = request;
@@ -44,6 +49,22 @@ async function shownRequest(
     value !== null && typeof value === "object" && !Array.isArray(value)
       ? text((value as Record<string, unknown>)["path"])
       : undefined;
+  if (request.kind === "spend" && body["command"] === SPEND_BATCH) {
+    // A list of runs is planned again, here and now, from each run's command and arguments.
+    const runs = (Array.isArray(body["runs"]) ? body["runs"] : []).map(
+      (run: Record<string, unknown>) => ({ command: run["command"], args: run["args"] }),
+    );
+    let why = "its runs now plan to another request";
+    try {
+      const rebuilt = (await spendBatchRequest(batchRuns(runs), ctx)).request;
+      if (rebuilt.id === request.id) return rebuilt;
+    } catch (error) {
+      why = (error as Error).message;
+    }
+    throw new InputError(
+      `the list of pending request ${request.id} cannot be confirmed as it was proposed (${why}); confirm it in the directory and environment spend batch ran in, or run spend batch again`,
+    );
+  }
   try {
     if (request.kind === "spend") {
       const command = text(body["command"]);
@@ -179,7 +200,8 @@ which one (or none), and a batch pick asks for each entry that names none. It sh
 making the pick or write request again from its run, import and grouping. A policy request is a
 borderline prompt-policy answer (from the route's confirmAt up to its refuseAt): it shows the
 command, the request digest, the policy text hash, the deciding model and its probability, and
-only a person clears it. A command a file names (kind command, id its hash) writes
+only a person clears it. A spend batch shows each run's line and the total, planned again from the
+saved list, and writes the batch's record; running spend batch again then writes each run's. A command a file names (kind command, id its hash) writes
 <configDir>/approvals/<id>.json. A settings change (kind settings, id its digest) names each cap and
 each provider's limit in words, rebuilt from the saved body, and writes all of its fields or none,
 with their confirmedBy entries (method terminal), into the settings file it names. The request runs on the next try. CLI only; exits 2 without a TTY
@@ -264,6 +286,7 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
           configDir,
         },
         ctx.settings.audio?.loudness,
+        ctx,
       );
       if (request === undefined) {
         return refusal(
