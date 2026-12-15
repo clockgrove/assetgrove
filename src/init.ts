@@ -275,7 +275,7 @@ export interface InitStep {
   settings?: Record<string, boolean>;
   /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
   suggestedRoles?: Record<string, SuggestedRole>;
-  /** For the settings step: the ids `settings_change` takes as `provider` under these settings. */
+  /** For the settings step: the ids a `settings_change` limit takes as `provider` under these settings. */
   providerIds?: string[];
   /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
   referenceImages?: { orientation: "applied"; metadata: "removed" };
@@ -873,7 +873,7 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change so the person declares the caps and the provider's limit; only their confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its provider argument takes ${providerIds.join(", ")} (providerIds), one a call; a limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
       ...(providerIds.length > 0 && { providerIds }),
       ...(providers.length > 0 && { suggestedRoles: suggestRoles(providers, adapters) }),
     },

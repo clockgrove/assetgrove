@@ -196,7 +196,7 @@ export class ProviderSet implements GenerationProvider {
 }
 
 /**
- * The ids `settings change` takes as its provider under these settings (`checkChange`): every
+ * The ids a `settings change` limit takes as its provider under these settings (`checkChange`): every
  * entry of the settings, then each core adapter of `asked` (init's `--providers`) that no entry
  * uses. With neither entries nor `asked` it is the gateway's id, the adapter whose key the key
  * recipe registers. A limit confirmed for a core adapter id with no entry creates the entry.

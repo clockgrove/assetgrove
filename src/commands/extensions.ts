@@ -396,7 +396,7 @@ and peer range this Assetgrove loads is read from ${NPM_REGISTRY}; an unknown na
 version exits 2 naming it before anything is installed. The project's package manager, named by
 the nearest lockfile (pnpm-lock.yaml, package-lock.json, yarn.lock, bun.lock; npm without one),
 adds it as a dev dependency; one already installed at that version is not installed again. Then
-one settings change lists it, with the caps, provider limit, holds and blobs the options give
+one settings change lists it, with the caps, provider limits, holds and blobs the options give
 (as settings change takes them), so a person confirms all of it in one form. Once that is
 accepted, the pack loads from the settings and its setup runs (progress as extensions setup
 reports it). A declined, headless or pending confirmation exits 8 and leaves the package installed

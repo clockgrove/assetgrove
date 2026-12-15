@@ -282,9 +282,9 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, one provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` packages (`--extension`, repeatable). A person confirms each write: in an MCP form, which writes their submission, or with `assetgrove confirm <id>` after exit 8 `confirmation_required`. Headless settings exit 8 and write nothing.
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
 
-A write changes only those fields and their `confirmedBy.<field path>` (one per added package), creating a missing file or core adapter's entry (`--provider vercel-ai-gateway`). Each package must resolve from the project with an `api` core accepts, else it exits 2 unasked; the confirmation shows each version, marking a listed one `unchanged`.
+The confirmation names each provider's limit kind and amount; its id hashes every value. All or none is written: only those fields, their `confirmedBy.<field path>`, and a missing file or core-adapter entry. A package must resolve from the project with an `api` core accepts, else exit 2 unasked; each shows its version, listed ones `unchanged`.
 
 ## Delegation
 

@@ -545,7 +545,7 @@ test("with no settings file, the README's settings change and init's settings st
     .find((command) => command.startsWith("npx assetgrove settings change "));
   assert.ok(line, "the README's quick start declares the limit with settings change");
   const args = line.trim().split(/\s+/).slice(2);
-  const provider = args[args.indexOf("--provider") + 1]!;
+  const provider = /(?:^|,)provider=([^,]+)/.exec(args[args.indexOf("--limit") + 1]!)![1]!;
 
   // Before any file exists, init names that same id: the one whose entry a confirmed limit creates.
   assert.deepEqual((await settingsStep()).providerIds, [provider]);

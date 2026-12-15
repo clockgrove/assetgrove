@@ -133,9 +133,7 @@ test("a cap lowered and a limit declared through settings_change hold for the sa
   const changed = await call(client, "settings_change", {
     runUsd: 0.01,
     dailyUsd: 0.01,
-    provider: "vercel-ai-gateway",
-    limitKind: "prepaid",
-    limitUsd: 20,
+    limits: [{ provider: "vercel-ai-gateway", kind: "prepaid", usd: 20 }],
   });
   assert.equal(changed["exitCode"], 0, JSON.stringify(changed["error"]));
 
@@ -215,7 +213,7 @@ test("settings change never writes a provider entry every later command would re
   await assert.rejects(
     applySettingsChange(
       loadSettings(),
-      { limit: { provider: "openai-compatible", limit: { kind: "prepaid", usd: 5 } } },
+      { limits: [{ provider: "openai-compatible", limit: { kind: "prepaid", usd: 5 } }] },
       { method: "terminal" },
     ),
     SettingsError,

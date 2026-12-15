@@ -1,6 +1,6 @@
 /**
- * settings change (design section 7): a person's confirmation writes caps, a provider limit and
- * hold acknowledgements into the settings file and nothing else. Over MCP with the official client
+ * settings change (design section 7): one confirmation by a person writes caps, every provider's
+ * limit and hold acknowledgements into the settings file and nothing else. Over MCP with the official client
  * the form shows the proposed values and an accept writes them (method elicitation); headless
  * settings exit 8 and write nothing; without elicitation the request is saved as pending and
  * `confirm <id>` at a terminal writes it (method terminal).
@@ -29,6 +29,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
+import { digestOf } from "../../src/confirm/index.ts";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { applySettingsChange } from "../../src/settings-write.ts";
@@ -43,6 +44,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const freeScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const CLIENT = "assetgrove-settings-test";
 const GATEWAY = "vercel-ai-gateway";
+const TRIPO = "tripo";
 
 const temporary: string[] = [];
 const clients: Client[] = [];
@@ -77,14 +79,21 @@ function childEnv(): Record<string, string> {
   return env;
 }
 
-/** The official client over stdio; with `answer` it declares form elicitation and answers with it. */
-async function connect(answer?: Answer): Promise<{ client: Client; forms: Form[] }> {
+/**
+ * The official client over stdio; with `answer` it declares form elicitation and answers with it.
+ * With `manual` it declares forms and hands each back to the caller, who sends the answer itself.
+ */
+async function connect(
+  answer?: Answer,
+  manual = false,
+): Promise<{ client: Client; forms: Form[] }> {
   const forms: Form[] = [];
   const client = new Client(
     { name: CLIENT, version: "0.0.0" },
     {
-      ...(answer && { capabilities: { elicitation: { form: {} } } }),
+      ...((answer || manual) && { capabilities: { elicitation: { form: {} } } }),
       versionNegotiation: { mode: { pin: "2026-07-28" } },
+      ...(manual && { inputRequired: { autoFulfill: false } }),
     },
   );
   if (answer) {
@@ -146,9 +155,10 @@ function port(answer: boolean): ConfirmPort {
 
 async function inProcess(argv: string[], prompt?: ConfirmPort) {
   const [name, ...rest] = argv;
-  const command = commands.find((c) => c.name === name);
+  const command =
+    commands.find((c) => c.name === `${name} ${rest[0]}`) ?? commands.find((c) => c.name === name);
   assert.ok(command, name);
-  const { args } = parseCommandLine(command, rest);
+  const { args } = parseCommandLine(command, rest.slice(command.name.split(" ").length - 1));
   return runCommand(command, args, {
     settings: loadSettings(),
     log: () => {},
@@ -178,33 +188,51 @@ async function paidStage(script: string): Promise<Result> {
 
 const errorCode = (r: Result): string | undefined => (JSON.parse(r.stdout) as Doc)["error"]?.code;
 
-test("an accepted form writes the cap, the new gateway limit and their confirmedBy entries, and no other byte changes", async () => {
+test("one accepted form writes the cap, two providers' new limits and their confirmedBy entries, and no other byte changes", async () => {
   useAttended();
   const before = read();
   const { client, forms } = await connect(acceptUnchanged);
+  // Given out of order: the form lists the limits by provider id, tripo then the gateway.
   const doc = await call(client, "settings_change", {
     runUsd: 7,
-    provider: GATEWAY,
-    limitKind: "prepaid",
-    limitUsd: 20,
-    limitPeriod: "monthly",
+    limits: [
+      { provider: GATEWAY, kind: "prepaid", usd: 20, period: "monthly" },
+      { provider: TRIPO, kind: "key-budget", usd: 5 },
+    ],
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
   const shown = properties(forms[0]!);
   assert.equal(shown["runUsd"]!["default"], 7);
-  assert.equal(shown["limitKind"]!["default"], "prepaid");
-  assert.equal(shown["limitUsd"]!["default"], 20);
-  assert.equal(shown["limitPeriod"]!["default"], "monthly");
-  assert.equal(shown["acceptUnlimited"]!["type"], "boolean");
+  assert.equal(shown["limit1Kind"]!["default"], "key-budget");
+  assert.equal(shown["limit1Usd"]!["default"], 5);
+  assert.equal(shown["limit2Kind"]!["default"], "prepaid");
+  assert.equal(shown["limit2Usd"]!["default"], 20);
+  assert.equal(shown["limit2Period"]!["default"], "monthly");
+  assert.equal(shown["limit2AcceptUnlimited"]!["type"], "boolean");
+  // Each limit's fields name their provider, and the form's text names each with kind and amount.
+  for (const [n, provider, kind, amount] of [
+    [1, TRIPO, "key-budget", "$5"],
+    [2, GATEWAY, "prepaid", "$20"],
+  ] as const) {
+    assert.ok(shown[`limit${n}Kind`]!["title"].includes(provider));
+    assert.ok(shown[`limit${n}Usd`]!["title"].includes(provider));
+    const line = (forms[0] as { message: string }).message
+      .split("\n")
+      .find((l) => l.includes(`providers.${provider}.limit`));
+    assert.ok(line?.includes(kind) && line.includes(amount), line);
+  }
 
   const after = readDoc();
   assert.equal(after["caps"].runUsd, 7);
   assert.deepEqual(after["providers"][GATEWAY], {
     limit: { kind: "prepaid", usd: 20, period: "monthly" },
   });
+  assert.deepEqual(after["providers"][TRIPO], { limit: { kind: "key-budget", usd: 5 } });
   const confirmed = after["confirmedBy"] as Doc;
-  assert.deepEqual(Object.keys(confirmed).sort(), ["caps.runUsd", `providers.${GATEWAY}.limit`]);
+  const paths = ["caps.runUsd", `providers.${TRIPO}.limit`, `providers.${GATEWAY}.limit`];
+  assert.deepEqual(doc["written"], paths);
+  assert.deepEqual(Object.keys(confirmed).sort(), [...paths].sort());
   for (const entry of Object.values(confirmed)) {
     assert.equal(entry.method, "elicitation");
     assert.equal(entry.client, CLIENT);
@@ -213,8 +241,40 @@ test("an accepted form writes the cap, the new gateway limit and their confirmed
   delete after["caps"].runUsd;
   if (Object.keys(after["caps"]).length === 0) delete after["caps"];
   delete after["providers"][GATEWAY];
+  delete after["providers"][TRIPO];
   delete after["confirmedBy"];
   assert.equal(`${JSON.stringify(after, null, 2)}\n`, before);
+});
+
+test("a value the person edits in the form goes to the provider its field names, and a field the form never had is not taken", async () => {
+  useAttended();
+  const { client } = await connect((form) => ({
+    action: "accept",
+    content: {
+      ...Object.fromEntries(Object.entries(properties(form)).map(([k, v]) => [k, v["default"]])),
+      limit1Usd: 9,
+      limit2Period: "weekly",
+      limit3Kind: "prepaid",
+      limit3Usd: 1000,
+      dailyUsd: 1000,
+    },
+  }));
+  const doc = await call(client, "settings_change", {
+    limits: [
+      { provider: GATEWAY, kind: "prepaid", usd: 20 },
+      { provider: TRIPO, kind: "key-budget", usd: 5 },
+    ],
+  });
+  assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
+  const after = readDoc();
+  assert.deepEqual(after["providers"][TRIPO], { limit: { kind: "key-budget", usd: 9 } });
+  assert.deepEqual(after["providers"][GATEWAY], { limit: { kind: "prepaid", usd: 20 } });
+  assert.deepEqual(Object.keys(after["providers"]).sort(), ["scripted", TRIPO, GATEWAY].sort());
+  assert.equal(after["caps"], undefined);
+  assert.deepEqual(Object.keys(after["confirmedBy"]).sort(), [
+    `providers.${TRIPO}.limit`,
+    `providers.${GATEWAY}.limit`,
+  ]);
 });
 
 /** Each `confirmedBy` time in `text` replaced by a fixed one, so a written file compares as text. */
@@ -239,7 +299,7 @@ test("a change to a hand-laid file inserts its fields and leaves every other byt
     loadSettings(),
     {
       caps: { runUsd: 7 },
-      limit: { provider: GATEWAY, limit: { kind: "prepaid", usd: 20, period: "monthly" } },
+      limits: [{ provider: GATEWAY, limit: { kind: "prepaid", usd: 20, period: "monthly" } }],
     },
     { method: "terminal" },
   );
@@ -291,7 +351,7 @@ test("a second change with the settings loaded before the first keeps what the f
   const limit = { provider: GATEWAY, limit: { kind: "prepaid" as const, usd: 20 } };
   await applySettingsChange(
     loadedOnce,
-    { acknowledgeHolds: [holds[0]!], limit },
+    { acknowledgeHolds: [holds[0]!], limits: [limit] },
     { method: "terminal" },
   );
   // A person adds the key variable by hand between the two changes.
@@ -300,7 +360,10 @@ test("a second change with the settings loaded before the first keeps what the f
   await writeFile(settingsPath, `${JSON.stringify(doc, null, 2)}\n`);
   await applySettingsChange(
     loadedOnce,
-    { acknowledgeHolds: [holds[1]!], limit: { ...limit, limit: { kind: "prepaid", usd: 30 } } },
+    {
+      acknowledgeHolds: [holds[1]!],
+      limits: [{ ...limit, limit: { kind: "prepaid", usd: 30 } }],
+    },
     { method: "terminal" },
   );
   const after = readDoc();
@@ -344,13 +407,11 @@ test("unlimited without acceptUnlimited is not written and a paid call still exi
   useAttended();
   const { client, forms } = await connect(acceptUnchanged);
   const doc = await call(client, "settings_change", {
-    provider: "scripted",
-    limitKind: "unlimited",
-    acceptUnlimited: false,
+    limits: [{ provider: "scripted", kind: "unlimited", acceptUnlimited: false }],
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
-  assert.equal(properties(forms[0]!)["acceptUnlimited"]!["default"], false);
+  assert.equal(properties(forms[0]!)["limit1AcceptUnlimited"]!["default"], false);
   assert.equal(doc["notWritten"].length, 1);
   assert.equal("limit" in readDoc()["providers"].scripted, false);
 
@@ -385,6 +446,220 @@ test("headless settings exit 8 and write nothing; attended without elicitation s
   const after = readDoc();
   assert.equal(after["caps"].runUsd, 7);
   assert.equal(after["confirmedBy"]["caps.runUsd"].method, "terminal");
+});
+
+test("a form accepted for one settings_change call writes nothing for a call with other arguments", async () => {
+  useAttended();
+  const bytes = read();
+  const { client } = await connect(undefined, true);
+  const limit = (usd: number) => ({ limits: [{ provider: GATEWAY, kind: "prepaid", usd }] });
+  const asked = (await client.callTool(
+    { name: "settings_change", arguments: limit(20) },
+    { allowInputRequired: true },
+  )) as Doc;
+  assert.equal(asked["resultType"], "input_required");
+  // The person's accept of the $20 form, sent with a call that asks for $2000.
+  const replay = {
+    name: "settings_change",
+    arguments: limit(2000),
+    inputResponses: { confirm: { action: "accept", content: {} } },
+    requestState: asked["requestState"],
+  };
+  const result = (await client.callTool(replay, { allowInputRequired: true })) as Doc;
+  assert.equal(result["structuredContent"].error.code, "plan_changed");
+  assert.equal(read(), bytes);
+});
+
+const TWO_LIMITS = [
+  ...["--run-usd", "5", "--daily-usd", "20"],
+  ...["--limit", `provider=${GATEWAY},kind=key-budget,usd=20,period=monthly`],
+  ...["--limit", `provider=${TRIPO},kind=prepaid,usd=10`],
+];
+const TWO_LIMIT_PATHS = [
+  "caps.runUsd",
+  "caps.dailyUsd",
+  `providers.${TRIPO}.limit`,
+  `providers.${GATEWAY}.limit`,
+];
+const pendingFile = (id: string): string => join(stateDir, "pending", `${id}.json`);
+
+/** `settings change` with no one to ask: the confirmation its exit 8 names. */
+async function proposed(argv: string[]): Promise<Doc> {
+  const asked = await inProcess(["settings", "change", ...argv]);
+  assert.equal(asked.exitCode, 8, JSON.stringify(asked.error));
+  assert.equal(asked.error?.code, "confirmation_required");
+  return asked.error!.confirmation as Doc;
+}
+
+test("one settings change carries the caps and two providers' limits, and one confirm writes them all with a confirmedBy entry each", async () => {
+  useAttended();
+  const confirmation = await proposed(TWO_LIMITS);
+  assert.equal(confirmation["confirmCommand"], `assetgrove confirm ${confirmation["id"]}`);
+  assert.deepEqual(confirmation["fields"], TWO_LIMIT_PATHS);
+  assert.deepEqual(confirmation["change"].caps, { runUsd: 5, dailyUsd: 20 });
+  assert.deepEqual(
+    confirmation["change"].limits.map((l: Doc) => [l["provider"], l["limit"].usd]),
+    [
+      [TRIPO, 10],
+      [GATEWAY, 20],
+    ],
+  );
+  // The same limits in another order are the same request.
+  const reordered = [...TWO_LIMITS.slice(0, 4), ...TWO_LIMITS.slice(6), ...TWO_LIMITS.slice(4, 6)];
+  assert.equal((await proposed(reordered))["id"], confirmation["id"]);
+
+  // What the person reads is made from the body the id hashes, never from the saved lines.
+  const saved = JSON.parse(readFileSync(pendingFile(confirmation["id"]), "utf8")) as Doc;
+  saved["details"][`providers.${TRIPO}.limit`] = "nothing to see";
+  await writeFile(pendingFile(confirmation["id"]), JSON.stringify(saved));
+  const shown: Doc[] = [];
+  const person: ConfirmPort = {
+    method: "tty",
+    confirm: async (request) => shown.push(request.details) > 0,
+  };
+  const outcome = await inProcess(["confirm", confirmation["id"]], person);
+  assert.equal(outcome.exitCode, 0, JSON.stringify(outcome.error));
+  assert.deepEqual(shown, [confirmation["request"]]);
+  for (const [provider, kind, amount] of [
+    [GATEWAY, "key-budget", "$20"],
+    [TRIPO, "prepaid", "$10"],
+  ] as const) {
+    const line = String(shown[0]![`providers.${provider}.limit`]);
+    assert.ok(
+      [provider, kind, amount].every((word) => line.includes(word)),
+      line,
+    );
+  }
+  assert.deepEqual(outcome.fields["written"], TWO_LIMIT_PATHS);
+  const after = readDoc();
+  assert.deepEqual(after["caps"], { runUsd: 5, dailyUsd: 20 });
+  assert.deepEqual(after["providers"][GATEWAY], {
+    limit: { kind: "key-budget", usd: 20, period: "monthly" },
+  });
+  assert.deepEqual(after["providers"][TRIPO], { limit: { kind: "prepaid", usd: 10 } });
+  assert.deepEqual(Object.keys(after["confirmedBy"]).sort(), [...TWO_LIMIT_PATHS].sort());
+  for (const entry of Object.values(after["confirmedBy"] as Doc))
+    assert.equal(entry.method, "terminal");
+
+  // The confirmation is spent: the same id confirms nothing a second time.
+  const bytes = read();
+  const replayed = await inProcess(["confirm", confirmation["id"]], person);
+  assert.equal(replayed.exitCode, 2);
+  assert.equal(shown.length, 1);
+  assert.equal(read(), bytes);
+});
+
+test("a pending change edited after it was proposed is refused unasked, and writes nothing", async () => {
+  useAttended();
+  const { id } = await proposed(TWO_LIMITS);
+  const original = readFileSync(pendingFile(id), "utf8");
+  const bytes = read();
+  const extra = { provider: "anthropic", limit: { kind: "prepaid", usd: 1 } };
+  const edits: Record<string, (change: Doc) => void> = {
+    "another amount": (change) => void (change["limits"][0].limit.usd = 9999),
+    "another kind": (change) => void (change["limits"][0].limit.kind = "unlimited"),
+    "another period": (change) => void (change["limits"][1].limit.period = "yearly"),
+    "another provider": (change) => void (change["limits"][0].provider = "anthropic"),
+    "another cap": (change) => void (change["caps"].dailyUsd = 9999),
+    "a limit added": (change) => void change["limits"].push(extra),
+    "a limit removed": (change) => void change["limits"].pop(),
+    "a cap removed": (change) => void delete change["caps"].runUsd,
+    "the limits reordered": (change) => void change["limits"].reverse(),
+  };
+  let asked = 0;
+  const person: ConfirmPort = { method: "tty", confirm: async () => ++asked > 0 };
+  const refused = async (pending: Doc, what: string) => {
+    await writeFile(pendingFile(id), JSON.stringify(pending));
+    const outcome = await inProcess(["confirm", id], person);
+    assert.equal(outcome.exitCode, 2, what);
+    assert.equal(outcome.error?.code, "invalid_input", what);
+  };
+  for (const [what, edit] of Object.entries(edits)) {
+    const pending = JSON.parse(original) as Doc;
+    edit(pending["body"].change);
+    await refused(pending, what);
+  }
+  // An edited body whose id was made again is another request: the id asked for does not open it.
+  const other = JSON.parse(original) as Doc;
+  edits["another amount"]!(other["body"].change);
+  await refused({ ...other, id: digestOf(other["body"]) }, "the id made again");
+  assert.equal(asked, 0);
+  assert.equal(read(), bytes);
+});
+
+test("a confirmed change whose result the settings would refuse writes none of its fields", async () => {
+  useAttended();
+  // openai-compatible is a core adapter id, so the change is asked; its entry needs a baseURL.
+  const { id } = await proposed([
+    ...["--run-usd", "5", "--limit", `provider=${TRIPO},kind=prepaid,usd=10`],
+    ...["--limit", "provider=openai-compatible,kind=prepaid,usd=10"],
+  ]);
+  const bytes = read();
+  let asked = 0;
+  const outcome = await inProcess(["confirm", id], {
+    method: "tty",
+    confirm: async () => ++asked > 0,
+  });
+  assert.equal(asked, 1);
+  assert.equal(outcome.exitCode, 2, JSON.stringify(outcome.fields));
+  assert.equal(read(), bytes);
+});
+
+test("a pending change that can no longer be written is refused before the person is asked", async () => {
+  writeSettings({ providers: { scripted: {}, studio: { adapter: "scripted" } } });
+  useAttended();
+  const { id } = await proposed(["--limit", "provider=studio,kind=prepaid,usd=10"]);
+  // The provider's entry is gone by the time the person confirms.
+  writeSettings({ providers: { scripted: {} } });
+  useAttended();
+  let asked = 0;
+  const outcome = await inProcess(["confirm", id], {
+    method: "tty",
+    confirm: async () => ++asked > 0,
+  });
+  assert.equal(outcome.exitCode, 2);
+  assert.equal(asked, 0);
+});
+
+test("settings change refuses two limits for one provider, a malformed --limit and text or an amount that could mislead the confirmation, before anything is asked", async () => {
+  // A provider id a person wrote with an escape sequence in it.
+  const escaped = "st\u001b[2Kudio";
+  writeSettings({ providers: { scripted: {}, [escaped]: { adapter: "scripted" } } });
+  useAttended();
+  const bytes = read();
+  const pending = async () =>
+    existsSync(join(stateDir, "pending")) ? (await readdir(join(stateDir, "pending"))).sort() : [];
+  const before = await pending();
+  const one = `provider=${TRIPO},kind=prepaid,usd=10`;
+  for (const limits of [
+    [one, `provider=${TRIPO},kind=prepaid,usd=20`],
+    [TRIPO],
+    [`${one},usd=20`],
+    [`${one},amount=20`],
+    [`provider=${TRIPO},kind=prepaid,usd=ten`],
+    [`provider=${TRIPO},usd=10`],
+    [`${one},period=monthly\u001b[1A\u001b[2K`],
+    [`${one},period=monthly kind unlimited`],
+    [`${one},period=${"m".repeat(41)}`],
+    [`provider=${TRIPO},kind=prepaid,usd=1e21`],
+    [`provider=${escaped},kind=prepaid,usd=10`],
+  ]) {
+    const refused = await inProcess([
+      "settings",
+      "change",
+      ...limits.flatMap((l) => ["--limit", l]),
+    ]);
+    assert.equal(refused.exitCode, 2, limits.join(" "));
+    assert.equal(refused.error?.code, "invalid_input", limits.join(" "));
+  }
+  assert.deepEqual(await pending(), before);
+  assert.equal(read(), bytes);
+  // The longest period and the largest amount short of an exponent are asked like any other.
+  const asked = await proposed([
+    "--limit",
+    `provider=${TRIPO},kind=prepaid,usd=1e20,period=${"m".repeat(40)}`,
+  ]);
+  assert.ok(String(asked["request"][`providers.${TRIPO}.limit`]).includes("$100,000,000,000,"));
 });
 
 test("acknowledging a hold through the tool clears spend_hold", async () => {

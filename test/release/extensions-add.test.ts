@@ -162,7 +162,7 @@ test("an unknown name, no matching version or a bad option exits 2 naming it bef
     assert.equal(other.error?.code, "invalid_input", name);
     assert.match(other.error!.message, /not one of core's packs/);
   }
-  const option = await add({ limitUsd: 5 });
+  const option = await add({ limit: ["usd=5"] });
   assert.equal(option.exitCode, 2);
   assert.deepEqual(installs, []);
   assert.equal(read(), bytes);
@@ -247,14 +247,17 @@ test("one accepted form writes the caps, the limit and the pack, then setup runs
   };
   const events: Doc[] = [];
   const r = await add(
-    { runUsd: 3, provider: "scripted", limitKind: "prepaid", limitUsd: 50 },
+    { runUsd: 3, limits: [{ provider: "scripted", kind: "prepaid", usd: 50 }] },
     form,
     events,
   );
   assert.equal(r.exitCode, 0, JSON.stringify(r.error));
   assert.equal(asked.length, 1);
-  assert.equal(asked[0]!.details["caps.runUsd"], 3);
-  assert.equal(asked[0]!.details["limit.usd"], 50);
+  const change = asked[0]!.body!["change"] as Doc;
+  assert.equal(change["caps"].runUsd, 3);
+  assert.deepEqual(change["limits"], [
+    { provider: "scripted", limit: { kind: "prepaid", usd: 50, acceptUnlimited: false } },
+  ]);
   assert.equal(asked[0]!.details["extensions"], `${PKG}@1.0.0`);
   const doc = JSON.parse(read()) as Doc;
   assert.deepEqual(doc["extensions"], [PKG]);
@@ -303,14 +306,7 @@ test("the extensions_add tool takes the name and settings change's options, and 
   try {
     const { tools } = await client.listTools();
     const tool = tools.find((t) => t.name === "extensions_add")!;
-    for (const arg of [
-      "name",
-      "runUsd",
-      "provider",
-      "limitKind",
-      "acknowledgeHolds",
-      "acknowledgeBlobs",
-    ])
+    for (const arg of ["name", "runUsd", "limits", "acknowledgeHolds", "acknowledgeBlobs"])
       assert.ok(arg in (tool.inputSchema.properties ?? {}), arg);
     const refused = await client.callTool({
       name: "extensions_add",

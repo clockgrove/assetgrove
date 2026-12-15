@@ -56,8 +56,9 @@ target directory's name; defaults lists each option init filled and the value it
 
 Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
 written), files, accounts, the key recipe's steps for --harness (needs-person), settings (needs-person: the
-agent calls settings_change with a provider from the step's providerIds, which are the settings'
-provider entries, else the adapter whose entry a confirmed limit creates), spend-check (to-run)
+agent calls settings_change once with the caps and a limit for each provider of the step's
+providerIds, which are the settings' provider entries, else the adapter whose entry a confirmed
+limit creates), spend-check (to-run)
 and two notices; realism {field, value, from}, the bible's axes.realism and whether the look,
 realSubjects or the stylePreset set it; with --look, fromLook and fromPreset; bibleQuestions to
 draft the bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
