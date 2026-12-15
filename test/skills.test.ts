@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -9,6 +10,7 @@ import { commandNames, commands } from "../src/commands/registry.ts";
 import { cliFlags, toolInputSchema } from "../src/commands/runner.ts";
 import type { CommandSpec } from "../src/commands/types.ts";
 import { writeProjectFiles } from "../src/init.ts";
+import { FIRST_RUN_GUIDE, mainUsage } from "../src/cli/main.ts";
 
 /** The Agent Skills rules every SKILL.md must meet, so each harness loads it. */
 async function checkSkill(path: string): Promise<void> {
@@ -171,7 +173,20 @@ function referenceProblems(
 test("the shipped skill describes every registry command with exactly its flags", async () => {
   const skill = await shippedSkill();
   assert.ok(skill.has("references/commands.md"), "SKILL.md links the command reference");
+  assert.ok(skill.has("references/first-run.md"), "SKILL.md links the first-run guide");
   assert.deepEqual(referenceProblems(skill.values()), []);
+  // The first-run guide names tools to call; each must be one.
+  const tools = new Set(commands.map((c) => c.tool));
+  const named = [...skill.get("references/first-run.md")!.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)];
+  assert.deepEqual(
+    named.map((m) => m[1]!).filter((name) => !tools.has(name)),
+    [],
+  );
+});
+
+test("the CLI's help names the first-run guide, which the package ships", () => {
+  assert.ok(mainUsage().includes(FIRST_RUN_GUIDE));
+  assert.ok(existsSync(FIRST_RUN_GUIDE));
 });
 
 test("the reference check fails when a command has no section or a section lacks a flag", async () => {

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Readable, Writable } from "node:stream";
 import { EXIT, EXIT_MEANING } from "../errors.ts";
 import { InputError } from "../errors.ts";
@@ -16,6 +17,11 @@ import { ttyPort } from "../confirm/prompt.ts";
 import type { CommandSpec, Outcome } from "../commands/types.ts";
 import { WORK_ITEM_ENV } from "../spend.ts";
 
+/** The guide an agent follows with a developer new to Assetgrove, as the package ships it. */
+export const FIRST_RUN_GUIDE = fileURLToPath(
+  new URL("../../skills/assetgrove/references/first-run.md", import.meta.url),
+);
+
 /**
  * The CLI's own help: every command `listed` (core's, and each slot command whose slot is
  * filled; core's alone by default) with its summary, the options, spend and exits.
@@ -27,6 +33,8 @@ export function mainUsage(
   const exits = Object.entries(EXIT_MEANING).map(([exit, meaning]) => `${exit} ${meaning}`);
   return [
     "Usage: assetgrove <command> [options]",
+    "",
+    `An agent setting Assetgrove up for someone new to it follows ${FIRST_RUN_GUIDE}.`,
     "",
     "Commands:",
     ...listed.map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`),

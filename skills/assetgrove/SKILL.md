@@ -1,6 +1,6 @@
 ---
 name: assetgrove
-description: Load when you need the Assetgrove CLI or its MCP server to plan, generate, import, check or transform game assets within a cost cap and stage the results, with QA and provenance, for a human to pick, whether 2D art, sound (sfx, ambience, music) or 3D models (characters, props), or files the developer already has (stage-source, import, render-sprite); and for library work on picked assets (review, approval, storage levels, the credits report, delivery, disclosure, atlas checks). Lists every command with its options, what it spends and whether it writes into the target, plus the exit codes, environment, network hosts, the steps only a person takes and what a delegation lets an agent confirm.
+description: Load when you need the Assetgrove CLI or its MCP server to plan, generate, import, check or transform game assets within a cost cap and stage the results, with QA and provenance, for a human to pick, including setting it up for a developer new to it, whether 2D art, sound (sfx, ambience, music) or 3D models (characters, props), or files the developer already has (stage-source, import, render-sprite); and for library work on picked assets (review, approval, storage levels, the credits report, delivery, disclosure, atlas checks). Lists every command with its options, what it spends and whether it writes into the target, plus the exit codes, environment, network hosts, the steps only a person takes and what a delegation lets an agent confirm.
 ---
 
 # Assetgrove
@@ -49,7 +49,9 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Set up a target
 
-1. Run `doctor` and read `ready`: while `ready.now` is false, run `ready.fixes` in order and run `doctor` again. Then run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. Each entry's `provider` comes from the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file), never another name: an id that is neither a settings entry nor a core adapter id exits 2. A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
+With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask, and when.
+
+1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change and writes nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. A limit's `provider` is one of the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file). A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
@@ -65,10 +67,9 @@ New-image calls send the bible's `styleReferences`, up to the route's count. Nev
 
 ### Make a subject's references from photos
 
-1. Say which photos: one per view (front, three-quarter, side, back), whole subject in each. Offer both ways: pick from their camera roll, or take them now.
-2. `turnaround --check-photos --json`, `--dry-run` first: report each `missing` view. More are optional.
-3. Likewise `turnaround --json`. Show `contact.png`; they `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
-4. Several subjects: confirm every check and sheet once with `spend_batch`, starting each before any pick, which rewrites the bible. After the picks, batch the 3D `stage` runs.
+1. Ask for photos as [the first run](references/first-run.md#2-photos-of-each-subject) does. `turnaround --check-photos --json`, `--dry-run` first, reports each `missing` view; more are optional.
+2. Likewise `turnaround --json`. Show `contact.png`; they `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
+3. Several subjects: confirm every check and sheet once with `spend_batch`, starting each before any pick, which rewrites the bible. After the picks, batch the 3D `stage` runs.
 
 Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
