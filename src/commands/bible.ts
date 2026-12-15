@@ -20,6 +20,7 @@ interface BibleArgs {
   look?: string;
   stylePreset?: string;
   world?: string;
+  realSubjects?: boolean;
   out?: string;
   image?: string;
   role?: string;
@@ -56,9 +57,10 @@ export const bibleCommand = defineCommand<BibleArgs>({
   details: `Actions (the bible tool takes the action as its action argument):
   describe       needs --bible
   preset         needs --bible and --preset
-  preview        needs --look and --style-preset; --world optional. Prints the BIBLE.md that
-                 init --look would write, and which fields the look set (fromLook) and which the
-                 preset did (fromPreset). Writes nothing.
+  preview        needs --look and --style-preset; --world and --real-subjects optional, as for
+                 init. Prints the BIBLE.md that init --look would write, which fields the look
+                 set (fromLook) and which the preset did (fromPreset), and realism {field,
+                 value, from}. Writes nothing.
   swatch         needs --bible and --out: the palette swatch stage sends, as a PNG
   anchor add     needs --bible, --image (<file>[#xywh=...]) and --role positive|negative;
                  takes --subject, --look, --view, --license (the tool's action: anchor-add)
@@ -95,6 +97,10 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         placeholder: "<id>",
       },
       world: { type: "string", description: "preview: the world's name", placeholder: "<name>" },
+      realSubjects: {
+        type: "boolean",
+        description: "preview: the subjects are real, as for init --real-subjects",
+      },
       out: { type: "string", description: "swatch: the PNG to write", placeholder: "<file.png>" },
       image: {
         type: "string",
@@ -149,6 +155,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
           stylePreset: args.stylePreset,
           look: args.look,
           ...(args.world !== undefined && { world: args.world }),
+          ...(args.realSubjects === true && { realSubjects: true }),
         });
         return { exitCode: 0, fields: { ...preview }, human: preview.bible.replace(/\n$/, "") };
       } catch (error) {
