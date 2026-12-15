@@ -10,8 +10,8 @@ import { loadScript } from "./script.ts";
 import { ProviderSet } from "./set.ts";
 
 export { loadScript } from "./script.ts";
-export { ProviderSet, suggestRoles } from "./set.ts";
-export type { ServedBy, SuggestedRole } from "./set.ts";
+export { ProviderSet, suggestRoutes } from "./set.ts";
+export type { RouteSuggestion, ServedBy, SuggestedRoute } from "./set.ts";
 
 /** What provider setup reads from the run context: the settings and the environment. */
 export type ProviderContext = Pick<RunContext, "settings" | "env" | "prompt" | "extensions">;

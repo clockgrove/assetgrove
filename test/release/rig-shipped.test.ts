@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { rigReads } from "../../src/model3d/rig/template.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { TargetProfile } from "../../src/types.ts";
@@ -34,7 +35,7 @@ async function rig(template: string, walk: unknown) {
   await writeFile(file("model.glb"), syntheticQuadruped({ digitigrade: true }));
   await writeFile(
     file("provenance.json"),
-    JSON.stringify({ calls: [], parameters: {}, costUsd: 0 }),
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human }),
   );
   await writeFile(
     file("spec.json"),

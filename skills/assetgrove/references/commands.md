@@ -24,24 +24,23 @@ A paid command (one `estimate` takes) runs in two steps.
 ### `init`
 
 ```text
-init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
 ```
 
-Sets up a target repository, returning next steps. Non-interactive; calls no model. `--world` defaults to the folder name. Writes:
+Sets up a target repository. Non-interactive; calls no model. `--world` defaults to the folder name. Writes:
 
 - `.assetgrove/profile.json` from `sprite-32` (default; pixel, 32x32), `sprite-64` (smooth, 64x64), `painted` (stills, `fullFrame` scenes; no frame size) or `model-3d` (`character-3d`, `prop-3d`; `model3d` budgets, no `animationFamily`).
-- `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real pets or objects (returns `realism`); each key of `--look <file.json>` wins (returns `fromLook`, `fromPreset`); refusals name `field`.
-- The prompt template, `art-direction` skill (`.claude/skills/`, `.agents/skills/`) and output-folder `.gitignore` rules.
-- One marked block of Git LFS, `text eol=lf` and union-merge rules in `<library.root>/.gitattributes`.
+- `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real pets or objects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
+- The prompt template, `art-direction` skill, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
 
-Idempotent. Exits 2, writing nothing: `invalid_input` with `conflicts` for a differing file unless `--overwrite`, `key_tracked` for a tracked key, `git_required` outside Git. Never commits, runs `git lfs install`, or writes a key, settings or harness config.
+Idempotent. Exits 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files`; never commits or runs `git lfs install`. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
 
 Returns:
 
-- `defaults`: each option init filled, with its value; `steps` (`{id, status, detail}`): guard, files, Git LFS, `--harness` key recipe, `settings` (`settings_change`, limit `provider` from `providerIds`), `spend-check` and notices.
-- `bibleQuestions` for drafting the bible; `audioQuestions` for `audio.loudness` (no default); `providers`: each route's operation, host, terms and retention; `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, any `delegation`.
+- `defaults`: options init filled; `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, `--harness` key recipe, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
+- `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, `delegation`.
 
-MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`.
+MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`, `preview`.
 
 ### `bible`
 
@@ -131,18 +130,18 @@ MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `
 ### `doctor`
 
 ```text
-doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--json]
+doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--providers <adapterId,...>] [--json]
 ```
 
 Run it before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
 
-Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, fix}`, never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
+Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, signUpUrl, keyUrl, fix}` (`--providers` adds unlisted adapters), never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
-`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Core's codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories).
+`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories).
 
 `ready` `{now, blocking, fixes}`: `now` false if a `now` prerequisite fails, exiting 2 `not_ready`; `fixes` ordered. `later` `[{id, blocks, fix}]`: the others failing. No model call; read-only.
 
-MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`.
+MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`, `providers`.
 
 ## Generating
 

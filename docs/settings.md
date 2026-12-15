@@ -173,7 +173,7 @@ An operation's route is `routes.<operation>`, else `roles.<role>`, else the defa
 
 No adapter routes `embed`; set `roles.embeddings`. The models are in [models.md](models.md#default-routes).
 
-Two or more configured providers with a default for one operation, and neither field set: reading that route exits 2 `settings_invalid`. The message names the providers and the field to set. So the gateway beside Anthropic needs `roles.vision`, `roles.decisions` and `roles.planning`. The gateway beside Tripo needs nothing. A route whose provider lacks the role's capability exits 2 `route_unavailable` before any reservation.
+Two or more configured providers with a default for one operation, and neither field set: reading that route exits 2 `settings_invalid`, naming the providers and field. `init --providers` returns the entries (`suggestedRoles`, `suggestedRoutes`): Anthropic before the gateway needs `roles.vision`, `roles.decisions` and `roles.planning`; the gateway beside Tripo, nothing. A route whose provider lacks the role's capability exits 2 `route_unavailable` before any reservation.
 
 **Kind operations.** A kind declares its operations with their roles ([extensions.md](extensions.md#operations-and-roles)). A pack's operation, such as `"pixel:still": "image"`, routes by `routes["pixel:still"]`, else its role. Else it takes the default of its role's core operation: `still` for `image`, `identity` for `decisions`, `compiler` for `planning`. A `routes` entry for an operation a loaded pack does not declare exits 2 `settings_invalid`.
 
@@ -192,7 +192,7 @@ Two or more configured providers with a default for one operation, and neither f
 
 Provider and route options that differ from the default enter the call's journal key and request digest: a changed option makes a new call and spend confirmation; after `plan`, `apply` exits 2 `plan_changed`.
 
-Every call records its route as `<providerId>:<operation>:<model>`. `init` lists each operation's provider, host, upstream vendor, terms and `retention` (`local` for loopback or scripted), from `routeDataFlows` in `src/dataflows.ts`. Recorded terms are not a licence.
+Every call records its route as `<providerId>:<operation>:<model>`. `init` lists each operation's provider, host, upstream vendor, terms and `retention` (`local` for loopback or scripted), from `providerFacts` in `src/dataflows.ts`. Recorded terms are not a licence.
 
 The `prompt-policy` operation runs only on a route with a measured cut: an entry for its `<adapter>:<model>` in `policy/prompt-policy-cuts.json` or in `promptPolicy.cuts`. A settings cut is `{"confirmAt", "refuseAt", "refusalRate", "falseRefusalRate"}`, each 0..1. Its refusal rate is at least 0.9 and its false-refusal rate at most 0.1. It wins over the package's entry. On an unmeasured route, a request with prompt text exits 2 `route_unavailable` at the plan step. Route `prompt-policy` alone with `routes.prompt-policy` to keep another decisions model for the rest ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 

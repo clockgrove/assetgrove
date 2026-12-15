@@ -241,6 +241,12 @@ export interface LoadedReference {
   region?: SourceRegion;
   /** Set when the image is marked `use: local` (src/local-use.ts): it is never sent to a provider. */
   local?: LocalImage;
+  /**
+   * Set on a file given as `--photo` (`loadPhotos`): it leaves only on an operation
+   * `OPERATION_SENDS` lists with `photos`. The role says nothing of it: a bible may name any
+   * reference's role `photo`.
+   */
+  photo?: true;
 }
 
 /**

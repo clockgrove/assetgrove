@@ -125,11 +125,11 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target ../my-game
 
 `--provenance` must be the model's own record:
 
-- the provenance file beside a handed-off model;
+- a handed-off model's provenance file;
 - a staged candidate's `provenance` in `run.json` or `stage --json`;
-- a record with no calls, for a model made outside Assetgrove.
+- a record with no calls, for a model made outside Assetgrove (state its `digitalSourceType`).
 
-Any other file exits 2 `provenance_mismatch` ([decisions](decisions.md#provenance-is-bound-to-its-media)). `lod` and `look-dev` check it the same way.
+Any other file exits 2 `provenance_mismatch` ([decisions](decisions.md#provenance-is-bound-to-its-media)). `lod` and `look-dev` check it alike.
 
 `rig` also takes a rejected candidate (`c<n>.glb`, with its record from `rejections`) whose every failed check is a rig or clip check: `rig-template`, `skeleton`, `budget-bones`, or one starting `clip-`, `loop-`, `ends-`, `contact-`, `joint-limits-`, `skinning-`, `compare-` or `reference-`. Otherwise it exits 2, naming the checks. `lod` and `look-dev` take staged candidates only.
 

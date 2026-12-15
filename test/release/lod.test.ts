@@ -14,12 +14,18 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { pick } from "../../src/handoff.ts";
 import { InputError } from "../../src/errors.ts";
-import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
+import { parseCard } from "../../src/library/card.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
+  readDigitalSourceType,
+} from "../../src/metadata.ts";
 import { compressGlb } from "../../src/model3d/compress.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { lodChain } from "../../src/model3d/lod/command.ts";
 import type { LodOptions } from "../../src/model3d/lod/command.ts";
 import { validatorCheck } from "../../src/model3d/qa.ts";
+import { readProvenance } from "../../src/model3d/rig/command.ts";
 import { clips, imageSize, measure } from "../../src/model3d/scene.ts";
 import { sha256 } from "../../src/request.ts";
 import type { AssetSpec, Provenance, TargetProfile } from "../../src/types.ts";
@@ -548,6 +554,41 @@ test("lod --model makes its chain from a meshopt-compressed hand-off as from the
   assert.equal(result.passed, true, JSON.stringify(result.run.rejections));
   const levels = (candidate(result.run).fields["chain"] as Doc)["levels"] as Doc[];
   assert.equal(levels[0]!.triangles, measure(parseGlb(plain)).triangles);
+});
+
+test("lod --model takes a record of no call alone once it declares the source type, and pick hands its run off", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-lod-outside-"));
+  const record = join(dir, "record.json");
+  const chained = async (bytes: Uint8Array, stated: Doc) => {
+    const model = { bytes, path: join(dir, "model.glb") };
+    await writeFile(model.path, bytes);
+    await writeFile(record, JSON.stringify({ calls: [], ...stated }));
+    const provenance = await readProvenance(record, model);
+    return lodChain({ model, provenance, spec, specDir: dir, profile: profile(), runsDir: dir });
+  };
+  // Neither the record nor the model declares one: refused before a run is staged.
+  await assert.rejects(
+    chained(lodModel(), {}),
+    (error) => error instanceof InputError && /digitalSourceType/.test(error.message),
+  );
+  const human = DIGITAL_SOURCE_TYPES.human;
+  const marked = embedDigitalSourceType(lodModel(), "model/gltf-binary", human);
+  for (const [bytes, stated] of [
+    [lodModel(), { digitalSourceType: human }],
+    [marked, {}],
+  ] as const) {
+    const target = await mkdtemp(join(tmpdir(), "assetgrove-lod-target-"));
+    await pick({
+      runDir: (await chained(bytes, stated)).runDir,
+      candidateId: "c1",
+      targetDir: target,
+    });
+    const card = parseCard(await readFile(join(target, "assets/kit/kit.md"), "utf8"), "kit.md");
+    assert.deepEqual(
+      [card.data["bible"], (card.data["origin"] as Doc).digitalSourceType],
+      ["none", human],
+    );
+  }
 });
 
 test("the CLI refuses a profile without model3d.lods with exit 2", async () => {

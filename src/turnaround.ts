@@ -461,6 +461,7 @@ export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
     }
     photos.push({
       role: "photo",
+      photo: true,
       path: `photo ${i + 1}`,
       mediaType: image.mediaType,
       bytes,

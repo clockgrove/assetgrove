@@ -1362,6 +1362,71 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [VIDEO_OPERATION]: "video",
 };
 
+/** The kinds of image or model a call can carry beside its text, each as init describes it. */
+export const SENT_KINDS = {
+  photos: "the files given as --photo, as displayed and without their metadata",
+  references:
+    "images the style bible lists: anchors, a subject's references, an identity lock's turnaround and references (a picked turnaround's views among them)",
+  sources:
+    "other files a command or a spec names: a key pose, a sheet, a mask, an albedo, a first or last frame, an image to search like",
+  library: "approved assets of the project's library, or renders of them",
+  generated:
+    "what Assetgrove made in this or an earlier run: candidates, renders, crops, contact sheets, palette swatches, a model's handle at its provider",
+} as const;
+export type SentKind = keyof typeof SENT_KINDS;
+
+/**
+ * What each operation's calls can carry beside their text: the most its call sites send, so a
+ * provider is told of a kind when any route to it can carry one. None: text only. A call that
+ * carries a photo (`LoadedReference.photo`) on an operation not listed with `photos` is refused (src/calls.ts), so a
+ * provider init says receives none never gets one. An operation outside this table (a kind's
+ * own, a settings route of another name) is reported as undeclared.
+ */
+export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
+  still: ["references", "sources", "library", "generated"],
+  sheet: ["references", "sources", "library", "generated"],
+  edit: ["references", "sources", "library", "generated"],
+  [LOOKDEV_OPERATION]: ["references", "library", "generated"],
+  [TURNAROUND_OPERATION]: ["photos"],
+  fix: [],
+  vision: ["references", "sources", "library", "generated"],
+  [LOOKDEV_LOCATE_OPERATION]: ["references", "library", "generated"],
+  [LOOKDEV_GROOM_OPERATION]: ["references"],
+  [LOOKDEV_MARKINGS_OPERATION]: ["references", "library", "generated"],
+  [IDENTITY_CAST_OPERATION]: ["references", "sources", "library", "generated"],
+  [IDENTITY_CHECK_OPERATION]: ["references"],
+  "material-qa": ["sources", "generated"],
+  identity: ["references", "sources", "library", "generated"],
+  flicker: ["sources", "library", "generated"],
+  holes: ["sources", "library", "generated"],
+  "fix-scale": ["sources", "generated"],
+  [PROMPT_POLICY_OPERATION]: [],
+  [BRIEF_POLICY_OPERATION]: [],
+  [REFERENCE_VIEW_OPERATION]: ["photos", "references"],
+  [MODEL3D_FACING_OPERATION]: ["references", "generated"],
+  [LOOKDEV_MARKING_OPERATION]: ["references", "library", "generated"],
+  [STALENESS_OPERATION]: ["library"],
+  [MOTION_TEMPLATE_OPERATION]: [],
+  [STYLE_OUTLIER_OPERATION]: ["library", "generated"],
+  [CUTOUT_OPERATION]: ["generated"],
+  [LANDMARK_OPERATION]: ["generated"],
+  [HANDEDNESS_OPERATION]: ["references", "generated"],
+  [SHEET_BLOB_OPERATION]: ["sources", "generated"],
+  [STYLE_VERDICT_OPERATION]: ["references", "sources", "generated"],
+  [BRIEF_CLAMP_OPERATION]: [],
+  [UI_ASSET_OPERATION]: [],
+  [MAP_FLICKER_OPERATION]: ["sources", "generated"],
+  [CLIP_MAP_OPERATION]: [],
+  [TURNAROUND_SUBJECT_OPERATION]: ["generated"],
+  compiler: ["references", "sources", "generated"],
+  model3d: ["references"],
+  rig3d: ["generated"],
+  clips3d: ["generated"],
+  [EMBED_OPERATION]: ["references", "sources", "library", "generated"],
+  [AUDIO_OPERATION]: [],
+  [VIDEO_OPERATION]: ["references", "sources"],
+};
+
 /** The adapter capability each role needs. */
 export const ROLE_CAPABILITY: Readonly<Record<string, string>> = {
   image: "image",

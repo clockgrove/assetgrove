@@ -12,16 +12,17 @@ import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
 import { checkPrerequisites, readiness } from "../prerequisites.ts";
-import { keyValue } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe } from "../keys.ts";
-import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
+import { CORE_ADAPTERS } from "../providers/adapter.ts";
+import { providerKeys } from "../dataflows.ts";
 
 interface DoctorArgs {
   profile?: string;
   target?: string;
   offline?: boolean;
   harness?: string;
+  providers?: string;
 }
 
 export const doctorCommand = defineCommand<DoctorArgs>({
@@ -44,9 +45,12 @@ version core supports (node), each pack the settings list and whether it runs on
 (host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
 Every result also has server {from, startedAt, version}: the process that ran this check (from "server"
 on an MCP call, "cli" on the command line, where the shell's environment is not the server's), and
-keys, one {provider, keyEnv, keySeen, fix} per configured provider: whether that process sees the key
-variable, never its value or length; fix, when unseen, names the harness's plugin-registered step and
-its reconnect. --harness picks the harness (default: from the MCP client's name, else other); harness
+keys, one {provider, adapter, declared, keyEnv, keySeen, signUpUrl, keyUrl, fix} per provider the
+project uses or will use: each entry of the settings, each --providers adapter with no entry yet
+and, with neither, the gateway, so it answers before any settings file exists. keySeen is whether
+that process sees the key variable, never its value or length; signUpUrl and keyUrl are the vendor's
+pages for a missing one (null: not recorded); fix, when unseen, names the harness's
+plugin-registered step and its reconnect. --harness picks the harness (default: from the MCP client's name, else other); harness
 {id, source} says which, source "argument", "client" or "default".
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
@@ -84,6 +88,12 @@ the vendor's free subscription endpoint.`,
         description: "the target directory (default: the current directory)",
         placeholder: "<target directory>",
       },
+      providers: {
+        type: "string",
+        description:
+          "comma-separated core adapter ids the project will use (init's --providers): keys reports each one's key before it has a settings entry",
+        placeholder: "<adapterId,...>",
+      },
     },
     additionalProperties: false,
   },
@@ -93,7 +103,7 @@ the vendor's free subscription endpoint.`,
     const from = ctx.via === "mcp" ? "server" : "cli";
     const server = { from, startedAt: startedAt(), version: packageVersion() };
     const harness = harnessOf(args.harness, ctx.client);
-    const keys = keyReports(ctx, harness, from);
+    const keys = keyReports(ctx, harness, from, args.providers);
     const prerequisites = await checkPrerequisites({
       targetDir,
       settings: ctx.settings,
@@ -246,25 +256,48 @@ function harnessOf(
   return inferred ? { id: inferred, source: "client" } : { id: "other", source: "default" };
 }
 
-/** Whether this process sees each configured provider's key variable; never the value. */
-function keyReports(ctx: RunContext, harness: DoctorHarness, from: "server" | "cli") {
-  const providers = ctx.settings.providers as Settings["providers"] | undefined;
+/**
+ * Whether this process sees the key variable of each provider the project uses or will use
+ * (`providerKeys`); never the value. A provider that takes no key is left out.
+ */
+function keyReports(
+  ctx: RunContext,
+  harness: DoctorHarness,
+  from: "server" | "cli",
+  asked: string | undefined,
+) {
+  // A context built without providers (a preset's own doctor run) has no key to report.
+  if ((ctx.settings.providers as Settings["providers"] | undefined) === undefined) return [];
   const adapters = ctx.extensions?.adapters ?? CORE_ADAPTERS;
-  const reports: Array<{ provider: string; keyEnv: string; keySeen: boolean; fix: string | null }> =
-    [];
-  for (const id of Object.keys(providers ?? {}).sort()) {
-    const entry = providers![id]!;
-    const keyEnv = entry.keyEnv ?? adapterOf(id, entry, adapters)?.defaultKeyEnv;
-    if (keyEnv === undefined) continue;
-    const keySeen = (keyValue(keyEnv, ctx.env) ?? "") !== "";
-    reports.push({
-      provider: id,
-      keyEnv,
-      keySeen,
-      fix: keySeen ? null : keyFix(harness, keyEnv, from),
-    });
-  }
-  return reports;
+  const ids = (asked ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  for (const id of ids)
+    if (!adapters.some((a) => a.id === id))
+      throw new InputError(
+        `unknown provider adapter "${id}"; known: ${adapters.map((a) => a.id).join(", ")}`,
+      );
+  return providerKeys(ctx.settings, {
+    asked: ids,
+    adapters,
+    ...(ctx.env && { env: ctx.env }),
+  }).flatMap(({ providerId, adapter, declared, keyEnv, keySeen, signUpUrl, keyUrl }) =>
+    keyEnv === null
+      ? []
+      : [
+          {
+            provider: providerId,
+            adapter,
+            declared,
+            keyEnv,
+            keySeen,
+            signUpUrl,
+            keyUrl,
+            fix: keySeen ? null : keyFix(harness, keyEnv, from),
+          },
+        ],
+  );
 }
 
 export type DoctorHarness = ReturnType<typeof harnessOf>;

@@ -165,7 +165,18 @@ test("a provider's key variable is checked for presence and its value never show
   assert.equal(byId(JSON.parse(r.stdout).prerequisites, "provider-key:hosted")!.status, "ok");
   assert.ok(!r.stdout.includes(secret) && !r.stderr.includes(secret));
   const seen = JSON.parse(r.stdout);
-  assert.deepEqual(seen.keys, [{ provider: "hosted", keyEnv, keySeen: true, fix: null }]);
+  assert.deepEqual(seen.keys, [
+    {
+      provider: "hosted",
+      adapter: "openai",
+      declared: true,
+      keyEnv,
+      keySeen: true,
+      signUpUrl: null,
+      keyUrl: "https://platform.openai.com/api-keys",
+      fix: null,
+    },
+  ]);
   assert.equal(seen.server.from, "cli");
 });
 

@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { cli } from "../src/testing/index.ts";
 import { Budget, BudgetExceededError } from "../src/budget.ts";
-import { Caller } from "../src/calls.ts";
+import { CallRefusedError, Caller } from "../src/calls.ts";
 import { InputError, ProviderError } from "../src/errors.ts";
 import { ScriptedProvider } from "../src/gateway/scripted.ts";
 import { defaultRoutes } from "../src/routes.ts";
@@ -381,6 +381,31 @@ function countingProvider(counts: { image: number }, paid: boolean) {
     { providerId: "paid-test", limit: { kind: "prepaid", usd: 100 } },
   );
 }
+
+test("a photo leaves only on an operation declared to carry photos: any other call is refused before it reserves", () =>
+  cleared(async () => {
+    const l = ledger(await ledgerPath());
+    const counts = { image: 0 };
+    const call = new Caller({
+      provider: countingProvider(counts, true),
+      providerName: "paid-test",
+      budget: new Budget(5, l),
+      routes: oldRoutes,
+    });
+    // A bible may name a reference's role `photo`: only a file given as --photo is one.
+    const named = {
+      role: "photo",
+      path: "photo 1",
+      mediaType: "image/png",
+      bytes: new Uint8Array([1]),
+      sha256: "0",
+    };
+    const photo = { ...named, photo: true as const };
+    await assert.rejects(call.image("still", "a fox", [photo]), CallRefusedError);
+    assert.deepEqual([counts.image, limit(l, "daily")?.spentUsd], [0, 0]);
+    await call.image("still", "a fox", [named]);
+    assert.equal(counts.image, 1);
+  }));
 
 test("every paid Caller call reserves in the budget's ledger with its route and settles at its cost", () =>
   cleared(async () => {

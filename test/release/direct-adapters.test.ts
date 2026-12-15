@@ -13,7 +13,6 @@ import { Caller } from "../../src/calls.ts";
 import { ProviderError } from "../../src/errors.ts";
 import { providerFailure } from "../../src/gateway/failure.ts";
 import { CORE_ADAPTERS, createProvider } from "../../src/providers/adapter.ts";
-import { suggestRoles } from "../../src/providers/index.ts";
 import {
   ANTHROPIC_DEFAULT_ROUTES,
   defaultRoutes,
@@ -85,27 +84,6 @@ test("the role coverage table per adapter: each core adapter's default routes se
   assert.deepEqual(openai.capabilities, ["image", "edit", "vision", "decide", "mask"]);
   assert.equal(openai.endpointFromSettings, false);
   assert.deepEqual(openai.fixedHosts, ["api.openai.com"]);
-});
-
-test("suggestRoles(['anthropic']) leaves image and edit empty; every core adapter together covers every role", () => {
-  const anthropic = suggestRoles(["anthropic"]);
-  assert.equal(anthropic["image"], undefined);
-  assert.equal(anthropic["edit"], undefined);
-  assert.deepEqual(Object.keys(anthropic).sort(), ["decisions", "planning", "vision"]);
-  for (const role of ["decisions", "planning", "vision"])
-    assert.equal(anthropic[role]?.provider, "anthropic");
-
-  const openai = suggestRoles(["openai"]);
-  assert.deepEqual(Object.keys(openai).sort(), COVERAGE["openai"]);
-  assert.deepEqual(suggestRoles(["openai-compatible"]), {});
-
-  const both = suggestRoles(["anthropic", "openai"]);
-  assert.equal(both["vision"]?.provider, "anthropic");
-  assert.equal(both["image"]?.provider, "openai");
-  assert.equal(both["edit"]?.provider, "openai");
-
-  const all = suggestRoles(CORE_ADAPTERS.map((a) => a.id));
-  assert.deepEqual(Object.keys(all).sort(), COVERAGE["scripted"]);
 });
 
 test("anthropic and openai are paid, declared only, on their fixed host even with *_BASE_URL set, and a missing key fails naming its variable before any call", async () => {

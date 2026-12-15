@@ -8,8 +8,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
+import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
-import { routeDataFlows, type RouteDataFlow } from "./dataflows.ts";
+import { providerFacts, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
@@ -21,7 +22,8 @@ import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extens
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
-import { limitProviderIds, suggestRoles, type SuggestedRole } from "./providers/set.ts";
+import { limitProviderIds, type RouteSuggestion, type SuggestedRoute } from "./providers/set.ts";
+import { SENT_KINDS } from "./routes.ts";
 import type { Settings } from "./settings.ts";
 import type { TargetProfile } from "./types.ts";
 
@@ -211,6 +213,8 @@ export interface InitOptions {
   look?: string;
   /** The subjects are real: the bible and its presets get {@link REAL_SUBJECTS_REALISM}. */
   realSubjects?: boolean;
+  /** Write nothing: report each file with the status the same call without it would give. */
+  preview?: boolean;
 }
 
 export type FileRole =
@@ -221,13 +225,38 @@ export type FileRole =
   | "skill"
   | "gitignore"
   | "gitattributes";
-export type FileStatus = "written" | "unchanged" | "overwritten";
+/**
+ * What init did to a file: `written` (it was absent), `changed` (a shared file, .gitignore or
+ * .gitattributes, gained lines), `overwritten` (it differed, with `overwrite`) or `unchanged`.
+ * With `preview` nothing is written, and the status says what the same call without it would do:
+ * `would-write`, `would-change`, `would-overwrite`, `unchanged`, or `conflict`, a differing file
+ * that call would refuse.
+ */
+export type FileStatus =
+  | "written"
+  | "changed"
+  | "overwritten"
+  | "unchanged"
+  | "would-write"
+  | "would-change"
+  | "would-overwrite"
+  | "conflict";
+
+const PREVIEW_STATUS = {
+  written: "would-write",
+  changed: "would-change",
+  overwritten: "would-overwrite",
+  unchanged: "unchanged",
+} as const;
 
 export interface InitFile {
   /** Absolute. */
   path: string;
   role: FileRole;
   status: FileStatus;
+  /** For .gitignore and .gitattributes, when they change: the lines put in, and those replaced. */
+  adds?: string[];
+  removes?: string[];
 }
 
 export type StepStatus = "done" | "refused" | "needs-person" | "to-run" | "notice";
@@ -244,8 +273,15 @@ export interface InitStep {
   rules?: unknown;
   /** A key step's harness config keys and their values. */
   settings?: Record<string, boolean>;
-  /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
-  suggestedRoles?: Record<string, SuggestedRole>;
+  /**
+   * For the settings step: the entries the settings' `roles` and `routes` need so that no
+   * operation is left to two providers (`suggestRoutes`), for the person to add as given; both
+   * empty when they need none.
+   */
+  suggestedRoles?: Record<string, SuggestedRoute>;
+  suggestedRoutes?: Record<string, SuggestedRoute>;
+  /** For the settings step: the route of the prompt-policy check with them, and whether a cut is measured for it. */
+  promptPolicyRoute?: RouteSuggestion["promptPolicy"];
   /** For the settings step: the ids a `settings_change` limit takes as `provider` under these settings. */
   providerIds?: string[];
   /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
@@ -299,10 +335,23 @@ export interface InitResult {
   packSettings: PackSettings[];
   bibleQuestions: BibleQuestion[];
   audioQuestions: AudioQuestion[];
-  providers: RouteDataFlow[];
+  /**
+   * Each provider the project uses or will use (the settings' entries, `--providers`, else the
+   * gateway): its account pages, key variable and whether this process sees it, limit kinds,
+   * host, upstream vendors, routes and what they carry (`receives`, by `sentKinds`).
+   */
+  providers: ProviderFacts[];
+  /** What each kind under a provider's `receives` is. */
+  sentKinds: typeof SENT_KINDS;
   /** Each default route's list price, read from core's route table with no key. */
   prices: RoutePrice[];
   files: InitFile[];
+  /** With `preview`: nothing was written, and each file's status says what a real run would do. */
+  preview?: true;
+  /** With `preview`: the differing files a real run would refuse without `overwrite`. */
+  conflicts?: string[];
+  /** With `preview`: the same call without it, as a command line and as the tool's arguments. */
+  apply?: { command: string; mcp: { tool: "init"; arguments: Record<string, unknown> } };
   realism: RealismOrigin;
   /** With a look: the bible fields it set, and those the style preset did. */
   fromLook?: string[];
@@ -476,66 +525,102 @@ async function existing(path: string): Promise<string | undefined> {
   }
 }
 
-/**
- * Writes the project files: each absent file is written, an identical one left alone, and a
- * differing one refused (exit 2, before anything is written) unless `overwrite`. .gitignore gains
- * the rules it lacks and keeps every other line.
- */
-export async function writeProjectFiles(given: InitOptions): Promise<InitFile[]> {
-  const { options } = withDefaults(given);
-  const directory = resolve(options.directory);
-  const desired = await desiredFiles(directory, options);
-  const current = await Promise.all(desired.map((file) => existing(file.path)));
-  const differing = desired.filter(
-    (file, i) => current[i] !== undefined && current[i] !== file.content,
-  );
-  if (differing.length > 0 && !options.overwrite)
-    throw new InitConflictError(differing.map((f) => f.path));
-  const gitignorePath = join(directory, ".gitignore");
-  const gitignore = (await existing(gitignorePath)) ?? "";
-  const present = new Set(gitignore.split(/\r?\n/).map((line) => line.trim()));
-  const missing = GITIGNORE_RULES.filter((rule) => !present.has(rule));
+/** One file init wants in a given state: what is there now, and what it would hold. */
+interface Change extends Desired {
+  before: string | undefined;
+  /** A file the developer shares with init, which only adds or replaces its own lines in it. */
+  lines?: true;
+}
 
+const linesOf = (text: string) => text.split(/\r?\n/).filter((line) => line.trim() !== "");
+
+/** .gitignore with the output-folder rules it lacks; every other line is kept. */
+async function gitignoreChange(directory: string): Promise<Change> {
+  const path = join(directory, ".gitignore");
+  const before = await existing(path);
+  const text = before ?? "";
+  const present = new Set(text.split(/\r?\n/).map((line) => line.trim()));
+  const missing = GITIGNORE_RULES.filter((rule) => !present.has(rule));
+  const separator = text === "" || text.endsWith("\n") ? "" : "\n";
+  const content =
+    missing.length === 0
+      ? text
+      : `${text}${separator}${text === "" ? "" : "\n"}# Assetgrove output\n${missing.join("\n")}\n`;
+  return { path, role: "gitignore", before, content, lines: true };
+}
+
+/** `<root>/.gitattributes` with the marked block put in; every other line is kept. */
+async function gitattributesChange(root: string): Promise<Change> {
+  const path = join(root, ".gitattributes");
+  const before = await existing(path);
+  return { path, role: "gitattributes", before, content: withBlock(before ?? ""), lines: true };
+}
+
+/** Every project file init wants, with what is there now, and .gitignore last. */
+async function projectChanges(directory: string, options: ResolvedOptions): Promise<Change[]> {
+  const desired = await desiredFiles(directory, options);
+  const changes = await Promise.all(
+    desired.map(async (file) => ({ ...file, before: await existing(file.path) })),
+  );
+  return [...changes, await gitignoreChange(directory)];
+}
+
+/**
+ * The one place a change becomes a file: each absent file is written, an identical one left
+ * alone, a shared file (`lines`) given the lines it lacks, and a differing one refused (exit 2,
+ * before anything is written) unless `overwrite`. With `preview` nothing is written or refused:
+ * each entry's status says what the same call without it would do.
+ */
+async function applyChanges(
+  changes: Change[],
+  options: { overwrite?: boolean; preview?: boolean },
+): Promise<InitFile[]> {
+  const differs = (c: Change) => !c.lines && c.before !== undefined && c.before !== c.content;
+  const conflicts = options.overwrite ? [] : changes.filter(differs);
+  if (conflicts.length > 0 && !options.preview)
+    throw new InitConflictError(conflicts.map((c) => c.path));
   const files: InitFile[] = [];
-  for (const [i, file] of desired.entries()) {
-    const before = current[i];
-    if (before === file.content) {
-      files.push({ path: file.path, role: file.role, status: "unchanged" });
-      continue;
-    }
-    await mkdir(dirname(file.path), { recursive: true });
-    await writeFile(file.path, file.content);
+  for (const change of changes) {
+    const { path, role, before, content } = change;
+    const done: keyof typeof PREVIEW_STATUS =
+      before === content
+        ? "unchanged"
+        : before === undefined
+          ? "written"
+          : change.lines
+            ? "changed"
+            : "overwritten";
+    const status = !options.preview
+      ? done
+      : conflicts.includes(change)
+        ? "conflict"
+        : PREVIEW_STATUS[done];
+    const was = new Set(linesOf(before ?? ""));
+    const now = new Set(linesOf(content));
     files.push({
-      path: file.path,
-      role: file.role,
-      status: before === undefined ? "written" : "overwritten",
+      path,
+      role,
+      status,
+      ...(change.lines &&
+        done !== "unchanged" && {
+          adds: [...now].filter((line) => !was.has(line)),
+          removes: [...was].filter((line) => !now.has(line)),
+        }),
     });
+    if (options.preview || done === "unchanged") continue;
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, content);
   }
-  if (missing.length > 0) {
-    await mkdir(directory, { recursive: true });
-    const separator = gitignore === "" || gitignore.endsWith("\n") ? "" : "\n";
-    await writeFile(
-      gitignorePath,
-      `${gitignore}${separator}${gitignore === "" ? "" : "\n"}# Assetgrove output\n${missing.join("\n")}\n`,
-    );
-  }
-  files.push({
-    path: gitignorePath,
-    role: "gitignore",
-    status: missing.length === 0 ? "unchanged" : gitignore === "" ? "written" : "overwritten",
-  });
   return files;
 }
 
-/** Puts the marked block in `<root>/.gitattributes`, keeping every other line; never commits. */
-async function writeGitattributes(root: string): Promise<InitFile> {
-  const path = join(root, ".gitattributes");
-  const before = await existing(path);
-  const after = withBlock(before ?? "");
-  if (before === after) return { path, role: "gitattributes", status: "unchanged" };
-  await mkdir(root, { recursive: true });
-  await writeFile(path, after);
-  return { path, role: "gitattributes", status: before === undefined ? "written" : "overwritten" };
+/**
+ * Writes the project files (`applyChanges`); .gitignore gains the rules it lacks. With `preview`
+ * it writes nothing and reports what it would.
+ */
+export async function writeProjectFiles(given: InitOptions): Promise<InitFile[]> {
+  const { options } = withDefaults(given);
+  return applyChanges(await projectChanges(resolve(options.directory), options), options);
 }
 
 const mib = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
@@ -576,6 +661,61 @@ function gitSteps(root: string): InitStep[] {
     detail: `Your Git host meters LFS storage and bandwidth. This library currently holds ${mib(lfsSize(root))} in LFS (committed objects under ${root}).`,
   });
   return steps;
+}
+
+/** The files step: what was written, or with `preview` what the same call without it would do. */
+function filesStep(
+  files: InitFile[],
+  changed: number,
+  conflicts: string[],
+  preview: boolean,
+): InitStep {
+  const count = `${changed} project file${changed === 1 ? "" : "s"}`;
+  if (!preview)
+    return {
+      id: "files",
+      status: "done",
+      detail:
+        changed === 0
+          ? "Every project file is already in place; nothing changed."
+          : `${count} written; ${files.length - changed} unchanged.`,
+    };
+  if (conflicts.length > 0)
+    return {
+      id: "files",
+      status: "refused",
+      detail: `Preview: nothing was written. The same call without preview would refuse (exit 2 invalid_input) and write nothing: ${conflicts.join(", ")} differ${conflicts.length === 1 ? "s" : ""} from what init writes (conflicts). Add overwrite to replace them.`,
+    };
+  return {
+    id: "files",
+    status: "to-run",
+    tool: "init",
+    command: "init",
+    detail:
+      changed === 0
+        ? "Preview: nothing was written, and every project file is already in place, so the same call without preview changes nothing."
+        : `Preview: nothing was written. The same call without preview (apply) would write or change ${count} and leave ${files.length - changed} unchanged; files lists each with its status, and adds for the lines put in .gitignore and .gitattributes.`,
+  };
+}
+
+/** The call that writes what a preview listed: the same options without `preview`. */
+function applyCall(given: InitOptions): NonNullable<InitResult["apply"]> {
+  const { directory, providers, overwrite, realSubjects, preview: _, ...text } = given;
+  const args: Record<string, unknown> = {
+    directory: resolve(directory),
+    ...text,
+    ...(providers !== undefined && { providers: providers.join(",") }),
+    ...(realSubjects && { realSubjects: true }),
+    ...(overwrite && { overwrite: true }),
+  };
+  const flag = (name: string) => `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+  const words = Object.entries(args).flatMap(([name, value]) =>
+    value === true ? [flag(name)] : [flag(name), shellWord(String(value))],
+  );
+  return {
+    command: ["assetgrove", "init", ...words, "--json"].join(" "),
+    mcp: { tool: "init", arguments: args },
+  };
 }
 
 /** Project files that differ from what init writes, refused without `overwrite` (exit 2). */
@@ -663,11 +803,12 @@ export async function initProject(
     if (error instanceof KeyTrackedError) throw new InitRefusedError(error);
     throw error;
   }
-  const files = await writeProjectFiles({ ...options, directory });
-  const { realism, fromLook, fromPreset } = await previewBible(options);
+  const changes = await projectChanges(directory, options);
   const root = libraryConfig(PROFILE_PRESETS[options.profilePreset]!(), directory).root;
-  files.push(await writeGitattributes(root));
+  const files = await applyChanges([...changes, await gitattributesChange(root)], options);
+  const { realism, fromLook, fromPreset } = await previewBible(options);
   const written = files.filter((f) => f.status !== "unchanged").length;
+  const conflicts = files.filter((f) => f.status === "conflict").map((f) => f.path);
   const recipe = keyRecipe(
     harness,
     { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
@@ -703,19 +844,39 @@ export async function initProject(
     );
   const providers = options.providers ?? [];
   const providerIds = limitProviderIds(context.settings, providers, adapters);
+  const projection = {
+    asked: providers,
+    ...(context.env && { env: context.env }),
+    adapters,
+    ...(context.extensions && { operations: context.extensions.operations }),
+  };
+  const facts = providerFacts(context.settings, projection);
+  const suggested = suggestedRoutes(context.settings, projection);
+  const among = facts.map((f) => f.providerId).join(", ");
+  const routing =
+    Object.keys({ ...suggested.roles, ...suggested.routes }).length === 0
+      ? `No roles or routes entry is needed for ${among}: no operation has two providers to choose between, so each takes its one provider's default route (suggestedRoles and suggestedRoutes are empty).`
+      : `Two or more of ${among} have a default route for the same operation, and a command that needs one exits 2 settings_invalid until the settings choose. suggestedRoles and suggestedRoutes are the entries to add under roles and routes, exactly as given, once the confirmation has written the providers' entries: each such operation goes to the first of them (--providers order, then the settings' entries) on that provider's own default model (the prompt-policy check to the first with a measured cut), and the settings then load. To choose another provider, run init with --providers in that order; an entry with another model needs its own estimatedCostUsd.`;
+  const policy = suggested.promptPolicy;
+  const unmeasured =
+    policy !== null && !policy.measured
+      ? ` No cut is measured for the prompt-policy check's route (${policy.provider}, ${policy.model}; promptPolicyRoute), so plan refuses a request with prompt text (exit 2 route_unavailable) until promptPolicy.cuts records one, or a provider with a measured route is added (policy/prompt-policy-cuts.json lists them; docs/prompt-policy.md).`
+      : "";
+  const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen);
   const steps: InitStep[] = [
     {
       id: "guard",
       status: "done",
       detail: "No file the target's repository tracks holds a key.",
     },
+    filesStep(files, written, conflicts, options.preview === true),
     {
-      id: "files",
-      status: "done",
+      id: "accounts",
+      status: unseen.length > 0 ? "needs-person" : "done",
       detail:
-        written === 0
-          ? "Every project file is already in place; nothing changed."
-          : `${written} project file${written === 1 ? "" : "s"} written; ${files.length - written} unchanged.`,
+        unseen.length > 0
+          ? `This process sees no key for ${unseen.map((f) => `${f.providerId} (${f.keyEnv})`).join(", ")}. providers gives each one's signUpUrl, keyUrl and limitKinds: the person opens the account, makes the key and sets a limit there, then follows a key step below. doctor's keys says when the server sees it.`
+          : "This process sees the key of every provider under providers.",
     },
     ...recipe.steps.map(
       (step): InitStep => ({
@@ -731,9 +892,11 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints, roles and routes are the person's hand edits per docs/settings.md. ${routing}${unmeasured}`,
       ...(providerIds.length > 0 && { providerIds }),
-      ...(providers.length > 0 && { suggestedRoles: suggestRoles(providers, adapters) }),
+      suggestedRoles: suggested.roles,
+      suggestedRoutes: suggested.routes,
+      promptPolicyRoute: policy,
     },
     ...gitSteps(root),
     {
@@ -755,7 +918,7 @@ export async function initProject(
       id: "notice.retention",
       status: "notice",
       detail:
-        "Providers may retain what they receive, including prompts and reference images. Every image is sent with its metadata removed: where and when it was taken and the device that took it (EXIF, XMP, IPTC) stay on this machine. A reference image (a photo, an anchor, a bible's or spec's reference) is sent as displayed. providers lists each route's host, upstream vendor and the terms recorded for it. prices lists each default route's price per unit.",
+        "Providers may retain what they receive, including prompts and reference images. Every image is sent with its metadata removed: where and when it was taken and the device that took it (EXIF, XMP, IPTC) stay on this machine. A reference image (a photo, an anchor, a bible's or spec's reference) is sent as displayed. providers lists, per provider, its host, upstream vendors, each route's terms and what its routes carry (receives). prices lists each default route's price per unit.",
       referenceImages: { orientation: "applied", metadata: "removed" },
     },
   ];
@@ -766,13 +929,11 @@ export async function initProject(
     packSettings,
     bibleQuestions: [...BIBLE_QUESTIONS],
     audioQuestions: AUDIO_QUESTIONS.map((q) => ({ ...q, offered: { ...q.offered } })),
-    providers: routeDataFlows(context.settings, {
-      ...(context.env && { env: context.env }),
-      adapters,
-      ...(context.extensions && { operations: context.extensions.operations }),
-    }),
+    providers: facts,
+    sentKinds: SENT_KINDS,
     prices: defaultRoutePrices(),
     files,
+    ...(options.preview && { preview: true as const, conflicts, apply: applyCall(given) }),
     realism,
     ...(options.look !== undefined && { fromLook, fromPreset }),
   };

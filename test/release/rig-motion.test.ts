@@ -21,6 +21,7 @@ import type {
   MotionProfile,
   SkeletonTemplate,
 } from "../../src/model3d/rig/template.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { bipedTemplate, syntheticBiped } from "../fixtures/biped.ts";
@@ -506,6 +507,7 @@ async function world() {
       finishedAt: "2026-11-10T00:00:01.000Z",
       costUsd: 0.65,
       calls: [],
+      digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
     }),
   );
   return { dir, spec, profile, model, modelBytes, provenance, runs: join(dir, "runs") };

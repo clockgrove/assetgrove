@@ -50,7 +50,7 @@ import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
-import { RouteUnavailableError, visionForecastUsd } from "./routes.ts";
+import { OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 import { opaqueRoute } from "./full-frame.ts";
@@ -203,6 +203,13 @@ export class Caller {
         route: name,
       })),
     );
+    // A photo leaves only on an operation declared to carry one, so what init says of a
+    // provider (`providerFacts`) holds for every call.
+    if (references.some((r) => r.photo) && !OPERATION_SENDS[operation]?.includes("photos"))
+      throw new CallRefusedError(
+        operation,
+        "it carries a photo, and OPERATION_SENDS (src/routes.ts) does not list photos for it",
+      );
     const scope = currentRunScope();
     const journal = scope?.journal;
     const callKey = journal?.key({

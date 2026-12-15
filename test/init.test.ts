@@ -1,7 +1,14 @@
 import { resetSettings, settingsPath, writeSettings } from "./fixtures/env.ts";
 import { git } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, symlinkSync, realpathSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
@@ -9,12 +16,17 @@ import { after, test } from "node:test";
 import { parseDocument } from "yaml";
 import { commands } from "../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../src/commands/runner.ts";
-import { routeDataFlows } from "../src/dataflows.ts";
+import { providerFacts, suggestedRoutes } from "../src/dataflows.ts";
 import { REFUSED_VARIABLES, replaceEnv } from "../src/env.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
+import { CORE_ADAPTERS } from "../src/providers/adapter.ts";
+import { ProviderSet } from "../src/providers/index.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { searchSteps } from "../src/init.ts";
-import { loadSettings } from "../src/settings.ts";
+import { OPERATION_ROLES, OPERATION_SENDS } from "../src/routes.ts";
+import { LIMIT_KINDS, loadSettings } from "../src/settings.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
+import { Client } from "@modelcontextprotocol/client";
 
 const temporary: string[] = [];
 after(() => {
@@ -24,6 +36,7 @@ after(() => {
 // Built at run time, so this tracked file never holds an assignment.
 const OPENAI = ["OPENAI", "API", "KEY"].join("_");
 const GATEWAY = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
+const TRIPO = ["TRIPO", "API", "KEY"].join("_");
 const KEY_VALUE = `agk-test-${"fedcba9876543210"}-synthetic-init`;
 
 function tempDir(): string {
@@ -43,15 +56,32 @@ interface Result {
 /** The parsed --json output. */
 interface InitJson {
   defaults: Record<string, string>;
-  files: Array<{ path: string; role: string; status: string }>;
+  files: Array<{ path: string; role: string; status: string; adds?: string[] }>;
+  preview?: boolean;
+  apply: { command: string; mcp: { tool: string; arguments: Record<string, unknown> } };
+  sentKinds: Record<string, string>;
   steps: Array<{
     id: string;
     status: string;
     tool?: string;
     detail: string;
     providerIds?: string[];
+    suggestedRoles?: Record<string, { provider: string; model: string }>;
+    suggestedRoutes?: Record<string, { provider: string; model: string }>;
   }>;
-  providers: unknown;
+  providers: Array<{
+    providerId: string;
+    declared: boolean;
+    host: string | null;
+    upstreams: string[];
+    keyEnv: string;
+    keySeen: boolean;
+    signUpUrl: string;
+    keyUrl: string;
+    limitKinds: string[];
+    receives: Record<string, string[]>;
+  }>;
+  keys: Array<Record<string, unknown>>;
   audioQuestions: Array<{
     field: string;
     question: string;
@@ -301,13 +331,13 @@ test("the settings step needs a person and the key recipe steps follow per harne
     });
     assert.ok(recipe.steps.length > 0);
     const ids = steps.map((s) => s.id);
-    const keySteps = steps.slice(ids.indexOf("files") + 1, ids.indexOf("settings"));
+    const keySteps = steps.slice(ids.indexOf("accounts") + 1, ids.indexOf("settings"));
     assert.deepEqual(
       keySteps.map((s) => s.id),
       recipe.steps.map((s) => s.id),
     );
     for (const step of keySteps) assert.equal(step.status, "needs-person", step.id);
-    assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(routeDataFlows(settings))));
+    assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(providerFacts(settings))));
     // The data-flow notice says how a reference image leaves (#1088).
     const retention = result.json.steps.find((s) => s.id === "notice.retention");
     assert.deepEqual((retention as { referenceImages?: unknown }).referenceImages, {
@@ -328,6 +358,167 @@ function freshMachine(): Record<string, string> {
     ...{ XDG_STATE_HOME: state, LOCALAPPDATA: state },
   };
 }
+
+/** Every file under `dir` and the machine's folders, `.git` included, with its content and mtime. */
+async function everything(dir: string, machine: Record<string, string>) {
+  const out: Record<string, string> = {};
+  const roots = [dir, dirname(machine["XDG_CONFIG_HOME"]!)];
+  for (const root of roots)
+    for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const path = join(entry.parentPath, entry.name);
+      out[path] = `${(await stat(path)).mtimeMs}:${await readFile(path, "base64")}`;
+    }
+  return out;
+}
+
+const APPLIED: Record<string, string> = {
+  "would-write": "written",
+  "would-change": "changed",
+  "would-overwrite": "overwritten",
+  unchanged: "unchanged",
+};
+
+test("init --preview writes nothing, and the same call without it changes exactly the files it listed (#1073)", async () => {
+  const machine = freshMachine();
+  const dir = tempDir();
+  await writeFile(join(dir, ".gitignore"), "node_modules/\n");
+  const args = (...more: string[]) => initArgs(dir, "Synthetic world", more);
+  const before = await everything(dir, machine);
+
+  const preview = await cli(args("--preview"), machine);
+  assert.equal(preview.code, 0, preview.stderr);
+  assert.deepEqual(await everything(dir, machine), before);
+  assert.deepEqual([preview.json.preview, preview.json.conflicts], [true, []]);
+  assert.deepEqual(preview.json.apply.mcp.arguments, {
+    directory: dir,
+    profilePreset: "sprite-32",
+    stylePreset: "cozy-storybook",
+    world: "Synthetic world",
+  });
+
+  // The same call for real reports each file as the preview said it would, and the tree, the
+  // settings and state folders and .git differ in those paths alone.
+  const real = await cli(args(), machine);
+  assert.equal(real.code, 0, real.stderr);
+  assert.deepEqual(
+    real.json.files,
+    preview.json.files.map((f) => ({ ...f, status: APPLIED[f.status] })),
+  );
+  const after = await everything(dir, machine);
+  assert.deepEqual(
+    Object.keys({ ...before, ...after })
+      .filter((path) => after[path] !== before[path])
+      .sort(),
+    real.json.files
+      .filter((f) => f.status !== "unchanged")
+      .map((f) => f.path)
+      .sort(),
+  );
+  const ignore = preview.json.files.find((f) => f.role === "gitignore")!;
+  assert.equal(ignore.status, "would-change");
+  assert.deepEqual((await readFile(ignore.path, "utf8")).split("\n").filter(Boolean), [
+    "node_modules/",
+    ...ignore.adds!,
+  ]);
+  const lfs = preview.json.files.find((f) => f.role === "gitattributes")!;
+  assert.ok(lfs.adds!.some((line) => line.includes("filter=lfs")));
+  assert.ok(lfs.adds!.every((line) => readFileSync(lfs.path, "utf8").split("\n").includes(line)));
+
+  // A differing file: the preview says the call would refuse, and it does; with --overwrite the
+  // preview says it would be replaced, and still writes nothing.
+  const bible = real.json.files.find((f) => f.role === "bible")!.path;
+  await writeFile(bible, "edited\n");
+  const edited = await everything(dir, machine);
+  const conflict = await cli(args("--preview"), machine);
+  assert.equal(conflict.code, 0, conflict.stderr);
+  assert.deepEqual(conflict.json.conflicts, [bible]);
+  assert.equal(conflict.json.files.find((f) => f.path === bible)!.status, "conflict");
+  assert.equal(conflict.json.steps.find((s) => s.id === "files")!.status, "refused");
+  const refused = await cli(args(), machine);
+  assert.deepEqual([refused.code, refused.json.conflicts], [2, [bible]]);
+  const replace = await cli(args("--overwrite", "--preview"), machine);
+  assert.equal(replace.json.files.find((f) => f.path === bible)!.status, "would-overwrite");
+  assert.deepEqual(await everything(dir, machine), edited);
+});
+
+test("over MCP with no settings file, init previews and its apply arguments write what it listed, and doctor says whether the server sees a listed provider's key", async () => {
+  const dir = tempDir();
+  const client = new Client({ name: "assetgrove-init-test", version: "0.0.0" });
+  await connectMcp(client, { env: { ...process.env, ...freshMachine(), [TRIPO]: KEY_VALUE } });
+  try {
+    const call = async (name: string, args: Record<string, unknown>) =>
+      (await client.callTool({ name, arguments: args })).structuredContent as InitJson;
+    const preview = await call("init", { directory: dir, preview: true });
+    assert.deepEqual(await snapshot(dir), {});
+    assert.ok(preview.files.length > 0);
+    assert.ok(preview.files.every((f) => f.status === "would-write"));
+    assert.deepEqual(preview.apply.mcp, { tool: "init", arguments: { directory: dir } });
+    const real = await call("init", preview.apply.mcp.arguments);
+    assert.deepEqual(
+      real.files,
+      preview.files.map((f) => ({ ...f, status: "written" })),
+    );
+    assert.deepEqual(Object.keys(await snapshot(dir)).sort(), real.files.map((f) => f.path).sort());
+
+    const doctor = await call("doctor", { target: dir, offline: true, providers: "tripo" });
+    assert.deepEqual(
+      doctor.keys.map((k) => [k["provider"], k["declared"], k["keyEnv"], k["keySeen"]]),
+      [["tripo", false, TRIPO, true]],
+    );
+    assert.ok(!JSON.stringify(doctor).includes(KEY_VALUE));
+  } finally {
+    await client.close();
+  }
+});
+
+test("with no settings file, init --providers lists each provider's account, key and what it receives, and doctor reports each key (#1074)", async () => {
+  const machine = { ...freshMachine(), [TRIPO]: KEY_VALUE };
+  const dir = tempDir();
+  const asked = ["--providers", "vercel-ai-gateway,tripo"];
+  const result = await cli(initArgs(dir, "Synthetic world", [...asked, "--preview"]), machine);
+  assert.equal(result.code, 0, result.stderr);
+  const [gateway, tripo] = result.json.providers as [
+    InitJson["providers"][0],
+    InitJson["providers"][0],
+  ];
+  assert.deepEqual(
+    [gateway.providerId, gateway.declared, gateway.host, gateway.keyEnv, gateway.keySeen],
+    ["vercel-ai-gateway", false, "ai-gateway.vercel.sh", GATEWAY, false],
+  );
+  assert.deepEqual(
+    [tripo.providerId, tripo.declared, tripo.host, tripo.keyEnv, tripo.keySeen, tripo.upstreams],
+    ["tripo", false, "api.tripo3d.ai", TRIPO, true, []],
+  );
+  assert.ok(gateway.upstreams.includes("google"));
+  for (const provider of [gateway, tripo]) {
+    assert.ok(URL.canParse(provider.signUpUrl) && URL.canParse(provider.keyUrl));
+    assert.ok(provider.limitKinds.length > 0);
+    for (const kind of provider.limitKinds)
+      assert.ok((LIMIT_KINDS as readonly string[]).includes(kind), kind);
+  }
+  // A photo goes only to the providers of the routes that carry one; Tripo is sent the bible's
+  // references and handles of its own models. Every core operation says what it carries.
+  assert.deepEqual(gateway.receives["photos"], ["turnaround", "reference-view"]);
+  assert.deepEqual(tripo.receives, {
+    photos: [],
+    references: ["model3d"],
+    sources: [],
+    library: [],
+    generated: ["rig3d", "clips3d"],
+  });
+  assert.deepEqual(Object.keys(result.json.sentKinds), Object.keys(tripo.receives));
+  assert.deepEqual(Object.keys(OPERATION_SENDS), Object.keys(OPERATION_ROLES));
+  assert.equal(result.json.steps.find((s) => s.id === "accounts")!.status, "needs-person");
+
+  const doctor = await cli(["doctor", "--target", dir, "--offline", ...asked, "--json"], machine);
+  assert.deepEqual(
+    doctor.json.keys.map((k) => [k["provider"], k["keyEnv"], k["keySeen"], k["keyUrl"]]),
+    [gateway, tripo].map((p) => [p.providerId, p.keyEnv, p.keySeen, p.keyUrl]),
+  );
+  for (const output of [result, doctor])
+    assert.ok(!output.stdout.includes(KEY_VALUE) && !output.stderr.includes(KEY_VALUE));
+});
 
 /** `confirm <id>` on that machine, as the person at its terminal who accepts. */
 async function confirmOn(machine: Record<string, string>, id: string) {
@@ -388,6 +579,101 @@ test("with no settings file, the README's settings change and init's settings st
     provider,
     "anthropic",
   ]);
+});
+
+test("declaring exactly what init's settings step suggests leaves settings a paid command's dry run forecasts under", async () => {
+  // Gateway beside Tripo share no operation; OpenAI ahead of the gateway shares most of them.
+  for (const [asked, entries] of [
+    ["vercel-ai-gateway,tripo", false],
+    ["openai,vercel-ai-gateway", true],
+  ] as const) {
+    const machine = freshMachine();
+    const dir = tempDir();
+    const init = await cli(initArgs(dir, "Synthetic world", ["--providers", asked]), machine);
+    assert.equal(init.code, 0, init.stderr);
+    const step = init.json.steps.find((s) => s.id === "settings")!;
+    const suggested = { roles: step.suggestedRoles!, routes: step.suggestedRoutes! };
+    assert.equal(Object.keys({ ...suggested.roles, ...suggested.routes }).length > 0, entries);
+    const limits = step.providerIds!.flatMap((id) => [
+      "--limit",
+      `provider=${id},kind=prepaid,usd=20`,
+    ]);
+    const change = await cli(["settings", "change", ...limits, "--json"], machine);
+    const { confirmation } = (change.json as unknown as { error: { confirmation: { id: string } } })
+      .error;
+    assert.equal((await confirmOn(machine, confirmation.id)).exitCode, 0);
+
+    // The person's hand edit: the suggested entries, exactly as init gave them.
+    const path = join(machine["XDG_CONFIG_HOME"]!, "assetgrove", "settings.json");
+    const settings = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    await writeFile(path, JSON.stringify({ ...settings, ...suggested }));
+
+    const spec = join(dir, "fern.json");
+    await writeFile(
+      spec,
+      JSON.stringify({ kind: "still", assetId: "fern", animationFamily: "idle" }),
+    );
+    const plan = await cli(
+      [
+        "plan",
+        ...["--spec", spec, "--bible", join(dir, ".assetgrove", "art-direction", "BIBLE.md")],
+        ...["--profile", join(dir, ".assetgrove", "profile.json"), "--out", join(dir, "plan.json")],
+        ...["--dry-run", "--json"],
+      ],
+      machine,
+    );
+    assert.equal(plan.code, 0, `${asked}: ${plan.stdout}`);
+    const forecast = plan.json as unknown as {
+      forecastUsd: number;
+      jobs: Array<{ provider: string }>;
+    };
+    assert.ok(forecast.forecastUsd > 0, asked);
+    assert.ok(forecast.jobs.some((job) => job.provider === asked.split(",")[0]));
+  }
+});
+
+test("for each core adapter alone and each ordered pair, the settings with init's suggestion load, and every operation is on the default route of the first that serves it", () => {
+  const core = CORE_ADAPTERS.filter((adapter) => adapter.account !== undefined);
+  const sets = [
+    ...core.map((a) => [a]),
+    ...core.flatMap((a) => core.filter((b) => b !== a).map((b) => [a, b])),
+  ];
+  for (const set of sets) {
+    const asked = set.map((adapter) => adapter.id);
+    const providers = Object.fromEntries(asked.map((id) => [id, {}]));
+    const base = { providers: {}, roles: {}, routes: {}, path: settingsPath };
+    const { promptPolicy, ...suggested } = suggestedRoutes(base, { asked });
+    // Once each has its entry, the suggestion is still what the settings need.
+    assert.deepEqual(suggestedRoutes({ ...base, providers }, { asked }).roles, suggested.roles);
+    if (set.length === 1) assert.deepEqual(suggested, { roles: {}, routes: {} });
+
+    // Loading refuses a role or route with no price (settings_invalid).
+    const { routes } = ProviderSet.fromSettings({ ...base, providers, ...suggested }, { env: {} });
+    for (const operation of Object.keys(OPERATION_ROLES)) {
+      const serving = set.filter((adapter) => adapter.defaultRoutes?.[operation] !== undefined);
+      if (serving.length === 0) continue;
+      // The prompt-policy check runs only where a cut is measured: on the gateway when it is there.
+      const first =
+        (operation === "prompt-policy" && serving.find((a) => a.id === "vercel-ai-gateway")) ||
+        serving[0]!;
+      const route = routes[operation]!;
+      assert.deepEqual(
+        [route.provider, route.model],
+        [first.id, first.defaultRoutes![operation]!.model],
+        `${asked.join(",")}: ${operation}`,
+      );
+      if (operation === "prompt-policy")
+        assert.equal(promptPolicy?.measured, first.id === "vercel-ai-gateway", asked.join(","));
+    }
+  }
+  // What docs/settings.md says the gateway beside Anthropic needs, and beside Tripo.
+  const roles = (asked: string[]) =>
+    Object.keys(
+      suggestedRoutes({ providers: {}, roles: {}, routes: {}, path: settingsPath }, { asked })
+        .roles,
+    );
+  assert.deepEqual(roles(["anthropic", "vercel-ai-gateway"]), ["vision", "decisions", "planning"]);
+  assert.deepEqual(roles(["vercel-ai-gateway", "tripo"]), []);
 });
 
 test("with no provider in the settings a paid command's route_unavailable names the ids init's settings step names; with one, none", async () => {

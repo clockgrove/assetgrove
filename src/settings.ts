@@ -57,6 +57,8 @@ export const LIMIT_KINDS = [
   "unlimited",
 ] as const;
 
+export type LimitKind = (typeof LIMIT_KINDS)[number];
+
 const limitSchema = z
   .strictObject({
     kind: z.enum(LIMIT_KINDS),

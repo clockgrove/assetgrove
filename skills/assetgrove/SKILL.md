@@ -50,7 +50,7 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 ### Set up a target
 
 1. Run `doctor` and read `ready`: while `ready.now` is false, run `ready.fixes` in order and run `doctor` again. Then run `init`, then walk the person through the `steps` it returns. These cover the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. Each entry's `provider` comes from the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file), never another name: an id that is neither a settings entry nor a core adapter id exits 2. A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
-2. Draft the bible with the person from `bibleQuestions`. Show them `providers`: where each route sends data.
+2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
 `--bible` is the target's `.assetgrove/art-direction/BIBLE.md`. `stage`, `generate-sheet`, `import` and `look-dev` also need reference images of the subject and, for 2D, a `perspective` sample. A bible fresh from `init` has neither, so use `plan` and `apply` until the person adds them. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md).

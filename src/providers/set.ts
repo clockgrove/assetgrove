@@ -5,7 +5,7 @@ import type { ToolScope } from "../extension/tools.ts";
  * the `Caller` records the call as `<providerId>:<operation>:<model>`.
  */
 import type { Env } from "../env.ts";
-import { InputError, ProviderError } from "../errors.ts";
+import { InputError, ProviderError, SettingsError } from "../errors.ts";
 import type {
   Billing,
   DecisionRequest,
@@ -21,7 +21,16 @@ import type { Script } from "../gateway/scripted.ts";
 import { promptPolicyCut } from "../policy/cuts.ts";
 import type { PromptPolicyCut } from "../policy/cuts.ts";
 import { enforcePromptPolicy } from "../policy/text.ts";
-import { resolveRoutes, roleOf, OPERATION_ROLES } from "../routes.ts";
+import {
+  knownOperations,
+  OPERATION_ROLES,
+  PROMPT_POLICY_OPERATION,
+  resolveRoute,
+  resolveRoutes,
+  roleOf,
+  RouteAmbiguousError,
+  RouteUnavailableError,
+} from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import type { Settings } from "../settings.ts";
 import { adapterOf, CORE_ADAPTERS, createProviders, gatewayAdapter } from "./adapter.ts";
@@ -215,33 +224,104 @@ export function limitProviderIds(
   return [...entries, ...wanted.filter((id) => core.has(id) && !used.has(id))];
 }
 
-/** A role's suggested route: the adapter that would serve it and the model. */
-export interface SuggestedRole {
+/** A suggested `roles` or `routes` entry: the provider's id in the settings and the model. */
+export interface SuggestedRoute {
   provider: string;
   model: string;
 }
 
+/** The entries init suggests adding to the settings' `roles` and `routes`, as given. */
+export interface RouteSuggestion {
+  roles: Record<string, SuggestedRoute>;
+  routes: Record<string, SuggestedRoute>;
+  /**
+   * The route the prompt-policy check takes with them, and whether a cut is measured for it
+   * (`promptPolicyCut`): on an unmeasured one a request with prompt text is refused at plan. Null
+   * when no provider serves it.
+   */
+  promptPolicy: (SuggestedRoute & { measured: boolean }) | null;
+}
+
 /**
- * The roles init suggests for these adapters: each role served by the first adapter (in the given
- * order) whose default routes include an operation of that role, with that route's model.
+ * What the settings must add so that no operation is left to two providers: each operation two or
+ * more of `providers` have a default for, and the settings route to none, goes to the first of
+ * `prefer` among them on that provider's own default model. Operations with one provider, or with
+ * a route or role already, get nothing: `{}` twice says the settings need no entry.
+ *
+ * A role is one (provider, model) pair for every operation of the role, so it is suggested only
+ * where the resolver honours it for all of them: an operation it would move off its default pair
+ * takes a `routes` entry that keeps the pair, and a role that would route an operation with no
+ * known price (`settings_invalid`) is left out for the operations' own `routes` entries. Settings
+ * that add both objects read with every operation on a priced default route. The prompt-policy
+ * check, which runs only on a measured route, goes to the first of `prefer` that has one.
  */
-export function suggestRoles(
-  adapterIds: readonly string[],
-  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
-): Record<string, SuggestedRole> {
-  const roles: Record<string, SuggestedRole> = {};
-  for (const id of adapterIds) {
-    const adapter = adapters.find((a) => a.id === id);
-    if (adapter === undefined) continue;
-    for (const [operation, route] of Object.entries(adapter.defaultRoutes ?? {})) {
-      const role = roleOf(operation);
-      if (role === undefined || roles[role] !== undefined) continue;
-      // The role's first operation in the table names its model (still for image, edit for edit).
-      const first = Object.keys(OPERATION_ROLES).find(
-        (op) => OPERATION_ROLES[op] === role && adapter.defaultRoutes?.[op] !== undefined,
-      );
-      roles[role] = { provider: id, model: (adapter.defaultRoutes?.[first!] ?? route).model };
+export function suggestRoutes(
+  settings: Pick<Settings, "roles" | "routes"> & {
+    promptPolicy?: Pick<Settings["promptPolicy"], "cuts">;
+  },
+  providers: readonly ConfiguredProvider[],
+  prefer: readonly string[],
+  operations: Readonly<Record<string, string>> = OPERATION_ROLES,
+): RouteSuggestion {
+  const known = knownOperations(settings, operations);
+  // A resolved route names the provider that serves it.
+  const pair = (route: Route): SuggestedRoute => ({
+    provider: route.provider!,
+    model: route.model,
+  });
+  const measured = ({ provider, model }: SuggestedRoute): boolean => {
+    const adapter = providers.find((p) => p.id === provider)!.adapter.id;
+    return promptPolicyCut(adapter, model, settings.promptPolicy?.cuts ?? {}) !== undefined;
+  };
+  /** The route each operation has now, or would on its first preferred provider alone. */
+  const wanted = new Map<string, SuggestedRoute>();
+  const open: string[] = [];
+  for (const operation of known) {
+    try {
+      wanted.set(operation, pair(resolveRoute(settings, operation, providers, operations)));
+    } catch (error) {
+      if (error instanceof RouteUnavailableError) continue;
+      if (!(error instanceof RouteAmbiguousError)) throw error;
+      const alone = prefer
+        .filter((id) => error.candidates.includes(id))
+        .map((id) => {
+          const only = providers.filter((p) => p.id === id);
+          return pair(resolveRoute(settings, operation, only, operations));
+        });
+      const first =
+        (operation === PROMPT_POLICY_OPERATION ? alone.find(measured) : undefined) ?? alone[0];
+      if (first === undefined) continue;
+      wanted.set(operation, first);
+      open.push(operation);
     }
   }
-  return roles;
+  const policy = wanted.get(PROMPT_POLICY_OPERATION);
+  const suggestion: RouteSuggestion = {
+    roles: {},
+    routes: {},
+    promptPolicy: policy ? { ...policy, measured: measured(policy) } : null,
+  };
+  for (const role of new Set(open.map((operation) => roleOf(operation, operations)!))) {
+    const mine = open.filter((operation) => roleOf(operation, operations) === role);
+    const entry = wanted.get(mine[0]!)!;
+    const under = { ...settings, roles: { ...settings.roles, [role]: entry } };
+    /** The role's operations the entry would give another route than the wanted one, or none. */
+    const moved = known.filter((operation) => {
+      if (roleOf(operation, operations) !== role) return false;
+      const want = wanted.get(operation);
+      try {
+        const got = resolveRoute(under, operation, providers, operations);
+        return want !== undefined && (got.provider !== want.provider || got.model !== want.model);
+      } catch (error) {
+        if (error instanceof RouteUnavailableError) return want !== undefined;
+        if (error instanceof SettingsError) return true;
+        throw error;
+      }
+    });
+    const usable = moved.every((operation) => wanted.has(operation));
+    if (usable) suggestion.roles[role] = entry;
+    for (const operation of usable ? moved : mine)
+      suggestion.routes[operation] = wanted.get(operation)!;
+  }
+  return suggestion;
 }
