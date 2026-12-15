@@ -141,7 +141,8 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   assert.equal(forecast.paid, true);
   assert.equal(forecast.estimateUsd, doc(planned)["plan"].estimateUsd);
 
-  const r = await cli([...args, "--json"]);
+  const log = join(w.dir, "decisions.log");
+  const r = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const check = doc(r);
   assert.deepEqual(
@@ -180,6 +181,48 @@ test("--check-photos reports each wanted view as covered or missing, with its co
   assert.equal(existsSync(join(runDir, "turnaround.json")), false);
   assert.equal(existsSync(join(runDir, "c1")), false);
   for (const photo of w.photos) assert.ok(!r.stdout.includes(photo));
+
+  // The run's record, as the executor writes it for every paid run: the whole result in
+  // state.json, the spend and its confirmation in run.json, and one journal entry per call with
+  // the photo's hash, the model, the cost and the answer.
+  const json = async (...file: string[]) =>
+    JSON.parse(await readFile(join(runDir, ...file), "utf8"));
+  const state = await json("state.json");
+  assert.equal(state.status, "finished");
+  for (const field of ["coverage", "missing", "photos", "spentUsd"])
+    assert.deepEqual(state.outcome.fields[field], check[field], field);
+  const run = await json("run.json");
+  assert.equal(run.spentUsd, check["spentUsd"]);
+  assert.equal(run.confirmation.kind, "spend");
+  const journal = await Promise.all(
+    (await readdir(join(runDir, "calls"))).map((f) => json("calls", f)),
+  );
+  assert.deepEqual(
+    journal
+      .filter((c) => c.operation === "reference-view")
+      .map((c) => [
+        c.record.referenceHashes[0],
+        c.record.model,
+        c.record.costUsd,
+        c.result.answer.choice,
+      ])
+      .sort(),
+    check["photos"]
+      .map((p: Record<string, unknown>) => [p["sha256"], p["model"], p["costUsd"], p["view"]])
+      .sort(),
+  );
+
+  // The same request again returns the finished run: no decision is made and nothing is spent.
+  const ledger: string = doc(planned)["spend"].ledger;
+  const spent = await readFile(ledger, "utf8");
+  const again = await cli([...args, "--json"], { SCRIPT_PHOTO_VIEW_LOG: log });
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  assert.equal(doc(again)["reused"], true);
+  for (const field of ["coverage", "missing", "photos", "spentUsd", "runDir"])
+    assert.deepEqual(doc(again)[field], check[field], field);
+  assert.equal((await readFile(log, "utf8")).trim().split("\n").length, 2);
+  assert.equal(await readFile(ledger, "utf8"), spent);
+  assert.equal((await readdir(join(runDir, "calls"))).length, journal.length);
 });
 
 test("photos to a picked turnaround, and the lock is read by later runs with no hand edit", async () => {
