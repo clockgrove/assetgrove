@@ -10,7 +10,7 @@ import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
-import { providerFacts, type ProviderFacts } from "./dataflows.ts";
+import { providerFacts, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
@@ -22,7 +22,7 @@ import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extens
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
-import { limitProviderIds, suggestRoles, type SuggestedRole } from "./providers/set.ts";
+import { limitProviderIds, type RouteSuggestion, type SuggestedRoute } from "./providers/set.ts";
 import { SENT_KINDS } from "./routes.ts";
 import type { Settings } from "./settings.ts";
 import type { TargetProfile } from "./types.ts";
@@ -273,8 +273,15 @@ export interface InitStep {
   rules?: unknown;
   /** A key step's harness config keys and their values. */
   settings?: Record<string, boolean>;
-  /** For the settings step: the roles proposed for `--providers`, to declare by hand. */
-  suggestedRoles?: Record<string, SuggestedRole>;
+  /**
+   * For the settings step: the entries the settings' `roles` and `routes` need so that no
+   * operation is left to two providers (`suggestRoutes`), for the person to add as given; both
+   * empty when they need none.
+   */
+  suggestedRoles?: Record<string, SuggestedRoute>;
+  suggestedRoutes?: Record<string, SuggestedRoute>;
+  /** For the settings step: the route of the prompt-policy check with them, and whether a cut is measured for it. */
+  promptPolicyRoute?: RouteSuggestion["promptPolicy"];
   /** For the settings step: the ids a `settings_change` limit takes as `provider` under these settings. */
   providerIds?: string[];
   /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
@@ -837,12 +844,24 @@ export async function initProject(
     );
   const providers = options.providers ?? [];
   const providerIds = limitProviderIds(context.settings, providers, adapters);
-  const facts = providerFacts(context.settings, {
+  const projection = {
     asked: providers,
     ...(context.env && { env: context.env }),
     adapters,
     ...(context.extensions && { operations: context.extensions.operations }),
-  });
+  };
+  const facts = providerFacts(context.settings, projection);
+  const suggested = suggestedRoutes(context.settings, projection);
+  const among = facts.map((f) => f.providerId).join(", ");
+  const routing =
+    Object.keys({ ...suggested.roles, ...suggested.routes }).length === 0
+      ? `No roles or routes entry is needed for ${among}: no operation has two providers to choose between, so each takes its one provider's default route (suggestedRoles and suggestedRoutes are empty).`
+      : `Two or more of ${among} have a default route for the same operation, and a command that needs one exits 2 settings_invalid until the settings choose. suggestedRoles and suggestedRoutes are the entries to add under roles and routes, exactly as given, once the confirmation has written the providers' entries: each such operation goes to the first of them (--providers order, then the settings' entries) on that provider's own default model (the prompt-policy check to the first with a measured cut), and the settings then load. To choose another provider, run init with --providers in that order; an entry with another model needs its own estimatedCostUsd.`;
+  const policy = suggested.promptPolicy;
+  const unmeasured =
+    policy !== null && !policy.measured
+      ? ` No cut is measured for the prompt-policy check's route (${policy.provider}, ${policy.model}; promptPolicyRoute), so plan refuses a request with prompt text (exit 2 route_unavailable) until promptPolicy.cuts records one, or a provider with a measured route is added (policy/prompt-policy-cuts.json lists them; docs/prompt-policy.md).`
+      : "";
   const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen);
   const steps: InitStep[] = [
     {
@@ -873,9 +892,11 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints and roles are hand edits per docs/settings.md${providers.length > 0 ? `; suggestedRoles lists the roles for ${providers.join(", ")}` : ""}.`,
+      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints, roles and routes are the person's hand edits per docs/settings.md. ${routing}${unmeasured}`,
       ...(providerIds.length > 0 && { providerIds }),
-      ...(providers.length > 0 && { suggestedRoles: suggestRoles(providers, adapters) }),
+      suggestedRoles: suggested.roles,
+      suggestedRoutes: suggested.routes,
+      promptPolicyRoute: policy,
     },
     ...gitSteps(root),
     {

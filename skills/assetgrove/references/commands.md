@@ -27,7 +27,7 @@ A paid command (one `estimate` takes) runs in two steps.
 init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--harness claude-code] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
 ```
 
-Sets up a target repository, returning next steps. Non-interactive; calls no model. `--world` defaults to the folder name. Writes:
+Sets up a target repository. Non-interactive; calls no model. `--world` defaults to the folder name. Writes:
 
 - `.assetgrove/profile.json` from `sprite-32` (default; pixel, 32x32), `sprite-64` (smooth, 64x64), `painted` (stills, `fullFrame` scenes; no frame size) or `model-3d` (`character-3d`, `prop-3d`; `model3d` budgets, no `animationFamily`).
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real pets or objects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
@@ -37,8 +37,8 @@ Idempotent. Exits 2, writing nothing: `invalid_input` (`conflicts`: differing fi
 
 Returns:
 
-- `defaults`: options init filled; `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, `--harness` key recipe, `settings` (`settings_change`, limit `provider` from `providerIds`), `spend-check` and notices.
-- `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, any `delegation`.
+- `defaults`: options init filled; `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, `--harness` key recipe, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
+- `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`, `preview`.
 

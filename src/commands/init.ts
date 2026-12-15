@@ -58,7 +58,10 @@ Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_track
 written), files, accounts, the key recipe's steps for --harness (needs-person), settings (needs-person: the
 agent calls settings_change once with the caps and a limit for each provider of the step's
 providerIds, which are the settings' provider entries, else the adapter whose entry a confirmed
-limit creates), spend-check (to-run)
+limit creates; its suggestedRoles and suggestedRoutes are the roles and routes entries the person
+adds by hand, exactly as given, so that no operation is left to two providers, both empty when the
+settings need none, and its promptPolicyRoute {provider, model, measured} the prompt-policy
+check's route with them), spend-check (to-run)
 and two notices; realism {field, value, from}, the bible's axes.realism and whether the look,
 realSubjects or the stylePreset set it; with --look, fromLook and fromPreset; bibleQuestions to
 draft the bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
@@ -176,7 +179,17 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
           ([option, value]) => `[default] ${option}: ${value}`,
         ),
         `[bible] ${result.realism.field}: ${result.realism.value} (from ${result.realism.from})`,
-        ...result.steps.map((step) => `[${step.status}] ${step.id}: ${step.detail}`),
+        ...result.steps.flatMap((step) => {
+          const add = { roles: step.suggestedRoles ?? {}, routes: step.suggestedRoutes ?? {} };
+          return [
+            `[${step.status}] ${step.id}: ${step.detail}`,
+            ...Object.entries(add).flatMap(([field, entries]) =>
+              Object.keys(entries).length > 0
+                ? [`  add to "${field}": ${JSON.stringify(entries)}`]
+                : [],
+            ),
+          ];
+        }),
         ...(result.preview
           ? [
               "",

@@ -16,9 +16,11 @@ import { after, test } from "node:test";
 import { parseDocument } from "yaml";
 import { commands } from "../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../src/commands/runner.ts";
-import { providerFacts } from "../src/dataflows.ts";
+import { providerFacts, suggestedRoutes } from "../src/dataflows.ts";
 import { REFUSED_VARIABLES, replaceEnv } from "../src/env.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
+import { CORE_ADAPTERS } from "../src/providers/adapter.ts";
+import { ProviderSet } from "../src/providers/index.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { searchSteps } from "../src/init.ts";
 import { OPERATION_ROLES, OPERATION_SENDS } from "../src/routes.ts";
@@ -64,6 +66,8 @@ interface InitJson {
     tool?: string;
     detail: string;
     providerIds?: string[];
+    suggestedRoles?: Record<string, { provider: string; model: string }>;
+    suggestedRoutes?: Record<string, { provider: string; model: string }>;
   }>;
   providers: Array<{
     providerId: string;
@@ -575,6 +579,101 @@ test("with no settings file, the README's settings change and init's settings st
     provider,
     "anthropic",
   ]);
+});
+
+test("declaring exactly what init's settings step suggests leaves settings a paid command's dry run forecasts under", async () => {
+  // Gateway beside Tripo share no operation; OpenAI ahead of the gateway shares most of them.
+  for (const [asked, entries] of [
+    ["vercel-ai-gateway,tripo", false],
+    ["openai,vercel-ai-gateway", true],
+  ] as const) {
+    const machine = freshMachine();
+    const dir = tempDir();
+    const init = await cli(initArgs(dir, "Synthetic world", ["--providers", asked]), machine);
+    assert.equal(init.code, 0, init.stderr);
+    const step = init.json.steps.find((s) => s.id === "settings")!;
+    const suggested = { roles: step.suggestedRoles!, routes: step.suggestedRoutes! };
+    assert.equal(Object.keys({ ...suggested.roles, ...suggested.routes }).length > 0, entries);
+    const limits = step.providerIds!.flatMap((id) => [
+      "--limit",
+      `provider=${id},kind=prepaid,usd=20`,
+    ]);
+    const change = await cli(["settings", "change", ...limits, "--json"], machine);
+    const { confirmation } = (change.json as unknown as { error: { confirmation: { id: string } } })
+      .error;
+    assert.equal((await confirmOn(machine, confirmation.id)).exitCode, 0);
+
+    // The person's hand edit: the suggested entries, exactly as init gave them.
+    const path = join(machine["XDG_CONFIG_HOME"]!, "assetgrove", "settings.json");
+    const settings = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    await writeFile(path, JSON.stringify({ ...settings, ...suggested }));
+
+    const spec = join(dir, "fern.json");
+    await writeFile(
+      spec,
+      JSON.stringify({ kind: "still", assetId: "fern", animationFamily: "idle" }),
+    );
+    const plan = await cli(
+      [
+        "plan",
+        ...["--spec", spec, "--bible", join(dir, ".assetgrove", "art-direction", "BIBLE.md")],
+        ...["--profile", join(dir, ".assetgrove", "profile.json"), "--out", join(dir, "plan.json")],
+        ...["--dry-run", "--json"],
+      ],
+      machine,
+    );
+    assert.equal(plan.code, 0, `${asked}: ${plan.stdout}`);
+    const forecast = plan.json as unknown as {
+      forecastUsd: number;
+      jobs: Array<{ provider: string }>;
+    };
+    assert.ok(forecast.forecastUsd > 0, asked);
+    assert.ok(forecast.jobs.some((job) => job.provider === asked.split(",")[0]));
+  }
+});
+
+test("for each core adapter alone and each ordered pair, the settings with init's suggestion load, and every operation is on the default route of the first that serves it", () => {
+  const core = CORE_ADAPTERS.filter((adapter) => adapter.account !== undefined);
+  const sets = [
+    ...core.map((a) => [a]),
+    ...core.flatMap((a) => core.filter((b) => b !== a).map((b) => [a, b])),
+  ];
+  for (const set of sets) {
+    const asked = set.map((adapter) => adapter.id);
+    const providers = Object.fromEntries(asked.map((id) => [id, {}]));
+    const base = { providers: {}, roles: {}, routes: {}, path: settingsPath };
+    const { promptPolicy, ...suggested } = suggestedRoutes(base, { asked });
+    // Once each has its entry, the suggestion is still what the settings need.
+    assert.deepEqual(suggestedRoutes({ ...base, providers }, { asked }).roles, suggested.roles);
+    if (set.length === 1) assert.deepEqual(suggested, { roles: {}, routes: {} });
+
+    // Loading refuses a role or route with no price (settings_invalid).
+    const { routes } = ProviderSet.fromSettings({ ...base, providers, ...suggested }, { env: {} });
+    for (const operation of Object.keys(OPERATION_ROLES)) {
+      const serving = set.filter((adapter) => adapter.defaultRoutes?.[operation] !== undefined);
+      if (serving.length === 0) continue;
+      // The prompt-policy check runs only where a cut is measured: on the gateway when it is there.
+      const first =
+        (operation === "prompt-policy" && serving.find((a) => a.id === "vercel-ai-gateway")) ||
+        serving[0]!;
+      const route = routes[operation]!;
+      assert.deepEqual(
+        [route.provider, route.model],
+        [first.id, first.defaultRoutes![operation]!.model],
+        `${asked.join(",")}: ${operation}`,
+      );
+      if (operation === "prompt-policy")
+        assert.equal(promptPolicy?.measured, first.id === "vercel-ai-gateway", asked.join(","));
+    }
+  }
+  // What docs/settings.md says the gateway beside Anthropic needs, and beside Tripo.
+  const roles = (asked: string[]) =>
+    Object.keys(
+      suggestedRoutes({ providers: {}, roles: {}, routes: {}, path: settingsPath }, { asked })
+        .roles,
+    );
+  assert.deepEqual(roles(["anthropic", "vercel-ai-gateway"]), ["vision", "decisions", "planning"]);
+  assert.deepEqual(roles(["vercel-ai-gateway", "tripo"]), []);
 });
 
 test("with no provider in the settings a paid command's route_unavailable names the ids init's settings step names; with one, none", async () => {

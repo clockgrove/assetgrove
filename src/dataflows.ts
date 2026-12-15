@@ -13,7 +13,7 @@ import {
   type ConfiguredProvider,
   type ProviderAdapter,
 } from "./providers/adapter.ts";
-import { limitProviderIds } from "./providers/set.ts";
+import { limitProviderIds, suggestRoutes, type RouteSuggestion } from "./providers/set.ts";
 import {
   knownOperations,
   OPERATION_SENDS,
@@ -45,7 +45,9 @@ export function upstreamOf(adapterId: string, model: string): string | null {
   return adapterId === "vercel-ai-gateway" && slash > 0 ? model.slice(0, slash) : null;
 }
 
-type FlowSettings = Pick<Settings, "providers" | "roles" | "routes" | "path">;
+type FlowSettings = Pick<Settings, "providers" | "roles" | "routes" | "path"> & {
+  promptPolicy?: Pick<Settings["promptPolicy"], "cuts">;
+};
 
 interface FlowOptions {
   env?: Env;
@@ -63,18 +65,13 @@ export function routeDataFlows(settings: FlowSettings, options: FlowOptions = {}
     env: options.env ?? {},
     ...(options.adapters && { adapters: options.adapters }),
   });
-  return flowsOf(settings, configured, options.operations, []);
+  return flowsOf(settings, configured, options.operations);
 }
 
-/**
- * The flows over `configured`. An operation several could serve goes to the first of `prefer`
- * among them, as init's `suggestedRoles` proposes; with none of them there it is left out.
- */
 function flowsOf(
   settings: FlowSettings,
   configured: ConfiguredProvider[],
   operations: Readonly<Record<string, string>> | undefined,
-  prefer: readonly string[],
 ): RouteDataFlow[] {
   const flows: RouteDataFlow[] = [];
   for (const operation of knownOperations(settings, operations)) {
@@ -82,12 +79,8 @@ function flowsOf(
     try {
       route = resolveRoute(settings, operation, configured, operations);
     } catch (error) {
-      if (error instanceof RouteUnavailableError) continue;
-      if (!(error instanceof RouteAmbiguousError)) throw error;
-      const first = prefer.find((id) => error.candidates.includes(id));
-      if (first === undefined) continue;
-      const only = configured.filter((c) => c.id === first);
-      route = resolveRoute(settings, operation, only, operations);
+      if (error instanceof RouteUnavailableError || error instanceof RouteAmbiguousError) continue;
+      throw error;
     }
     const provider = configured.find((c) => c.id === route.provider)!;
     const host = provider.provider.billing.hosts[0] ?? null;
@@ -177,12 +170,12 @@ export function providerKeys(
 }
 
 /**
- * `providerKeys`, each with its host and what its routes carry. A provider with no entry yet is
- * routed as one with an empty entry, so the list says what it serves before any settings file
- * exists; one that cannot be made without its entry (an endpoint the settings must name) has no
- * routes. Makes no call.
+ * The providers `providerKeys` lists, each made with its entry, or an empty one where the settings
+ * hold none yet; one that cannot be made without its entry (an endpoint the settings must name)
+ * is left out. With them, the `roles` and `routes` entries the settings need (`suggestRoutes`):
+ * an operation several could serve goes to the first `asked` names, then the first of the rest.
  */
-export function providerFacts(settings: FlowSettings, options: FactOptions = {}): ProviderFacts[] {
+function projected(settings: FlowSettings, options: FactOptions) {
   const adapters = options.adapters ?? CORE_ADAPTERS;
   const keys = providerKeys(settings, options);
   const configured = keys.flatMap(({ providerId }) => {
@@ -199,7 +192,41 @@ export function providerFacts(settings: FlowSettings, options: FactOptions = {})
       throw error;
     }
   });
-  const flows = flowsOf(settings, configured, options.operations, options.asked ?? []);
+  const prefer = [
+    ...(options.asked ?? []).flatMap((id) => keys.filter((k) => k.adapter === id)),
+    ...keys,
+  ].map((k) => k.providerId);
+  const suggested = suggestRoutes(settings, configured, prefer, options.operations);
+  return { keys, configured, suggested };
+}
+
+/**
+ * What the settings must add so that each operation has one provider, once every provider of
+ * `providerKeys` has its entry: `{}` twice when they need nothing. Makes no call.
+ */
+export function suggestedRoutes(
+  settings: FlowSettings,
+  options: FactOptions = {},
+): RouteSuggestion {
+  return projected(settings, options).suggested;
+}
+
+/**
+ * `providerKeys`, each with its host and what its routes carry. A provider with no entry yet is
+ * routed as one with an empty entry, and an operation several could serve as `suggestedRoutes`
+ * sends it, so the list says what each serves before any settings file exists. Makes no call.
+ */
+export function providerFacts(settings: FlowSettings, options: FactOptions = {}): ProviderFacts[] {
+  const { keys, configured, suggested } = projected(settings, options);
+  const flows = flowsOf(
+    {
+      ...settings,
+      roles: { ...settings.roles, ...suggested.roles },
+      routes: { ...settings.routes, ...suggested.routes },
+    },
+    configured,
+    options.operations,
+  );
   return keys.map((key) => {
     const own = flows.filter((f) => f.providerId === key.providerId);
     const made = configured.find((c) => c.id === key.providerId);

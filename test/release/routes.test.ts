@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { ProviderSet, suggestRoles } from "../../src/providers/index.ts";
+import { ProviderSet } from "../../src/providers/index.ts";
 import {
   defaultRoutes,
   GATEWAY_DEFAULT_ROUTES,
@@ -271,25 +271,6 @@ test("a stage call record shows <providerId>:<operation>:<model>", async () => {
     `mine:edit:${defaultRoutes.edit.model}`,
     `mine:vision:${defaultRoutes.vision.model}`,
   ]);
-});
-
-test("suggestRoles gives each role of the adapters' defaults, first adapter first", () => {
-  const roles = suggestRoles(["vercel-ai-gateway", "tripo"]);
-  assert.deepEqual(roles["image"], {
-    provider: "vercel-ai-gateway",
-    model: defaultRoutes.still.model,
-  });
-  assert.deepEqual(roles["edit"], {
-    provider: "vercel-ai-gateway",
-    model: defaultRoutes.edit.model,
-  });
-  assert.equal(roles["vision"]?.provider, "vercel-ai-gateway");
-  assert.equal(roles["decisions"]?.model, defaultRoutes.identity.model);
-  assert.equal(roles["planning"]?.provider, "vercel-ai-gateway");
-  assert.deepEqual(roles["model3d"], { provider: "tripo", model: defaultRoutes.model3d.model });
-  assert.equal(roles["rig3d"]?.provider, "tripo");
-  assert.equal(roles["clips3d"]?.provider, "tripo");
-  assert.deepEqual(suggestRoles(["openai-compatible"]), {});
 });
 
 test("an override that changes the (provider, model) pair takes nothing else from the default and must set its estimate", () => {
