@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadProfile, loadStyleBible, readJson, readModel } from "../../src/inputs.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { lookDev } from "../../src/model3d/lookdev/command.ts";
 import { readProvenance } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -21,7 +22,13 @@ import { parseGlb } from "../../src/model3d/glb.ts";
 import { sha256 } from "../../src/request.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
-import { quadrupedIdle, quadrupedPaw, quadrupedTemplate, walkGait } from "../fixtures/quadruped.ts";
+import {
+  quadrupedIdle,
+  quadrupedPaw,
+  quadrupedTemplate,
+  syntheticQuadruped,
+  walkGait,
+} from "../fixtures/quadruped.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-quadruped-script.ts", import.meta.url));
@@ -310,6 +317,38 @@ test("look-dev refuses a spec missing a value the layout names, before any paid 
     assert.match(doc(r)["error"].message, /layout\.media needs spec\.animationFamily/);
     assert.equal(existsSync(w.runs), false, "a run was started");
   }
+});
+
+test("look-dev refuses a model whose record and mark declare no source type before any run; a hand-made one it repaints is handed off as a composite", async () => {
+  const w = await world();
+  const outside = { model: join(w.dir, "outside.glb"), provenance: join(w.dir, "outside.json") };
+  await writeFile(outside.model, syntheticQuadruped({ providerRig: true, atlasUvs: true }));
+  await writeFile(outside.provenance, JSON.stringify({ calls: [] }));
+  const refused = await cli(lookDevArgs(w, outside));
+  assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+  assert.equal(doc(refused)["error"].code, "invalid_input");
+  assert.match(doc(refused)["error"].message, /digitalSourceType/);
+  assert.equal(existsSync(w.runs), false, "a run was started");
+
+  const stated = { calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human };
+  await writeFile(outside.provenance, JSON.stringify(stated));
+  const rigged = await cli([
+    ...["rig", "--model", outside.model, "--provenance", outside.provenance, "--json"],
+    ...["--spec", w.files.spec, "--profile", w.files.profile, "--runs", join(w.dir, "rigged")],
+  ]);
+  assert.equal(rigged.code, 0, rigged.stdout + rigged.stderr);
+  const c1 = doc(rigged)["candidates"][0];
+  assert.equal(c1.provenance.digitalSourceType, DIGITAL_SOURCE_TYPES.human);
+  const provenance = join(w.dir, "rigged.json");
+  await writeFile(provenance, JSON.stringify(c1.provenance));
+  const r = await cli(lookDevArgs(w, { model: join(doc(rigged)["runDir"], c1.file), provenance }));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const picked = await cli([
+    ...["pick", "--run", doc(r)["runDir"], "--candidate", "c1", "--target", w.target, "--json"],
+  ]);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const record = JSON.parse(await readFile(doc(picked)["provenancePath"], "utf8"));
+  assert.equal(record.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);
 });
 
 test("look-dev with enforce asked for forecasts identity in shadow: no record check", async () => {

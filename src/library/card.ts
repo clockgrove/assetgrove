@@ -371,6 +371,8 @@ function flowMaps(node: unknown): void {
 }
 
 function renderEntry(key: string, value: unknown, newline: string): string {
+  // YAML has no way to write a field without a value: it would leave `{}` in the front matter.
+  if (value === undefined) throw new InputError(`the card's ${key} field has no value`);
   const doc = new Document({ [key]: value });
   const top = doc.contents as Node & { items: { value: unknown }[] };
   for (const pair of top.items) flowMaps(pair.value);

@@ -16,7 +16,7 @@ assetgrove look-dev ... # VERCEL_AI_GATEWAY_API_KEY
 assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target ../my-game
 ```
 
-`look-dev` stages a one-candidate run (`c1`) for `pick`. It exits 5 when a filtering check fails; the renders are still written. `--provenance` is checked as for `rig` ([characters-3d.md](characters-3d.md#shared-rig-and-generated-gait)).
+`look-dev` stages a one-candidate run (`c1`) for `pick`. It exits 5 when a filtering check fails; the renders are still written. `--provenance` is checked as for `rig` ([characters-3d.md](characters-3d.md#shared-rig-and-generated-gait)). A model no model made is staged as `compositeWithTrainedAlgorithmicMedia`: a model repainted it.
 
 ## The look is the target's
 

@@ -305,6 +305,7 @@ const modelProvenance = {
   finishedAt: "2026-11-10T00:00:01.000Z",
   costUsd: 0,
   calls: [],
+  digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
 };
 
 /** A quadruped target with a rig template and a groom: the `rig` and `look_dev` world. */

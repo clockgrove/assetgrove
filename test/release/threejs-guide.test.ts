@@ -11,6 +11,7 @@ import { Box3, LoopOnce, LoopRepeat, NoColorSpace, SRGBColorSpace } from "three"
 import type * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { installBrowserServices, offlineManager } from "../../scripts/three-load.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { quadrupedIdle, quadrupedPaw, syntheticQuadruped } from "../fixtures/quadruped.ts";
@@ -39,9 +40,9 @@ async function pickedQuadruped() {
   const dir = await temp();
   const file = (name: string) => join(dir, name);
   await writeFile(file("model.glb"), syntheticQuadruped({ digitigrade: true }));
-  // The record of a model made outside Assetgrove: no calls.
-  const record = { route: "source", bibleVersion: "1", license: "MIT", parameters: {}, calls: [] };
-  await writeFile(file("record.json"), JSON.stringify({ ...record, finishedAt: "2026-01-01" }));
+  // The record of a model made outside Assetgrove: no calls, and the source type it declares.
+  const record = { calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.human };
+  await writeFile(file("record.json"), JSON.stringify(record));
   const spec = { kind: "character-3d", assetId: "kit", subject: "kit", gait: "quadruped" };
   const clips = ["idle", "walk", "paw", "howl"];
   await writeFile(file("spec.json"), JSON.stringify({ ...spec, clips, heightM: 0.45 }));

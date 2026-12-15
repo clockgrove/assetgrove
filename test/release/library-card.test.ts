@@ -164,6 +164,14 @@ test("a headless pick renders its operator", () => {
   assert.match(writeCard(card), /process:headless:ci-bot/);
 });
 
+test("a machine field with no value is refused by name, not written as broken front matter", () => {
+  const fields = { ...machineFields(input()), bible: undefined };
+  assert.throws(
+    () => newCard({ title: "t" }, fields),
+    (error) => error instanceof InputError && /\bbible\b/.test(error.message),
+  );
+});
+
 test("a review with no version has no card", () => {
   const data = input();
   data.review = emptyReview("r");

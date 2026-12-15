@@ -9,6 +9,7 @@ import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { clips as clipsOf } from "../../src/model3d/scene.ts";
 import { sha256 } from "../../src/request.ts";
@@ -424,6 +425,7 @@ test("rig re-rigs a picked model with raised heels; the walk plants them and pic
       finishedAt: "2026-11-10T00:00:01.000Z",
       costUsd: 0.65,
       calls: [],
+      digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
     }),
   );
   const r = await cli([
@@ -543,7 +545,10 @@ test("rig refuses a profile without a rig template", async () => {
   const model = join(w.dir, "m.glb");
   await writeFile(model, syntheticQuadruped());
   const provenancePath = join(w.dir, "p.json");
-  await writeFile(provenancePath, JSON.stringify({ calls: [], parameters: {} }));
+  await writeFile(
+    provenancePath,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.generated }),
+  );
   const r = await cli([
     "rig",
     "--model",
