@@ -41,7 +41,7 @@ import {
 import type { Route } from "../routes.ts";
 import { isLoopback, providerExtras } from "../settings.ts";
 import { allowedHosts, guardedFetch } from "../extension/http.ts";
-import type { ProviderSettings, Settings } from "../settings.ts";
+import type { LimitKind, ProviderSettings, Settings } from "../settings.ts";
 
 /**
  * What an adapter's providers can serve. `embed` means images and text embedded in one vector
@@ -84,11 +84,32 @@ export interface AdapterContext {
   fetch: typeof fetch;
 }
 
+/**
+ * The account a person opens for an adapter's service, as its vendor documents it. init and doctor
+ * relay it, so each page is checked against the vendor's own site before it is written here.
+ */
+export interface ProviderAccount {
+  /** Who the account is with. */
+  vendor: string;
+  /** The page a new account is opened on; absent when the vendor documents none of its own. */
+  signUpUrl?: string;
+  /** The page a key is made on. */
+  keyUrl: string;
+  /** The spend limits the vendor enforces, as `settings change --limit-kind` names them. */
+  limitKinds: ReadonlyArray<Exclude<LimitKind, "unlimited">>;
+}
+
 export interface ProviderAdapter {
   id: string;
   capabilities: Capability[];
   /** The variable the key is read from when settings name no `keyEnv`. */
   defaultKeyEnv?: string;
+  /**
+   * The account its key comes from (`ProviderAccount`). Absent when the settings name the service
+   * (`baseURL`) or it has none: init then says the sign-up page, key page and limit kinds are not
+   * recorded.
+   */
+  account?: ProviderAccount;
   /** The hosts the adapter reaches when settings name no endpoint. */
   fixedHosts: string[];
   /** Whether settings may set `baseURL`. */
@@ -153,6 +174,12 @@ export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
   capabilities: ["image", "edit", "vision", "decide", "mask", "embed", "video"],
   defaultKeyEnv: "VERCEL_AI_GATEWAY_API_KEY",
+  account: {
+    vendor: "Vercel",
+    signUpUrl: "https://vercel.com/signup",
+    keyUrl: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys",
+    limitKinds: ["key-budget", "team-budget", "prepaid"],
+  },
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
@@ -186,6 +213,12 @@ export const anthropicAdapter: ProviderAdapter = {
   id: "anthropic",
   capabilities: ["vision", "decide"],
   defaultKeyEnv: "ANTHROPIC_API_KEY",
+  account: {
+    vendor: "Anthropic",
+    signUpUrl: "https://platform.claude.com/",
+    keyUrl: "https://platform.claude.com/keys/api-keys",
+    limitKinds: ["workspace-limit"],
+  },
   fixedHosts: [new URL(ANTHROPIC_BASE_URL).host],
   endpointFromSettings: false,
   defaultRoutes: ANTHROPIC_DEFAULT_ROUTES,
@@ -211,6 +244,11 @@ export const openaiAdapter: ProviderAdapter = {
   id: "openai",
   capabilities: ["image", "edit", "vision", "decide", "mask"],
   defaultKeyEnv: "OPENAI_API_KEY",
+  account: {
+    vendor: "OpenAI",
+    keyUrl: "https://platform.openai.com/api-keys",
+    limitKinds: ["key-budget", "project-hard-limit", "prepaid"],
+  },
   fixedHosts: [new URL(OPENAI_BASE_URL).host],
   endpointFromSettings: false,
   defaultRoutes: OPENAI_DEFAULT_ROUTES,
@@ -232,6 +270,13 @@ export const tripoAdapter: ProviderAdapter = {
   id: "tripo",
   capabilities: ["model", "rig", "animate"],
   defaultKeyEnv: "TRIPO_API_KEY",
+  // Tripo's console is one page: an account is opened and a key made on it.
+  account: {
+    vendor: "Tripo",
+    signUpUrl: "https://developers.tripo3d.ai/en/keys",
+    keyUrl: "https://developers.tripo3d.ai/en/keys",
+    limitKinds: ["prepaid"],
+  },
   fixedHosts: [new URL(TRIPO_BASE_URL).host],
   endpointFromSettings: false,
   defaultRoutes: TRIPO_DEFAULT_ROUTES,
@@ -261,6 +306,11 @@ export const stabilityAdapter: ProviderAdapter = {
   id: "stability",
   capabilities: ["audio"],
   defaultKeyEnv: "STABILITY_API_KEY",
+  account: {
+    vendor: "Stability AI",
+    keyUrl: "https://platform.stability.ai/dashboard/api-keys",
+    limitKinds: ["prepaid"],
+  },
   fixedHosts: [new URL(STABILITY_BASE_URL).host],
   endpointFromSettings: false,
   defaultRoutes: STABILITY_DEFAULT_ROUTES,
@@ -293,6 +343,12 @@ export const elevenlabsAdapter: ProviderAdapter = {
   id: "elevenlabs",
   capabilities: ["audio"],
   defaultKeyEnv: "ELEVENLABS_API_KEY",
+  account: {
+    vendor: "ElevenLabs",
+    signUpUrl: "https://elevenlabs.io/app/sign-up",
+    keyUrl: "https://elevenlabs.io/app/api/api-keys",
+    limitKinds: ["key-budget"],
+  },
   fixedHosts: [new URL(ELEVENLABS_BASE_URL).host],
   endpointFromSettings: false,
   defaultRoutes: ELEVENLABS_DEFAULT_ROUTES,

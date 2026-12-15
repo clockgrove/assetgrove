@@ -66,7 +66,7 @@ async function anchorList(path: string) {
 }
 
 /** `value` as one POSIX shell word. */
-const shellWord = (value: string) =>
+export const shellWord = (value: string) =>
   /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 
 /** The `bible anchor remove` that unlists `path`, as a command line and as the bible tool's arguments. */
