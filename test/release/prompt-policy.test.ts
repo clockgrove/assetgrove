@@ -174,7 +174,8 @@ async function lookDevFiles(dir: string, term: string) {
     JSON.stringify({
       kind: "character-3d",
       assetId: "kit",
-      subject: `kit ${term}`,
+      // With no term, the bible's own subject: `stage` plans only a subject that has references.
+      subject: `kit ${term}`.trim(),
       gait: "quadruped",
       clips: ["walk"],
       heightM: 0.45,

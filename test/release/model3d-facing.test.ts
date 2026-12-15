@@ -178,11 +178,8 @@ test("an unclear answer fails the candidate too", async () => {
   assert.equal(kinds(p).includes("rig"), false);
 });
 
-test("the facing decision is forecast for every candidate", () => {
-  const plan = planStage({
-    ...stageOptions({ dir: "", bible: {} as StyleBible, runs: "", state: "" }, provider("90")),
-    candidates: 2,
-  });
+test("the facing decision is forecast for every candidate", async () => {
+  const plan = planStage({ ...stageOptions(await world(), provider("90")), candidates: 2 });
   const facing = plan.perCandidate.filter((c) => c.operation === MODEL3D_FACING_OPERATION);
   assert.equal(facing.length, 1);
   assert.equal(facing[0]!.model, defaultRoutes[MODEL3D_FACING_OPERATION]!.model);
