@@ -244,8 +244,15 @@ export class Caller {
       );
     // The route's estimate, or the call's own forecast, is the ceiling: the most one call may cost.
     const ceilingUsd = forecastUsd ?? route.estimatedCostUsd;
-    // The one place a request is built: no image reaches it but through `leaving` (#1088).
-    const sent = request(route, await Promise.all(references.map(leaving)));
+    // The one place a request is built: no image reaches it but through `leaving` (#1088), which
+    // is waited for only when an image must be decoded, so calls keep the order they start in.
+    const leave = references.map(leaving);
+    const sent = request(
+      route,
+      leave.some((ref) => ref instanceof Promise)
+        ? await Promise.all(leave)
+        : (leave as LoadedReference[]),
+    );
     let estimated: number | undefined;
     // After confirmation and before reserving: the provider's own estimate may only lower it.
     const amount = async (): Promise<number> => {

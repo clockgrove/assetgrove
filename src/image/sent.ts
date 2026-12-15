@@ -79,12 +79,25 @@ export async function sentImage(
       `${name} is not an image of a type Assetgrove reads (${READ_IMAGE_TYPES.join(", ")})`,
     );
   let sent: { bytes: Uint8Array; mediaType: string } | undefined;
-  let mark: SourceRegion["digitalSourceType"];
   if (isHeif(fileType) || (!asStored && exifOrientation(file, fileType) !== 1)) {
     sent = encodeDisplayed(await decodeAs(file, fileType, name));
     if (fileType === "image/jpeg" && sent.mediaType === fileType)
       sent.bytes = withJpegSegments(sent.bytes, jpegColourProfile(file));
   }
+  return withMark(file, fileType, name, sent);
+}
+
+/**
+ * `sentImage`'s second half, which waits for nothing: `sent`, or `file` without its metadata when
+ * there is no `sent`, with the file's mark written back, and the record of the file.
+ */
+function withMark(
+  file: Uint8Array,
+  fileType: string,
+  name: string,
+  sent?: { bytes: Uint8Array; mediaType: string },
+): SentImage {
+  let mark: SourceRegion["digitalSourceType"];
   try {
     sent ??= { bytes: withoutMetadata(file, fileType), mediaType: fileType };
     mark = readDigitalSourceType(file, fileType);
@@ -117,12 +130,19 @@ export async function sentImage(
 }
 
 /**
- * `ref` as a provider call sends it: as stored, without its metadata. One a loader took through
- * `sentImage` is clean already and goes on as it is. `sha256` still names the bytes the caller
- * loaded, which a record holds. A file of a type Assetgrove does not read is sent as it is.
+ * `ref` as a provider call sends it: `sentImage` as stored. One a loader took through `sentImage`
+ * is clean already and goes on as it is. `sha256` still names the bytes the caller loaded, which
+ * a record holds. A file of a type Assetgrove does not read is sent as it is.
+ *
+ * Only a HEIC, which must be decoded, is waited for: any other image is returned at once, so a
+ * call reserves and is sent in the order it was before (src/concurrent.ts).
  */
-export async function leaving<R extends LoadedReference>(ref: R): Promise<R> {
-  if (!READ_IMAGE_TYPES.includes(sniffMediaType(ref.bytes))) return ref;
-  const sent = await sentImage(ref.bytes, ref.path, { asStored: true });
-  return sent.bytes === ref.bytes ? ref : { ...ref, bytes: sent.bytes, mediaType: sent.mediaType };
+export function leaving<R extends LoadedReference>(ref: R): R | Promise<R> {
+  const type = sniffMediaType(ref.bytes);
+  if (!READ_IMAGE_TYPES.includes(type)) return ref;
+  const from = (sent: SentImage): R =>
+    sent.bytes === ref.bytes ? ref : { ...ref, bytes: sent.bytes, mediaType: sent.mediaType };
+  return isHeif(type)
+    ? sentImage(ref.bytes, ref.path, { asStored: true }).then(from)
+    : from(withMark(ref.bytes, type, ref.path));
 }
