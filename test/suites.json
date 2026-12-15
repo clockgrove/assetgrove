@@ -184,6 +184,7 @@
   { "file": "test/release/identity.test.ts", "suite": "release" },
   { "file": "test/release/image-output.test.ts", "suite": "release" },
   { "file": "test/release/init-look.test.ts", "suite": "release" },
+  { "file": "test/release/init-model-3d.test.ts", "suite": "release" },
   { "file": "test/release/init-packs.test.ts", "suite": "release" },
   { "file": "test/release/init-painted.test.ts", "suite": "release" },
   { "file": "test/release/jobs.test.ts", "suite": "release" },

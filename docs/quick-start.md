@@ -63,7 +63,7 @@ Ask the agent to set up Assetgrove. It runs the `init` tool, the same as:
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World" --json
 ```
 
-Every option but `--directory` has a default: `--profile-preset sprite-32` (use `painted` for a world of painted stills and scenes), `--style-preset cozy-storybook` and `--world` the folder's name. The result's `defaults` lists each one init filled.
+Every option but `--directory` has a default: `--profile-preset sprite-32` (`painted` for stills and scenes, `model-3d` for 3D models), `--style-preset cozy-storybook` and `--world` the folder's name; `defaults` lists each one init filled. Add `--real-subjects` for real pets or objects.
 
 `init` writes:
 
@@ -76,7 +76,7 @@ Every option but `--directory` has a default: `--profile-preset sprite-32` (use 
 | `assets/source/.gitattributes`       | Git LFS rules for the library's media                        |
 | `.gitignore`                         | rules for the output folders                                 |
 
-It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. It leaves identical files alone and refuses to overwrite a changed one without `--overwrite`.
+It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. Identical files stay; a changed one is refused without `--overwrite`.
 
 It returns the steps still to take, questions to draft the bible with, and the `audio.loudness` question (no default). Its `providers` field says where each route sends data; providers may retain it. Reference images go metadata-free.
 

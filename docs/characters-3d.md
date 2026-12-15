@@ -12,7 +12,7 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c2 --target ../my-game
 
 ## Contract
 
-Targets read the field names below. Fields may be added, but not renamed.
+Targets read the field names below. Fields may be added, not renamed.
 
 **Spec**
 
@@ -55,7 +55,7 @@ Targets read the field names below. Fields may be added, but not renamed.
 - `loopTolerance`: default 2° and 0.01 of the model's height.
 - `boundsTolerance`: the allowed height error as a fraction of `heightM`, above 0 and below 1, default 0.01.
 
-A missing `model3d`, or a tier or class the profile does not declare, is refused before any spend (exit 2).
+`init --profile-preset model-3d` writes this section. A missing `model3d`, or an undeclared tier or class, is refused before any spend (exit 2).
 
 **Template outputs**
 
