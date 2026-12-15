@@ -73,7 +73,7 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
    - A `view` declared on the reference wins ([target-profile.md](target-profile.md#style-bible)).
    - Otherwise the answer of one `reference-view` decision on the image and its `role`, cached in `<stateDir>/reference-views/<sha256>.json`.
 
-   The forecast counts one view call per reference with no declared view, cached or not. A request with no `front` view (a `sheet` does not count) is refused (exit 2) after the view calls and before the first expensive call. To make the references from photos, run [`turnaround`](turnaround.md) and `pick` a candidate.
+   The forecast counts one view call per reference with no declared view, cached or not. With no `front` view (a `sheet` does not count), `stage` exits 2 before any call, `--dry-run` included; with undeclared views, only after their view calls. To make the references from photos, run [`turnaround`](turnaround.md) and `pick` a candidate.
 
    References go front first. With a front view and at least one of left, back or right, Tripo builds from all of them (`multiview_to_model`); otherwise from the front alone. The triangle budget goes with the call as Tripo's `face_limit`.
 

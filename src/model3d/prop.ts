@@ -48,7 +48,7 @@ import {
   loadReferenceViews,
   planReferenceViews,
   requireFront,
-  subjectBibleReferences,
+  requireSubjectReferences,
   viewRecord,
 } from "./views.ts";
 import type { ViewedReference } from "./views.ts";
@@ -103,17 +103,6 @@ export function propSpec(spec: AssetSpec): PropSize {
   );
 }
 
-/** The bible's approved references of the subject; a subject with none is refused before spend. */
-function approvedReferences(spec: AssetSpec, bible: StyleBible) {
-  const refs = subjectBibleReferences(spec, bible);
-  if (refs.length === 0) {
-    throw new InputError(
-      `the style bible has no approved references for subject "${subjectOf(spec)}"`,
-    );
-  }
-  return refs;
-}
-
 async function subjectReferences(
   spec: AssetSpec,
   bible: StyleBible,
@@ -121,7 +110,12 @@ async function subjectReferences(
   call: GeneratorContext["call"],
   cache: ReferenceViewCache,
 ): Promise<ViewedReference[]> {
-  const viewed = await loadReferenceViews(call, approvedReferences(spec, bible), bibleDir, cache);
+  const viewed = await loadReferenceViews(
+    call,
+    requireSubjectReferences(spec, bible),
+    bibleDir,
+    cache,
+  );
   requireFront(viewed);
   return [...viewed.filter((r) => r.view === "front"), ...viewed.filter((r) => r.view !== "front")];
 }
@@ -254,8 +248,9 @@ export const prop3dGenerator: Generator = {
   },
 
   planRequest(spec: AssetSpec, _profile: TargetProfile, routes: Routes, bible: StyleBible) {
-    // One view call per reference that declares no view, once per request.
-    return planReferenceViews(approvedReferences(spec, bible), routes);
+    // One view call per reference that declares no view, once per request; a subject the bible
+    // shows to have no front view is refused here, before any spend.
+    return planReferenceViews(requireSubjectReferences(spec, bible), routes);
   },
 
   async generate(context: GeneratorContext) {

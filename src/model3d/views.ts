@@ -4,7 +4,8 @@
  * shown the image and its role and chooses among the views below. The answer is cached by the
  * image's sha256: in memory for the run and, when the command has a state directory, in
  * `<stateDir>/reference-views/<sha256>.json`. A request with no front view is refused before its
- * first expensive call.
+ * first expensive call: at the plan step, with no call, when the bible alone decides it
+ * (`requireSubjectReferences`), else once its references are judged (`requireFront`).
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -71,6 +72,39 @@ export function subjectBibleReferences(
       r.role !== "perspective" &&
       (!options.byLook || r.look === undefined || spec.look === undefined || r.look === spec.look),
   );
+}
+
+/** The fix a refusal for want of references names: the command that makes them. */
+const TURNAROUND_FIX =
+  "run turnaround on photos of the subject and pick a candidate to make its views (docs/turnaround.md)";
+
+/**
+ * The references a 3D request of the spec's subject is built from (`subjectBibleReferences`),
+ * refused when the bible alone decides they show no front view: the subject has none, or every one
+ * declares a view and none is `front`. A plan step and its run both start here, so a dry run
+ * refuses what the run would, with no call. A reference with no declared view may yet be judged
+ * to show the front; `requireFront` decides that once it is.
+ */
+export function requireSubjectReferences(spec: AssetSpec, bible: StyleBible): BibleReference[] {
+  const references = subjectBibleReferences(spec, bible);
+  if (references.length === 0) {
+    throw new InputError(
+      `the style bible has no approved references for subject "${subjectOf(spec)}", so no call was made: ` +
+        `${TURNAROUND_FIX}, or add a reference that shows its front view`,
+    );
+  }
+  if (references.every((r) => r.view !== undefined)) {
+    for (const reference of references) checkDeclaredView(reference, "the style bible");
+    requireFront(
+      references.map((r) => ({
+        path: r.path,
+        role: r.role,
+        view: r.view as ReferenceView,
+        viewSource: "declared",
+      })),
+    );
+  }
+  return references;
 }
 
 /**
@@ -256,8 +290,14 @@ export async function loadReferenceViews(
   return referenceViews(call, loaded, cache);
 }
 
+/** A reference's view and how it was known, without its image. */
+type ReferenceViewNote = Pick<
+  ViewedReference,
+  "path" | "role" | "view" | "viewSource" | "probability"
+>;
+
 /** What each reference was judged (or declared) to show, for an error or a reason. */
-export function describeViews(references: ViewedReference[]): string {
+export function describeViews(references: ReferenceViewNote[]): string {
   return references
     .map(
       (r) =>
@@ -270,11 +310,12 @@ export function describeViews(references: ViewedReference[]): string {
 }
 
 /** Refuses a request whose references show no front view, naming what each was judged to show. */
-export function requireFront(references: ViewedReference[]): void {
+export function requireFront(references: ReferenceViewNote[]): void {
   if (references.some((r) => r.view === "front")) return;
   throw new InputError(
     `no approved reference shows the character's front view, so no paid 3D call was made: ` +
-      `${describeViews(references)}. Add a front view, or declare "view": "front" on the reference that shows it`,
+      `${describeViews(references)}. To add a front view, ${TURNAROUND_FIX}, ` +
+      `or declare "view": "front" on the reference that shows it`,
   );
 }
 

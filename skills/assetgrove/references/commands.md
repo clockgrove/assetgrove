@@ -191,7 +191,7 @@ Generates candidates within the cap and stages those that pass QA, with reasons 
 - Filtered candidates stay in the run (`run.json`'s `rejections`), listed under `filtered` and tinted in `contact.png`. None passing exits 5.
 - A `sprite-strip` spec needs an approved `keyPose`.
 - `fullFrame` (`still`, default with `composition`): opaque, uncut.
-- A `character-3d` spec makes rigged, animated `.glb` candidates from the subject's approved turnaround, through Tripo (`TRIPO_API_KEY`). A `prop-3d` spec makes static `.glb` props sized by `heightM` or a `bounds` box.
+- `character-3d` makes rigged, animated `.glb` candidates through Tripo (`TRIPO_API_KEY`); `prop-3d`, static props sized by `heightM` or `bounds`. With no possible `front` reference, both exit 2 before spend, `--dry-run` included: run `turnaround`.
 - Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
 
 MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `cap`, `runs`, `workItem`, `round`.
