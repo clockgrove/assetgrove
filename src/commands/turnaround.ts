@@ -1,8 +1,19 @@
 import { loadBible } from "../bible.ts";
-import { runCapParts } from "../budget.ts";
+import { Budget, runCapParts } from "../budget.ts";
+import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
+import { ledgerFor } from "../spend.ts";
+import {
+  CHECK_PHOTOS_ARGUMENT,
+  CHECK_PHOTOS_FLAG,
+  SHOT_LIST_HELP,
+  checkPhotos,
+  photoViewPrompt,
+  planPhotoCheck,
+  shotList,
+} from "../turnaround-photos.ts";
 import {
   DEFAULT_TURNAROUND_CANDIDATES,
   TURNAROUND_OPERATION,
@@ -34,6 +45,7 @@ interface TurnaroundArgs {
   candidates?: number;
   cap?: number;
   maxHalo?: number;
+  checkPhotos?: boolean;
   workItem?: string;
   providerScript?: string;
   dryRun?: boolean;
@@ -55,11 +67,13 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   const photos = await loadPhotos(args.photo);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
-  const perCall = planTurnaround(
-    routes,
-    candidates,
-    turnaroundLayout(bible.value.subjects?.[args.subject]?.bounds),
-  );
+  const entry = bible.value.subjects?.[args.subject];
+  const description = entry?.description;
+  const layout = turnaroundLayout(entry?.bounds);
+  // --check-photos plans the photo check alone: no sheet, so no sheet call is forecast or confirmed.
+  const perCall = args.checkPhotos
+    ? planPhotoCheck(photos.length, routes)
+    : planTurnaround(routes, candidates, layout);
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(turnaroundCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -70,21 +84,36 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
     reads: styleBibleReads("bible", bible),
     promptText: [
       args.subject,
-      turnaroundPrompt(bible.value, args.subject, 1, candidates, photos.length, {
-        ...(routes[TURNAROUND_OPERATION]?.size !== undefined && {
-          routeSize: routes[TURNAROUND_OPERATION]?.size,
-        }),
-        tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
-      }),
+      args.checkPhotos
+        ? photoViewPrompt(args.subject, description, "photo 1", photos.length)
+        : turnaroundPrompt(bible.value, args.subject, 1, candidates, photos.length, {
+            ...(routes[TURNAROUND_OPERATION]?.size !== undefined && {
+              routeSize: routes[TURNAROUND_OPERATION]?.size,
+            }),
+            tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
+          }),
     ],
     jobs,
     capUsd,
     capSource,
     paid: paidBy(providers, jobs),
     providers,
-    candidates,
+    candidates: args.checkPhotos ? 0 : candidates,
   });
-  return { bible, bibleDoc, profile, photos, providers, routes, capUsd, candidates, perCall, work };
+  return {
+    bible,
+    bibleDoc,
+    profile,
+    photos,
+    providers,
+    routes,
+    capUsd,
+    candidates,
+    description,
+    layout,
+    perCall,
+    work,
+  };
 }
 
 export const turnaroundCommand = defineCommand<TurnaroundArgs>({
@@ -102,13 +131,22 @@ subject alone (turnaround:not-subject); the check is measured, so it rejects a c
 model it was measured on and stays advisory on any other (docs/decisions.md).
 Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
 exits 5 qa_found_nothing when no candidate passes.
-The photos are read where they are and go only to the turnaround route's provider; the records
-name each by a label, sha256, media type and region when one is given, never its path. A photo
-is cropped, shown and sent as displayed (a HEIC's rotation, a JPEG's EXIF orientation) and without
-its metadata (EXIF, XMP, IPTC: where and when it was taken, and the device); its record keeps the
-file's own sha256 and type.
---dry-run prints the photos as the record names them, the planned calls, the cost forecast and
-the spend left under the daily and work-item limits, writes nothing and needs no key.
+The photos are read where they are and go only to the turnaround route's provider (the
+reference-view route's for ${CHECK_PHOTOS_FLAG}); the records name each by a label, sha256, media
+type and region when one is given, never its path. A photo is cropped, shown and sent as displayed
+(a HEIC's rotation, a JPEG's EXIF orientation) and without its metadata (EXIF, XMP, IPTC: where
+and when it was taken, and the device); its record keeps the file's own sha256 and type.
+The photos wanted, one per view (the shot list); a flat subject needs no side:
+${SHOT_LIST_HELP}
+${CHECK_PHOTOS_FLAG} judges which view each photo shows, one reference-view decision per photo, and
+reports each wanted view as covered or missing (coverage, missing and each photo's view). It makes
+no sheet, so only those decisions are forecast, confirmed and spent: run it before the sheets. A
+profile of either side covers side; a close-up, or a subject cut off, hidden or curled up, covers
+no view. The judgement is a model's and is not measured against labels, so it never refuses a
+run: a view no photo shows is drawn from the others.
+--dry-run prints the subject's shot list (plan.shots), the photos as the record names them, the
+planned calls, the cost forecast, the photo check's own forecast (plan.photoCheck) and the spend
+left under the daily and work-item limits, writes nothing and needs no key.
 A person then picks one candidate with pick --run (no --target), which writes its views beside
 the bible and sets the subject's identity lock (docs/turnaround.md).`,
   input: {
@@ -146,6 +184,11 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
           "the matte checks' limit, 0 to 1: the share of a view's edge pixels that may keep the background colour (default 0.005)",
         placeholder: "<fraction>",
       },
+      checkPhotos: {
+        type: "boolean",
+        description:
+          "judge which view each photo shows and report each wanted view as covered or missing; makes no sheet",
+      },
       workItem: {
         type: "string",
         description: "the work item the spend ledger counts against",
@@ -177,14 +220,33 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       routes,
       capUsd,
       candidates,
+      description,
+      layout,
       perCall,
       work,
     } = await prepare(args, ctx);
     if (args.dryRun) {
+      const shots = shotList(layout);
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
+      // The photo check's own forecast, beside the sheets': what running it first would cost.
+      const checkCalls = planPhotoCheck(photos.length, routes, false);
+      const photoCheck = {
+        flag: CHECK_PHOTOS_FLAG,
+        argument: CHECK_PHOTOS_ARGUMENT,
+        planned: args.checkPhotos === true,
+        ...(checkCalls[0] !== undefined && {
+          operation: checkCalls[0].operation,
+          model: checkCalls[0].model,
+          calls: checkCalls.length,
+          estimateUsd: checkCalls.reduce((sum, c) => sum + c.estimatedCostUsd, 0),
+          paid: paidBy(providers, jobsOf(checkCalls, routes)),
+        }),
+      };
       const plan = {
-        kind: "turnaround",
+        kind: args.checkPhotos ? "turnaround-photo-check" : "turnaround",
+        shots,
         photos: photoRecords(photos),
+        photoCheck,
         calls: perCall.length,
         perCall,
         estimateUsd,
@@ -192,17 +254,56 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         withinCap: estimateUsd <= capUsd + 1e-9,
       };
       const human = [
-        `dry run: ${candidates} turnaround sheet(s) of ${args.subject} from ${photos.length} photo(s), nothing spent`,
+        args.checkPhotos
+          ? `dry run: photo check of ${args.subject}, ${photos.length} photo(s), no sheet, nothing spent`
+          : `dry run: ${candidates} turnaround sheet(s) of ${args.subject} from ${photos.length} photo(s), nothing spent`,
+        "photos wanted (plan.shots):",
+        ...shots.map((shot) => `  ${shot.view}: ${shot.guidance}`),
+        "planned calls:",
         ...perCall.map(
           (c) =>
             `  ${c.operation}  ${c.model}${c.thinkingLevel ? ` (thinking ${c.thinkingLevel})` : ""}  ~${usd(c.estimatedCostUsd)}`,
         ),
         `forecast ${usd(estimateUsd)} against a $${capUsd.toFixed(2)} cap` +
           (plan.withinCap ? "" : " (over the cap)"),
+        ...(!args.checkPhotos && photoCheck.estimateUsd !== undefined
+          ? [
+              `${CHECK_PHOTOS_FLAG} first says which of those views the photos cover: ${photoCheck.calls} call(s), ~${usd(photoCheck.estimateUsd)}${photoCheck.paid ? "" : " (free provider)"}`,
+            ]
+          : []),
       ].join("\n");
       return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
     }
     const runDir = ctx.run?.dir ?? work.runDir;
+    if (args.checkPhotos) {
+      const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile.value));
+      budget.check(
+        perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0),
+        `the photo check of ${photos.length} photo${photos.length === 1 ? "" : "s"}`,
+      );
+      const call = new Caller({ provider: providers, budget, routes, log: ctx.log });
+      const check = await checkPhotos(call, { subject: args.subject, description, photos, layout });
+      const fields = {
+        runDir,
+        subject: args.subject,
+        ...check,
+        spentUsd: budget.spentUsd,
+        paid: work.paid,
+      };
+      const human = [
+        `photo check of ${args.subject}: ${photos.length} photo(s), ${usd(budget.spentUsd)} spent, no sheet made`,
+        ...check.photos.map(
+          (p) =>
+            `  ${p.label}  ${p.view}${p.probability !== undefined ? ` (p ${p.probability.toFixed(2)})` : ""}`,
+        ),
+        ...check.coverage.map((shot) =>
+          shot.covered
+            ? `  ${shot.view}  covered by ${shot.photos.join(", ")}`
+            : `  ${shot.view}  missing: ${shot.guidance}`,
+        ),
+      ].join("\n");
+      return { exitCode: 0, fields, human };
+    }
     const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
     const record = await runTurnaround({
       subject: args.subject,

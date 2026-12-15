@@ -241,6 +241,15 @@ Two bounds answer two different questions, so they are separate:
 - **The cut's speck bound.** Turnaround's exact-grid cut judges each cell alone (`cellAlone` in the slice options). A cell is empty when its largest matte figure covers less than 0.5% of the cell's area (`SPECK_FRACTION`, `src/sheet/slice.ts`). On a 512x1024 cell that is about 2,600 px: above matte noise and below any real figure. Every other sheet kind keeps the slicer's size drop between neighbouring figures.
 - **The flat rule.** A subject is flat when its depth is under 10% of its width (`FLAT_DEPTH_RATIO`, `src/turnaround.ts`). Its side view is then an edge-on line that shows no shape the other views don't. A panel 2.4 m wide and 0.1 m deep is flat; a counter 2.4 m wide and 0.65 m deep gets four views.
 
+## A turnaround's photo check reports and never refuses (#1080)
+
+`turnaround --check-photos` says which of the sheet's views a subject's photos cover ([turnaround.md](turnaround.md#which-photos)), so an agent can ask for a missing one before any sheet is paid for.
+
+- **One decision per photo, on the `reference-view` route.** It asks the question that route already answers for a 3D reference, which view an image shows, with the same options, so it adds no route, price or setting. A profile of either side covers `side`; `sheet` and `detail` cover no view.
+- **Its own run.** The flag plans, confirms and spends only those decisions, and makes no sheet. A sheet run does not repeat it: that would add calls to every turnaround's forecast and pay again for photos already checked.
+- **It never refuses.** The judgement is not measured against labels ([bars](#model-backed-checks-advisory-at-01)), and a turnaround draws a view no photo shows from the others. The result names each view as covered or missing and leaves the choice to the person.
+- **No cache.** A repeated request returns its finished run; a changed set of photos is judged again, at the route's estimate per photo.
+
 ## A prop is oriented by its front reference, never rejected for facing (#649)
 
 A bowl, a shrub or a fence panel has no face, so the character facing question failed such props after their paid model call.

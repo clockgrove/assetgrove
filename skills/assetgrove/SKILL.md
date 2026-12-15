@@ -67,19 +67,23 @@ New-image calls send the bible's `styleReferences`, up to the route's count. Nev
 
 ### Make a subject's references from photos
 
-Run `turnaround --dry-run --json` with `--subject` and each `--photo`, then `turnaround --json` once the person confirms the spend. Show them `contact.png` in the run directory. They run `pick --run <run> --candidate <id>` (no `--target`), which writes the views and the subject's identity lock into the bible. Photos go only to the turnaround route's provider. The prompt policy cannot judge an image, so what a photo shows is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+1. Say which photos: one per view (front, three-quarter, side, back), whole subject in each. Offer both ways: pick from their camera roll, or take them now.
+2. `turnaround --check-photos --json`, `--dry-run` first: report each `missing` view. More are optional.
+3. Likewise `turnaround --json`. Show `contact.png`; they `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
+
+Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
 ### Fill a character's directions
 
-When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model instead, free.
+When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model, free.
 
-Once the person confirms the spend, run it. It writes one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): run again with that facing in `generateFacings`.
+Once the person confirms the spend, run it: one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
 
-Then check the set with `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
+Then check the set: `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
 ### Animation cycles
 
-`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model instead, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets keep drifting between frames, or for a motion with many in-betweens. It costs more per accepted strip; dry-run both to compare. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets keep drifting between frames, or for motion with many in-betweens. It costs more per accepted strip; dry-run both to compare. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 `render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
