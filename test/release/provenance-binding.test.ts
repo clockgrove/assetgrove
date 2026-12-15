@@ -266,17 +266,20 @@ test("media made outside Assetgrove goes through rig and pick, and the record sa
       providerTerms: [],
       startedAt: "2026-11-10T00:00:00.000Z",
       finishedAt: "2026-11-10T00:00:01.000Z",
-      costUsd: 0,
       calls: [],
     }),
   );
+  // The record states no cost: no call, so nothing was spent.
   const r = await rig(w, model, provenance);
   assert.equal(r.code, 0, r.stdout + r.stderr);
+  const priced = await altered(w, provenance, "priced.json", (p) => (p.costUsd = "free"));
+  assert.equal(doc(await rig(w, model, priced))["error"].code, "invalid_input");
   const picked = await cli([
     ...["pick", "--run", doc(r)["runDir"], "--candidate", "c1", "--target", w.target, "--json"],
   ]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   const sidecar = await readJson(join(asset(w), "provenance.json"));
+  assert.equal(sidecar.costUsd, 0);
   assert.equal(sidecar.madeOutsideAssetgrove, true);
   assert.equal(sidecar.binding.mediaSha256, await fileSha(join(asset(w), "kit.glb")));
   const manifest = await readJson(join(asset(w), "manifest.json"));

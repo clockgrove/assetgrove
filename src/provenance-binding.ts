@@ -390,6 +390,11 @@ function maskedView(view: unknown, actual: unknown, slots: Map<string, string>):
 /**
  * Reads a provenance file named with media and checks it is that media's record
  * (`checkProvenance`, with its `options`). Throws an InputError when it is not JSON.
+ *
+ * The record returned states its cost. A record's `costUsd` is the sum of its calls' costs
+ * (src/loop.ts), so a record of no call that states none, as one written by hand for a model made
+ * outside Assetgrove may, cost nothing: 0. Any other cost that is not a number is not a record
+ * Assetgrove wrote, and is refused.
  */
 export async function readNamedProvenance(
   provenancePath: string,
@@ -409,11 +414,17 @@ export async function readNamedProvenance(
       `the provenance file ${provenancePath} is not an Assetgrove provenance record`,
     );
   }
-  return checkProvenance(
+  const record = await checkProvenance(
     {
       media,
       provenance: { path: provenancePath, bytes, value: value as Provenance },
     },
     options,
+  );
+  const cost: unknown = record.costUsd;
+  if (typeof cost === "number" && Number.isFinite(cost)) return record;
+  if (cost === undefined && record.calls.length === 0) return { ...record, costUsd: 0 };
+  throw new InputError(
+    `the provenance file ${provenancePath} is not an Assetgrove provenance record: its costUsd is not a number`,
   );
 }
