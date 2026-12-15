@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { InputError } from "../../errors.ts";
 import { sha256 } from "../../request.ts";
 import type { TargetProfile } from "../../types.ts";
+import { SHIPPED_PREFIX, shippedFile, shippedNames } from "../shipped-rig.ts";
 
 export type Range = [number, number];
 /** Limits in degrees of a joint's local rotation from rest, as X-Y-Z Euler angles. */
@@ -157,7 +158,10 @@ export const DEFAULT_RIG_QA: RigQaTolerances = {
 
 /** The profile's `model3d.rig`. */
 export interface RigProfile {
-  /** Path to the skeleton template file, relative to the profile file. */
+  /**
+   * The skeleton template: a file path relative to the profile file, or `assetgrove:<name>` for a
+   * template shipped in the package's `rig/templates/`.
+   */
   template: string;
   /** The kind of character the template serves, for example `quadruped`. */
   kind: string;
@@ -507,20 +511,36 @@ export function declaresRig(profile: TargetProfile): boolean {
   return profile.model3d?.rig !== undefined;
 }
 
+/** The template file `model3d.rig.template` names: shipped, else relative to the profile's directory. */
+function templateFile(template: string, baseDir: string): string | undefined {
+  return template.startsWith(SHIPPED_PREFIX)
+    ? shippedFile("templates", template)
+    : resolve(baseDir, template);
+}
+
 /**
- * The rig template file a profile names, as `<arg>/model3d.rig.template`, resolved against the
- * profile's directory as `loadRig` reads it; none when the profile names none. For a request's
+ * The files a profile's rig names, as `loadRig` reads them: the template as
+ * `<arg>/model3d.rig.template`, and each gait that names a shipped one as
+ * `<arg>/model3d.gaits.<family>`; a name the package does not ship is left out. For a request's
  * digest.
  */
 export function rigReads(
   arg: string,
   profile: { value: TargetProfile; dir: string },
 ): Record<string, string> {
+  const reads: Record<string, string> = {};
   const rig = profile.value.model3d?.rig as unknown;
   const template = isObject(rig) ? rig["template"] : undefined;
-  return typeof template === "string" && template.length > 0
-    ? { [`${arg}/model3d.rig.template`]: resolve(profile.dir, template) }
-    : {};
+  if (typeof template === "string" && template.length > 0) {
+    const file = templateFile(template, profile.dir);
+    if (file !== undefined) reads[`${arg}/model3d.rig.template`] = file;
+  }
+  const gaits = profile.value.model3d?.gaits as unknown;
+  for (const [family, gait] of Object.entries(isObject(gaits) ? gaits : {})) {
+    const file = typeof gait === "string" ? shippedFile("gaits", gait) : undefined;
+    if (file !== undefined) reads[`${arg}/model3d.gaits.${family}`] = file;
+  }
+  return reads;
 }
 
 /** Checks the profile's `model3d.rig` and `model3d.gaits` shape without reading files. */
@@ -528,7 +548,9 @@ export function rigProfileOf(profile: TargetProfile): RigProfile {
   const rig = profile.model3d?.rig as unknown;
   if (!isObject(rig)) throw new InputError("model3d.rig must be { template, kind }");
   if (typeof rig["template"] !== "string" || rig["template"].length === 0) {
-    throw new InputError("model3d.rig.template must be a path to a skeleton template file");
+    throw new InputError(
+      "model3d.rig.template must be a path to a skeleton template file, or a shipped template's name",
+    );
   }
   if (typeof rig["kind"] !== "string" || rig["kind"].length === 0) {
     throw new InputError("model3d.rig.kind must name the kind of character it serves");
@@ -554,12 +576,17 @@ export function rigProfileOf(profile: TargetProfile): RigProfile {
 }
 
 /**
- * Loads the profile's rig: the template file (relative to `baseDir`, the profile's directory) and
- * every gait profile, validated against it. Throws an InputError before any spend.
+ * Loads the profile's rig: the template file (shipped, or relative to `baseDir`, the profile's
+ * directory) and every gait profile, validated against it. Throws an InputError before any spend.
  */
 export async function loadRig(profile: TargetProfile, baseDir: string): Promise<LoadedRig> {
   const rig = rigProfileOf(profile);
-  const path = resolve(baseDir, rig.template);
+  const path = templateFile(rig.template, baseDir);
+  if (path === undefined) {
+    throw new InputError(
+      `model3d.rig.template names ${rig.template}, which is not a shipped template (${shippedNames("templates").join(", ")})`,
+    );
+  }
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await readFile(path));
@@ -575,11 +602,21 @@ export async function loadRig(profile: TargetProfile, baseDir: string): Promise<
   const template = parseTemplate(json, `the rig template ${rig.template}`);
   const gaits: Record<string, GaitProfile> = {};
   const gaitSha256: Record<string, string> = {};
-  for (const [family, value] of Object.entries(
+  for (const [family, declared] of Object.entries(
     (profile.model3d?.gaits ?? {}) as Record<string, unknown>,
   )) {
     if (!/^[a-z][a-z0-9-]*$/.test(family)) {
       throw new InputError(`model3d.gaits has an invalid family name "${family}"`);
+    }
+    let value = declared;
+    if (typeof declared === "string") {
+      const file = shippedFile("gaits", declared);
+      if (file === undefined) {
+        throw new InputError(
+          `model3d.gaits.${family} names ${declared}, which is not a shipped gait (${shippedNames("gaits").join(", ")})`,
+        );
+      }
+      value = JSON.parse(await readFile(file, "utf8"));
     }
     gaits[family] = parseGait(value, template, `model3d.gaits.${family}`);
     gaitSha256[family] = sha256(Buffer.from(canonicalJson(value)));

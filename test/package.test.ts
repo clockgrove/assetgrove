@@ -3,14 +3,16 @@ import { approve } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { sha256 } from "../src/request.ts";
 import { machineProxyEnv } from "./fixtures/env.ts";
 import { bareGitTarget } from "./fixtures/git.ts";
+import { syntheticQuadruped } from "./fixtures/quadruped.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const exec = promisify(execFile);
@@ -42,7 +44,7 @@ function npm(args: string[], options: { cwd: string }) {
 
 /**
  * The package must hold what a user needs (the CLI, the extension API and the pack test kit with
- * their declarations)
+ * their declarations, and the shared rig templates and gaits a profile names)
  * and none of the TypeScript sources or tests.
  */
 function assertContents(paths: string[]): void {
@@ -57,6 +59,11 @@ function assertContents(paths: string[]): void {
     "dist/testing/index.d.ts",
     "skills/assetgrove/SKILL.md",
     "policy/blocklist.json",
+    "rig/README.md",
+    "rig/templates/quadruped-plantigrade.json",
+    "rig/templates/quadruped-digitigrade.json",
+    "rig/gaits/quadruped-plantigrade-walk.json",
+    "rig/gaits/quadruped-digitigrade-walk.json",
   ]) {
     assert.ok(paths.includes(wanted), `package lacks ${wanted}`);
   }
@@ -71,9 +78,9 @@ function assertContents(paths: string[]): void {
   );
 }
 
-/** The tarball holds the manifest, the README, the licence and the three shipped directories, nothing else. */
+/** The tarball holds the manifest, the README, the licence and the four shipped directories, nothing else. */
 const SHIPPED_FILES = ["package.json", "README.md", "LICENSE"];
-const SHIPPED_DIRS = ["dist/", "skills/", "policy/"];
+const SHIPPED_DIRS = ["dist/", "skills/", "policy/", "rig/"];
 
 /** Each path is one of the shipped files or under a shipped directory, and each directory is there. */
 function assertOnlyShipped(paths: string[]): void {
@@ -104,7 +111,7 @@ async function packCore(temp: () => Promise<string>): Promise<string> {
 
 // With a prebuilt tarball the next test checks that tarball's own listing, and the checkout is
 // neither packed nor built.
-test("npm pack lists only package.json, README.md, LICENSE, dist/, skills/ and policy/", {
+test("npm pack lists only package.json, README.md, LICENSE, dist/, skills/, policy/ and rig/", {
   timeout: FIVE_MINUTES,
   skip: prebuilt ? "ASSETGROVE_TEST_TARBALL is set" : false,
 }, async () => {
@@ -220,6 +227,55 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     const doc = JSON.parse(dry.stdout);
     assert.equal(doc.ok, true);
     assert.ok(doc.plan.calls > 0);
+
+    // A profile names a shipped rig template and walk (#1083): the installed bin resolves both
+    // inside its own package and rigs a model with them, with no template file in the project.
+    const rigged = join(install, "rigged");
+    await mkdir(rigged);
+    const file = (name: string) => join(rigged, name);
+    await writeFile(file("model.glb"), syntheticQuadruped({ digitigrade: true }));
+    await writeFile(
+      file("provenance.json"),
+      JSON.stringify({ calls: [], parameters: {}, costUsd: 0 }),
+    );
+    await writeFile(
+      file("spec.json"),
+      JSON.stringify({
+        kind: "character-3d",
+        assetId: "kit",
+        subject: "kit",
+        gait: "quadruped",
+        clips: ["walk"],
+      }),
+    );
+    await writeFile(
+      file("profile.json"),
+      JSON.stringify({
+        format: "assetgrove-target-profile/1",
+        model3d: {
+          format: "glb",
+          budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },
+          units: "m",
+          turntable: { sizePx: 64 },
+          rig: { template: "assetgrove:quadruped-digitigrade", kind: "quadruped" },
+          gaits: { walk: "assetgrove:quadruped-digitigrade-walk" },
+        },
+      }),
+    );
+    const rig = JSON.parse(
+      (
+        await run([
+          "rig",
+          ...["--model", file("model.glb"), "--provenance", file("provenance.json")],
+          ...["--spec", file("spec.json"), "--profile", file("profile.json")],
+          ...["--runs", file("runs"), "--json"],
+        ])
+      ).stdout,
+    ) as { candidates: { fields: { rig: { template: string; sha256: string } } }[] };
+    assert.deepEqual(rig.candidates[0]?.fields.rig, {
+      template: "assetgrove:quadruped-digitigrade",
+      sha256: sha256(await readFile(join(installed, "rig/templates/quadruped-digitigrade.json"))),
+    });
 
     // Core works without search: installed alone, find exits 2 extension_unavailable, naming
     // the package that would fill the slot. The fixture's settings list no extension.

@@ -23,8 +23,8 @@ Assetgrove is TypeScript on Node 24, managed with pnpm (pinned through `packageM
 There are five packages, each packed to its own tarball: `@clockgrove/assetgrove` (core) and four packs, `-search`, `-godot`, `-icons` and `-tiles`. All ship compiled JavaScript, because Node refuses to strip types inside `node_modules`.
 
 - `tsc -p tsconfig.build.json` builds `dist/`, and `rewriteRelativeImportExtensions` turns `.ts` imports into `.js`.
-- Core ships `package.json`, the README, the LICENSE, `dist/`, `skills/` and `policy/` (the prompt-policy data). `test/package.test.ts` checks the `npm pack --dry-run --json` listing.
-- `test/package.test.ts` installs the tarball (this checkout packed, or the one `ASSETGROVE_TEST_TARBALL` names) and runs `assetgrove --help --json`, `--version`, the extension API and a dry-run `stage`.
+- Core ships `package.json`, the README, the LICENSE, `dist/`, `skills/`, `policy/` (the prompt-policy data) and `rig/` (the shared rig templates and gaits). `test/package.test.ts` checks the `npm pack --dry-run --json` listing.
+- `test/package.test.ts` installs the tarball (this checkout packed, or the one `ASSETGROVE_TEST_TARBALL` names) and runs `assetgrove --help --json`, `--version`, the extension API, a dry-run `stage` and a `rig` on a shipped template.
 - Core and every pack are on npm at 0.x and move to `1.0.0` together. The release workflow is in [release.md](release.md).
 
 ## CLI contract
@@ -169,6 +169,13 @@ Without a skeleton template, a character uses the provider's auto-rig and clip l
 ## Shared rig and generated gait
 
 Characters of one kind can share a skeleton template fitted to each model, with locomotion generated from a gait profile the target declares. QA checks foot contact, joint limits and skinning. A declared template replaces the provider's auto-rig and clip library. A library walk does not move the way each species moves.
+
+The package ships templates and gaits for four-legged characters in `rig/` (#1083). A profile names one as `assetgrove:<name>`, in `model3d.rig.template` or as a gait; Assetgrove resolves it to `rig/templates/<name>.json` or `rig/gaits/<name>.json` in the installed package.
+
+- **A name, not a path.** A path into `node_modules` depends on the package manager, on a global or `npx` install and on where the profile sits. A name is the same on every machine, and it is what provenance records.
+- **Only shipped names resolve.** A name is matched against the directory's listing, so it cannot reach another file. An unknown one exits 2, listing the shipped names.
+- **A gait is named only when shipped.** A target's own gait stays in its profile, where it is tuned.
+- **A release may change a shipped file.** Provenance records the template's and each gait's sha256. A target that must hold a rig fixed copies the template beside its profile and names it by path.
 
 ## Model-backed checks advisory at 0.1
 

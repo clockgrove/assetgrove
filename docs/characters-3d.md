@@ -109,14 +109,14 @@ Core checks every `.glb` that `stage`, `rig`, `lod` and `look-dev` write, before
 - `budget-<name>`: each of `triangles`, `textureMaxPx`, `materials`, `bones` and `lods` is within its budget. A failure reads, for example, `triangles 52000 over the budget of 20000 (tier phone, class character)`. The budget is `model3d.budgets` (under the class when nested), with the spec's `tier` replacing the keys it declares. `stage --dry-run` reports it in `plan.budget`.
   Triangles are counted over the scene's mesh nodes. Texture size is the largest edge of any image, embedded or beside the model; an unreadable image fails. Bones are the unique joints over all skins. LODs are 1 plus the `MSFT_lod` levels.
 - `bounds`, when the spec gives `heightM`: the rest-pose height is within `boundsTolerance` of it.
-- `rig-template`, when the profile declares `model3d.rig`: every skin's bones are the template's joints, by name and in order. The template is read from the profile's directory, which each run records as `profileDir` in `run.json`.
+- `rig-template`, when the profile declares `model3d.rig`: every skin's bones are the template's joints, by name and in order. A template path resolves from the profile's directory, which `run.json` records as `profileDir`.
 - `clip-<family>`, for each family in the spec's `clips`: a clip of that name lasts more than 0 ms. A family in `missingClips` passes with `missing, not faked`. `stage` and `rig` use their stricter `clip-<family>` instead.
 
 A target's validator checks what its game owns, such as its manifest, licences and engine rules. A target that needs every clip checks that itself.
 
 ## Shared rig and generated gait
 
-A target can declare one skeleton template per kind of character, a gait per locomotion clip and [motions](#motions-besides-walking) for other clips. Assetgrove then fits the template and generates the clips itself, so every character of the kind shares one rig. `stage` then makes no `rig3d` or `clips3d` call. `assetgrove rig` does the same for an existing model:
+A target can declare one skeleton template per kind of character, a gait per locomotion clip and [motions](#motions-besides-walking) for other clips. Assetgrove then fits the template and generates the clips itself, so every character of the kind shares one rig, and `stage` makes no `rig3d` or `clips3d` call. `assetgrove rig` does the same for an existing model:
 
 ```sh
 assetgrove rig --model c3.glb --provenance c3/provenance.json --spec fern-3d.json --profile profile.json
@@ -138,7 +138,7 @@ jq '.rejections[] | select(.id == "c2") | .provenance' .assetgrove/runs/<run>/ru
 assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.json --spec fern-3d.json --profile profile.json
 ```
 
-`rig` stages a one-candidate run, `c1`. It calls no model, spends nothing, and exits 5 when the model fails QA. Example templates and walks for four-legged characters are in [examples/rig/](examples/rig/README.md).
+`rig` stages a one-candidate run, `c1`. It calls no model, spends nothing, and exits 5 when the model fails QA. The package ships [four-legged templates and walks](../rig/README.md).
 
 ### Rig contract
 
@@ -146,7 +146,7 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 
 ```json
 "model3d": {
-  "rig": { "template": "rig/quadruped-template.json", "kind": "quadruped" },
+  "rig": { "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" },
   "gaits": {
     "walk": {
       "footfall": ["hind_l", "fore_l", "hind_r", "fore_r"],
@@ -166,9 +166,9 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 }
 ```
 
-- `rig.template`: a path relative to the profile file. `rig.kind` names the kind of character.
+- `rig.template`: a path relative to the profile, or a shipped `assetgrove:<name>`. `rig.kind` names the character's kind.
 - `rig.qa` (optional): `contactBodyLengths` (default 0.01), `slideBodyLengths` (0.01), `heelBodyLengths` (0.02) and `minGirthRatio` (0.7).
-- `gaits.<family>`, one clip family's gait:
+- `gaits.<family>`, one clip family's gait, or a shipped `assetgrove:<name>`:
   - `footfall`: every template foot in touch-down order. Foot _i_ touches down at phase _i_ ÷ count.
   - `dutyFactor`: the fraction of the cycle each foot is down.
   - `strideBodyLengths` per cycle, `stepHeightBodyLengths` of swing lift and `speedBodyLengthsPerSecond`. The cycle lasts stride ÷ speed.

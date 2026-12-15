@@ -285,6 +285,7 @@
   { "file": "test/release/review-selectors.test.ts", "suite": "release" },
   { "file": "test/release/rig-cli.test.ts", "suite": "release" },
   { "file": "test/release/rig-motion.test.ts", "suite": "release" },
+  { "file": "test/release/rig-shipped.test.ts", "suite": "release" },
   { "file": "test/release/rig.test.ts", "suite": "release" },
   { "file": "test/release/route-fields.test.ts", "suite": "release" },
   { "file": "test/release/route-options.test.ts", "suite": "release" },

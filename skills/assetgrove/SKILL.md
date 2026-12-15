@@ -83,6 +83,10 @@ Then check the set with `animation-qa --action <action> --subject <subject> --ta
 
 `render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
+### A four-legged 3D character
+
+When the provider's rig or clips fail a four-legged `character-3d` candidate, use the shared rig the package ships. In the target profile's `model3d`, set `rig` to `{ "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" }` and `gaits.walk` to `"assetgrove:quadruped-plantigrade-walk"`. For an animal that walks on its toes, name `assetgrove:quadruped-digitigrade` and `assetgrove:quadruped-digitigrade-walk` instead. No file is copied. `stage` then makes no provider rig or clip call, and `rig` re-rigs an existing model, free. See [the shipped rigs](https://github.com/clockgrove/assetgrove/blob/main/rig/README.md).
+
 ### After a pick
 
 - `review` and `card edit` ask no confirmation. An agent may add a comment or reply with `review`, and edit a card's person fields with `card edit`, when the person asks. Never run `review --reject` or `review --placeholder` unless the person tells you to.

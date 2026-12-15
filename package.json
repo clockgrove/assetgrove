@@ -40,7 +40,8 @@
   "files": [
     "dist",
     "skills",
-    "policy"
+    "policy",
+    "rig"
   ],
   "publishConfig": {
     "access": "public"
