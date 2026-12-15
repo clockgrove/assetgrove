@@ -48,7 +48,7 @@ A change (pull request and merge queue) runs on Linux only:
 
 The release suite (`release-suite.yml`) calls `ci.yml` with `full: true`. It runs both suites (`pnpm test:all`) and every pack leg on Linux, macOS and Windows. It also runs the search bench with the real SigLIP2 model and the REUSE licence lint. It runs in every release run, weekly, and on `gh workflow run release-suite.yml`. `test/suites.json` assigns each core test file to a suite ([AGENTS.md](../AGENTS.md#tests)).
 
-The Three.js load test (`test/release/three-load.test.ts`) loads a synthetic hand-off with Three.js's own loaders. It holds a meshopt and KTX2 `.glb`, an atlas with PNG and KTX2 pages, a sprite strip and audio. `gh workflow run release-suite.yml -f three-handoff=<dir>` also loads a hand-off directory of the checkout (`ASSETGROVE_THREE_HANDOFF`). Locally, `node scripts/three-load.ts <dir>` prints one line per item and exits 1 when any fails.
+The Three.js load test (`test/release/three-load.test.ts`) loads a synthetic hand-off with Three.js's own loaders. It holds a meshopt and KTX2 `.glb`, an atlas with PNG and KTX2 pages, a sprite strip and audio. `gh workflow run release-suite.yml -f three-handoff=<dir>` also loads a hand-off directory of the checkout (`ASSETGROVE_THREE_HANDOFF`). Locally, `node scripts/three-load.ts <dir>` prints one line per item and exits 1 when any fails. `test/release/threejs-guide.test.ts` runs the calls of [threejs.md](threejs.md) on a picked character.
 
 ## 1.0.0
 

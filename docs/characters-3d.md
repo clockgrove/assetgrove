@@ -1,6 +1,6 @@
 # Real-time 3D characters
 
-`stage` turns a `character-3d` spec and the bible's approved references of the character into rigged, animated binary glTF (`.glb`) candidates. It QA-filters them within the cost cap and writes turntable renders. `pick` writes the chosen candidate into a target whose profile declares `model3d`. Assetgrove never picks.
+`stage` turns a `character-3d` spec and the bible's approved references of the character into rigged, animated binary glTF (`.glb`) candidates, QA-filters them within the cost cap and writes turntable renders. `pick` writes the chosen candidate into a target whose profile declares `model3d`. Assetgrove never picks.
 
 Static props use the same commands: see [props-3d.md](props-3d.md). [look-dev.md](look-dev.md) gives a picked, rigged character its base colour, fur groom maps and eyes.
 
@@ -12,7 +12,7 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c2 --target ../my-game
 
 ## Contract
 
-Targets read the field names below. Fields may be added, but not renamed.
+Targets read the field names below. Fields may be added, not renamed.
 
 **Spec**
 
@@ -55,7 +55,7 @@ Targets read the field names below. Fields may be added, but not renamed.
 - `loopTolerance`: default 2° and 0.01 of the model's height.
 - `boundsTolerance`: the allowed height error as a fraction of `heightM`, above 0 and below 1, default 0.01.
 
-A missing `model3d`, or a tier or class the profile does not declare, is refused before any spend (exit 2).
+`init --profile-preset model-3d` writes this section. A missing `model3d`, or an undeclared tier or class, is refused before any spend (exit 2).
 
 **Template outputs**
 
@@ -81,8 +81,8 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
 
 2. **Rig** (`rig3d` route): the provider's auto-rig. The route's `rigTypes` maps a gait to the provider's rig type.
 3. **Clips** (`clips3d` route): the provider's library clips, retargeted onto the rig, one call per clip. The route's `library` maps gait → family → `{ clip, loop }`.
-   - A family that is a library key is planned with no call.
-   - Any other family goes to one `clip-map` decision per run. A clip chosen with a reported probability of at least 0.5 is delivered under the family's name and listed in `mappedClips`. Otherwise the family is listed in `missingClips`; it is never faked and does not fail the candidate.
+   - `direct`: a family that is a library key is planned with no call.
+   - `map`: any other family goes to one `clip-map` decision per run. A clip chosen with a reported probability of at least 0.5 is delivered under the family's name and listed in `mappedClips`. Otherwise the family is listed in `missingClips`, never faked, and does not fail the candidate.
    - The clip's animation is the one the adapter names in the result's `animations` mapping, else the result's only animation. Animation names are never read. A family whose animation cannot be tied this way is listed in `unmatchedClips` and fails `clip-<family>`. So is one that animates a node the first clip's model lacks.
    - The clips are merged onto the first clip's model, in the spec's order, each named after its family. A looping family's last key is set to its first.
 4. **Normalise.** A single root node:
@@ -99,7 +99,7 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
    - `turntable`: front, three-quarter, side and back renders and 4 three-quarter frames per clip, from 15° above the horizon, in `<run>/c<n>-character-3d/`, filtered candidates included.
    - `identity-lock`: the identity call scores the front and three-quarter renders against the approved references. It always runs in shadow mode, even with `enforce`.
 
-A candidate that fails a filtering check is not staged. The run's `rejections` list it with its reasons, cost and renders, and, once its model exists, `c<n>.glb` with its `sha256` and `provenance`. `pick` never takes it; `rig` can re-rig it ([below](#shared-rig-and-generated-gait)). A candidate that failed before its model existed is listed in `errors`.
+A candidate that fails a filtering check is not staged. The run's `rejections` list it with its reasons, cost, renders and, once its model exists, `c<n>.glb` with its `sha256` and `provenance`. `pick` never takes it; `rig` can re-rig it ([below](#shared-rig-and-generated-gait)). A candidate that failed before its model existed is listed in `errors`.
 
 ## Core's model checks
 
@@ -138,7 +138,7 @@ jq '.rejections[] | select(.id == "c2") | .provenance' .assetgrove/runs/<run>/ru
 assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.json --spec fern-3d.json --profile profile.json
 ```
 
-`rig` stages a one-candidate run, `c1`. It calls no model, spends nothing, and exits 5 when the model fails QA. The package ships [four-legged templates and walks](../rig/README.md).
+`rig` stages a one-candidate run, `c1`. It calls no model, spends nothing, and exits 5 when the model fails QA. The package ships [four-legged templates and walks](../rig/README.md). Re-rigging a look-dev'd model: [look-dev.md](look-dev.md).
 
 ### Rig contract
 
@@ -276,13 +276,13 @@ A target with a shared rig can declare its other clips as motions: looping idles
 - Every generated clip, the walk included, gets `<family>-preview.webp`, a looping WebP from the three-quarter camera at 10 fps.
 - `parameters.rig.motions.<family>` records `{ sha256, profile }`.
 
-### Re-rigging a look-dev'd model
-
-`rig` reads a look-dev'd model's side images (relative `uri`s inside the model's directory) and counts them in the texture budget. It keeps the source's `asset.extras`, replacing only `rig`.
-
 ## Spend
 
-`stage` reserves every call against the cap before the first one. Per request: the `reference-view` calls and one `clip-map` decision per family that is not a library key. Per candidate: generation, facing, rigging, one call per clip (mapped families included) and identity. A run that does not fit is refused (exit 3). `stage --dry-run` prints the forecast without a key. Route prices and how Tripo calls settle are in [models.md](models.md#3d-routes-tripo-not-the-gateway).
+`stage` reserves every call against the cap before the first, and refuses a run that does not fit (exit 3). Per request: the `reference-view` calls and one `clip-map` decision per `map` family. Per candidate: generation, facing, rigging, one call per `direct` or `map` clip, and identity. Routes, prices, the probed clip library and how Tripo calls settle are in [models.md](models.md#3d-routes-tripo-not-the-gateway).
+
+`stage --dry-run` prints the forecast without a key, and in `plan.clips` each family's `forecastUsd`, `ifMissingUsd` and `delivery`: `direct`, `map`, or `cannot` (it will be missing, at no charge).
+
+A missing family is charged only its `clip-map` decision (`provenance.parameters.missingClips[].decision`): its forecast `clips3d` calls are not made. The result's `unusableSpend` totals missing clips and rejected candidates.
 
 ## Hand-off
 
@@ -393,6 +393,6 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
 
 ## Providers
 
-3D calls go through the provider contract in `src/gateway/provider.ts` (`generateModel`, `rigModel`, `animateModel`). Routes, prices and the probed clip library are in [models.md](models.md#3d-routes-tripo-not-the-gateway).
+3D calls go through the provider contract in `src/gateway/provider.ts` (`generateModel`, `rigModel`, `animateModel`).
 
-Tests use a scripted provider (`test/fixtures/model3d-script.ts`). `pnpm test:real` includes a Tripo check that reads the credit balance and spends nothing; it skips without `TRIPO_API_KEY`.
+Tests use a scripted provider (`test/fixtures/model3d-script.ts`). `pnpm test:real`'s Tripo check reads the credit balance, spends nothing and skips without `TRIPO_API_KEY`.

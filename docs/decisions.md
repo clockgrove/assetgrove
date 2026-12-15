@@ -998,6 +998,15 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 - **Items, by file name:** glTF and GLB (failing when a declared texture fails), an `atlas-pack` index with its pages and frames, PNG and JPEG with any strip frames, KTX2 and audio. Any other media file fails, named.
 - `release-suite.yml` takes a `three-handoff` input directory, which the test loads too (`ASSETGROVE_THREE_HANDOFF`).
 
+## The Three.js guide's calls are the example page's module (#1084)
+
+[threejs.md](threejs.md) shows the calls of `docs/examples/sample-set/threejs/character.js`. The example page imports that module, and `test/release/threejs-guide.test.ts` runs it in Node, so the sample is code that ran.
+
+- **The fixture is a real hand-off.** `rig` fits a shipped four-legged rig with a walk, an idle and a one-shot, and `pick` writes it. The test loads the picked `.glb` and its manifest, plays each clip and compares the file's loop flags and size with the manifest's. It also loads the sample set's robot when Git LFS has fetched it.
+- **No new dependency.** The test uses the load test's pinned `three` and its browser services (above). Core and the packs import nothing from Three.js.
+- **The page takes Three.js from jsDelivr**, at an exact version in its import map. A static page has no install step, and Three.js's installation guide shows this route. The repository's `node_modules` would need `pnpm install` and a server at the repository root.
+- **Plain JavaScript.** A browser loads the module as it is, so it has no types; the test declares the two functions it calls.
+
 ## Sounds you already have: Ogg and M4A are decoded by the approved FFmpeg (#755)
 
 `stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`).

@@ -5,9 +5,7 @@ import {
   InitConflictError,
   InitRefusedError,
   initProject,
-  previewBible,
   PROFILE_PRESETS,
-  withDefaults,
 } from "../init.ts";
 import { BIBLE_PRESETS } from "../bible.ts";
 import { LookError } from "../bible-look.ts";
@@ -24,12 +22,8 @@ interface InitArgs {
   providers?: string;
   overwrite?: boolean;
   look?: string;
+  realSubjects?: boolean;
 }
-
-const origins = ({ fromLook, fromPreset }: { fromLook: string[]; fromPreset: string[] }) => ({
-  fromLook,
-  fromPreset,
-});
 
 export const initCommand = defineCommand<InitArgs>({
   name: "init",
@@ -43,8 +37,14 @@ identical file is left alone, and a differing one exits 2 invalid_input, writing
 --overwrite. --look <file.json> sets the bible's look (axes, tone, colorRule, tokens.palette,
 tokens.light, tokens.rim, tokens.fog {colour, density}, tokens.valueRange {min, max},
 tokens.saturation {min, max}, tokens.outline, perspectiveDescription, subjects, adjustable) from the
-caller; each key it sets replaces the preset's. A value the bible format refuses exits 2
-invalid_input naming the field, writing nothing. Never writes a key, the settings file or a project-scope harness config.
+caller; each key it sets replaces the preset's. A subject is subjects.<id>.description, with an
+optional subjects.<id>.kind and its size in metres: subjects.<id>.bounds.widthM,
+subjects.<id>.bounds.depthM and subjects.<id>.bounds.heightM, all three. A value the bible format
+refuses exits 2 invalid_input naming the field, writing nothing. --real-subjects says the subjects
+are real (pets, objects the developer owns): the bible and its presets get an axes.realism that
+keeps each subject's own shape, colours and markings in place of the presets' original fictional
+forms; a look's axes.realism still wins. Never writes a key, the settings file or a project-scope
+harness config.
 
 --profile-preset defaults to ${DEFAULT_PROFILE_PRESET}, --style-preset to ${DEFAULT_STYLE_PRESET} and --world to the
 target directory's name; defaults lists each option init filled and the value it used.
@@ -53,15 +53,21 @@ Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_track
 written), files, the key recipe's steps for --harness (needs-person), settings (needs-person: the
 agent calls settings_change with a provider from the step's providerIds, which are the settings'
 provider entries, else the adapter whose entry a confirmed limit creates), spend-check (to-run)
-and two notices; bibleQuestions to draft the
-bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
+and two notices; realism {field, value, from}, the bible's axes.realism and whether the look,
+realSubjects or the stylePreset set it; with --look, fromLook and fromPreset; bibleQuestions to
+draft the bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
 values and their source); adapters, each adapter of a listed extension pack with its hosts and key
 variable; packSettings, each listed pack's settings (its extensionSettings block with the pack's
 defaults filled, never written by init); providers, each route's data flow; and files [{path, role, status}].
 
 Profile presets: sprite-32 (pixel sprites, 32x32 frames, crisp binary alpha), sprite-64 (smooth
 sprites, 64x64 frames, soft alpha), painted (painted stills and scenes: no frame size, a still keeps
-its own size, soft alpha; a scene sets "fullFrame": true on its still spec).
+its own size, soft alpha; a scene sets "fullFrame": true on its still spec), model-3d (3D characters
+and props: character-3d and prop-3d specs as .glb, a model3d section with its budgets, no frame
+size; a model and its manifest sit in one folder named by the spec's assetId, inside the library
+root, and neither needs animationFamily; the manifest holds source.path, bounds {min, max}, the
+measured counts and, for a character, clips [{name, durationMs, loop}] and any missingClips, the
+names docs/threejs.md reads).
 Style presets: ${Object.keys(BIBLE_PRESETS).join(", ")}.
 Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
   input: {
@@ -101,8 +107,13 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       look: {
         type: "string",
         description:
-          "a JSON file with the bible's look (axes, tone, colorRule, tokens.palette, tokens.light, tokens.rim, tokens.fog, tokens.valueRange, tokens.saturation, tokens.outline, perspectiveDescription, subjects, adjustable); what it leaves out comes from the style preset",
+          "a JSON file with the bible's look (axes, tone, colorRule, tokens.palette, tokens.light, tokens.rim, tokens.fog, tokens.valueRange, tokens.saturation, tokens.outline, perspectiveDescription, subjects, adjustable); what it leaves out comes from the style preset. A subject's size in metres is subjects.<id>.bounds.widthM, subjects.<id>.bounds.depthM and subjects.<id>.bounds.heightM",
         placeholder: "<file.json>",
+      },
+      realSubjects: {
+        type: "boolean",
+        description:
+          "the subjects are real (pets, objects the developer owns): the bible's axes.realism keeps each one's own shape, colours and markings",
       },
       overwrite: {
         type: "boolean",
@@ -129,6 +140,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
               .filter(Boolean),
           }),
           ...(args.look !== undefined && { look: args.look }),
+          ...(args.realSubjects === true && { realSubjects: true }),
           ...(args.overwrite === true && { overwrite: true }),
         },
         {
@@ -142,6 +154,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
         ...Object.entries(result.defaults).map(
           ([option, value]) => `[default] ${option}: ${value}`,
         ),
+        `[bible] ${result.realism.field}: ${result.realism.value} (from ${result.realism.from})`,
         ...result.steps.map((step) => `[${step.status}] ${step.id}: ${step.detail}`),
         "",
         "Bible questions:",
@@ -176,21 +189,7 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       ].join("\n");
       return {
         exitCode: 0,
-        fields: {
-          ...result,
-          ...(delegation && { delegation }),
-          ...(args.look !== undefined &&
-            origins(
-              await previewBible(
-                withDefaults({
-                  directory: args.directory,
-                  look: args.look,
-                  ...(args.stylePreset !== undefined && { stylePreset: args.stylePreset }),
-                  ...(args.world !== undefined && { world: args.world }),
-                }).options,
-              ),
-            )),
-        },
+        fields: { ...result, ...(delegation && { delegation }) },
         human,
       };
     } catch (error) {

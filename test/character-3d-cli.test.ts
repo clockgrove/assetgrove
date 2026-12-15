@@ -157,6 +157,57 @@ test("--dry-run forecasts every 3D call with no key, within $5 for 4 candidates"
   assert.equal(doc(over)["error"].code, "cap_refused");
 });
 
+test("--dry-run says of each requested clip family whether it is delivered, mapped or missing (#1090)", async () => {
+  const planOf = async (w: { base: string[] }) => {
+    const r = await cli(["stage", ...w.base, "--dry-run", "--candidates", "2", "--json"]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    return doc(r)["plan"];
+  };
+  // The provider's rig and clips: a library key is direct, any other family goes to a decision.
+  const plan = await planOf(await world({ clips: ["idle", "moonwalk"] }));
+  const [idle, moonwalk] = plan.clips;
+  const priceOf = (calls: Array<{ operation: string; estimatedCostUsd: number }>, op: string) =>
+    calls.find((c) => c.operation === op)!.estimatedCostUsd;
+  const clip = priceOf(plan.perCandidate, "clips3d");
+  const decision = priceOf(plan.perRequest, "clip-map");
+  assert.deepEqual(idle, {
+    family: "idle",
+    delivery: "direct",
+    by: "library",
+    why: idle.why,
+    clip: "preset:idle",
+    loop: true,
+    forecastUsd: clip * 2,
+  });
+  assert.deepEqual(
+    [moonwalk.family, moonwalk.delivery, moonwalk.by, moonwalk.minProbability],
+    ["moonwalk", "map", "clip-map", 0.5],
+  );
+  // Missing, it is charged its decision alone: the clip call per candidate is forecast, not made.
+  assert.equal(moonwalk.forecastUsd, decision + clip * 2);
+  assert.equal(moonwalk.ifMissingUsd, decision);
+  assert.equal(moonwalk.missingField, "candidates[].fields.missingClips");
+  assert.ok(moonwalk.directFamilies.includes("walk"));
+
+  // A shared rig generates what the profile declares and cannot make the rest: nothing is charged.
+  const rigged = await world(
+    { gait: "quadruped", clips: ["walk", "idle"] },
+    {
+      model3d: {
+        ...profile3d().model3d,
+        rig: { template: "assetgrove:quadruped-plantigrade", kind: "quadruped" },
+        gaits: { walk: "assetgrove:quadruped-plantigrade-walk" },
+      },
+    },
+  );
+  const [walk, missing] = (await planOf(rigged)).clips;
+  assert.deepEqual([walk.delivery, walk.by, walk.forecastUsd], ["direct", "gait", 0]);
+  assert.deepEqual(
+    [missing.family, missing.delivery, missing.ifMissingUsd, missing.directFamilies],
+    ["idle", "cannot", 0, ["walk"]],
+  );
+});
+
 test("enforce never filters a 3D character on identity: it scores in shadow and says why", async () => {
   const w = await world({}, { identity: { mode: "enforce" } });
   const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
@@ -289,6 +340,26 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     ["front", "left", "back"],
   );
   assert.equal(p.calls[0].parameters.maxTriangles, 40000, "the triangle budget is sent");
+
+  // What the run paid for and cannot use (#1090): the one decision that left moonwalk missing,
+  // made once by the first candidate and listed by all four.
+  const paid = { operation: "clip-map", model: p.calls[3].model, requestId: p.calls[3].requestId };
+  assert.deepEqual(p.parameters.missingClips[0].decision, { ...paid, costUsd: 0.00003 });
+  const unusable = run["unusableSpend"];
+  assert.deepEqual(unusable.missingClips, [
+    {
+      family: "moonwalk",
+      costUsd: 0.00003,
+      ...paid,
+      paidBy: "c1",
+      inRejectedCandidate: false,
+      candidates: ["c1", "c2", "c3", "c4"],
+    },
+  ]);
+  assert.deepEqual(
+    [unusable.usd, unusable.missingClipsUsd, unusable.rejectedCandidatesUsd],
+    [0.00003, 0.00003, 0],
+  );
 
   // Turntable renders for the person.
   const renders = await readdir(join(w.runs, run["runId"], "c1-character-3d"));
@@ -465,7 +536,7 @@ test("a family that is not a library key is mapped by one clip-map decision per 
 
 test("over budget fails with the measured value, and the rejection keeps its cost and renders", async () => {
   const w = await world(
-    {},
+    { clips: ["idle", "moonwalk"] },
     {
       model3d: {
         format: "glb",
@@ -495,6 +566,29 @@ test("over budget fails with the measured value, and the rejection keeps its cos
   assert.match(failed.reason, /^triangles \d+ over the budget of 100$/);
   assert.ok(run["rejections"][0].costUsd > 0);
   assert.ok(existsSync(join(w.runs, run["runId"], run["rejections"][0].artifacts[0])));
+  // The failed run's cost, totalled (#1090): both rejected candidates, and the missing family's
+  // decision counted once, inside the rejected candidate that made it.
+  const unusable = run["unusableSpend"];
+  const costs = run["rejections"].map((x: { costUsd: number }) => x.costUsd);
+  assert.deepEqual(
+    unusable.rejectedCandidates.map((x: Record<string, unknown>) => [x["id"], x["costUsd"]]),
+    [
+      ["c1", costs[0]],
+      ["c2", costs[1]],
+    ],
+  );
+  assert.deepEqual(unusable.rejectedCandidates[0].failedChecks, ["budget-triangles"]);
+  assert.equal(unusable.rejectedCandidates[1].costField, "rejections[1].costUsd");
+  assert.ok(Math.abs(unusable.rejectedCandidatesUsd - (costs[0] + costs[1])) < 1e-9);
+  assert.equal(unusable.missingClipsUsd, 0.00003);
+  assert.equal(unusable.missingClips[0].inRejectedCandidate, true);
+  assert.equal(unusable.usd, unusable.rejectedCandidatesUsd, "the decision is not counted twice");
+  assert.equal(unusable.stagedCandidatesUsd, 0);
+  assert.ok(
+    Math.abs(unusable.spentUsd - unusable.rejectedCandidatesUsd - unusable.outsideCandidatesUsd) <
+      1e-9,
+  );
+  assert.equal(unusable.spentUsd, run["spentUsd"]);
 });
 
 test("an open loop from the provider is closed for looping families", async () => {
