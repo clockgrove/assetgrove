@@ -97,7 +97,7 @@ import {
   loadReferenceViews,
   planReferenceViews,
   requireFront,
-  subjectBibleReferences,
+  requireSubjectReferences,
   viewRecord,
 } from "../views.ts";
 import type { ReferenceView, ViewedReference } from "../views.ts";
@@ -273,13 +273,17 @@ export function planLookdev(
   };
 }
 
-/** The view calls a look-dev forecasts: one per reference of the spec's look with no declared view. */
+/**
+ * The view calls a look-dev forecasts: one per reference of the spec's look with no declared view.
+ * A subject the bible shows to have no front view is refused here, so the dry run refuses it as the
+ * run does, before any call.
+ */
 export function lookdevViewCalls(
   spec: AssetSpec,
   bible: StyleBible,
   routes: Routes,
 ): PlannedCall[] {
-  return planReferenceViews(subjectBibleReferences(spec, bible, { byLook: true }), routes);
+  return planReferenceViews(requireSubjectReferences(spec, bible, { byLook: true }), routes);
 }
 
 /**
@@ -294,12 +298,7 @@ async function subjectReferences(
   caller: Caller,
   cache: ReferenceViewCache,
 ): Promise<ViewedReference[]> {
-  const refs = subjectBibleReferences(spec, bible, { byLook: true });
-  if (refs.length === 0) {
-    throw new InputError(
-      `the style bible has no approved references for subject "${subjectOf(spec)}"`,
-    );
-  }
+  const refs = requireSubjectReferences(spec, bible, { byLook: true });
   const viewed = await loadReferenceViews(caller, refs, bibleDir, cache);
   requireFront(viewed);
   return viewed;

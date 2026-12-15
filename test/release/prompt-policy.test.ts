@@ -155,7 +155,8 @@ async function identityFiles(dir: string, term: string) {
   return { bible, cases, sheet: join(dir, "sheet.png") };
 }
 
-async function lookDevFiles(dir: string, term: string) {
+/** A look-dev request for `subject`, which the spec and the bible's references both name. */
+async function lookDevFiles(dir: string, term: string, subject = `kit ${term}`.trim()) {
   await mkdir(join(dir, "refs"), { recursive: true });
   const roles = ["turnaround-front", "turnaround-side", "turnaround-back"];
   for (const [i, role] of roles.entries())
@@ -174,8 +175,7 @@ async function lookDevFiles(dir: string, term: string) {
     JSON.stringify({
       kind: "character-3d",
       assetId: "kit",
-      // With no term, the bible's own subject: `stage` plans only a subject that has references.
-      subject: `kit ${term}`.trim(),
+      subject,
       gait: "quadruped",
       clips: ["walk"],
       heightM: 0.45,
@@ -188,7 +188,7 @@ async function lookDevFiles(dir: string, term: string) {
     references: roles.map((role) => ({
       path: `refs/${role}.png`,
       role,
-      subject: "kit",
+      subject,
       view: { "turnaround-front": "front", "turnaround-side": "left", "turnaround-back": "back" }[
         role
       ],
@@ -609,7 +609,8 @@ test("stage, generate-sheet and look-dev name a subject-less spec's asset id in 
     await writeFile(path, JSON.stringify({ ...spec, assetId: id }));
   };
   await withId(stage.spec);
-  const lookDev = await lookDevFiles(await tempDir("assetgrove-policy-subject-ld-"), "");
+  // The look-dev bible's references name the id, as the spec's asset id will.
+  const lookDev = await lookDevFiles(await tempDir("assetgrove-policy-subject-ld-"), "", id);
   await withId(lookDev.spec);
   const stageArgs = ["--spec", stage.spec, "--bible", stage.bible, "--profile", stage.profile];
   const cases: Array<[string, string[]]> = [
