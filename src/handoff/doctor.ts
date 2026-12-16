@@ -203,7 +203,7 @@ async function libraryLfsFinding(
   // A type the repository keeps out of LFS on purpose (`-filter`) is its own choice, not outdated.
   const filters = lfsFilters(root, probes);
   const missing = LFS_EXTENSIONS.filter(
-    (_, i) => !stored.has(probes[i]!) && filters?.get(probes[i]!) !== "other",
+    (_, i) => !stored.has(probes[i]!) && filters?.get(probes[i]!) !== "unset",
   );
   if (missing.length === 0) return undefined;
   const list = missing.map((ext) => `.${ext}`).join(", ");

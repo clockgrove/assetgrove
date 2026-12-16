@@ -51,7 +51,7 @@ import {
   onlyLicenseCountsDiffer,
 } from "./credits.ts";
 import type { CreditsAsset } from "./credits.ts";
-import { lfsFilters } from "../gitlfs.ts";
+import { lfsAccepted, lfsFilters } from "../gitlfs.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
 import { measureMedia } from "./media-metadata.ts";
 import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
@@ -474,7 +474,8 @@ export async function readLibrary(
         try {
           const read = await readMedia(media);
           if (read.kind !== "lfs-pointer") measured = measuredRuleMedia(read.bytes);
-          if (lfsOf?.get(media) === "unspecified") problem(media, "media_not_lfs");
+          const filter = lfsOf?.get(media);
+          if (filter !== undefined && !lfsAccepted(filter)) problem(media, "media_not_lfs");
         } catch (error) {
           if (error instanceof MediaMissingError) {
             problem(media, "media_missing");

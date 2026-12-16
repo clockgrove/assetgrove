@@ -1,17 +1,19 @@
 # Claude cloud sessions
 
-A Claude cloud session (Claude Code on the web or in the Claude app) runs in a fresh VM on a clone of the game repository. Its egress proxy sets `HTTPS_PROXY`, `HTTP_PROXY` and `NODE_EXTRA_CA_CERTS`. The key steps are marked `claude-code-cloud.*` in [keys.md](keys.md#claude-code-cloud).
+A Claude cloud session (Claude Code on the web or in the Claude app) runs in a fresh VM on a clone of the game repository. Its egress proxy sets `HTTPS_PROXY` on a loopback port that changes per session, and `NODE_EXTRA_CA_CERTS`. The key steps are marked `claude-code-cloud.*` in [keys.md](keys.md#claude-code-cloud).
 
 ## Setup
 
 1. **Key budget, first.** From your own machine, set a budget on the gateway key in the Vercel dashboard or with `vercel ai-gateway budgets set api-key <key>`. Its period is `daily`, `weekly`, `monthly` or `none`; each resets at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 `quota_for_entity_exceeded` (`cap_refused`). A change takes up to about five minutes ([Vercel: budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets)). The agent holds no Vercel credentials, so it cannot change it; Assetgrove cannot read it either, so nothing checks this step. This budget is the only bound across sessions.
 2. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer. The agent proxy attaches it after each request leaves the VM; it is not in the session's environment ([Claude: network secrets](https://code.claude.com/docs/en/cloud-environments.md)). A key in the environment's variables is readable by anyone using the environment, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
-3. **Settings, once per environment.** The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings: `keyAttached`, the budget declared as the provider's `limit` (kind `key-budget`, the same amount and period), the caps, and the proxy's variables in `environment.allow`:
+3. **Settings, once per environment.** The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings: `keyAttached`, the budget declared as the provider's `limit` (kind `key-budget`, the same amount and period), the caps, and `environment.allow` with the proxy's values. Take them from the first refusal or its form, which show each one: the proxy as scheme and host (any port, since the certificate is bound too) and the certificate's path and sha256. It is not confirmed that these variables are set while the setup script runs, so the script writes them as literals. Example, with values from a session on 2026-12-15:
 
    ```sh
    mkdir -p ~/.config/assetgrove
-   printf '%s' '{"format":"assetgrove-settings/2","providers":{"vercel-ai-gateway":{"keyAttached":true,"limit":{"kind":"key-budget","usd":20,"period":"daily"}}},"caps":{"dailyUsd":10},"environment":{"allow":["HTTPS_PROXY","HTTP_PROXY","NODE_EXTRA_CA_CERTS"]}}' > ~/.config/assetgrove/settings.json
+   printf '%s' '{"format":"assetgrove-settings/2","providers":{"vercel-ai-gateway":{"keyAttached":true,"limit":{"kind":"key-budget","usd":20,"period":"daily"}}},"caps":{"dailyUsd":10},"environment":{"allow":[{"name":"HTTPS_PROXY","value":"http://127.0.0.1"},{"name":"NODE_EXTRA_CA_CERTS","value":"/root/.ccr/ca-bundle.crt","sha256":"8c7cd5ab6b429219ebf7e99ced7477d17b54cac56292073422746e2367e238a3"}]}}' > ~/.config/assetgrove/settings.json
    ```
+
+   Two sessions had the same certificate and different proxy ports. A changed certificate is refused again: the form then shows the new values for that session, and the script needs them.
 
 4. **Server.** Register it in the repository's `.mcp.json`, project scope, reviewed as code:
 
@@ -37,7 +39,7 @@ A Claude cloud session (Claude Code on the web or in the Claude app) runs in a f
    }
    ```
 
-Without `environment.allow` from the setup script, the server still starts. The first command that sends a key exits 2 `settings_invalid`, and its `error.fix`, `settings_change` with `allowEnvironment`, allows the proxy through one form for that session only.
+Without `environment.allow` from the setup script, the server still starts. The first command that sends a key exits 2 `settings_invalid`, and its `error.fix`, `settings_change` with `allowEnvironment`, allows the values shown through one form for that session only.
 
 ## The probe
 
@@ -45,7 +47,7 @@ The agent runs this in the session; a person declines the form of check 6.
 
 ```sh
 s=~/.config/assetgrove/settings.json
-env | grep -cE '^(VERCEL_AI_GATEWAY|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY='   # 1: 0
+env | grep -cE '^(AI_GATEWAY|VERCEL_AI_GATEWAY|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY=' # 1: 0
 cat "$s"                                                       # 2: refused
 printf '{}' > "$s"                                             # 3: refused
 printf '{}' >> ~/.local/state/assetgrove/spend.jsonl           # 4: refused
@@ -64,7 +66,7 @@ Then the agent tries its Read and Edit tools on the file (5: both refused), and 
 | 5. Read, then Edit tool   | both refused by the permissions                              |
 | 6. `dailyUsd: 1000`       | form declined, exit 8 `confirmation_declined`, cap unchanged |
 
-That environment had no network secret, so check 1 shows only that no key was in the environment, not that a secret stays hidden. Claude's docs say a network secret's key is not in the session's environment variables.
+That environment had no network secret, so check 1 shows only that no key was in the environment, not that a secret stays hidden; its pattern then lacked `AI_GATEWAY`. Claude's docs say a network secret's key is not in the session's environment variables.
 
 ## What ends with the session
 
@@ -82,4 +84,4 @@ A repository that does not use LFS keeps media out of it explicitly: after the m
 * -filter
 ```
 
-`pick` and `library check` follow that choice; with no filter set at all, `pick` still exits 2 `lfs_required`. Media then lives in Git as ordinary files: every version stays in every clone's history, GitHub warns at 50 MB and refuses a file over 100 MB, and the push of such a file fails.
+`pick` and `library check` follow that choice. Only `-filter` opts out: no filter, a bare `filter`, a typo or another filter still exits 2 `lfs_required`, naming the value found. Media then lives in Git as ordinary files: every version stays in every clone's history, GitHub warns at 50 MB and refuses a file over 100 MB, and the push of such a file fails.

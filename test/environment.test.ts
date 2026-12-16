@@ -2,20 +2,24 @@ import "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 import { Client } from "@modelcontextprotocol/client";
 import {
+  bindingOf,
   checkEnvironment,
+  currentBinding,
   envUses,
   REFUSED_VARIABLES,
   refusedVariables,
   SettingsError,
 } from "../src/env.ts";
+import type { AllowedVariable, Env } from "../src/env.ts";
 import { settingsPath } from "../src/settings.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -25,6 +29,18 @@ const refused = (error: unknown) => {
   assert.equal(error.code, "settings_invalid");
   return true;
 };
+
+/** A certificate file of fresh random bytes, and its sha256. */
+function caFile(): { path: string; sha256: string } {
+  const path = join(mkdtempSync(join(tmpdir(), "assetgrove-environment-ca-")), "ca.pem");
+  const bytes = randomBytes(64);
+  writeFileSync(path, bytes);
+  return { path, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+
+/** What a confirmed allowance writes for each refused variable set in `env`: its value now. */
+const allowing = (env: Env): AllowedVariable[] =>
+  refusedVariables([], env).map((name) => currentBinding(name, env)!);
 
 for (const name of [
   "NODE_EXTRA_CA_CERTS",
@@ -39,13 +55,61 @@ for (const name of [
   "ANTHROPIC_BASE_URL",
   "OPENAI_BASE_URL",
 ]) {
-  test(`checkEnvironment refuses ${name} unless environment.allow lists it`, () => {
-    const env = { [name]: "1", PATH: "/usr/bin" };
+  test(`checkEnvironment refuses ${name} unless environment.allow binds it to its value`, () => {
+    const value = name === "NODE_EXTRA_CA_CERTS" ? caFile().path : "http://proxy.example:3128";
+    const env = { [name]: value, PATH: "/usr/bin" };
     assert.throws(() => checkEnvironment([], env), refused);
-    assert.throws(() => checkEnvironment([], env), new RegExp(name));
-    assert.doesNotThrow(() => checkEnvironment([name.toUpperCase()], env));
+    assert.throws(() => checkEnvironment([], env), new RegExp(name, "i"));
+    assert.doesNotThrow(() => checkEnvironment(allowing(env), env));
   });
 }
+
+test("an allowance binds the value a person saw: a different proxy, port or certificate is refused again", () => {
+  const ca = caFile();
+  const env = { HTTPS_PROXY: "http://user:secret@proxy.example:3128/?token=x" };
+  const allow = allowing(env);
+  // The credentials and query are never shown or written.
+  assert.deepEqual(allow, [{ name: "HTTPS_PROXY", value: "http://proxy.example:3128" }]);
+  assert.deepEqual(refusedVariables(allow, { HTTPS_PROXY: "http://proxy.example:3128" }), []);
+  for (const other of ["http://proxy.example:3129", "http://elsewhere.example:3128"])
+    assert.deepEqual(refusedVariables(allow, { HTTPS_PROXY: other }), ["HTTPS_PROXY"]);
+
+  const certified = allowing({ NODE_EXTRA_CA_CERTS: ca.path });
+  assert.deepEqual(certified, [{ name: "NODE_EXTRA_CA_CERTS", value: ca.path, sha256: ca.sha256 }]);
+  writeFileSync(ca.path, randomBytes(64));
+  assert.deepEqual(refusedVariables(certified, { NODE_EXTRA_CA_CERTS: ca.path }), [
+    "NODE_EXTRA_CA_CERTS",
+  ]);
+  // A secret is bound by its digest alone.
+  const secret = bindingOf("AWS_SECRET_ACCESS_KEY", `synthetic-${randomBytes(8).toString("hex")}`);
+  assert.equal(secret?.value, undefined);
+  assert.match(secret?.sha256 ?? "", /^[0-9a-f]{64}$/);
+});
+
+test("a loopback proxy is allowed with any port, only beside a bound certificate", () => {
+  const ca = caFile();
+  const at = (port: number): Env => ({
+    HTTPS_PROXY: `http://127.0.0.1:${port}`,
+    https_proxy: `http://127.0.0.1:${port}`,
+    NODE_EXTRA_CA_CERTS: ca.path,
+  });
+  const allow = allowing(at(40001));
+  assert.deepEqual(
+    allow.find((entry) => entry.name === "HTTPS_PROXY"),
+    { name: "HTTPS_PROXY", value: "http://127.0.0.1" },
+  );
+  assert.deepEqual(refusedVariables(allow, at(40002)), []);
+  const withoutCa = allow.filter((entry) => entry.name !== "NODE_EXTRA_CA_CERTS");
+  assert.deepEqual(refusedVariables(withoutCa, { HTTPS_PROXY: "http://127.0.0.1:40002" }), [
+    "HTTPS_PROXY",
+  ]);
+  // The two spellings must agree.
+  assert.deepEqual(refusedVariables(allow, { ...at(40002), https_proxy: "http://10.0.0.1:1" }), [
+    "HTTPS_PROXY",
+  ]);
+  writeFileSync(ca.path, randomBytes(64));
+  assert.deepEqual(refusedVariables(allow, at(40002)), ["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"]);
+});
 
 test("checkEnvironment passes a clean environment and ignores empty values", () => {
   assert.doesNotThrow(() => checkEnvironment([], { PATH: "/usr/bin", HTTPS_PROXY: "" }));
@@ -57,9 +121,10 @@ test("a variable set in both spellings is reported once", () => {
 });
 
 test("allowing one variable does not allow another", () => {
-  const env = { HTTPS_PROXY: "http://proxy:3128", NODE_EXTRA_CA_CERTS: "/ca.pem" };
-  assert.deepEqual(refusedVariables(["HTTPS_PROXY"], env), ["NODE_EXTRA_CA_CERTS"]);
-  assert.throws(() => checkEnvironment(["HTTPS_PROXY"], env), refused);
+  const env = { HTTPS_PROXY: "http://proxy:3128", NODE_EXTRA_CA_CERTS: caFile().path };
+  const allow = [bindingOf("HTTPS_PROXY", env.HTTPS_PROXY)!];
+  assert.deepEqual(refusedVariables(allow, env), ["NODE_EXTRA_CA_CERTS"]);
+  assert.throws(() => checkEnvironment(allow, env), refused);
 });
 
 /** This process's environment without a model key or any proxy or TLS variable. */
@@ -73,7 +138,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
 }
 
 /** A settings file outside every repository, allowing the given variables. */
-async function settings(allow: string[], search?: object): Promise<string> {
+async function settings(allow: AllowedVariable[], search?: object): Promise<string> {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-")));
   const path = join(dir, "settings.json");
   await writeFile(
@@ -103,7 +168,7 @@ async function stageArgs(): Promise<string[]> {
 test("the server starts with HTTPS_PROXY set and not allowed; a paid CLI command exits 2 settings_invalid naming the one step", async () => {
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
-    HTTPS_PROXY: "http://127.0.0.1:9",
+    HTTPS_PROXY: "http://proxy.invalid:3128",
     ASSETGROVE_CONFIG: await settings([]),
   };
   const server = await cli(["mcp"], { env, process: true });
@@ -120,19 +185,21 @@ test("the server starts with HTTPS_PROXY set and not allowed; a paid CLI command
   assert.equal(document.error.code, "settings_invalid");
   assert.equal(document.error.fix.tool, "settings_change");
   assert.deepEqual(document.error.fix.arguments, { allowEnvironment: ["HTTPS_PROXY"] });
+  assert.match(paid.stdout, /HTTPS_PROXY=http:\/\/proxy\.invalid:3128 is set/);
 
   // A free command is not refused.
   const free = await cli(["ops", "--json"], { env });
   assert.equal(free.code, 0, free.stderr);
 });
 
-test("behind a Claude cloud session's proxy, one accepted form allows it: the refusal's fix writes environment.allow and the next call proceeds", async () => {
+test("behind a loopback proxy with its certificate, one accepted form allows the values it shows: the refusal's fix writes them to environment.allow and the next call proceeds", async () => {
   const home = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-cloud-")));
+  const ca = caFile();
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
     HTTPS_PROXY: "http://127.0.0.1:9",
     HTTP_PROXY: "http://127.0.0.1:9",
-    NODE_EXTRA_CA_CERTS: join(home, "proxy-ca.pem"),
+    NODE_EXTRA_CA_CERTS: ca.path,
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_STATE_HOME: join(home, "state"),
     APPDATA: join(home, "config"),
@@ -161,16 +228,33 @@ test("behind a Claude cloud session's proxy, one accepted form allows it: the re
     const allow = ["NODE_EXTRA_CA_CERTS", "HTTP_PROXY", "HTTPS_PROXY"];
     assert.deepEqual(refused.error.fix.arguments, { allowEnvironment: allow });
 
-    const other = await call("settings_change", { allowEnvironment: ["PATH"] });
-    assert.equal(other.error.code, "invalid_input");
+    // Only what is refused here can be allowed: not another variable, nor a refused one unset.
+    for (const name of ["PATH", "AWS_REGION", "OPENAI_BASE_URL"]) {
+      const other = await call("settings_change", { allowEnvironment: [name] });
+      assert.equal(other.error.code, "invalid_input", name);
+    }
+    // A loopback proxy alone, without its certificate, stays refused.
+    const alone = await call("settings_change", { allowEnvironment: ["HTTPS_PROXY"] });
+    assert.equal(alone.error.code, "invalid_input");
+    assert.match(alone.error.message, /NODE_EXTRA_CA_CERTS/);
     assert.equal(forms.length, 0);
 
     const written = await call(refused.error.fix.tool, refused.error.fix.arguments);
     assert.equal(written.exitCode, 0, JSON.stringify(written.error));
     assert.deepEqual(written.written, ["environment.allow"]);
     assert.equal(forms.length, 1);
+    const shown = JSON.stringify(forms[0]);
+    for (const words of [
+      "HTTPS_PROXY=http://127.0.0.1 (any port",
+      `NODE_EXTRA_CA_CERTS=${ca.path} sha256:${ca.sha256}`,
+    ])
+      assert.ok(shown.includes(JSON.stringify(words).slice(1, -1)), words);
     const file = JSON.parse(await readFile(settingsPath(env), "utf8"));
-    assert.deepEqual(file.environment.allow, allow);
+    assert.deepEqual(file.environment.allow, [
+      { name: "NODE_EXTRA_CA_CERTS", value: ca.path, sha256: ca.sha256 },
+      { name: "HTTP_PROXY", value: "http://127.0.0.1" },
+      { name: "HTTPS_PROXY", value: "http://127.0.0.1" },
+    ]);
     assert.equal(file.confirmedBy["environment.allow"].method, "elicitation");
 
     const allowed = await call("spend", { action: "check" });
@@ -180,11 +264,13 @@ test("behind a Claude cloud session's proxy, one accepted form allows it: the re
   }
 });
 
-test("server start and a paid CLI command proceed when environment.allow lists HTTPS_PROXY", async () => {
+test("server start and a paid CLI command proceed when environment.allow binds HTTPS_PROXY to its value", async () => {
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
-    HTTPS_PROXY: "http://127.0.0.1:9",
-    ASSETGROVE_CONFIG: await settings(["HTTPS_PROXY"]),
+    HTTPS_PROXY: "http://proxy.invalid:3128",
+    ASSETGROVE_CONFIG: await settings([
+      { name: "HTTPS_PROXY", value: "http://proxy.invalid:3128" },
+    ]),
   };
   const server = await cli(["mcp"], { env, process: true });
   assert.equal(server.code, 0, server.stderr);
@@ -206,7 +292,7 @@ test("spend check and spend reconcile refuse a refused environment before any pr
     const { port } = server.address() as AddressInfo;
     const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-reading-")));
     const path = join(dir, "settings.json");
-    const write = (allow: string[]) =>
+    const write = (allow: AllowedVariable[]) =>
       writeFile(
         path,
         JSON.stringify({
@@ -228,7 +314,7 @@ test("spend check and spend reconcile refuse a refused environment before any pr
       ASSETGROVE_CONFIG: path,
       VERCEL_AI_GATEWAY_API_KEY: `agk-synthetic-${"0123456789abcdef"}`,
       NODE_TLS_REJECT_UNAUTHORIZED: "0",
-      HTTPS_PROXY: "http://127.0.0.1:9",
+      HTTPS_PROXY: "http://proxy.invalid:9",
     };
     for (const args of [
       ["spend", "check", "--json"],
@@ -249,7 +335,7 @@ test("spend check and spend reconcile refuse a refused environment before any pr
     assert.deepEqual(requests, [], "a provider was called with the environment refused");
 
     // Allowed, the same reading reaches the endpoint.
-    await write(["NODE_TLS_REJECT_UNAUTHORIZED", "HTTPS_PROXY"]);
+    await write(allowing(env));
     const allowed = await cli(["spend", "check", "--json"], { env });
     assert.equal(allowed.code, 0, allowed.stdout);
     assert.ok(requests.length > 0);
@@ -275,7 +361,7 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
     const refused = await cli(await stageArgs(), { env });
     assert.equal(refused.code, 2, refused.stderr);
     assert.equal(JSON.parse(refused.stdout).error.code, "settings_invalid");
-    assert.match(refused.stdout, new RegExp(`${name} is set`));
+    assert.match(refused.stdout, new RegExp(`${name}\\b[^,]* is set`));
 
     const unconfigured = await cli(await stageArgs(), {
       env: { ...env, ASSETGROVE_CONFIG: await settings([]) },
@@ -283,7 +369,7 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
     assert.equal(unconfigured.code, 0, unconfigured.stderr);
 
     const allowed = await cli(await stageArgs(), {
-      env: { ...env, ASSETGROVE_CONFIG: await settings([name], s3Search) },
+      env: { ...env, ASSETGROVE_CONFIG: await settings([bindingOf(name, "synthetic")!], s3Search) },
     });
     assert.equal(allowed.code, 0, allowed.stderr);
   }
@@ -301,7 +387,10 @@ test("AWS variables are refused only with an s3:// search store", () => {
     assert.deepEqual(refusedVariables([], env, uses(undefined, {})), []);
     assert.deepEqual(refusedVariables([], env, uses("gs://bucket/index", {})), []);
     assert.deepEqual(refusedVariables([], env, uses("s3://bucket/index", {})), [name]);
-    assert.deepEqual(refusedVariables([name], env, uses("s3://bucket/index", {})), []);
+    assert.deepEqual(
+      refusedVariables([bindingOf(name, "synthetic")!], env, uses("s3://bucket/index", {})),
+      [],
+    );
     assert.deepEqual(refusedVariables([], env), [name], "no uses fails closed");
   }
 });

@@ -100,7 +100,7 @@ test("the full Phase 1 field set validates", () => {
     },
     routes: { "image.generate": { provider: "local", model: "m" } },
     extensions: ["@example/ext"],
-    environment: { allow: ["HTTPS_PROXY"] },
+    environment: { allow: [{ name: "HTTPS_PROXY", value: "http://proxy.example:3128" }] },
     reconcile: { marginUsd: 0.05, marginPct: 5 },
     spend: { acknowledgedHolds: ["ab12"] },
     keyGuard: { acknowledgedBlobs: ["cd34"] },
@@ -117,7 +117,9 @@ test("the full Phase 1 field set validates", () => {
   assert.deepEqual(settings.caps, { runUsd: 2, dailyUsd: 8, workItemUsd: 5 });
   assert.equal(settings.stateDir, stateDir);
   assert.equal(settings.providers["gateway"]?.limit?.usd, 20);
-  assert.deepEqual(settings.environment.allow, ["HTTPS_PROXY"]);
+  assert.deepEqual(settings.environment.allow, [
+    { name: "HTTPS_PROXY", value: "http://proxy.example:3128" },
+  ]);
   assert.deepEqual(settings.keyGuard.acknowledgedBlobs, ["cd34"]);
   assert.equal(settings.commands.approved[0]?.kind, "validator");
 });
@@ -191,6 +193,11 @@ test("an unknown field is refused, at the top level and nested", () => {
     () => load({ format: FORMAT, providers: { p: { adapter: "a", endpoint: "x" } } }),
     invalid(/endpoint/),
   );
+});
+
+test("an environment.allow entry that names a variable without its value is refused (#1089)", () => {
+  for (const allow of [["HTTPS_PROXY"], [{ name: "HTTPS_PROXY" }]])
+    assert.throws(() => load({ format: FORMAT, environment: { allow } }), invalid(/allow/));
 });
 
 for (const field of ["apiKey", "key", "token", "secret", "APIKEY"]) {

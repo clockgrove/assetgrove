@@ -58,15 +58,20 @@ const ALLOWED = [
   "AWS_CONFIG_FILE",
   "AWS_SHARED_CREDENTIALS_FILE",
   "AWS_ALLOW_HTTP",
+  // Counted as a key in the environment by the paid-runs check (#1089).
+  "AI_GATEWAY_API_KEY",
+  // Marks a Claude cloud session (https://code.claude.com/docs/en/env-vars).
+  "CLAUDE_CODE_REMOTE",
 ];
 
 /**
  * The functions in src/env.ts that index the environment by a name they are given, or (for
- * `isolateForSettings`, as for `refusedVariables`) by each of `REFUSED_VARIABLES`, or (for
+ * `isolateForSettings` and `setVariants`, as for `refusedVariables`) by each of `REFUSED_VARIABLES`, or (for
  * `replaceEnv`) by each name of the environment it is given.
  */
 const DYNAMIC_READERS = new Set([
   "refusedVariables",
+  "setVariants",
   "keyValue",
   "windowsSearchPath",
   "isolateForSettings",

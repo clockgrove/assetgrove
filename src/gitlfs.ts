@@ -55,12 +55,12 @@ export class GitRequiredError extends InputError {
 export class LfsRequiredError extends InputError {
   readonly code = "lfs_required";
   readonly paths: string[];
-  constructor(paths: string[]) {
+  constructor(refused: readonly { path: string; filter: string }[]) {
     super(
-      `Git does not send ${paths.join(", ")} to LFS and .gitattributes sets no filter for them (git check-attr filter is unspecified); before picking, run init for the library or add the LFS rule to .gitattributes, or, in a repository that does not use LFS, unset the filter for them (-filter) to keep them in Git as ordinary files`,
+      `Git does not send ${refused.map((r) => `${r.path} (git check-attr filter: ${r.filter})`).join(", ")} to LFS; before picking, run init for the library or add the LFS rule to .gitattributes, or, in a repository that does not use LFS, unset the filter for them (-filter) to keep them in Git as ordinary files`,
     );
     this.name = "LfsRequiredError";
-    this.paths = paths;
+    this.paths = refused.map((r) => r.path);
   }
 }
 
@@ -116,10 +116,19 @@ export function lfsVersion(cwd: string): string | undefined {
 }
 
 /**
- * What `.gitattributes` says of a path's filter: `lfs`; `unspecified`, nothing at all; or `other`,
- * an explicit choice such as `-filter` (unset), which keeps the file in Git as an ordinary file.
+ * What `.gitattributes` says of a path's filter, as `git check-attr` prints it: `lfs`;
+ * `unspecified`, nothing at all; `unset` (`-filter`), the one explicit choice to keep the file in
+ * Git as an ordinary file; `set` (a bare `filter`) or any other filter name.
  */
-export type LfsFilter = "lfs" | "unspecified" | "other";
+export type LfsFilter = string;
+
+/**
+ * Whether media under `filter` may be written: sent to LFS, or kept out of it on purpose
+ * (`-filter`). A typo such as `lsf`, a bare `filter` or another filter (git-crypt) is refused.
+ */
+export function lfsAccepted(filter: LfsFilter | undefined): boolean {
+  return filter === "lfs" || filter === "unset";
+}
 
 /**
  * What `.gitattributes` says of the filter of each of `paths` (which may not exist yet), from one
@@ -160,18 +169,17 @@ export function lfsFilters(
   // Each answer is path, attribute, value; they come back in the order asked.
   const fields = result.stdout.split("\0");
   paths.forEach((path, i) => {
-    const value = fields[i * 3 + 2];
-    mapped.set(path, value === "lfs" ? "lfs" : value === "unspecified" ? "unspecified" : "other");
+    mapped.set(path, fields[i * 3 + 2] ?? "unspecified");
   });
   return mapped;
 }
 
 /**
- * Throws unless `.gitattributes` decides the filter of each of `paths`: GitRequiredError outside a
- * work tree, else LfsRequiredError for a path whose filter is unspecified. A path it sends to LFS
- * passes, and so does one it keeps out explicitly (`-filter`): the game repository's own
- * `.gitattributes` decides, as in a repository that does not use LFS
- * (docs/cloud-sessions.md#git-lfs). Each path may not exist yet.
+ * Throws unless `.gitattributes` sends each of `paths` to LFS or keeps it out explicitly
+ * (`-filter`): GitRequiredError outside a work tree, else LfsRequiredError naming each other path
+ * with the filter found (unspecified, a bare `filter`, a typo, another filter). `-filter` is the
+ * choice of a repository that does not use LFS (docs/cloud-sessions.md#git-lfs). Each path may not
+ * exist yet.
  */
 export function requireLfsMedia(paths: readonly string[]): void {
   const groups = new Map<string, string[]>();
@@ -190,8 +198,8 @@ export function requireLfsMedia(paths: readonly string[]): void {
     for (const [path, mapped] of filters) lfs.set(path, mapped);
   }
   const refused = paths
-    .map((path) => resolve(path))
-    .filter((abs) => lfs.get(abs) === "unspecified");
+    .map((path) => ({ path: resolve(path), filter: lfs.get(resolve(path)) ?? "unspecified" }))
+    .filter((r) => !lfsAccepted(r.filter));
   if (refused.length > 0) throw new LfsRequiredError(refused);
 }
 

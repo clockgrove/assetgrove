@@ -13,8 +13,9 @@ import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
 import { checkPrerequisites, readiness } from "../prerequisites.ts";
 import { InputError, NotReadyError } from "../errors.ts";
-import { type Harness, HARNESSES, keyRecipe } from "../keys.ts";
+import { type Harness, HARNESSES, keyRecipe, markedHarness, paidRunsChecks } from "../keys.ts";
 import { CORE_ADAPTERS } from "../providers/adapter.ts";
+import type { Env } from "../env.ts";
 import { providerKeys } from "../dataflows.ts";
 
 interface DoctorArgs {
@@ -51,8 +52,11 @@ and, with neither, the gateway, so it answers before any settings file exists. k
 that process sees the key variable, never its value or length; keyAttached that the settings
 entry's keyAttached has the platform attach the key, so none is read; signUpUrl and keyUrl are the vendor's
 pages for a missing one (null: not recorded); fix, when unseen and not attached, names the harness's
-plugin-registered step and its reconnect. --harness picks the harness (default: from the MCP client's name, else other); harness
-{id, source} says which, source "argument", "client" or "default".
+plugin-registered step and its reconnect. --harness picks the harness (default: from a session marker
+its documentation names, such as CLAUDE_CODE_REMOTE=true for claude-code-cloud, else the MCP client's name, else other);
+harness {id, source} says which, source "argument", "environment", "client" or "default". paidRuns lists the
+paid-runs check of a harness where paid runs are unsupported with a key in the environment (as init's
+paid-runs step): refused, naming each key variable set (AI_GATEWAY_API_KEY included), else a notice.
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
@@ -82,7 +86,7 @@ the vendor's free subscription endpoint.`,
       },
       harness: {
         type: "string",
-        description: `the harness whose key steps the fix names: ${HARNESSES.join(", ")} (default: from the MCP client, else other)`,
+        description: `the harness whose key steps the fix names: ${HARNESSES.join(", ")} (default: from a session marker in the environment, else the MCP client, else other)`,
       },
       target: {
         type: "string",
@@ -103,8 +107,14 @@ the vendor's free subscription endpoint.`,
     const targetDir = resolve(args.target ?? ".");
     const from = ctx.via === "mcp" ? "server" : "cli";
     const server = { from, startedAt: startedAt(), version: packageVersion() };
-    const harness = harnessOf(args.harness, ctx.client);
+    const harness = harnessOf(args.harness, ctx.client, ctx.env);
     const keys = keyReports(ctx, harness, from, args.providers);
+    const adapters = ctx.extensions?.adapters ?? CORE_ADAPTERS;
+    const paidRuns = paidRunsChecks(
+      harness.id,
+      [...keys.map((k) => k.keyEnv), ...adapters.flatMap((a) => a.defaultKeyEnv ?? [])],
+      ctx.env,
+    );
     const prerequisites = await checkPrerequisites({
       targetDir,
       settings: ctx.settings,
@@ -129,6 +139,7 @@ the vendor's free subscription endpoint.`,
         (k) =>
           `key:${k.provider}  ${k.keyEnv}  ${k.keySeen ? "seen" : "not seen"}${k.keyAttached ? "  attached by the platform" : ""}${k.fix ? `\n  fix: ${k.fix}` : ""}`,
       ),
+      ...paidRuns.map((p) => `paid-runs  ${p.status}\n  ${p.detail}`),
     ];
     const withDelegation = (text: string) => {
       const full = `${delegation ? `${text}\n${delegationLine(delegation)}` : text}\n${processLines.join("\n")}`;
@@ -141,6 +152,7 @@ the vendor's free subscription endpoint.`,
           server,
           harness,
           keys,
+          paidRuns,
           prerequisites,
           ready,
           later,
@@ -171,6 +183,7 @@ the vendor's free subscription endpoint.`,
         server,
         harness,
         keys,
+        paidRuns,
         prerequisites,
         ready,
         later,
@@ -237,16 +250,22 @@ function packageVersion(): string {
   return (JSON.parse(readFileSync(url, "utf8")) as { version: string }).version;
 }
 
-/** The harness the fix names: the `harness` argument, else inferred from the MCP client's name. */
+/**
+ * The harness the fix names: the `harness` argument, else the one whose documented marker the
+ * environment carries (`markedHarness`), else inferred from the MCP client's name.
+ */
 function harnessOf(
   given: string | undefined,
   client: string | undefined,
-): { id: Harness; source: "argument" | "client" | "default" } {
+  env: Env | undefined,
+): { id: Harness; source: "argument" | "environment" | "client" | "default" } {
   if (given !== undefined) {
     if (!(HARNESSES as readonly string[]).includes(given))
       throw new InputError(`unknown harness "${given}"; use one of: ${HARNESSES.join(", ")}`);
     return { id: given as Harness, source: "argument" };
   }
+  const marked = markedHarness(env);
+  if (marked !== undefined) return { id: marked.id, source: "environment" };
   const inferred =
     client === undefined
       ? undefined
@@ -321,7 +340,7 @@ export function keyFix(harness: DoctorHarness, keyEnv: string, from: "server" | 
   const inferred =
     harness.source === "argument"
       ? ""
-      : ` The harness ${harness.id} is ${harness.source === "client" ? "inferred from the MCP client's name" : "the default"}; pass harness to name another.`;
+      : ` The harness ${harness.id} is ${harness.source === "environment" ? "inferred from its session marker in the environment" : harness.source === "client" ? "inferred from the MCP client's name" : "the default"}; pass harness to name another.`;
   const own =
     from === "cli"
       ? ` This is the CLI's own process, not the server's: call the MCP doctor tool to see the server's.`

@@ -13,7 +13,15 @@ import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
-import { REFUSED_VARIABLES, withConfigOverride } from "./env.ts";
+import {
+  REFUSED_VARIABLES,
+  bindingWords,
+  currentBinding,
+  envUses,
+  refusedVariables,
+  withConfigOverride,
+} from "./env.ts";
+import type { AllowedVariable, Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { ExtensionError } from "./extensions/errors.ts";
 import { loadExtensions, proposedPack } from "./extensions/registry.ts";
@@ -43,12 +51,13 @@ export interface ProposedLimit {
 /**
  * What a person is asked to write: caps, a limit for each provider named (one per provider), hold
  * acknowledgements, the extension packages to add to `extensions` and the refused environment
- * variables to add to `environment.allow`.
+ * variables to add to `environment.allow`, each bound to the value it has where the change is
+ * proposed.
  */
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
   limits?: ProposedLimit[];
-  allowEnvironment?: string[];
+  allowEnvironment?: AllowedVariable[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
   extensions?: ProposedPack[];
@@ -139,11 +148,13 @@ function checkShownLines(details: Record<string, unknown>): void {
 /**
  * Refuses (exit 2 `invalid_input`) a change that proposes nothing, a negative cap, a limit kind
  * that is not one of `LIMIT_KINDS`, two limits for one provider, a provider id that is neither in
- * the settings nor a core adapter id, or a hold id `<stateDir>/holds.jsonl` does not list.
+ * the settings nor a core adapter id, a hold id `<stateDir>/holds.jsonl` does not list, or an
+ * allowance `checkAllow` refuses (against the environment `proposedIn` names, when given).
  */
 export function checkChange(
   change: SettingsChange,
-  settings: Pick<Settings, "providers" | "stateDir">,
+  settings: Pick<Settings, "providers" | "stateDir" | "environment" | "search">,
+  proposedIn?: ProposedIn,
 ): void {
   const caps = Object.entries(change.caps ?? {});
   const holds = change.acknowledgeHolds ?? [];
@@ -162,15 +173,7 @@ export function checkChange(
     throw new InputError(
       "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
-  for (const name of allow) {
-    if (
-      typeof name !== "string" ||
-      !(REFUSED_VARIABLES as readonly string[]).includes(name.toUpperCase())
-    )
-      throw new InputError(
-        `allowEnvironment names ${JSON.stringify(name)}, which is not a refused variable (${REFUSED_VARIABLES.join(", ")})`,
-      );
-  }
+  checkAllow(allow, settings, proposedIn);
   for (const pack of packs) {
     if (
       typeof pack?.package !== "string" ||
@@ -249,6 +252,82 @@ function normalLimit({ provider, limit }: ProposedLimit): ProposedLimit {
 }
 
 /**
+ * The environment a change is proposed and accepted in (`env`; the process environment when
+ * absent), against which its allowances are checked.
+ */
+export interface ProposedIn {
+  env?: Env;
+}
+
+/**
+ * Refuses (exit 2 `invalid_input`) an allowance of a variable that is not refused, or of a name
+ * without a value or digest. With `proposedIn`, the environment the change is proposed in, also one that
+ * is not, for each variable, what that environment needs now: a variable not refused there (unset,
+ * unused by these settings or already allowed for its value), a value that is not the one set now,
+ * or one still refused once written (a loopback proxy allowed with any port needs
+ * NODE_EXTRA_CA_CERTS allowed too). A pending change confirmed at a terminal is checked without
+ * it: the person's shell is not the environment it was proposed in, and the values shown are the
+ * ones written.
+ */
+function checkAllow(
+  allow: readonly AllowedVariable[],
+  settings: Pick<Settings, "providers" | "environment" | "search">,
+  proposedIn: ProposedIn | undefined,
+): void {
+  for (const entry of allow) {
+    const name = typeof entry?.name === "string" ? entry.name.toUpperCase() : "";
+    if (!(REFUSED_VARIABLES as readonly string[]).includes(name))
+      throw new InputError(
+        `allowEnvironment names ${JSON.stringify(entry?.name)}, which is not a refused variable (${REFUSED_VARIABLES.join(", ")})`,
+      );
+    if (proposedIn === undefined && entry.value === undefined && entry.sha256 === undefined)
+      throw new InputError(`allowEnvironment ${name} has no value or sha256 to allow`);
+  }
+  if (allow.length === 0 || proposedIn === undefined) return;
+  const env = proposedIn.env;
+  const uses = envUses(settings);
+  const refused = refusedVariables(settings.environment.allow, env, uses).map((name) =>
+    name.toUpperCase(),
+  );
+  for (const entry of allow) {
+    const name = entry.name.toUpperCase();
+    if (!refused.includes(name))
+      throw new InputError(
+        `allowEnvironment names ${name}, which is not refused here (unset, unused by these settings, or already allowed for its value); refused now: ${refused.join(", ") || "none"}`,
+      );
+    const now = currentBinding(name, env);
+    if (now === undefined)
+      throw new InputError(
+        `${name} cannot be allowed: its file cannot be read, or ${name} and ${name.toLowerCase()} hold different values`,
+      );
+    if (now.value !== entry.value || now.sha256 !== entry.sha256)
+      throw new InputError(
+        `${name} is now ${bindingWords(now)}, not the ${bindingWords({ ...entry, name })} proposed; propose it again`,
+      );
+  }
+  const merged = mergedAllow(settings.environment.allow, allow);
+  const still = refusedVariables(merged, env, uses)
+    .map((name) => name.toUpperCase())
+    .filter((name) => allow.some((entry) => entry.name.toUpperCase() === name));
+  if (still.length > 0)
+    throw new InputError(
+      `${still.join(", ")} would still be refused: a proxy on a loopback host is allowed with any port only together with NODE_EXTRA_CA_CERTS, so allow both in one change`,
+    );
+}
+
+/** `listed` with each of `added` put in place of the entry of the same name, or appended. */
+function mergedAllow(
+  listed: readonly AllowedVariable[],
+  added: readonly AllowedVariable[],
+): AllowedVariable[] {
+  const key = (entry: AllowedVariable) => entry.name.toUpperCase();
+  const replaced = new Map(added.map((entry) => [key(entry), entry]));
+  const kept = listed.map((entry) => replaced.get(key(entry)) ?? entry);
+  const have = new Set(listed.map(key));
+  return [...kept, ...added.filter((entry) => !have.has(key(entry)))];
+}
+
+/**
  * The change in a canonical shape: caps in field order, limits in order of provider id (so the
  * order they were given in never changes the request), holds deduplicated in order.
  */
@@ -260,7 +339,18 @@ export function normalChange(change: SettingsChange): SettingsChange {
   }
   const holds = [...new Set(change.acknowledgeHolds ?? [])];
   const blobs = [...new Set(change.acknowledgeBlobs ?? [])];
-  const allow = [...new Set((change.allowEnvironment ?? []).map((name) => name.toUpperCase()))];
+  const allowNames = new Set<string>();
+  const allow: AllowedVariable[] = [];
+  for (const entry of change.allowEnvironment ?? []) {
+    const name = entry.name.toUpperCase();
+    if (allowNames.has(name)) continue;
+    allowNames.add(name);
+    allow.push({
+      name,
+      ...(entry.value !== undefined && { value: entry.value }),
+      ...(entry.sha256 !== undefined && { sha256: entry.sha256 }),
+    });
+  }
   const seen = new Set<string>();
   const packs: ProposedPack[] = [];
   for (const pack of change.extensions ?? []) {
@@ -329,7 +419,7 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
   if (change.allowEnvironment !== undefined)
     details["environment.allow"] =
-      `allow ${change.allowEnvironment.join(", ")}: whoever runs the proxy or certificate they name can read every key sent through it`;
+      `allow ${change.allowEnvironment.map(bindingWords).join(", ")}: whoever runs the proxy or certificate they name can read every key sent through it; a different value is refused again`;
   if (change.acknowledgeHolds !== undefined)
     details["spend.acknowledgedHolds"] = change.acknowledgeHolds.join(", ");
   if (change.acknowledgeBlobs !== undefined)
@@ -462,15 +552,15 @@ export function editedChange(
   if (allow !== undefined && listedAllow !== undefined) {
     if (typeof listedAllow !== "string")
       throw new InputError(
-        "the form's allowEnvironment must be text: variable names, comma-separated",
+        "the form's allowEnvironment must be text: the variables shown, comma-separated",
       );
+    // A variable is kept by its name; the value allowed is always the one shown, never one typed.
     const kept = new Set(
-      listedAllow
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map((name) => name.toUpperCase()),
+      [...listedAllow.matchAll(/(?:^|,)\s*([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) =>
+        (m[1] as string).toUpperCase(),
+      ),
     );
-    allow = allow.filter((name) => kept.has(name.toUpperCase()));
+    allow = allow.filter((entry) => kept.has(entry.name.toUpperCase()));
   }
   let holds = proposed.acknowledgeHolds;
   const listed = content["acknowledgeHolds"];
@@ -572,7 +662,7 @@ export function setInPlace(text: string, path: string[], value: unknown): string
 function current(text: string): Pick<Settings, "providers" | "extensions"> & {
   acknowledgedHolds: string[];
   acknowledgedBlobs: string[];
-  allowedEnvironment: string[];
+  allowedEnvironment: AllowedVariable[];
 } {
   const doc = parse(text) as unknown;
   const object = (v: unknown): Record<string, unknown> =>
@@ -588,7 +678,12 @@ function current(text: string): Pick<Settings, "providers" | "extensions"> & {
     providers: object(object(doc)["providers"]) as Settings["providers"],
     acknowledgedHolds: strings(holds),
     acknowledgedBlobs: strings(blobs),
-    allowedEnvironment: strings(allowed),
+    allowedEnvironment: Array.isArray(allowed)
+      ? allowed.filter(
+          (entry): entry is AllowedVariable =>
+            typeof entry === "object" && entry !== null && typeof entry.name === "string",
+        )
+      : [],
   };
 }
 
@@ -611,12 +706,22 @@ export async function applySettingsChange(
   change: SettingsChange,
   confirmation: ChangeConfirmation,
   cwd: string = process.cwd(),
+  proposedIn?: ProposedIn,
 ): Promise<ChangeResult> {
   const path = settings.path;
   const exists = existsSync(path);
   let text = exists ? await readFile(path, "utf8") : `{\n  "format": "${FORMAT}"\n}\n`;
   const now = current(text);
-  checkChange(change, { providers: now.providers, stateDir: settings.stateDir });
+  checkChange(
+    change,
+    {
+      providers: now.providers,
+      stateDir: settings.stateDir,
+      environment: { allow: now.allowedEnvironment },
+      search: settings.search,
+    },
+    proposedIn,
+  );
   const set = (at: string[], value: unknown) => {
     text = setInPlace(text, at, value);
   };
@@ -660,12 +765,7 @@ export async function applySettingsChange(
   }
   const allow = change.allowEnvironment ?? [];
   if (allow.length > 0) {
-    const listed = now.allowedEnvironment;
-    const have = new Set(listed.map((name) => name.toUpperCase()));
-    set(
-      ["environment", "allow"],
-      [...listed, ...allow.filter((name) => !have.has(name.toUpperCase()))],
-    );
+    set(["environment", "allow"], mergedAllow(now.allowedEnvironment, allow));
     written.push("environment.allow");
   }
   const holds = change.acknowledgeHolds ?? [];

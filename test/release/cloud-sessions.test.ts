@@ -1,7 +1,7 @@
 /**
  * Claude cloud sessions (#1089): the gateway key kept outside the process and attached by the
- * platform's proxy (`keyAttached`), and init's paid-runs step for a key left in the session's
- * environment.
+ * platform's proxy (`keyAttached`), and init's and doctor's paid-runs check for a key left in the
+ * session's environment.
  */
 import "../fixtures/env.ts";
 import { git } from "../fixtures/git.ts";
@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { DEFAULT_KEY_ENV, REFUSED_VARIABLES } from "../../src/env.ts";
+import { DEFAULT_KEY_ENV, REFUSED_VARIABLES, SDK_KEY_ENV } from "../../src/env.ts";
 import { cli } from "../../src/testing/cli.ts";
 
 const temporary: string[] = [];
@@ -29,7 +29,7 @@ function dir(): string {
 /** This process's environment without any key variable or refused variable. */
 function keyless(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  for (const name of [...DEFAULT_KEY_ENV, ...REFUSED_VARIABLES]) delete env[name];
+  for (const name of [...DEFAULT_KEY_ENV, ...SDK_KEY_ENV, ...REFUSED_VARIABLES]) delete env[name];
   return env;
 }
 
@@ -107,4 +107,34 @@ test("init --harness claude-code-cloud puts the key budget first and refuses pai
   assert.equal(seen.status, "refused");
   assert.match(seen.detail, new RegExp(key));
   assert.equal((await run({})).status, "notice");
+});
+
+test("with no harness named, the documented cloud marker runs the paid-runs check in init and doctor, and the SDK's own key variable counts", async () => {
+  const target = dir();
+  git(target, ["init", "-q"]);
+  const sdkKey = ["AI", "GATEWAY", "API", "KEY"].join("_");
+  const env = { ...keyless(), CLAUDE_CODE_REMOTE: "true", [sdkKey]: `synthetic-${"0123456789"}` };
+  const init = await cli(["init", "--directory", target, "--json"], { env });
+  assert.equal(init.code, 0, init.stdout);
+  const step = (
+    JSON.parse(init.stdout).steps as Array<{ id: string; status: string; detail: string }>
+  ).find((s) => s.id === "paid-runs")!;
+  assert.equal(step.status, "refused");
+  assert.match(
+    step.detail,
+    new RegExp(`${sdkKey}.*CLAUDE_CODE_REMOTE=true|CLAUDE_CODE_REMOTE=true.*${sdkKey}`),
+  );
+
+  const doctor = JSON.parse(
+    (await cli(["doctor", "--target", target, "--offline", "--json"], { env })).stdout,
+  );
+  assert.deepEqual(doctor.harness, { id: "claude-code-cloud", source: "environment" });
+  assert.equal(doctor.paidRuns[0].status, "refused");
+
+  // Outside a marked session, with no cloud harness named, there is no paid-runs check.
+  const local = { ...keyless(), [sdkKey]: "synthetic" };
+  const plain = JSON.parse(
+    (await cli(["doctor", "--target", target, "--offline", "--json"], { env: local })).stdout,
+  );
+  assert.deepEqual(plain.paidRuns, []);
 });

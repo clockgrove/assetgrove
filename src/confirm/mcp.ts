@@ -14,6 +14,7 @@ import {
 } from "@modelcontextprotocol/server";
 import type { ClientCapabilities, ElicitRequestFormParams } from "@modelcontextprotocol/server";
 import { ConfirmationError } from "../approvals.ts";
+import { bindingWords } from "../env.ts";
 import { PlanChangedError } from "../planning.ts";
 import { LIMIT_KINDS } from "../settings.ts";
 import { limitField, limitFormField, packLabel } from "../settings-write.ts";
@@ -182,8 +183,8 @@ function settingsFields(change: SettingsChange): FormProperties {
       type: "string",
       title: "environment.allow",
       description:
-        "the variables to allow, comma-separated; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it",
-      default: change.allowEnvironment.join(", "),
+        "the variables to allow, each for the value shown (a proxy without credentials, a file's path and sha256), comma-separated; whoever runs the proxy or certificate they name can read every key sent through it; a different value is refused again; remove one to keep refusing it",
+      default: change.allowEnvironment.map(bindingWords).join(", "),
     };
   if (change.acknowledgeHolds !== undefined)
     properties["acknowledgeHolds"] = {

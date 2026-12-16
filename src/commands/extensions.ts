@@ -205,7 +205,11 @@ export async function addExtension(
   const pkg = packageOf(args.name);
   const chosen = await chooseVersion(args.name, pkg, deps.fetch);
   // The options are checked with the pack in the change before anything is installed.
-  checkChange(proposedChange(args, [{ package: pkg, version: chosen.version }]), ctx.settings);
+  checkChange(
+    proposedChange(args, [{ package: pkg, version: chosen.version }], ctx.env),
+    ctx.settings,
+    { ...(ctx.env && { env: ctx.env }) },
+  );
   const pm = packageManagerOf(cwd);
   // A build the project's pnpm-workspace.yaml already decided is left as the project set it.
   const decided = decidedBuilds(pm.dir);

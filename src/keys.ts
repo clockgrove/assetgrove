@@ -1,5 +1,6 @@
 import { adapterOf, CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import type { ProviderSettings } from "./settings.ts";
+import { claudeCloudSession, keyValue, SDK_KEY_ENV, type Env } from "./env.ts";
 
 export const HARNESSES = [
   "claude-code",
@@ -164,7 +165,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
         {
           id: "claude-code-cloud.setup-script",
           title: "Write the settings from the environment's setup script",
-          text: `The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings outside the checkout (${plain(configDir)}/settings.json): the provider's keyAttached and key-budget limit, the caps, and environment.allow listing HTTPS_PROXY, HTTP_PROXY and NODE_EXTRA_CA_CERTS, the proxy variables every session sets, so the proxy is allowed once per environment. Without that field, the first command that sends a key exits 2 settings_invalid and its error.fix, settings_change with allowEnvironment, allows the proxy through one form for that session only. The server is registered in the repository's .mcp.json, which is project scope: review it as code.`,
+          text: `The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings outside the checkout (${plain(configDir)}/settings.json): the provider's keyAttached and key-budget limit, the caps, and environment.allow binding the proxy and certificate variables the session sets to their values, as the first refusal and its form show them (a loopback proxy as scheme and host, any port; the certificate's path and sha256), written as literals, so the proxy is allowed once per environment. Without that field, or when a value changes, the first command that sends a key exits 2 settings_invalid and its error.fix, settings_change with allowEnvironment, allows the values shown through one form for that session only. The server is registered in the repository's .mcp.json, which is project scope: review it as code.`,
         },
         {
           id: "claude-code-cloud.deny-rules",
@@ -291,13 +292,35 @@ const RECIPES: Record<Harness, RecipeOf> = {
 };
 
 /**
- * A harness setup where the probe (docs/keys.md#the-probe) cannot pass, so paid runs are
- * unsupported there; init's paid-runs step says so when it finds the setup.
+ * A harness setup where the probe (docs/cloud-sessions.md#the-probe) cannot pass, so paid runs are
+ * unsupported there; init's and doctor's paid-runs check says so when it finds the setup, on the
+ * harness named or in a session its documented marker marks (`markedHarness`).
  */
 export interface UnsupportedSetup {
   harness: Harness;
   setup: "key-in-environment";
   reason: string;
+}
+
+/** A variable a harness's own documentation says marks a session of it, with that page. */
+export interface HarnessMarker {
+  variable: string;
+  value: string;
+  source: string;
+}
+
+/** The marker of a Claude cloud session (`claudeCloudSession`). */
+const CLAUDE_CLOUD_MARKER: HarnessMarker = {
+  variable: "CLAUDE_CODE_REMOTE",
+  value: "true",
+  source: "https://code.claude.com/docs/en/env-vars",
+};
+
+/** The harness whose documented marker `env` carries, with the marker; undefined when none does. */
+export function markedHarness(env?: Env): { id: Harness; marker: HarnessMarker } | undefined {
+  return claudeCloudSession(env)
+    ? { id: "claude-code-cloud", marker: CLAUDE_CLOUD_MARKER }
+    : undefined;
 }
 
 export const UNSUPPORTED_FOR_PAID_RUNS: readonly UnsupportedSetup[] = [
@@ -308,6 +331,54 @@ export const UNSUPPORTED_FOR_PAID_RUNS: readonly UnsupportedSetup[] = [
       "a key in the cloud environment's variables is in the session's environment, where anyone who uses the environment, the agent included, can print it",
   },
 ];
+
+/** What the paid-runs check found for one unsupported setup (init's `paid-runs` step, doctor's `paidRuns`). */
+export interface PaidRunsCheck {
+  harness: Harness;
+  /** How the harness was known: named by the caller, or its marker set as its documentation says. */
+  found: "harness" | "marker";
+  status: "refused" | "notice";
+  detail: string;
+}
+
+/**
+ * The paid-runs check of each setup `UNSUPPORTED_FOR_PAID_RUNS` lists for `harness`, or for the
+ * harness whose marker `env` carries (`markedHarness`): `refused` when any of `keyEnvs` or `SDK_KEY_ENV` is set (the probe cannot
+ * pass), else a notice of the setup that would be unsupported. Only presence is read, never a
+ * value.
+ */
+export function paidRunsChecks(
+  harness: Harness | undefined,
+  keyEnvs: readonly string[],
+  env?: Env,
+): PaidRunsCheck[] {
+  const seen = [...new Set([...keyEnvs, ...SDK_KEY_ENV])].filter(
+    (name) => (keyValue(name, env) ?? "") !== "",
+  );
+  const marked = markedHarness(env);
+  return UNSUPPORTED_FOR_PAID_RUNS.flatMap((entry): PaidRunsCheck[] => {
+    if (entry.harness !== harness && entry.harness !== marked?.id) return [];
+    const where =
+      entry.harness === harness || marked === undefined
+        ? `on ${entry.harness}`
+        : `in this ${entry.harness} session (${marked.marker.variable}=${marked.marker.value}, ${marked.marker.source})`;
+    return [
+      {
+        harness: entry.harness,
+        found: entry.harness === harness ? "harness" : "marker",
+        ...(seen.length > 0
+          ? {
+              status: "refused" as const,
+              detail: `Paid runs are unsupported ${where}: ${seen.join(", ")} ${seen.length === 1 ? "is" : "are"} in the environment, and ${entry.reason}, so the probe (docs/cloud-sessions.md#the-probe) cannot pass. Remove the key from the environment's variables and keep it in a network secret (${entry.harness}.network-secret).`,
+            }
+          : {
+              status: "notice" as const,
+              detail: `Paid runs ${where} are supported only with no key in the session's environment: ${entry.reason}. This environment holds none.`,
+            }),
+      },
+    ];
+  });
+}
 
 /**
  * The variable an adapter reads its key from under these settings: the `keyEnv` of the first

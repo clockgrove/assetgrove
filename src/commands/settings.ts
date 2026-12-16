@@ -2,7 +2,8 @@ import { ConfirmationError } from "../approvals.ts";
 import type { SettingsConfirmation } from "../approvals.ts";
 import { savePending } from "../confirm/pending.ts";
 import { describeRequest } from "../confirm/prompt.ts";
-import { envUses, refusedVariables } from "../env.ts";
+import { currentBinding, envUses, refusedVariables } from "../env.ts";
+import type { Env } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { checkLimit } from "../limits.ts";
 import { defaultRoutePrices } from "../prices.ts";
@@ -266,7 +267,11 @@ function limitOfFlag(text: string): LimitArg {
  * resolved: every cap, and one limit per `--limit` (the tool's `limits` entry); exit 2 for a
  * `--limit` value `limitOfFlag` refuses.
  */
-export function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]): SettingsChange {
+export function proposedChange(
+  args: SettingsChangeArgs,
+  packs: ProposedPack[],
+  env?: Env,
+): SettingsChange {
   const caps: SettingsChange["caps"] = {};
   for (const field of CAP_FIELDS) if (args[field] !== undefined) caps[field] = args[field];
   const limits = [...(args.limit ?? []).map(limitOfFlag), ...(args.limits ?? [])].map(
@@ -283,7 +288,12 @@ export function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]):
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limits.length > 0 && { limits }),
-    ...(args.allowEnvironment !== undefined && { allowEnvironment: args.allowEnvironment }),
+    // Each name is bound to its value here, never to one the caller gives.
+    ...(args.allowEnvironment !== undefined && {
+      allowEnvironment: args.allowEnvironment.map(
+        (name) => currentBinding(String(name), env) ?? { name: String(name) },
+      ),
+    }),
     ...(args.acknowledgeHolds !== undefined && { acknowledgeHolds: args.acknowledgeHolds }),
     ...(args.acknowledgeBlobs !== undefined && { acknowledgeBlobs: args.acknowledgeBlobs }),
     ...(packs.length > 0 && { extensions: packs }),
@@ -346,9 +356,11 @@ export async function proposeSettingsChange(
   const settings = ctx.settings;
   const listed = new Set(settings.extensions);
   const unchanged = packs.filter((p) => listed.has(p.package)).map((p) => p.package);
+  const proposedIn = { ...(ctx.env && { env: ctx.env }) };
   const change = proposedChange(
     args,
     packs.filter((p) => !listed.has(p.package)),
+    ctx.env,
   );
   if (unchanged.length > 0 && Object.keys(normalChange(change)).length === 0)
     return {
@@ -358,7 +370,7 @@ export async function proposeSettingsChange(
       method: null,
       unchanged,
     };
-  checkChange(change, settings);
+  checkChange(change, settings, proposedIn);
   const request = settingsRequest(settings.path, change);
   if (settings.mode === "headless") return { state: "headless", request, unchanged };
   const prompt = ctx.prompt;
@@ -367,10 +379,16 @@ export async function proposeSettingsChange(
     if (content === undefined) return { state: "declined", request, unchanged };
     const accepted = editedChange(request.body.change, content);
     const channel = prompt.recordFields?.(request);
-    const result = await applySettingsChange(settings, accepted, {
-      method: "elicitation",
-      ...(channel?.client !== undefined && { client: channel.client }),
-    });
+    const result = await applySettingsChange(
+      settings,
+      accepted,
+      {
+        method: "elicitation",
+        ...(channel?.client !== undefined && { client: channel.client }),
+      },
+      process.cwd(),
+      proposedIn,
+    );
     return {
       state: "written",
       request,
@@ -403,9 +421,10 @@ export const settingsChangeCommand = defineCommand<SettingsChangeArgs>({
 all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), a limit for
 each provider named (--limit ${LIMIT_FLAG_FORMAT},
 repeatable, one per provider; the tool's limits argument, a list of {provider, kind, usd?,
-period?, acceptUnlimited?}), refused environment variables to allow (--allow-environment, written
-to environment.allow: the proxy and certificate variables a Claude cloud session sets, which every
-command that sends a key refuses until a person allows them), spend holds to acknowledge
+period?, acceptUnlimited?}), refused environment variables to allow (--allow-environment <name>, written
+to environment.allow bound to the value each has here, as the form shows it: a URL without
+credentials or query, a file's path and sha256, a secret's sha256; a different value is refused
+again; only a variable refused here now can be named), spend holds to acknowledge
 (--acknowledge-holds), Git blob ids of
 files whose key-named assignments are not live keys (--acknowledge-blobs, written to
 keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list (--extension
@@ -499,7 +518,7 @@ not 40 or 64 hex digits, a variable to allow that is not a refused one, or a pac
         type: "array",
         items: { type: "string" },
         description:
-          "refused environment variables to allow (environment.allow), such as the HTTPS_PROXY, HTTP_PROXY and NODE_EXTRA_CA_CERTS a cloud session's proxy sets; a refusal's error.fix gives them",
+          "refused environment variables to allow (environment.allow), each bound to the value it has in this server's environment, such as a proxy and its NODE_EXTRA_CA_CERTS; only a variable refused here now; a refusal's error.fix gives them",
         placeholder: "<variable>",
       },
       acknowledgeHolds: {

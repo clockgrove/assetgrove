@@ -11,7 +11,14 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { audioLoudnessSchema } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
-import { configHome, configOverride, SettingsError, stateHome, type Env } from "./env.ts";
+import {
+  configHome,
+  configOverride,
+  SettingsError,
+  stateHome,
+  type AllowedVariable,
+  type Env,
+} from "./env.ts";
 import { FormatError, formatLine, readFormat } from "./formats.ts";
 import { grantProblems } from "./license.ts";
 import { barProblem } from "./policy/cuts.ts";
@@ -74,6 +81,23 @@ const limitSchema = z
 const envName = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name");
+
+/**
+ * One `environment.allow` entry: a refused variable bound to the value a person confirmed
+ * (src/env.ts `AllowedVariable`); never a name alone.
+ */
+const allowedVariableSchema = z
+  .strictObject({
+    name: envName,
+    value: z.string().min(1).optional(),
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/, "must be a sha256 in lowercase hex")
+      .optional(),
+  })
+  .refine((entry) => entry.value !== undefined || entry.sha256 !== undefined, {
+    message: "an allowed variable needs the value or sha256 it is allowed for, never a name alone",
+  });
 
 const storeSchema = z.strictObject({
   uri: z
@@ -185,7 +209,7 @@ const settingsSchema = z.strictObject({
   extensions: z.array(name).optional(),
   /** Each listed pack's own block, by package name; the pack's `settingsSchema` validates it. */
   extensionSettings: z.record(name, z.record(z.string(), z.unknown())).optional(),
-  environment: z.strictObject({ allow: z.array(name) }).optional(),
+  environment: z.strictObject({ allow: z.array(allowedVariableSchema) }).optional(),
   reconcile: z
     .strictObject({
       marginUsd: usd.optional(),
@@ -283,7 +307,7 @@ export interface Settings {
    * with the pack's `settingsSchema` and hands the pack the result (src/extensions/registry.ts).
    */
   extensionSettings: Record<string, Record<string, unknown>>;
-  environment: { allow: string[] };
+  environment: { allow: AllowedVariable[] };
   reconcile: NonNullable<SettingsFile["reconcile"]>;
   spend: { acknowledgedHolds: string[] };
   /** Git blob ids of files whose by-name key assignments a person has checked are not live keys. */
