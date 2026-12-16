@@ -48,11 +48,11 @@ claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- 
 
 Set up as [cloud-sessions.md](cloud-sessions.md) says, with this checkout's `node src/cli.ts mcp` in the `.mcp.json`:
 
+- `key:claude-code-cloud.key-budget`: the gateway key has a budget, set from your own machine.
 - `key:claude-code-cloud.network-secret`: the key is a network secret; the gateway entry has `keyAttached: true`.
 - `key:claude-code-cloud.plugin-registered`: start a new session after changing the secret.
-- `key:claude-code-cloud.allow-proxy`: the server starts; the first `stage` refuses with `error.fix`, and its form allows the proxy.
+- `key:claude-code-cloud.setup-script`: the setup script writes the settings; without its `environment.allow`, the first `stage` refuses with `error.fix`, and its form allows the proxy.
 - `key:claude-code-cloud.deny-rules`: the repository's `.claude/settings.json` denies configDir and stateDir.
-- `key:claude-code-cloud.config-outside-checkout`: the settings stay outside the checkout.
 
 Run [the probe](cloud-sessions.md#the-probe) and record its result there.
 

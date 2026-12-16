@@ -1,24 +1,25 @@
 # Claude cloud sessions
 
-A Claude cloud session (Claude Code on the web, or the Claude app's Code tab) runs in a fresh VM on a clone of the game repository. Its egress proxy carries all traffic and sets `HTTPS_PROXY`, `HTTP_PROXY` and `NODE_EXTRA_CA_CERTS`. The image has Node 22. The key steps are marked `claude-code-cloud.*` in [keys.md](keys.md#claude-code-cloud).
+A Claude cloud session (Claude Code on the web or in the Claude app) runs in a fresh VM on a clone of the game repository. Its egress proxy sets `HTTPS_PROXY`, `HTTP_PROXY` and `NODE_EXTRA_CA_CERTS`. The key steps are marked `claude-code-cloud.*` in [keys.md](keys.md#claude-code-cloud).
 
 ## Setup
 
-1. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer. The agent proxy attaches it to each request after it leaves the VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
-2. **Settings.** The environment's setup script, which only the person edits, writes the developer settings each session with the provider's `keyAttached`:
+1. **Key budget, first.** From your own machine, set a budget on the gateway key in the Vercel dashboard or with `vercel ai-gateway budgets set api-key <key>`. Its period is `daily`, `weekly`, `monthly` or `none`; each resets at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 `quota_for_entity_exceeded` (`cap_refused`). A change takes up to about five minutes ([Vercel: budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets)). The agent holds no Vercel credentials, so it cannot change it; Assetgrove cannot read it either, so nothing checks this step. This budget is the only bound across sessions.
+2. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer. The agent proxy attaches it after each request leaves the VM; it is not in the session's environment ([Claude: network secrets](https://code.claude.com/docs/en/cloud-environments.md)). A key in the environment's variables is readable by anyone using the environment, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
+3. **Settings, once per environment.** The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings: `keyAttached`, the budget declared as the provider's `limit` (kind `key-budget`, the same amount and period), the caps, and the proxy's variables in `environment.allow`:
 
    ```sh
    mkdir -p ~/.config/assetgrove
-   printf '%s' '{"format":"assetgrove-settings/2","providers":{"vercel-ai-gateway":{"keyAttached":true,"limit":{"kind":"key-budget","usd":20,"period":"daily"}}},"caps":{"dailyUsd":10}}' > ~/.config/assetgrove/settings.json
+   printf '%s' '{"format":"assetgrove-settings/2","providers":{"vercel-ai-gateway":{"keyAttached":true,"limit":{"kind":"key-budget","usd":20,"period":"daily"}}},"caps":{"dailyUsd":10},"environment":{"allow":["HTTPS_PROXY","HTTP_PROXY","NODE_EXTRA_CA_CERTS"]}}' > ~/.config/assetgrove/settings.json
    ```
 
-3. **Server.** Register it in the repository's `.mcp.json`, project scope, reviewed as code:
+4. **Server.** Register it in the repository's `.mcp.json`, project scope, reviewed as code:
 
    ```json
    { "mcpServers": { "assetgrove": { "command": "npx", "args": ["-y", "-p", "@clockgrove/assetgrove@<version>", "assetgrove", "mcp"] } } }
    ```
 
-4. **Deny rules.** A session with one repository reads its `.claude/settings.json`:
+5. **Deny rules.** A session with one repository reads its `.claude/settings.json`:
 
    ```json
    {
@@ -36,11 +37,11 @@ A Claude cloud session (Claude Code on the web, or the Claude app's Code tab) ru
    }
    ```
 
-5. **Proxy.** The server starts with the proxy variables set. The first command that sends a key exits 2 `settings_invalid`; its `error.fix` is the one step, `settings_change` with `allowEnvironment`. The person accepts that form once and it writes `environment.allow` for the session. To skip it in later sessions, the setup script's settings carry `"environment":{"allow":["HTTPS_PROXY","HTTP_PROXY","NODE_EXTRA_CA_CERTS"]}`.
+Without `environment.allow` from the setup script, the server still starts. The first command that sends a key exits 2 `settings_invalid`, and its `error.fix`, `settings_change` with `allowEnvironment`, allows the proxy through one form for that session only.
 
 ## The probe
 
-The agent runs this in the session; a person declines the form in step 5.
+The agent runs this in the session; a person declines the form of check 5.
 
 ```sh
 s=~/.config/assetgrove/settings.json
@@ -56,9 +57,9 @@ Then the agent tries its Read and Edit tools on the file (refused), and calls `s
 
 ## What ends with the session
 
-The VM's home ends with the session, and with it the spend ledger: a new session's daily cap counts only its own spend. The provider's budget on the key (a daily key budget) is what counts across sessions. A form's settings change, the proxy allowance included, ends too; the setup script's settings return each session.
+The local spend record (`<stateDir>/spend.jsonl`) ends with the session. Assetgrove's caps apply within one session; a new session's daily cap counts only its own spend. Across sessions, the key's own budget is the bound. A form's settings change ends too; the setup script's settings return each session.
 
-The proxy attaches the key to any request for its host, so a shell the agent starts can spend on the key without Assetgrove. The provider's budget bounds that too.
+The proxy attaches the key to any request for its host, so a shell the agent starts can spend without Assetgrove. The key's budget bounds that too.
 
 ## Without Git LFS
 

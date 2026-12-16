@@ -310,12 +310,14 @@ export type DoctorHarness = ReturnType<typeof harnessOf>;
 
 /**
  * The fix for a key this process does not see: the harness's plugin-registered step with its
- * reconnect, and the recipe's first step (user scope, or the cloud's secret) as the alternative.
+ * reconnect, and the recipe's key step (user scope, or the cloud's network secret) as the alternative.
  */
 export function keyFix(harness: DoctorHarness, keyEnv: string, from: "server" | "cli"): string {
   const steps = keyRecipe(harness.id).steps;
   const plugin = steps.find((s) => s.id === `${harness.id}.plugin-registered`)!;
-  const alternative = steps[0]!.id;
+  const alternative = (
+    steps.find((s) => s.id.endsWith(".user-scope") || s.id.endsWith(".network-secret")) ?? steps[0]!
+  ).id;
   const inferred =
     harness.source === "argument"
       ? ""

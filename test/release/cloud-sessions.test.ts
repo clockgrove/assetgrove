@@ -87,7 +87,7 @@ test("keyAttached is refused beside keyEnv and on an adapter that cannot run wit
   }
 });
 
-test("init --harness claude-code-cloud refuses paid runs while a key is in the session's environment", async () => {
+test("init --harness claude-code-cloud puts the key budget first and refuses paid runs while a key is in the session's environment", async () => {
   const run = async (extra: Record<string, string>) => {
     const target = dir();
     git(target, ["init", "-q"]);
@@ -96,7 +96,11 @@ test("init --harness claude-code-cloud refuses paid runs while a key is in the s
       { env: { ...keyless(), ...extra } },
     );
     assert.equal(r.code, 0, r.stdout);
-    return JSON.parse(r.stdout).steps.find((s: { id: string }) => s.id === "paid-runs");
+    const steps: Array<{ id: string; status: string; detail: string }> = JSON.parse(r.stdout).steps;
+    // The key's own budget, the bound across sessions, comes before any other key step.
+    const ids = steps.map((s) => s.id).filter((id) => id.startsWith("claude-code-cloud."));
+    assert.equal(ids[0], "claude-code-cloud.key-budget");
+    return steps.find((s) => s.id === "paid-runs")!;
   };
   const key = ["VERCEL", "AI", "GATEWAY", "API", "KEY"].join("_");
   const seen = await run({ [key]: `agk-synthetic-${"0123456789abcdef"}` });

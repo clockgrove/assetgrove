@@ -146,6 +146,11 @@ const RECIPES: Record<Harness, RecipeOf> = {
       harness: "claude-code-cloud",
       steps: [
         {
+          id: "claude-code-cloud.key-budget",
+          title: "Set the key's own budget first, from your own machine",
+          text: `Before the key reaches any session, set a budget on the gateway key in the Vercel dashboard or with vercel ai-gateway budgets set api-key <key>, from your own machine. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
+        },
+        {
           id: "claude-code-cloud.network-secret",
           title: "Keep the key in a network secret, outside the session",
           text: `In the cloud environment's settings, add the key as a network secret for ${hosts.join(", ")}, secret type Bearer (header Authorization, prefix Bearer), and set keyAttached: true on the provider's entry in the developer settings (${ids.join(", ")}). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step).`,
@@ -157,9 +162,9 @@ const RECIPES: Record<Harness, RecipeOf> = {
           reconnect: "Start a new session after changing the secret.",
         },
         {
-          id: "claude-code-cloud.allow-proxy",
-          title: "Allow the session's proxy once",
-          text: "The session's egress proxy sets HTTPS_PROXY, HTTP_PROXY and NODE_EXTRA_CA_CERTS. The server starts with them set; the first command that sends a key exits 2 settings_invalid, and its error.fix is the settings_change call with allowEnvironment. A person confirms it once in the form, which writes environment.allow.",
+          id: "claude-code-cloud.setup-script",
+          title: "Write the settings from the environment's setup script",
+          text: `The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings outside the checkout (${plain(configDir)}/settings.json): the provider's keyAttached and key-budget limit, the caps, and environment.allow listing HTTPS_PROXY, HTTP_PROXY and NODE_EXTRA_CA_CERTS, the proxy variables every session sets, so the proxy is allowed once per environment. Without that field, the first command that sends a key exits 2 settings_invalid and its error.fix, settings_change with allowEnvironment, allows the proxy through one form for that session only. The server is registered in the repository's .mcp.json, which is project scope: review it as code.`,
         },
         {
           id: "claude-code-cloud.deny-rules",
@@ -177,17 +182,12 @@ const RECIPES: Record<Harness, RecipeOf> = {
           },
           settings: { "sandbox.enabled": true, "sandbox.allowUnsandboxedCommands": false },
         },
-        {
-          id: "claude-code-cloud.config-outside-checkout",
-          title: "Keep the settings outside the checkout",
-          text: "The developer settings stay outside the checkout, at their default path or where ASSETGROVE_CONFIG points. The server is registered in the repository's .mcp.json, which is project scope: review it as code.",
-        },
       ],
       limits: [
         AGENT_HOLDS_SHELL,
-        `The proxy attaches the key to every request from the session for ${hosts.join(", ")}, so a shell the agent starts can still spend on the key without Assetgrove; the provider's own budget on the key is the limit.`,
-        "Whether the deny rules and the sandbox bind the agent in a cloud session is proven only by the probe in docs/keys.md run there.",
-        "The settings and the spend ledger live in the session's VM and end with it: a new session starts with no ledger, so the daily cap counts only this session's spend, and the proxy is allowed again.",
+        `The proxy attaches the key to every request from the session for ${hosts.join(", ")}, so a shell the agent starts can still spend on the key without Assetgrove; the key's own budget (claude-code-cloud.key-budget) is the limit.`,
+        "Whether the deny rules and the sandbox bind the agent in a cloud session is proven only by the probe in docs/cloud-sessions.md run there.",
+        "The local spend record (stateDir) ends with the session: Assetgrove's caps apply within one session, and across sessions only the key's budget bounds spend.",
         PROJECT_SCOPE,
       ],
     };

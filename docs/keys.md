@@ -33,16 +33,16 @@ Limits:
 
 Setup and probe: [cloud-sessions.md](cloud-sessions.md).
 
+- `key:claude-code-cloud.key-budget`: first, from your own machine, a budget on the gateway key.
 - `key:claude-code-cloud.network-secret`: the key is a network secret; the provider sets `keyAttached: true`.
 - `key:claude-code-cloud.plugin-registered`: the secret reaches a plugin's server too. Reconnect: a new session.
-- `key:claude-code-cloud.allow-proxy`: a person allows the proxy once, in `settings_change`'s form.
+- `key:claude-code-cloud.setup-script`: the setup script writes the settings, proxy allowed.
 - `key:claude-code-cloud.deny-rules`: deny rules and the sandbox in the repository's `.claude/settings.json`.
-- `key:claude-code-cloud.config-outside-checkout`: settings outside the checkout; review `.mcp.json` as code.
 
 Limits:
 
 - A key in the environment's variables is unsupported for paid runs.
-- The agent's shell can spend through the proxy, up to the provider's budget.
+- Across sessions, only the key's budget limits spend.
 
 ## GitHub Copilot CLI
 
