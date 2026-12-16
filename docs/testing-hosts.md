@@ -32,10 +32,10 @@ Run `node /abs/path/to/repo/src/cli.ts mcp --read-only --target /abs/path/to/pro
 
 ## Claude Code, local
 
-Register at user scope, with the key in the server's env (`key:claude-code.user-scope`):
+`keys` asks for the key without echo and registers this checkout's CLI (`key:claude-code.user-scope`); then restart Claude Code:
 
 ```sh
-claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
+node /abs/path/to/repo/src/cli.ts keys --harness claude-code
 ```
 
 - `key:claude-code.plugin-registered`: a plugin's server gets the key from a `sensitive` `userConfig` option; closing `/plugin` runs `/reload-plugins`; after `claude plugin configure`, or outside an interactive terminal, restart Claude Code.

@@ -84,7 +84,7 @@ test("the quick start installs core from npm, which the run swaps for this relea
 test("only the install and the lines that need a key, Claude Code or a printed id are marked", () => {
   const marked = docCommands(doc).filter((command) => command.mark !== undefined);
   for (const command of marked)
-    assert.match(command.doc, /^(npm install|claude mcp add|npx assetgrove (plan|apply|pick)) /);
+    assert.match(command.doc, /^(npm install|npx assetgrove (keys|plan|apply|pick)) /);
   // The scripted plan and apply are the doc's own lines with the provider script added.
   for (const id of ["plan", "apply"]) {
     const line = marked.find((command) => command.mark === id)!;
