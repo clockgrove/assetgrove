@@ -474,7 +474,7 @@ export async function readLibrary(
         try {
           const read = await readMedia(media);
           if (read.kind !== "lfs-pointer") measured = measuredRuleMedia(read.bytes);
-          if (lfsOf?.get(media) === false) problem(media, "media_not_lfs");
+          if (lfsOf?.get(media) === "unspecified") problem(media, "media_not_lfs");
         } catch (error) {
           if (error instanceof MediaMissingError) {
             problem(media, "media_missing");

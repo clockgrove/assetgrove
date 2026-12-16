@@ -67,6 +67,11 @@ export interface AdapterContext {
   apiKey?: string;
   /** The variable the key is read from, named in errors when it is unset. */
   keyEnv?: string;
+  /**
+   * The entry's `keyAttached`: the platform keeps the key outside this process and attaches it to
+   * each request leaving it (a Claude cloud environment's network secret), so the adapter sends none.
+   */
+  keyAttached?: boolean;
   baseURL?: string;
   settings: ProviderSettings;
   /**
@@ -112,6 +117,8 @@ export interface ProviderAdapter {
   account?: ProviderAccount;
   /** The hosts the adapter reaches when settings name no endpoint. */
   fixedHosts: string[];
+  /** Whether it can run with `keyAttached`: sending no key and leaving the platform to attach it. */
+  keyAttachable?: boolean;
   /** Whether settings may set `baseURL`. */
   endpointFromSettings: boolean;
   /**
@@ -182,6 +189,7 @@ export const gatewayAdapter: ProviderAdapter = {
   },
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
+  keyAttachable: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
   // Gemini image models (#862), served as language models that return images, and the image
   // defaults before #991.
@@ -193,6 +201,7 @@ export const gatewayAdapter: ProviderAdapter = {
   create: (c) =>
     new VercelGateway({
       apiKey: c.apiKey,
+      ...(c.keyAttached === true && { keyAttached: true }),
       ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
       ...(c.baseURL !== undefined && { baseURL: c.baseURL }),
       billing: {
@@ -458,7 +467,10 @@ export interface ConfiguredProvider {
   settings: ProviderSettings;
   /** The variable its key is read from, when the adapter takes a key. */
   keyEnv?: string;
+  /** Whether the key is set in its variable, or attached by the platform (`keyAttached`). */
   keyPresent: boolean;
+  /** The entry's `keyAttached`: no key is read; the platform attaches it to each request. */
+  keyAttached: boolean;
   provider: GenerationProvider;
 }
 
@@ -583,8 +595,18 @@ export function createProvider(
     );
   }
   const adapterSettings = checkedAdapterSettings(id, entry, adapter, where);
+  const keyAttached = entry.keyAttached === true;
+  if (keyAttached && adapter.keyAttachable !== true)
+    throw new SettingsError(
+      `${where}providers.${id}.keyAttached is not accepted: the ${adapter.id} adapter cannot run with a key the platform attaches (only ${adapters
+        .filter((a) => a.keyAttachable === true)
+        .map((a) => a.id)
+        .join(", ")} can).`,
+    );
   const keyEnv = entry.keyEnv ?? adapter.defaultKeyEnv;
-  const apiKey = keyEnv !== undefined ? keyValue(keyEnv, options.env) || undefined : undefined;
+  // An attached key is never read: the process runs without it in its environment.
+  const apiKey =
+    keyEnv !== undefined && !keyAttached ? keyValue(keyEnv, options.env) || undefined : undefined;
   const created = adapter.create({
     ...(options.toolScope && {
       run: toolRunner({ ...options.toolScope, pack: extensionOf(adapter.id) }),
@@ -595,6 +617,7 @@ export function createProvider(
     fetch: guardedFetch({ adapter: adapter.id, hosts: allowedHosts(adapter, entry.baseURL) }),
     ...(apiKey !== undefined && { apiKey }),
     ...(keyEnv !== undefined && { keyEnv }),
+    ...(keyAttached && { keyAttached }),
     ...(entry.baseURL !== undefined && { baseURL: entry.baseURL }),
     ...(options.script !== undefined && { script: options.script }),
   });
@@ -632,7 +655,8 @@ export function createProvider(
     adapter,
     settings: entry,
     ...(keyEnv !== undefined && { keyEnv }),
-    keyPresent: apiKey !== undefined,
+    keyPresent: apiKey !== undefined || keyAttached,
+    keyAttached,
     provider,
   };
 }

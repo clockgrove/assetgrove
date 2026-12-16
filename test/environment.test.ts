@@ -2,22 +2,20 @@ import "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 import { Client } from "@modelcontextprotocol/client";
 import {
-  allowingSettings,
   checkEnvironment,
   envUses,
   REFUSED_VARIABLES,
   refusedVariables,
   SettingsError,
 } from "../src/env.ts";
-import { formatLine } from "../src/formats.ts";
 import { settingsPath } from "../src/settings.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -102,34 +100,38 @@ async function stageArgs(): Promise<string[]> {
   return ["stage", "--spec", spec, "--bible", bible, "--profile", profile, "--dry-run", "--json"];
 }
 
-test("server start and a paid CLI command exit 2 settings_invalid with HTTPS_PROXY set and not allowed", async () => {
+test("the server starts with HTTPS_PROXY set and not allowed; a paid CLI command exits 2 settings_invalid naming the one step", async () => {
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
     HTTPS_PROXY: "http://127.0.0.1:9",
     ASSETGROVE_CONFIG: await settings([]),
   };
   const server = await cli(["mcp"], { env, process: true });
-  assert.equal(server.code, 2, server.stderr);
+  assert.equal(server.code, 0, server.stderr);
   assert.equal(server.stdout, "");
-  assert.match(server.stderr, /HTTPS_PROXY is set/);
 
   const paid = await cli(await stageArgs(), { env });
   assert.equal(paid.code, 2, paid.stderr);
-  const document = JSON.parse(paid.stdout) as { ok: boolean; error: { code: string } };
+  const document = JSON.parse(paid.stdout) as {
+    ok: boolean;
+    error: { code: string; fix: { tool: string; arguments: unknown } };
+  };
   assert.equal(document.ok, false);
   assert.equal(document.error.code, "settings_invalid");
+  assert.equal(document.error.fix.tool, "settings_change");
+  assert.deepEqual(document.error.fix.arguments, { allowEnvironment: ["HTTPS_PROXY"] });
 
   // A free command is not refused.
   const free = await cli(["ops", "--json"], { env });
   assert.equal(free.code, 0, free.stderr);
 });
 
-test("the refusal names the settings file and the exact settings that allow what is set, and a file of only those starts the server", async () => {
-  const home = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-fix-")));
+test("behind a Claude cloud session's proxy, one accepted form allows it: the refusal's fix writes environment.allow and the next call proceeds", async () => {
+  const home = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-cloud-")));
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
-    // A Claude cloud session's proxy, with no settings file yet.
     HTTPS_PROXY: "http://127.0.0.1:9",
+    HTTP_PROXY: "http://127.0.0.1:9",
     NODE_EXTRA_CA_CERTS: join(home, "proxy-ca.pem"),
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_STATE_HOME: join(home, "state"),
@@ -137,40 +139,45 @@ test("the refusal names the settings file and the exact settings that allow what
     LOCALAPPDATA: join(home, "state"),
   };
   delete env["ASSETGROVE_CONFIG"];
-  const path = settingsPath(env);
-  const format = formatLine("settings");
-  const fix = allowingSettings(["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"], [], format);
-  const start = async () => {
-    const client = new Client({ name: "environment-test", version: "0" });
-    await connectMcp(client, { env });
-    await client.close();
-  };
-  await assert.rejects(start(), (error: unknown) => {
-    refused(error);
-    const { message } = error as Error;
-    assert.ok(message.includes(path), message);
-    assert.ok(message.includes(fix.file), message);
-    return true;
-  });
-  // Following the refusal: that file alone, format line and environment.allow, is valid.
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, fix.file);
-  await start();
-
-  // A file that exists is told the field to set, keeping what it allows already.
-  const kept = allowingSettings(["HTTPS_PROXY"], ["ANTHROPIC_BASE_URL"], format);
-  assert.throws(
-    () =>
-      checkEnvironment(["ANTHROPIC_BASE_URL"], { HTTPS_PROXY: "http://proxy:3128" }, undefined, {
-        path,
-        exists: true,
-        format,
-      }),
-    (error: unknown) =>
-      refused(error) &&
-      (error as Error).message.includes(path) &&
-      (error as Error).message.includes(kept.field),
+  const forms: unknown[] = [];
+  const client = new Client(
+    { name: "environment-test", version: "0" },
+    { capabilities: { elicitation: { form: {} } } },
   );
+  client.setRequestHandler("elicitation/create", (request) => {
+    forms.push(request.params);
+    const properties = (request.params as { requestedSchema: { properties: object } })
+      .requestedSchema.properties as Record<string, { default?: unknown }>;
+    const content = Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, v.default]));
+    return { action: "accept", content } as never;
+  });
+  await connectMcp(client, { env });
+  try {
+    // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
+    const call = async (name: string, args: object): Promise<any> =>
+      (await client.callTool({ name, arguments: { ...args } })).structuredContent;
+    const refused = await call("spend", { action: "check" });
+    assert.equal(refused.error.code, "settings_invalid");
+    const allow = ["NODE_EXTRA_CA_CERTS", "HTTP_PROXY", "HTTPS_PROXY"];
+    assert.deepEqual(refused.error.fix.arguments, { allowEnvironment: allow });
+
+    const other = await call("settings_change", { allowEnvironment: ["PATH"] });
+    assert.equal(other.error.code, "invalid_input");
+    assert.equal(forms.length, 0);
+
+    const written = await call(refused.error.fix.tool, refused.error.fix.arguments);
+    assert.equal(written.exitCode, 0, JSON.stringify(written.error));
+    assert.deepEqual(written.written, ["environment.allow"]);
+    assert.equal(forms.length, 1);
+    const file = JSON.parse(await readFile(settingsPath(env), "utf8"));
+    assert.deepEqual(file.environment.allow, allow);
+    assert.equal(file.confirmedBy["environment.allow"].method, "elicitation");
+
+    const allowed = await call("spend", { action: "check" });
+    assert.notEqual(allowed.error?.code, "settings_invalid", JSON.stringify(allowed.error));
+  } finally {
+    await client.close();
+  }
 });
 
 test("server start and a paid CLI command proceed when environment.allow lists HTTPS_PROXY", async () => {

@@ -1,6 +1,7 @@
 /**
  * The one writer of the developer settings (design sections 2 and 7): `settings change` proposes
- * caps, each provider's limit, hold acknowledgements and extension packages, a person confirms them
+ * caps, each provider's limit, allowed environment variables, hold acknowledgements and extension
+ * packages, a person confirms them
  * all at once, and `applySettingsChange` edits the file in place with `jsonc-parser`, changing only
  * those fields and one `confirmedBy` entry per field path, so every other byte stays as it was. A
  * limit for a core adapter id with no provider entry creates the entry with only `limit`.
@@ -12,7 +13,7 @@ import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
-import { withConfigOverride } from "./env.ts";
+import { REFUSED_VARIABLES, withConfigOverride } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { ExtensionError } from "./extensions/errors.ts";
 import { loadExtensions, proposedPack } from "./extensions/registry.ts";
@@ -41,11 +42,13 @@ export interface ProposedLimit {
 
 /**
  * What a person is asked to write: caps, a limit for each provider named (one per provider), hold
- * acknowledgements and the extension packages to add to `extensions`.
+ * acknowledgements, the extension packages to add to `extensions` and the refused environment
+ * variables to add to `environment.allow`.
  */
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
   limits?: ProposedLimit[];
+  allowEnvironment?: string[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
   extensions?: ProposedPack[];
@@ -147,16 +150,27 @@ export function checkChange(
   const blobs = change.acknowledgeBlobs ?? [];
   const packs = change.extensions ?? [];
   const limits = change.limits ?? [];
+  const allow = change.allowEnvironment ?? [];
   if (
     caps.length === 0 &&
     limits.length === 0 &&
+    allow.length === 0 &&
     holds.length === 0 &&
     blobs.length === 0 &&
     packs.length === 0
   )
     throw new InputError(
-      "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge, or an extension package",
+      "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
+  for (const name of allow) {
+    if (
+      typeof name !== "string" ||
+      !(REFUSED_VARIABLES as readonly string[]).includes(name.toUpperCase())
+    )
+      throw new InputError(
+        `allowEnvironment names ${JSON.stringify(name)}, which is not a refused variable (${REFUSED_VARIABLES.join(", ")})`,
+      );
+  }
   for (const pack of packs) {
     if (
       typeof pack?.package !== "string" ||
@@ -246,6 +260,7 @@ export function normalChange(change: SettingsChange): SettingsChange {
   }
   const holds = [...new Set(change.acknowledgeHolds ?? [])];
   const blobs = [...new Set(change.acknowledgeBlobs ?? [])];
+  const allow = [...new Set((change.allowEnvironment ?? []).map((name) => name.toUpperCase()))];
   const seen = new Set<string>();
   const packs: ProposedPack[] = [];
   for (const pack of change.extensions ?? []) {
@@ -259,6 +274,7 @@ export function normalChange(change: SettingsChange): SettingsChange {
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limits.length > 0 && { limits }),
+    ...(allow.length > 0 && { allowEnvironment: allow }),
     ...(holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs.length > 0 && { extensions: packs }),
@@ -311,6 +327,9 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
     details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
+  if (change.allowEnvironment !== undefined)
+    details["environment.allow"] =
+      `allow ${change.allowEnvironment.join(", ")}: whoever runs the proxy or certificate they name can read every key sent through it`;
   if (change.acknowledgeHolds !== undefined)
     details["spend.acknowledgedHolds"] = change.acknowledgeHolds.join(", ");
   if (change.acknowledgeBlobs !== undefined)
@@ -335,6 +354,7 @@ export function changeFields(change: SettingsChange): string[] {
     ...(change.limits ?? [])
       .filter((proposed) => !unaccepted(proposed.limit))
       .map((proposed) => limitField(proposed.provider)),
+    ...(change.allowEnvironment !== undefined ? ["environment.allow"] : []),
     ...(change.acknowledgeHolds !== undefined ? ["spend.acknowledgedHolds"] : []),
     ...(change.acknowledgeBlobs !== undefined ? ["keyGuard.acknowledgedBlobs"] : []),
     ...(change.extensions ?? []).map((pack) => `extensions.${pack.package}`),
@@ -437,6 +457,21 @@ export function editedChange(
       },
     };
   });
+  let allow = proposed.allowEnvironment;
+  const listedAllow = content["allowEnvironment"];
+  if (allow !== undefined && listedAllow !== undefined) {
+    if (typeof listedAllow !== "string")
+      throw new InputError(
+        "the form's allowEnvironment must be text: variable names, comma-separated",
+      );
+    const kept = new Set(
+      listedAllow
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map((name) => name.toUpperCase()),
+    );
+    allow = allow.filter((name) => kept.has(name.toUpperCase()));
+  }
   let holds = proposed.acknowledgeHolds;
   const listed = content["acknowledgeHolds"];
   if (holds !== undefined && listed !== undefined) {
@@ -475,6 +510,7 @@ export function editedChange(
   return normalChange({
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limits.length > 0 && { limits }),
+    ...(allow !== undefined && allow.length > 0 && { allowEnvironment: allow }),
     ...(holds !== undefined && holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs !== undefined && blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs !== undefined && packs.length > 0 && { extensions: packs }),
@@ -536,12 +572,14 @@ export function setInPlace(text: string, path: string[], value: unknown): string
 function current(text: string): Pick<Settings, "providers" | "extensions"> & {
   acknowledgedHolds: string[];
   acknowledgedBlobs: string[];
+  allowedEnvironment: string[];
 } {
   const doc = parse(text) as unknown;
   const object = (v: unknown): Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   const holds = object(object(doc)["spend"])["acknowledgedHolds"];
   const blobs = object(object(doc)["keyGuard"])["acknowledgedBlobs"];
+  const allowed = object(object(doc)["environment"])["allow"];
   const packs = object(doc)["extensions"];
   const strings = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((id): id is string => typeof id === "string") : [];
@@ -550,6 +588,7 @@ function current(text: string): Pick<Settings, "providers" | "extensions"> & {
     providers: object(object(doc)["providers"]) as Settings["providers"],
     acknowledgedHolds: strings(holds),
     acknowledgedBlobs: strings(blobs),
+    allowedEnvironment: strings(allowed),
   };
 }
 
@@ -618,6 +657,16 @@ export async function applySettingsChange(
       created.push(provider);
     }
     written.push(field);
+  }
+  const allow = change.allowEnvironment ?? [];
+  if (allow.length > 0) {
+    const listed = now.allowedEnvironment;
+    const have = new Set(listed.map((name) => name.toUpperCase()));
+    set(
+      ["environment", "allow"],
+      [...listed, ...allow.filter((name) => !have.has(name.toUpperCase()))],
+    );
+    written.push("environment.allow");
   }
   const holds = change.acknowledgeHolds ?? [];
   if (holds.length > 0) {

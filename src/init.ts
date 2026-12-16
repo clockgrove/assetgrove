@@ -11,13 +11,19 @@ import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } fro
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
 import { providerFacts, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
-import type { Env } from "./env.ts";
+import { keyValue, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
 import { libraryConfig } from "./library/write.ts";
 import { lfsHooksInstalled, lfsSize, lfsVersion, requireWorkTree, withBlock } from "./gitlfs.ts";
 import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
-import { adapterKeyEnv, HARNESSES, keyRecipe, type Harness } from "./keys.ts";
+import {
+  adapterKeyEnv,
+  HARNESSES,
+  keyRecipe,
+  UNSUPPORTED_FOR_PAID_RUNS,
+  type Harness,
+} from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
@@ -782,6 +788,32 @@ export function searchSteps(directory: string, settings: Settings): InitStep[] {
 }
 
 /**
+ * The paid-runs step of a harness `UNSUPPORTED_FOR_PAID_RUNS` lists: `refused` when this process
+ * sees any adapter's key variable set in its environment (the probe cannot pass), else a notice
+ * of the setup that would be unsupported.
+ */
+function paidRunsSteps(
+  harness: Harness,
+  keyEnvs: readonly string[],
+  env: Env | undefined,
+): InitStep[] {
+  const seen = [...new Set(keyEnvs)].filter((name) => (keyValue(name, env) ?? "") !== "");
+  return UNSUPPORTED_FOR_PAID_RUNS.filter((entry) => entry.harness === harness).map((entry) =>
+    seen.length > 0
+      ? {
+          id: "paid-runs",
+          status: "refused",
+          detail: `Paid runs are unsupported here: ${seen.join(", ")} ${seen.length === 1 ? "is" : "are"} in this session's environment, and ${entry.reason}, so the probe (docs/cloud-sessions.md#the-probe) cannot pass. Remove the key from the environment's variables and keep it in a network secret (${harness}.network-secret).`,
+        }
+      : {
+          id: "paid-runs",
+          status: "notice",
+          detail: `Paid runs on ${harness} are supported only with no key in the session's environment: ${entry.reason}. This session's environment holds none.`,
+        },
+  );
+}
+
+/**
  * Runs init: the tracked-key guard on the target (a refusal throws InitRefusedError before
  * anything is written), the project files, then the steps that remain.
  */
@@ -862,7 +894,7 @@ export async function initProject(
     policy !== null && !policy.measured
       ? ` No cut is measured for the prompt-policy check's route (${policy.provider}, ${policy.model}; promptPolicyRoute), so plan refuses a request with prompt text (exit 2 route_unavailable) until promptPolicy.cuts records one, or a provider with a measured route is added (policy/prompt-policy-cuts.json lists them; docs/prompt-policy.md).`
       : "";
-  const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen);
+  const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen && !f.keyAttached);
   const steps: InitStep[] = [
     {
       id: "guard",
@@ -886,6 +918,14 @@ export async function initProject(
         ...(step.rules && { rules: step.rules }),
         ...(step.settings && { settings: step.settings }),
       }),
+    ),
+    ...paidRunsSteps(
+      harness,
+      [
+        ...adapters.flatMap((adapter) => adapter.defaultKeyEnv ?? []),
+        ...Object.values(context.settings.providers).flatMap((entry) => entry.keyEnv ?? []),
+      ],
+      context.env,
     ),
     {
       id: "settings",

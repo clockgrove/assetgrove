@@ -9,7 +9,7 @@ Developer settings are one per-user file outside every project. Only this file s
 1. `$ASSETGROVE_CONFIG`: an absolute path to a file that exists.
 2. Otherwise `<configHome>/assetgrove/settings.json`. configHome is `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows.
 
-`configDir` is the directory that holds the file. With no file there are no providers, the caps are 5/10/5 USD and the mode is attended.
+`configDir` is the directory that holds the file. With no file, every default applies and there are no providers.
 
 ## Schema
 
@@ -31,7 +31,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `headless.operator`: present, the mode is headless, run by this operator. Default: attended.
 - `delegation`: `by`, `scopes` (`pick`, `spend`, `command`), `note`. See [Delegation](#delegation).
 - `caps`: `runUsd`, `dailyUsd`, `workItemUsd`. See [Caps and ledger](#caps-and-ledger). Default: 5 / 10 / 5.
-- `providers.<id>`: `adapter` (default: the id), `keyEnv` (the variable that holds the key), `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
+- `providers.<id>`: `adapter` (default: the id), `keyEnv` (the variable that holds the key), `keyAttached`, `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
 - `providers.<id>.limit`: `kind` (`key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid`, or `unlimited` with `acceptUnlimited: true`), `usd`, `period`.
 - `roles.<role>`: a route for every operation of the role. See [Roles and routes](#roles-and-routes). Default: the adapters' default routes.
 - `routes.<operation>`: a route for one operation; overrides its role. Default: the role.
@@ -95,7 +95,7 @@ Building the run context also exits 2 `settings_invalid` for:
 
 ## Providers
 
-The key is read from `keyEnv`, else the adapter's default variable, and passed to the SDK with the `baseURL`, so `*_BASE_URL` variables never apply.
+The key is read from `keyEnv`, else the adapter's default variable, and passed to the SDK with the `baseURL`, so `*_BASE_URL` variables never apply. With `keyAttached: true` (gateway only, without `keyEnv`) no key is read or sent; the platform attaches it ([cloud-sessions.md](cloud-sessions.md)).
 
 | Adapter             | Key variable         | `baseURL`                                       | Cost                                                                  |
 | ------------------- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
@@ -192,7 +192,7 @@ Two or more configured providers with a default for one operation, and neither f
 
 Provider and route options that differ from the default enter the call's journal key and request digest: a changed option makes a new call and spend confirmation; after `plan`, `apply` exits 2 `plan_changed`.
 
-Every call records its route as `<providerId>:<operation>:<model>`. `init` lists each operation's provider, host, upstream vendor, terms and `retention` (`local` for loopback or scripted), from `providerFacts` in `src/dataflows.ts`. Recorded terms are not a licence.
+Every call records its route as `<providerId>:<operation>:<model>`. `init` lists each operation's provider, host, upstream vendor, terms and `retention` (`local` for loopback or scripted). Recorded terms are not a licence.
 
 The `prompt-policy` operation runs only on a route with a measured cut: an entry for its `<adapter>:<model>` in `policy/prompt-policy-cuts.json` or in `promptPolicy.cuts`. A settings cut is `{"confirmAt", "refuseAt", "refusalRate", "falseRefusalRate"}`, each 0..1. Its refusal rate is at least 0.9 and its false-refusal rate at most 0.1. It wins over the package's entry. On an unmeasured route, a request with prompt text exits 2 `route_unavailable` at the plan step. Route `prompt-policy` alone with `routes.prompt-policy` to keep another decisions model for the rest ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 
@@ -221,7 +221,7 @@ Gateway: [#991](decisions.md#nano-banana-3-is-the-default-for-still-sheet-and-ed
 
 ## Caps and ledger
 
-Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass a cap is refused before it is made.
+Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass a cap is refused first.
 
 | Cap                | Bounds                                                                                         | Default |
 | ------------------ | ---------------------------------------------------------------------------------------------- | ------- |
@@ -282,7 +282,7 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
 
 The confirmation names each provider's limit kind and amount; its id hashes every value. All or none is written: only those fields, their `confirmedBy.<field path>`, and a missing file or core-adapter entry. A package must resolve from the project with an `api` core accepts, else exit 2 unasked; each shows its version, listed ones `unchanged`.
 
@@ -312,10 +312,6 @@ Some variables can redirect a key or index data, or unwrap the TLS that carries 
 - With an `anthropic` provider: `ANTHROPIC_BASE_URL`. With an `openai` provider: `OPENAI_BASE_URL`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
-Behind a proxy or CA, allow only the variables it needs; whoever runs it can read the key. The refusal names the file and what to write:
+Behind a proxy or CA, allow only what it needs; whoever runs it can read the key. The refusal's `error.fix` is the one step: `settings_change` with `allowEnvironment`, confirmed in one form.
 
-```json
-{ "format": "assetgrove-settings/2", "environment": { "allow": ["HTTPS_PROXY", "NODE_EXTRA_CA_CERTS"] } }
-```
-
-The check runs at MCP server start and before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.
+The MCP server starts anyway; the check runs before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.

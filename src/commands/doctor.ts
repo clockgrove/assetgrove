@@ -45,11 +45,12 @@ version core supports (node), each pack the settings list and whether it runs on
 (host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
 Every result also has server {from, startedAt, version}: the process that ran this check (from "server"
 on an MCP call, "cli" on the command line, where the shell's environment is not the server's), and
-keys, one {provider, adapter, declared, keyEnv, keySeen, signUpUrl, keyUrl, fix} per provider the
+keys, one {provider, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, fix} per provider the
 project uses or will use: each entry of the settings, each --providers adapter with no entry yet
 and, with neither, the gateway, so it answers before any settings file exists. keySeen is whether
-that process sees the key variable, never its value or length; signUpUrl and keyUrl are the vendor's
-pages for a missing one (null: not recorded); fix, when unseen, names the harness's
+that process sees the key variable, never its value or length; keyAttached that the settings
+entry's keyAttached has the platform attach the key, so none is read; signUpUrl and keyUrl are the vendor's
+pages for a missing one (null: not recorded); fix, when unseen and not attached, names the harness's
 plugin-registered step and its reconnect. --harness picks the harness (default: from the MCP client's name, else other); harness
 {id, source} says which, source "argument", "client" or "default".
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
@@ -126,7 +127,7 @@ the vendor's free subscription endpoint.`,
       `harness  ${harness.id}  (${harness.source})`,
       ...keys.map(
         (k) =>
-          `key:${k.provider}  ${k.keyEnv}  ${k.keySeen ? "seen" : "not seen"}${k.fix ? `\n  fix: ${k.fix}` : ""}`,
+          `key:${k.provider}  ${k.keyEnv}  ${k.keySeen ? "seen" : "not seen"}${k.keyAttached ? "  attached by the platform" : ""}${k.fix ? `\n  fix: ${k.fix}` : ""}`,
       ),
     ];
     const withDelegation = (text: string) => {
@@ -285,21 +286,23 @@ function keyReports(
     asked: ids,
     adapters,
     ...(ctx.env && { env: ctx.env }),
-  }).flatMap(({ providerId, adapter, declared, keyEnv, keySeen, signUpUrl, keyUrl }) =>
-    keyEnv === null
-      ? []
-      : [
-          {
-            provider: providerId,
-            adapter,
-            declared,
-            keyEnv,
-            keySeen,
-            signUpUrl,
-            keyUrl,
-            fix: keySeen ? null : keyFix(harness, keyEnv, from),
-          },
-        ],
+  }).flatMap(
+    ({ providerId, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl }) =>
+      keyEnv === null
+        ? []
+        : [
+            {
+              provider: providerId,
+              adapter,
+              declared,
+              keyEnv,
+              keySeen,
+              keyAttached,
+              signUpUrl,
+              keyUrl,
+              fix: keySeen || keyAttached ? null : keyFix(harness, keyEnv, from),
+            },
+          ],
   );
 }
 

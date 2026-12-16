@@ -76,7 +76,7 @@ The Godot pack is optional. Without it, drop `godot:sprite-frames` from the prof
 
 Git is the source of truth:
 
-- **Media** is stored in Git LFS. `pick` refuses media Git would not store there.
+- **Media** is stored in Git LFS. `pick` refuses media `.gitattributes` sets no filter for ([cloud-sessions.md](cloud-sessions.md#without-git-lfs)).
 - **Versions** stack in each asset's review record (`<assetId>.review.json`) by sha256; older files stay in Git's history ([library.md](library.md#review-records)).
 - **Editable sources** stay beside their exports, inside the library. A strip rendered from an `.aseprite` file records its path and sha256, so a later edit stages a new version ([sheet-import.md](sheet-import.md#an-editable-source-aseprite)).
 - **Records are text** (`text eol=lf`; folder indexes, logs and review records union-merge), so they diff and merge like code.

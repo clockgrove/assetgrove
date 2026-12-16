@@ -209,6 +209,8 @@ export interface SettingsChangeArgs {
   limit?: string[];
   /** The tool's limits, one per provider. */
   limits?: LimitArg[];
+  /** Refused environment variables to add to `environment.allow`. */
+  allowEnvironment?: string[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
   extension?: string[];
@@ -281,6 +283,7 @@ export function proposedChange(args: SettingsChangeArgs, packs: ProposedPack[]):
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limits.length > 0 && { limits }),
+    ...(args.allowEnvironment !== undefined && { allowEnvironment: args.allowEnvironment }),
     ...(args.acknowledgeHolds !== undefined && { acknowledgeHolds: args.acknowledgeHolds }),
     ...(args.acknowledgeBlobs !== undefined && { acknowledgeBlobs: args.acknowledgeBlobs }),
     ...(packs.length > 0 && { extensions: packs }),
@@ -395,12 +398,15 @@ export const settingsChangeCommand = defineCommand<SettingsChangeArgs>({
   name: "settings change",
   tool: "settings_change",
   summary:
-    "propose caps, provider limits, hold or file acknowledgements or extension packs for a person to confirm once",
+    "propose caps, provider limits, allowed environment variables, hold or file acknowledgements or extension packs for a person to confirm once",
   details: `Proposes a change to the developer settings that only a person's confirmation writes,
 all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), a limit for
 each provider named (--limit ${LIMIT_FLAG_FORMAT},
 repeatable, one per provider; the tool's limits argument, a list of {provider, kind, usd?,
-period?, acceptUnlimited?}), spend holds to acknowledge (--acknowledge-holds), Git blob ids of
+period?, acceptUnlimited?}), refused environment variables to allow (--allow-environment, written
+to environment.allow: the proxy and certificate variables a Claude cloud session sets, which every
+command that sends a key refuses until a person allows them), spend holds to acknowledge
+(--acknowledge-holds), Git blob ids of
 files whose key-named assignments are not live keys (--acknowledge-blobs, written to
 keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list (--extension
 <package>, repeatable; the tool's extensions argument). Each package must resolve from the project
@@ -423,7 +429,7 @@ confirmation_required and write nothing. Declining exits 8 confirmation_declined
 
 One confirmation writes every field in one write of the file, or none when any is refused. It
 writes only those fields and a confirmedBy entry per field path (caps.<field> per cap,
-providers.<id>.limit per provider, extensions.<package> per package added); every other byte of
+providers.<id>.limit per provider, environment.allow, extensions.<package> per package added); every other byte of
 the file stays as it was. A limit for a core adapter id with no provider entry creates the entry
 with only limit. Kind unlimited is written only with acceptUnlimited true; without it that limit
 is listed under notWritten, as the confirmation said. With no settings file, a write creates one;
@@ -435,7 +441,7 @@ period that is not one word of 1 to 40 letters, digits, hyphens or underscores s
 letter or digit (any other is a hand edit of the file), a shown value holding a control character,
 a provider that is neither in the
 settings nor a core adapter id, a hold id <stateDir>/holds.jsonl does not list, a blob id that is
-not 40 or 64 hex digits, or a package that does not resolve or whose api core does not load.`,
+not 40 or 64 hex digits, a variable to allow that is not a refused one, or a package that does not resolve or whose api core does not load.`,
   input: {
     type: "object",
     properties: {
@@ -488,6 +494,13 @@ not 40 or 64 hex digits, or a package that does not resolve or whose api core do
           additionalProperties: false,
         },
         toolOnly: true,
+      },
+      allowEnvironment: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "refused environment variables to allow (environment.allow), such as the HTTPS_PROXY, HTTP_PROXY and NODE_EXTRA_CA_CERTS a cloud session's proxy sets; a refusal's error.fix gives them",
+        placeholder: "<variable>",
       },
       acknowledgeHolds: {
         type: "array",

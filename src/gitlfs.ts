@@ -57,7 +57,7 @@ export class LfsRequiredError extends InputError {
   readonly paths: string[];
   constructor(paths: string[]) {
     super(
-      `Git does not send ${paths.join(", ")} to LFS (git check-attr filter is not lfs); run init for the library, or add the rule to .gitattributes, before picking`,
+      `Git does not send ${paths.join(", ")} to LFS and .gitattributes sets no filter for them (git check-attr filter is unspecified); before picking, run init for the library or add the LFS rule to .gitattributes, or, where LFS objects cannot be pushed, unset the filter for them (-filter) to keep them in Git as ordinary files`,
     );
     this.name = "LfsRequiredError";
     this.paths = paths;
@@ -116,14 +116,20 @@ export function lfsVersion(cwd: string): string | undefined {
 }
 
 /**
- * Whether Git maps each of `paths` (which may not exist yet) to lfs, from one `git check-attr`
- * run in `cwd`; undefined when git cannot answer (not a work tree, or not runnable).
+ * What `.gitattributes` says of a path's filter: `lfs`; `unspecified`, nothing at all; or `other`,
+ * an explicit choice such as `-filter` (unset), which keeps the file in Git as an ordinary file.
+ */
+export type LfsFilter = "lfs" | "unspecified" | "other";
+
+/**
+ * What `.gitattributes` says of the filter of each of `paths` (which may not exist yet), from one
+ * `git check-attr` run in `cwd`; undefined when git cannot answer (not a work tree, or not runnable).
  */
 export function lfsFilters(
   cwd: string,
   paths: readonly string[],
-): Map<string, boolean> | undefined {
-  const mapped = new Map<string, boolean>();
+): Map<string, LfsFilter> | undefined {
+  const mapped = new Map<string, LfsFilter>();
   if (paths.length === 0) return mapped;
   const asked = paths.map((path) => relative(cwd, resolve(cwd, path)));
   const input = `${asked.join("\0")}\0`;
@@ -153,13 +159,19 @@ export function lfsFilters(
   if (result.status !== 0) return undefined;
   // Each answer is path, attribute, value; they come back in the order asked.
   const fields = result.stdout.split("\0");
-  paths.forEach((path, i) => mapped.set(path, fields[i * 3 + 2] === "lfs"));
+  paths.forEach((path, i) => {
+    const value = fields[i * 3 + 2];
+    mapped.set(path, value === "lfs" ? "lfs" : value === "unspecified" ? "unspecified" : "other");
+  });
   return mapped;
 }
 
 /**
- * Throws unless Git maps the filter of each of `paths` to lfs: GitRequiredError outside a work
- * tree, else LfsRequiredError. Each path may not exist yet.
+ * Throws unless `.gitattributes` decides the filter of each of `paths`: GitRequiredError outside a
+ * work tree, else LfsRequiredError for a path whose filter is unspecified. A path it sends to LFS
+ * passes, and so does one it keeps out explicitly (`-filter`): the game repository's own
+ * `.gitattributes` decides, as where LFS objects cannot be pushed (a Claude cloud session,
+ * docs/storage.md#without-git-lfs). Each path may not exist yet.
  */
 export function requireLfsMedia(paths: readonly string[]): void {
   const groups = new Map<string, string[]>();
@@ -170,14 +182,16 @@ export function requireLfsMedia(paths: readonly string[]): void {
     if (group) group.push(abs);
     else groups.set(dir, [abs]);
   }
-  const lfs = new Map<string, boolean>();
+  const lfs = new Map<string, LfsFilter>();
   for (const [dir, group] of groups) {
     requireWorkTree(dir);
     const filters = lfsFilters(dir, group);
     if (!filters) throw new GitRequiredError(group[0] as string);
     for (const [path, mapped] of filters) lfs.set(path, mapped);
   }
-  const refused = paths.map((path) => resolve(path)).filter((abs) => lfs.get(abs) === false);
+  const refused = paths
+    .map((path) => resolve(path))
+    .filter((abs) => lfs.get(abs) === "unspecified");
   if (refused.length > 0) throw new LfsRequiredError(refused);
 }
 

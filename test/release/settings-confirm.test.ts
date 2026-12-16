@@ -375,7 +375,7 @@ test("a second change with the settings loaded before the first keeps what the f
   });
 });
 
-test("the settings_change input schema names no adapter, route, pack-settings or environment property and requires user interaction", async () => {
+test("the settings_change input schema names no adapter, route, pack-settings or environment property but allowEnvironment, and requires user interaction", async () => {
   const { client } = await connect();
   const { tools } = await client.listTools();
   const tool = tools.find((t) => t.name === "settings_change");
@@ -394,8 +394,10 @@ test("the settings_change input schema names no adapter, route, pack-settings or
     "environment",
     "commands",
   ];
-  // extensions only proposes packages for a person to confirm (#933); pack settings stay hand edits.
-  for (const name of names.filter((n) => n !== "extensions")) {
+  // extensions only proposes packages for a person to confirm (#933), and allowEnvironment only the
+  // refused variables a cloud session's proxy sets (#1089); pack settings stay hand edits.
+  assert.ok(names.includes("allowEnvironment"));
+  for (const name of names.filter((n) => n !== "extensions" && n !== "allowEnvironment")) {
     assert.ok(!forbidden.includes(name), name);
     for (const word of forbidden) assert.ok(!name.toLowerCase().includes(word.toLowerCase()), name);
   }

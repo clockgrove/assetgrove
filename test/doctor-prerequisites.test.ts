@@ -172,6 +172,7 @@ test("a provider's key variable is checked for presence and its value never show
       declared: true,
       keyEnv,
       keySeen: true,
+      keyAttached: false,
       signUpUrl: null,
       keyUrl: "https://platform.openai.com/api-keys",
       fix: null,

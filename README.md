@@ -77,7 +77,7 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --dry-run
 ```
 
-It prints the forecast and spend left, and writes no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or list it in the settings' [`environment.allow`](docs/settings.md#environment).
+It prints the forecast and spend left, and writes no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or allow it once through `settings_change` ([environment](docs/settings.md#environment)).
 
 **6. Generate with a provider key (paid)**, the key never in a file:
 

@@ -177,6 +177,14 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: limit.acceptUnlimited === true,
     };
   }
+  if (change.allowEnvironment !== undefined)
+    properties["allowEnvironment"] = {
+      type: "string",
+      title: "environment.allow",
+      description:
+        "the variables to allow, comma-separated; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it",
+      default: change.allowEnvironment.join(", "),
+    };
   if (change.acknowledgeHolds !== undefined)
     properties["acknowledgeHolds"] = {
       type: "string",

@@ -18,6 +18,8 @@ export interface KeyRules {
   permissionsDeny?: string[];
   /** Paths for the sandbox's filesystem `denyRead`. */
   sandboxDenyRead?: string[];
+  /** Paths for the sandbox's filesystem `denyWrite`. */
+  sandboxDenyWrite?: string[];
   /** Hosts that must not appear in the sandbox's network allowlist. */
   providerHosts?: string[];
 }
@@ -130,32 +132,66 @@ type RecipeOf = (dirs: KeyDirs, adapters: readonly ProviderAdapter[]) => KeyReci
 
 const RECIPES: Record<Harness, RecipeOf> = {
   "claude-code": claudeCode,
-  "claude-code-cloud": () => ({
-    harness: "claude-code-cloud",
-    steps: [
-      {
-        id: "claude-code-cloud.secret-key",
-        title: "Supply the key as a secret in the environment's setup",
-        text: "The cloud environment's setup supplies VERCEL_AI_GATEWAY_API_KEY as a secret. Keep it out of the checkout and out of any committed file.",
-      },
-      {
-        id: "claude-code-cloud.plugin-registered",
-        title: "Give a plugin-registered server the key through the environment's secret",
-        text: "A plugin's server is started in the session's environment like any other, so it gets the key the environment's setup supplies as a secret (claude-code-cloud.secret-key). There is no separate plugin setting. After changing the secret, start a new session.",
-        reconnect: "Start a new session after changing the secret.",
-      },
-      {
-        id: "claude-code-cloud.config-outside-checkout",
-        title: "Write settings outside the checkout",
-        text: "The setup writes the developer settings to a file outside the checkout and points ASSETGROVE_CONFIG at it. Register the server in the environment's own user-level config; a `.mcp.json` in the checkout is project scope, so review it as code and leave it uncommitted.",
-      },
-    ],
-    limits: [
-      AGENT_HOLDS_SHELL,
-      "The key is in the session's environment, so the agent's shell can read it. The provider's cap is the limit.",
-      PROJECT_SCOPE,
-    ],
-  }),
+  "claude-code-cloud": (dirs, adapters) => {
+    const configDir = dirs.configDir ?? "<configDir>";
+    const stateDir = dirs.stateDir ?? "<stateDir>";
+    const pattern = (dir: string, placeholder: string) =>
+      dir === placeholder ? `//${placeholder}/**` : absolute(dir);
+    const configPattern = pattern(configDir, "<configDir>");
+    const statePattern = pattern(stateDir, "<stateDir>");
+    const attachable = adapters.filter((adapter) => adapter.keyAttachable === true);
+    const hosts = providerHosts(attachable);
+    const ids = attachable.map((adapter) => adapter.id);
+    return {
+      harness: "claude-code-cloud",
+      steps: [
+        {
+          id: "claude-code-cloud.network-secret",
+          title: "Keep the key in a network secret, outside the session",
+          text: `In the cloud environment's settings, add the key as a network secret for ${hosts.join(", ")}, secret type Bearer (header Authorization, prefix Bearer), and set keyAttached: true on the provider's entry in the developer settings (${ids.join(", ")}). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step).`,
+        },
+        {
+          id: "claude-code-cloud.plugin-registered",
+          title: "A plugin-registered server needs no key setting",
+          text: "A plugin's server runs in the session like any other, so the network secret reaches its requests the same way (claude-code-cloud.network-secret); there is no plugin setting. After changing the secret, start a new session.",
+          reconnect: "Start a new session after changing the secret.",
+        },
+        {
+          id: "claude-code-cloud.allow-proxy",
+          title: "Allow the session's proxy once",
+          text: "The session's egress proxy sets HTTPS_PROXY, HTTP_PROXY and NODE_EXTRA_CA_CERTS. The server starts with them set; the first command that sends a key exits 2 settings_invalid, and its error.fix is the settings_change call with allowEnvironment. A person confirms it once in the form, which writes environment.allow.",
+        },
+        {
+          id: "claude-code-cloud.deny-rules",
+          title: "Deny the agent the settings and the ledger in the repository's Claude settings",
+          text: "A cloud session with one repository reads the repository's .claude/settings.json. Add the Read and Edit deny rules, and turn on the sandbox with configDir and stateDir in sandbox.filesystem.denyRead and denyWrite and allowUnsandboxedCommands false, so the agent's tools and shell cannot read the settings, raise a cap or rewrite the ledger. Review the file as code.",
+          rules: {
+            permissionsDeny: [
+              `Read(${configPattern})`,
+              `Read(${statePattern})`,
+              `Edit(${configPattern})`,
+              `Edit(${statePattern})`,
+            ],
+            sandboxDenyRead: [plain(configDir), plain(stateDir)],
+            sandboxDenyWrite: [plain(configDir), plain(stateDir)],
+          },
+          settings: { "sandbox.enabled": true, "sandbox.allowUnsandboxedCommands": false },
+        },
+        {
+          id: "claude-code-cloud.config-outside-checkout",
+          title: "Keep the settings outside the checkout",
+          text: "The developer settings stay outside the checkout, at their default path or where ASSETGROVE_CONFIG points. The server is registered in the repository's .mcp.json, which is project scope: review it as code.",
+        },
+      ],
+      limits: [
+        AGENT_HOLDS_SHELL,
+        `The proxy attaches the key to every request from the session for ${hosts.join(", ")}, so a shell the agent starts can still spend on the key without Assetgrove; the provider's own budget on the key is the limit.`,
+        "Whether the deny rules and the sandbox bind the agent in a cloud session is proven only by the probe in docs/keys.md run there.",
+        "The settings and the spend ledger live in the session's VM and end with it: a new session starts with no ledger, so the daily cap counts only this session's spend, and the proxy is allowed again.",
+        PROJECT_SCOPE,
+      ],
+    };
+  },
   "copilot-cli": (dirs) => {
     const configDir = plain(dirs.configDir ?? "<configDir>");
     return {
@@ -253,6 +289,25 @@ const RECIPES: Record<Harness, RecipeOf> = {
     ],
   }),
 };
+
+/**
+ * A harness setup where the probe (docs/keys.md#the-probe) cannot pass, so paid runs are
+ * unsupported there; init's paid-runs step says so when it finds the setup.
+ */
+export interface UnsupportedSetup {
+  harness: Harness;
+  setup: "key-in-environment";
+  reason: string;
+}
+
+export const UNSUPPORTED_FOR_PAID_RUNS: readonly UnsupportedSetup[] = [
+  {
+    harness: "claude-code-cloud",
+    setup: "key-in-environment",
+    reason:
+      "a key in the cloud environment's variables is in the session's environment, where anyone who uses the environment, the agent included, can print it",
+  },
+];
 
 /**
  * The variable an adapter reads its key from under these settings: the `keyEnv` of the first

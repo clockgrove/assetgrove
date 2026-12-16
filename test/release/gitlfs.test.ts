@@ -71,6 +71,18 @@ test("requireLfsMedia asks Git: inside the library passes, outside the rules ref
   );
 });
 
+test("requireLfsMedia follows a .gitattributes that keeps media out of LFS: -filter passes, no filter refuses", () => {
+  // Where LFS objects cannot be pushed (a Claude cloud session, #1089), the game repository says so.
+  const root = library();
+  writeFileSync(join(root, "assets/source/.gitattributes"), `${BLOCK}* -filter\n`);
+  requireLfsMedia([join(root, "assets/source/hero.png"), join(root, "assets/source/a.glb")]);
+  assert.equal(
+    lfsFilters(root, ["assets/source/hero.png"])?.get("assets/source/hero.png"),
+    "other",
+  );
+  assert.throws(() => requireLfsMedia([join(root, "elsewhere/hero.png")]), LfsRequiredError);
+});
+
 test("requireLfsMedia covers audio: wav and ogg pass in the library and refuse elsewhere", () => {
   const root = library();
   requireLfsMedia([join(root, "assets/source/a.wav"), join(root, "assets/source/a.ogg")]);

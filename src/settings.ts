@@ -103,6 +103,8 @@ const searchSchema = z.strictObject({
 const providerSchema = z.strictObject({
   adapter: name.optional(),
   keyEnv: envName.optional(),
+  /** The platform keeps the key outside this process and attaches it to each request; no key is read. */
+  keyAttached: z.literal(true).optional(),
   baseURL: z.url().optional(),
   free: z.boolean().optional(),
   usdPerCredit: z.number().finite().positive().optional(),
@@ -657,6 +659,11 @@ function checkProviders(file: SettingsFile, path: string): void {
     if (url !== undefined && url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
       throw new SettingsError(
         `${path}: providers.${id}.baseURL must be https, or http on a loopback host; got ${shown}.`,
+      );
+    }
+    if (provider.keyAttached === true && provider.keyEnv !== undefined) {
+      throw new SettingsError(
+        `${path}: providers.${id} sets both keyAttached and keyEnv; with keyAttached the platform attaches the key and no variable is read, so drop keyEnv.`,
       );
     }
     if (provider.free === true && !loopback) {

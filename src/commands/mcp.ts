@@ -15,8 +15,9 @@ export const mcpCommand = defineCommand<McpArgs>({
 returning the command's --json document, and the project's library as asset:// resources (the
 same tree ls and cat read; --target names the project, the working directory's Git top level by
 default). Model keys come from the environment. File paths are
-local to this server. Refuses to start (exit 2) when a proxy or TLS variable is set that the
-settings' environment.allow does not list. With --read-only, registers only read-only tools that\nnever spend and write nothing (cat's CLI-only --out is unavailable over MCP); direct calls to\nedit, spend and pick tools are refused. Resources include library facets and hash-bound staged\ncandidate links, verified before their bytes are read.`,
+local to this server. A proxy or TLS variable the settings' environment.allow does not list does
+not stop it: each tool call that sends a key exits 2 settings_invalid, its error.fix the
+settings_change call that allows it once. With --read-only, registers only read-only tools that\nnever spend and write nothing (cat's CLI-only --out is unavailable over MCP); direct calls to\nedit, spend and pick tools are refused. Resources include library facets and hash-bound staged\ncandidate links, verified before their bytes are read.`,
   json: false,
   input: {
     type: "object",
