@@ -63,7 +63,7 @@ function changedPaths(): string[] {
   return `${committed}\n${uncommitted}\n${untracked}`.split("\n").filter(Boolean);
 }
 
-// Not `import.meta.main`: Node added it in 24.2.0, and package.json allows any Node 24.
+// Not `import.meta.main`: Node added it in 24.2.0, and package.json allows Node 22.
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const named = process.argv.slice(2);
   const files = named.length > 0 ? named : touchedTests(changedPaths(), existsSync);
