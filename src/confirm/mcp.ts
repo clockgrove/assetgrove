@@ -58,7 +58,9 @@ export function formOutcome(
   errorCode: string | undefined,
 ): FormOutcome | undefined {
   if (answer === undefined)
-    return errorCode === "confirmation_required" ? "unavailable" : undefined;
+    return errorCode === "confirmation_required" || errorCode === "github_approval_pending"
+      ? "unavailable"
+      : undefined;
   if (answer.action === "cancel") return "cancelled";
   if (answer.action === "decline" || errorCode === "confirmation_declined") return "declined";
   return "accepted";

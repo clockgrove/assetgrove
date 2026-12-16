@@ -11,13 +11,51 @@ export type Env = Record<string, string | undefined>;
 
 export { SettingsError };
 
-/** The key variable each adapter reads by default; settings may name more with `keyEnv`. */
+/**
+ * The key variable each adapter reads by default, and the GitHub approval's reading token; settings
+ * may name more with `keyEnv`. Each is redacted, kept from a developer's commands and scanned for.
+ */
 export const DEFAULT_KEY_ENV = [
   "VERCEL_AI_GATEWAY_API_KEY",
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",
+  "ASSETGROVE_GITHUB_TOKEN",
 ] as const;
+
+/**
+ * The read-only GitHub token a GitHub approval is read with (src/confirm/github.ts). Redacted like
+ * a key, and refused when it can write a comment.
+ */
+export const GITHUB_TOKEN_ENV = "ASSETGROVE_GITHUB_TOKEN";
+
+/** `$ASSETGROVE_GITHUB_TOKEN` as set; undefined when unset or empty. */
+export function githubToken(env: Env = process.env): string | undefined {
+  return env["ASSETGROVE_GITHUB_TOKEN"] || undefined;
+}
+
+/** The prefixes of GitHub's token formats: personal, OAuth, user-to-server, server, refresh. */
+const GITHUB_TOKEN_PREFIX = /^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/;
+
+/**
+ * The names of the variables, other than `$ASSETGROVE_GITHUB_TOKEN`, that hold a GitHub token
+ * other than it: another credential the agent could comment with.
+ */
+export function otherGithubTokens(env: Env = process.env): string[] {
+  const own = env["ASSETGROVE_GITHUB_TOKEN"];
+  return Object.entries(env)
+    .filter(([name, value]) => name !== GITHUB_TOKEN_ENV && value !== undefined && value !== own)
+    .filter(([, value]) => GITHUB_TOKEN_PREFIX.test(value!.trim()))
+    .map(([name]) => name)
+    .sort();
+}
+
+/** GitHub CLI's configuration directory: `$GH_CONFIG_DIR`, else `<configHome>/gh`. */
+export function ghConfigDir(env: Env = process.env, platform: string = process.platform): string {
+  const dir = env["GH_CONFIG_DIR"];
+  if (dir && isAbsolute(dir)) return dir;
+  return join(configHome(env, platform), platform === "win32" ? "GitHub CLI" : "gh");
+}
 
 /** The one spend variable read: the work item when `--work-item` names none. */
 export const WORK_ITEM_ENV = "ASSETGROVE_WORK_ITEM";

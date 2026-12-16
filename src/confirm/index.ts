@@ -6,7 +6,9 @@
  * command names (apply's plan); the developer settings' `delegation`, within its scopes (method
  * `delegated`, src/confirm/delegation.ts; a delegated pick must name its candidate); an MCP client's form (method `elicitation`, src/confirm/mcp.ts) or
  * the inline prompt of a TTY (method `tty`); otherwise the request
- * is saved to `<stateDir>/pending/<id>.json` and exit 8 `confirmation_required` carries it, and
+ * is saved to `<stateDir>/pending/<id>.json` and, with `githubApproval` set, a person's approval on
+ * GitHub answers it (method `github`, src/confirm/github.ts; a pick must name its candidate); else
+ * exit 8 `confirmation_required` carries it, and
  * `assetgrove confirm <id>` completes it (method `terminal`). Every method writes the record.
  */
 import { ConfirmationError } from "../approvals.ts";
@@ -15,6 +17,8 @@ import type { Settings } from "../settings.ts";
 import type { ConfirmationMethod, ConfirmationRecord } from "../types.ts";
 import { delegatedFields, delegationFor, scopeOf } from "./delegation.ts";
 import type { DelegatedFields } from "./delegation.ts";
+import { confirmOnGithub } from "./github.ts";
+import type { GithubApprovalFields } from "./github.ts";
 import { savePending } from "./pending.ts";
 import { namedBatch } from "./prompt.ts";
 import type { ChannelFields, ConfirmPort, ConfirmRequest } from "./prompt.ts";
@@ -54,7 +58,10 @@ export interface RequestConfirmation {
  * client's name a delegated record names (an MCP client's; the CLI's when absent).
  */
 export interface ConfirmGate {
-  settings: Pick<Settings, "configDir" | "stateDir" | "mode" | "headless" | "delegation">;
+  settings: Pick<
+    Settings,
+    "configDir" | "stateDir" | "mode" | "headless" | "delegation" | "githubApproval"
+  >;
   prompt?: ConfirmPort;
   client?: string;
 }
@@ -86,6 +93,8 @@ export function recordOf(
     delegated?: DelegatedFields;
     /** A spend's run directory, which the record is bound to. */
     runDir?: string;
+    /** For method `github`: the approver, their comment and its time. */
+    github?: GithubApprovalFields;
   } = {},
 ): ConfirmationRecord {
   const { body } = request;
@@ -119,6 +128,7 @@ export function recordOf(
       delegatedBy: extra.delegated.delegatedBy,
       scope: extra.delegated.scope as "pick" | "spend",
     }),
+    ...(extra.github !== undefined && { github: extra.github }),
     selfReported: true,
     ...(request.kind === "spend" &&
       typeof body["command"] === "string" && { command: body["command"] }),
@@ -266,6 +276,19 @@ export async function requireConfirmation(
     return record;
   }
   await savePending(settings.stateDir, request);
+  if (settings.githubApproval !== undefined) {
+    // The person approves the request as written, so it must name what it chose.
+    if (request.kind === "pick" && !named)
+      throw new InputError(
+        batch !== undefined
+          ? `a batch pick approved on GitHub must name every entry's candidate (entry ${batch.findIndex((e) => e.candidate === null) + 1} names none)`
+          : "a pick approved on GitHub must name its candidate: pass --candidate <id>",
+      );
+    const github = await confirmOnGithub(request, settings.githubApproval, asked(request));
+    const record = recordOf(request, "github", { github, ...bound });
+    await writeConfirmation(settings.configDir, record);
+    return record;
+  }
   throw new ConfirmationError(
     "confirmation_required",
     `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}`,

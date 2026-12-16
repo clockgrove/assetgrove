@@ -1,5 +1,6 @@
 import { ConfirmationError } from "../approvals.ts";
 import type { SettingsConfirmation } from "../approvals.ts";
+import { confirmOnGithub } from "../confirm/github.ts";
 import { savePending } from "../confirm/pending.ts";
 import { describeRequest } from "../confirm/prompt.ts";
 import { envUses, refusedVariables } from "../env.ts";
@@ -127,6 +128,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         mode: s.mode,
         ...(s.headless && { headless: s.headless }),
         ...(s.delegation && { delegation: s.delegation }),
+        ...(s.githubApproval && { githubApproval: s.githubApproval }),
         caps: s.caps,
         providers: Object.fromEntries(providers(ctx).map((p) => [p.id, shown(p)])),
         roles: s.roles,
@@ -298,11 +300,11 @@ export type Proposal =
       unchanged: string[];
     }
   | {
-      /** A person accepted the form and the change was written. */
+      /** A person accepted the form, or approved on GitHub, and the change was written. */
       state: "written";
       request: SettingsRequest;
       result: ChangeResult;
-      method: "elicitation";
+      method: "elicitation" | "github";
       unchanged: string[];
     }
   | {
@@ -331,7 +333,8 @@ export function settingsConfirmation(request: SettingsRequest): SettingsConfirma
 /**
  * Proposes the change `args` and the resolved `packs` make as one request, and asks a person: an
  * MCP form writes what they accept; with no form the request is saved to
- * `<stateDir>/pending/<id>.json` for `assetgrove confirm <id>` (state `pending`). Headless settings
+ * `<stateDir>/pending/<id>.json` for `assetgrove confirm <id>` (state `pending`), and with
+ * `githubApproval` set a person's approval on GitHub writes it as proposed. Headless settings
  * write nothing. A package `extensions` already lists is reported unchanged. Exit 2 for a change
  * `checkChange` refuses, before anything is asked.
  */
@@ -377,6 +380,25 @@ export async function proposeSettingsChange(
     };
   }
   await savePending(settings.stateDir, request);
+  if (settings.githubApproval !== undefined) {
+    const github = await confirmOnGithub(
+      request,
+      settings.githubApproval,
+      settingsConfirmation(request),
+    );
+    const result = await applySettingsChange(settings, request.body.change, {
+      method: "github",
+      approver: github.approver,
+      url: github.url,
+    });
+    return {
+      state: "written",
+      request,
+      result: { ...result, unchanged: [...unchanged, ...result.unchanged] },
+      method: "github",
+      unchanged,
+    };
+  }
   return { state: "pending", request, unchanged };
 }
 

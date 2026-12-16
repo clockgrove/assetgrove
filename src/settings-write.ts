@@ -53,8 +53,11 @@ export interface SettingsChange {
 
 /** How a change was confirmed, as each `confirmedBy` entry records it. */
 export interface ChangeConfirmation {
-  method: "elicitation" | "terminal";
+  method: "elicitation" | "terminal" | "github";
   client?: string;
+  /** For method `github`: the approving login and their comment's URL. */
+  approver?: string;
+  url?: string;
 }
 
 /** A settings request: its body (the settings file and the change) hashes to its id. */
@@ -589,6 +592,8 @@ export async function applySettingsChange(
     method: confirmation.method,
     at,
     ...(confirmation.client !== undefined && { client: confirmation.client }),
+    ...(confirmation.approver !== undefined && { approver: confirmation.approver }),
+    ...(confirmation.url !== undefined && { url: confirmation.url }),
   };
 
   for (const field of CAP_FIELDS) {
