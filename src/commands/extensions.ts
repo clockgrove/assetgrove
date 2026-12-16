@@ -22,6 +22,7 @@ import {
 } from "../extensions/add.ts";
 import type { CommandRunner } from "../extensions/add.ts";
 import { loadExtensions, packDownloads } from "../extensions/registry.ts";
+import { coreVersion } from "../extensions/version.ts";
 import { downloadsOn } from "../extension/setup.ts";
 import { checkChange, resolvePacks } from "../settings-write.ts";
 import { loadSettings } from "../settings.ts";
@@ -175,6 +176,8 @@ that declares no setup exits 2. Free; writes only under the state directory.`,
 export interface AddDeps {
   fetch: typeof fetch;
   run: CommandRunner;
+  /** Core's own version, which decides whether a pre-release pack may be chosen. */
+  core: string | null;
 }
 
 interface AddArgs extends SettingsChangeArgs {
@@ -199,11 +202,11 @@ interface Step {
 export async function addExtension(
   args: AddArgs,
   ctx: RunContext,
-  deps: AddDeps = { fetch, run: runPackageManager },
+  deps: AddDeps = { fetch, run: runPackageManager, core: coreVersion() },
 ): Promise<Outcome> {
   const cwd = process.cwd();
   const pkg = packageOf(args.name);
-  const chosen = await chooseVersion(args.name, pkg, deps.fetch);
+  const chosen = await chooseVersion(args.name, pkg, deps.fetch, deps.core);
   // The options are checked with the pack in the change before anything is installed.
   checkChange(
     proposedChange(args, [{ package: pkg, version: chosen.version }], ctx.env),

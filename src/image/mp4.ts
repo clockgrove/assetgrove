@@ -60,6 +60,8 @@ function even(frame: Raster, width: number, height: number): Uint8Array {
 const u32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset).getUint32(at);
 const type = (b: Uint8Array, at: number) => String.fromCharCode(...b.subarray(at + 4, at + 8));
 const CONTAINERS = new Set(["moov", "trak", "mdia", "minf", "stbl"]);
+/** The boxes that carry a creation and a modification time. */
+const TIMED = new Set(["mvhd", "tkhd", "mdhd"]);
 
 /** The top-level boxes of `bytes` (32-bit sizes only: what minimp4 writes). */
 function boxes(bytes: Uint8Array, from = 0, to = bytes.length) {
@@ -73,11 +75,16 @@ function boxes(bytes: Uint8Array, from = 0, to = bytes.length) {
   return out;
 }
 
-/** Adds `delta` to every chunk offset (`stco`, `co64`) in the box at `at`. */
-function shiftChunks(moov: Uint8Array, at: number, size: number, delta: number): void {
+/**
+ * Adds `delta` to every chunk offset (`stco`, `co64`) in the box at `at`, and zeroes every creation
+ * and modification time, which minimp4 takes from the clock: the same frames make the same bytes.
+ */
+function rewriteIndex(moov: Uint8Array, at: number, size: number, delta: number): void {
   const view = new DataView(moov.buffer, moov.byteOffset);
   for (const box of boxes(moov, at + 8, at + size)) {
-    if (CONTAINERS.has(box.type)) shiftChunks(moov, box.at, box.size, delta);
+    if (CONTAINERS.has(box.type)) rewriteIndex(moov, box.at, box.size, delta);
+    // Both times follow the version and flags: 32 bits each in version 0, 64 in version 1.
+    if (TIMED.has(box.type)) moov.fill(0, box.at + 12, box.at + (moov[box.at + 8] === 1 ? 28 : 20));
     const count = box.type === "stco" || box.type === "co64" ? u32(moov, box.at + 12) : 0;
     for (let i = 0; i < count; i++) {
       if (box.type === "stco") {
@@ -91,7 +98,10 @@ function shiftChunks(moov: Uint8Array, at: number, size: number, delta: number):
   }
 }
 
-/** The file with its index (`moov`) before its media (`mdat`), so a player starts at once. */
+/**
+ * The file with its index (`moov`) before its media (`mdat`), so a player starts at once, and no
+ * time of encoding in it.
+ */
 export function faststart(bytes: Uint8Array): Uint8Array {
   const top = boxes(bytes);
   const ftyp = top.find((b) => b.type === "ftyp");
@@ -99,7 +109,7 @@ export function faststart(bytes: Uint8Array): Uint8Array {
   const mdat = top.find((b) => b.type === "mdat");
   if (!ftyp || !moov || !mdat) throw new Error("mp4: no ftyp, moov or mdat box");
   const index = bytes.slice(moov.at, moov.at + moov.size);
-  shiftChunks(index, 0, index.length, ftyp.size + moov.size - mdat.at);
+  rewriteIndex(index, 0, index.length, ftyp.size + moov.size - mdat.at);
   const out = new Uint8Array(ftyp.size + moov.size + mdat.size);
   out.set(bytes.subarray(ftyp.at, ftyp.at + ftyp.size), 0);
   out.set(index, ftyp.size);

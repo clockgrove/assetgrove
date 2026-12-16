@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { addExtension } from "../../src/commands/extensions.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
-import { installCommand } from "../../src/extensions/add.ts";
+import { chooseVersion, installCommand } from "../../src/extensions/add.ts";
 import type { AddDeps } from "../../src/commands/extensions.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -110,7 +110,8 @@ const fakeRun: AddDeps["run"] = async (argv, cwd) => {
   );
   return { status: 0, stderr: "" };
 };
-const deps: AddDeps = { fetch: fakeFetch, run: fakeRun };
+// Core's version is pinned: a pre-release core (as main is before a release) also takes pre-release packs.
+const deps: AddDeps = { fetch: fakeFetch, run: fakeRun, core: "1.0.0" };
 
 before(async () => {
   server = createServer((_req, res) => {
@@ -166,6 +167,14 @@ test("an unknown name, no matching version or a bad option exits 2 naming it bef
   assert.equal(option.exitCode, 2);
   assert.deepEqual(installs, []);
   assert.equal(read(), bytes);
+});
+
+test("a final core passes over a pre-release pack; a pre-release core takes the newest one that loads", async () => {
+  assert.equal((await chooseVersion("switch", PKG, fakeFetch, "1.0.0")).version, "1.0.0");
+  assert.equal(
+    (await chooseVersion("switch", PKG, fakeFetch, "1.0.0-rc.1")).version,
+    "1.2.0-beta.1",
+  );
 });
 
 test("headless or pending confirmation leaves the pack installed and unlisted, and says so", async () => {
@@ -335,7 +344,7 @@ test("a failed install or a setup failing part-way still reports what happened",
     '  help: Run "pnpm approve-builds" to pick which dependencies should be allowed to run scripts.',
   ].join("\n");
   const failing: AddDeps = {
-    fetch: fakeFetch,
+    ...deps,
     run: async () => ({ status: 1, stderr: pnpmText }),
   };
   const broken = await add({}, form, undefined, failing);

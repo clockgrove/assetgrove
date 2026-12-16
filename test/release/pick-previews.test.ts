@@ -234,3 +234,11 @@ test("a loop preview is an index-first H.264 MP4; with no encoder installed it i
   assert.equal(skipped.skipped?.passed, true);
   assert.ok(skipped.skipped?.reason.includes("npm install -D h264-mp4-encoder@1.0.12"));
 });
+
+test("the same frames encoded a minute apart make the same MP4", async (t) => {
+  const frames = [drawSubject(63, 0), drawSubject(63, 3)];
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+  const first = await encodeMp4(frames, 10);
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(await encodeMp4(frames, 10), first);
+});
