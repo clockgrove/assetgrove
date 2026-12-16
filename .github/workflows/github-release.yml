@@ -4,7 +4,8 @@ name: GitHub release
 # tarballs, their sha256 files and their attestations, so the files on the Release are the ones the
 # run built, attested and tested on three systems (and, for a final release, the ones on npm).
 # Dispatched by hand. docs/release.md is the guide. It tags v<version> (core's version: a run must
-# include core's tarball) at the run's commit and marks the Release latest. Its notes give the npm
+# include core's tarball) at the run's commit and marks the Release latest, or a pre-release version
+# (1.0.0-rc.1) a pre-release. Its notes give the npm
 # install line when every attached name@version is on npm; from 1.0.0 on it is refused otherwise.
 on:
   workflow_dispatch:
@@ -98,16 +99,18 @@ jobs:
             install="Not on npm: install a tarball with \`npm install ./<tarball>\`."
           fi
           title="Assetgrove $VERSION"
+          # A pre-release (1.0.0-rc.1) is marked so, and latest stays on the last final release.
+          latest=--latest; case "$VERSION" in *-*) latest="--prerelease --latest=false" ;; esac
           notes="Assetgrove $VERSION, at $SHA. $install The attached tarballs were built, attested and tested on Linux, macOS and Windows by [release run $RUN_ID]($run_url). Check one with \`gh attestation verify <tarball> --repo $REPO\`."
           # GitHub refuses an Actions token a tag at a commit that changes a workflow file (#703).
           # Then the same Release is a person's to create, from the same verified files.
           if ! out=$(gh release create "$tag" -R "$REPO" --target "$SHA" --title "$title" --notes "$notes" \
-            --generate-notes --latest assets/* 2>&1); then
+            --generate-notes $latest assets/* 2>&1); then
             echo "$out"
             if grep -q "HTTP 403" <<<"$out"; then
               echo "::error::GitHub refused this token the Release $tag (HTTP 403), as it does for a commit that changes a workflow file. Create it as a person, from this run's verified files:"
               echo "  mkdir assets && gh run download $RUN_ID -R $REPO -D artifacts && cp artifacts/*/*.tgz* assets/"
-              echo "  gh release create $tag -R $REPO --target $SHA --title \"$title\" --generate-notes --latest --notes \"<the notes above>\" assets/*"
+              echo "  gh release create $tag -R $REPO --target $SHA --title \"$title\" --generate-notes $latest --notes \"<the notes above>\" assets/*"
               echo "notes: $notes"
             fi
             exit 1
