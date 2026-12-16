@@ -95,15 +95,16 @@ export function readRegistration(harness: FileHarness, path: string): Registered
 }
 
 /**
- * An HTTP or SSE server's settings, which a stdio entry must not carry: Codex refuses `url` beside
- * `command` ("url is not supported for stdio"), and the JSON harnesses' `url` and `headers` belong
- * to their remote transports.
+ * An HTTP or SSE server's settings, which a stdio entry must not carry: Codex refuses `url` and
+ * `oauth_resource` beside `command` ("url is not supported for stdio"), and the JSON harnesses'
+ * `url` and `headers` belong to their remote transports.
  */
 const REMOTE_FIELDS = [
   "url",
   "headers",
   "headersHelper",
   "oauth",
+  "oauth_resource",
   "http_headers",
   "env_http_headers",
   "bearer_token_env_var",

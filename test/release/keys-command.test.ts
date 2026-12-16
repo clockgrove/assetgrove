@@ -193,7 +193,7 @@ test("keys turns an HTTP registration into a stdio one, dropping the remote tran
   const codex = join(dir, "remote.toml");
   writeFileSync(
     codex,
-    '[mcp_servers.assetgrove]\nurl = "https://mcp.example/mcp"\nbearer_token_env_var = "T"\nstartup_timeout_sec = 20\n',
+    '[mcp_servers.assetgrove]\nurl = "https://mcp.example/mcp"\nbearer_token_env_var = "T"\noauth_resource = "https://mcp.example"\nstartup_timeout_sec = 20\n',
   );
   assert.equal((await run("codex", codex, port(typed))).exitCode, 0);
   const toml = parse(readFileSync(codex, "utf8")) as {
@@ -202,6 +202,7 @@ test("keys turns an HTTP registration into a stdio one, dropping the remote tran
   const entry = toml.mcp_servers["assetgrove"]!;
   assert.equal(entry["url"], undefined);
   assert.equal(entry["bearer_token_env_var"], undefined);
+  assert.equal(entry["oauth_resource"], undefined);
   assert.equal(entry["command"], "node");
   assert.equal(entry["startup_timeout_sec"], 20);
 
