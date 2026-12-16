@@ -1,0 +1,251 @@
+{
+  "measuredBy": "the per-set scripts' `measure --decider <model>`, and `assetgrove identity-eval`",
+  "costs": "gateway-reported cost of each answered call; latency per call, nearest rank",
+  "turnaroundSubject": {
+    "measuredBy": "scripts/turnaround-subject-set.ts measure",
+    "models": {
+      "perplexity/pplx-decider-v1.2": {
+        "entry": {
+          "checkId": "turnaround:not-subject",
+          "version": "2",
+          "model": "perplexity/pplx-decider-v1.2",
+          "cases": 50,
+          "passCases": 24,
+          "failCases": 26,
+          "falsePasses": 0,
+          "falseFails": 0,
+          "repeats": 3,
+          "agreement": 1,
+          "measuredAt": "2026-12-16T02:01:33.281Z",
+          "measuredBy": "scripts/turnaround-subject-set.ts",
+          "labelledSetSha256": "d4bc8f8a4a9a23b59592f418b7565362cbe8a0e34689861d60af4870f32f8816"
+        },
+        "qualifies": true,
+        "calls": 588,
+        "failedCalls": 0,
+        "costUsd": 0.004704,
+        "latencyMs": {
+          "median": 439,
+          "p90": 528
+        }
+      },
+      "google/gemini-decision-2": {
+        "entry": {
+          "checkId": "turnaround:not-subject",
+          "version": "2",
+          "model": "google/gemini-decision-2",
+          "cases": 50,
+          "passCases": 24,
+          "failCases": 26,
+          "falsePasses": 0,
+          "falseFails": 3,
+          "repeats": 3,
+          "agreement": 1,
+          "measuredAt": "2026-12-16T01:51:10.743Z",
+          "measuredBy": "scripts/turnaround-subject-set.ts",
+          "labelledSetSha256": "d4bc8f8a4a9a23b59592f418b7565362cbe8a0e34689861d60af4870f32f8816"
+        },
+        "qualifies": false,
+        "calls": 588,
+        "failedCalls": 0,
+        "costUsd": 0.083532,
+        "latencyMs": {
+          "median": 790,
+          "p90": 1256
+        }
+      }
+    }
+  },
+  "handedness": {
+    "measuredBy": "scripts/handedness-set.ts measure",
+    "models": {
+      "perplexity/pplx-decider-v1.2": {
+        "entry": {
+          "checkId": "handedness",
+          "version": "2",
+          "model": "perplexity/pplx-decider-v1.2",
+          "cases": 72,
+          "passCases": 36,
+          "failCases": 36,
+          "falsePasses": 9,
+          "falseFails": 9,
+          "repeats": 3,
+          "agreement": 1,
+          "measuredAt": "2026-12-16T02:04:13.806Z",
+          "measuredBy": "scripts/handedness-set.ts",
+          "labelledSetSha256": "781495221f4f9b9855e9d4184887351b1505b1e11aa72caaacf8732641dc891c"
+        },
+        "qualifies": false,
+        "calls": 216,
+        "failedCalls": 0,
+        "costUsd": 0.002376,
+        "latencyMs": {
+          "median": 731,
+          "p90": 864
+        }
+      },
+      "google/gemini-decision-2": {
+        "entry": {
+          "checkId": "handedness",
+          "version": "2",
+          "model": "google/gemini-decision-2",
+          "cases": 72,
+          "passCases": 36,
+          "failCases": 36,
+          "falsePasses": 22,
+          "falseFails": 7,
+          "repeats": 3,
+          "agreement": 1,
+          "measuredAt": "2026-12-16T01:55:10.322Z",
+          "measuredBy": "scripts/handedness-set.ts",
+          "labelledSetSha256": "781495221f4f9b9855e9d4184887351b1505b1e11aa72caaacf8732641dc891c"
+        },
+        "qualifies": false,
+        "calls": 216,
+        "failedCalls": 0,
+        "costUsd": 0.051216,
+        "latencyMs": {
+          "median": 985,
+          "p90": 1416
+        }
+      }
+    }
+  },
+  "propFacing": {
+    "measuredBy": "scripts/prop-facing-set.ts measure",
+    "models": {
+      "perplexity/pplx-decider-v1.2": {
+        "entry": {
+          "checkId": "prop-facing",
+          "version": "1",
+          "model": "perplexity/pplx-decider-v1.2",
+          "cases": 36,
+          "passCases": 18,
+          "failCases": 18,
+          "falsePasses": 0,
+          "falseFails": 0,
+          "repeats": 3,
+          "agreement": 1,
+          "measuredAt": "2026-12-16T02:05:43.752Z",
+          "measuredBy": "scripts/prop-facing-set.ts",
+          "labelledSetSha256": "887932db7048505445f311102b851dad44a85965e63ab2ca59a8d45db471cd13"
+        },
+        "qualifies": true,
+        "calls": 108,
+        "failedCalls": 0,
+        "costUsd": 0.002052,
+        "latencyMs": {
+          "median": 806,
+          "p90": 952
+        }
+      },
+      "google/gemini-decision-2": {
+        "entry": {
+          "checkId": "prop-facing",
+          "version": "1",
+          "model": "google/gemini-decision-2",
+          "cases": 36,
+          "passCases": 18,
+          "failCases": 18,
+          "falsePasses": 0,
+          "falseFails": 0,
+          "repeats": 3,
+          "agreement": 1,
+          "measuredAt": "2026-12-16T01:57:46.570Z",
+          "measuredBy": "scripts/prop-facing-set.ts",
+          "labelledSetSha256": "887932db7048505445f311102b851dad44a85965e63ab2ca59a8d45db471cd13"
+        },
+        "qualifies": true,
+        "calls": 108,
+        "failedCalls": 0,
+        "costUsd": 0.06318,
+        "latencyMs": {
+          "median": 1292,
+          "p90": 1959
+        }
+      }
+    }
+  },
+  "identity": {
+    "measuredBy": "assetgrove identity-eval --cases <test/fixtures/identity-set/build.ts out>/cases.json",
+    "set": "the whole bird set (193 cases; the bar and threshold count the 189 2D cases of trusted records)",
+    "models": {
+      "perplexity/pplx-decider-v1.2": {
+        "cases": 193,
+        "cases2d": 189,
+        "auc": 0.9115,
+        "recommended": {
+          "threshold": 0.919196,
+          "falseAccepts": 4,
+          "falseRejects": 41,
+          "accuracy": 0.7619
+        },
+        "at068": {
+          "falseAccepts": 71,
+          "falseRejects": 0,
+          "driftFalseAcceptRate": 0.7172
+        },
+        "aucByKind": {
+          "drift": 0.8927,
+          "generic": 1,
+          "lookalike": 1
+        },
+        "barMet": false,
+        "barFailures": [
+          "overall: AUC 0.911 < 0.95",
+          "overall: false rejects 59.4% > 10%",
+          "kind same: false rejects 59.4% > 10%",
+          "kind drift: AUC 0.893 < 0.95",
+          "kind drift: false rejects 59.4% > 10%",
+          "kind generic: false rejects 59.4% > 10%",
+          "kind lookalike: false rejects 59.4% > 10%",
+          "cast pebble-birds: AUC 0.911 < 0.95",
+          "cast pebble-birds: false rejects 59.4% > 10%"
+        ],
+        "identityCalls": 193,
+        "identityCostUsd": 0.003145,
+        "medianMs": 5266,
+        "p90Ms": 5527,
+        "reportSpentUsd": 0.007418
+      },
+      "google/gemini-decision-2": {
+        "cases": 193,
+        "cases2d": 189,
+        "auc": 0.9351,
+        "recommended": {
+          "threshold": 0.948856,
+          "falseAccepts": 4,
+          "falseRejects": 31,
+          "accuracy": 0.8148
+        },
+        "at068": {
+          "falseAccepts": 68,
+          "falseRejects": 0,
+          "driftFalseAcceptRate": 0.6869
+        },
+        "aucByKind": {
+          "drift": 0.9214,
+          "generic": 1,
+          "lookalike": 1
+        },
+        "barMet": false,
+        "barFailures": [
+          "overall: AUC 0.935 < 0.95",
+          "overall: false rejects 44.9% > 10%",
+          "kind same: false rejects 44.9% > 10%",
+          "kind drift: AUC 0.921 < 0.95",
+          "kind drift: false rejects 44.9% > 10%",
+          "kind generic: false rejects 44.9% > 10%",
+          "kind lookalike: false rejects 44.9% > 10%",
+          "cast pebble-birds: AUC 0.935 < 0.95",
+          "cast pebble-birds: false rejects 44.9% > 10%"
+        ],
+        "identityCalls": 193,
+        "identityCostUsd": 0.07071,
+        "medianMs": 4892,
+        "p90Ms": 5696,
+        "reportSpentUsd": 0.075203
+      }
+    }
+  }
+}

@@ -17,6 +17,7 @@
  * them on another model (scripts/sample-model.ts) into a set of its own: `<dir>/set.json` starts as
  * a copy of the committed manifest naming that model, so both arms are asked for the same sources.
  * `measure`, `preview` and `generate` read the set in `--set <dir>`, the committed one by default.
+ * `measure --decider <id>` judges on another gateway decision model.
  *
  * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
@@ -39,11 +40,12 @@ import { resolveStyle } from "../src/style.ts";
 import { judgeSubject, layoutViews, turnaroundCells } from "../src/turnaround.ts";
 import type { TurnaroundLayout, TurnaroundView } from "../src/turnaround.ts";
 import { realBudget } from "../test/real/budget.ts";
-import { armRoutes, takeModel } from "./sample-model.ts";
+import { armRoutes, deciderRoutes, takeDecider, takeModel } from "./sample-model.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const COMMITTED_SET = join(ROOT, "test/fixtures/turnaround-subject");
-const { model: MODEL, args: ARGS } = takeModel(process.argv.slice(2));
+const { model: MODEL, args: MODEL_ARGS } = takeModel(process.argv.slice(2));
+const { decider: DECIDER, args: ARGS } = takeDecider(MODEL_ARGS);
 const setAt = ARGS.indexOf("--set");
 const SET_DIR = setAt >= 0 && ARGS[setAt + 1] ? resolve(ARGS[setAt + 1]!) : COMMITTED_SET;
 const MANIFEST = join(SET_DIR, "set.json");
@@ -252,10 +254,11 @@ async function measure(): Promise<void> {
   }
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
-  const route = defaultRoutes["turnaround-subject"] as Routes[string];
+  const routes = deciderRoutes(DECIDER, "turnaround-subject");
+  const route = routes["turnaround-subject"] as Routes[string];
   const views = manifest.cases.reduce((n, c) => n + layoutViews(c.layout ?? SQUARE).length, 0);
   const forecast = views * REPEATS * route.estimatedCostUsd;
-  const { caller } = rb.caller(gateway, forecast, "turnaround subject measure");
+  const { caller } = rb.caller(gateway, forecast, "turnaround subject measure", routes);
   let agreed = 0;
   let falsePasses = 0;
   let falseFails = 0;
@@ -329,7 +332,7 @@ else if (step === "measure" && MODEL === undefined) await measure();
 else if (step === "preview" && out && out !== "--set" && MODEL === undefined) await preview(out);
 else {
   console.error(
-    "usage: node scripts/turnaround-subject-set.ts generate [--model <id>] | measure | preview <out>, each [--set <dir>]",
+    "usage: node scripts/turnaround-subject-set.ts generate [--model <id>] | measure [--decider <id>] | preview <out>, each [--set <dir>]",
   );
   process.exitCode = 2;
 }

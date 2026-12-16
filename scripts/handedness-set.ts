@@ -17,6 +17,9 @@
  *   entry and writes the per-case answers to bench/handedness/results.json; it writes nothing under
  *   src/.
  *
+ * `measure --decider <id>` judges on another gateway decision model and writes its answers beside the
+ * default's, to `results-<id as a slug>.json`.
+ *
  * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay). The real
  * checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call; point it at a directory that outlives the run.
  */
@@ -37,8 +40,10 @@ import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
 import { requireFetched } from "./lfs-fetched.ts";
+import { deciderRoutes, takeDecider } from "./sample-model.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const { decider: DECIDER, args: ARGS } = takeDecider(process.argv.slice(2));
 const SET_DIR = join(ROOT, "bench/handedness");
 const MANIFEST = join(SET_DIR, "set.json");
 const RESULTS = join(SET_DIR, "results.json");
@@ -207,11 +212,12 @@ async function measure(): Promise<void> {
   requireFetched("bench/handedness");
   const manifest = await readManifest();
   const cases = await casesOf(manifest);
-  const route = defaultRoutes.handedness as Routes[string];
+  const routes = deciderRoutes(DECIDER, "handedness");
+  const route = routes["handedness"] as Routes[string];
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
   const forecast = cases.length * REPEATS * route.estimatedCostUsd;
-  const { caller } = rb.caller(gateway, forecast, "handedness measure");
+  const { caller } = rb.caller(gateway, forecast, "handedness measure", routes);
   const turnarounds = new Map<string, LoadedReference>();
   for (const c of manifest.characters) {
     if (!c.turnaround) continue;
@@ -272,8 +278,12 @@ async function measure(): Promise<void> {
     labelledSetSha256: sha256(new Uint8Array(await readFile(MANIFEST))),
   };
   const spent = rb.ledger.status().limits.find((l) => l.limit === "work-item");
+  // Another decider's answers go beside the default's, never over them.
+  const results = DECIDER
+    ? RESULTS.replace(/\.json$/, `-${DECIDER.replace(/\W+/g, "-")}.json`)
+    : RESULTS;
   await writeFile(
-    RESULTS,
+    results,
     `${JSON.stringify({ entry, qualifies: qualifies(entry), cases: record }, null, 2)}\n`,
   );
   console.log(JSON.stringify(entry, null, 2));
@@ -282,8 +292,11 @@ async function measure(): Promise<void> {
   );
 }
 
-const [step, arg] = process.argv.slice(2);
+const [step, arg] = ARGS;
 if (step === "generate") await generate();
 else if (step === "preview") await preview(arg ?? join(process.env["TMPDIR"] ?? ".", "handedness"));
 else if (step === "measure") await measure();
-else throw new Error("usage: node scripts/handedness-set.ts generate | preview <dir> | measure");
+else
+  throw new Error(
+    "usage: node scripts/handedness-set.ts generate | preview <dir> | measure [--decider <id>]",
+  );

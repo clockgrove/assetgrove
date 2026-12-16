@@ -20,6 +20,9 @@ const PERPLEXITY_DECISIONS: DecisionModel = { maxImages: 8 };
 export const DECISION_MODELS: Readonly<Record<string, DecisionModel>> = {
   // Took 64 images in one call (2026-12-09); no limit found.
   "google/gemini-decision-1": {},
+  // Took 64 images in one call and read the 64th; answered a 16 px image (2026-12-15,
+  // bench/decision-models); no limit found.
+  "google/gemini-decision-2": {},
   "perplexity/pplx-decider-v1.2": PERPLEXITY_DECISIONS,
   "perplexity/pplx-decider-v1.3": PERPLEXITY_DECISIONS,
   "perplexity/pplx-decider-flash-v1.2": PERPLEXITY_DECISIONS,

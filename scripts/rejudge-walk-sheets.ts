@@ -18,7 +18,9 @@
  * every decision animation QA makes: `flicker`, `holes`, `identity` and `motion-template`.
  *
  * Before any judge's verdict counts, each import's pixel checks must give the verdicts #867
- * recorded for its strip (`stripQa`); a difference stops the script.
+ * recorded for its strip (`stripQa`); a difference stops the script. The profiles (the rebuild's
+ * and each import record's) carry the walk template as #867 had it, before #912 measured the
+ * footprint over both feet.
  *
  *   node scripts/rejudge-walk-sheets.ts --judge <model> [--work <dir>]
  *   node scripts/rejudge-walk-sheets.ts --no-vision [--work <dir>]
@@ -27,8 +29,9 @@
  * (`<arm>/<run>.json`), each check's verdict per import and across directions and every raw
  * decision (label, probability, model, request ID, cost; for the cross-direction decisions, as
  * `scripts/rejudge-walk-sheets-records.ts` completes them); in `judge.json`, the spend ledger's
- * settled calls. `--no-vision` makes no call and
- * needs no key: it checks the rebuild's pixel verdicts against #867's and writes nothing else.
+ * settled calls. `--no-vision` makes no judge call: it checks the rebuild's pixel verdicts against
+ * #867's and writes nothing else. It still needs the key, since each `animation-qa` run checks its
+ * spec's text with the prompt policy.
  *
  * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
@@ -36,8 +39,9 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUILTIN_TEMPLATES, templateFor } from "../src/animation/templates.ts";
 import { REFUSED_VARIABLES } from "../src/env.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../src/routes.ts";
 import { bibleMarkdown } from "../src/testing/samples.ts";
@@ -70,7 +74,7 @@ if (!JUDGE && !NO_VISION) {
 }
 requireFetched(BENCH);
 const SLUG = JUDGE ? JUDGE.replace(/\W+/g, "-") : "no-vision";
-const BASE = join(arg("--work") ?? join(tmpdir(), "rejudge"), SLUG);
+const BASE = resolve(arg("--work") ?? join(tmpdir(), "rejudge"), SLUG);
 
 /** The bench's characters (scripts/fill-facings-bench.ts), as their bibles were written. */
 const CHARACTERS: Record<
@@ -96,6 +100,13 @@ const CHARACTERS: Record<
 };
 const PALETTE = ["#2b2a33", "#3f7a4a", "#8a5a3a", "#e2c04a", "#c2452b", "#3a5a9a", "#f1e6cf"];
 
+/**
+ * The walk template #867 was judged by: #912 later measured the footprint over both feet
+ * (`footprintBand`), which moves #867's `footprint-drift` verdicts, so the rebuild keeps the lowest
+ * foot's.
+ */
+const { footprintBand: _, ...WALK_867 } = templateFor("walk", BUILTIN_TEMPLATES)!;
+
 const profileOf = (set: string): TargetProfile => ({
   format: "assetgrove-target-profile/1",
   name: "fill-bench",
@@ -107,7 +118,10 @@ const profileOf = (set: string): TargetProfile => ({
   },
   manifest: { assetId: "{{spec.assetId}}", review: { status: "pending" } },
   review: { path: "review.status", pending: "pending" },
-  animation: { facings: { set: set as "four" | "eight", actions: ["walk"] } },
+  animation: {
+    facings: { set: set as "four" | "eight", actions: ["walk"] },
+    templates: [WALK_867],
+  },
 });
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -262,6 +276,8 @@ async function rejudge(arm: string, file: string) {
     const dir = join(work, "imports", name);
     await mkdir(join(dir, "preview"), { recursive: true });
     for (const f of record.frames) delete f.source;
+    // Import QA reads the record's own profile: it gets #867's walk template too.
+    record.profile.animation = { ...record.profile.animation, templates: [WALK_867] };
     await writeFile(join(dir, "import.json"), JSON.stringify(record, null, 2));
     for (const family of families) {
       const strip = join(runDir, "strips", `${family}.png`);
@@ -415,6 +431,9 @@ async function ledgerCalls() {
 
 async function main() {
   await mkdir(BASE, { recursive: true });
+  // The commands' run journals go in the judge's directory, not the caller's: a journaled run is
+  // reused without writing its outputs again, so it must go when its run's files do.
+  process.chdir(BASE);
   await settings();
   const runs = [];
   for (const arm of ARMS) {

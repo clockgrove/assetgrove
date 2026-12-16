@@ -270,9 +270,12 @@ export function stylePrompt(
   ].join("\n");
 }
 
-/** The kind of judge a route's model is for the style check. */
-export function styleJudgeOf(model: string): StyleJudge {
-  return decisionModel(model) === undefined ? "vision-model" : "decision-model";
+/** The kind of judge a route's model is for the style check: a model of `models` is a decision model. */
+export function styleJudgeOf(
+  model: string,
+  models: Readonly<Record<string, DecisionModel>> = DECISION_MODELS,
+): StyleJudge {
+  return decisionModel(model, models) === undefined ? "vision-model" : "decision-model";
 }
 
 /** The Score question a decision model is asked for the style check. */
@@ -296,7 +299,8 @@ export interface StyleJudgement {
 
 /**
  * Scores image 1 of `images` (the member, then the anchors, then the peers) for style on the
- * `vision` route: a decision model is asked the Score question and the score is its answer's
+ * `vision` route: a decision model (one of `models`, DECISION_MODELS unless a bench passes the
+ * models it measures) is asked the Score question and the score is its answer's
  * position over the levels, as the identity score is; any other model is asked for its own 0..1
  * number, as before. A failed or unreadable answer throws a ProviderError.
  */
@@ -304,10 +308,11 @@ export async function scoreStyle(
   caller: Caller,
   bible: BibleDocument | undefined,
   images: { member: LoadedReference; anchors: LoadedReference[]; peers: LoadedReference[] },
+  models: Readonly<Record<string, DecisionModel>> = DECISION_MODELS,
 ): Promise<StyleJudgement> {
   const sent = [images.member, ...images.anchors, ...images.peers];
   const model = caller.route(STYLE_OPERATION).model;
-  if (styleJudgeOf(model) === "vision-model") {
+  if (styleJudgeOf(model, models) === "vision-model") {
     const prompt = stylePrompt(bible, images.anchors.length, images.peers.length);
     const calls: CallRecord[] = [];
     const answer = parseStyleAnswer(

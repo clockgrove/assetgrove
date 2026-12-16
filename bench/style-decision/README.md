@@ -1,123 +1,181 @@
-# Style check: decision model against the flash score
+# Style check: decision models against the flash score
 
-The set audit's style check judged by `google/gemini-decision-1` on the 64 candidates #867 committed (bench/nano-banana-3/style-references/before-886), next to their committed `google/gemini-3-flash` scores (bench/style-references/before-886). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at 0.7. The flash score is judged again only to measure its spend.
+The set audit's style check (`scoreStyle`) on the 64 candidates #867 committed (bench/nano-banana-3/style-references/before-886), next to their committed `google/gemini-3-flash` scores (bench/style-references/before-886). Image 1 is the candidate, then three held-out judge anchors; a candidate passes at 0.7. Every model but flash is asked the Score question as a gateway decision model. Flash is asked again, as the committed judge was, to measure its spend and how often it agrees with itself.
 
-Re-run with `node scripts/style-decision-bench.ts [--judge decision|flash|both] [--dry]`; it needs VERCEL_AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.
+Agreement is with flash's committed pass or fail, not with a person. Flash agrees with its own committed verdict only as often as its row shows, so no judge can be told from flash above that.
+
+Re-run with `node scripts/style-decision-bench.ts --model <id> [--model <id> ...] [--again] [--dry]`; it needs VERCEL_AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.
+
+## Each model
+
+Agreement at 0.7 with its 95% interval, then at the threshold fitted to these 64 candidates (the most agreement, nearest 0.7 among ties), then that fit's leave-one-out estimate: each candidate judged at the threshold fitted to the other 63. Latency is each call's wall time; spend is the gateway's reported cost.
+
+| model                     | agree at 0.7 | 95% interval | mean abs diff | fitted threshold | agree there | leave-one-out | spend (USD) | calls | median ms | p90 ms | refused |
+| ------------------------- | ------------ | ------------ | ------------- | ---------------- | ----------- | ------------- | ----------- | ----- | --------- | ------ | ------- |
+| `heygen-decision-1`       | 51/64        | 68–88%       | 0.21          | 0.650            | 54/64       | 53/64         | 0.0863      | 64    | 1659      | 2844   | 0       |
+| `heygen-decision-1-turbo` | 50/64        | 67–86%       | 0.21          | 0.742            | 52/64       | 49/64         | 0.0270      | 64    | 1729      | 2793   | 0       |
+| `gemini-decision-1`       | 48/64        | 63–84%       | 0.21          | 0.766            | 53/64       | 53/64         | 0.0298      | 64    | 1085      | 1323   | 0       |
+| `mo`                      | 45/64        | 58–80%       | 0.20          | 0.554            | 59/64       | 57/64         | 0.0031      | 64    | 1842      | 2010   | 0       |
+| `jev-1.13.0`              | 44/64        | 57–79%       | 0.25          | 0.594            | 51/64       | 43/64         | 0.0084      | 64    | 961       | 1182   | 0       |
+| `d1.2-ultra`              | 42/64        | 53–76%       | 0.23          | 0.595            | 55/64       | 47/64         | 0.0043      | 64    | 893       | 1113   | 0       |
+| `d1.3-ultra`              | 41/64        | 52–75%       | 0.23          | 0.620            | 54/64       | 54/64         | 0.0043      | 64    | 1123      | 1404   | 0       |
+| `jev-1.14.0`              | 41/64        | 52–75%       | 0.24          | 0.585            | 51/64       | 50/64         | 0.0084      | 64    | 732       | 849    | 0       |
+| `pplx-decider-flash-v1.3` | 40/64        | 50–73%       | 0.26          | 0.500            | 44/64       | 44/64         | 0.0008      | 64    | 775       | 903    | 0       |
+| `drex-max-v2`             | 40/64        | 50–73%       | 0.23          | 0.523            | 56/64       | 54/64         | 0.0031      | 64    | 1656      | 2070   | 0       |
+| `pplx-decider-flash-v1.2` | 38/64        | 47–71%       | 0.28          | 0.505            | 46/64       | 40/64         | 0.0008      | 64    | 786       | 900    | 0       |
+| `pplx-decider-v1.3`       | 38/64        | 47–71%       | 0.24          | 0.497            | 57/64       | 52/64         | 0.0015      | 64    | 898       | 1044   | 0       |
+| `gemini-decision-2`       | 38/64        | 47–71%       | 0.29          | 0.437            | 52/64       | 49/64         | 0.0298      | 64    | 1299      | 1746   | 0       |
+| `drex-max-v1.2`           | 37/64        | 46–69%       | 0.25          | 0.544            | 54/64       | 46/64         | 0.0031      | 64    | 1631      | 1906   | 0       |
+| `d1.2`                    | 36/64        | 44–68%       | 0.26          | 0.563            | 49/64       | 49/64         | 0.0021      | 64    | 1135      | 1307   | 0       |
+| `pplx-decider-v1.2`       | 35/64        | 43–66%       | 0.26          | 0.507            | 57/64       | 54/64         | 0.0015      | 64    | 1117      | 1248   | 0       |
+| `bison-1`                 | 35/64        | 43–66%       | 0.29          | 0.435            | 53/64       | 48/64         | 0.0168      | 64    | 1082      | 1291   | 0       |
+| `groundhog-1`             | 34/64        | 41–65%       | 0.39          | 0.385            | 45/64       | 43/64         | 0.0059      | 64    | 1066      | 1190   | 0       |
+| `gemini-3-flash`          | 54/64        | 74–91%       | 0.12          | 0.850            | 58/64       | 58/64         | 0.2889      | 64    | -         | -      | 0       |
+
+A threshold fitted to 64 candidates is fitted to their noise as much as to the model. The leave-one-out column is the honest estimate for a fitted threshold, and a 95% interval on 64 candidates spans about 20 points. Each arm judged at the threshold fitted to the other:
+
+| model                     | fitted on default | nano-banana-3 there | fitted on nano-banana-3 | default there |
+| ------------------------- | ----------------- | ------------------- | ----------------------- | ------------- |
+| `heygen-decision-1`       | 0.622             | 23/32               | 0.650                   | 28/32         |
+| `heygen-decision-1-turbo` | 0.761             | 24/32               | 0.742                   | 27/32         |
+| `gemini-decision-1`       | 0.766             | 25/32               | 0.663                   | 26/32         |
+| `mo`                      | 0.543             | 25/32               | 0.568                   | 29/32         |
+| `jev-1.13.0`              | 0.573             | 22/32               | 0.620                   | 26/32         |
+| `d1.2-ultra`              | 0.547             | 25/32               | 0.597                   | 28/32         |
+| `d1.3-ultra`              | 0.614             | 24/32               | 0.659                   | 27/32         |
+| `jev-1.14.0`              | 0.574             | 22/32               | 0.585                   | 28/32         |
+| `pplx-decider-flash-v1.3` | 0.519             | 15/32               | 0.821                   | 16/32         |
+| `drex-max-v2`             | 0.511             | 26/32               | 0.565                   | 26/32         |
+| `pplx-decider-flash-v1.2` | 0.468             | 16/32               | 0.691                   | 17/32         |
+| `pplx-decider-v1.3`       | 0.481             | 27/32               | 0.527                   | 28/32         |
+| `gemini-decision-2`       | 0.480             | 22/32               | 0.427                   | 26/32         |
+| `drex-max-v1.2`           | 0.502             | 25/32               | 0.557                   | 26/32         |
+| `d1.2`                    | 0.502             | 18/32               | 0.596                   | 25/32         |
+| `pplx-decider-v1.2`       | 0.482             | 25/32               | 0.511                   | 28/32         |
+| `bison-1`                 | 0.484             | 20/32               | 0.421                   | 28/32         |
+| `groundhog-1`             | 0.305             | 12/32               | 1.000                   | 14/32         |
+
+## Dropped after one call
+
+- `scaledown/scaledown-classify-1`: gateway decide: 'ScaleDown supports one JPEG, PNG, TIFF, or PDF document.' functionality not supported. (HTTP 400, code internal_server_error)
+- `subquadratic/subq-snap-1.3`: gateway decide: Service temporarily unavailable. Please try again shortly. (HTTP 503, code internal_server_error)
+
+## Agreement with the committed pass or fail, by arm and style
+
+| model                     | default/without | default/with | nano-banana-3/without | nano-banana-3/with |
+| ------------------------- | --------------- | ------------ | --------------------- | ------------------ |
+| `heygen-decision-1`       | 13/16           | 14/16        | 15/16                 | 9/16               |
+| `heygen-decision-1-turbo` | 11/16           | 16/16        | 14/16                 | 9/16               |
+| `gemini-decision-1`       | 10/16           | 15/16        | 13/16                 | 10/16              |
+| `mo`                      | 14/16           | 9/16         | 13/16                 | 9/16               |
+| `jev-1.13.0`              | 14/16           | 9/16         | 13/16                 | 8/16               |
+| `d1.2-ultra`              | 14/16           | 8/16         | 13/16                 | 7/16               |
+| `d1.3-ultra`              | 14/16           | 7/16         | 13/16                 | 7/16               |
+| `jev-1.14.0`              | 14/16           | 7/16         | 13/16                 | 7/16               |
+| `pplx-decider-flash-v1.3` | 14/16           | 10/16        | 11/16                 | 5/16               |
+| `drex-max-v2`             | 14/16           | 5/16         | 13/16                 | 8/16               |
+| `pplx-decider-flash-v1.2` | 14/16           | 3/16         | 13/16                 | 8/16               |
+| `pplx-decider-v1.3`       | 14/16           | 3/16         | 13/16                 | 8/16               |
+| `gemini-decision-2`       | 14/16           | 4/16         | 13/16                 | 7/16               |
+| `drex-max-v1.2`           | 14/16           | 3/16         | 13/16                 | 7/16               |
+| `d1.2`                    | 14/16           | 2/16         | 13/16                 | 7/16               |
+| `pplx-decider-v1.2`       | 14/16           | 1/16         | 13/16                 | 7/16               |
+| `bison-1`                 | 14/16           | 1/16         | 13/16                 | 7/16               |
+| `groundhog-1`             | 14/16           | 0/16         | 13/16                 | 7/16               |
+| `gemini-3-flash`          | 12/16           | 16/16        | 13/16                 | 13/16              |
 
 ## Pass counts
 
-| arm / style           | committed flash | flash again | decision |
-| --------------------- | --------------- | ----------- | -------- |
-| default/without       | 2/16            | 6/16        | 6/16     |
-| default/with          | 16/16           | 16/16       | 15/16    |
-| nano-banana-3/without | 3/16            | 6/16        | 0/16     |
-| nano-banana-3/with    | 9/16            | 10/16       | 11/16    |
-
-## Agreement with the committed pass or fail
-
-| arm / style           | decision | flash again |
-| --------------------- | -------- | ----------- |
-| default/without       | 10/16    | 12/16       |
-| default/with          | 15/16    | 16/16       |
-| nano-banana-3/without | 13/16    | 13/16       |
-| nano-banana-3/with    | 10/16    | 13/16       |
-| all                   | 48/64    | 54/64       |
-
-Mean absolute score difference from the committed score: decision 0.21, flash again 0.12.
-
-## Spend
-
-| judge    | calls | spend (USD) | calls without request ID |
-| -------- | ----- | ----------- | ------------------------ |
-| decision | 64    | 0.0298      | 0                        |
-| flash    | 64    | 0.2889      | 0                        |
-
-## Disagreements
-
-The decision model's pass or fail against the committed one.
-
-- default/character-with-gardener-c2.png: committed 1.00, decision 0.66, level probabilities 0: 0.04, 1: 0.11, 2: 0.24, 3: 0.39, 4: 0.22
-- default/character-without-gardener-c2.png: committed 0.40, decision 0.72, level probabilities 0: 0.03, 1: 0.08, 2: 0.19, 3: 0.38, 4: 0.32
-- default/character-without-gardener-c3.png: committed 0.95, decision 0.55, level probabilities 0: 0.07, 1: 0.18, 2: 0.31, 3: 0.34, 4: 0.10
-- default/character-without-owl-c3.png: committed 0.40, decision 0.75, level probabilities 0: 0.02, 1: 0.07, 2: 0.16, 3: 0.36, 4: 0.38
-- default/prop-without-lantern-c1.png: committed 0.40, decision 0.74, level probabilities 0: 0.02, 1: 0.06, 2: 0.18, 3: 0.43, 4: 0.31
-- default/prop-without-lantern-c4.png: committed 0.60, decision 0.84, level probabilities 0: 0.01, 1: 0.02, 2: 0.10, 3: 0.35, 4: 0.52
-- default/prop-without-bucket-c1.png: committed 0.50, decision 0.73, level probabilities 0: 0.02, 1: 0.06, 2: 0.19, 3: 0.45, 4: 0.29
-- nano-banana-3/character-with-gardener-c4.png: committed 0.95, decision 0.61, level probabilities 0: 0.05, 1: 0.15, 2: 0.28, 3: 0.37, 4: 0.16
-- nano-banana-3/character-with-owl-c1.png: committed 0.40, decision 0.74, level probabilities 0: 0.02, 1: 0.06, 2: 0.18, 3: 0.40, 4: 0.34
-- nano-banana-3/character-without-gardener-c4.png: committed 0.85, decision 0.69, level probabilities 0: 0.03, 1: 0.09, 2: 0.21, 3: 0.42, 4: 0.25
-- nano-banana-3/character-without-owl-c1.png: committed 0.95, decision 0.68, level probabilities 0: 0.03, 1: 0.09, 2: 0.23, 3: 0.43, 4: 0.22
-- nano-banana-3/character-without-owl-c4.png: committed 0.80, decision 0.57, level probabilities 0: 0.06, 1: 0.17, 2: 0.32, 3: 0.32, 4: 0.13
-- nano-banana-3/prop-with-lantern-c1.png: committed 0.30, decision 0.70, level probabilities 0: 0.02, 1: 0.07, 2: 0.20, 3: 0.48, 4: 0.23
-- nano-banana-3/prop-with-lantern-c2.png: committed 0.10, decision 0.75, level probabilities 0: 0.02, 1: 0.06, 2: 0.17, 3: 0.41, 4: 0.34
-- nano-banana-3/prop-with-lantern-c4.png: committed 0.40, decision 0.85, level probabilities 0: 0.01, 1: 0.03, 2: 0.08, 3: 0.30, 4: 0.57
-- nano-banana-3/prop-with-bucket-c1.png: committed 0.75, decision 0.57, level probabilities 0: 0.07, 1: 0.18, 2: 0.30, 3: 0.32, 4: 0.14
+| model                     | default/without | default/with | nano-banana-3/without | nano-banana-3/with |
+| ------------------------- | --------------- | ------------ | --------------------- | ------------------ |
+| committed flash           | 2/16            | 16/16        | 3/16                  | 9/16               |
+| `heygen-decision-1`       | 1/16            | 14/16        | 2/16                  | 4/16               |
+| `heygen-decision-1-turbo` | 3/16            | 16/16        | 3/16                  | 8/16               |
+| `gemini-decision-1`       | 6/16            | 15/16        | 0/16                  | 11/16              |
+| `mo`                      | 0/16            | 9/16         | 0/16                  | 2/16               |
+| `jev-1.13.0`              | 0/16            | 9/16         | 0/16                  | 1/16               |
+| `d1.2-ultra`              | 0/16            | 8/16         | 0/16                  | 0/16               |
+| `d1.3-ultra`              | 0/16            | 7/16         | 0/16                  | 0/16               |
+| `jev-1.14.0`              | 0/16            | 7/16         | 0/16                  | 0/16               |
+| `pplx-decider-flash-v1.3` | 0/16            | 10/16        | 2/16                  | 4/16               |
+| `drex-max-v2`             | 0/16            | 5/16         | 0/16                  | 1/16               |
+| `pplx-decider-flash-v1.2` | 0/16            | 3/16         | 0/16                  | 1/16               |
+| `pplx-decider-v1.3`       | 0/16            | 3/16         | 0/16                  | 1/16               |
+| `gemini-decision-2`       | 0/16            | 4/16         | 0/16                  | 0/16               |
+| `drex-max-v1.2`           | 0/16            | 3/16         | 0/16                  | 0/16               |
+| `d1.2`                    | 0/16            | 2/16         | 0/16                  | 0/16               |
+| `pplx-decider-v1.2`       | 0/16            | 1/16         | 0/16                  | 0/16               |
+| `bison-1`                 | 0/16            | 1/16         | 0/16                  | 0/16               |
+| `groundhog-1`             | 0/16            | 0/16         | 0/16                  | 0/16               |
+| `gemini-3-flash`          | 6/16            | 16/16        | 6/16                  | 10/16              |
 
 ## Candidates
 
-| file                                            | committed flash | decision | agree |
-| ----------------------------------------------- | --------------- | -------- | ----- |
-| default/character-with-gardener-c1.png          | 1.00            | 0.84     | yes   |
-| default/character-with-gardener-c2.png          | 1.00            | 0.66     | no    |
-| default/character-with-gardener-c3.png          | 1.00            | 0.83     | yes   |
-| default/character-with-gardener-c4.png          | 1.00            | 0.78     | yes   |
-| default/character-with-owl-c1.png               | 1.00            | 0.89     | yes   |
-| default/character-with-owl-c2.png               | 1.00            | 0.91     | yes   |
-| default/character-with-owl-c3.png               | 1.00            | 0.88     | yes   |
-| default/character-with-owl-c4.png               | 1.00            | 0.88     | yes   |
-| default/character-without-gardener-c1.png       | 0.80            | 0.72     | yes   |
-| default/character-without-gardener-c2.png       | 0.40            | 0.72     | no    |
-| default/character-without-gardener-c3.png       | 0.95            | 0.55     | no    |
-| default/character-without-gardener-c4.png       | 0.40            | 0.62     | yes   |
-| default/character-without-owl-c1.png            | 0.40            | 0.60     | yes   |
-| default/character-without-owl-c2.png            | 0.40            | 0.56     | yes   |
-| default/character-without-owl-c3.png            | 0.40            | 0.75     | no    |
-| default/character-without-owl-c4.png            | 0.30            | 0.64     | yes   |
-| default/prop-with-lantern-c1.png                | 1.00            | 0.89     | yes   |
-| default/prop-with-lantern-c2.png                | 1.00            | 0.91     | yes   |
-| default/prop-with-lantern-c3.png                | 1.00            | 0.86     | yes   |
-| default/prop-with-lantern-c4.png                | 0.95            | 0.91     | yes   |
-| default/prop-with-bucket-c1.png                 | 1.00            | 0.85     | yes   |
-| default/prop-with-bucket-c2.png                 | 0.95            | 0.87     | yes   |
-| default/prop-with-bucket-c3.png                 | 1.00            | 0.89     | yes   |
-| default/prop-with-bucket-c4.png                 | 1.00            | 0.88     | yes   |
-| default/prop-without-lantern-c1.png             | 0.40            | 0.74     | no    |
-| default/prop-without-lantern-c2.png             | 0.30            | 0.52     | yes   |
-| default/prop-without-lantern-c3.png             | 0.40            | 0.53     | yes   |
-| default/prop-without-lantern-c4.png             | 0.60            | 0.84     | no    |
-| default/prop-without-bucket-c1.png              | 0.50            | 0.73     | no    |
-| default/prop-without-bucket-c2.png              | 0.60            | 0.55     | yes   |
-| default/prop-without-bucket-c3.png              | 0.50            | 0.57     | yes   |
-| default/prop-without-bucket-c4.png              | 0.20            | 0.56     | yes   |
-| nano-banana-3/character-with-gardener-c1.png    | 1.00            | 0.82     | yes   |
-| nano-banana-3/character-with-gardener-c2.png    | 0.90            | 0.81     | yes   |
-| nano-banana-3/character-with-gardener-c3.png    | 0.90            | 0.81     | yes   |
-| nano-banana-3/character-with-gardener-c4.png    | 0.95            | 0.61     | no    |
-| nano-banana-3/character-with-owl-c1.png         | 0.40            | 0.74     | no    |
-| nano-banana-3/character-with-owl-c2.png         | 0.70            | 0.84     | yes   |
-| nano-banana-3/character-with-owl-c3.png         | 0.85            | 0.86     | yes   |
-| nano-banana-3/character-with-owl-c4.png         | 1.00            | 0.80     | yes   |
-| nano-banana-3/character-without-gardener-c1.png | 0.60            | 0.56     | yes   |
-| nano-banana-3/character-without-gardener-c2.png | 0.65            | 0.59     | yes   |
-| nano-banana-3/character-without-gardener-c3.png | 0.60            | 0.54     | yes   |
-| nano-banana-3/character-without-gardener-c4.png | 0.85            | 0.69     | no    |
-| nano-banana-3/character-without-owl-c1.png      | 0.95            | 0.68     | no    |
-| nano-banana-3/character-without-owl-c2.png      | 0.60            | 0.57     | yes   |
-| nano-banana-3/character-without-owl-c3.png      | 0.40            | 0.60     | yes   |
-| nano-banana-3/character-without-owl-c4.png      | 0.80            | 0.57     | no    |
-| nano-banana-3/prop-with-lantern-c1.png          | 0.30            | 0.70     | no    |
-| nano-banana-3/prop-with-lantern-c2.png          | 0.10            | 0.75     | no    |
-| nano-banana-3/prop-with-lantern-c3.png          | 0.10            | 0.63     | yes   |
-| nano-banana-3/prop-with-lantern-c4.png          | 0.40            | 0.85     | no    |
-| nano-banana-3/prop-with-bucket-c1.png           | 0.75            | 0.57     | no    |
-| nano-banana-3/prop-with-bucket-c2.png           | 0.60            | 0.64     | yes   |
-| nano-banana-3/prop-with-bucket-c3.png           | 0.60            | 0.64     | yes   |
-| nano-banana-3/prop-with-bucket-c4.png           | 1.00            | 0.72     | yes   |
-| nano-banana-3/prop-without-lantern-c1.png       | 0.20            | 0.50     | yes   |
-| nano-banana-3/prop-without-lantern-c2.png       | 0.10            | 0.62     | yes   |
-| nano-banana-3/prop-without-lantern-c3.png       | 0.20            | 0.47     | yes   |
-| nano-banana-3/prop-without-lantern-c4.png       | 0.30            | 0.59     | yes   |
-| nano-banana-3/prop-without-bucket-c1.png        | 0.20            | 0.63     | yes   |
-| nano-banana-3/prop-without-bucket-c2.png        | 0.65            | 0.53     | yes   |
-| nano-banana-3/prop-without-bucket-c3.png        | 0.40            | 0.49     | yes   |
-| nano-banana-3/prop-without-bucket-c4.png        | 0.20            | 0.46     | yes   |
+Each model's score; `x` is a refused call.
+
+| file                                            | committed | `heygen-decision-1` | `heygen-decision-1-turbo` | `gemini-decision-1` | `mo` | `jev-1.13.0` | `d1.2-ultra` | `d1.3-ultra` | `jev-1.14.0` | `pplx-decider-flash-v1.3` | `drex-max-v2` | `pplx-decider-flash-v1.2` | `pplx-decider-v1.3` | `gemini-decision-2` | `drex-max-v1.2` | `d1.2` | `pplx-decider-v1.2` | `bison-1` | `groundhog-1` | `gemini-3-flash` |
+| ----------------------------------------------- | --------- | ------------------- | ------------------------- | ------------------- | ---- | ------------ | ------------ | ------------ | ------------ | ------------------------- | ------------- | ------------------------- | ------------------- | ------------------- | --------------- | ------ | ------------------- | --------- | ------------- | ---------------- |
+| default/character-with-gardener-c1.png          | 1.00      | 0.78                | 0.77                      | 0.84                | 0.71 | 0.72         | 0.69         | 0.70         | 0.58         | 0.75                      | 0.52          | 0.61                      | 0.57                | 0.39                | 0.49            | 0.52   | 0.57                | 0.53      | 0.37          | 1.00             |
+| default/character-with-gardener-c2.png          | 1.00      | 0.77                | 0.81                      | 0.66                | 0.74 | 0.60         | 0.65         | 0.65         | 0.56         | 0.62                      | 0.49          | 0.53                      | 0.57                | 0.39                | 0.45            | 0.51   | 0.57                | 0.54      | 0.31          | 1.00             |
+| default/character-with-gardener-c3.png          | 1.00      | 0.84                | 0.86                      | 0.83                | 0.88 | 0.71         | 0.82         | 0.67         | 0.70         | 0.62                      | 0.65          | 0.61                      | 0.78                | 0.51                | 0.61            | 0.65   | 0.69                | 0.68      | 0.42          | 1.00             |
+| default/character-with-gardener-c4.png          | 1.00      | 0.68                | 0.70                      | 0.78                | 0.92 | 0.52         | 0.73         | 0.73         | 0.60         | 0.77                      | 0.54          | 0.57                      | 0.64                | 0.45                | 0.50            | 0.61   | 0.62                | 0.60      | 0.43          | 1.00             |
+| default/character-with-owl-c1.png               | 1.00      | 0.89                | 0.86                      | 0.89                | 0.61 | 0.84         | 0.69         | 0.73         | 0.68         | 0.56                      | 0.67          | 0.52                      | 0.59                | 0.52                | 0.64            | 0.61   | 0.56                | 0.63      | 0.32          | 1.00             |
+| default/character-with-owl-c2.png               | 1.00      | 0.90                | 0.91                      | 0.91                | 0.72 | 0.70         | 0.76         | 0.75         | 0.74         | 0.71                      | 0.74          | 0.65                      | 0.66                | 0.79                | 0.71            | 0.64   | 0.63                | 0.65      | 0.36          | 1.00             |
+| default/character-with-owl-c3.png               | 1.00      | 0.83                | 0.85                      | 0.88                | 0.64 | 0.69         | 0.65         | 0.67         | 0.66         | 0.74                      | 0.62          | 0.66                      | 0.56                | 0.61                | 0.60            | 0.62   | 0.54                | 0.53      | 0.32          | 1.00             |
+| default/character-with-owl-c4.png               | 1.00      | 0.89                | 0.85                      | 0.88                | 0.85 | 0.85         | 0.71         | 0.74         | 0.77         | 0.57                      | 0.78          | 0.59                      | 0.68                | 0.71                | 0.78            | 0.63   | 0.65                | 0.72      | 0.41          | 1.00             |
+| default/character-without-gardener-c1.png       | 0.80      | 0.46                | 0.56                      | 0.72                | 0.44 | 0.24         | 0.40         | 0.55         | 0.38         | 0.42                      | 0.36          | 0.34                      | 0.37                | 0.29                | 0.38            | 0.35   | 0.36                | 0.35      | 0.27          | 0.80             |
+| default/character-without-gardener-c2.png       | 0.40      | 0.36                | 0.50                      | 0.72                | 0.46 | 0.20         | 0.44         | 0.51         | 0.36         | 0.38                      | 0.36          | 0.37                      | 0.40                | 0.26                | 0.38            | 0.36   | 0.40                | 0.37      | 0.25          | 0.75             |
+| default/character-without-gardener-c3.png       | 0.95      | 0.54                | 0.54                      | 0.55                | 0.45 | 0.34         | 0.41         | 0.49         | 0.41         | 0.35                      | 0.34          | 0.32                      | 0.32                | 0.33                | 0.35            | 0.36   | 0.33                | 0.34      | 0.25          | 0.95             |
+| default/character-without-gardener-c4.png       | 0.40      | 0.38                | 0.44                      | 0.62                | 0.41 | 0.34         | 0.43         | 0.49         | 0.40         | 0.40                      | 0.39          | 0.36                      | 0.36                | 0.29                | 0.38            | 0.36   | 0.36                | 0.34      | 0.26          | 0.40             |
+| default/character-without-owl-c1.png            | 0.40      | 0.41                | 0.51                      | 0.60                | 0.37 | 0.27         | 0.42         | 0.53         | 0.40         | 0.35                      | 0.41          | 0.28                      | 0.38                | 0.32                | 0.40            | 0.32   | 0.39                | 0.29      | 0.11          | 0.20             |
+| default/character-without-owl-c2.png            | 0.40      | 0.61                | 0.73                      | 0.56                | 0.37 | 0.28         | 0.42         | 0.55         | 0.42         | 0.37                      | 0.39          | 0.35                      | 0.36                | 0.23                | 0.42            | 0.39   | 0.39                | 0.42      | 0.17          | 0.30             |
+| default/character-without-owl-c3.png            | 0.40      | 0.80                | 0.83                      | 0.75                | 0.38 | 0.31         | 0.47         | 0.59         | 0.35         | 0.33                      | 0.39          | 0.27                      | 0.34                | 0.45                | 0.38            | 0.36   | 0.35                | 0.48      | 0.27          | 0.80             |
+| default/character-without-owl-c4.png            | 0.30      | 0.43                | 0.47                      | 0.64                | 0.46 | 0.34         | 0.46         | 0.46         | 0.38         | 0.28                      | 0.42          | 0.23                      | 0.40                | 0.34                | 0.42            | 0.39   | 0.40                | 0.28      | 0.12          | 0.50             |
+| default/prop-with-lantern-c1.png                | 1.00      | 0.92                | 0.91                      | 0.89                | 0.67 | 0.65         | 0.66         | 0.70         | 0.75         | 0.85                      | 0.63          | 0.76                      | 0.60                | 0.52                | 0.61            | 0.57   | 0.57                | 0.65      | 0.47          | 1.00             |
+| default/prop-with-lantern-c2.png                | 1.00      | 0.88                | 0.84                      | 0.91                | 0.58 | 0.70         | 0.55         | 0.69         | 0.67         | 0.63                      | 0.58          | 0.58                      | 0.50                | 0.66                | 0.58            | 0.57   | 0.50                | 0.54      | 0.42          | 1.00             |
+| default/prop-with-lantern-c3.png                | 1.00      | 0.89                | 0.87                      | 0.86                | 0.56 | 0.60         | 0.60         | 0.63         | 0.64         | 0.79                      | 0.55          | 0.67                      | 0.48                | 0.51                | 0.55            | 0.61   | 0.51                | 0.48      | 0.42          | 1.00             |
+| default/prop-with-lantern-c4.png                | 0.95      | 0.86                | 0.89                      | 0.91                | 0.64 | 0.61         | 0.72         | 0.68         | 0.64         | 0.69                      | 0.61          | 0.57                      | 0.65                | 0.53                | 0.63            | 0.57   | 0.63                | 0.49      | 0.40          | 1.00             |
+| default/prop-with-bucket-c1.png                 | 1.00      | 0.82                | 0.84                      | 0.85                | 0.78 | 0.79         | 0.74         | 0.64         | 0.75         | 0.79                      | 0.75          | 0.65                      | 0.68                | 0.70                | 0.70            | 0.68   | 0.63                | 0.53      | 0.39          | 1.00             |
+| default/prop-with-bucket-c2.png                 | 0.95      | 0.63                | 0.85                      | 0.87                | 0.85 | 0.81         | 0.78         | 0.73         | 0.74         | 0.78                      | 0.75          | 0.69                      | 0.72                | 0.67                | 0.69            | 0.65   | 0.65                | 0.60      | 0.42          | 0.90             |
+| default/prop-with-bucket-c3.png                 | 1.00      | 0.81                | 0.84                      | 0.89                | 0.61 | 0.83         | 0.70         | 0.75         | 0.68         | 0.83                      | 0.66          | 0.72                      | 0.61                | 0.72                | 0.63            | 0.74   | 0.53                | 0.67      | 0.48          | 1.00             |
+| default/prop-with-bucket-c4.png                 | 1.00      | 0.81                | 0.86                      | 0.88                | 0.85 | 0.84         | 0.78         | 0.69         | 0.74         | 0.78                      | 0.77          | 0.70                      | 0.80                | 0.72                | 0.69            | 0.70   | 0.75                | 0.48      | 0.43          | 1.00             |
+| default/prop-without-lantern-c1.png             | 0.40      | 0.45                | 0.48                      | 0.74                | 0.44 | 0.38         | 0.48         | 0.48         | 0.44         | 0.35                      | 0.43          | 0.34                      | 0.38                | 0.37                | 0.43            | 0.45   | 0.40                | 0.32      | 0.28          | 0.70             |
+| default/prop-without-lantern-c2.png             | 0.30      | 0.56                | 0.76                      | 0.52                | 0.37 | 0.42         | 0.43         | 0.47         | 0.46         | 0.43                      | 0.35          | 0.42                      | 0.35                | 0.41                | 0.39            | 0.33   | 0.35                | 0.36      | 0.30          | 0.30             |
+| default/prop-without-lantern-c3.png             | 0.40      | 0.47                | 0.54                      | 0.53                | 0.40 | 0.32         | 0.47         | 0.45         | 0.40         | 0.40                      | 0.43          | 0.36                      | 0.42                | 0.37                | 0.43            | 0.39   | 0.43                | 0.29      | 0.24          | 0.40             |
+| default/prop-without-lantern-c4.png             | 0.60      | 0.56                | 0.60                      | 0.84                | 0.45 | 0.33         | 0.49         | 0.51         | 0.42         | 0.40                      | 0.42          | 0.39                      | 0.43                | 0.43                | 0.44            | 0.38   | 0.43                | 0.34      | 0.29          | 0.80             |
+| default/prop-without-bucket-c1.png              | 0.50      | 0.47                | 0.61                      | 0.73                | 0.53 | 0.55         | 0.54         | 0.60         | 0.57         | 0.62                      | 0.43          | 0.55                      | 0.48                | 0.37                | 0.43            | 0.54   | 0.46                | 0.43      | 0.32          | 0.60             |
+| default/prop-without-bucket-c2.png              | 0.60      | 0.44                | 0.46                      | 0.55                | 0.38 | 0.40         | 0.44         | 0.60         | 0.46         | 0.48                      | 0.42          | 0.41                      | 0.38                | 0.27                | 0.42            | 0.48   | 0.39                | 0.32      | 0.24          | 0.30             |
+| default/prop-without-bucket-c3.png              | 0.50      | 0.49                | 0.59                      | 0.57                | 0.41 | 0.30         | 0.50         | 0.46         | 0.46         | 0.44                      | 0.50          | 0.39                      | 0.45                | 0.33                | 0.50            | 0.50   | 0.44                | 0.34      | 0.29          | 0.20             |
+| default/prop-without-bucket-c4.png              | 0.20      | 0.40                | 0.53                      | 0.56                | 0.48 | 0.28         | 0.48         | 0.48         | 0.43         | 0.44                      | 0.48          | 0.38                      | 0.44                | 0.34                | 0.47            | 0.48   | 0.43                | 0.33      | 0.25          | 0.10             |
+| nano-banana-3/character-with-gardener-c1.png    | 1.00      | 0.48                | 0.59                      | 0.82                | 0.78 | 0.65         | 0.66         | 0.67         | 0.66         | 0.64                      | 0.57          | 0.69                      | 0.61                | 0.34                | 0.53            | 0.57   | 0.61                | 0.44      | 0.33          | 0.95             |
+| nano-banana-3/character-with-gardener-c2.png    | 0.90      | 0.65                | 0.74                      | 0.81                | 0.64 | 0.43         | 0.58         | 0.57         | 0.56         | 0.52                      | 0.54          | 0.59                      | 0.59                | 0.34                | 0.50            | 0.54   | 0.52                | 0.40      | 0.28          | 1.00             |
+| nano-banana-3/character-with-gardener-c3.png    | 0.90      | 0.46                | 0.61                      | 0.81                | 0.60 | 0.52         | 0.60         | 0.58         | 0.49         | 0.44                      | 0.54          | 0.48                      | 0.52                | 0.33                | 0.49            | 0.51   | 0.51                | 0.43      | 0.27          | 0.75             |
+| nano-banana-3/character-with-gardener-c4.png    | 0.95      | 0.48                | 0.60                      | 0.61                | 0.57 | 0.54         | 0.57         | 0.60         | 0.52         | 0.54                      | 0.50          | 0.58                      | 0.50                | 0.34                | 0.48            | 0.52   | 0.47                | 0.38      | 0.24          | 0.95             |
+| nano-banana-3/character-with-owl-c1.png         | 0.40      | 0.80                | 0.75                      | 0.74                | 0.58 | 0.49         | 0.58         | 0.61         | 0.54         | 0.37                      | 0.56          | 0.31                      | 0.54                | 0.38                | 0.54            | 0.55   | 0.51                | 0.45      | 0.19          | 0.75             |
+| nano-banana-3/character-with-owl-c2.png         | 0.70      | 0.78                | 0.85                      | 0.84                | 0.60 | 0.51         | 0.56         | 0.59         | 0.55         | 0.46                      | 0.66          | 0.48                      | 0.57                | 0.46                | 0.61            | 0.50   | 0.53                | 0.45      | 0.23          | 0.70             |
+| nano-banana-3/character-with-owl-c3.png         | 0.85      | 0.79                | 0.80                      | 0.86                | 0.69 | 0.57         | 0.64         | 0.66         | 0.59         | 0.44                      | 0.70          | 0.44                      | 0.60                | 0.49                | 0.68            | 0.58   | 0.58                | 0.47      | 0.25          | 1.00             |
+| nano-banana-3/character-with-owl-c4.png         | 1.00      | 0.77                | 0.82                      | 0.80                | 0.57 | 0.50         | 0.62         | 0.66         | 0.53         | 0.37                      | 0.70          | 0.36                      | 0.56                | 0.46                | 0.67            | 0.54   | 0.55                | 0.43      | 0.29          | 0.95             |
+| nano-banana-3/character-without-gardener-c1.png | 0.60      | 0.49                | 0.52                      | 0.56                | 0.54 | 0.40         | 0.46         | 0.54         | 0.38         | 0.36                      | 0.48          | 0.41                      | 0.44                | 0.29                | 0.47            | 0.38   | 0.42                | 0.35      | 0.25          | 0.30             |
+| nano-banana-3/character-without-gardener-c2.png | 0.65      | 0.42                | 0.52                      | 0.59                | 0.55 | 0.32         | 0.52         | 0.54         | 0.45         | 0.44                      | 0.49          | 0.49                      | 0.46                | 0.36                | 0.48            | 0.41   | 0.46                | 0.35      | 0.27          | 0.40             |
+| nano-banana-3/character-without-gardener-c3.png | 0.60      | 0.34                | 0.38                      | 0.54                | 0.49 | 0.37         | 0.47         | 0.50         | 0.39         | 0.41                      | 0.45          | 0.36                      | 0.41                | 0.34                | 0.43            | 0.41   | 0.41                | 0.38      | 0.21          | 0.70             |
+| nano-banana-3/character-without-gardener-c4.png | 0.85      | 0.51                | 0.71                      | 0.69                | 0.67 | 0.53         | 0.60         | 0.57         | 0.49         | 0.52                      | 0.63          | 0.59                      | 0.59                | 0.33                | 0.58            | 0.51   | 0.53                | 0.46      | 0.29          | 0.90             |
+| nano-banana-3/character-without-owl-c1.png      | 0.95      | 0.70                | 0.63                      | 0.68                | 0.56 | 0.47         | 0.56         | 0.52         | 0.52         | 0.44                      | 0.58          | 0.39                      | 0.53                | 0.40                | 0.57            | 0.48   | 0.51                | 0.36      | 0.18          | 0.70             |
+| nano-banana-3/character-without-owl-c2.png      | 0.60      | 0.65                | 0.71                      | 0.57                | 0.55 | 0.45         | 0.59         | 0.66         | 0.48         | 0.39                      | 0.55          | 0.35                      | 0.52                | 0.34                | 0.52            | 0.47   | 0.51                | 0.35      | 0.24          | 0.70             |
+| nano-banana-3/character-without-owl-c3.png      | 0.40      | 0.61                | 0.69                      | 0.60                | 0.44 | 0.27         | 0.47         | 0.52         | 0.40         | 0.32                      | 0.48          | 0.24                      | 0.44                | 0.39                | 0.46            | 0.43   | 0.43                | 0.29      | 0.14          | 0.20             |
+| nano-banana-3/character-without-owl-c4.png      | 0.80      | 0.74                | 0.77                      | 0.57                | 0.62 | 0.46         | 0.57         | 0.53         | 0.49         | 0.37                      | 0.63          | 0.35                      | 0.54                | 0.45                | 0.61            | 0.54   | 0.53                | 0.45      | 0.22          | 0.90             |
+| nano-banana-3/prop-with-lantern-c1.png          | 0.30      | 0.60                | 0.70                      | 0.70                | 0.54 | 0.53         | 0.56         | 0.58         | 0.55         | 0.59                      | 0.54          | 0.57                      | 0.48                | 0.38                | 0.54            | 0.52   | 0.48                | 0.43      | 0.31          | 0.60             |
+| nano-banana-3/prop-with-lantern-c2.png          | 0.10      | 0.64                | 0.71                      | 0.75                | 0.55 | 0.54         | 0.53         | 0.52         | 0.57         | 0.74                      | 0.49          | 0.68                      | 0.49                | 0.41                | 0.47            | 0.52   | 0.51                | 0.42      | 0.33          | 0.30             |
+| nano-banana-3/prop-with-lantern-c3.png          | 0.10      | 0.65                | 0.69                      | 0.63                | 0.44 | 0.52         | 0.56         | 0.59         | 0.56         | 0.79                      | 0.47          | 0.68                      | 0.48                | 0.37                | 0.46            | 0.47   | 0.51                | 0.43      | 0.35          | 0.20             |
+| nano-banana-3/prop-with-lantern-c4.png          | 0.40      | 0.56                | 0.58                      | 0.85                | 0.47 | 0.48         | 0.54         | 0.58         | 0.53         | 0.79                      | 0.47          | 0.69                      | 0.47                | 0.37                | 0.47            | 0.55   | 0.46                | 0.39      | 0.37          | 0.30             |
+| nano-banana-3/prop-with-bucket-c1.png           | 0.75      | 0.54                | 0.65                      | 0.57                | 0.53 | 0.51         | 0.56         | 0.64         | 0.53         | 0.69                      | 0.53          | 0.65                      | 0.50                | 0.33                | 0.53            | 0.51   | 0.52                | 0.35      | 0.32          | 0.60             |
+| nano-banana-3/prop-with-bucket-c2.png           | 0.60      | 0.48                | 0.57                      | 0.64                | 0.53 | 0.59         | 0.52         | 0.61         | 0.56         | 0.67                      | 0.48          | 0.57                      | 0.46                | 0.27                | 0.48            | 0.55   | 0.44                | 0.39      | 0.33          | 0.90             |
+| nano-banana-3/prop-with-bucket-c3.png           | 0.60      | 0.54                | 0.74                      | 0.64                | 0.57 | 0.49         | 0.57         | 0.61         | 0.58         | 0.68                      | 0.56          | 0.61                      | 0.51                | 0.35                | 0.52            | 0.59   | 0.52                | 0.36      | 0.34          | 0.40             |
+| nano-banana-3/prop-with-bucket-c4.png           | 1.00      | 0.67                | 0.74                      | 0.72                | 0.74 | 0.76         | 0.66         | 0.70         | 0.65         | 0.85                      | 0.68          | 0.75                      | 0.71                | 0.50                | 0.63            | 0.60   | 0.63                | 0.43      | 0.33          | 1.00             |
+| nano-banana-3/prop-without-lantern-c1.png       | 0.20      | 0.43                | 0.49                      | 0.50                | 0.44 | 0.39         | 0.48         | 0.53         | 0.48         | 0.45                      | 0.45          | 0.44                      | 0.43                | 0.30                | 0.45            | 0.41   | 0.45                | 0.34      | 0.32          | 0.20             |
+| nano-banana-3/prop-without-lantern-c2.png       | 0.10      | 0.57                | 0.54                      | 0.62                | 0.46 | 0.50         | 0.59         | 0.57         | 0.53         | 0.70                      | 0.48          | 0.60                      | 0.46                | 0.35                | 0.47            | 0.56   | 0.46                | 0.39      | 0.36          | 0.20             |
+| nano-banana-3/prop-without-lantern-c3.png       | 0.20      | 0.56                | 0.50                      | 0.47                | 0.48 | 0.44         | 0.54         | 0.46         | 0.54         | 0.56                      | 0.44          | 0.49                      | 0.46                | 0.33                | 0.48            | 0.53   | 0.45                | 0.38      | 0.38          | 0.20             |
+| nano-banana-3/prop-without-lantern-c4.png       | 0.30      | 0.60                | 0.65                      | 0.59                | 0.45 | 0.49         | 0.51         | 0.49         | 0.57         | 0.71                      | 0.40          | 0.65                      | 0.44                | 0.34                | 0.44            | 0.46   | 0.43                | 0.40      | 0.31          | 0.30             |
+| nano-banana-3/prop-without-bucket-c1.png        | 0.20      | 0.45                | 0.68                      | 0.63                | 0.55 | 0.56         | 0.56         | 0.58         | 0.56         | 0.74                      | 0.50          | 0.65                      | 0.52                | 0.30                | 0.49            | 0.59   | 0.53                | 0.33      | 0.34          | 0.80             |
+| nano-banana-3/prop-without-bucket-c2.png        | 0.65      | 0.51                | 0.70                      | 0.53                | 0.51 | 0.53         | 0.53         | 0.55         | 0.53         | 0.46                      | 0.49          | 0.44                      | 0.45                | 0.29                | 0.47            | 0.55   | 0.47                | 0.34      | 0.30          | 0.30             |
+| nano-banana-3/prop-without-bucket-c3.png        | 0.40      | 0.49                | 0.51                      | 0.49                | 0.51 | 0.46         | 0.47         | 0.54         | 0.51         | 0.47                      | 0.52          | 0.45                      | 0.44                | 0.26                | 0.50            | 0.51   | 0.43                | 0.33      | 0.28          | 0.50             |
+| nano-banana-3/prop-without-bucket-c4.png        | 0.20      | 0.50                | 0.41                      | 0.46                | 0.47 | 0.47         | 0.43         | 0.50         | 0.48         | 0.59                      | 0.44          | 0.47                      | 0.40                | 0.24                | 0.42            | 0.50   | 0.41                | 0.28      | 0.27          | 0.30             |

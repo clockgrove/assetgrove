@@ -66,3 +66,36 @@ export function armRoutes(
 /** A file or directory name's suffix for an arm: none for the defaults, else `-<model as a slug>`. */
 export const armSuffix = (model: string | undefined) =>
   model === undefined ? "" : `-${model.replace(/\W+/g, "-")}`;
+
+/** `--decider <id>` taken out of `argv`: the decision model a labelled set's measure judges on. */
+export function takeDecider(argv: readonly string[]): { decider?: string; args: string[] } {
+  const i = argv.indexOf("--decider");
+  if (i < 0) return { args: [...argv] };
+  const decider = argv[i + 1];
+  if (decider === undefined || decider.startsWith("--")) {
+    console.error("--decider needs a decision model id, such as google/gemini-decision-2");
+    process.exit(2);
+  }
+  return { decider, args: [...argv.slice(0, i), ...argv.slice(i + 2)] };
+}
+
+/**
+ * `base` with `operation` on the gateway decision model `decider`, at the default route's estimate;
+ * `base` alone without one. A measure writes no asset, so the route carries no grant.
+ */
+export function deciderRoutes(
+  decider: string | undefined,
+  operation: string,
+  base: Routes = defaultRoutes,
+): Routes {
+  if (decider === undefined) return base;
+  const from = base[operation] as Route;
+  return {
+    ...base,
+    [operation]: {
+      ...(from.provider !== undefined && { provider: from.provider }),
+      model: decider,
+      estimatedCostUsd: from.estimatedCostUsd,
+    },
+  };
+}
