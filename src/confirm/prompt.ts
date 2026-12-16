@@ -132,6 +132,27 @@ function detailLines(name: string, value: unknown): string[] {
 }
 
 /**
+ * A pick's `previews` as a person reads them (#1079): how many the agent sent just before the
+ * confirmation, then each one's caption and file name, so they know to look above the form.
+ * Undefined when the value is not a list of captioned files.
+ */
+function previewLines(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const items = value as Array<{ caption?: unknown; path?: unknown; sha256?: unknown }>;
+  if (!items.every((p) => typeof p?.caption === "string" && typeof p.path === "string"))
+    return undefined;
+  return [
+    `${items.length} preview${items.length === 1 ? "" : "s"} sent to you just before this, in this order: look above`,
+    ...items.map((p, i) => {
+      const name = (p.path as string).split(/[\\/]/).pop() ?? "";
+      // An audio master is the staged file itself: its sha256 is what the digest covers.
+      const sha = typeof p.sha256 === "string" ? `, sha256 ${p.sha256}` : "";
+      return `preview ${i + 1}: ${scalarText(p.caption as string)} (${scalarText(name)}${scalarText(sha)})`;
+    }),
+  ];
+}
+
+/**
  * The request as a person reads it, in a terminal or in a narrow plain-text card (a phone's form,
  * which may drop line breaks): the summary on the first line, then one line per item, each led by
  * `- ` so the items stay apart when line breaks are dropped. The items are the request's `lines`
@@ -143,7 +164,11 @@ export function describeRequest(request: ConfirmRequest): string {
     request.lines?.map(scalarText) ??
     Object.entries(request.details)
       .filter(([, value]) => value !== null && value !== undefined && value !== request.id)
-      .flatMap(([name, value]) => detailLines(name, value));
+      .flatMap(([name, value]) =>
+        name === "previews"
+          ? (previewLines(value) ?? detailLines(name, value))
+          : detailLines(name, value),
+      );
   const id = `${request.kind === "command" ? "hash" : "digest"}: ${shownId(request.id)}`;
   return [request.summary, ...items, id]
     .map((line, i) => (i === 0 ? line : `- ${line}`))

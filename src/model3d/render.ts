@@ -8,6 +8,8 @@ import { boundsOf, clips, posedPrimitives, samplePose } from "./scene.ts";
 import type { Bounds, Pose, PosedPrimitive } from "./scene.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
+import { encodeAnimatedWebp } from "../image/webp.ts";
+import { flattenFrame } from "../animation/preview.ts";
 
 export interface RenderOptions {
   sizePx: number;
@@ -952,6 +954,16 @@ export function speckle(raster: Raster, figure: Uint8Array, threshold = 24): num
   return pixels === 0 ? 0 : speckled / pixels;
 }
 
+/** A clip's name as a file name part: lowercase letters, digits and dashes. */
+function clipSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "clip"
+  );
+}
+
 export interface TurntableFrame {
   name: string;
   png: Uint8Array;
@@ -981,11 +993,7 @@ export function renderTurntable(
     out.push({ name: `${view.name}.png`, png: encodePng(raster), view: view.name });
   }
   for (const clip of clips(glb)) {
-    const slug =
-      clip.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "clip";
+    const slug = clipSlug(clip.name);
     for (let i = 0; i < options.framesPerClip; i++) {
       const timeS = (i * clip.durationS) / options.framesPerClip;
       const raster = renderView(glb, {
@@ -1004,4 +1012,56 @@ export function renderTurntable(
     }
   }
   return out;
+}
+
+/** Frames per second of a clip's looping preview. */
+export const PREVIEW_FPS = 10;
+
+/**
+ * A clip's looping preview for the person: an animated WebP from `view`'s camera, over the clip's
+ * whole length at PREVIEW_FPS, looping forever. A one-shot starts and ends on its idle's pose, so
+ * it loops too.
+ */
+export function clipPreview(
+  glb: Glb,
+  index: number,
+  durationS: number,
+  view: { sizePx: number; yawDeg: number; framing: Bounds },
+): Uint8Array {
+  const count = Math.max(2, Math.round(durationS * PREVIEW_FPS));
+  const frames: Raster[] = [];
+  for (let i = 0; i < count; i++) {
+    frames.push(
+      flattenFrame(
+        renderView(glb, { ...view, pose: samplePose(glb, index, (i * durationS) / count) }),
+      ),
+    );
+  }
+  return encodeAnimatedWebp(frames, {
+    durationMs: Math.round((1000 * durationS) / count),
+    loopCount: 0,
+  });
+}
+
+/**
+ * `<clip>-preview.webp` for each of the model's clips, from the three-quarter camera at half the
+ * turntable's size: what a person plays before picking a candidate whose provider made its clips
+ * (#1079). The shared rig writes its own beside each generated clip (src/model3d/rig/rig.ts).
+ */
+export function clipPreviews(
+  glb: Glb,
+  options: { sizePx: number; forwardYawDeg: number },
+): Array<{ name: string; bytes: Uint8Array }> {
+  const framing = boundsOf(posedPrimitives(glb));
+  if (!framing) return [];
+  return clips(glb)
+    .filter((clip) => clip.durationS > 0)
+    .map((clip) => ({
+      name: `${clipSlug(clip.name)}-preview.webp`,
+      bytes: clipPreview(glb, clip.index, clip.durationS, {
+        sizePx: Math.max(64, Math.round(options.sizePx / 2)),
+        yawDeg: options.forwardYawDeg + 45,
+        framing,
+      }),
+    }));
 }

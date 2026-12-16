@@ -8,13 +8,11 @@ import { extname, join, resolve } from "node:path";
 import { createRaster, decodeImage, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import { resampleTo } from "../../image/resample.ts";
-import { encodeAnimatedWebp } from "../../image/webp.ts";
-import { flattenFrame } from "../../animation/preview.ts";
 import type { Reason } from "../../types.ts";
 import { noGaitOrMotion } from "../clip-map.ts";
 import { parseGlb, writeGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
-import { renderView } from "../render.ts";
+import { clipPreview, renderView } from "../render.ts";
 import { boundsOf, posedPrimitives, samplePose } from "../scene.ts";
 import { buildRiggedGlb } from "./build.ts";
 import type { Skeleton } from "./fit.ts";
@@ -186,35 +184,6 @@ export async function rigCharacter(options: {
       maxMovedBodyLengths: Math.max(...skeleton.moved),
     },
   };
-}
-
-/** Frames per second of a clip's looping preview. */
-export const PREVIEW_FPS = 10;
-
-/**
- * A clip's looping preview for the person: an animated WebP from the three-quarter camera, over
- * the clip's whole length at PREVIEW_FPS, looping forever. A one-shot starts and ends on its
- * idle's pose, so it loops too.
- */
-function clipPreview(
-  glb: Glb,
-  index: number,
-  durationS: number,
-  view: { sizePx: number; yawDeg: number; framing: NonNullable<ReturnType<typeof boundsOf>> },
-): Uint8Array {
-  const count = Math.max(2, Math.round(durationS * PREVIEW_FPS));
-  const frames: Raster[] = [];
-  for (let i = 0; i < count; i++) {
-    frames.push(
-      flattenFrame(
-        renderView(glb, { ...view, pose: samplePose(glb, index, (i * durationS) / count) }),
-      ),
-    );
-  }
-  return encodeAnimatedWebp(frames, {
-    durationMs: Math.round((1000 * durationS) / count),
-    loopCount: 0,
-  });
 }
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg"]);

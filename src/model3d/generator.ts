@@ -55,7 +55,7 @@ import {
 } from "./profile.ts";
 import type { CharacterSpec } from "./profile.ts";
 import { clipChecks, hierarchyCheck, qaPassed, skeletonCheck, validatorCheck } from "./qa.ts";
-import { renderTurntable } from "./render.ts";
+import { clipPreviews, renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
 import { profileSha256, riggedCandidate } from "./rig/candidate.ts";
 import { declaresRig, loadRig, rigProfileOf } from "./rig/template.ts";
@@ -567,7 +567,15 @@ export const character3dGenerator: Generator = {
         references: referenceParameters,
         facing: facingParameters,
       },
-      artifacts: [...renders.map((r) => ({ name: r.name, bytes: r.png })), phone],
+      artifacts: [
+        ...renders.map((r) => ({ name: r.name, bytes: r.png })),
+        phone,
+        // The provider's clips, each as a loop a person plays before the pick (#1079).
+        ...clipPreviews(written, {
+          sizePx: settings.turntablePx,
+          forwardYawDeg: (yawBetween("+z", settings.forward) * 180) / Math.PI,
+        }),
+      ],
     };
   },
 };

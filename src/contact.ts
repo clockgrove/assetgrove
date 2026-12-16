@@ -5,7 +5,8 @@
  * candidate its waveform, one lane per channel. Numbers only: no text from any shared file or
  * request input is drawn (a filtered row's label is a check id fixed by code, in small type under
  * the row), so the sheet changes only when an image or a sample does. It reuses the raster code of
- * the sheet import (src/sheet/import.ts).
+ * the sheet import (src/sheet/import.ts). Beside it, with references, each passing candidate gets
+ * `compare-c<n>.png`: its images larger, the references on the row below, to read on a phone (#1079).
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -25,6 +26,18 @@ import { resolveStyle } from "./style.ts";
 import type { AssetSpec, TargetProfile } from "./types.ts";
 
 export const CONTACT_SHEET_FILE = "contact.png";
+
+/** The edge of the square each image fits in on a candidate's comparison picture. */
+export const COMPARE_CELL_PX = 256;
+const COMPARE_DIGIT_SCALE = 8;
+
+/**
+ * The file name, in its run's directory, of candidate `number`'s comparison picture (#1079): the
+ * candidate on top, beside nothing else, and below it the references or photos it was made from.
+ */
+export function comparisonFile(number: number): string {
+  return `compare-c${number}.png`;
+}
 
 /** The edge of the square every image cell fits in, in pixels. */
 export const CELL_PX = 96;
@@ -64,13 +77,20 @@ export interface ContactSheet {
   cells: ContactCellBox[];
 }
 
-export function fit(image: Raster): Raster {
-  const scale = Math.min(CELL_PX / image.width, CELL_PX / image.height);
+/** The image scaled to fit an `edge` square: nearest neighbour, or a box filter when `smooth` shrinks it. */
+export function fit(image: Raster, edge = CELL_PX, smooth = false): Raster {
+  const scale = Math.min(edge / image.width, edge / image.height);
   const size = {
     width: Math.max(1, Math.round(image.width * scale)),
     height: Math.max(1, Math.round(image.height * scale)),
   };
-  return resampleTo(image, scale, { x: 0, y: 0 }, size, "crisp");
+  return resampleTo(
+    image,
+    scale,
+    { x: 0, y: 0 },
+    size,
+    smooth && scale < 1 ? "antialiased" : "crisp",
+  );
 }
 
 export function fill(r: Raster, x: number, y: number, w: number, h: number, rgba: number[]): void {
@@ -155,6 +175,77 @@ export function renderContact(rows: ContactRow[], references: Raster[]): Contact
     );
   });
   return { raster: out, cells };
+}
+
+/**
+ * Where a comparison picture puts things: candidate `number`'s label, its `images` cells on the top
+ * row, and its `references` cells on the row below, each COMPARE_CELL_PX square.
+ */
+export function comparisonLayout(
+  number: number,
+  images: number,
+  references: number,
+): { width: number; height: number; cells: ContactCellBox[] } {
+  const label = String(number);
+  const labelW = textWidth(label, COMPARE_DIGIT_SCALE);
+  const labelH = 5 * COMPARE_DIGIT_SCALE;
+  const imageX = PAD + labelW + PAD;
+  const columns = Math.max(images, references, 1);
+  const referenceY = PAD + COMPARE_CELL_PX + GAP;
+  const cell = (kind: "image" | "reference", i: number): ContactCellBox => ({
+    kind,
+    number,
+    x: imageX + i * (COMPARE_CELL_PX + PAD),
+    y: kind === "image" ? PAD : referenceY,
+    width: COMPARE_CELL_PX,
+    height: COMPARE_CELL_PX,
+  });
+  return {
+    width: imageX + columns * (COMPARE_CELL_PX + PAD),
+    height: (references > 0 ? referenceY : PAD) + COMPARE_CELL_PX + PAD,
+    cells: [
+      {
+        kind: "number",
+        number,
+        x: PAD,
+        y: PAD + Math.floor((COMPARE_CELL_PX - labelH) / 2),
+        width: labelW,
+        height: labelH,
+      },
+      ...Array.from({ length: images }, (_, i) => cell("image", i)),
+      ...Array.from({ length: references }, (_, i) => cell("reference", i)),
+    ],
+  };
+}
+
+/**
+ * One candidate's comparison picture, sized to read on a phone: its number and images on the top
+ * row, and the references in tinted cells on the row below (`comparisonLayout`). Each image is
+ * fitted to its cell and centred, smoothed when it shrinks.
+ */
+export function renderComparison(row: ContactRow, references: Raster[]): Raster {
+  const layout = comparisonLayout(row.number, row.images.length, references.length);
+  const out = createRaster(layout.width, layout.height);
+  for (let i = 0; i < out.data.length; i += 4) out.data.set(BACKDROP, i);
+  const images = { image: row.images, reference: references };
+  const seen = { image: 0, reference: 0 };
+  for (const box of layout.cells) {
+    if (box.kind === "number") {
+      drawDigits(out, String(row.number), box.x, box.y, COMPARE_DIGIT_SCALE, INK);
+      continue;
+    }
+    const kind = box.kind as "image" | "reference";
+    const image = images[kind][seen[kind]++] as Raster;
+    fill(out, box.x, box.y, box.width, box.height, kind === "image" ? CELL : REFERENCE_CELL);
+    const scaled = fit(image, COMPARE_CELL_PX, true);
+    blit(
+      out,
+      scaled,
+      box.x + Math.floor((box.width - scaled.width) / 2),
+      box.y + Math.floor((box.height - scaled.height) / 2),
+    );
+  }
+  return out;
 }
 
 /**
@@ -298,22 +389,36 @@ async function candidateImages(
   return keyIndexes(all.length, MAX_KEY_FRAMES, flagged).map((i) => all[i] as Raster);
 }
 
-/** Writes `<runDir>/contact.png` for rows and references; returns the file name and the layout. */
+/**
+ * Writes `<runDir>/contact.png` for rows and references, and, when there are references, each
+ * row's comparison picture but a filtered row's (`comparisonFile`), unless `comparisons` is false.
+ * Returns the sheet's file name and layout, and the comparison files written.
+ */
 export async function writeContactRows(
   runDir: string,
   rows: ContactRow[],
   references: Raster[],
-): Promise<{ file: string; cells: ContactCellBox[] } | undefined> {
+  options: { comparisons?: boolean } = {},
+): Promise<{ file: string; cells: ContactCellBox[]; comparisons: string[] } | undefined> {
   if (rows.length === 0) return undefined;
   const sheet = renderContact(rows, references);
   await writeFile(join(runDir, CONTACT_SHEET_FILE), encodePng(sheet.raster));
-  return { file: CONTACT_SHEET_FILE, cells: sheet.cells };
+  const comparisons: string[] = [];
+  if (options.comparisons !== false && references.length > 0)
+    for (const row of rows) {
+      if (row.filteredBy !== undefined) continue;
+      const file = comparisonFile(row.number);
+      await writeFile(join(runDir, file), encodePng(renderComparison(row, references)));
+      comparisons.push(file);
+    }
+  return { file: CONTACT_SHEET_FILE, cells: sheet.cells, comparisons };
 }
 
 /**
  * Writes the contact sheet of a run's staged candidates: stills beside `references` (image
- * bytes), a row of key frames per strip, turntable frames per 3D character. Returns the file
- * name, or undefined when no candidate has an image to show.
+ * bytes), a row of key frames per strip, turntable frames per 3D character; and with references,
+ * each passing candidate's comparison picture, but an audio kind's. Returns the sheet's file name, or undefined when no
+ * candidate has an image to show.
  */
 export async function writeContact(
   runDir: string,
@@ -336,5 +441,10 @@ export async function writeContact(
       });
   }
   const refs = references.map(tryDecode).filter((r): r is Raster => r !== undefined);
-  return (await writeContactRows(runDir, rows, refs))?.file;
+  // A waveform beside pictures compares nothing: an audio candidate's preview is its master.
+  return (
+    await writeContactRows(runDir, rows, refs, {
+      comparisons: mediaOf(spec.kind, traits) !== "audio",
+    })
+  )?.file;
 }

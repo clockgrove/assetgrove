@@ -18,6 +18,7 @@ import { readRun } from "../loop.ts";
 import { readRecordPath } from "../paths.ts";
 import { sha256 } from "../request.ts";
 import { PlanChangedError } from "../planning.ts";
+import type { PickPreview } from "../previews.ts";
 import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turnaround.ts";
 import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
@@ -189,7 +190,7 @@ async function stagedBytes(entry: BatchEntry): Promise<string> {
 /**
  * The batch's request (issue #614): every entry planned as `pick` plans it, then one request whose
  * body lists each entry's pick body and the digest of its staged bytes as they are now, so its
- * digest covers each run, candidate, candidate bytes, target and replaced version. Its details give each entry its own line. An entry that fails its
+ * digest covers each run, candidate, candidate bytes, target and replaced version. Its details give each entry its own line, and list every entry's previews. An entry that fails its
  * plan, or whose candidate exactly matches a tracked version, throws an EntryError.
  */
 export async function pickBatchRequest(
@@ -199,6 +200,8 @@ export async function pickBatchRequest(
 ): Promise<{ request: KindRequest; picks: KindRequest[] }> {
   const picks: KindRequest[] = [];
   const lines: Record<string, string> = {};
+  // Each entry's previews, in order: what the agent sends before the one form (#1079).
+  const previews: Array<PickPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {
     const pick = await forEntry(i, entry, async () => {
       const planned = await pickRequest(entry, usage, loudness);
@@ -207,6 +210,8 @@ export async function pickBatchRequest(
           "exact bytes already tracked: pick this run alone to choose --duplicate existing-version, keep-separate or exit",
         );
       lines[`entry ${i + 1}`] = await entryLine(entry, planned);
+      for (const p of (planned.details["previews"] ?? []) as PickPreview[])
+        previews.push({ ...p, entry: i + 1, caption: `entry ${i + 1}, ${p.caption}` });
       return planned;
     });
     picks.push(pick);
@@ -224,7 +229,7 @@ export async function pickBatchRequest(
       kind: "pick",
       id,
       summary: `pick ${entries.length} entries, each as listed`,
-      details: { ...lines, digest: id },
+      details: { ...lines, ...(previews.length > 0 && { previews }), digest: id },
       body,
       entries: picks.map((p) => ({
         candidate: typeof p.body["candidate"] === "string" ? p.body["candidate"] : null,

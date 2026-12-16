@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CONTACT_SHEET_FILE } from "../contact.ts";
+import { runPreviews } from "../previews.ts";
 import type { Outcome, RunContext } from "../commands/types.ts";
 import { createProviders } from "../providers/adapter.ts";
 import { loadScript } from "../providers/script.ts";
@@ -405,7 +406,16 @@ export async function executeRun(options: {
       outcome = options.toOutcome(error);
     }
     progress.finish();
-    outcome = { ...outcome, fields: { ...outcome.fields, ...runFields(plan, false) } };
+    // What the agent sends the person before the run's pick (#1079), as the pick's form lists it.
+    const previews = outcome.exitCode === 0 ? await runPreviews(plan.runDir) : [];
+    outcome = {
+      ...outcome,
+      fields: {
+        ...outcome.fields,
+        ...runFields(plan, false),
+        ...(previews.length > 0 && { previews }),
+      },
+    };
     const finishedAt = new Date().toISOString();
     if (!existsSync(join(plan.runDir, RUN_RECORD_FILE))) {
       const spent = outcome.fields["spentUsd"];

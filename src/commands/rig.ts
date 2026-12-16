@@ -6,6 +6,7 @@ import { readProvenance, rerig } from "../model3d/rig/command.ts";
 import type { AssetSpec } from "../types.ts";
 import { formatRun, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
+import { runPreviews } from "../previews.ts";
 
 interface RigArgs {
   model: string;
@@ -64,7 +65,15 @@ and nothing is spent (docs/characters-3d.md).`,
     });
     const fields = { runDir, ...run };
     const human = formatRun(run, runDir);
-    if (passed) return { exitCode: 0, fields, human };
+    if (passed) {
+      // What the agent sends the person before the pick (#1079); a paid run's come from executeRun.
+      const previews = await runPreviews(runDir);
+      return {
+        exitCode: 0,
+        fields: { ...fields, ...(previews.length > 0 && { previews }) },
+        human,
+      };
+    }
     return refusal("qa_found_nothing", "the re-rigged model did not pass QA", fields, human);
   },
 });

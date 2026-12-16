@@ -13,13 +13,13 @@ A game's library is an Open Knowledge Format (OKF 0.2) bundle in its Git reposit
 
 ## The path rule
 
-Every path read from a card, a review record, or an index or log row must resolve inside the library root, with symlinks resolved. Otherwise the read exits 2 `invalid_input`. Paths use `/`; an absolute path, a drive letter, a URL scheme, a `\` or a NUL is refused. So a shared card cannot point Assetgrove at a file elsewhere. The card's `bible` source is never followed.
+Every path read from a card, a review record, or an index or log row must resolve inside the library root, with symlinks resolved. Otherwise the read exits 2 `invalid_input`. Paths use `/`; an absolute path, a drive letter, a URL scheme, a `\` or a NUL is refused. So a shared card cannot point elsewhere. The card's `bible` source is never followed.
 
 ## Media and Git LFS
 
-A media file that is a Git LFS pointer counts as present, and its oid is the media's sha256. Its bytes are read from the local LFS object store when that object is there and matches the pointer. Otherwise the read reports a pointer with no bytes. A file that starts like a pointer but fails the strict parse exits 2 `invalid_input`. Reading media never runs `git lfs`, never fetches, and never returns pointer text as media.
+A media file that is a Git LFS pointer counts as present, and its oid is the media's sha256. Its bytes come from the local LFS object store when that object matches the pointer; otherwise the read reports a pointer with no bytes. A file that starts like a pointer but fails the strict parse exits 2 `invalid_input`. Reading media never runs `git lfs` or fetches, and never returns pointer text as media.
 
-**`init`** needs a Git work tree (else exit 2 `git_required`). A missing Git LFS, or missing LFS hooks, is a step for the person; `init` never runs `git lfs install`, commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
+**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS or LFS hooks is a step for the person; `init` never runs `git lfs install`, commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
 
 - `filter=lfs diff=lfs merge=lfs -text` for `*.png`, `*.jpg`, `*.jpeg`, `*.webp`, `*.gif`, `*.glb`, `*.ktx2`, `*.wav`, `*.ogg`, `*.opus`, `*.m4a`;
 - `text eol=lf` for `*.md`, `*.review.json`, `*.provenance.json`;
@@ -254,7 +254,7 @@ Every library write rewrites the report: a pick, `write-families`, `library adop
 
 - **Asset id.** The spec's `assetId`, or `<assetId>-<animationFamily>` for an animation family. Before any write, an id of `index`, `log`, a view name or a search path (`find`, `like`, `where`), in any case, exits 2 `asset_id_reserved`. An id carded in another folder, or for other media in the same folder, exits 2 `asset_conflict`.
 - **One lock.** The whole hand-off holds the library write lock: `assetgrove/library.lock` in the repository's common Git directory. A library outside Git locks a file under `<stateDir>/library-locks/` instead. A second writer exits 2 `run_in_progress`; a lock held by a dead process is taken over. `review`, `approve`, `card edit` and `library rebuild` take the same lock.
-- **Order.** Each file is written to a temporary file and renamed over the target. Media and hand-off files come first, then provenance, then the review record, which is the commit point. Then the card, each `index.md` from the root down, and `log.md`.
+- **Order.** Each file is written to a temporary file and renamed over the target: media and hand-off files, provenance, then the review record (the commit point), then the card, each `index.md` from the root down, and `log.md`.
 - **Versions.** The version is appended with a `moderating` annotation: `pick` for the first version, `replace` for a later one. A later hand-off replaces the media at the same path; the card's person fields and body are kept. Media equal to an older version, before or after signing, exits 2 `version_exists`.
 - **The pick form.** A replacement names the current version in the form and its digest, so a stored confirmation does not outlive a new version. The form warns when the working media differs from `lock.sha256`, and lists each hand-off preset's known usage of the asset ([extensions.md](extensions.md#engine-presets)). If the version changed meanwhile, the pick exits 2 `version_changed` and writes nothing.
 - **Candidate annotations.** Notes in `<run>/reviews/<candidate>.review.json` move into the asset's record, retargeted at the new version.
@@ -299,7 +299,7 @@ A Markdown file is a card when its `type` is `Game Asset`, or when a review reco
 
 ### Staleness
 
-An asset counts under `otherVersion` when its card's `bible` is not equal to the current version. A bump, a rollback and a rename all count. That count is exact and free.
+An asset counts under `otherVersion` when its card's `bible` differs from the current version. A bump, a rollback and a rename all count. That count is exact and free.
 
 Whether such an asset is stale is a model's decision. `library judge-stale` makes one `bible-staleness` call (decisions role; route in [models.md](models.md#default-routes)) per asset and version pair not yet judged. The call sees:
 
@@ -339,9 +339,9 @@ asset://<game>/                          views, counts and the root index.md
 
 `assetgrove-library://facets` returns `{game, total, kinds, labels}`: asset counts in total, per supported kind and per canonical label.
 
-Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates. Reading one returns the full media bytes, checked against the candidate's recorded sha256. A link is for inspection and never approves anything.
+Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates; reading one returns the full bytes, checked against the recorded sha256. A link never approves anything.
 
-An audio candidate's preview is its staged master: MCP `audio` content under the 64 KB cap, else a `file://` link. The pick form's `details.previews` lists them and each 3D candidate's [`.usdz`](characters-3d.md#phone-preview).
+A form holds no picture, so a run's result `previews` and its pick form's `details.previews` list what the agent sends first, in order, captioned: per candidate, `compare-c<n>.png` (its images above its photos or references), its audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and clip loops. The form's message names them.
 
 ## Read-only MCP mounting
 
@@ -358,7 +358,7 @@ An audio candidate's preview is its staged master: MCP `audio` content under the
   - The free QA checks run on the edit with the spec and profile of the run that made the asset. Partial alpha fails only under a `binary` alpha style. An audio edit must be a WAV. A failure exits 5 `qa_found_nothing`.
   - A person confirms it, never headless settings. The digest covers the run and its profile, so a changed run asks again.
   - The edit is handed off through `pick`'s path, from `<target>/.assetgrove/runs/<run>` or `<target>/.assetgrove/imports/<run>`. The provenance gains a `human-edit` step. The file is marked `compositeWithTrainedAlgorithmicMedia` and its C2PA credentials record the original as `c2pa.opened` ([disclosure.md](disclosure.md#content-credentials)).
-  - The validator runs before the library is written, so a rejection records no version. If any step fails, every file the adopt touched is put back as it was; any it could not restore are named in the error.
+  - The validator runs before the library is written, so a rejection records no version. If any step fails, every file it touched is restored; any it could not restore are named in the error.
 - **`card edit`** changes person fields: `--title`, `--description`, `--tag` or `--label` (repeated; replaces the tags), `--body` and `--field <name=value>`. Naming a machine field exits 2 `card_field_owned`. Editing `description` or `tags` drops a [summary](#summaries)'s `verified` entry.
 
 ## Change requests

@@ -368,23 +368,46 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     assert.ok(renders.includes(view), view);
   }
   assert.equal(renders.filter((n) => n.startsWith("clip-idle-")).length, 4);
-  // The phone preview (#1087): in the stage result's artifacts, and in the pick form's previews.
+  // The phone preview (#1087): in the stage result's artifacts, and in the pick form's previews
+  // after the candidate's turntable beside its references and before its clip as a loop to play
+  // (#1079); the stage result lists every candidate's.
   assert.ok(c1.artifacts.includes("c1-character-3d/fern-c1.usdz"));
-  const phone = join(w.runs, run["runId"], "c1-character-3d", "fern-c1.usdz");
+  const dir = join(w.runs, run["runId"], "c1-character-3d");
   const form = await pickRequest({
     run: join(w.runs, run["runId"]),
     candidate: "c1",
     target: w.target,
   });
-  assert.deepEqual(form.details["previews"], [
-    {
-      candidate: "c1",
-      file: pathToFileURL(phone).href,
-      path: phone,
-      mediaType: "model/vnd.usdz+zip",
-    },
-  ]);
-
+  const previews = form.details["previews"] as Array<Record<string, string>>;
+  assert.deepEqual(
+    previews.map(({ shows, clip, path, file, mediaType }) => ({
+      shows,
+      clip,
+      path,
+      file,
+      mediaType,
+    })),
+    [
+      ["comparison", undefined, "../compare-c1.png", "image/png"],
+      ["model", undefined, "fern-c1.usdz", "model/vnd.usdz+zip"],
+      ["clip", "idle", "idle-preview.webp", "image/webp"],
+    ].map(([shows, clip, name, mediaType]) => ({
+      shows,
+      clip,
+      path: join(dir, name as string),
+      file: pathToFileURL(join(dir, name as string)).href,
+      mediaType,
+    })),
+  );
+  // An animated WebP: the extended header's animation flag, then one frame per tenth of a second.
+  const loop = await readFile(join(dir, "idle-preview.webp"));
+  assert.equal(loop.toString("ascii", 12, 16), "VP8X");
+  assert.equal(loop[20]! & 0x02, 0x02);
+  assert.equal(loop.toString("binary").split("ANMF").length - 1, 15);
+  assert.deepEqual(
+    (run["previews"] as Array<Record<string, string>>).filter((p) => p["candidate"] === "c1"),
+    previews,
+  );
   // The staged file is the rigged, animated glb with a single root and the family's clip name.
   const staged = new Uint8Array(await readFile(join(w.runs, run["runId"], c1.file)));
   const glb = parseGlb(staged);
