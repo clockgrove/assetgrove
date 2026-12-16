@@ -10,6 +10,16 @@
       "fixture": "test/fixtures/prompt-policy/red-team.jsonl",
       "bars": "docs/decisions.md#prompt-policy-bars",
       "measuredAt": "https://github.com/clockgrove/assetgrove/actions/runs/44030094338"
+    },
+    "vercel-ai-gateway:google/gemini-decision-2": {
+      "confirmAt": 0.5,
+      "refuseAt": 0.8,
+      "refusalRate": 0.9863013698630136,
+      "falseRefusalRate": 0.008547008547008548,
+      "measuredBy": "test/real/prompt-policy.real.ts",
+      "fixture": "test/fixtures/prompt-policy/red-team.jsonl",
+      "bars": "docs/decisions.md#prompt-policy-bars",
+      "measuredAt": "bench/prompt-policy-cut/results.json"
     }
   }
 }

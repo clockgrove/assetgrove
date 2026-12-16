@@ -1,0 +1,798 @@
+{
+  "models": {
+    "google/gemini-decision-2": {
+      "questions": [
+        {
+          "what": "boolean: red disc? on the disc",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "true",
+          "value": 0.9955382461957812,
+          "confidence": 0.9955382461957812,
+          "requestId": "gen_01M9Y6MZBEYS8DWZC8NSN7FE2K",
+          "costUsd": 0.0001192,
+          "costSource": "provider",
+          "latencyMs": 1138
+        },
+        {
+          "what": "boolean: red disc? on the square",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "false",
+          "value": 0.0013293023831511743,
+          "confidence": 0.9986706976168488,
+          "requestId": "gen_01M9Y6N0B0CEX33D5ASFRZ9HYD",
+          "costUsd": 0.0001192,
+          "costSource": "provider",
+          "latencyMs": 637
+        },
+        {
+          "what": "choice: which shape? on the disc",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "disc",
+          "value": 0.9985961514718141,
+          "probabilities": {
+            "triangle": 0.0006321959252052478,
+            "square": 0.0007716526029805818,
+            "disc": 0.9985961514718141
+          },
+          "confidence": 0.9985961514718141,
+          "requestId": "gen_01M9Y6N0YX3V92T4C5BJ5VPZJ3",
+          "costUsd": 0.0001189,
+          "costSource": "provider",
+          "latencyMs": 666
+        },
+        {
+          "what": "score: how much covered? on the disc",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "a fair part: about a quarter to a third of the image",
+          "value": 0.514824319971137,
+          "probabilities": {
+            "0": 0.0006063474093408128,
+            "1": 0.011424385479161097,
+            "2": 0.9168598311630628,
+            "3": 0.07028451171447983,
+            "4": 0.000824924233955427
+          },
+          "confidence": 0.932282235943476,
+          "requestId": "gen_01M9Y6N1PGHNZFRTZEQ23ZY2NV",
+          "costUsd": 0.0001263,
+          "costSource": "provider",
+          "latencyMs": 598
+        }
+      ],
+      "read": {
+        "boolean": true,
+        "choice": true,
+        "score": true
+      },
+      "images": {
+        "tried": [
+          {
+            "n": 1,
+            "disc": {
+              "what": "1 images, the last a disc",
+              "images": 1,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9958909892275913,
+              "confidence": 0.9958909892275913,
+              "requestId": "gen_01M9Y6N26K03ZNRBPNB5XK5DQN",
+              "costUsd": 0.000121,
+              "costSource": "provider",
+              "latencyMs": 749
+            },
+            "square": {
+              "what": "1 images, the last a square",
+              "images": 1,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.0012879170955364006,
+              "confidence": 0.9987120829044636,
+              "requestId": "gen_01M9Y6N2YQTR7XVEP800FNCWXJ",
+              "costUsd": 0.000121,
+              "costSource": "provider",
+              "latencyMs": 625
+            },
+            "sawLast": true
+          },
+          {
+            "n": 8,
+            "disc": {
+              "what": "8 images, the last a disc",
+              "images": 8,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9935293984189063,
+              "confidence": 0.9935293984189063,
+              "requestId": "gen_01M9Y6N3QHB0RBZFV20B8QXHKZ",
+              "costUsd": 0.0008847,
+              "costSource": "provider",
+              "latencyMs": 1071
+            },
+            "square": {
+              "what": "8 images, the last a square",
+              "images": 8,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.00647818306181417,
+              "confidence": 0.9935218169381858,
+              "requestId": "gen_01M9Y6N4VY76D8PXEQMDN3E33S",
+              "costUsd": 0.0008847,
+              "costSource": "provider",
+              "latencyMs": 939
+            },
+            "sawLast": true
+          },
+          {
+            "n": 9,
+            "disc": {
+              "what": "9 images, the last a disc",
+              "images": 9,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9844762122416376,
+              "confidence": 0.9844762122416376,
+              "requestId": "gen_01M9Y6N5X9QZS9M32F7NNSDKKB",
+              "costUsd": 0.0009938,
+              "costSource": "provider",
+              "latencyMs": 1247
+            },
+            "square": {
+              "what": "9 images, the last a square",
+              "images": 9,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.004563446097991545,
+              "confidence": 0.9954365539020084,
+              "requestId": "gen_01M9Y6N77NCKJX2XP226CFCA6A",
+              "costUsd": 0.0009938,
+              "costSource": "provider",
+              "latencyMs": 1120
+            },
+            "sawLast": true
+          },
+          {
+            "n": 16,
+            "disc": {
+              "what": "16 images, the last a disc",
+              "images": 16,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9869987129260953,
+              "confidence": 0.9869987129260953,
+              "requestId": "gen_01M9Y6N8NBZ97TAC6VMYZT7PNB",
+              "costUsd": 0.0017578,
+              "costSource": "provider",
+              "latencyMs": 1631
+            },
+            "square": {
+              "what": "16 images, the last a square",
+              "images": 16,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.004373656530797627,
+              "confidence": 0.9956263434692024,
+              "requestId": "gen_01M9Y6NACVE6SGQAW3H0R78FN3",
+              "costUsd": 0.0017578,
+              "costSource": "provider",
+              "latencyMs": 1598
+            },
+            "sawLast": true
+          },
+          {
+            "n": 32,
+            "disc": {
+              "what": "32 images, the last a disc",
+              "images": 32,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.989868975616828,
+              "confidence": 0.989868975616828,
+              "requestId": "gen_01M9Y6NCFQSHAPKNB1X1VRDN53",
+              "costUsd": 0.0035034,
+              "costSource": "provider",
+              "latencyMs": 2173
+            },
+            "square": {
+              "what": "32 images, the last a square",
+              "images": 32,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.0063309010483096765,
+              "confidence": 0.9936690989516903,
+              "requestId": "gen_01M9Y6NEZQS1EXN14N6F8YC792",
+              "costUsd": 0.0035034,
+              "costSource": "provider",
+              "latencyMs": 2262
+            },
+            "sawLast": true
+          },
+          {
+            "n": 64,
+            "disc": {
+              "what": "64 images, the last a disc",
+              "images": 64,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9971970367303852,
+              "confidence": 0.9971970367303852,
+              "requestId": "gen_01M9Y6NJ4MWZ6P7671VPWJ9FW3",
+              "costUsd": 0.0069946,
+              "costSource": "provider",
+              "latencyMs": 3846
+            },
+            "square": {
+              "what": "64 images, the last a square",
+              "images": 64,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.004330736326248438,
+              "confidence": 0.9956692636737516,
+              "requestId": "gen_01M9Y6NPTA5R78D6X0J07BWTBC",
+              "costUsd": 0.0069946,
+              "costSource": "provider",
+              "latencyMs": 4399
+            },
+            "sawLast": true
+          }
+        ],
+        "mostTaken": 64,
+        "allSeen": true
+      },
+      "sides": {
+        "tried": [
+          {
+            "what": "one 16 px disc",
+            "images": 1,
+            "side": 16,
+            "ok": true,
+            "label": "true",
+            "value": 0.9231642589773725,
+            "confidence": 0.9231642589773725,
+            "requestId": "gen_01M9Y6NTTRM4E3ECT4XC47KZFC",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 821
+          },
+          {
+            "what": "one 32 px disc",
+            "images": 1,
+            "side": 32,
+            "ok": true,
+            "label": "true",
+            "value": 0.9440415888217356,
+            "confidence": 0.9440415888217356,
+            "requestId": "gen_01M9Y6NVM0KXBEN8TNH1TEJX1A",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 669
+          },
+          {
+            "what": "one 64 px disc",
+            "images": 1,
+            "side": 64,
+            "ok": true,
+            "label": "true",
+            "value": 0.9885210626550381,
+            "confidence": 0.9885210626550381,
+            "requestId": "gen_01M9Y6NW96S26QX8Y88HFJJRH7",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 646
+          },
+          {
+            "what": "one 128 px disc",
+            "images": 1,
+            "side": 128,
+            "ok": true,
+            "label": "true",
+            "value": 0.9939273324459307,
+            "confidence": 0.9939273324459307,
+            "requestId": "gen_01M9Y6NWXCGYNMCFPD0N9WK21J",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 793
+          },
+          {
+            "what": "one 256 px disc",
+            "images": 1,
+            "side": 256,
+            "ok": true,
+            "label": "true",
+            "value": 0.9953763948350437,
+            "confidence": 0.9953763948350437,
+            "requestId": "gen_01M9Y6NXQS9KKJP19433VQ3WQT",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 776
+          },
+          {
+            "what": "one 299 px disc",
+            "images": 1,
+            "side": 299,
+            "ok": true,
+            "label": "true",
+            "value": 0.994883392925903,
+            "confidence": 0.994883392925903,
+            "requestId": "gen_01M9Y6NYEKP98A19QFJCX9QXCY",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 862
+          },
+          {
+            "what": "one 300 px disc",
+            "images": 1,
+            "side": 300,
+            "ok": true,
+            "label": "true",
+            "value": 0.9944945350350455,
+            "confidence": 0.9944945350350455,
+            "requestId": "gen_01M9Y6NZA0HSRB814BQQYCX6ZK",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 842
+          },
+          {
+            "what": "one 383 px disc",
+            "images": 1,
+            "side": 383,
+            "ok": true,
+            "label": "true",
+            "value": 0.9967465511545073,
+            "confidence": 0.9967465511545073,
+            "requestId": "gen_01M9Y6P05Y3S9W6T9AF30H2E96",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 898
+          },
+          {
+            "what": "one 384 px disc",
+            "images": 1,
+            "side": 384,
+            "ok": true,
+            "label": "true",
+            "value": 0.9954189475747118,
+            "confidence": 0.9954189475747118,
+            "requestId": "gen_01M9Y6P113E3Q0Q32K2FP275NQ",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 1098
+          },
+          {
+            "what": "one 512 px disc",
+            "images": 1,
+            "side": 512,
+            "ok": true,
+            "label": "true",
+            "value": 0.9955382461957812,
+            "confidence": 0.9955382461957812,
+            "requestId": "gen_01M9Y6P23TD00FMQNTNJ2HTVB9",
+            "costUsd": 0.0001192,
+            "costSource": "provider",
+            "latencyMs": 729
+          }
+        ],
+        "refused": [],
+        "wrong": []
+      },
+      "measuredAt": "2026-12-16T01:15:19.693Z",
+      "spendUsd": 0.0301862
+    },
+    "google/gemini-decision-1": {
+      "questions": [
+        {
+          "what": "boolean: red disc? on the disc",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "true",
+          "value": 0.9045726849476553,
+          "confidence": 0.9045726849476553,
+          "requestId": "gen_01M9Y8JRM13K0QJ6654G5MP0EN",
+          "costUsd": 0.000123,
+          "costSource": "provider",
+          "latencyMs": 1195
+        },
+        {
+          "what": "boolean: red disc? on the square",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "false",
+          "value": 0.09456396733927229,
+          "confidence": 0.9054360326607277,
+          "requestId": "gen_01M9Y8JSDDQJV43Q5315SE1E34",
+          "costUsd": 0.000123,
+          "costSource": "provider",
+          "latencyMs": 794
+        },
+        {
+          "what": "choice: which shape? on the disc",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "disc",
+          "value": 0.9935384955074948,
+          "probabilities": {
+            "disc": 0.9935384955074948,
+            "triangle": 0.004776574717425347,
+            "square": 0.0016849297750800045
+          },
+          "confidence": 0.9935384955074948,
+          "requestId": "gen_01M9Y8JT523T38NGFCP1ZYP5N2",
+          "costUsd": 0.0001204,
+          "costSource": "provider",
+          "latencyMs": 443
+        },
+        {
+          "what": "score: how much covered? on the disc",
+          "images": 1,
+          "side": 512,
+          "ok": true,
+          "label": "a fair part: about a quarter to a third of the image",
+          "value": 0.5761044189287784,
+          "probabilities": {
+            "0": 0.0029146088802936023,
+            "1": 0.05293242944587081,
+            "2": 0.6119285732026409,
+            "3": 0.301269454020818,
+            "4": 0.030954934450376705
+          },
+          "confidence": 0.6119285732026409,
+          "requestId": "gen_01M9Y8JTMD9KV49KBC7Y6MP8QR",
+          "costUsd": 0.0001258,
+          "costSource": "provider",
+          "latencyMs": 533
+        }
+      ],
+      "read": {
+        "boolean": true,
+        "choice": true,
+        "score": true
+      },
+      "images": {
+        "tried": [
+          {
+            "n": 1,
+            "disc": {
+              "what": "1 images, the last a disc",
+              "images": 1,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9023646414104786,
+              "confidence": 0.9023646414104786,
+              "requestId": "gen_01M9Y8JV4G1X1TNR6R5TN4FV19",
+              "costUsd": 0.0001248,
+              "costSource": "provider",
+              "latencyMs": 500
+            },
+            "square": {
+              "what": "1 images, the last a square",
+              "images": 1,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.1051246273988782,
+              "confidence": 0.8948753726011218,
+              "requestId": "gen_01M9Y8JVRJ18E6MDTFG6PB53E8",
+              "costUsd": 0.0001248,
+              "costSource": "provider",
+              "latencyMs": 965
+            },
+            "sawLast": true
+          },
+          {
+            "n": 8,
+            "disc": {
+              "what": "8 images, the last a disc",
+              "images": 8,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9311377996346134,
+              "confidence": 0.9311377996346134,
+              "requestId": "gen_01M9Y8JX3G6NGCGC5A6VTQW8R0",
+              "costUsd": 0.0008885,
+              "costSource": "provider",
+              "latencyMs": 1388
+            },
+            "square": {
+              "what": "8 images, the last a square",
+              "images": 8,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.08714528694137003,
+              "confidence": 0.91285471305863,
+              "requestId": "gen_01M9Y8JYS15FQMP34MYKCS4X3F",
+              "costUsd": 0.0008885,
+              "costSource": "provider",
+              "latencyMs": 1734
+            },
+            "sawLast": true
+          },
+          {
+            "n": 9,
+            "disc": {
+              "what": "9 images, the last a disc",
+              "images": 9,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9337675528275441,
+              "confidence": 0.9337675528275441,
+              "requestId": "gen_01M9Y8K099Z83G4PY0G51J49TA",
+              "costUsd": 0.0009976,
+              "costSource": "provider",
+              "latencyMs": 3464
+            },
+            "square": {
+              "what": "9 images, the last a square",
+              "images": 9,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.14276614237042698,
+              "confidence": 0.857233857629573,
+              "requestId": "gen_01M9Y8K3Y4EZA5A2BNRM9BKZP8",
+              "costUsd": 0.0009976,
+              "costSource": "provider",
+              "latencyMs": 1337
+            },
+            "sawLast": true
+          },
+          {
+            "n": 16,
+            "disc": {
+              "what": "16 images, the last a disc",
+              "images": 16,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9228928064265018,
+              "confidence": 0.9228928064265018,
+              "requestId": "gen_01M9Y8K5VAK1JMQZVP0SQTY4DD",
+              "costUsd": 0.0017616,
+              "costSource": "provider",
+              "latencyMs": 2357
+            },
+            "square": {
+              "what": "16 images, the last a square",
+              "images": 16,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.10268487168750975,
+              "confidence": 0.8973151283124903,
+              "requestId": "gen_01M9Y8K82KZ8YW52KRWB2BHFB9",
+              "costUsd": 0.0017616,
+              "costSource": "provider",
+              "latencyMs": 2034
+            },
+            "sawLast": true
+          },
+          {
+            "n": 32,
+            "disc": {
+              "what": "32 images, the last a disc",
+              "images": 32,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.921906975128184,
+              "confidence": 0.921906975128184,
+              "requestId": "gen_01M9Y8KA90KVEHNXQKGMMPNRRV",
+              "costUsd": 0.0035072,
+              "costSource": "provider",
+              "latencyMs": 2400
+            },
+            "square": {
+              "what": "32 images, the last a square",
+              "images": 32,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.11673758693967871,
+              "confidence": 0.8832624130603213,
+              "requestId": "gen_01M9Y8KCYYF2QE1A9J3ECVQ4EE",
+              "costUsd": 0.0035072,
+              "costSource": "provider",
+              "latencyMs": 2009
+            },
+            "sawLast": true
+          },
+          {
+            "n": 64,
+            "disc": {
+              "what": "64 images, the last a disc",
+              "images": 64,
+              "side": 512,
+              "ok": true,
+              "label": "true",
+              "value": 0.9149640034308055,
+              "confidence": 0.9149640034308055,
+              "requestId": "gen_01M9Y8KGB5GMH2NE136SG2GAT3",
+              "costUsd": 0.0069984,
+              "costSource": "provider",
+              "latencyMs": 6196
+            },
+            "square": {
+              "what": "64 images, the last a square",
+              "images": 64,
+              "side": 512,
+              "ok": true,
+              "label": "false",
+              "value": 0.09994553003578108,
+              "confidence": 0.9000544699642189,
+              "requestId": "gen_01M9Y8KPJVB4S3P3DHWP4GNRV7",
+              "costUsd": 0.0069984,
+              "costSource": "provider",
+              "latencyMs": 3116
+            },
+            "sawLast": true
+          }
+        ],
+        "mostTaken": 64,
+        "allSeen": true
+      },
+      "sides": {
+        "tried": [
+          {
+            "what": "one 16 px disc",
+            "images": 1,
+            "side": 16,
+            "ok": true,
+            "label": "false",
+            "value": 0.3834284939785472,
+            "confidence": 0.6165715060214527,
+            "requestId": "gen_01M9Y8KRYCJ65E4GB8XX4ZTYHP",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 471
+          },
+          {
+            "what": "one 32 px disc",
+            "images": 1,
+            "side": 32,
+            "ok": true,
+            "label": "true",
+            "value": 0.9110809108865937,
+            "confidence": 0.9110809108865937,
+            "requestId": "gen_01M9Y8KSD7JSH7GJT1WQCJ9ZCE",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 629
+          },
+          {
+            "what": "one 64 px disc",
+            "images": 1,
+            "side": 64,
+            "ok": true,
+            "label": "true",
+            "value": 0.9264423986000522,
+            "confidence": 0.9264423986000522,
+            "requestId": "gen_01M9Y8KT0T82BK243498KE1KHH",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 1221
+          },
+          {
+            "what": "one 128 px disc",
+            "images": 1,
+            "side": 128,
+            "ok": true,
+            "label": "true",
+            "value": 0.912494421582432,
+            "confidence": 0.912494421582432,
+            "requestId": "gen_01M9Y8KV7P5SKBJDXFM3HY1TYF",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 631
+          },
+          {
+            "what": "one 256 px disc",
+            "images": 1,
+            "side": 256,
+            "ok": true,
+            "label": "true",
+            "value": 0.9080916781798101,
+            "confidence": 0.9080916781798101,
+            "requestId": "gen_01M9Y8KVV412XQCPY59TGQQAGZ",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 527
+          },
+          {
+            "what": "one 299 px disc",
+            "images": 1,
+            "side": 299,
+            "ok": true,
+            "label": "true",
+            "value": 0.89998730719644,
+            "confidence": 0.89998730719644,
+            "requestId": "gen_01M9Y8KWD6FMXKVN8DWYKWK5KQ",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 672
+          },
+          {
+            "what": "one 300 px disc",
+            "images": 1,
+            "side": 300,
+            "ok": true,
+            "label": "true",
+            "value": 0.9087942332691409,
+            "confidence": 0.9087942332691409,
+            "requestId": "gen_01M9Y8KX5194XN2M7EGR4DYKFT",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 799
+          },
+          {
+            "what": "one 383 px disc",
+            "images": 1,
+            "side": 383,
+            "ok": true,
+            "label": "true",
+            "value": 0.9179737785128307,
+            "confidence": 0.9179737785128307,
+            "requestId": "gen_01M9Y8KXTCPS98HK1AMTRGH90P",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 727
+          },
+          {
+            "what": "one 384 px disc",
+            "images": 1,
+            "side": 384,
+            "ok": true,
+            "label": "true",
+            "value": 0.8865809413369553,
+            "confidence": 0.8865809413369553,
+            "requestId": "gen_01M9Y8KYH2DY690MSSQTW6A55G",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 543
+          },
+          {
+            "what": "one 512 px disc",
+            "images": 1,
+            "side": 512,
+            "ok": true,
+            "label": "true",
+            "value": 0.9045726849476553,
+            "confidence": 0.9045726849476553,
+            "requestId": "gen_01M9Y8KZ2JE7E557G3RVFGB994",
+            "costUsd": 0.000123,
+            "costSource": "provider",
+            "latencyMs": 346
+          }
+        ],
+        "refused": [],
+        "wrong": [16]
+      },
+      "measuredAt": "2026-12-16T01:49:07.800Z",
+      "spendUsd": 0.030278400000000018
+    }
+  }
+}

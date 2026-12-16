@@ -21,6 +21,8 @@
  * -x "270" (FACING_YAWS). A clear-front prop is built facing +z and turned by that yaw; a symmetric
  * prop has no front and is labelled "unclear".
  *
+ * `measure --decider <id>` judges on another gateway decision model.
+ *
  * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint the provider is
  * pointed at (a relay). The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call.
  */
@@ -45,8 +47,10 @@ import type { Routes } from "../src/routes.ts";
 import type { LoadedReference } from "../src/types.ts";
 import { realBudget } from "../test/real/budget.ts";
 import { requireFetched } from "./lfs-fetched.ts";
+import { deciderRoutes, takeDecider } from "./sample-model.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const { decider: DECIDER, args: ARGS } = takeDecider(process.argv.slice(2));
 const SET_DIR = join(ROOT, "bench/prop-facing");
 const MANIFEST = join(SET_DIR, "set.json");
 const SIDE = 512;
@@ -939,10 +943,11 @@ async function measure(): Promise<void> {
   }
   const rb = budgetFor();
   const gateway = rb.provider("vercel-ai-gateway");
-  const route = defaultRoutes["model3d-facing"] as Routes[string];
+  const routes = deciderRoutes(DECIDER, "model3d-facing");
+  const route = routes["model3d-facing"] as Routes[string];
   const cases = casesOf();
   const forecast = cases.length * REPEATS * route.estimatedCostUsd;
-  const { caller } = rb.caller(gateway, forecast, "prop facing measure");
+  const { caller } = rb.caller(gateway, forecast, "prop facing measure", routes);
   let agreed = 0;
   let falsePasses = 0;
   let falseFails = 0;
@@ -1024,12 +1029,14 @@ async function preview(out: string): Promise<void> {
   }
 }
 
-const step = process.argv[2];
+const [step, out] = ARGS;
 if (step === "build") await build();
 else if (step === "generate") await generate();
 else if (step === "measure") await measure();
-else if (step === "preview" && process.argv[3]) await preview(process.argv[3]);
+else if (step === "preview" && out) await preview(out);
 else {
-  console.error("usage: node scripts/prop-facing-set.ts build|generate|measure|preview <out>");
+  console.error(
+    "usage: node scripts/prop-facing-set.ts build|generate|measure [--decider <id>]|preview <out>",
+  );
   process.exitCode = 2;
 }

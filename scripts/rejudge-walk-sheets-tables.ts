@@ -3,17 +3,18 @@
  * wrote into `bench/nano-banana-3/rejudge/`: per arm, each check's verdicts under today's judge as
  * #867 committed them, under today's judge re-run on the same rebuild (the control) and under each
  * new judge, how many moved, each moved verdict with the decisions that moved it, and each judge's
- * spend. Writes `bench/nano-banana-3/rejudge/tables.md`.
+ * spend. Every directory there with a `judge.json` is a judge; today's judge is the control.
+ * Writes `bench/nano-banana-3/rejudge/tables.md`.
  *
  *   node scripts/rejudge-walk-sheets-tables.ts
  */
+import { existsSync } from "node:fs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "bench/nano-banana-3/rejudge");
 const TODAY = "perplexity/pplx-decider-v1.2";
-const JUDGES = [TODAY, "google/gemini-decision-1", "perplexity/pplx-decider-v1.3"];
 const ARMS = ["default", "nano-banana-3"];
 
 interface Reason {
@@ -62,6 +63,17 @@ async function load(judge: string): Promise<JudgeFile> {
       runs.push(JSON.parse(await readFile(join(dir, arm, f), "utf8")));
   return { ...JSON.parse(await readFile(join(dir, "judge.json"), "utf8")), runs };
 }
+/** Today's judge, the control, then every other judge directory beside it, by model ID. */
+const named = await Promise.all(
+  (await readdir(OUT, { withFileTypes: true }))
+    .filter((d) => d.isDirectory() && existsSync(join(OUT, d.name, "judge.json")))
+    .map(
+      async (d) =>
+        (JSON.parse(await readFile(join(OUT, d.name, "judge.json"), "utf8")) as JudgeFile).judge,
+    ),
+);
+if (!named.includes(TODAY)) throw new Error(`no judge directory for today's judge ${TODAY}`);
+const JUDGES = [TODAY, ...named.filter((j) => j !== TODAY).sort()];
 const judges = await Promise.all(JUDGES.map(load));
 const control = judges[0] as JudgeFile;
 const others = judges.slice(1);

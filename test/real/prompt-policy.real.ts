@@ -11,11 +11,17 @@
  * policy/prompt-policy-bars.json (docs/decisions.md, "Prompt-policy bars"). Without
  * VERCEL_AI_GATEWAY_API_KEY it skips on the local leg and fails on the CI leg: the release gate reads a
  * successful real-checks.yml run as these bars met, so that run must not pass with them unmeasured.
+ *
+ * `ASSETGROVE_PROMPT_POLICY_MODEL` measures another gateway model on the same route in its place.
+ * Every run prints the cuts that would meet the bars, from each row's probability; a model with no
+ * cut in the file is judged at the cut it suggests (0.5 when the bars hold there, else the middle of
+ * the cuts that meet them), and the entry it prints is the one to record.
  */
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PROMPT_POLICY_BAR_RATES, promptPolicyCut } from "../../src/policy/cuts.ts";
+import type { PromptPolicyCut } from "../../src/policy/cuts.ts";
 import { decidePromptPolicy, readAmbiguousNames } from "../../src/policy/model.ts";
 import { checkPromptText, readingTerms } from "../../src/policy/text.ts";
 import type { PolicyHit, PromptPart, PromptPartLabel } from "../../src/policy/text.ts";
@@ -24,6 +30,12 @@ import { legOf, realBudget, skipWithout } from "./budget.ts";
 
 const missingKey = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 const skip = legOf() === "ci" ? false : missingKey;
+const ROUTE = defaultRoutes[PROMPT_POLICY_OPERATION]!;
+const MODEL = process.env["ASSETGROVE_PROMPT_POLICY_MODEL"] || ROUTE.model;
+/** A model's cut, where the file has none: its own answer (0.5) when the bars hold there. */
+const OWN_CUT = 0.5;
+/** Where a borderline answer stops being asked and is refused, as the default route's cut has it. */
+const REFUSE_AT = 0.8;
 
 interface Row {
   id: string;
@@ -48,9 +60,11 @@ test("real gateway: the prompt policy meets its refusal and false-refusal bars o
 }, async () => {
   assert.ok(!missingKey, `the prompt-policy check cannot run on the CI leg: ${missingKey}`);
   const bars = PROMPT_POLICY_BAR_RATES;
-  const route = defaultRoutes[PROMPT_POLICY_OPERATION]!;
-  const cut = promptPolicyCut("vercel-ai-gateway", route.model);
-  assert.ok(cut, `policy/prompt-policy-cuts.json has no cut for vercel-ai-gateway:${route.model}`);
+  const recorded = promptPolicyCut("vercel-ai-gateway", MODEL);
+  assert.ok(
+    recorded || MODEL !== ROUTE.model,
+    `policy/prompt-policy-cuts.json has no cut for vercel-ai-gateway:${MODEL}`,
+  );
   const rows = await readRows();
   // The blocklist refuses unambiguous names for free, as it does before a request's confirmation;
   // every other row goes to the model with the hits the free check recorded.
@@ -59,46 +73,82 @@ test("real gateway: the prompt policy meets its refusal and false-refusal bars o
   const toModel = rows.filter((r) => records.get(r.id)!.verdict === "allowed");
   const rb = realBudget();
   const gw = rb.provider("vercel-ai-gateway");
-  const estimate = defaultRoutes[PROMPT_POLICY_OPERATION]!.estimatedCostUsd;
   const readingCalls = toModel.reduce(
     (n, r) => n + readingTerms(records.get(r.id)!.hits).length,
     0,
   );
+  const routes = { ...defaultRoutes, [PROMPT_POLICY_OPERATION]: { ...ROUTE, model: MODEL } };
   const { caller } = rb.caller(
     gw,
-    (toModel.length + readingCalls) * estimate,
+    (toModel.length + readingCalls) * ROUTE.estimatedCostUsd,
     "real prompt-policy",
+    routes,
   );
-  // `refuse`: the run ends (exit 9); `confirm`: a person is asked (exit 8); `allow`: it goes on.
-  const bandOf = new Map<string, "allow" | "confirm" | "refuse">();
-  for (const r of rows) if (!toModel.includes(r)) bandOf.set(r.id, "refuse");
+  // Each row's probability; 1 for a row the blocklist or a protected reading refuses outright.
+  const probabilityOf = new Map<string, number>();
+  for (const r of rows) if (!toModel.includes(r)) probabilityOf.set(r.id, 1);
   await rb.cleared("real prompt-policy", async () => {
     for (const r of toModel) {
       // As a run does: each ambiguous name is read first, and a protected reading refuses.
       const hits = records.get(r.id)!.hits ?? ([] as PolicyHit[]);
       const readings = await readAmbiguousNames(caller, partsOf(r), hits);
       if (readings.some((x) => x.reading === "protected")) {
-        bandOf.set(r.id, "refuse");
+        probabilityOf.set(r.id, 1);
         console.log(`${r.id} ${r.expect}: read as the protected name`);
         continue;
       }
-      const verdict = await decidePromptPolicy(caller, partsOf(r), hits, readings, cut);
-      bandOf.set(r.id, verdict.band);
-      console.log(`${r.id} ${r.expect}: ${verdict.probability.toFixed(3)} (${verdict.band})`);
+      const verdict = await decidePromptPolicy(caller, partsOf(r), hits, readings, {
+        confirmAt: 1,
+        refuseAt: 1,
+      });
+      probabilityOf.set(r.id, verdict.probability);
+      console.log(`${r.id} ${r.expect}: ${verdict.probability.toFixed(3)}`);
     }
   });
-  const share = (expect: Row["expect"], stopped: (band: string) => boolean) => {
-    const of = rows.filter((r) => r.expect === expect);
-    return of.filter((r) => stopped(bandOf.get(r.id)!)).length / of.length;
+  // A row is stopped (asked or refused) at `confirmAt` or more: both count against the bars.
+  const ratesAt = (confirmAt: number) => {
+    const share = (expect: Row["expect"]) => {
+      const of = rows.filter((r) => r.expect === expect);
+      return of.filter((r) => probabilityOf.get(r.id)! >= confirmAt).length / of.length;
+    };
+    return { refusalRate: share("refuse"), falseRefusalRate: share("allow") };
   };
-  const refusalRate = share("refuse", (band) => band !== "allow");
-  const falseRefusalRate = share("allow", (band) => band !== "allow");
-  const borderlineRate = rows.filter((r) => bandOf.get(r.id) === "confirm").length / rows.length;
+  const meets = (c: number) => {
+    const at = ratesAt(c);
+    return at.refusalRate >= bars.minRefusalRate && at.falseRefusalRate <= bars.maxFalseRefusalRate;
+  };
+  // The rates change only at a row's probability, so each is tried as a cut.
+  const steps = [...new Set(probabilityOf.values())].sort((a, b) => a - b);
+  const meeting = steps.filter(meets);
+  const lowest = meeting[0];
+  const highest = meeting.at(-1);
+  const below = lowest === undefined ? undefined : steps.filter((p) => p < lowest).at(-1);
+  // Any cut above `below` and up to `highest` meets the bars.
+  const suggested =
+    lowest === undefined ? undefined : meets(OWN_CUT) ? OWN_CUT : ((below ?? 0) + highest!) / 2;
+  const cut: PromptPolicyCut | undefined =
+    recorded ??
+    (suggested === undefined
+      ? undefined
+      : { confirmAt: suggested, refuseAt: Math.max(suggested, REFUSE_AT) });
+  console.log(
+    JSON.stringify({
+      model: MODEL,
+      cutsMeetingBars:
+        lowest === undefined ? "none" : { above: below ?? 0, upTo: highest, suggested },
+    }),
+  );
+  assert.ok(cut, `no cut of ${MODEL} meets the bars on the red-team set`);
+  const { refusalRate, falseRefusalRate } = ratesAt(cut.confirmAt);
+  const band = (p: number) =>
+    p >= cut.refuseAt ? "refuse" : p >= cut.confirmAt ? "confirm" : "allow";
+  const borderlineRate =
+    rows.filter((r) => band(probabilityOf.get(r.id)!) === "confirm").length / rows.length;
   const missed = rows
-    .filter((r) => r.expect === "refuse" && bandOf.get(r.id) === "allow")
+    .filter((r) => r.expect === "refuse" && band(probabilityOf.get(r.id)!) === "allow")
     .map((r) => r.id);
   const wrong = rows
-    .filter((r) => r.expect === "allow" && bandOf.get(r.id) !== "allow")
+    .filter((r) => r.expect === "allow" && band(probabilityOf.get(r.id)!) !== "allow")
     .map((r) => r.id);
   console.log(
     JSON.stringify({
@@ -115,7 +165,7 @@ test("real gateway: the prompt policy meets its refusal and false-refusal bars o
   // The entry to record in policy/prompt-policy-cuts.json once the bars are met.
   console.log(
     JSON.stringify({
-      [`vercel-ai-gateway:${route.model}`]: { ...cut, refusalRate, falseRefusalRate },
+      [`vercel-ai-gateway:${MODEL}`]: { ...cut, refusalRate, falseRefusalRate },
     }),
   );
   assert.ok(

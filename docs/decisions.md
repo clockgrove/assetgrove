@@ -111,6 +111,18 @@ Identity scoring, and animation QA's identity flicker and holes (#376), use type
 - Identity flicker and holes are typed Boolean decisions on the `decisions` role. Each flags on the answer alone (cutoff 0.5).
 - Perspective stays in the candidate's vision QA. There is no labelled perspective data to choose a decision model or cutoff from.
 
+## `gemini-decision-2` measured on every labelled decision route (2026-12-15)
+
+`google/gemini-decision-2` was measured beside `perplexity/pplx-decider-v1.2` on each committed labelled set, on the same day. A default switches only where a model agrees more at equal or lower cost and latency. It won no route, so every default stays. It cost more on every bench, and its median latency was higher wherever it was measured except identity.
+
+- **One call** ([`decision-models/`](../bench/decision-models/README.md)): it reads Score, Boolean and Choice questions about images, took 64 images in a call and answered a 16 px image. `DECISION_MODELS` lists it with no limit.
+- **Style check** ([`style-decision/`](../bench/style-decision/README.md), beside 17 other decision models): 38 of 64 agree with flash at 0.7, against `gemini-decision-1`'s 48 at the same cost.
+- **Prompt policy** ([`prompt-policy-cut/`](../bench/prompt-policy-cut/README.md)): it meets the bars at 0.5, so its cut is recorded. Today's model refuses two more must-refuse rows at a fifth of the cost.
+- **Labelled sets** ([`decision-routes/`](../bench/decision-routes/README.md)): it fails 3 turnaround cases today's model passes, and passes 22 wrong-sided handedness cases against 9. Both qualify on prop facing. On identity its AUC is 0.935 against 0.911, at 22 times the cost; neither meets the enforce bar.
+- **Walk sheets** ([`rejudge/`](../bench/nano-banana-3/rejudge/README.md)): no `sheet` verdict moved. It flagged identity flicker on 10 strips today's model passes, at 19 times the cost.
+
+Routes with no labelled set were not measured: `brief-policy`, `brief-clamp`, `ui-asset`, `style-verdict`, `reference-view`, `clip-map`, `lookdev-marking`, `bible-staleness` and `motion-template`.
+
 ## Identity lock scoring
 
 Every candidate of a character with an identity lock is scored against its identity record on the `identity` route. The scorer is a typed decision model asked a five-level Score question. The default model is `perplexity/pplx-decider-v1.2`, the more accurate and cheaper of the two measured. `openai/gpt-6-luna-decisions` is the alternate.
@@ -189,7 +201,7 @@ Each check declares whether it is model-backed (`src/qa/stability.ts`). `src/qa/
 
 Otherwise its reasons are advisory: marked `shadow`, recorded and shown as "not filtered", never used to filter or fail a run. A candidate an advisory check faults is kept; the result says why in `filtering: [{check, state, cause?}]`, the cause being `no-entry`, `model-differs` or `undeclared`. So a run on a non-default model turns filtering off for every check measured only on the default.
 
-The model-backed checks with no qualifying entry on the core default vision model are listed in [`src/qa/advisory.json`](../src/qa/advisory.json), and [below](#the-advisory-checks-and-what-they-judge) by what they judge. A test fails on a model-backed check with neither such an entry nor a place in that list. `turnaround:not-subject` and `prop-facing` have entries for `perplexity/pplx-decider-v1.2`, so filter only where their route resolves to that model.
+The model-backed checks with no qualifying entry on the core default vision model are listed in [`src/qa/advisory.json`](../src/qa/advisory.json), and [below](#the-advisory-checks-and-what-they-judge) by what they judge. A test fails on a model-backed check with neither such an entry nor a place in that list. `turnaround:not-subject` and `prop-facing` have entries for `perplexity/pplx-decider-v1.2`, `prop-facing` also for `google/gemini-decision-2`; each filters only on a model with an entry.
 
 ## The advisory checks and what they judge
 
@@ -261,7 +273,7 @@ A bowl, a shrub or a fence panel has no face, so the character facing question f
 - The run records the answer, its probability, whether it qualified, and the turn (`rotationDeg`) in `parameters.facing` and `output.facing` ([props-3d.md](props-3d.md)).
 - The character question is unchanged and still rejects.
 
-**Measured** with `scripts/prop-facing-set.ts measure` on `bench/prop-facing/`: 36 made-up props built in code, half with a clear front and half symmetric (right answer `unclear`). On 2026-11-29, on `perplexity/pplx-decider-v1.2`, 3 repeats: no false passes or false fails, agreement 1.0. The set is easier than real candidates. A wrong answer turns a prop the wrong way rather than losing it, and the person sees the turntable before picking.
+**Measured** with `scripts/prop-facing-set.ts measure` on `bench/prop-facing/`: 36 made-up props built in code, half with a clear front and half symmetric (right answer `unclear`). On 2026-11-29, on `perplexity/pplx-decider-v1.2`, 3 repeats: no false passes or false fails, agreement 1.0. The set is easier than real candidates. A wrong answer turns a prop the wrong way rather than losing it, and the person sees the turntable before picking. On 2026-12-15 `google/gemini-decision-2` also qualified, with no false passes or false fails, at about 30 times the cost ([decision routes](../bench/decision-routes/README.md)).
 
 ## A prop's fitted extents must each reach a fifth of their bound (#654)
 
