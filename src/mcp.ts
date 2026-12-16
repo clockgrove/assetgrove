@@ -33,7 +33,13 @@ import { commands } from "./commands/registry.ts";
 import { resultDocument } from "./commands/result.ts";
 import { availableCommands, errorOutcome, runCommand, toolInputSchema } from "./commands/runner.ts";
 import type { CommandSpec, Outcome, RunContext } from "./commands/types.ts";
-import { clientOf, confirmForm, elicitationPort } from "./confirm/mcp.ts";
+import {
+  clientOf,
+  confirmForm,
+  elicitationPort,
+  FORM_OUTCOMES,
+  formOutcome,
+} from "./confirm/mcp.ts";
 import type { FormAnswer, SealedRequest } from "./confirm/mcp.ts";
 import { digestOf } from "./confirm/records.ts";
 import { InputError, ProviderError } from "./errors.ts";
@@ -138,6 +144,8 @@ const outputSchema = {
     ok: { type: "boolean" },
     exitCode: { type: "integer" },
     command: { type: ["string", "null"] },
+    /** How the call's confirmation form ended (src/confirm/mcp.ts); absent when it asked no one. */
+    form: { type: "string", enum: [...FORM_OUTCOMES] },
     error: {
       type: "object",
       properties: { code: { type: "string" }, message: { type: "string" } },
@@ -466,7 +474,11 @@ async function callTool(
   callCtx.via = "mcp";
   const outcome = await runCommand(spec, full, callCtx);
   const asked = port?.asked();
-  if (asked === undefined || outcome.error?.code !== "confirmation_required") return outcome;
+  if (asked === undefined || outcome.error?.code !== "confirmation_required") {
+    // The result says how the form this call answered ended, or that none could be shown.
+    const form = formOutcome(answer, outcome.error?.code);
+    return form === undefined ? outcome : { ...outcome, fields: { ...outcome.fields, form } };
+  }
   let links: Awaited<ReturnType<TreeServer["candidateLinks"]>> = [];
   try {
     if (asked.kind === "pick" && typeof asked.details["run"] === "string") {
@@ -476,10 +488,11 @@ async function callTool(
   } catch (error) {
     return errorOutcome(error);
   }
+  const resources = links.map(({ name, mimeType, uri }) => ({ name, mimeType, uri }));
   const shown =
     links.length === 0
       ? asked
-      : { ...asked, details: { ...asked.details, candidateResources: links } };
+      : { ...asked, details: { ...asked.details, candidateResources: resources } };
   return {
     form: confirmForm(shown),
     sealed: { tool, args: argsDigest, kind: asked.kind, id: asked.id },

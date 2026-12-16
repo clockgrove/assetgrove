@@ -21,6 +21,7 @@ import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
+import { shownId } from "../../src/confirm/prompt.ts";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { FORM_WAIT_MS } from "../../src/mcp.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -169,8 +170,9 @@ test("stage over MCP: an accepted spend form writes the record (method elicitati
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
   assert.deepEqual(fields(forms[0]!), ["approve"]);
-  assert.match(forms[0]!.message, /forecastUsd/);
-  assert.match(forms[0]!.message, /digest/);
+  // The form shows the digest shortened; the record is bound to all of it.
+  assert.ok(forms[0]!.message.includes(shownId(doc["digest"])), forms[0]!.message);
+  assert.equal(doc["form"], "accepted");
   const saved = await record(doc["digest"]);
   assert.equal(saved["method"], "elicitation");
   assert.equal(saved["kind"], "spend");
@@ -269,8 +271,11 @@ test("pick over MCP: the pick form chooses the candidate, the unapproved validat
   const saved = await record(doc["confirmation"].digest);
   assert.equal(saved["client"], CLIENT);
   assert.equal(saved["protocolVersion"], MODERN);
-  const hash = /hash: ([0-9a-f]{64})/.exec(forms[1]!.message)![1]!;
-  const approval = JSON.parse(await readFile(join(approvalsDir, `${hash}.json`), "utf8")) as Doc;
+  // The command form shows its hash's first characters; the approval is named for all of it.
+  const shown = /hash: ([0-9a-f]+)…/.exec(forms[1]!.message)![1]!;
+  const named = (await readdir(approvalsDir)).filter((f) => f.startsWith(shown));
+  assert.equal(named.length, 1);
+  const approval = JSON.parse(await readFile(join(approvalsDir, named[0]!), "utf8")) as Doc;
   assert.equal(approval["kind"], "validator");
   assert.equal(approval["method"], "elicitation");
   assert.equal(doc["validator"].accepted, true);
@@ -438,8 +443,8 @@ test("library adopt over MCP: the pick form names the run and its profile, and a
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
-  assert.match(forms[0]!.message, /profile synthetic-grove \(sha256 [0-9a-f]{64}\)/);
-  assert.match(forms[0]!.message, /of the run \S+ \(/);
+  assert.match(forms[0]!.message, /profile synthetic-grove of the run \S+/);
+  assert.match(forms[0]!.message, /profileSha256: [0-9a-f]{64}/);
   assert.equal(doc["confirmation"].method, "elicitation");
   assert.equal(doc["version"], 2);
   const saved = await record(doc["confirmation"].digest);

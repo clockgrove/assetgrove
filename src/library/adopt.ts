@@ -182,8 +182,9 @@ export function adoptRequest(
     kind: "pick",
     id,
     summary:
-      `adopt the hand-edited ${asset.resource} as version ${number + 1} of ${asset.assetId} (sha256 ${edited.sha256}), replacing version ${number} (sha256 ${current.sha256}); ` +
-      `handed off by the profile ${source.profile.name} (sha256 ${source.profileSha256}) of the ${source.kind} ${source.run} (${source.record})` +
+      // Each hash and path is a detail line of its own: the first line stays short.
+      `adopt the hand-edited ${asset.resource} as version ${number + 1} of ${asset.assetId}, replacing version ${number}, ` +
+      `handed off by the profile ${source.profile.name} of the ${source.kind} ${source.run}` +
       (terms === undefined ? "" : `; ${shownTermsText(terms)}`),
     details: {
       asset: asset.assetId,

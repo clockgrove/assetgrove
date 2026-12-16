@@ -283,10 +283,11 @@ export function limitField(provider: string): string {
 }
 
 /**
- * One provider's limit as a person reads it: the provider, the kind, the amount and the period,
- * and for kind `unlimited` whether a key with no limit is accepted (it is written only then).
+ * A provider's limit as a person reads it, on the line its field path names: the amount, the kind
+ * and the period, and for kind `unlimited` whether a key with no limit is accepted (it is written
+ * only then).
  */
-export function limitWords({ provider, limit }: ProposedLimit): string {
+function limitWords(limit: ProviderLimit): string {
   const amount =
     limit.usd !== undefined ? `limit of ${dollars(limit.usd)}` : "limit with no amount stated";
   const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
@@ -296,7 +297,7 @@ export function limitWords({ provider, limit }: ProposedLimit): string {
       : unaccepted(limit)
         ? ", a key with no limit not accepted, so this limit is not written"
         : ", a key with no limit accepted";
-  return `${provider}: ${amount}, kind ${limit.kind}${period}${unlimited}`;
+  return `${amount}, kind ${limit.kind}${period}${unlimited}`;
 }
 
 /**
@@ -309,7 +310,7 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
   for (const [field, value] of Object.entries(change.caps ?? {}))
     details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
   for (const proposed of change.limits ?? [])
-    details[limitField(proposed.provider)] = limitWords(proposed);
+    details[limitField(proposed.provider)] = limitWords(proposed.limit);
   if (change.acknowledgeHolds !== undefined)
     details["spend.acknowledgedHolds"] = change.acknowledgeHolds.join(", ");
   if (change.acknowledgeBlobs !== undefined)
@@ -352,12 +353,15 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
   checkShownLimits(normal.limits ?? []);
   const body = { command: "settings change" as const, settings: settingsPath, change: normal };
   const id = digestOf(body);
-  const details = { settings: settingsPath, ...changeDetails(normal), digest: id };
+  const shown = changeDetails(normal);
+  // The changes first, then the file once; the first line only counts them, so it stays short.
+  const details = { ...shown, settings: settingsPath, digest: id };
   checkShownLines(details);
+  const count = Object.keys(shown).length;
   return {
     kind: "settings",
     id,
-    summary: `change the developer settings ${settingsPath}`,
+    summary: `change ${count} developer setting${count === 1 ? "" : "s"}`,
     details,
     body,
   };
