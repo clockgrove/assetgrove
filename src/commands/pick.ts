@@ -128,7 +128,7 @@ export async function pickRequest(
   // by pick at write time, and a changed run shows as a new request digest (plan_changed).
   const verified = await verifiedCandidates(runDir, candidates);
   // A form holds no image, audio or model: it names what the agent sent the person before it.
-  const previews = stagedPreviews(runDir, candidates, verified);
+  const previews = stagedPreviews(runDir, run.spec.assetId, candidates, verified);
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
   const matches = (await exactMatches(profile, resolve(target), hashes)).filter(
     (m) => m.assetId !== current.assetId || m.sha256 !== current.sha256,

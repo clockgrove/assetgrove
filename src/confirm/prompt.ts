@@ -132,9 +132,10 @@ function detailLines(name: string, value: unknown): string[] {
 }
 
 /**
- * A pick's `previews` as a person reads them (#1079): how many the agent sent just before the
- * confirmation, then each one's caption and file name, so they know to look above the form.
- * Undefined when the value is not a list of captioned files.
+ * A pick's `previews` as a person reads them (#1079): how many of those the agent sent above are
+ * of what it picks, then each one's caption and file name, as the run's result gave them; no
+ * position, since the agent sent every candidate's. Undefined when the value is not a list of
+ * captioned files.
  */
 function previewLines(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.length === 0) return undefined;
@@ -142,12 +143,12 @@ function previewLines(value: unknown): string[] | undefined {
   if (!items.every((p) => typeof p?.caption === "string" && typeof p.path === "string"))
     return undefined;
   return [
-    `${items.length} preview${items.length === 1 ? "" : "s"} sent to you just before this, in this order: look above`,
-    ...items.map((p, i) => {
+    `${items.length} preview${items.length === 1 ? "" : "s"} of what this picks, sent to you above, captioned:`,
+    ...items.map((p) => {
       const name = (p.path as string).split(/[\\/]/).pop() ?? "";
       // An audio master is the staged file itself: its sha256 is what the digest covers.
       const sha = typeof p.sha256 === "string" ? `, sha256 ${p.sha256}` : "";
-      return `preview ${i + 1}: ${scalarText(p.caption as string)} (${scalarText(name)}${scalarText(sha)})`;
+      return `${scalarText(p.caption as string)} (${scalarText(name)}${scalarText(sha)})`;
     }),
   ];
 }

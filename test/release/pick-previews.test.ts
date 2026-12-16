@@ -1,8 +1,8 @@
 /**
- * What a person looks at before confirming a pick (#1079): a turnaround run's result and its pick
- * form list each passing candidate's comparison picture, the candidate's views above the photos
- * it was made from; a batch pick's one form lists every entry's; and the form's message says how
- * many were sent and what each is.
+ * What a person looks at before confirming a pick (#1079): a turnaround run's result lists each
+ * passing candidate's comparison picture, the candidate's views above the photos it was made
+ * from; a pick's form, and a batch pick's one form, name those of what it picks by the caption and
+ * file name the run's result gave them.
  */
 import "../fixtures/env.ts";
 import { approve, approveProfile, useAttended } from "../fixtures/env.ts";
@@ -13,7 +13,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest } from "@modelcontextprotocol/client";
 import { pickRequest } from "../../src/commands/pick.ts";
@@ -45,8 +45,21 @@ async function world() {
   return { bible, profile, photos, paths, runs: join(dir, "runs") };
 }
 
+/** A provider script whose candidate 2 is drawn like candidate 1, so both pass. */
+async function bothPass(): Promise<string> {
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-script-")));
+  const script = join(dir, "both-pass.ts");
+  const base = JSON.stringify(pathToFileURL(SCRIPT).href);
+  await writeFile(
+    script,
+    `import base from ${base};\nexport default { ...base, image: (r: { prompt: string }) => base.image({ ...r, prompt: r.prompt.replace("Candidate 2 of", "Candidate 1 of") }) };\n`,
+  );
+  approve(script);
+  return script;
+}
+
 /** A scripted turnaround of `subject`: candidate c1 passes, c2 has an empty back cell. */
-async function turnaround(w: Awaited<ReturnType<typeof world>>, subject: string) {
+async function turnaround(w: Awaited<ReturnType<typeof world>>, subject: string, script = SCRIPT) {
   const r = await cli([
     "turnaround",
     "--subject",
@@ -61,7 +74,7 @@ async function turnaround(w: Awaited<ReturnType<typeof world>>, subject: string)
     "--candidates",
     "2",
     "--provider-script",
-    SCRIPT,
+    script,
     "--json",
   ]);
   assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -111,16 +124,18 @@ async function formMessages(tool: string, args: Record<string, unknown>): Promis
   return forms.map((f) => f.message);
 }
 
-/** The message names how many previews were sent, then each one's caption and file, in order. */
+/**
+ * The message says how many previews are of what it picks, then names each by exactly the caption
+ * and file name it was sent with, and claims no position among those sent.
+ */
 function namesPreviews(message: string, previews: PickPreview[]): void {
   const lines = message.split("\n");
   const first = lines.findIndex((l) => l.includes(previews[0]!.caption));
   assert.ok(first > 0, message);
   assert.ok(lines[first - 1]!.includes(String(previews.length)), message);
-  for (const [i, p] of previews.entries()) {
-    assert.ok(lines[first + i]!.includes(p.caption), message);
-    assert.ok(lines[first + i]!.includes(basename(p.path)), message);
-  }
+  for (const [i, p] of previews.entries())
+    assert.equal(lines[first + i], `- ${p.caption} (${basename(p.path)})`, message);
+  assert.doesNotMatch(message, /preview \d|in this order|entry \d+,/);
 }
 
 test("a turnaround pick's previews are each passing candidate's views above the photos it was made from, named in the form", async () => {
@@ -131,6 +146,10 @@ test("a turnaround pick's previews are each passing candidate's views above the 
   assert.deepEqual(
     previews.map((p) => [p.candidate, p.shows, p.mediaType, basename(p.path)]),
     [["c1", "comparison", "image/png", "compare-c1.png"]],
+  );
+  assert.ok(
+    !existsSync(join(run.runDir, "compare-c2.png")),
+    "no picture of a candidate that failed",
   );
   const preview = previews[0]!;
   assert.ok(existsSync(preview.path));
@@ -157,24 +176,38 @@ test("a turnaround pick's previews are each passing candidate's views above the 
   namesPreviews(message!, previews);
 });
 
-test("a batch pick's one form lists one picture per run, by entry", async () => {
+test("a batch pick of named candidates names, of every preview sent, those it picks, as the runs captioned them", async () => {
   const w = await world();
-  const fern = await turnaround(w, "fern");
-  const moss = await turnaround(w, "moss");
+  const script = await bothPass();
+  const fern = await turnaround(w, "fern", script);
+  const moss = await turnaround(w, "moss", script);
+  // Every passing candidate's picture is in its run's result, captioned with subject and candidate.
+  for (const [subject, run] of [
+    ["fern", fern],
+    ["moss", moss],
+  ] as const)
+    assert.deepEqual(
+      (run.previews ?? []).map((p) => [
+        p.candidate,
+        basename(p.path),
+        p.caption.split(" on top")[0],
+      ]),
+      [
+        ["c1", "compare-c1.png", `${subject} c1`],
+        ["c2", "compare-c2.png", `${subject} c2`],
+      ],
+    );
   const entries = [
-    { run: fern.runDir, candidate: "c1" },
+    { run: fern.runDir, candidate: "c2" },
     { run: moss.runDir, candidate: "c1" },
   ];
   const { request } = await pickBatchRequest(entries);
   const previews = request.details["previews"] as Array<PickPreview & { entry: number }>;
-  assert.deepEqual(
-    previews.map((p) => [p.entry, p.candidate, p.shows, p.path]),
-    [
-      [1, "c1", "comparison", join(fern.runDir, "compare-c1.png")],
-      [2, "c1", "comparison", join(moss.runDir, "compare-c1.png")],
-    ],
-  );
-  for (const p of previews) assert.ok(existsSync(p.path), p.path);
+  // The same objects the agent sent, caption included, with the entry each belongs to.
+  assert.deepEqual(previews, [
+    { ...fern.previews![1]!, entry: 1 },
+    { ...moss.previews![0]!, entry: 2 },
+  ]);
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);

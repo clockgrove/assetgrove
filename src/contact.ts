@@ -391,22 +391,25 @@ async function candidateImages(
 
 /**
  * Writes `<runDir>/contact.png` for rows and references, and, when there are references, each
- * row's comparison picture but a filtered row's (`comparisonFile`), unless `comparisons` is false.
- * Returns the sheet's file name and layout, and the comparison files written.
+ * row's comparison picture but a filtered row's (`comparisonFile`): none when `comparisons` is
+ * false, only the rows it holds the numbers of when it is a set. Returns the sheet's file name and
+ * layout, and the comparison files written.
  */
 export async function writeContactRows(
   runDir: string,
   rows: ContactRow[],
   references: Raster[],
-  options: { comparisons?: boolean } = {},
+  options: { comparisons?: boolean | ReadonlySet<number> } = {},
 ): Promise<{ file: string; cells: ContactCellBox[]; comparisons: string[] } | undefined> {
   if (rows.length === 0) return undefined;
   const sheet = renderContact(rows, references);
   await writeFile(join(runDir, CONTACT_SHEET_FILE), encodePng(sheet.raster));
   const comparisons: string[] = [];
-  if (options.comparisons !== false && references.length > 0)
+  const compared = options.comparisons ?? true;
+  if (compared !== false && references.length > 0)
     for (const row of rows) {
-      if (row.filteredBy !== undefined) continue;
+      if (row.filteredBy !== undefined || (compared !== true && !compared.has(row.number)))
+        continue;
       const file = comparisonFile(row.number);
       await writeFile(join(runDir, file), encodePng(renderComparison(row, references)));
       comparisons.push(file);

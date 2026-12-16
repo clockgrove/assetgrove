@@ -419,6 +419,16 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
   // A target reads each clip's loop flag from the animation's extras, matching the manifest.
   assert.deepEqual(glb.json.animations?.[0]?.["extras"], { loop: true });
   assert.ok(measure(glb).bones > 0);
+  // Staged bytes that changed are no longer what any picture shows: the pick lists none of them.
+  const stagedPath = join(w.runs, run["runId"], c1.file);
+  await writeFile(stagedPath, Buffer.concat([staged, Buffer.from(" ")]));
+  const stale = await pickRequest({
+    run: join(w.runs, run["runId"]),
+    candidate: "c1",
+    target: w.target,
+  });
+  assert.equal(stale.details["previews"], undefined);
+  await writeFile(stagedPath, staged);
 
   const picked = await cli([
     "pick",

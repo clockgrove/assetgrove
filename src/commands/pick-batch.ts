@@ -200,7 +200,7 @@ export async function pickBatchRequest(
 ): Promise<{ request: KindRequest; picks: KindRequest[] }> {
   const picks: KindRequest[] = [];
   const lines: Record<string, string> = {};
-  // Each entry's previews, in order: what the agent sends before the one form (#1079).
+  // Each entry's previews, as its run's result captions them (#1079): the agent sent those.
   const previews: Array<PickPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {
     const pick = await forEntry(i, entry, async () => {
@@ -211,7 +211,7 @@ export async function pickBatchRequest(
         );
       lines[`entry ${i + 1}`] = await entryLine(entry, planned);
       for (const p of (planned.details["previews"] ?? []) as PickPreview[])
-        previews.push({ ...p, entry: i + 1, caption: `entry ${i + 1}, ${p.caption}` });
+        previews.push({ ...p, entry: i + 1 });
       return planned;
     });
     picks.push(pick);
