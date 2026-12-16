@@ -35,11 +35,13 @@ function encoder(load: Load): Promise<Encoder> {
         if (!rejection.includes(l)) process.off("unhandledRejection", l);
     }
   });
-  if (load === LOAD)
-    loaded = loading.catch((error: unknown) => {
+  if (load === LOAD) {
+    loaded = loading;
+    // A failed load is tried again next time; this handles the rejection, the caller gets it.
+    loading.catch(() => {
       loaded = undefined;
-      throw error;
     });
+  }
   return loading;
 }
 

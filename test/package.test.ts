@@ -143,12 +143,14 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       { cwd: install },
     );
     await stat(join(install, "node_modules/.bin/assetgrove"));
-    // The ElevenLabs SDK, about 30,000 files, is an optional peer: a default install leaves it out.
-    // Its install line names the peer version, which must be the version the tests run.
-    const sdk = "@elevenlabs/elevenlabs-js";
-    assert.equal(existsSync(join(install, "node_modules", sdk)), false);
+    // The ElevenLabs SDK, about 30,000 files, and the MP4 encoder are optional peers: a default
+    // install leaves them out. Each install line names the peer version, which must be the version
+    // the tests run.
     const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-    assert.equal(manifest.peerDependencies[sdk], manifest.devDependencies[sdk]);
+    for (const sdk of ["@elevenlabs/elevenlabs-js", "h264-mp4-encoder"]) {
+      assert.equal(existsSync(join(install, "node_modules", sdk)), false);
+      assert.equal(manifest.peerDependencies[sdk], manifest.devDependencies[sdk]);
+    }
     const installed = join(install, "node_modules/@clockgrove/assetgrove");
     if (prebuilt) {
       // The installed package directory holds exactly the tarball's files.
@@ -271,11 +273,20 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
           ...["--runs", file("runs"), "--json"],
         ])
       ).stdout,
-    ) as { candidates: { fields: { rig: { template: string; sha256: string } } }[] };
+    ) as {
+      candidates: { fields: { rig: { template: string; sha256: string } } }[];
+      previewsSkipped?: { candidate: string; reason: string }[];
+    };
     assert.deepEqual(rig.candidates[0]?.fields.rig, {
       template: "assetgrove:quadruped-digitigrade",
       sha256: sha256(await readFile(join(installed, "rig/templates/quadruped-digitigrade.json"))),
     });
+    // The optional MP4 encoder is not in the default install: the clip loops are skipped, said.
+    const peer = `h264-mp4-encoder@${manifest.peerDependencies["h264-mp4-encoder"]}`;
+    assert.ok(
+      rig.previewsSkipped?.[0]?.reason.includes(`npm install -D ${peer}`),
+      JSON.stringify(rig),
+    );
 
     // Core works without search: installed alone, find exits 2 extension_unavailable, naming
     // the package that would fill the slot. The fixture's settings list no extension.
