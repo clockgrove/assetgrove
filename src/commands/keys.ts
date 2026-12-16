@@ -10,6 +10,7 @@ import {
   writeRegistration,
 } from "../harness-config.ts";
 import { CORE_ADAPTERS } from "../providers/adapter.ts";
+import { projectHolding } from "../settings.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -28,8 +29,10 @@ export const keysCommand = defineCommand<KeysArgs>({
 then writes the server's user-scope registration (name assetgrove, command node, this CLI's mcp)
 with those variables as its env into the harness's config file: claude-code ~/.claude.json
 (CLAUDE_CONFIG_DIR/.claude.json), copilot-cli ~/.copilot/mcp-config.json, codex
-~/.codex/config.toml (CODEX_HOME). --config names the file instead. The rest of the file stays; an
-existing assetgrove entry is replaced and its other env variables are kept. An empty answer keeps
+~/.codex/config.toml (CODEX_HOME). --config names the file instead; a file inside a Git work tree (the
+current directory's project) is refused before any prompt. The rest of the file stays; an existing
+assetgrove entry keeps its other settings (tools, enabled) and env variables, and is written only if
+it did not change while keys was asking. The file is written owner-only (0600). An empty answer keeps
 that variable's current value. Prints each variable as set, unchanged or not set, never a value, its
 length or prefix. CLI only, so a key never passes through the agent; exits 2 without a TTY on stdin
 and stderr, for claude-code-cloud and other (no user-scope file: cloud takes the environment's
@@ -93,7 +96,13 @@ the server sees each key.`,
         listed.push({ provider: k.providerId, keyEnv: k.keyEnv });
 
     const path = harnessConfigPath(kind, env, args.config);
-    const current = readRegistration(kind, path) ?? {};
+    const project = projectHolding(path);
+    if (project !== undefined)
+      throw new InputError(
+        `${path} is inside the project ${project}; the registration holds keys, so it must live outside every repository`,
+      );
+    const registered = readRegistration(kind, path);
+    const current = registered ?? {};
     const entered: Record<string, string> = {};
     for (const { provider, keyEnv } of listed) {
       const answer = await secret(
@@ -114,7 +123,7 @@ the server sees each key.`,
     const cli = fileURLToPath(
       new URL(import.meta.url.endsWith(".ts") ? "../cli.ts" : "../cli.js", import.meta.url),
     );
-    writeRegistration(kind, path, { command: "node", args: [cli, "mcp"], env: merged });
+    writeRegistration(kind, path, { command: "node", args: [cli, "mcp"], env: merged }, registered);
 
     const keys = listed.map((l) => ({
       provider: l.provider,

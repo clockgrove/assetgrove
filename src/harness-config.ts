@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
@@ -58,28 +58,63 @@ function parseTomlFile(path: string, text: string): Record<string, unknown> {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
-/** The env of the server's existing registration; undefined when there is none. */
-export function readRegistration(
+function entryIn(
+  root: Record<string, unknown>,
   harness: FileHarness,
-  path: string,
-): Record<string, string> | undefined {
-  const text = readText(path);
-  if (text === undefined || text.trim() === "") return undefined;
-  const root = harness === "codex" ? parseTomlFile(path, text) : parseJson(path, text);
+): Record<string, unknown> | undefined {
   const servers = root[harness === "codex" ? "mcp_servers" : "mcpServers"];
   const entry = isRecord(servers) ? servers[SERVER_NAME] : undefined;
-  if (!isRecord(entry)) return undefined;
+  return isRecord(entry) ? entry : undefined;
+}
+
+function envOf(entry: Record<string, unknown> | undefined): Record<string, string> | undefined {
+  if (entry === undefined) return undefined;
   const env = isRecord(entry["env"]) ? entry["env"] : {};
   return Object.fromEntries(
     Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string"),
   );
 }
 
-function entryOf(harness: Exclude<FileHarness, "codex">, server: ServerRegistration) {
+function parsed(harness: FileHarness, path: string, text: string): Record<string, unknown> {
+  if (text.trim() === "") return {};
+  return harness === "codex" ? parseTomlFile(path, text) : parseJson(path, text);
+}
+
+/** The env of the server's existing registration; undefined when there is none. */
+export function readRegistration(
+  harness: FileHarness,
+  path: string,
+): Record<string, string> | undefined {
+  return envOf(entryIn(parsed(harness, path, readText(path) ?? ""), harness));
+}
+
+/**
+ * The entry written: the existing one's other settings (a Copilot `tools` list, Codex's `enabled`,
+ * a timeout) kept as they are, with this server's transport, command, args and env.
+ */
+function entryOf(
+  harness: FileHarness,
+  existing: Record<string, unknown> | undefined,
+  server: ServerRegistration,
+): Record<string, unknown> {
   const { command, args, env } = server;
-  return harness === "claude-code"
-    ? { type: "stdio", command, args, env }
-    : { type: "local", command, args, tools: ["*"], env };
+  if (harness === "codex") return { ...existing, command, args, env };
+  if (harness === "claude-code") return { ...existing, type: "stdio", command, args, env };
+  return { tools: ["*"], ...existing, type: "local", command, args, env };
+}
+
+/** The parsed file without this server's entry, to check that nothing else changed. */
+function withoutEntry(harness: FileHarness, root: Record<string, unknown>): unknown {
+  const key = harness === "codex" ? "mcp_servers" : "mcpServers";
+  const copy: Record<string, unknown> = { ...root };
+  if (isRecord(copy[key])) {
+    const servers: Record<string, unknown> = { ...copy[key] };
+    delete servers[SERVER_NAME];
+    // A table the entry alone made (or emptied) is no other value.
+    if (Object.keys(servers).length === 0) delete copy[key];
+    else copy[key] = servers;
+  }
+  return JSON.parse(JSON.stringify(copy));
 }
 
 const HEADER = /^\s*\[\[?\s*mcp_servers\s*\.\s*["']?assetgrove["']?\s*(\.[^\]]*)?\]\]?/;
@@ -95,48 +130,64 @@ function withoutServerTables(text: string): string {
   return kept.join(eol).replace(/(\r?\n)+$/, "");
 }
 
-function tomlText(path: string, existing: string, server: ServerRegistration): string {
-  const table = { mcp_servers: { [SERVER_NAME]: server } };
+function tomlText(existing: string, entry: Record<string, unknown>): string {
+  const table = { mcp_servers: { [SERVER_NAME]: entry } };
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
   const rest = withoutServerTables(existing);
   const added = stringifyToml(table).replace(/\r?\n/g, eol);
-  const text = `${rest === "" ? "" : `${rest}${eol}${eol}`}${added}${eol}`;
-  const written = parseTomlFile(path, text);
-  const back = (written["mcp_servers"] as Record<string, unknown> | undefined)?.[SERVER_NAME];
-  if (!isDeepStrictEqual(JSON.parse(JSON.stringify(back ?? null)), server))
-    throw new InputError(
-      `${path} defines mcp_servers.${SERVER_NAME} in a form keys cannot replace; remove it and run keys again`,
-    );
-  return text;
+  return `${rest === "" ? "" : `${rest}${eol}${eol}`}${added}${eol}`;
 }
 
-function jsonText(path: string, existing: string, entry: unknown): string {
+function jsonText(existing: string, entry: unknown): string {
   const text = existing.trim() === "" ? "{}" : existing;
-  parseJson(path, text);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const edits = modify(text, ["mcpServers", SERVER_NAME], entry, {
     formattingOptions: { insertSpaces: true, tabSize: 2, eol },
   });
   const next = applyEdits(text, edits);
-  parseJson(path, next);
   return next.endsWith(eol) ? next : `${next}${eol}`;
 }
 
-/** Writes the server's registration into the harness's file, keeping the rest of the file. */
+/**
+ * Writes the server's registration into the harness's file, keeping the rest of the file and the
+ * entry's other settings. `expectedEnv` is the registration's env the caller read before asking
+ * (undefined: none); when the file now holds another, it changed meanwhile and nothing is written.
+ * The new text is checked to hold every other value of the file unchanged and exactly this entry,
+ * and is written owner-only (0600), as it holds keys.
+ */
 export function writeRegistration(
   harness: FileHarness,
   path: string,
   server: ServerRegistration,
+  expectedEnv?: Record<string, string>,
 ): void {
   const existing = readText(path) ?? "";
-  const text =
-    harness === "codex"
-      ? tomlText(path, existing, server)
-      : jsonText(path, existing, entryOf(harness, server));
+  const before = parsed(harness, path, existing);
+  const current = entryIn(before, harness);
+  if (!isDeepStrictEqual(envOf(current), expectedEnv))
+    throw new InputError(
+      `${path}'s ${SERVER_NAME} registration changed while keys was asking; nothing was written, run keys again`,
+    );
+  const entry = entryOf(harness, current, server);
+  const text = harness === "codex" ? tomlText(existing, entry) : jsonText(existing, entry);
+  let after: Record<string, unknown>;
+  try {
+    after = parsed(harness, path, text);
+  } catch {
+    after = {};
+  }
+  const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as unknown;
+  if (
+    !isDeepStrictEqual(plain(entryIn(after, harness)), plain(entry)) ||
+    !isDeepStrictEqual(withoutEntry(harness, after), withoutEntry(harness, before))
+  )
+    throw new InputError(
+      `${path} defines ${SERVER_NAME} in a form keys cannot replace without changing the rest of the file; nothing was written, edit it by hand`,
+    );
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true });
-  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
   const temp = join(dir, `.${randomBytes(6).toString("hex")}.tmp`);
-  writeFileSync(temp, text, { mode });
+  writeFileSync(temp, text, { mode: 0o600 });
+  chmodSync(temp, 0o600);
   renameSync(temp, path);
 }

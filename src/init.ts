@@ -855,7 +855,9 @@ export async function initProject(
       ? undefined
       : {
           keyEnvs: [...new Set(keyed.map((f) => f.keyEnv!))],
-          providerIds: keyed.map((f) => f.providerId),
+          // Only the requested adapters: keys adds the settings' entries itself, and refuses an id
+          // that is no adapter (a configured provider such as `hosted`).
+          providerIds: providers,
         },
   );
   const suggested = suggestedRoutes(context.settings, projection);

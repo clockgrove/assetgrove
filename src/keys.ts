@@ -69,7 +69,9 @@ function names(items: readonly string[]): string {
 }
 
 function keysCommand(harness: Harness, listed: ListedKeys): string {
-  return `keys --harness ${harness} --providers ${listed.providerIds.join(",")}`;
+  return listed.providerIds.length === 0
+    ? `keys --harness ${harness}`
+    : `keys --harness ${harness} --providers ${listed.providerIds.join(",")}`;
 }
 
 function keysText(harness: Harness, file: string, listed: ListedKeys): string {

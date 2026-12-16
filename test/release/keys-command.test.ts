@@ -1,6 +1,14 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -98,4 +106,78 @@ test("keys refuses without a secret prompt, writes nothing on cancel, keeps an e
   );
   assert.equal(none.exitCode, 2);
   assert.equal(existsSync(file), false);
+});
+
+test("keys refuses a config file inside the project before asking", async () => {
+  const file = join(process.cwd(), "keys-command-inside.json");
+  let asked = false;
+  const out = await run(
+    "claude-code",
+    file,
+    port(() => {
+      asked = true;
+      return "synthetic";
+    }),
+  );
+  assert.equal(out.exitCode, 2);
+  assert.equal(asked, false);
+  assert.equal(existsSync(file), false);
+});
+
+test("keys writes the file owner-only, even over a 0644 file", async () => {
+  if (process.platform === "win32") return;
+  const file = join(dir, "mode.json");
+  writeFileSync(file, "{}");
+  chmodSync(file, 0o644);
+  assert.equal((await run("claude-code", file, port(typed))).exitCode, 0);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+});
+
+test("keys keeps an existing entry's access and enablement settings", async () => {
+  const copilot = join(dir, "mcp-config.json");
+  writeFileSync(
+    copilot,
+    JSON.stringify({
+      mcpServers: { assetgrove: { type: "local", command: "old", tools: ["doctor"] } },
+    }),
+  );
+  assert.equal((await run("copilot-cli", copilot, port(typed))).exitCode, 0);
+  const entry = JSON.parse(readFileSync(copilot, "utf8")).mcpServers.assetgrove;
+  assert.deepEqual(entry.tools, ["doctor"]);
+  assert.deepEqual(entry.env, ANSWERS);
+
+  const codex = join(dir, "enabled.toml");
+  writeFileSync(codex, '[mcp_servers.assetgrove]\ncommand = "old"\nenabled = false\n');
+  assert.equal((await run("codex", codex, port(typed))).exitCode, 0);
+  const toml = parse(readFileSync(codex, "utf8")) as {
+    mcp_servers: Record<string, Record<string, unknown>>;
+  };
+  assert.equal(toml.mcp_servers["assetgrove"]?.["enabled"], false);
+  assert.deepEqual({ ...(toml.mcp_servers["assetgrove"]?.["env"] as object) }, ANSWERS);
+});
+
+test("keys refuses a TOML edit that would change another value, writing nothing", async () => {
+  const file = join(dir, "multiline.toml");
+  const text =
+    'developer_instructions = """\nExample:\n[mcp_servers.assetgrove]\ncommand = "node"\n[note]\nend\n"""\n';
+  writeFileSync(file, text);
+  assert.equal((await run("codex", file, port(typed))).exitCode, 2);
+  assert.equal(readFileSync(file, "utf8"), text);
+});
+
+test("keys writes nothing when the registration changed while it was asking", async () => {
+  const file = join(dir, "raced.json");
+  const before = { mcpServers: { assetgrove: { command: "x", env: { TRIPO_API_KEY: "old" } } } };
+  const during = { mcpServers: { assetgrove: { command: "x", env: { TRIPO_API_KEY: "newer" } } } };
+  writeFileSync(file, JSON.stringify(before));
+  const out = await run(
+    "claude-code",
+    file,
+    port((label) => {
+      writeFileSync(file, JSON.stringify(during));
+      return label.startsWith("VERCEL") ? "synthetic-gateway-value" : "";
+    }),
+  );
+  assert.equal(out.exitCode, 2);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), during);
 });

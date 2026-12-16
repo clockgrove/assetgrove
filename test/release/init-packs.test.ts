@@ -150,5 +150,7 @@ test("init names every listed provider's key and gives the keys command", async 
     (s: { id: string }) => s.id === "claude-code.user-scope",
   );
   assert.match(step.detail, /VERCEL_AI_GATEWAY_API_KEY[\s\S]*TRIPO_API_KEY/);
-  assert.match(step.command, /^keys --harness claude-code --providers .*vercel-ai-gateway,tripo$/);
+  // The settings' provider "paint" (adapter keyed:paint) is no adapter id, so keys would refuse it:
+  // the command passes only the requested adapters, and keys adds the settings' entries itself.
+  assert.equal(step.command, "keys --harness claude-code --providers vercel-ai-gateway,tripo");
 });
