@@ -35,6 +35,7 @@ const BUDGETS: Record<string, number> = {
   "AGENTS.md": 1300,
   "docs/testing-hosts.md": 1250,
   "docs/settings.md": 3853,
+  "docs/github-approval.md": 700,
   "docs/keys.md": 750,
   "docs/models.md": 1650,
   "docs/local-style.md": 350,

@@ -229,7 +229,7 @@ export function writeProbe(status: number | undefined): "read-only" | "writes" |
  * environment could comment with: another token-shaped variable, GitHub CLI's hosts file, Git's
  * stored credentials for github.com.
  */
-export function otherCredentials(env: Env = process.env, root?: string): string[] {
+export function otherCredentials(env?: Env, root?: string): string[] {
   const home = homeDir(env);
   const holds = (path: string, pattern: RegExp) =>
     existsSync(path) && statSync(path).isFile() && pattern.test(readFileSync(path, "utf8"));
@@ -276,7 +276,7 @@ export async function confirmOnGithub(
   stateDir: string,
   options: { root?: string; env?: Env } = {},
 ): Promise<GithubApprovalFields> {
-  const env = options.env ?? process.env;
+  const { env } = options;
   const root = options.root ?? gitTopLevel(process.cwd()) ?? process.cwd();
   const token = githubToken(env);
   if (token === undefined)

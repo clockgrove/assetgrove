@@ -1430,3 +1430,13 @@ By kind of asset, from the bench above:
 **Recommendation.** A first-class additive operation on `google/gemini-4-neon` at `thinkingLevel: "low"` for pixel sprites, icons and low-poly 3D props other than vehicles. `astra` fails the 2D format and costs more in 3D. One candidate per subject and arm; a first judging, before metadata was measured on the delivered files, favoured `neon-low` on all sprites.
 
 **No operation, default or route changes here; the maintainer decides.**
+
+## A confirmation on GitHub counts only an approver's own comment (#1120, 2026-12-15)
+
+A Codex cloud task has no form and no terminal. With one GitHub account, the person and Codex's connector act as the same login, so the approval must be one Codex can't give ([github-approval.md](github-approval.md)).
+
+- **A comment, not a review or reaction.** GitHub records `performed_via_github_app` on a comment, and Codex's writes, made through its GitHub App, carry `chatgpt-codex-connector`. A review carries no such field, and a pull request's author can't approve it. A reaction shows no app either.
+- **Not a deployment approval.** It needs a workflow and a protected environment in the game's repository, and with "Prevent self-review" on, the person who triggered it can't approve.
+- **The reading token must fail to write.** Before it reads a decision, Assetgrove posts an empty comment with the token. A real read-only Actions token got 403; a token that can write got 422 and wrote nothing. Comparing the token's user with the approver can't work, because with one account they are the same.
+- **After the latest push.** GitHub's activity log times each push. An approval made before the branch's latest push doesn't count, so a request that ran and was pushed needs a new approval. Commit dates are the agent's, so they aren't used.
+- **Octokit.** `@octokit/core` with `@octokit/plugin-paginate-rest`, GitHub's own SDK, sent through the guarded `fetch` to `api.github.com` only. It adds about 6.7 MB to the install, 5.2 MB of it type definitions.
