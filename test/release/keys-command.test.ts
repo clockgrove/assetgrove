@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -122,6 +125,28 @@ test("keys refuses a config file inside the project before asking", async () => 
   assert.equal(out.exitCode, 2);
   assert.equal(asked, false);
   assert.equal(existsSync(file), false);
+});
+
+test("keys writes a config symlinked from inside the project at its target outside it", async (t) => {
+  const outside = join(dir, "linked-target.json");
+  writeFileSync(outside, '{ "theme": "dark" }');
+  const link = join(process.cwd(), "keys-command-link.json");
+  rmSync(link, { force: true });
+  try {
+    symlinkSync(outside, link);
+  } catch {
+    t.skip("symlinks are not available here");
+    return;
+  }
+  try {
+    assert.equal((await run("claude-code", link, port(typed))).exitCode, 0);
+    assert.equal(lstatSync(link).isSymbolicLink(), true);
+    const json = JSON.parse(readFileSync(outside, "utf8"));
+    assert.equal(json.theme, "dark");
+    assert.deepEqual(json.mcpServers.assetgrove.env, ANSWERS);
+  } finally {
+    rmSync(link, { force: true });
+  }
 });
 
 test("keys writes the file owner-only, even over a 0644 file", async () => {

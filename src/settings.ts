@@ -802,7 +802,7 @@ function readFileIfAny(path: string): string | undefined {
  * `path`, or of its nearest existing ancestor; undefined when none does.
  */
 export function projectHolding(path: string, options: LoadOptions = {}): string | undefined {
-  const real = realIfExists(resolve(path));
+  const real = realPathOf(path);
   const platform = options.platform ?? process.platform;
   return projectRoots(options).find((root) => isInside(real, root, platform));
 }
@@ -821,6 +821,14 @@ export function isInside(
   const c = fold(child);
   const p = fold(parent);
   return c === p || c.startsWith(`${p}/`) || (p === "" && c.startsWith("/"));
+}
+
+/**
+ * The real path of `path` (resolved against the cwd), or of its nearest existing ancestor joined
+ * with the rest, so that a symlink resolves to its target.
+ */
+export function realPathOf(path: string): string {
+  return realIfExists(resolve(path));
 }
 
 /**

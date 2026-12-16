@@ -11,7 +11,7 @@ import {
   writeRegistration,
 } from "../harness-config.ts";
 import { CORE_ADAPTERS } from "../providers/adapter.ts";
-import { projectHolding } from "../settings.ts";
+import { projectHolding, realPathOf } from "../settings.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -99,7 +99,9 @@ the server sees each key.`,
       if (k.keyEnv !== null && !listed.some((l) => l.keyEnv === k.keyEnv))
         listed.push({ provider: k.providerId, keyEnv: k.keyEnv });
 
-    const path = harnessConfigPath(kind, harnessConfigEnv(ctx.env), args.config);
+    // Resolved once: a symlinked config is checked, read and written at its target, so the link
+    // stays a link and no key-bearing file replaces it inside the project.
+    const path = realPathOf(harnessConfigPath(kind, harnessConfigEnv(ctx.env), args.config));
     const project = projectHolding(path);
     if (project !== undefined)
       throw new InputError(
