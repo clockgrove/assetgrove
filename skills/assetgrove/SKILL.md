@@ -60,7 +60,7 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 ### Stage candidates
 
 1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
-2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give the person the id, then run it again.
+2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give them the id, then rerun.
 3. Hand the run directory and candidate IDs to the person. For 3D, send each candidate's `.usdz` (`artifacts`): an iPhone shows it in chat and, from Files, in their room at real size. Report `unusableSpend`: rejected candidates' and missing clips' cost.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
@@ -102,7 +102,7 @@ When the provider's rig or clips fail a four-legged `character-3d` candidate, us
 When several runs wait for a pick, send the person each run's contact sheet and ask for every choice in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?, profile?}`. The person confirms the one form. Never answer it yourself; only a `pick` delegation does, with every entry naming its `candidate`.
 
 - An entry whose candidate exactly matches a tracked version fails the batch: pick that run alone, where a person chooses the duplicate outcome.
-- A failing entry writes nothing for the whole batch. Fix it and call again.
+- A failing entry writes nothing for the whole batch; fix it and retry.
 - A validator that rejects an entry exits 6 `validator_rejected` after every entry is written.
 - When a write fails after shared `atlas-pack` pages were written, `unwrittenInAtlas` lists the entries to pick again.
 
@@ -140,7 +140,7 @@ The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV maste
 | 8    | a person must confirm   | `confirmation_required`, `confirmation_declined`                                                                                                                                                                                                                                                                                                                                                   |
 | 9    | prompt refused          | `prompt_refused`                                                                                                                                                                                                                                                                                                                                                                                   |
 
-Decide on the exit and `error.code`, never on the message.
+Decide on the exit and `error.code`, not the message.
 
 - 1: also `identity-check` when a record disagrees or could not be checked (no `error`).
 - 3: the run's cap or a spend limit across runs, also when a dry-run forecast is over either.
