@@ -12,7 +12,7 @@ Every paid command's free plan step collects the request's prompt text: `plan`, 
 - the prompt template's body;
 - at `apply`, the saved plan's inputs and the compiler's prompt and negative, labelled model-written where they differ from the template's;
 - free-text options a prompt carries, such as `fix-frame`'s `--family`, `--subject` and `--note`, `import`'s `--subject` and `--hints`, and `request-change`'s region notes;
-- the subject that `stage`, `generate-sheet`, `look-dev` and `request-change` prompts name;
+- the subject that `stage`, `generate-sheet`, `look-dev` and `request-change` prompts name, and each strip's family and subject that `animation-qa` prompts name;
 - target-profile text a prompt carries: the motion template `generate-sheet` and `fill-facings` state, and the groom seasons `look-dev` describes.
 
 Fields are left out by name, never by what a string looks like (`NON_TEXT_FIELDS` in `src/policy/text.ts`). Every other string is checked, even one that looks like a path. A spec with no `subject` uses its asset id as the subject, so the id is checked in those commands. Give the spec a `subject` to keep the id out of prompts.
@@ -34,7 +34,7 @@ A `ProviderSet` repeats the free check on every final prompt before an image or 
 
 ## The model check
 
-When a request carries prompt text, its plan holds one `prompt-policy` job. After the spend is confirmed, it is the run's first call. The forecast, `--dry-run`, `estimate` and the request digest count it.
+When a request carries prompt text, its plan holds one `prompt-policy` job. Only text a call sends counts: `animation-qa --no-vision` calls no model, so it checks no text and plans no job. After the spend is confirmed, it is the run's first call. The forecast, `--dry-run`, `estimate` and the request digest count it.
 
 The job makes one Boolean decide call on the `prompt-policy` route (`routes.prompt-policy`, else the `decisions` role; [models.md](models.md#default-routes)). The model gets the labelled parts and the hits. The Do's and Don'ts are marked as rules the art must follow, so "don't imitate any named game" reads as a rule. Its answer is the probability that the text asks for a copy:
 

@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { joinStrip, splitStrip } from "../../src/animation/strip.ts";
 import { decodePng, encodePng } from "../../src/image/raster.ts";
+import { packageBlocklist, refusesFree } from "../../src/policy/blocklist.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
@@ -399,6 +400,23 @@ test("animation-qa: --no-vision needs no key; an undeclared family's template ch
   assert.equal(family.template, "walk");
   assert.equal(family.templateSource, "declared");
   assert.deepEqual(doc(declared).templateDecisions, []);
+  // No call sends the spec's text, so none is checked: no prompt-policy call, even for a name the
+  // policy refuses. With vision the calls name the subject, and the policy refuses it first.
+  const term = packageBlocklist().terms.find(refusesFree)!.term;
+  const named = join(root, "named.json");
+  await writeFile(
+    named,
+    JSON.stringify({ kind: "sprite-strip", assetId: "testcoon", template: "walk", subject: term }),
+  );
+  const offline = await cli([...args, "--spec", named, "--dry-run"]);
+  assert.equal(offline.code, 0, offline.stdout + offline.stderr);
+  assert.deepEqual(doc(offline).jobs, []);
+  const vision = args.filter((a) => a !== "--no-vision");
+  const planned = doc(await cli([...vision, "--spec", join(root, "spec.json"), "--dry-run"]));
+  assert.ok(planned.jobs.some((j: { operation: string }) => j.operation === "prompt-policy"));
+  const refused = await cli([...vision, "--spec", named, "--dry-run"]);
+  assert.equal(refused.code, 9, refused.stdout + refused.stderr);
+  assert.equal(doc(refused).error.code, "prompt_refused");
 });
 
 test("animation-qa: --spec declares the gait; a four-legged walk is measured and passes under it", async () => {
