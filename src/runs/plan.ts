@@ -308,6 +308,12 @@ export interface WorkPlanParts {
    */
   promptText?: readonly string[];
   /**
+   * The input arguments and `reads` whose files' text a call of `jobs` can send; absent, every
+   * one. A file no call sends stays in `inputs` (its content is in the digest) but out of the
+   * prompt-policy check, so a request that calls no model makes no prompt-policy call either.
+   */
+  promptInputs?: readonly string[];
+  /**
    * Labelled prompt text the request carries beside its input files' (apply: a saved plan's input
    * files and its compiler-written text, src/planning.ts): checked with the rest.
    */
@@ -491,10 +497,12 @@ export async function buildWorkPlan(
     const hash = await hashIfReadable(path);
     if (hash !== undefined) inputs[name] = hash;
   }
+  const sent = (name: string) => parts.promptInputs?.includes(name) ?? true;
   const promptFiles: Record<string, string> = {};
   for (const [name, path] of Object.entries(paths))
-    if (path !== undefined) promptFiles[name] = path;
-  for (const [name, path] of Object.entries(parts.reads ?? {})) promptFiles[name] ??= path;
+    if (path !== undefined && sent(name)) promptFiles[name] = path;
+  for (const [name, path] of Object.entries(parts.reads ?? {}))
+    if (sent(name)) promptFiles[name] ??= path;
   const promptParts: PromptPart[] = [
     ...(await collectPromptParts(promptFiles)),
     ...(parts.promptParts ?? []),
