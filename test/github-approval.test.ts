@@ -13,6 +13,10 @@ import {
   type GithubComment,
   type GithubReview,
 } from "../src/confirm/github.ts";
+import { commandIdentity, requireApproval } from "../src/approvals.ts";
+import { digestOf, requireConfirmation } from "../src/confirm/index.ts";
+import { InputError } from "../src/errors.ts";
+import { loadSettings } from "../src/settings.ts";
 import { cli } from "../src/testing/cli.ts";
 
 beforeEach(resetSettings);
@@ -48,6 +52,9 @@ test("an approver's own comment made after the latest push approves, and the lat
     url: approval.html_url,
     at: approval.created_at,
   });
+  // A body written with CRLF, the command on a line of its own, approves too.
+  const crlf = { ...approval, body: `Looks right.\r\n${approval.body}\r\n` };
+  assert.equal(decide(digest, PERSON, pushes.later, [crlf], []).verdict.decision, "approved");
   // Without the last approval, the decline before it is the latest.
   const declined = decide(digest, PERSON, pushes.later, comments.slice(0, -1), []);
   assert.equal(declined.verdict.decision, "declined");
@@ -141,4 +148,37 @@ test("with GitHub approval set, a missing reading token or another visible GitHu
   assert.equal(other.code, 2, other.stdout);
   assert.equal(JSON.parse(other.stdout).error.code, "github_approval_refused");
   assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).caps, undefined);
+});
+
+test("with GitHub approval set and no one to ask, a spend and a gated command go to GitHub, and an unnamed pick is refused first", async () => {
+  writeSettings({ githubApproval: { repository: "example/project", approvers: PERSON } });
+  useAttended();
+  const gate = { settings: loadSettings() };
+  const token = process.env["ASSETGROVE_GITHUB_TOKEN"];
+  delete process.env["ASSETGROVE_GITHUB_TOKEN"];
+  try {
+    const request = (kind: "spend" | "pick", body: Record<string, unknown>) => ({
+      kind,
+      id: digestOf(body),
+      summary: `a ${kind}`,
+      details: {},
+      body,
+    });
+    const code = (error: unknown) => (error as { code?: string }).code;
+    await assert.rejects(
+      requireConfirmation(request("spend", { command: "stage", forecastUsd: 1 }), gate),
+      (error) => code(error) === "github_approval_refused",
+    );
+    await assert.rejects(
+      requireConfirmation(request("pick", { command: "pick" }), gate),
+      (error) => error instanceof InputError && code(error) === undefined,
+    );
+    const identity = commandIdentity("validator", ["node", "check.js"], process.cwd());
+    await assert.rejects(
+      requireApproval(identity, { settings: loadSettings() }),
+      (error) => code(error) === "github_approval_refused",
+    );
+  } finally {
+    if (token !== undefined) process.env["ASSETGROVE_GITHUB_TOKEN"] = token;
+  }
 });
