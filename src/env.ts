@@ -2,14 +2,16 @@
  * Where settings and the refusal rule read the environment: settings location, config and state homes, and the
  * variables that can redirect or unwrap the TLS carrying a key.
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { SettingsError } from "./errors.ts";
+import { EnvironmentRefusedError, SettingsError } from "./errors.ts";
 import type { Settings } from "./settings.ts";
 
 export type Env = Record<string, string | undefined>;
 
-export { SettingsError };
+export { EnvironmentRefusedError, SettingsError };
 
 /** The key variable each adapter reads by default; settings may name more with `keyEnv`. */
 export const DEFAULT_KEY_ENV = [
@@ -18,6 +20,20 @@ export const DEFAULT_KEY_ENV = [
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",
 ] as const;
+
+/**
+ * Key variables no adapter names but an SDK reads on its own: the AI Gateway SDK reads
+ * `AI_GATEWAY_API_KEY` when it is given no key. Counted as a key in the environment.
+ */
+export const SDK_KEY_ENV = ["AI_GATEWAY_API_KEY"] as const;
+
+/**
+ * Whether `CLAUDE_CODE_REMOTE` is `true`: set so in every Claude cloud session and never locally,
+ * as https://code.claude.com/docs/en/env-vars documents.
+ */
+export function claudeCloudSession(env: Env = process.env): boolean {
+  return env["CLAUDE_CODE_REMOTE"] === "true";
+}
 
 /** The one spend variable read: the work item when `--work-item` names none. */
 export const WORK_ITEM_ENV = "ASSETGROVE_WORK_ITEM";
@@ -131,79 +147,232 @@ function inUse(name: string, uses: EnvUses | undefined): boolean {
   return true;
 }
 
+/** Variables naming a proxy: bound by scheme, host and port, or with any port on loopback. */
+const PROXY_VARIABLES: readonly string[] = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"];
+
+/** Variables naming an endpoint: bound by the URL without credentials, query or fragment. */
+const URL_VARIABLES: readonly string[] = [
+  ...PROXY_VARIABLES,
+  ANTHROPIC_BASE_URL_VARIABLE,
+  OPENAI_BASE_URL_VARIABLE,
+  "AWS_ENDPOINT_URL",
+  "AWS_ENDPOINT_URL_S3",
+];
+
+/** Variables naming a file: bound by its path and the sha256 of its bytes. */
+const FILE_VARIABLES: readonly string[] = [
+  "NODE_EXTRA_CA_CERTS",
+  "AWS_CONFIG_FILE",
+  "AWS_SHARED_CREDENTIALS_FILE",
+];
+
+/** Variables holding a secret: bound by its sha256 alone, so the value is never shown or written. */
+const SECRET_VARIABLES: readonly string[] = ["AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"];
+
+/** The certificate variable a loopback proxy bound with any port needs bound beside it. */
+const CA_VARIABLE = "NODE_EXTRA_CA_CERTS";
+
 /**
- * The set variables `checkEnvironment` would refuse, by the name they are set under. Without
- * `uses`, every variable is refused.
+ * One `environment.allow` entry: a refused variable allowed only for the value it had when a
+ * person confirmed it. `value` is what a person is shown: a URL without credentials, query or
+ * fragment (a loopback proxy without its port), a file's path, or the value itself; `sha256` is a
+ * file's digest or a secret's. A different value is refused again.
+ */
+export interface AllowedVariable {
+  name: string;
+  value?: string;
+  sha256?: string;
+}
+
+const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
+
+function loopback(host: string): boolean {
+  return host === "localhost" || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * `raw` as a URL with a scheme and a host; undefined otherwise. `localhost:3128` parses with the
+ * scheme `localhost:` and no host, so it is not one.
+ */
+function hostUrl(raw: string): URL | undefined {
+  try {
+    const url = new URL(raw);
+    return url.hostname !== "" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The binding of `raw` set as the refused variable `name`; undefined for a file that cannot be
+ * read or a URL variable without a scheme and a host (`bindingProblem` says which), never a digest
+ * a person could not check. A proxy on a loopback host is bound without its port
+ * (`loopbackProxy`), which `refusedVariables` accepts only beside a bound NODE_EXTRA_CA_CERTS.
+ */
+export function bindingOf(name: string, raw: string): AllowedVariable | undefined {
+  const upper = name.toUpperCase();
+  if (FILE_VARIABLES.includes(upper)) {
+    try {
+      return { name: upper, value: raw, sha256: sha256(readFileSync(raw)) };
+    } catch {
+      return undefined;
+    }
+  }
+  if (SECRET_VARIABLES.includes(upper)) return { name: upper, sha256: sha256(raw) };
+  if (!URL_VARIABLES.includes(upper)) return { name: upper, value: raw };
+  const url = hostUrl(raw);
+  if (url === undefined) return undefined;
+  const proxy = PROXY_VARIABLES.includes(upper);
+  const origin = `${url.protocol}//${url.hostname}`;
+  if (proxy && loopback(url.hostname)) return { name: upper, value: origin };
+  // The URL parser drops a scheme's default port; http and https get theirs back.
+  const defaultPort = url.protocol === "https:" ? ":443" : url.protocol === "http:" ? ":80" : "";
+  const port = url.port !== "" ? `:${url.port}` : defaultPort;
+  const path = proxy || url.pathname === "/" ? "" : url.pathname;
+  return { name: upper, value: `${origin}${port}${path}` };
+}
+
+/**
+ * Why the refused variable `name` as set now has no binding (`currentBinding` is undefined), with
+ * the form it needs; the value is never repeated, as it may hold a credential.
+ */
+export function bindingProblem(name: string, env: Env = process.env): string {
+  const upper = name.toUpperCase();
+  const set = setVariants(upper, env);
+  if (URL_VARIABLES.includes(upper) && set.some(([, raw]) => hostUrl(raw) === undefined))
+    return `${upper} is not a URL with a scheme and a host; set it as http://<host>:<port>`;
+  if (FILE_VARIABLES.includes(upper) && set.some(([, raw]) => bindingOf(upper, raw) === undefined))
+    return `${upper} names a file that cannot be read`;
+  return `${upper} and ${upper.toLowerCase()} hold different values; set one, or both alike`;
+}
+
+/** Whether `entry` is a proxy bound with any port on a loopback host. */
+export function loopbackProxy(entry: AllowedVariable): boolean {
+  if (!PROXY_VARIABLES.includes(entry.name.toUpperCase()) || entry.value === undefined)
+    return false;
+  try {
+    const url = new URL(entry.value);
+    return url.port === "" && loopback(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** A binding as a person reads it: `NAME=value`, its digest, and "any port" for a loopback proxy. */
+export function bindingWords(entry: AllowedVariable): string {
+  return [
+    entry.value !== undefined ? `${entry.name}=${entry.value}` : entry.name,
+    ...(entry.sha256 !== undefined ? [`sha256:${entry.sha256}`] : []),
+    ...(loopbackProxy(entry) ? [`(any port; ${CA_VARIABLE} must be allowed too)`] : []),
+  ].join(" ");
+}
+
+function sameBinding(a: AllowedVariable | undefined, b: AllowedVariable | undefined): boolean {
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    a.name.toUpperCase() === b.name.toUpperCase() &&
+    a.value === b.value &&
+    a.sha256 === b.sha256
+  );
+}
+
+/**
+ * The spellings of `name`, one of `REFUSED_VARIABLES`, that are set (on Windows both read one
+ * value), with their values.
+ */
+function setVariants(name: string, env: Env): [string, string][] {
+  return [name, name.toLowerCase()].flatMap((variant): [string, string][] => {
+    const value = env[variant];
+    return value ? [[variant, value]] : [];
+  });
+}
+
+/**
+ * The binding of the refused variable `name` as set now: undefined when it is unset, its file
+ * cannot be read, or its two spellings disagree.
+ */
+export function currentBinding(name: string, env: Env = process.env): AllowedVariable | undefined {
+  const bindings = setVariants(name.toUpperCase(), env).map(([, raw]) => bindingOf(name, raw));
+  const first = bindings[0];
+  return bindings.every((b) => sameBinding(b, first)) ? first : undefined;
+}
+
+/**
+ * The set variables `checkEnvironment` would refuse, by the name they are set under: each one
+ * `allow` does not bind to its current value (every spelling set must match), and a loopback proxy
+ * bound with any port unless NODE_EXTRA_CA_CERTS is bound too. Without `uses`, every variable is
+ * refused.
  */
 export function refusedVariables(
-  allow: readonly string[] = [],
+  allow: readonly AllowedVariable[] = [],
   env: Env = process.env,
   uses?: EnvUses,
 ): string[] {
-  const allowed = new Set(allow.map((name) => name.toUpperCase()));
+  const entry = (name: string) => allow.find((e) => e.name.toUpperCase() === name);
+  const bound = (name: string) => {
+    const set = setVariants(name, env);
+    return set.length > 0 && set.every(([, raw]) => sameBinding(bindingOf(name, raw), entry(name)));
+  };
   const refused: string[] = [];
   for (const name of REFUSED_VARIABLES) {
-    if (allowed.has(name) || !inUse(name, uses)) continue;
-    // One report per variable: on Windows the environment is case-insensitive, so both spellings
-    // read the same value.
-    const set = [name, name.toLowerCase()].find((variant) => env[variant]);
-    if (set !== undefined) refused.push(set);
+    if (!inUse(name, uses)) continue;
+    const set = setVariants(name, env);
+    if (set.length === 0) continue;
+    const allowed = entry(name);
+    const anyPort = allowed !== undefined && loopbackProxy(allowed);
+    // One report per variable, under the spelling set first.
+    if (!bound(name) || (anyPort && !bound(CA_VARIABLE))) refused.push(set[0]![0]);
   }
   return refused;
 }
 
-/**
- * The settings file a refusal names: where it is, whether it exists yet, and the format line it
- * carries (`formatLine("settings")`, passed in: src/formats.ts reaches this module through
- * src/errors.ts).
- */
-export interface SettingsFile {
-  path: string;
-  exists: boolean;
-  format: string;
+/** The one step that allows refused variables: a settings change a person confirms in one form. */
+export interface AllowStep {
+  tool: "settings_change";
+  arguments: { allowEnvironment: string[] };
+  command: string;
 }
 
 /**
- * The settings that allow `names` (with what `allow` lists already): a whole file with its format
- * line, which is valid holding nothing else, for a path with no file yet; else the
- * `environment` field to set in the file there.
+ * The step that allows `names`: `settings_change` with `allowEnvironment`, and its command line.
+ * The values allowed are read from the environment the change is proposed in, never from the
+ * caller.
  */
-export function allowingSettings(
-  names: readonly string[],
-  allow: readonly string[],
-  format: string,
-): { file: string; field: string } {
-  const environment = { allow: [...new Set([...allow, ...names])] };
+export function allowStep(names: readonly string[]): AllowStep {
+  const allow = names.map((name) => name.toUpperCase());
   return {
-    file: JSON.stringify({ format, environment }),
-    field: `"environment": ${JSON.stringify(environment)}`,
+    tool: "settings_change",
+    arguments: { allowEnvironment: allow },
+    command: `assetgrove settings change ${allow.map((name) => `--allow-environment ${name}`).join(" ")}`,
   };
 }
 
 /**
- * Throws `settings_invalid` when a refused variable is set and `environment.allow` does not list
- * it. Run at server start and before every command that sends a key. With `file`, the message
- * names the settings file and the exact settings that allow what is set: a whole minimal file
- * when none exists, else the `environment` field to set in it.
+ * Throws `settings_invalid` when a refused variable is set and `environment.allow` does not bind
+ * it to its current value. Run before every command that sends a key. The error shows each value
+ * and carries the one step that allows what is set (`allowStep`): `settings_change` with
+ * `allowEnvironment`, which a person confirms once and which writes those values to
+ * `environment.allow` in the settings file at `settingsPath`.
  */
 export function checkEnvironment(
-  allow: readonly string[] = [],
+  allow: readonly AllowedVariable[] = [],
   env: Env = process.env,
   uses?: EnvUses,
-  file?: SettingsFile,
+  settingsPath?: string,
 ): void {
   const refused = refusedVariables(allow, env, uses);
   if (refused.length === 0) return;
   const them = refused.length === 1 ? "it" : "them";
-  let where = `list ${them} in the settings file's environment.allow.`;
-  if (file !== undefined) {
-    const fix = allowingSettings(refused, allow, file.format);
-    where = file.exists
-      ? `allow ${them} in the settings file ${file.path} by setting its field ${fix.field}`
-      : `allow ${them} by creating the settings file ${file.path} holding ${fix.file}`;
-  }
-  throw new SettingsError(
-    `${refused.join(", ")} ${refused.length === 1 ? "is" : "are"} set; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or ${where}`,
+  const step = allowStep(refused);
+  const file = settingsPath === undefined ? "the settings file" : settingsPath;
+  const shown = refused.map((name) => {
+    const now = currentBinding(name, env);
+    return now === undefined ? `${name} (${bindingProblem(name, env)})` : bindingWords(now);
+  });
+  throw new EnvironmentRefusedError(
+    `${shown.join(", ")} ${refused.length === 1 ? "is" : "are"} set and not allowed for that value; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or allow ${them} once: call ${step.tool} with ${JSON.stringify(step.arguments)} (${step.command}); a person confirms the values shown in one form, which writes them to environment.allow in ${file}, and a different value is refused again.`,
+    step,
   );
 }
 

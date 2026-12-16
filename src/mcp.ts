@@ -22,13 +22,7 @@ import { readFile } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 import { join, resolve } from "node:path";
 import { describeBible, useBiblePreset } from "./bible.ts";
-import {
-  checkContextEnvironment,
-  createRunContext,
-  canSpend,
-  isPaid,
-  settingsScope,
-} from "./commands/context.ts";
+import { createRunContext, canSpend, isPaid, settingsScope } from "./commands/context.ts";
 import { commands } from "./commands/registry.ts";
 import { resultDocument } from "./commands/result.ts";
 import { availableCommands, errorOutcome, runCommand, toolInputSchema } from "./commands/runner.ts";
@@ -664,8 +658,10 @@ function createServer(
 /**
  * Serves the tools, and the asset tree of the project at `target` (else the working directory's
  * Git top level) as resources, over MCP stdio with the official SDK until the input closes; no
- * logs on stdout. Refuses (exit 2 `settings_invalid`) to start in an environment the settings disallow,
- * and (exit 2 `key_tracked`) when a tracked file of the working directory's repository holds a key.
+ * logs on stdout. Refuses (exit 2 `key_tracked`) to start when a tracked file of the working
+ * directory's repository holds a key. A refused environment variable does not stop it: every
+ * command that sends a key refuses until a person allows it once (`settings_change` with
+ * `allowEnvironment`).
  */
 export async function serveMcp(
   ctx: RunContext,
@@ -673,7 +669,6 @@ export async function serveMcp(
   output: Writable = process.stdout,
   options: { target?: string; readOnly?: boolean } = {},
 ): Promise<void> {
-  checkContextEnvironment(ctx);
   checkTrackedKeys(process.cwd(), { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) });
   const ended = new Promise<void>((done) => {
     input.once("end", done);

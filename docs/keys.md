@@ -6,7 +6,7 @@ The agent holds a shell. These steps stop a drifting agent or text in shared fil
 
 Register the server at user scope with the key in its `env`, never in the project or on a command line: `npx assetgrove keys` asks for each key without echo. `NODE_OPTIONS` cannot be defended from inside the process, so review project-scope harness config as code. The server is `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js` ([quick-start.md](quick-start.md#1-install)), `<game>` the game's absolute path.
 
-Each step's id is marked `key:<id>`. `init` returns the same steps with your directories filled in, plus your packs' key variables and fixed hosts. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
+Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
 ## Claude Code
 
@@ -24,18 +24,23 @@ Each step's id is marked `key:<id>`. `init` returns the same steps with your dir
 
 Limits:
 
-- Deny rules and the sandbox bind the harness's tools and its shell, not a shell outside them.
+- Deny rules and the sandbox bind the harness's tools and shell, not other shells.
 - The agent can still run Assetgrove's commands, within the caps.
 
 ## Claude Code, cloud
 
-- `key:claude-code-cloud.secret-key`: the environment's setup supplies `VERCEL_AI_GATEWAY_API_KEY` as a secret. `keys` refuses this harness. Afterwards: start a new session.
-- `key:claude-code-cloud.plugin-registered`: a plugin's server gets the environment's secret (`claude-code-cloud.secret-key`); there is no plugin setting. Afterwards: start a new session.
-- `key:claude-code-cloud.config-outside-checkout`: the setup writes the developer settings outside the checkout, with `ASSETGROVE_CONFIG` pointing at them. Review a checkout `.mcp.json` as project-scope code and leave it uncommitted.
+Setup and probe: [cloud-sessions.md](cloud-sessions.md).
+
+- `key:claude-code-cloud.key-budget`: first, from your own machine, a budget on the gateway key.
+- `key:claude-code-cloud.network-secret`: the key is a network secret, with `keyAttached: true`; `keys` refuses this harness.
+- `key:claude-code-cloud.plugin-registered`: the secret reaches a plugin's server too. Afterwards, for both: a new session.
+- `key:claude-code-cloud.setup-script`: the setup script writes the settings, proxy allowed.
+- `key:claude-code-cloud.deny-rules`: deny rules and the sandbox in the repository's `.claude/settings.json`.
 
 Limits:
 
-- The agent's shell can read the session's key. The provider's cap is the limit.
+- A key in the environment's variables is unsupported for paid runs.
+- Across sessions, only the key's budget limits spend.
 
 ## GitHub Copilot CLI
 

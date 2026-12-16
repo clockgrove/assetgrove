@@ -23,11 +23,11 @@ A media file that is a Git LFS pointer counts as present, and its oid is the med
 
 - `filter=lfs diff=lfs merge=lfs -text` for `*.png`, `*.jpg`, `*.jpeg`, `*.webp`, `*.gif`, `*.glb`, `*.ktx2`, `*.wav`, `*.ogg`, `*.opus`, `*.m4a`;
 - `text eol=lf` for `*.md`, `*.review.json`, `*.provenance.json`;
-- `merge=union` for `index.md`, `log.md`, `*.review.json`, so two branches that each append a line keep both.
+- `merge=union` for `index.md`, `log.md`, `*.review.json`, so branches that each append a line keep both.
 
-The `notice.lfs-metering` step reports the size of the LFS objects under the library root, since Git hosts meter LFS.
+The `notice.lfs-metering` step reports the LFS objects' size under the library root, since hosts meter LFS.
 
-**`pick`** asks Git before any write. Outside a work tree it exits 2 `git_required`. Media whose `git check-attr filter` is not `lfs` exits 2 `lfs_required`. Assetgrove never runs `git add` or `git commit`.
+**`pick`** asks Git before any write. Outside a work tree it exits 2 `git_required`. Media whose `git check-attr filter` is not `lfs` or `unset` exits 2 `lfs_required`. Assetgrove never runs `git add` or `git commit`.
 
 ## Cards
 
@@ -274,7 +274,7 @@ A failing check writes nothing for the whole batch and names the `entry`. After 
 **`library check`** is read-only. It reports `problems: [{file, code}]`, relative to the library root, and exits 6 `library_check_failed` when there are any.
 
 - `card_missing`, `card_invalid`, `review_missing`, `review_invalid`, `media_missing`, `media_invalid`;
-- `media_not_lfs`: `git check-attr filter` is not `lfs` (skipped outside Git);
+- `media_not_lfs`: `git check-attr filter` is not `lfs` or `unset` (skipped outside Git);
 - `machine_field_mismatch`, and `index_*` or `log_*` with `missing`, `mismatch` or `invalid`;
 - `credits_stale`, `credits_invalid`: see [Credits report](#credits-report);
 - `provenance_unrecorded`: the provenance holds a `human-edit` step no version records, left by an interrupted `library adopt`; run the adopt again;

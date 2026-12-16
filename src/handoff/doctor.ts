@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, posix, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { gitReadOnlyEnv } from "../env.ts";
-import { LFS_EXTENSIONS } from "../gitlfs.ts";
+import { LFS_EXTENSIONS, lfsFilters } from "../gitlfs.ts";
 import { readLibrary } from "../library/maintain.ts";
 import { libraryOriginSchema } from "../origin.ts";
 import {
@@ -172,7 +172,10 @@ async function restrictedMediaFindings(
   return findings;
 }
 
-/** The library's managed block no longer routes every LFS type to LFS (a type added since init). */
+/**
+ * The library's managed block no longer routes every LFS type to LFS (a type added since init); a
+ * type `.gitattributes` keeps out of LFS explicitly (`-filter`) is not counted.
+ */
 async function libraryLfsFinding(
   profile: TargetProfile,
   root: string,
@@ -197,7 +200,11 @@ async function libraryLfsFinding(
   const prefix = library.rootRel === "" ? "" : `${library.rootRel}/`;
   const probes = LFS_EXTENSIONS.map((ext) => `${prefix}assetgrove-doctor-probe.${ext}`);
   const stored = new Set(await ctx.lfs(probes));
-  const missing = LFS_EXTENSIONS.filter((_, i) => !stored.has(probes[i]!));
+  // A type the repository keeps out of LFS on purpose (`-filter`) is its own choice, not outdated.
+  const filters = lfsFilters(root, probes);
+  const missing = LFS_EXTENSIONS.filter(
+    (_, i) => !stored.has(probes[i]!) && filters?.get(probes[i]!) !== "unset",
+  );
   if (missing.length === 0) return undefined;
   const list = missing.map((ext) => `.${ext}`).join(", ");
   return {
