@@ -61,12 +61,14 @@ The local spend record (`<stateDir>/spend.jsonl`) ends with the session. Assetgr
 
 The proxy attaches the key to any request for its host, so a shell the agent starts can spend without Assetgrove. The key's budget bounds that too.
 
-## Without Git LFS
+## Git LFS
 
-Reports say the session's Git proxy rejects the Git LFS batch API, so LFS objects can be neither pushed nor fetched; this has not been checked here. Where so, keep media out of LFS: after the managed block in the library's `.gitattributes`, add
+Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact (tested 2026-12-15, git-lfs 3.4.1). `pick` sends media to LFS as `init`'s `.gitattributes` rules say.
+
+A repository that does not use LFS keeps media out of it explicitly: after the managed block in the library's `.gitattributes`, add
 
 ```text
 * -filter
 ```
 
-`pick` and `library check` follow that explicit choice; with no filter set at all, `pick` still exits 2 `lfs_required`. Media then lives in Git as ordinary files: every version stays in every clone's history, GitHub warns at 50 MB and refuses a file over 100 MB, and the push of such a file fails.
+`pick` and `library check` follow that choice; with no filter set at all, `pick` still exits 2 `lfs_required`. Media then lives in Git as ordinary files: every version stays in every clone's history, GitHub warns at 50 MB and refuses a file over 100 MB, and the push of such a file fails.

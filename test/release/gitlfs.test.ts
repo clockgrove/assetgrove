@@ -72,7 +72,7 @@ test("requireLfsMedia asks Git: inside the library passes, outside the rules ref
 });
 
 test("requireLfsMedia follows a .gitattributes that keeps media out of LFS: -filter passes, no filter refuses", () => {
-  // Where LFS objects cannot be pushed (a Claude cloud session, #1089), the game repository says so.
+  // A repository that does not use LFS says so in its own .gitattributes (#1089).
   const root = library();
   writeFileSync(join(root, "assets/source/.gitattributes"), `${BLOCK}* -filter\n`);
   requireLfsMedia([join(root, "assets/source/hero.png"), join(root, "assets/source/a.glb")]);

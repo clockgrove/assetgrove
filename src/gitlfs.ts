@@ -57,7 +57,7 @@ export class LfsRequiredError extends InputError {
   readonly paths: string[];
   constructor(paths: string[]) {
     super(
-      `Git does not send ${paths.join(", ")} to LFS and .gitattributes sets no filter for them (git check-attr filter is unspecified); before picking, run init for the library or add the LFS rule to .gitattributes, or, where LFS objects cannot be pushed, unset the filter for them (-filter) to keep them in Git as ordinary files`,
+      `Git does not send ${paths.join(", ")} to LFS and .gitattributes sets no filter for them (git check-attr filter is unspecified); before picking, run init for the library or add the LFS rule to .gitattributes, or, in a repository that does not use LFS, unset the filter for them (-filter) to keep them in Git as ordinary files`,
     );
     this.name = "LfsRequiredError";
     this.paths = paths;
@@ -170,8 +170,8 @@ export function lfsFilters(
  * Throws unless `.gitattributes` decides the filter of each of `paths`: GitRequiredError outside a
  * work tree, else LfsRequiredError for a path whose filter is unspecified. A path it sends to LFS
  * passes, and so does one it keeps out explicitly (`-filter`): the game repository's own
- * `.gitattributes` decides, as where LFS objects cannot be pushed (a Claude cloud session,
- * docs/storage.md#without-git-lfs). Each path may not exist yet.
+ * `.gitattributes` decides, as in a repository that does not use LFS
+ * (docs/cloud-sessions.md#git-lfs). Each path may not exist yet.
  */
 export function requireLfsMedia(paths: readonly string[]): void {
   const groups = new Map<string, string[]>();
