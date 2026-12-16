@@ -284,7 +284,12 @@ export async function requireConfirmation(
           ? `a batch pick approved on GitHub must name every entry's candidate (entry ${batch.findIndex((e) => e.candidate === null) + 1} names none)`
           : "a pick approved on GitHub must name its candidate: pass --candidate <id>",
       );
-    const github = await confirmOnGithub(request, settings.githubApproval, asked(request));
+    const github = await confirmOnGithub(
+      request,
+      settings.githubApproval,
+      asked(request),
+      settings.stateDir,
+    );
     const record = recordOf(request, "github", { github, ...bound });
     await writeConfirmation(settings.configDir, record);
     return record;

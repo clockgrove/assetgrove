@@ -13,7 +13,7 @@
  * empty body must be refused. Another GitHub credential visible to the process is refused too. The
  * latest decision wins; `/assetgrove decline <digest>` or a review requesting changes declines.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Octokit } from "@octokit/core";
@@ -26,6 +26,7 @@ import { InputError } from "../errors.ts";
 import { guardedFetch } from "../extension/http.ts";
 import type { GithubApproval } from "../settings.ts";
 import type { GithubApprovalFields } from "../types.ts";
+import { removePending } from "./pending.ts";
 import { describeRequest } from "./prompt.ts";
 import type { ConfirmRequest } from "./prompt.ts";
 
@@ -228,13 +229,21 @@ export function writeProbe(status: number | undefined): "read-only" | "writes" |
  * environment could comment with: another token-shaped variable, GitHub CLI's hosts file, Git's
  * stored credentials for github.com.
  */
-export function otherCredentials(env: Env = process.env): string[] {
+export function otherCredentials(env: Env = process.env, root?: string): string[] {
   const home = homeDir(env);
-  const files = [join(ghConfigDir(env), "hosts.yml"), join(home, ".git-credentials")].filter(
-    (path) => existsSync(path) && readFileSync(path, "utf8").includes("github.com"),
+  const holds = (path: string, pattern: RegExp) =>
+    existsSync(path) && statSync(path).isFile() && pattern.test(readFileSync(path, "utf8"));
+  const stored = [join(ghConfigDir(env), "hosts.yml"), join(home, ".git-credentials")].filter(
+    (path) => holds(path, /github\.com/),
   );
-  return [...otherGithubTokens(env).map((name) => `$${name}`), ...files];
+  // A checkout can carry a token in a remote URL or an `http.extraheader`.
+  const configs = [join(home, ".gitconfig"), ...(root ? [join(root, ".git", "config")] : [])];
+  const inGit = configs.filter((path) => holds(path, GIT_CONFIG_CREDENTIAL));
+  return [...otherGithubTokens(env).map((name) => `$${name}`), ...stored, ...inGit];
 }
+
+const GIT_CONFIG_CREDENTIAL =
+  /extraheader|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}/i;
 
 /** Octokit with REST pagination: GitHub's own JavaScript SDK. */
 const GithubClient = Octokit.plugin(paginateRest);
@@ -257,12 +266,14 @@ interface Pull {
  * and removes the file once one counts; throws exit 8 `github_approval_pending` while none does,
  * exit 8 `confirmation_declined` once an approver declined, and exit 2 `github_approval_refused`
  * when the token is missing or can write, another credential is visible, or GitHub cannot be read.
- * `asked` is the confirmation exit 8 carries, to which `github` is added.
+ * `asked` is the confirmation exit 8 carries, to which `github` is added; the request's pending
+ * copy under `stateDir` is removed once approved.
  */
 export async function confirmOnGithub(
   request: ConfirmRequest,
   config: GithubApproval,
   asked: Confirmation,
+  stateDir: string,
   options: { root?: string; env?: Env } = {},
 ): Promise<GithubApprovalFields> {
   const env = options.env ?? process.env;
@@ -272,7 +283,7 @@ export async function confirmOnGithub(
     throw new GithubApprovalRefusedError(
       `GitHub approval is set for ${config.repository} but ${GITHUB_TOKEN_ENV} is not: set it to a fine-grained token with read-only access to that repository (Pull requests, Contents and Metadata: Read)`,
     );
-  const others = otherCredentials(env);
+  const others = otherCredentials(env, root);
   if (others.length > 0)
     throw new GithubApprovalRefusedError(
       `another GitHub credential is visible (${others.join(", ")}): an agent could comment with it as the approver, so a GitHub approval would prove nothing; remove it from this environment`,
@@ -418,6 +429,7 @@ export async function confirmOnGithub(
   const latest = verdicts.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
   if (latest?.decision === "approved") {
     await rm(path, { force: true });
+    await removePending(stateDir, request.id);
     return { approver: latest.by, url: latest.url, at: latest.at };
   }
   if (latest?.decision === "declined")

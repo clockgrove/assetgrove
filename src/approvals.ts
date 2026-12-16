@@ -487,7 +487,12 @@ export async function requireApproval(
   }
   await savePending(settings.stateDir, request);
   if (settings.githubApproval !== undefined) {
-    const github = await confirmOnGithub(request, settings.githubApproval, asked);
+    const github = await confirmOnGithub(
+      request,
+      settings.githubApproval,
+      asked,
+      settings.stateDir,
+    );
     await writeApproval(settings.configDir, identity, "github", github);
     return { ...step("github"), github };
   }

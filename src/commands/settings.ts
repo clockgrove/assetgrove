@@ -385,6 +385,7 @@ export async function proposeSettingsChange(
       request,
       settings.githubApproval,
       settingsConfirmation(request),
+      settings.stateDir,
     );
     const result = await applySettingsChange(settings, request.body.change, {
       method: "github",
