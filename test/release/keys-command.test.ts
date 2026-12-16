@@ -5,6 +5,7 @@ import {
   existsSync,
   lstatSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -130,22 +131,23 @@ test("keys refuses a config file inside the project before asking", async () => 
 test("keys writes a config symlinked from inside the project at its target outside it", async (t) => {
   const outside = join(dir, "linked-target.json");
   writeFileSync(outside, '{ "theme": "dark" }');
-  const link = join(process.cwd(), "keys-command-link.json");
-  rmSync(link, { force: true });
+  const inside = mkdtempSync(join(process.cwd(), ".keys-command-link-"));
   try {
-    symlinkSync(outside, link);
-  } catch {
-    t.skip("symlinks are not available here");
-    return;
-  }
-  try {
+    const link = join(inside, "config.json");
+    try {
+      symlinkSync(outside, link);
+    } catch {
+      t.skip("symlinks are not available here");
+      return;
+    }
     assert.equal((await run("claude-code", link, port(typed))).exitCode, 0);
     assert.equal(lstatSync(link).isSymbolicLink(), true);
+    assert.deepEqual(readdirSync(inside), ["config.json"]);
     const json = JSON.parse(readFileSync(outside, "utf8"));
     assert.equal(json.theme, "dark");
     assert.deepEqual(json.mcpServers.assetgrove.env, ANSWERS);
   } finally {
-    rmSync(link, { force: true });
+    rmSync(inside, { recursive: true, force: true });
   }
 });
 
