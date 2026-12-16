@@ -4,11 +4,11 @@ The decisions in force in Assetgrove, each with its reason. A dependency excepti
 
 ## Language and tooling
 
-Assetgrove is TypeScript on Node 24, managed with pnpm (pinned through `packageManager`, enabled with corepack). Node runs the `.ts` sources directly with type stripping, so development has no build step. The code therefore uses erasable syntax only (no enums, namespaces or parameter properties), and imports name their `.ts` files.
+Assetgrove is TypeScript, developed and tested on Node 24, managed with pnpm (pinned through `packageManager`, enabled with corepack). Node runs the `.ts` sources directly with type stripping, so development has no build step. The published package runs on Node 22 or later: Claude's cloud machines run 22, and nothing core calls needs 24. The code therefore uses erasable syntax only (no enums, namespaces or parameter properties), and imports name their `.ts` files.
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .` and then `tsc --noEmit`; `pnpm format` runs `biome format --write .`. Each pack runs the same two in its own folder.
-- TypeScript 7.0 in core and every pack, moved together; `@types/node` stays on 24, matching `engines`. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
+- TypeScript 7.0 in core and every pack, moved together; `@types/node` matches `engines`: 22 in core, so `tsc` refuses an API Node 22 lacks; 24 in the packs. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
 ## Biome formats and lints: a dev-only native binary
 
@@ -973,6 +973,7 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 ## Audio adapters: ElevenLabs through its SDK, Stability over REST (#520)
 
 - **ElevenLabs** uses its official SDK, `@elevenlabs/elevenlabs-js`, with core's guarded `fetch` and retries off: it never repeats a paid call.
+- **The SDK is an optional peer dependency.** It is about 30,000 files, 83% of a cold install's files. As a dependency it made a cold `npx` start of `assetgrove mcp` take 27 s on a WSL2 box (6 s without), against Claude Code's 30 s MCP startup limit. Only the direct `elevenlabs` adapter uses it. Without it, a call exits 2 `not_ready` and `doctor` reports the install line, both before any request.
 - **Stability** publishes no JavaScript SDK for its REST API; its Python SDK targets the retired gRPC API. So `src/gateway/stability.ts` speaks the documented REST API over the guarded `fetch`. Stable Audio 2.5 is one multipart POST; 3.0 a POST returning a job id, then a GET of `/v2beta/results/{id}`.
 
 ## A loop master's `smpl` end is the loop length, as Godot reads it (#521)

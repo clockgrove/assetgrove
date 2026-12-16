@@ -8,7 +8,7 @@ Assetgrove is a CLI and MCP server that makes game assets (stills, sprite strips
 
 <img src="docs/examples/sample-set/refs/robot-front.png" alt="The sample set's robot: a grey cartoon robot with a blue visor, front view" width="160">
 
-The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. Browsing it needs Node 24, no key and no settings:
+The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. Browsing it needs Node 22, no key and no settings:
 
 ```sh
 git clone https://github.com/clockgrove/assetgrove.git
@@ -36,7 +36,7 @@ asset://assetgrove-sample-set/robot/  pending
 
 ## Quick start
 
-In a game's Git repository, with Node 24 and Git LFS. Steps 1–5 spend nothing and need no key; step 6 needs one. For Claude Code, see [quick-start.md](docs/quick-start.md).
+In a game's Git repository, with Node 22 and Git LFS. Steps 1–5 spend nothing and need no key; step 6 needs one. For Claude Code, see [quick-start.md](docs/quick-start.md).
 
 **1. Install** a pinned version (`<v>` from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove)):
 

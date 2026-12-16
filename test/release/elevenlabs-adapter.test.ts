@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import wavefile from "wavefile";
-import { ProviderError } from "../../src/errors.ts";
-import { ELEVENLABS_BASE_URL, ElevenLabsProvider } from "../../src/gateway/elevenlabs.ts";
+import { classify } from "../../src/commands/result.ts";
+import { EXIT, NotReadyError, ProviderError } from "../../src/errors.ts";
+import {
+  ELEVENLABS_BASE_URL,
+  ELEVENLABS_SDK,
+  ElevenLabsProvider,
+} from "../../src/gateway/elevenlabs.ts";
 import { ProviderQuotaError } from "../../src/gateway/failure.ts";
 
 const { WaveFile } = wavefile;
@@ -205,6 +211,26 @@ test("a missing key fails each call without a request", async () => {
   const p = keyless(fetch);
   await assert.rejects(p.generateAudio({ model: MODEL, prompt: "p" }), /ELEVENLABS_API_KEY/);
   await assert.rejects(p.checkAccount(), /ELEVENLABS_API_KEY/);
+  assert.equal(seen.length, 0);
+});
+
+test("an SDK not installed is exit 2 not_ready with its install line, before any request", async () => {
+  const { seen, fetch } = script({});
+  const absent = "assetgrove-no-such-package";
+  const p = new ElevenLabsProvider({ apiKey: KEY, fetch, sdk: () => import(absent) });
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    peerDependencies: Record<string, string>;
+  };
+  const spec = `${ELEVENLABS_SDK}@${pkg.peerDependencies[ELEVENLABS_SDK]}`;
+  for (const call of [p.checkAccount(), p.generateAudio({ model: MODEL, prompt: "p" })]) {
+    await assert.rejects(call, (error: unknown) => {
+      assert.ok(error instanceof NotReadyError);
+      assert.equal(EXIT[classify(error).code], 2);
+      assert.ok(error.fix.includes(`npm install -D ${spec}`));
+      assert.ok(error.fix.includes(`-p ${spec} assetgrove`));
+      return true;
+    });
+  }
   assert.equal(seen.length, 0);
 });
 

@@ -12,7 +12,7 @@ import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
 import { checkPrerequisites, readiness } from "../prerequisites.ts";
-import { InputError } from "../errors.ts";
+import { InputError, NotReadyError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe } from "../keys.ts";
 import { CORE_ADAPTERS } from "../providers/adapter.ts";
 import { providerKeys } from "../dataflows.ts";
@@ -217,7 +217,10 @@ async function accountFindings(ctx: RunContext): Promise<CoreFinding[]> {
         presets: ["core"],
         path,
         problem: `provider "${id}"'s account plan cannot be read: ${redact(error instanceof Error ? error.message : String(error))}`,
-        correction: `check that providers.${id}'s key is set and valid, then run doctor again`,
+        correction:
+          error instanceof NotReadyError
+            ? error.fix
+            : `check that providers.${id}'s key is set and valid, then run doctor again`,
       });
     }
   }
