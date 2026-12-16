@@ -15,6 +15,7 @@ import { digestOf } from "./confirm/records.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
 import {
   REFUSED_VARIABLES,
+  bindingProblem,
   bindingWords,
   currentBinding,
   envUses,
@@ -297,9 +298,7 @@ function checkAllow(
       );
     const now = currentBinding(name, env);
     if (now === undefined)
-      throw new InputError(
-        `${name} cannot be allowed: its file cannot be read, or ${name} and ${name.toLowerCase()} hold different values`,
-      );
+      throw new InputError(`${name} cannot be allowed: ${bindingProblem(name, env)}`);
     if (now.value !== entry.value || now.sha256 !== entry.sha256)
       throw new InputError(
         `${name} is now ${bindingWords(now)}, not the ${bindingWords({ ...entry, name })} proposed; propose it again`,

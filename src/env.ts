@@ -179,9 +179,23 @@ function loopback(host: string): boolean {
 }
 
 /**
+ * `raw` as a URL with a scheme and a host; undefined otherwise. `localhost:3128` parses with the
+ * scheme `localhost:` and no host, so it is not one.
+ */
+function hostUrl(raw: string): URL | undefined {
+  try {
+    const url = new URL(raw);
+    return url.hostname !== "" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The binding of `raw` set as the refused variable `name`; undefined for a file that cannot be
- * read. A proxy on a loopback host is bound without its port (`loopbackProxy`), which
- * `refusedVariables` accepts only beside a bound NODE_EXTRA_CA_CERTS.
+ * read or a URL variable without a scheme and a host (`bindingProblem` says which), never a digest
+ * a person could not check. A proxy on a loopback host is bound without its port
+ * (`loopbackProxy`), which `refusedVariables` accepts only beside a bound NODE_EXTRA_CA_CERTS.
  */
 export function bindingOf(name: string, raw: string): AllowedVariable | undefined {
   const upper = name.toUpperCase();
@@ -194,19 +208,30 @@ export function bindingOf(name: string, raw: string): AllowedVariable | undefine
   }
   if (SECRET_VARIABLES.includes(upper)) return { name: upper, sha256: sha256(raw) };
   if (!URL_VARIABLES.includes(upper)) return { name: upper, value: raw };
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    // Not a URL: shown and bound by its digest, as it may hold a credential.
-    return { name: upper, sha256: sha256(raw) };
-  }
+  const url = hostUrl(raw);
+  if (url === undefined) return undefined;
   const proxy = PROXY_VARIABLES.includes(upper);
   const origin = `${url.protocol}//${url.hostname}`;
   if (proxy && loopback(url.hostname)) return { name: upper, value: origin };
-  const port = url.port !== "" ? url.port : url.protocol === "https:" ? "443" : "80";
+  // The URL parser drops a scheme's default port; http and https get theirs back.
+  const defaultPort = url.protocol === "https:" ? ":443" : url.protocol === "http:" ? ":80" : "";
+  const port = url.port !== "" ? `:${url.port}` : defaultPort;
   const path = proxy || url.pathname === "/" ? "" : url.pathname;
-  return { name: upper, value: `${origin}:${port}${path}` };
+  return { name: upper, value: `${origin}${port}${path}` };
+}
+
+/**
+ * Why the refused variable `name` as set now has no binding (`currentBinding` is undefined), with
+ * the form it needs; the value is never repeated, as it may hold a credential.
+ */
+export function bindingProblem(name: string, env: Env = process.env): string {
+  const upper = name.toUpperCase();
+  const set = setVariants(upper, env);
+  if (URL_VARIABLES.includes(upper) && set.some(([, raw]) => hostUrl(raw) === undefined))
+    return `${upper} is not a URL with a scheme and a host; set it as http://<host>:<port>`;
+  if (FILE_VARIABLES.includes(upper) && set.some(([, raw]) => bindingOf(upper, raw) === undefined))
+    return `${upper} names a file that cannot be read`;
+  return `${upper} and ${upper.toLowerCase()} hold different values; set one, or both alike`;
 }
 
 /** Whether `entry` is a proxy bound with any port on a loopback host. */
@@ -331,9 +356,7 @@ export function checkEnvironment(
   const file = settingsPath === undefined ? "the settings file" : settingsPath;
   const shown = refused.map((name) => {
     const now = currentBinding(name, env);
-    return now === undefined
-      ? `${name} (unreadable, or spelt twice with two values)`
-      : bindingWords(now);
+    return now === undefined ? `${name} (${bindingProblem(name, env)})` : bindingWords(now);
   });
   throw new EnvironmentRefusedError(
     `${shown.join(", ")} ${refused.length === 1 ? "is" : "are"} set and not allowed for that value; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or allow ${them} once: call ${step.tool} with ${JSON.stringify(step.arguments)} (${step.command}); a person confirms the values shown in one form, which writes them to environment.allow in ${file}, and a different value is refused again.`,

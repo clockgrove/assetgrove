@@ -21,6 +21,7 @@ import {
 } from "../src/env.ts";
 import type { AllowedVariable, Env } from "../src/env.ts";
 import { settingsPath } from "../src/settings.ts";
+import { checkChange } from "../src/settings-write.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 
@@ -84,6 +85,33 @@ test("an allowance binds the value a person saw: a different proxy, port or cert
   const secret = bindingOf("AWS_SECRET_ACCESS_KEY", `synthetic-${randomBytes(8).toString("hex")}`);
   assert.equal(secret?.value, undefined);
   assert.match(secret?.sha256 ?? "", /^[0-9a-f]{64}$/);
+});
+
+test("a proxy without a scheme and a host is never bound: its port would be lost, and a digest shows the person nothing", () => {
+  for (const raw of ["localhost:3128", "localhost:9999", "not a url"]) {
+    assert.equal(bindingOf("HTTPS_PROXY", raw), undefined, raw);
+    const env = { HTTPS_PROXY: raw };
+    assert.throws(
+      () => checkEnvironment([], env),
+      (error: Error) =>
+        /HTTPS_PROXY is not a URL with a scheme and a host; set it as http:\/\/<host>:<port>/.test(
+          error.message,
+        ) && !error.message.includes(raw),
+    );
+    assert.throws(
+      () =>
+        checkChange(
+          { allowEnvironment: [{ name: "HTTPS_PROXY" }] },
+          { providers: {}, stateDir: tmpdir(), environment: { allow: [] }, search: undefined },
+          { env },
+        ),
+      /cannot be allowed: HTTPS_PROXY is not a URL with a scheme and a host/,
+    );
+  }
+  assert.deepEqual(bindingOf("HTTPS_PROXY", "http://localhost:3128"), {
+    name: "HTTPS_PROXY",
+    value: "http://localhost",
+  });
 });
 
 test("a loopback proxy is allowed with any port, only beside a bound certificate", () => {
@@ -352,10 +380,13 @@ const s3Search = {
 };
 
 test("an AWS variable that can redirect index data is refused with an s3 store unless environment.allow lists it", async () => {
-  for (const name of ["AWS_ENDPOINT_URL", "AWS_PROFILE"]) {
+  for (const [name, value] of [
+    ["AWS_ENDPOINT_URL", "https://store.example"],
+    ["AWS_PROFILE", "synthetic"],
+  ] as const) {
     const env: NodeJS.ProcessEnv = {
       ...cleanEnv(),
-      [name]: "synthetic",
+      [name]: value,
       ASSETGROVE_CONFIG: await settings([], s3Search),
     };
     const refused = await cli(await stageArgs(), { env });
@@ -369,7 +400,7 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
     assert.equal(unconfigured.code, 0, unconfigured.stderr);
 
     const allowed = await cli(await stageArgs(), {
-      env: { ...env, ASSETGROVE_CONFIG: await settings([bindingOf(name, "synthetic")!], s3Search) },
+      env: { ...env, ASSETGROVE_CONFIG: await settings([bindingOf(name, value)!], s3Search) },
     });
     assert.equal(allowed.code, 0, allowed.stderr);
   }

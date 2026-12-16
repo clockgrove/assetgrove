@@ -1,6 +1,6 @@
 Must fail: test/environment.test.ts
 --- a/src/env.ts
 +++ b/src/env.ts
-@@ -311 +311 @@
+@@ -353 +353 @@
 -  if (refused.length === 0) return;
 +  if (refused.length >= 0) return;

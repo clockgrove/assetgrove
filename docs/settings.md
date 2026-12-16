@@ -1,6 +1,6 @@
 # Developer settings
 
-Developer settings are one per-user file outside every project. Only this file sets providers, routes, grants and caps above the defaults. Shared files and request inputs never do. `src/settings.ts` loads it.
+Developer settings are one per-user file outside every project. Only this file sets providers, routes, grants and caps above the defaults. Shared files and request inputs never do.
 
 `assetgrove settings path|show|check` prints the file's location, the loaded values and the adapter-aware checks.
 
@@ -61,7 +61,7 @@ Present, `search` defaults to `embedder: "local"`, `model: "siglip2-base"`, `can
 - `store.credentialsEnv` (required): the variables that hold the credentials. `s3://` takes `accessKeyId`, `secretAccessKey` and optional `sessionToken`; `gs://` takes `serviceAccountKey` (the key JSON); `az://` takes `accountName` and `accountKey`.
 - `store.writer`: `true` on the one machine that builds the shared index. Default `false`, read-only here.
 
-The store gets exactly the named credentials and never ones it finds on the machine. A named variable that is unset exits 2 `settings_invalid`.
+The store gets only the named credentials, never ones found on the machine. A named variable that is unset exits 2 `settings_invalid`.
 
 **Hosted embeddings** (`embedder: "route"`) go through the `embeddings` role (or `routes.embed`), whose adapter needs the `embed` capability. On the gateway only a Google multimodal model, such as `google/gemini-embedding-2`, qualifies. The provider receives every indexed image and every query, and `search index` and `find` become paid requests ([search commands](../packages/assetgrove-search/skills/assetgrove-search/references/commands.md)). `find --outliers` is paid under every embedder, for its `style-outlier` decisions. An index built by another embedder exits 2 `embedder_changed` until `search index --rebuild`.
 
@@ -118,7 +118,7 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
 | `stable-audio-3.0`        | A job journaled at submit, up to 380 s, kept 24 h. A resumed run collects the same job. | none: route provider `stability` to this model; it keeps its terms and estimate | 8 credits a generation |
 | `eleven_text_to_sound_v3` | Synchronous, 0.5 to 30 s, no seed.                                         | `elevenlabs` | $0.12 a minute requested    |
 
-- **ElevenLabs.** Install its SDK `@elevenlabs/elevenlabs-js`, an optional peer, beside Assetgrove. Its tier is read at `doctor`, plan and each call: a free tier is refused, as is a sample rate it lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100); 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan` (`exclusive: false`).
+- **ElevenLabs.** Install its optional peer SDK, `@elevenlabs/elevenlabs-js`. Its tier is read at `doctor`, plan and each call: a free tier is refused, as is a sample rate it lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100); 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan` (`exclusive: false`).
 - **Format.** Every route is asked for WAV; any other result is refused at intake.
 - **Training opt-out.** No vendor's opt-out can be read through its API. Declare it on the route or role: `"trainingOptOut": { "optedOut": true, "since": "2026-11-20" }`. Each call records it as declared by the developer.
 - **Refused routes** exit 2 `route_unavailable`, naming the reason:
@@ -229,7 +229,7 @@ Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass 
 | `caps.dailyUsd`    | Everything recorded in the last 24 hours.                                                      | $10     |
 | `caps.workItemUsd` | One work item, named by `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies. | $5      |
 
-A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps ([target-profile.md](target-profile.md#spend)). Only a person raises a cap, here.
+A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps ([target-profile.md](target-profile.md#spend)). Only a person raises a cap.
 
 Spend refusals exit 3:
 
@@ -256,7 +256,7 @@ A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. T
 
 A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY` and every provider's `keyEnv`. It counts two things:
 
-- **The exact value** this process holds for a variable, when 16 characters or more. This is never acknowledged.
+- **The exact value** this process holds for a variable, when 16 characters or more. Never acknowledged.
 - **A key-shaped literal assigned by name**: `NAME=value`, `export NAME=value`, a JSON `"NAME": "value"`, or a YAML `NAME: value` in a `.yml` or `.yaml` file. The value has 16 or more characters, no whitespace or brackets, and is not an expression (`process.env…`, `${…}`, a leading `$`). Placeholders do not count: a whole word such as `your`, `example`, `placeholder` or `xxxx`, one repeated character, or a trailing `...`.
 
 A by-name hit names the content's Git blob id. A person who has checked it is not a live key lists that id in `keyGuard.acknowledgedBlobs` (`settings change --acknowledge-blobs <id>`). Editing the file gives it a new blob id, so the refusal returns if the new content still matches.
@@ -272,7 +272,7 @@ A pack's settings (a binary path, a size, a tier) live in `extensionSettings.<pa
 }
 ```
 
-When the extensions load, core parses each listed pack's block (`{}` when absent) with the pack's `settingsSchema` ([extensions.md](extensions.md#pack-and-adapter-settings)). It hands the result to the pack as `context.settings`. A block that fails, or a block for a pack with no schema, exits 2 `settings_invalid`, naming the pack and each field.
+When the extensions load, core parses each listed pack's block (`{}` when absent) with its `settingsSchema` ([extensions.md](extensions.md#pack-and-adapter-settings)) and hands the result to the pack as `context.settings`. A block that fails, or a block for a pack with no schema, exits 2 `settings_invalid`, naming the pack and each field.
 
 A pack's tool reads its executable's absolute path from a field of this block ([extensions.md](extensions.md#tools)). A run is approved like any gated command: by its hash in `commands.approved` (`kind: "tool"`), by a person when attended, or by a `command` [delegation](#delegation).
 
@@ -290,7 +290,7 @@ The confirmation names each provider's limit kind and amount; its id hashes ever
 
 `delegation` (`{ by, scopes, note? }`) lets the agent's own call answer a confirmation that would otherwise ask a person. Only a person editing the file sets it. `init`, `doctor` and `settings show` show it.
 
-Within its scopes, a confirmation is recorded with method `delegated`, `delegatedBy`, `scope`, `client` (the MCP client's name, or `cli`) and `selfReported: true`.
+A delegated confirmation records method `delegated`, `delegatedBy`, `scope`, `client` (the MCP client's name, or `cli`) and `selfReported: true`.
 
 - `pick`: `pick` and `pick_batch`, including a turnaround pick. The agent must name the candidate, else exit 2 `invalid_input`. Risk: nobody looks at the chosen candidate.
 - `spend`: spend confirmations. Risk: paid runs start without a person. Every cap and limit still applies.
@@ -304,7 +304,7 @@ With `spend` delegated, the spend tools are not marked `anthropic/requiresUserIn
 
 ## Environment
 
-The only variable that steers spend is `ASSETGROVE_WORK_ITEM`. Adapters read only their key variables.
+Only `ASSETGROVE_WORK_ITEM` steers spend; adapters read only their key variables.
 
 Some variables can redirect a key or index data, or unwrap the TLS that carries a key. A set one exits 2 `settings_invalid` unless `environment.allow` allows its value:
 
@@ -312,8 +312,10 @@ Some variables can redirect a key or index data, or unwrap the TLS that carries 
 - With an `anthropic` provider: `ANTHROPIC_BASE_URL`. With an `openai` provider: `OPENAI_BASE_URL`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
-Behind a proxy or CA, allow only what it needs; whoever runs it can read the key. The refusal's `error.fix` is the one step: `settings_change` with `allowEnvironment`, confirmed in one form that shows each value it writes, read from the server's environment.
+Behind a proxy or CA, allow only what it needs; whoever runs it can read the key. The refusal's `error.fix` (`settings_change` with `allowEnvironment`) opens one form showing each value, from the server's environment.
 
-An entry binds a value, never a name alone: `{"name", "value"}` for a URL without credentials or query (a proxy on a loopback host without its port, accepted only beside an allowed `NODE_EXTRA_CA_CERTS`) or a plain value; `"sha256"` too for a file's bytes; `{"name", "sha256"}` for a secret. A different value is refused again.
+An entry binds a value, never a name: `value` (a URL with scheme and host, minus credentials and query; a loopback proxy drops its port and needs `NODE_EXTRA_CA_CERTS` allowed), plus `sha256` for a file, or `sha256` alone for a secret. Another value is refused.
+
+Limits: locally, the pinned certificate cannot stop an intercepting proxy whose CA key the agent can read (mitmproxy as the same user). Node may read the certificate before the check: a narrow window to swap a writable file.
 
 The MCP server starts anyway; the check runs before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.
