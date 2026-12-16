@@ -96,14 +96,14 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
    - `skeleton`: a skin with joints.
    - `clip-<family>`: the clip exists, lasts more than zero and animates joints of the skin. A missing family passes with `missing, not faked`.
    - `loop-<family>`: a looping clip's last pose returns to its first within `loopTolerance`.
-   - `turntable`: front, three-quarter, side and back renders and 4 three-quarter frames per clip, from 15° above the horizon, in `<run>/c<n>-character-3d/`, filtered candidates included.
+   - `turntable`: front, three-quarter, side and back renders and 4 three-quarter frames per clip, from 15° above the horizon, in `<run>/c<n>-character-3d/`, filtered candidates included. Each clip, generated ones too, also loops in `<clip>-preview.mp4`, three-quarter at 10 fps.
    - `identity-lock`: the identity call scores the front and three-quarter renders against the approved references, always in shadow mode, even with `enforce`.
 
 A candidate that fails a filtering check is not staged. The run's `rejections` list it with its reasons, cost, renders and, once its model exists, `c<n>.glb` with its `sha256` and `provenance`. `pick` never takes it; `rig` can re-rig it ([below](#shared-rig-and-generated-gait)). A candidate that failed before its model existed is listed in `errors`.
 
 ### Phone preview
 
-The render folder also holds `<subject>-c<n>.usdz` (`pick`: `details.previews[].path`): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in the chat; saved to Files and opened there, it can be placed in the room.
+The render folder also holds `<subject>-c<n>.usdz`, listed with the clip loops in [`previews`](library.md#facets-and-staged-candidate-links): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in the chat; saved to Files and opened there, it can be placed in the room.
 
 ## Core's model checks
 
@@ -277,7 +277,6 @@ A target with a shared rig can declare its other clips as motions: looping idles
 - The neutral stance is the fitted rest pose, lowered only as far as every leg needs to reach the ground.
 - Clips are keyed at 30 fps, at least 24 keys, with legs solved as in the walk. `speedMps` is 0.
 - QA runs at every key with the walk's tolerances: `contact-`, `joint-limits-`, `skinning-`, `clip-`, `loop-` (looping only) and `compare-` (shadow). A one-shot's `ends-<family>` holds its first and last poses within `loopTolerance` of its idle's first pose.
-- Every generated clip, the walk included, gets `<family>-preview.webp`, a looping WebP from the three-quarter camera at 10 fps.
 - `parameters.rig.motions.<family>` records `{ sha256, profile }`.
 
 ## Spend

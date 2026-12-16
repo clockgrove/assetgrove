@@ -1,6 +1,6 @@
 Must fail: test/runs.test.ts
 --- a/src/runs/execute.ts
 +++ b/src/runs/execute.ts
-@@ -325 +325 @@
+@@ -326 +326 @@
 -      previous?.status === "finished" &&
 +      previous?.status === "replayed" &&

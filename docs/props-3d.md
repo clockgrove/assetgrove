@@ -69,7 +69,7 @@ No `rig3d`, `clips3d` or `clip-map` call is made. `--dry-run` lists these three 
   - at least one extent meets its bound within the tolerance.
 
   So a model the wrong shape for its box fails even though one side fits. The reason reads, for example, `width 0.06 m is 2.5% of its bound 2.4 m, under the shape floor of 20%`.
-- `turntable`: `front.png`, `three-quarter.png`, `side.png` and `back.png` in `<run>/c<n>-prop-3d/`, from 15° above the horizon, and `turntable-preview.webp`, one looping turn of 24 frames at 10 fps. The run's `contact.png` shows each candidate's views. The folder also holds the [phone preview](characters-3d.md#phone-preview), `<subject>-c<n>.usdz`, at the spec's size.
+- `turntable`: `front.png`, `three-quarter.png`, `side.png` and `back.png` in `<run>/c<n>-prop-3d/`, from 15° above the horizon, and `turntable-preview.mp4`, one turn of 24 frames at 10 fps. A loop preview is an H.264 MP4, which an iPhone plays when tapped; without its [optional encoder](decisions.md#loop-previews-are-h264-mp4-through-an-optional-peer-1079), a passed `loop-preview` reason says how to install it. The run's `contact.png` shows each candidate's views. The folder also holds the [phone preview](characters-3d.md#phone-preview), `<subject>-c<n>.usdz`, at the spec's size. The run's result and the pick form list the `.usdz` and the turning loop, after `compare-c<n>.png` when there are references, under [`previews`](library.md#facets-and-staged-candidate-links).
 - `facing` and `identity-lock`: recorded, never filtering.
 
 A candidate that fails a filtering check is not staged. The run's `rejections` list it with its reasons, cost and renders.

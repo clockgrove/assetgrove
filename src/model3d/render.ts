@@ -8,6 +8,10 @@ import { boundsOf, clips, posedPrimitives, samplePose } from "./scene.ts";
 import type { Bounds, Pose, PosedPrimitive } from "./scene.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
+import { encodeMp4 } from "../image/mp4.ts";
+import { NotReadyError } from "../errors.ts";
+import type { Reason } from "../types.ts";
+import { flattenFrame } from "../animation/preview.ts";
 
 export interface RenderOptions {
   sizePx: number;
@@ -952,6 +956,16 @@ export function speckle(raster: Raster, figure: Uint8Array, threshold = 24): num
   return pixels === 0 ? 0 : speckled / pixels;
 }
 
+/** A clip's name as a file name part: lowercase letters, digits and dashes. */
+function clipSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "clip"
+  );
+}
+
 export interface TurntableFrame {
   name: string;
   png: Uint8Array;
@@ -981,11 +995,7 @@ export function renderTurntable(
     out.push({ name: `${view.name}.png`, png: encodePng(raster), view: view.name });
   }
   for (const clip of clips(glb)) {
-    const slug =
-      clip.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "clip";
+    const slug = clipSlug(clip.name);
     for (let i = 0; i < options.framesPerClip; i++) {
       const timeS = (i * clip.durationS) / options.framesPerClip;
       const raster = renderView(glb, {
@@ -1004,4 +1014,91 @@ export function renderTurntable(
     }
   }
   return out;
+}
+
+/** Frames per second of a looping preview. */
+export const PREVIEW_FPS = 10;
+
+/** A loop preview's file name: an H.264 MP4, what the Claude iPhone app plays (#1079). */
+export const loopFile = (name: string): string => `${name}-preview.mp4`;
+
+/**
+ * The check a candidate's reasons carry when its loop previews were not made, their encoder not
+ * installed: passed, since the model is not at fault, and saying how to install it. The run's
+ * result and the pick list it beside the previews (`previewsSkipped`).
+ */
+export const LOOP_PREVIEW_CHECK = "loop-preview";
+
+/** Loop previews made, or, when their encoder is not installed, none and the reason saying so. */
+export interface Loops {
+  files: Array<{ name: string; bytes: Uint8Array }>;
+  skipped?: Reason;
+}
+
+/** `make()`'s loops; an encoder not installed skips them all, saying why and how to install it. */
+export async function loops(
+  make: () => Promise<Array<{ name: string; bytes: Uint8Array }>>,
+): Promise<Loops> {
+  try {
+    return { files: await make() };
+  } catch (error) {
+    if (!(error instanceof NotReadyError)) throw error;
+    return {
+      files: [],
+      skipped: {
+        check: LOOP_PREVIEW_CHECK,
+        passed: true,
+        reason: `no loop previews: ${error.message}`,
+        source: "deterministic",
+      },
+    };
+  }
+}
+
+/**
+ * A clip's looping preview for the person: an MP4 from `view`'s camera, over the clip's whole
+ * length at PREVIEW_FPS. A one-shot starts and ends on its idle's pose, so it loops too.
+ */
+export function clipPreview(
+  glb: Glb,
+  index: number,
+  durationS: number,
+  view: { sizePx: number; yawDeg: number; framing: Bounds },
+): Promise<Uint8Array> {
+  const count = Math.max(2, Math.round(durationS * PREVIEW_FPS));
+  const frames: Raster[] = [];
+  for (let i = 0; i < count; i++) {
+    frames.push(
+      flattenFrame(
+        renderView(glb, { ...view, pose: samplePose(glb, index, (i * durationS) / count) }),
+      ),
+    );
+  }
+  return encodeMp4(frames, PREVIEW_FPS);
+}
+
+/**
+ * `<clip>-preview.mp4` for each of the model's clips, from the three-quarter camera at half the
+ * turntable's size: what a person plays before picking a candidate whose provider made its clips
+ * (#1079). The shared rig writes its own beside each generated clip (src/model3d/rig/rig.ts).
+ */
+export function clipPreviews(
+  glb: Glb,
+  options: { sizePx: number; forwardYawDeg: number },
+): Promise<Loops> {
+  const framing = boundsOf(posedPrimitives(glb));
+  return loops(async () => {
+    if (!framing) return [];
+    const out: Array<{ name: string; bytes: Uint8Array }> = [];
+    for (const clip of clips(glb).filter((c) => c.durationS > 0))
+      out.push({
+        name: loopFile(clipSlug(clip.name)),
+        bytes: await clipPreview(glb, clip.index, clip.durationS, {
+          sizePx: Math.max(64, Math.round(options.sizePx / 2)),
+          yawDeg: options.forwardYawDeg + 45,
+          framing,
+        }),
+      });
+    return out;
+  });
 }

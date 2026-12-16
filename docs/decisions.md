@@ -976,6 +976,12 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 - **The SDK is an optional peer dependency.** It is about 30,000 files, 83% of a cold install's files. As a dependency it made a cold `npx` start of `assetgrove mcp` take 27 s on a WSL2 box (6 s without), against Claude Code's 30 s MCP startup limit. Only the direct `elevenlabs` adapter uses it. Without it, a call exits 2 `not_ready` and `doctor` reports the install line, both before any request.
 - **Stability** publishes no JavaScript SDK for its REST API; its Python SDK targets the retired gRPC API. So `src/gateway/stability.ts` speaks the documented REST API over the guarded `fetch`. Stable Audio 2.5 is one multipart POST; 3.0 a POST returning a job id, then a GET of `/v2beta/results/{id}`.
 
+## Loop previews are H.264 MP4 through an optional peer (#1079)
+
+- **MP4, not animated WebP.** The Claude iPhone app plays an H.264 MP4 (yuv420p, index first) when tapped, and shows no animated WebP, GIF or APNG. So a 3D clip's `<clip>-preview.mp4` and a prop's `turntable-preview.mp4` are MP4. Animation QA's sprite loops stay WebP: they keep pixel art sharp and are no pick's preview.
+- **The encoder is `h264-mp4-encoder`, an optional peer dependency.** It is MIT, minih264 and minimp4 compiled to WebAssembly: no native binary and no WebCodecs, about 7 MB unpacked. FFmpeg's wasm build is 30 MB or more and GPL; `mp4-wasm` only muxes, encoding through WebCodecs, which Node lacks. Core writes the index first itself.
+- **Without it, loops are skipped, said.** A candidate gets a passed `loop-preview` reason with the install line, and the run's result and the pick list it under `previewsSkipped`.
+
 ## A loop master's `smpl` end is the loop length, as Godot reads it (#521)
 
 The ambience and music-loop kinds write one forward loop into the master's RIFF `smpl` chunk (`encodeWav`'s `loop` option, `src/audio/engine.ts`). `dwStart` is 0 and `dwEnd` is the loop length in frames. `readWavLoop`, `wavLoop` and `godot:audio`'s check read it back as written.

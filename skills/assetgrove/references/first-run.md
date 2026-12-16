@@ -6,7 +6,7 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 1. One ask per message, a few short sentences. No tables, no file paths, no command output.
 2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
-3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal.
+3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal.
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When keys or limits come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
@@ -32,7 +32,7 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 1. "Tell me what photos can't: their names, and how they act. Tap the mic and just talk."
 2. Write each subject's `subjects.<id>.description` in the bible. Turn sizes into numbers (the 3D spec's `heightM`) and say the size you chose in one line. Note behaviours for later animations.
-3. If the game has a place to fill, invite them to film it or describe it aloud, and list each thing in it as an asset to make later.
+3. If the game has a place to fill, invite them to film it or describe it aloud, and list each thing in it to make later.
 
 ## 4. The look
 
@@ -43,10 +43,10 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 ## 5. An account, when its first paid step comes
 
-Do this per provider, only when the next step first calls it. The first is usually `vercel-ai-gateway` for the reference pictures; `tripo` comes at the 3D step.
+Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` for the reference pictures, then `tripo` at the 3D step.
 
 1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data. They stay out of your repo." Ask them to add the smallest credit and make a key; offer screenshot help.
-2. The key never enters the chat. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names. Say you cannot read it.
+2. The key never enters the chat. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names.
 3. Call the `doctor` tool with `providers` and read `keys[].keySeen` for that provider. False: relay its `fix`.
 4. "One form, so I can never spend more than you allow." Call `settings_change` once: `runUsd` and `dailyUsd` the first time, and `limits` with this provider's `{provider, kind, usd, period}`, the kind among its `limitKinds` and the credit they added; they can change any value in the form. Then call `spend` with `action` `check`.
 
@@ -54,14 +54,14 @@ Do this per provider, only when the next step first calls it. The first is usual
 
 1. For each subject, call `estimate` with `command` `turnaround` and its `args`, and read `forecastUsd`.
 2. Say in one line what you will make and why: "Three options for each, so you can pick the one that's really her." Call `spend_batch` with one `runs` entry per subject. Then call every listed run before any pick: each pick rewrites the bible.
-3. Say it takes a while and they can leave. Show each run's `contact.png`, say which options to skip and why (a candidate's `passed` and `reasons` in `turnaround.json`), and call `pick_batch` with an entry per subject.
+3. Say it takes a while and they can leave. Send each run's `previews`, say which options to skip and why (a candidate's `passed` and `reasons` in `turnaround.json`), and call `pick_batch` with an entry per subject.
 
 ## 7. Each subject in 3D
 
-1. Step 5 for `tripo`. It receives the painted pictures, not the photos.
+1. Step 5 for `tripo`, which receives the painted pictures, not the photos.
 2. Write each `character-3d` spec ([3D characters](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md)). `estimate` each `stage` and read `plan.clips`: start with the families whose `delivery` is `direct`, and say which may come back missing (`map`) or will (`cannot`), offering them later.
 3. Say the price, then call `spend_batch` with every subject's `stage` run, after the step 6 picks. Call each run.
-4. Show the candidates and send each one's `.usdz` (its `artifacts`): they turn it in the chat, or save it to Files and open it there to stand it in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
+4. Send the `previews`: each `.usdz` turns in the chat, and from Files stands in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
 
 ## 8. Approved, and in the game
 

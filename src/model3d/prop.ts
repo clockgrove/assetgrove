@@ -7,7 +7,7 @@
  * tier under its class (`prop` by default) and to its size (`heightM`, or a `bounds` box), and
  * every candidate gets turntable renders and a turning preview (docs/props-3d.md).
  */
-import { encodeAnimatedWebp } from "../image/webp.ts";
+import { encodeMp4 } from "../image/mp4.ts";
 import { flattenFrame } from "../animation/preview.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -40,7 +40,7 @@ import type { Glb } from "./glb.ts";
 import { PROP_3D_KIND, model3dSettings } from "./profile.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "./qa.ts";
 import { PROP_FACING_CHECK, filteringState } from "../qa/stability.ts";
-import { renderTurntable, renderView } from "./render.ts";
+import { LOOP_PREVIEW_CHECK, loopFile, loops, renderTurntable, renderView } from "./render.ts";
 import { boundsOf, keepClips, measure, normalize, posedPrimitives, yawBetween } from "./scene.ts";
 import type { Axis } from "./scene.ts";
 import { phonePreview } from "./usdz.ts";
@@ -57,7 +57,7 @@ import type { ViewedReference } from "./views.ts";
 /** The preview's frames over one full turn, and its frame rate. */
 export const PREVIEW_FRAMES = 24;
 export const PREVIEW_FPS = 10;
-export const PREVIEW_FILE = "turntable-preview.webp";
+export const PREVIEW_FILE = loopFile("turntable");
 
 export type PropSize =
   | { heightM: number }
@@ -154,10 +154,14 @@ function sideBySide(images: Raster[]): Raster {
 }
 
 /**
- * The prop's turning preview for the person: an animated WebP of one full turn from the
- * turntable camera, starting at its three-quarter view, looping forever.
+ * The prop's turning preview for the person: an MP4 of one full turn from the turntable camera,
+ * starting at its three-quarter view.
  */
-export function turntablePreview(glb: Glb, sizePx: number, forwardYawDeg: number): Uint8Array {
+export function turntablePreview(
+  glb: Glb,
+  sizePx: number,
+  forwardYawDeg: number,
+): Promise<Uint8Array> {
   const framing = boundsOf(posedPrimitives(glb));
   if (!framing) throw new InputError("the model has no triangle geometry");
   const frames: Raster[] = [];
@@ -172,7 +176,7 @@ export function turntablePreview(glb: Glb, sizePx: number, forwardYawDeg: number
       ),
     );
   }
-  return encodeAnimatedWebp(frames, { durationMs: Math.round(1000 / PREVIEW_FPS), loopCount: 0 });
+  return encodeMp4(frames, PREVIEW_FPS);
 }
 
 /** The yaw in degrees, in (-180, 180], that turns a model facing `from` to face `to`. */
@@ -207,9 +211,15 @@ function propFacingReason(
  * turntable, all deterministic, and the facing and identity decisions core gates by its rules.
  */
 export const PROP_3D_CHECKS: KindCheck[] = [
-  ...["gltf-validator", "glb-container", "bounds", "mesh-hierarchy", "turntable", "budget-*"].map(
-    (name): KindCheck => ({ name, mode: "exact", source: "deterministic" }),
-  ),
+  ...[
+    "gltf-validator",
+    "glb-container",
+    "bounds",
+    "mesh-hierarchy",
+    "turntable",
+    LOOP_PREVIEW_CHECK,
+    "budget-*",
+  ].map((name): KindCheck => ({ name, mode: "exact", source: "deterministic" })),
   { name: "facing", mode: "gated", source: "decision" },
   { name: IDENTITY_CHECK, mode: "gated", source: "decision" },
 ];
@@ -342,11 +352,16 @@ export const prop3dGenerator: Generator = {
       framesPerClip: 0,
       forwardYawDeg,
     });
-    const preview = turntablePreview(
-      written,
-      Math.max(64, Math.round(settings.turntablePx / 2)),
-      forwardYawDeg,
-    );
+    const preview = await loops(async () => [
+      {
+        name: PREVIEW_FILE,
+        bytes: await turntablePreview(
+          written,
+          Math.max(64, Math.round(settings.turntablePx / 2)),
+          forwardYawDeg,
+        ),
+      },
+    ]);
     const phone = await phonePreview(written, {
       candidate: `c${context.index + 1}`,
       spec,
@@ -357,10 +372,11 @@ export const prop3dGenerator: Generator = {
       check: "turntable",
       passed: renders.length >= 4,
       reason:
-        `${renders.length} render(s) from a fixed camera and light: ${renders.map((r) => r.name).join(", ")}; ` +
-        `preview: ${PREVIEW_FILE}, one turn in ${PREVIEW_FRAMES} frames`,
+        `${renders.length} render(s) from a fixed camera and light: ${renders.map((r) => r.name).join(", ")}` +
+        (preview.skipped ? "" : `; preview: ${PREVIEW_FILE}, one turn in ${PREVIEW_FRAMES} frames`),
       source: "deterministic",
     });
+    if (preview.skipped) reasons.push(preview.skipped);
 
     let identity: IdentityScore | undefined;
     const identityMode = identitySettings3d(profile);
@@ -411,7 +427,7 @@ export const prop3dGenerator: Generator = {
       parameters,
       artifacts: [
         ...renders.map((r) => ({ name: r.name, bytes: r.png })),
-        { name: PREVIEW_FILE, bytes: preview },
+        ...preview.files,
         phone,
         // The renders the facing decision saw, so a person can check its answer.
         ...facing.renders.map((r) => ({ name: `facing-yaw-${r.yawDeg}.png`, bytes: r.bytes })),

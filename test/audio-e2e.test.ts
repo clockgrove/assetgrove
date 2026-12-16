@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
@@ -334,8 +334,9 @@ test("the same five go through MCP staging, preview, a person's pick in the form
     assert.equal(picked["candidate"].sha256, candidate["sha256"]);
     const pickForm = forms.find((f) => formFields(f).includes("candidate"));
     assert.ok(pickForm, "the person was asked to pick");
-    assert.ok(pickForm.message.includes(pathToFileURL(file).href), pickForm.message);
-    assert.ok(pickForm.message.includes(candidate["sha256"] as string));
+    // Its preview line names the staged file and the sha256 the digest covers (#1079).
+    const line = pickForm.message.split("\n").find((l) => l.includes(basename(file)));
+    assert.ok(line?.includes(candidate["sha256"] as string), pickForm.message);
   }
   // The short sfx is played inline; the loops, track and cue are linked.
   assert.deepEqual(previewed, ["audio", "link", "link", "link", "link"]);
