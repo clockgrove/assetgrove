@@ -136,7 +136,11 @@ jobs:
       - name: Dry-run the publish
         env:
           TARBALL: ${{ matrix.target.tarball }}
-        run: npm publish "./out/$TARBALL" --access public --dry-run
+          VERSION: ${{ matrix.target.version }}
+        run: |
+          # The same dist-tag rule as the real publish: npm refuses a pre-release without --tag.
+          tag=latest; case "$VERSION" in *-*) tag=next ;; esac
+          npm publish "./out/$TARBALL" --access public --tag "$tag" --dry-run
 
       - name: Attest the tarball
         id: attest

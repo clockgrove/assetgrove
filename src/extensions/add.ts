@@ -76,6 +76,7 @@ export async function chooseVersion(
   name: string,
   pkg: string,
   doFetch: typeof fetch = fetch,
+  core: string | null = coreVersion(),
 ): Promise<ChosenVersion> {
   const url = `${NPM_REGISTRY}/${pkg.replaceAll("/", "%2f")}`;
   let res: Response;
@@ -99,7 +100,6 @@ export async function chooseVersion(
       `registry_unreachable: ${new URL(url).host} answered ${res.status} for "${pkg}"`,
     );
   const body = (await res.json()) as { versions?: Record<string, PublishedManifest> };
-  const core = coreVersion();
   // A pre-release is chosen only for a pre-release core, as npm's latest tag passes them over.
   const preview = core !== null && semver.valid(core) !== null && semver.prerelease(core) !== null;
   const loadable = Object.entries(body.versions ?? {}).filter(
