@@ -1,23 +1,23 @@
 # First run: leading someone new
 
-Follow this when a developer who has never used Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Each quoted line is what to say, in your own words. Tool names are the MCP server's; until step 5 registers it, run the same commands with the CLI.
+Follow this when a developer who has never used Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Quoted lines are what to say, in your own words. Tool names are the MCP server's; until step 5 registers it, run the same commands with the CLI.
 
 ## Rules for every message
 
 1. One ask per message, a few short sentences. No tables, no file paths, no command output.
-2. Plain words. Never assume they know a path, a provider or a term: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
+2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
 3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal.
-4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask them only for what you cannot know or may not do: their subjects, photos, taste, accounts, keys, yeses, picks and approvals.
+4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When keys or limits come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
 
 ## 1. Hello, and what setup changes
 
-1. Check read-only, changing nothing. With nothing installed, run `npx -y -p @clockgrove/assetgrove@latest assetgrove <command>`: `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself: engine, packages.
+1. Check read-only, changing nothing. With nothing installed, run `npx -y -p @clockgrove/assetgrove@latest assetgrove <command>`: `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself.
 2. Send the opening:
    - What happens, in their terms: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
    - The cost line (rule 6). Name a total only from `init`'s `prices`.
-   - What you will need from them, and why: photos of each subject, a picture of the look if they have one, an account at each AI service when its first step comes, and their choices.
+   - What you need from them: photos of each subject, a picture of the look if they have one, an account at each AI service when its first step comes, and their choices.
    - What setup changes: each entry of the preview's `files` in plain words (a `.assetgrove` folder for its settings, large-file storage rules, the lines `adds` puts in `.gitignore`, instructions for agents), Assetgrove as a pinned dev dependency at that version, and `doctor`'s `ready.fixes`. Say it all goes on a branch with a pull request, committed as you go, so their game is untouched until they merge.
    - One ask: "OK to set it up?"
 3. On their yes, which also answers committing: make the branch, run `ready.fixes`, install that version as a pinned dev dependency (the README's step 1), and call `init` as the preview's `apply` names it. A `conflicts` entry stops you: say which file and ask. Commit.
@@ -43,10 +43,10 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 ## 5. An account, when its first paid step comes
 
-Do this for each provider only when the next step is the first that calls it, never all up front: usually `vercel-ai-gateway` for the reference pictures, then `tripo` at the 3D step.
+Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` for the reference pictures, then `tripo` at the 3D step.
 
-1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data. They stay out of your repo." Ask them to add the smallest credit it offers and make a key, and offer to help from a screenshot.
-2. The key never enters the chat. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words.
+1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data. They stay out of your repo." Ask them to add the smallest credit and make a key; offer screenshot help.
+2. The key never enters the chat. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names.
 3. Call the `doctor` tool with `providers` and read `keys[].keySeen` for that provider. False: relay its `fix`.
 4. "One form, so I can never spend more than you allow." Call `settings_change` once: `runUsd` and `dailyUsd` the first time, and `limits` with this provider's `{provider, kind, usd, period}`, the kind among its `limitKinds` and the credit they added; they can change any value in the form. Then call `spend` with `action` `check`.
 

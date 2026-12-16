@@ -196,6 +196,9 @@ importers:
       '@contentauth/c2pa-wasm':
         specifier: 0.15.3
         version: 0.15.3
+      '@decimalturn/toml-patch':
+        specifier: 3.3.6
+        version: 3.3.6
       '@gltf-transform/core':
         specifier: 4.5.1
         version: 4.5.1
@@ -611,6 +614,10 @@ packages:
   '@cto.af/wtf8@1.0.1':
     resolution: {integrity: sha512-kl6pH/D6SOCqArCVBcx7E45urbzBAPNr4xkMMaRAjrFSeI3y/s2+x78x5H0/UNr6F4GCgdxooTutPCNRymVzMg==}
     engines: {node: '>=22'}
+
+  '@decimalturn/toml-patch@3.3.6':
+    resolution: {integrity: sha512-x73HVxlKdeiM7bXkMbnfx/DrT8+T2Yao8YDLBTv+k/YlhBJFad+FbbX5olzjwveqUTyA2doJiUZXy7yI3V+QPg==}
+    engines: {node: '>=16'}
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -1549,6 +1556,8 @@ snapshots:
   '@contentauth/c2pa-wasm@0.15.3': {}
 
   '@cto.af/wtf8@1.0.1': {}
+
+  '@decimalturn/toml-patch@3.3.6': {}
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 

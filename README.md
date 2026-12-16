@@ -8,7 +8,7 @@ Assetgrove is a CLI and MCP server that makes game assets (stills, sprite strips
 
 <img src="docs/examples/sample-set/refs/robot-front.png" alt="The sample set's robot: a grey cartoon robot with a blue visor, front view" width="160">
 
-The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. Browsing it needs Node 22, no key and no settings:
+The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. It needs only Node 22:
 
 ```sh
 git clone https://github.com/clockgrove/assetgrove.git
@@ -77,12 +77,12 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --dry-run
 ```
 
-It prints the forecast and spend left, and writes no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it, or allow it once through `settings_change` ([environment](docs/settings.md#environment)).
+It prints the forecast and spend left, and writes no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it or allow it once through `settings_change` ([environment](docs/settings.md#environment)).
 
-**6. Generate with a provider key (paid)**, the key never in a file:
+**6. Generate with a provider key (paid)**, never in a file, read without echo:
 
 ```sh
-export VERCEL_AI_GATEWAY_API_KEY=...
+read -rs VERCEL_AI_GATEWAY_API_KEY && export VERCEL_AI_GATEWAY_API_KEY
 npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md \
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json
 npx assetgrove apply .assetgrove/runs/fern-plan.json

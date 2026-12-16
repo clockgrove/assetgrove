@@ -43,6 +43,18 @@ export function keyValue(name: string, env: Env = process.env): string | undefin
   return env[name];
 }
 
+/** The variables that move a harness's user-scope config file: `CLAUDE_CONFIG_DIR`, `CODEX_HOME`. */
+export function harnessConfigEnv(env: Env = process.env): {
+  CLAUDE_CONFIG_DIR?: string;
+  CODEX_HOME?: string;
+} {
+  const { CLAUDE_CONFIG_DIR, CODEX_HOME } = env;
+  return {
+    ...(CLAUDE_CONFIG_DIR !== undefined && { CLAUDE_CONFIG_DIR }),
+    ...(CODEX_HOME !== undefined && { CODEX_HOME }),
+  };
+}
+
 /** `$ASSETGROVE_WORK_ITEM` as set, untrimmed; undefined when unset. */
 export function workItemEnv(env: Env = process.env): string | undefined {
   return env["ASSETGROVE_WORK_ITEM"];

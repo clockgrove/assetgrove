@@ -132,3 +132,61 @@ test("a core-only key recipe names no pack key", () => {
   assert.ok(!JSON.stringify(recipe).includes("KEYED"));
   assert.ok(!recipe.steps[0]!.text.includes("pack adapter"));
 });
+
+test("init names every listed provider's key and gives the keys command", async () => {
+  const dir = await project();
+  const result = await cli(
+    [
+      ...initArgs(dir).slice(0, -1),
+      "vercel-ai-gateway,tripo",
+      "--harness",
+      "claude-code",
+      "--json",
+    ],
+    dir,
+  );
+  assert.equal(result.code, 0, result.stderr);
+  const step = JSON.parse(result.stdout).steps.find(
+    (s: { id: string }) => s.id === "claude-code.user-scope",
+  );
+  assert.match(step.detail, /VERCEL_AI_GATEWAY_API_KEY[\s\S]*TRIPO_API_KEY/);
+  // The settings' provider "paint" (adapter keyed:paint) is no adapter id, so keys would refuse it:
+  // the command passes only the requested adapters, and keys adds the settings' entries itself.
+  assert.equal(step.command, "keys --harness claude-code --providers vercel-ai-gateway,tripo");
+});
+
+test("doctor reports keySeen for a requested loaded pack adapter with no entry yet", async () => {
+  const dir = await project();
+  writeSettings({ extensions: [PACKAGE], providers: {} });
+  const result = await new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
+    const child = execFile(
+      process.execPath,
+      [join(root, "src", "cli.ts"), "doctor", "--providers", "keyed:paint", "--json"],
+      { cwd: dir, env: { ...process.env, KEYED_API_KEY: "synthetic-keyed-value" } },
+      (error, stdout, stderr) =>
+        done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
+    );
+    child.stdin?.end();
+  });
+  const keys = JSON.parse(result.stdout).keys as {
+    provider: string;
+    keyEnv: string;
+    keySeen: boolean;
+  }[];
+  assert.deepEqual(
+    keys.map(({ provider, keyEnv, keySeen }) => ({ provider, keyEnv, keySeen })),
+    [{ provider: "keyed:paint", keyEnv: "KEYED_API_KEY", keySeen: true }],
+  );
+  assert.ok(!result.stdout.includes("synthetic-keyed-value"));
+});
+
+test("with no provider entry, init's key step asks for a requested pack adapter's key", async () => {
+  const dir = await project();
+  writeSettings({ extensions: [PACKAGE], providers: {} });
+  const result = await cli([...initArgs(dir), "--json"], dir);
+  assert.equal(result.code, 0, result.stderr);
+  const doc = JSON.parse(result.stdout);
+  const first = doc.steps.find((s: { id: string }) => s.id === "claude-code.user-scope");
+  assert.match(first.detail, /keys --harness claude-code --providers keyed:paint`/);
+  assert.match(first.detail, /it asks for KEYED_API_KEY without echo/);
+});

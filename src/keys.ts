@@ -32,6 +32,8 @@ export interface KeyStep {
   rules?: KeyRules;
   /** The reconnect or restart the harness needs before the server sees a new key. */
   reconnect?: string;
+  /** The assetgrove CLI command (after the bin name) that does the step, when one does. */
+  command?: string;
   /** Config keys the step sets in the harness's config file, each with its value. */
   settings?: Record<string, boolean>;
 }
@@ -51,6 +53,34 @@ export interface KeyDirs {
 const BIN = "<game>/node_modules/@clockgrove/assetgrove/dist/cli.js";
 const REGISTER = `node ${BIN} mcp`;
 const CHECK_DOCS = "If a command has changed, check the harness's current docs.";
+
+/** The key variables and provider ids `init` lists, which the key steps name. */
+export interface ListedKeys {
+  keyEnvs: string[];
+  providerIds: string[];
+}
+
+const DEFAULT_LISTED: ListedKeys = {
+  keyEnvs: ["VERCEL_AI_GATEWAY_API_KEY"],
+  providerIds: ["vercel-ai-gateway"],
+};
+
+function names(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function keysCommand(harness: Harness, listed: ListedKeys): string {
+  return listed.providerIds.length === 0
+    ? `keys --harness ${harness}`
+    : `keys --harness ${harness} --providers ${listed.providerIds.join(",")}`;
+}
+
+function keysText(harness: Harness, file: string, listed: ListedKeys): string {
+  return `In your own terminal (not the agent's), run \`npx assetgrove ${keysCommand(harness, listed)}\` from the game repository: it asks for ${names(listed.keyEnvs)} without echo and writes the server's user-scope registration (${file}) with them in its env. No key goes on a command line.`;
+}
+
 const AGENT_HOLDS_SHELL =
   "The agent holds a shell: these controls stop an over-eager or drifting agent, and text in shared files that tries to steer one, not an agent set on getting round them. The hard money limit is the provider's.";
 
@@ -67,7 +97,11 @@ function plain(dir: string): string {
   return dir.replaceAll("\\", "/").replace(/\/+$/, "");
 }
 
-function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRecipe {
+function claudeCode(
+  dirs: KeyDirs,
+  adapters: readonly ProviderAdapter[],
+  listed: ListedKeys,
+): KeyRecipe {
   const configDir = dirs.configDir ?? "<configDir>";
   const stateDir = dirs.stateDir ?? "<stateDir>";
   const pattern = (dir: string, placeholder: string) =>
@@ -80,8 +114,11 @@ function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRec
     steps: [
       {
         id: "claude-code.user-scope",
-        title: "Register at user scope with the key in the server's env",
-        text: `claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- ${REGISTER}. ${CHECK_DOCS}`,
+        title: "Enter the key hidden to register at user scope",
+        text: `${keysText("claude-code", "~/.claude.json", listed)} ${CHECK_DOCS}`,
+        command: keysCommand("claude-code", listed),
+        reconnect:
+          "Quit and start Claude Code again: a running session does not load the new registration or keys.",
       },
       {
         id: "claude-code.plugin-registered",
@@ -129,11 +166,15 @@ function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRec
   };
 }
 
-type RecipeOf = (dirs: KeyDirs, adapters: readonly ProviderAdapter[]) => KeyRecipe;
+type RecipeOf = (
+  dirs: KeyDirs,
+  adapters: readonly ProviderAdapter[],
+  listed: ListedKeys,
+) => KeyRecipe;
 
 const RECIPES: Record<Harness, RecipeOf> = {
   "claude-code": claudeCode,
-  "claude-code-cloud": (dirs, adapters) => {
+  "claude-code-cloud": (dirs, adapters, listed) => {
     const configDir = dirs.configDir ?? "<configDir>";
     const stateDir = dirs.stateDir ?? "<stateDir>";
     const pattern = (dir: string, placeholder: string) =>
@@ -149,12 +190,14 @@ const RECIPES: Record<Harness, RecipeOf> = {
         {
           id: "claude-code-cloud.key-budget",
           title: "Set the key's own budget first, from your own machine",
-          text: `Before the key reaches any session, set a budget on the gateway key in the Vercel dashboard or with vercel ai-gateway budgets set api-key <key>, from your own machine. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
+          text: `Before ${names(listed.keyEnvs)} reach any session, give each key a budget at its provider. For the gateway key, set it in the Vercel dashboard (AI Gateway, API keys), from your own machine; no key goes on a command line. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
+          reconnect: "Start a new session after adding or changing a key's secret.",
         },
         {
           id: "claude-code-cloud.network-secret",
           title: "Keep the key in a network secret, outside the session",
-          text: `In the cloud environment's settings, add the key as a network secret for ${hosts.join(", ")}, secret type Bearer (header Authorization, prefix Bearer), and set keyAttached: true on the provider's entry in the developer settings (${ids.join(", ")}). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step).`,
+          text: `In the cloud environment's settings, add the key as a network secret for ${hosts.join(", ")}, secret type Bearer (header Authorization, prefix Bearer), and set keyAttached: true on the provider's entry in the developer settings (${ids.join(", ")}). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step). Keep ${names(listed.keyEnvs)} out of the checkout and out of any committed file.`,
+          reconnect: "Start a new session after changing the secret.",
         },
         {
           id: "claude-code-cloud.plugin-registered",
@@ -193,15 +236,17 @@ const RECIPES: Record<Harness, RecipeOf> = {
       ],
     };
   },
-  "copilot-cli": (dirs) => {
+  "copilot-cli": (dirs, _adapters, listed) => {
     const configDir = plain(dirs.configDir ?? "<configDir>");
     return {
       harness: "copilot-cli",
       steps: [
         {
           id: "copilot-cli.user-scope",
-          title: "Register in ~/.copilot/mcp-config.json with the key in the server's env",
-          text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "VERCEL_AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
+          title: "Enter the key hidden to register in ~/.copilot/mcp-config.json",
+          text: `${keysText("copilot-cli", "~/.copilot/mcp-config.json", listed)} The entry it writes has command node, args ["${BIN}", "mcp"] and an env holding ${names(listed.keyEnvs)}. ${CHECK_DOCS}`,
+          command: keysCommand("copilot-cli", listed),
+          reconnect: "Run /restart, or quit and start copilot again.",
         },
         {
           id: "copilot-cli.plugin-registered",
@@ -230,13 +275,15 @@ const RECIPES: Record<Harness, RecipeOf> = {
       ],
     };
   },
-  codex: (): KeyRecipe => ({
+  codex: (_dirs, _adapters, listed): KeyRecipe => ({
     harness: "codex",
     steps: [
       {
         id: "codex.user-scope",
-        title: "Register in ~/.codex/config.toml with the key in the server's env",
-        text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["${BIN}", "mcp"] and env = { VERCEL_AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
+        title: "Enter the key hidden to register in ~/.codex/config.toml",
+        text: `${keysText("codex", "~/.codex/config.toml", listed)} The [mcp_servers.assetgrove] entry it writes has command = "node", args = ["${BIN}", "mcp"] and an env holding ${names(listed.keyEnvs)}. ${CHECK_DOCS}`,
+        command: keysCommand("codex", listed),
+        reconnect: "Quit and start Codex again; there is no in-session reload.",
       },
       {
         id: "codex.plugin-registered",
@@ -253,7 +300,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "codex.shell-env-policy",
         title: "Keep key variables out of the shell",
-        text: "Set shell_environment_policy so VERCEL_AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.",
+        text: `Set shell_environment_policy so ${names(listed.keyEnvs)} and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.`,
         settings: { "shell_environment_policy.ignore_default_excludes": false },
       },
     ],
@@ -263,13 +310,14 @@ const RECIPES: Record<Harness, RecipeOf> = {
       PROJECT_SCOPE,
     ],
   }),
-  other: () => ({
+  other: (_dirs, _adapters, listed) => ({
     harness: "other",
     steps: [
       {
         id: "other.user-scope",
         title: "Register at user scope with the key in the server's env",
-        text: `Register ${REGISTER} in the harness's user-level config, with VERCEL_AI_GATEWAY_API_KEY in the server's env. ${CHECK_DOCS}`,
+        text: `Register ${REGISTER} in the harness's user-level config file by editing it, with ${names(listed.keyEnvs)} in the server's env. Never put a key on a command line. ${CHECK_DOCS}`,
+        reconnect: "Restart the harness, or reconnect the server the way the harness offers.",
       },
       {
         id: "other.plugin-registered",
@@ -418,13 +466,15 @@ export function keyRecipe(
   dirs: KeyDirs = {},
   adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
   providers: Readonly<Record<string, ProviderSettings>> = {},
+  listed: ListedKeys = DEFAULT_LISTED,
 ): KeyRecipe {
   if (!(HARNESSES as readonly string[]).includes(harness)) {
     throw new Error(`Unknown harness "${harness}". Use one of: ${HARNESSES.join(", ")}.`);
   }
-  const recipe = RECIPES[harness as Harness](dirs, adapters);
+  const recipe = RECIPES[harness as Harness](dirs, adapters, listed);
   const keys = packKeys(adapters, providers);
   const [first] = recipe.steps;
   if (keys !== "" && first) first.text += keys;
+  if (first?.reconnect) first.text += ` Then: ${first.reconnect}`;
   return recipe;
 }

@@ -10,7 +10,7 @@ You need:
 - a game repository with `project.godot` at its root;
 - a Vercel AI Gateway key, and a Tripo key for 3D, each with a provider-side spend limit.
 
-Run every command in the game repository, yourself or through the agent.
+Run every command in the game repository.
 
 ## 1. Install
 
@@ -26,12 +26,12 @@ This page needs no pack; the optional Godot pack ([launch guide](launch-guide.md
 
 ## 2. Keys: register the server
 
-Each step carries its Claude Code recipe id; [keys.md](keys.md#claude-code) gives the exact rules, and `init` returns them with your directories (`npx assetgrove settings path --json`) filled in.
+Each step carries its recipe id; [keys.md](keys.md#claude-code) gives the rules, and `init` returns them with your directories (`npx assetgrove settings path --json`) filled in.
 
-- `key:claude-code.user-scope`: register at user scope, with the key in the server's env:
+- `key:claude-code.user-scope`: run in your terminal; it asks for each key without echo and registers the server. Then quit and start Claude Code again:
 
   ```sh
-  claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp # timed-run: register
+  npx assetgrove keys --harness claude-code --providers vercel-ai-gateway # timed-run: register
   ```
 
 - `key:claude-code.plugin-registered`: for a plugin's server, set its `sensitive` option in `/plugin`; closing it reloads plugins.

@@ -10,7 +10,7 @@ import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
-import { providerFacts, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
+import { providerFacts, providerKeys, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
@@ -825,12 +825,6 @@ export async function initProject(
   const { realism, fromLook, fromPreset } = await previewBible(options);
   const written = files.filter((f) => f.status !== "unchanged").length;
   const conflicts = files.filter((f) => f.status === "conflict").map((f) => f.path);
-  const recipe = keyRecipe(
-    harness,
-    { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
-    adapters,
-    context.settings.providers,
-  );
   const packAdapters = (context.extensions?.loaded ?? [])
     .filter((extension) => extension.package !== CORE_PACKAGE)
     .flatMap((extension) =>
@@ -867,6 +861,28 @@ export async function initProject(
     ...(context.extensions && { operations: context.extensions.operations }),
   };
   const facts = providerFacts(context.settings, projection);
+  // The keys keys and doctor ask and report: the same pack-aware list, apart from the routing
+  // projection, which leaves out a requested pack adapter that has no entry yet.
+  const keyed = providerKeys(context.settings, {
+    asked: providers,
+    packs: true,
+    adapters,
+    ...(context.env && { env: context.env }),
+  }).filter((k) => k.keyEnv !== null);
+  const recipe = keyRecipe(
+    harness,
+    { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
+    adapters,
+    context.settings.providers,
+    keyed.length === 0
+      ? undefined
+      : {
+          keyEnvs: [...new Set(keyed.map((k) => k.keyEnv!))],
+          // Only the requested adapters: keys adds the settings' entries itself, and refuses an id
+          // that is no adapter (a configured provider such as `hosted`).
+          providerIds: providers.filter((id) => adapters.some((a) => a.id === id)),
+        },
+  );
   const suggested = suggestedRoutes(context.settings, projection);
   const among = facts.map((f) => f.providerId).join(", ");
   const routing =
@@ -899,6 +915,7 @@ export async function initProject(
         id: step.id,
         status: "needs-person",
         detail: `${step.title}. ${step.text}`,
+        ...(step.command && { command: step.command }),
         ...(step.rules && { rules: step.rules }),
         ...(step.settings && { settings: step.settings }),
       }),
