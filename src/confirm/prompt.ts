@@ -77,6 +77,8 @@ export interface ConfirmPort {
    * ones; undefined declines.
    */
   edit?(request: ConfirmRequest): Promise<Record<string, unknown> | undefined>;
+  /** A value typed without echo, trimmed; undefined when the person cancels. */
+  secret?(label: string): Promise<string | undefined>;
 }
 
 /**
@@ -170,8 +172,33 @@ export function ttyPort(
       rl.close();
     }
   };
+  const secret = (label: string): Promise<string | undefined> =>
+    new Promise((done) => {
+      const wasRaw = stdin.isRaw;
+      let typed = "";
+      stderr.write(label);
+      stdin.setRawMode(true);
+      stdin.resume();
+      const finish = (value: string | undefined) => {
+        stdin.off("data", onData);
+        stdin.setRawMode(wasRaw);
+        stdin.pause();
+        stderr.write("\n");
+        done(value === undefined ? undefined : value.trim());
+      };
+      const onData = (chunk: Buffer | string) => {
+        for (const ch of chunk.toString("utf8")) {
+          if (ch === "\r" || ch === "\n") return finish(typed);
+          if (ch === "\x03" || ch === "\x04") return finish(undefined);
+          if (ch === "\x7f" || ch === "\b") typed = typed.slice(0, -1);
+          else if (!/\p{Cc}/u.test(ch)) typed += ch;
+        }
+      };
+      stdin.on("data", onData);
+    });
   return {
     method: "tty",
+    secret,
     async confirm(request) {
       return /^y(es)?$/i.test(await ask(`${describeRequest(request)}\nApprove? [y/N] `));
     },

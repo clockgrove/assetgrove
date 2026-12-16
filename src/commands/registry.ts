@@ -9,6 +9,7 @@ import { compareCommand } from "./compare.ts";
 import { confirmCommand } from "./confirm.ts";
 import { atlasCheckCommand } from "./atlas.ts";
 import { doctorCommand } from "./doctor.ts";
+import { keysCommand } from "./keys.ts";
 import { storageFetchCommand, storagePushCommand, storageSetCommand } from "./storage.ts";
 import { disclosureCommand } from "./disclosure.ts";
 import { estimateCommand } from "./estimate.ts";
@@ -122,6 +123,7 @@ export const commands: readonly CommandSpec[] = [
   extensionsSetupCommand,
   extensionsAddCommand,
   doctorCommand,
+  keysCommand,
   atlasCheckCommand,
   storageSetCommand,
   storagePushCommand,
