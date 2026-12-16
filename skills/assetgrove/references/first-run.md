@@ -13,7 +13,7 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 ## 1. Hello, and what setup changes
 
-1. Check read-only, changing nothing. With nothing installed, run `npx -y -p @clockgrove/assetgrove@latest assetgrove <command>`: `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself: its engine, its packages.
+1. Check read-only, changing nothing. With nothing installed, run `npx -y -p @clockgrove/assetgrove@latest assetgrove <command>`: `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself: engine, packages.
 2. Send the opening:
    - What happens, in their terms: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
    - The cost line (rule 6). Name a total only from `init`'s `prices`.
@@ -32,7 +32,7 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 1. "Tell me what photos can't: their names, and how they act. Tap the mic and just talk."
 2. Write each subject's `subjects.<id>.description` in the bible. Turn sizes into numbers (the 3D spec's `heightM`) and say the size you chose in one line. Note behaviours for later animations.
-3. If the game has a place to fill, invite them to walk it with the camera or describe it aloud and name what is in it. List each thing as an asset to make later.
+3. If the game has a place to fill, invite them to film it or describe it aloud, and list each thing in it as an asset to make later.
 
 ## 4. The look
 
@@ -52,7 +52,7 @@ Do this for each provider only when the next step is the first that calls it, ne
 
 ## 6. Reference pictures
 
-1. For each subject, call `estimate` with `command` `turnaround` and its `args`, and read `forecastUsd`. When the first provider is not yet set up, step 5 comes first.
+1. For each subject, call `estimate` with `command` `turnaround` and its `args`, and read `forecastUsd`.
 2. Say in one line what you will make and why: "Three options for each, so you can pick the one that's really her." Call `spend_batch` with one `runs` entry per subject. Then call every listed run before any pick: each pick rewrites the bible.
 3. Say it takes a while and they can leave. Show each run's `contact.png`, say which options to skip and why (a candidate's `passed` and `reasons` in `turnaround.json`), and call `pick_batch` with an entry per subject.
 
@@ -61,7 +61,7 @@ Do this for each provider only when the next step is the first that calls it, ne
 1. Step 5 for `tripo`. It receives the painted pictures, not the photos.
 2. Write each `character-3d` spec ([3D characters](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md)). `estimate` each `stage` and read `plan.clips`: start with the families whose `delivery` is `direct`, and say which may come back missing (`map`) or will (`cannot`), offering them later.
 3. Say the price, then call `spend_batch` with every subject's `stage` run, after the step 6 picks. Call each run.
-4. Show the candidates, say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
+4. Show the candidates and send each one's `.usdz` (its `artifacts`): they turn it in the chat, or save it to Files and open it there to stand it in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
 
 ## 8. Approved, and in the game
 

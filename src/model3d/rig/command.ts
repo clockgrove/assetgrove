@@ -21,6 +21,7 @@ import { CHARACTER_3D_KIND, characterSpec, model3dSettings } from "../profile.ts
 import { qaPassed } from "../qa.ts";
 import { profileSha256, riggedCandidate } from "./candidate.ts";
 import { declaresRig, loadRig } from "./template.ts";
+import { phonePreview } from "../usdz.ts";
 
 export interface RerigOptions {
   /** The source `.glb` and the provenance it was handed off with. */
@@ -85,6 +86,13 @@ export async function rerig(
     `${now().toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
   const runDir = resolve(options.runsDir, runId);
   const id = "c1";
+  const phone = await phonePreview(candidate.written, {
+    candidate: id,
+    spec,
+    forward: settings.forward,
+    ...(Object.keys(resources).length > 0 && { resources }),
+  });
+  candidate.artifacts.push(phone);
   // The candidate's whole write set is checked before the first write.
   checkWrites([
     ...candidate.artifacts.map((artifact) =>

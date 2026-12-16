@@ -59,6 +59,7 @@ import { renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
 import { profileSha256, riggedCandidate } from "./rig/candidate.ts";
 import { declaresRig, loadRig, rigProfileOf } from "./rig/template.ts";
+import { phonePreview } from "./usdz.ts";
 import {
   clips,
   appendAnimation,
@@ -480,6 +481,12 @@ export const character3dGenerator: Generator = {
       reasons.push(identityReason(identity));
     }
 
+    const phone = await phonePreview(rigged ? rigged.written : built!.written, {
+      candidate: `c${context.index + 1}`,
+      spec,
+      bible,
+      forward: settings.forward,
+    });
     const round = (v: number) => Math.round(v * 1e6) / 1e6;
     const identityFields = identity && { identity };
     if (rigged) {
@@ -512,7 +519,7 @@ export const character3dGenerator: Generator = {
           references: referenceParameters,
           facing: facingParameters,
         },
-        artifacts: rigged.artifacts,
+        artifacts: [...rigged.artifacts, phone],
       };
     }
     const { written, measures, bounds, plan, delivered, missing, unmatched, closed, rigType } =
@@ -560,7 +567,7 @@ export const character3dGenerator: Generator = {
         references: referenceParameters,
         facing: facingParameters,
       },
-      artifacts: renders.map((r) => ({ name: r.name, bytes: r.png })),
+      artifacts: [...renders.map((r) => ({ name: r.name, bytes: r.png })), phone],
     };
   },
 };

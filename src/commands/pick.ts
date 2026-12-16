@@ -23,12 +23,19 @@ import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
 import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
 import { readRun } from "../loop.ts";
+import { USDZ_MEDIA_TYPE } from "../model3d/usdz.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
 import { loadVocabulary, tileKinds } from "../library/labels.ts";
 import { isTurnaroundRun, pickTurnaround, readTurnaround } from "../turnaround.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
+
+/** A candidate's preview in the pick form: an audio file and its digest, or a model's USDZ. */
+type PickPreview = { candidate: string; file: string } & (
+  | { sha256: string }
+  | { path: string; mediaType: string }
+);
 
 /** What the replacement preview's usage scan needs: the presets, and the directories it never reads. */
 export interface UsageInput {
@@ -134,14 +141,26 @@ export async function pickRequest(
     if (media.kind !== "lfs-pointer" && media.sha256 === candidate.sha256)
       verified.add(candidate.id);
   }
-  // An elicitation form cannot carry audio: it names the staged file whose bytes the digest covers.
+  // An elicitation form cannot carry audio or a model. Audio: it names the staged file whose bytes
+  // the digest covers. A 3D model: its USDZ, for the person to open on a phone (#1087).
   const previews = candidates
-    .filter((c) => c.mediaType.startsWith("audio/") && verified.has(c.id))
-    .map((c) => ({
-      candidate: c.id,
-      file: pathToFileURL(join(runDir, readRecordPath(c.file, "staged file"))).href,
-      sha256: c.sha256,
-    }));
+    .filter((c) => verified.has(c.id))
+    .flatMap((c): PickPreview[] => {
+      if (c.mediaType.startsWith("audio/"))
+        return [
+          {
+            candidate: c.id,
+            file: pathToFileURL(join(runDir, readRecordPath(c.file, "staged file"))).href,
+            sha256: c.sha256,
+          },
+        ];
+      const phone = c.artifacts?.find((a) => a.endsWith(".usdz"));
+      if (phone === undefined) return [];
+      const path = join(runDir, readRecordPath(phone, "phone preview"));
+      return [
+        { candidate: c.id, file: pathToFileURL(path).href, path, mediaType: USDZ_MEDIA_TYPE },
+      ];
+    });
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
   const matches = (await exactMatches(profile, resolve(target), hashes)).filter(
     (m) => m.assetId !== current.assetId || m.sha256 !== current.sha256,
