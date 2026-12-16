@@ -11,6 +11,7 @@ import { commands } from "../src/commands/registry.ts";
 import { pickRequest } from "../src/commands/pick.ts";
 import { CORE_REGISTRY } from "../src/extensions/registry.ts";
 import { digestOf } from "../src/confirm/records.ts";
+import { shownId } from "../src/confirm/prompt.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { fixtureLibrary, GAME, RUN_ID, sha256 } from "./fixtures/library.ts";
 import { gitTarget } from "./fixtures/git.ts";
@@ -184,10 +185,10 @@ test("pick form links resolve the staged bytes covered by its sealed confirmatio
   assert.match(JSON.stringify(error), /assetgrove confirm/);
   let inspected = false;
   const formClient = await connect(world.targetDir, false, async (form) => {
-    assert.match(form.message, new RegExp(request.id));
-    const line = form.message.split("\n").find((l) => l.trim().startsWith("candidateResources:"))!;
-    const resources = JSON.parse(line.slice(line.indexOf(":") + 1));
-    const content = (await formClient.readResource({ uri: resources[0].uri })).contents[0] as {
+    assert.ok(form.message.includes(shownId(request.id)));
+    const line = form.message.split("\n").find((l) => l.startsWith("- candidateResources 1:"))!;
+    const uri = line.slice(line.indexOf(" uri ") + " uri ".length);
+    const content = (await formClient.readResource({ uri })).contents[0] as {
       blob: string;
     };
     assert.equal(sha256(Buffer.from(content.blob, "base64")), run.candidates[0].sha256);

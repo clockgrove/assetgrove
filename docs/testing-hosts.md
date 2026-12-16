@@ -6,11 +6,11 @@ Under attended settings with no delegation, both tools carry `_meta["anthropic/r
 
 With a client that declares form elicitation:
 
-- `stage` returns a form showing the jobs, candidates, cost forecast, run cap, providers and digest, with a Boolean `approve`.
+- `stage` returns a form showing the cost forecast, run cap, each job's cost, candidates and shortened digest, with a Boolean `approve`.
 - `pick` returns a form showing the run, the contact-sheet path and the digest. It asks for `candidate` (the run's candidate ids, or `none`) and an optional `note`, which the record does not store.
-- Accepting writes `<configDir>/confirmations/<digest>.json` with method `elicitation`, the client's name and its protocol version.
-- Declining exits 8 `confirmation_declined`.
-- A client without form elicitation gets exit 8 `confirmation_required`, with `assetgrove confirm <id>` to finish in a terminal.
+- Accepting writes `<configDir>/confirmations/<digest>.json` with method `elicitation`, the client's name and its protocol version. The result's `form` is `accepted`.
+- Declining exits 8 `confirmation_declined`, `form` `declined` (`cancelled` when dismissed).
+- A client without form elicitation gets exit 8 `confirmation_required`, `form` `unavailable`, with `assetgrove confirm <id>` to finish in a terminal.
 - `stage` returns the contact sheet (`contact.png`) as image content. Each audio candidate's staged master comes as `audio` content under the 64 KB read cap, else as a `file://` `resource_link`.
 
 ## Setup

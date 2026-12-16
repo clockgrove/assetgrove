@@ -11,9 +11,9 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 ## Contract
 
-- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`.
-- Logs go to stderr. A command prompts only when stdin and stderr are a terminal. An agent's shell is not one, so a command that needs a person exits 8.
-- `assetgrove --help` lists the commands. `assetgrove <command> --help` prints one command's usage and full rules; with `--json`, its `usage` field holds the text. `--version` prints the version as plain text.
+- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` says how the form ended: `accepted`, `declined`, `cancelled` or `unavailable`.
+- Logs go to stderr. A command prompts only when stdin and stderr are a terminal, never in an agent's shell: a command that needs a person exits 8.
+- `assetgrove --help` lists the commands. `assetgrove <command> --help` prints one command's usage and full rules; with `--json`, its `usage` field holds the text. `--version` prints the version.
 
 ## The rule
 
@@ -31,7 +31,7 @@ Headless settings are the operator's, never an agent's. Without a delegation, th
 
 ### Delegation
 
-Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init` and `doctor` show it, and `settings show` lists it. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person. It is recorded with method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
+Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init`, `doctor` and `settings show` show it. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person. It is recorded with method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
 
 - `pick`: `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` in every batch entry), else exit 2. A pick with `--labels` is never delegated.
 - `spend`: Spend confirmations only. Every cap and limit still applies.

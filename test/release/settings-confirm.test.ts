@@ -524,9 +524,10 @@ test("one settings change carries the caps and two providers' limits, and one co
     [GATEWAY, "key-budget", "$20"],
     [TRIPO, "prepaid", "$10"],
   ] as const) {
+    // The line is named by the provider's field path; its words give the kind and amount.
     const line = String(shown[0]![`providers.${provider}.limit`]);
     assert.ok(
-      [provider, kind, amount].every((word) => line.includes(word)),
+      [kind, amount].every((word) => line.includes(word)),
       line,
     );
   }

@@ -121,9 +121,10 @@ export function needsSpendConfirmation(plan: WorkPlan): boolean {
 }
 
 /**
- * What a person is shown for a spend request: its summary and flat fields, from the digest body's
- * own fields (so `assetgrove confirm` can rebuild them from a verified body) plus, when the
- * WorkPlan is at hand, its candidate count, which the digest does not cover.
+ * What a person is shown for a spend request: its summary, flat fields and lines (one per kind of
+ * call, with its count and the estimate of each), from the digest body's own fields (so
+ * `assetgrove confirm` can rebuild them from a verified body) plus, when the WorkPlan is at hand,
+ * its candidate count, which the digest does not cover.
  */
 export function spendShown(
   id: string,
@@ -136,7 +137,7 @@ export function spendShown(
   },
   candidates?: number,
   nearMatches?: WorkPlan["nearMatches"],
-): { summary: string; details: Record<string, unknown> } {
+): { summary: string; details: Record<string, unknown>; lines: string[] } {
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
   const region = body.options?.["region"];
   const regions =
@@ -166,6 +167,13 @@ export function spendShown(
       providers,
       digest: id,
     },
+    lines: [
+      ...body.jobs.map(
+        (j) =>
+          `${j.operation}: ${j.count} call${j.count === 1 ? "" : "s"} to ${j.model}${j.provider ? ` (${j.provider})` : ""}, $${j.estimatedCostUsd.toFixed(4)} each`,
+      ),
+      ...(candidates !== undefined ? [`candidates: ${candidates}`] : []),
+    ],
   };
 }
 

@@ -2,20 +2,25 @@ import "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
+import { Client } from "@modelcontextprotocol/client";
 import {
+  allowingSettings,
   checkEnvironment,
   envUses,
   REFUSED_VARIABLES,
   refusedVariables,
   SettingsError,
 } from "../src/env.ts";
+import { formatLine } from "../src/formats.ts";
+import { settingsPath } from "../src/settings.ts";
 import { cli } from "../src/testing/index.ts";
+import { connectMcp } from "../src/testing/mcp.ts";
 
 const refused = (error: unknown) => {
   assert.ok(error instanceof SettingsError, String(error));
@@ -117,6 +122,55 @@ test("server start and a paid CLI command exit 2 settings_invalid with HTTPS_PRO
   // A free command is not refused.
   const free = await cli(["ops", "--json"], { env });
   assert.equal(free.code, 0, free.stderr);
+});
+
+test("the refusal names the settings file and the exact settings that allow what is set, and a file of only those starts the server", async () => {
+  const home = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-fix-")));
+  const env: NodeJS.ProcessEnv = {
+    ...cleanEnv(),
+    // A Claude cloud session's proxy, with no settings file yet.
+    HTTPS_PROXY: "http://127.0.0.1:9",
+    NODE_EXTRA_CA_CERTS: join(home, "proxy-ca.pem"),
+    XDG_CONFIG_HOME: join(home, "config"),
+    XDG_STATE_HOME: join(home, "state"),
+    APPDATA: join(home, "config"),
+    LOCALAPPDATA: join(home, "state"),
+  };
+  delete env["ASSETGROVE_CONFIG"];
+  const path = settingsPath(env);
+  const format = formatLine("settings");
+  const fix = allowingSettings(["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"], [], format);
+  const start = async () => {
+    const client = new Client({ name: "environment-test", version: "0" });
+    await connectMcp(client, { env });
+    await client.close();
+  };
+  await assert.rejects(start(), (error: unknown) => {
+    refused(error);
+    const { message } = error as Error;
+    assert.ok(message.includes(path), message);
+    assert.ok(message.includes(fix.file), message);
+    return true;
+  });
+  // Following the refusal: that file alone, format line and environment.allow, is valid.
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, fix.file);
+  await start();
+
+  // A file that exists is told the field to set, keeping what it allows already.
+  const kept = allowingSettings(["HTTPS_PROXY"], ["ANTHROPIC_BASE_URL"], format);
+  assert.throws(
+    () =>
+      checkEnvironment(["ANTHROPIC_BASE_URL"], { HTTPS_PROXY: "http://proxy:3128" }, undefined, {
+        path,
+        exists: true,
+        format,
+      }),
+    (error: unknown) =>
+      refused(error) &&
+      (error as Error).message.includes(path) &&
+      (error as Error).message.includes(kept.field),
+  );
 });
 
 test("server start and a paid CLI command proceed when environment.allow lists HTTPS_PROXY", async () => {

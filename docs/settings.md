@@ -39,7 +39,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `extensionSettings`: each listed pack's settings, by package name. See [Pack settings](#pack-settings).
 - `environment.allow`: refused variables allowed anyway. See [Environment](#environment).
 - `audio.loudness`: `target`, `tolerance`, `truePeakCeiling`, `encoderHeadroom`, used where the target profile has no `audio.loudness` ([target-profile.md](target-profile.md#audio)).
-- `audio.ffmpeg`: absolute path of FFmpeg, run under approval. It runs as the tool `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)). It runs as `video:ffmpeg` to decode a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)).
+- `audio.ffmpeg`: absolute path of FFmpeg, run under approval. It runs as the tool `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)) and as `video:ffmpeg` to decode a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)).
 - `reconcile`: `marginUsd`, `marginPct`, `pendingMaxAgeHours`. See [Reconcile](#reconcile). Default: 0 / 0 / 24.
 - `spend.acknowledgedHolds`: ids of spend holds a person has looked at.
 - `keyGuard.acknowledgedBlobs`: Git blob ids a person has checked hold no live key. See [Tracked keys](#tracked-keys).
@@ -306,16 +306,16 @@ With `spend` delegated, the spend tools are not marked `anthropic/requiresUserIn
 
 The only variable that steers spend is `ASSETGROVE_WORK_ITEM`. Adapters read only their key variables.
 
-Some variables can redirect a key or index data, or unwrap the TLS that carries a key. A set one exits 2 `settings_invalid`, in either case, unless `environment.allow` lists it:
+Some variables can redirect a key or index data, or unwrap the TLS that carries a key. A set one exits 2 `settings_invalid` unless `environment.allow` lists it:
 
 - Always: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
 - With an `anthropic` provider: `ANTHROPIC_BASE_URL`. With an `openai` provider: `OPENAI_BASE_URL`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
-Behind a managed network's proxy or CA, allow only the variables it needs. Whoever runs that proxy or CA can then read the key:
+Behind a proxy or CA, allow only the variables it needs; whoever runs it can read the key. The refusal names the file and what to write:
 
 ```json
-{ "environment": { "allow": ["HTTPS_PROXY", "NODE_EXTRA_CA_CERTS"] } }
+{ "format": "assetgrove-settings/2", "environment": { "allow": ["HTTPS_PROXY", "NODE_EXTRA_CA_CERTS"] } }
 ```
 
-The check runs at MCP server start and before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and then reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.
+The check runs at MCP server start and before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.

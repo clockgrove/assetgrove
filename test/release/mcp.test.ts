@@ -1471,7 +1471,12 @@ async function compareRow(row: Row): Promise<void> {
       label,
     );
   } else {
-    assert.deepEqual(normalise(result.structuredContent), normalise(document), label);
+    // A tool says how its confirmation form ended (`form`), which the CLI has none of: a call
+    // that needed a person from a client that shows no form says `unavailable`.
+    const { form, ...rest } = result.structuredContent as Doc;
+    const asked = (document["error"] as Doc | undefined)?.["code"] === "confirmation_required";
+    assert.equal(form, asked ? "unavailable" : undefined, label);
+    assert.deepEqual(normalise(rest), normalise(document), label);
   }
   const [text] = result.content as { type: string; text: string }[];
   assert.deepEqual(JSON.parse(text!.text), result.structuredContent, label);

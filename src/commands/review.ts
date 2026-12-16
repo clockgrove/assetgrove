@@ -413,7 +413,8 @@ export function approveRequest(asset: LoadedAsset, version: Version): KindReques
   return {
     kind: "pick",
     id,
-    summary: `approve version ${number} of ${asset.assetId} (sha256 ${version.sha256})`,
+    // The sha256 is a detail line of its own: the first line stays short.
+    summary: `approve version ${number} of ${asset.assetId}`,
     details: {
       asset: asset.assetId,
       card: asset.cardPath,

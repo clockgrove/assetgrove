@@ -26,7 +26,7 @@ import { parseCommandLine, runCommand, toolInputSchema } from "../../src/command
 import { spendBatchCommand } from "../../src/commands/spend-batch.ts";
 import { digestOf } from "../../src/confirm/records.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
-import { describeRequest } from "../../src/confirm/prompt.ts";
+import { describeRequest, shownId } from "../../src/confirm/prompt.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -165,16 +165,16 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
   // What the person read: one line per run, its amounts and what it is first; the total alone;
   // what every run shares said once; paths as they read from the directory, which is named.
   const run = (i: number, what: string) =>
-    `  run ${i + 1}: up to ${usd(runs[i].forecastUsd)} (cap $${runs[i].capUsd.toFixed(2)}) for ${what}`;
+    `- run ${i + 1}: up to ${usd(runs[i].forecastUsd)} (cap $${runs[i].capUsd.toFixed(2)}) for ${what}`;
   assert.deepEqual(describeRequest(asked[0] as ConfirmRequest).split("\n"), [
     `3 runs would spend up to ${usd(totalUsd)} in total, each as listed`,
     run(0, "turnaround fern --check-photos; candidates 1; photo photo-0.png, photo-1.png"),
     run(1, "turnaround fern; candidates 1; photo photo-0.png, photo-1.png"),
     run(2, "stage fern; candidates 1; spec shelter.json"),
-    `  total: up to ${usd(totalUsd)}`,
-    `  every run: bible ${join("bible", "BIBLE.md")}; profile profile.json`,
-    `  paths: relative to ${w.dir}`,
-    `  digest: ${batch}`,
+    `- total: up to ${usd(totalUsd)}`,
+    `- every run: bible ${join("bible", "BIBLE.md")}; profile profile.json`,
+    `- paths: relative to ${w.dir}`,
+    `- digest: ${shownId(batch)}`,
   ]);
   // The id covers each run's command, arguments, digest, forecast and cap, the order and the sum.
   const keys = ["command", "args", "digest", "forecastUsd", "capUsd"];
@@ -437,9 +437,9 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
   assert.equal(shown.length, 6);
   assert.equal(
     shown[2],
-    `  run 2: ${amounts} for turnaround moss; candidates 1; photo ${w.moss.args["photo"][0]}`,
+    `- run 2: ${amounts} for turnaround moss; candidates 1; photo ${w.moss.args["photo"][0]}`,
   );
-  assert.equal(shown[4], `  every run: bible ${w.bible}; profile ${w.moss.args["profile"]}`);
+  assert.equal(shown[4], `- every run: bible ${w.bible}; profile ${w.moss.args["profile"]}`);
 
   // Proposed through the tool: run 1 through the tool, run 2 on the CLI, the same digests.
   const [fern, moss] = proposed["runs"] as [Doc, Doc];

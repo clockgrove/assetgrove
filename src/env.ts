@@ -141,18 +141,57 @@ export function refusedVariables(
 }
 
 /**
+ * The settings file a refusal names: where it is, whether it exists yet, and the format line it
+ * carries (`formatLine("settings")`, passed in: src/formats.ts reaches this module through
+ * src/errors.ts).
+ */
+export interface SettingsFile {
+  path: string;
+  exists: boolean;
+  format: string;
+}
+
+/**
+ * The settings that allow `names` (with what `allow` lists already): a whole file with its format
+ * line, which is valid holding nothing else, for a path with no file yet; else the
+ * `environment` field to set in the file there.
+ */
+export function allowingSettings(
+  names: readonly string[],
+  allow: readonly string[],
+  format: string,
+): { file: string; field: string } {
+  const environment = { allow: [...new Set([...allow, ...names])] };
+  return {
+    file: JSON.stringify({ format, environment }),
+    field: `"environment": ${JSON.stringify(environment)}`,
+  };
+}
+
+/**
  * Throws `settings_invalid` when a refused variable is set and `environment.allow` does not list
- * it. Run at server start and before every command that sends a key.
+ * it. Run at server start and before every command that sends a key. With `file`, the message
+ * names the settings file and the exact settings that allow what is set: a whole minimal file
+ * when none exists, else the `environment` field to set in it.
  */
 export function checkEnvironment(
   allow: readonly string[] = [],
   env: Env = process.env,
   uses?: EnvUses,
+  file?: SettingsFile,
 ): void {
   const refused = refusedVariables(allow, env, uses);
   if (refused.length === 0) return;
+  const them = refused.length === 1 ? "it" : "them";
+  let where = `list ${them} in the settings file's environment.allow.`;
+  if (file !== undefined) {
+    const fix = allowingSettings(refused, allow, file.format);
+    where = file.exists
+      ? `allow ${them} in the settings file ${file.path} by setting its field ${fix.field}`
+      : `allow ${them} by creating the settings file ${file.path} holding ${fix.file}`;
+  }
   throw new SettingsError(
-    `${refused.join(", ")} ${refused.length === 1 ? "is" : "are"} set; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${refused.length === 1 ? "it" : "them"}, or list ${refused.length === 1 ? "it" : "them"} in the settings file's environment.allow.`,
+    `${refused.join(", ")} ${refused.length === 1 ? "is" : "are"} set; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or ${where}`,
   );
 }
 

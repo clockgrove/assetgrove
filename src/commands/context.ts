@@ -6,6 +6,7 @@ import { checkEnvironment, envUses } from "../env.ts";
 import type { Env } from "../env.ts";
 import type { ConfirmPort } from "../confirm/prompt.ts";
 import { loadExtensions } from "../extensions/registry.ts";
+import { formatLine } from "../formats.ts";
 import { createProviders } from "../providers/adapter.ts";
 import { registerKeyEnv } from "../redact.ts";
 import { loadSettings } from "../settings.ts";
@@ -155,5 +156,10 @@ export function canSpend(spec: CommandSpec, ctx: RunContext): boolean {
  * that can send a key (src/commands/runner.ts).
  */
 export function checkContextEnvironment(ctx: RunContext): void {
-  checkEnvironment(ctx.settings.environment.allow, ctx.env, envUses(ctx.settings));
+  const { path, exists } = ctx.settings;
+  checkEnvironment(ctx.settings.environment.allow, ctx.env, envUses(ctx.settings), {
+    path,
+    exists,
+    format: formatLine("settings"),
+  });
 }
