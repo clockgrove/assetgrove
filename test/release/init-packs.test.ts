@@ -132,3 +132,23 @@ test("a core-only key recipe names no pack key", () => {
   assert.ok(!JSON.stringify(recipe).includes("KEYED"));
   assert.ok(!recipe.steps[0]!.text.includes("pack adapter"));
 });
+
+test("init names every listed provider's key and gives the keys command", async () => {
+  const dir = await project();
+  const result = await cli(
+    [
+      ...initArgs(dir).slice(0, -1),
+      "vercel-ai-gateway,tripo",
+      "--harness",
+      "claude-code",
+      "--json",
+    ],
+    dir,
+  );
+  assert.equal(result.code, 0, result.stderr);
+  const step = JSON.parse(result.stdout).steps.find(
+    (s: { id: string }) => s.id === "claude-code.user-scope",
+  );
+  assert.match(step.detail, /VERCEL_AI_GATEWAY_API_KEY[\s\S]*TRIPO_API_KEY/);
+  assert.match(step.command, /^keys --harness claude-code --providers .*vercel-ai-gateway,tripo$/);
+});

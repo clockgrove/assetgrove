@@ -809,12 +809,6 @@ export async function initProject(
   const { realism, fromLook, fromPreset } = await previewBible(options);
   const written = files.filter((f) => f.status !== "unchanged").length;
   const conflicts = files.filter((f) => f.status === "conflict").map((f) => f.path);
-  const recipe = keyRecipe(
-    harness,
-    { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
-    adapters,
-    context.settings.providers,
-  );
   const packAdapters = (context.extensions?.loaded ?? [])
     .filter((extension) => extension.package !== CORE_PACKAGE)
     .flatMap((extension) =>
@@ -851,6 +845,19 @@ export async function initProject(
     ...(context.extensions && { operations: context.extensions.operations }),
   };
   const facts = providerFacts(context.settings, projection);
+  const keyed = facts.filter((f) => f.keyEnv !== null);
+  const recipe = keyRecipe(
+    harness,
+    { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
+    adapters,
+    context.settings.providers,
+    keyed.length === 0
+      ? undefined
+      : {
+          keyEnvs: [...new Set(keyed.map((f) => f.keyEnv!))],
+          providerIds: keyed.map((f) => f.providerId),
+        },
+  );
   const suggested = suggestedRoutes(context.settings, projection);
   const among = facts.map((f) => f.providerId).join(", ");
   const routing =
@@ -883,6 +890,7 @@ export async function initProject(
         id: step.id,
         status: "needs-person",
         detail: `${step.title}. ${step.text}`,
+        ...(step.command && { command: step.command }),
         ...(step.rules && { rules: step.rules }),
         ...(step.settings && { settings: step.settings }),
       }),

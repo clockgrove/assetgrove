@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
 import { HARNESSES, keyRecipe } from "../../src/keys.ts";
 
 const markers = (text: string): string[] =>
@@ -96,4 +97,23 @@ test("copilot-cli denies its shell the MCP config and configDir; codex drops the
 
 test("an unknown harness throws", () => {
   assert.throws(() => keyRecipe("nope"), /Unknown harness/);
+});
+
+const listed = {
+  keyEnvs: ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY"],
+  providerIds: ["vercel-ai-gateway", "tripo"],
+};
+
+test("every harness's first step names every listed key, has a reconnect and no key on a command line", () => {
+  for (const harness of HARNESSES) {
+    const { steps } = keyRecipe(harness, {}, CORE_ADAPTERS, {}, listed);
+    assert.match(steps[0]!.text, /VERCEL_AI_GATEWAY_API_KEY[\s\S]*TRIPO_API_KEY/);
+    assert.ok(steps[0]!.reconnect, harness);
+    assert.ok(steps[0]!.text.includes(`Then: ${steps[0]!.reconnect}`));
+    for (const step of steps) assert.doesNotMatch(step.text, /--env\s+\S+=|=<key>|<key>"/);
+    const command = ["claude-code", "copilot-cli", "codex"].includes(harness)
+      ? `keys --harness ${harness} --providers vercel-ai-gateway,tripo`
+      : undefined;
+    assert.equal(steps[0]!.command, command);
+  }
 });
