@@ -15,6 +15,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [models.md](models.md): default routes, local-only setup.
 - [prices.md](prices.md): each default route's list price, before any key.
 - [testing-hosts.md](testing-hosts.md): the MCP server checked per harness.
+- [cloud-sessions.md](cloud-sessions.md): Claude cloud sessions.
 
 ## Describe and steer what you make
 

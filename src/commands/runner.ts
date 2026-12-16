@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { ValidateFunction } from "ajv";
 import type { Ajv2020 } from "ajv/dist/2020.js";
-import { SettingsError } from "../env.ts";
+import { EnvironmentRefusedError, SettingsError } from "../env.ts";
 import { EXIT, InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { checkTrackedKeys } from "../guard.ts";
@@ -221,7 +221,8 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
       // The object store's variables could redirect index data (design section 7.2).
       checkContextEnvironment(ctx);
     }
-    if (sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
+    // The server starts in any environment: each of its tool calls that sends a key checks it.
+    if (spec.name !== "mcp" && sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
     if (spends(spec, args, ctx)) checkTrackedKeys(process.cwd(), guard);
     await validateArgs(spec, args);
     if (spec.tool !== null && GUARDED_TARGETS.has(spec.tool) && typeof args["target"] === "string")
@@ -274,7 +275,11 @@ export function errorOutcome(error: unknown): Outcome {
       exitCode: EXIT.settings_invalid,
       fields: {},
       human: "",
-      error: { code: "settings_invalid", message: error.message },
+      error: {
+        code: "settings_invalid",
+        message: error.message,
+        ...(error instanceof EnvironmentRefusedError && { fix: error.fix }),
+      },
     };
   }
   return failureOutcome(error);

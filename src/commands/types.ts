@@ -106,6 +106,11 @@ export interface Failure {
   localImages?: import("../local-use.ts").RefusedLocalImage[];
   /** For `format_unsupported`: why the format line was refused (`missing`, `too_old`, `too_new`, `unknown`). */
   reason?: string;
+  /**
+   * For `settings_invalid` from a refused environment variable: the one step that allows it, a
+   * `settings_change` call with `allowEnvironment` (its tool, arguments and command line).
+   */
+  fix?: { tool: string; arguments: Record<string, unknown>; command: string };
   /** For exit 8: what a person must confirm, and how (design section 7). */
   confirmation?: Confirmation;
   /** For `handoff_check_failed` (preset, problem) and `library_check_failed` (file, code): each problem a hand-off preset's check found (design section 14). */

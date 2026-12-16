@@ -37,7 +37,7 @@ Idempotent. Exits 2, writing nothing: `invalid_input` (`conflicts`: differing fi
 
 Returns:
 
-- `defaults`: options init filled; `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, `--harness` key recipe, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
+- `defaults`: options init filled; `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, `--harness` key recipe, `paid-runs`, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
 - `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` with defaults (never written), `files`, `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`, `preview`.
@@ -84,18 +84,18 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
 ```
 
-Proposes a change only a person's confirmation writes, all or none: caps, providers' `limit`s, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` (checked blob ids) and `extensions` packages.
+Proposes a change only a person's confirmation writes, all or none: caps, providers' `limit`s, `environment.allow`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions` packages.
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
 - An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
-- An unknown provider, hold id or package (unresolved, or of an `api` core does not load) exits 2 before asking.
+- An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
 
 ### `extensions`
 
@@ -120,12 +120,12 @@ MCP tool: `extensions_setup`, argument `name`.
 ### `extensions add`
 
 ```text
-extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
+extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
 ```
 
 Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it through one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
-MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `acknowledgeHolds`, `acknowledgeBlobs`.
+MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`.
 
 ### `doctor`
 
@@ -592,7 +592,7 @@ MCP tool: `card_accept`, arguments `proposal`, `field`.
 library check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Checks the library at the profile's `library.root`. Every pick needs a card and review record; cards' machine fields must match records; media must be in Git LFS. Layout-only differences go under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
+Checks the library at the profile's `library.root`. Every pick needs a card and review record; cards' machine fields must match records; media needs a `.gitattributes` filter. Layout-only differences go under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
 MCP tool: `library_check`, arguments `target`, `profile`.
 
@@ -850,7 +850,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`.
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup in `<stateDir>/reconcile.jsonl`: a run whose per-call costs went unreported. A ledger-provider gap above the margin appends a spend hold. Paid commands then exit 3 `spend_hold` until `spend.acknowledgedHolds` lists its id. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries each pending lookup of unreported per-call costs in `<stateDir>/reconcile.jsonl`. A ledger-provider gap above the margin appends a spend hold. Paid commands then exit 3 `spend_hold` until it is acknowledged. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments.
 
@@ -860,7 +860,7 @@ MCP tool: `spend_reconcile`, no arguments.
 spend batch <file.json> [--provider-script <module>] [--json]
 ```
 
-One spend confirmation for a JSON list of paid runs, `{command, args}` each as `estimate` takes, nothing open-ended. Accepting spends nothing; call each of `runs` before any pick. Each runs once unasked, under every cap; `run.json` names the batch. A changed run asks alone. `entry` names a run refusing the list.
+One spend confirmation for a JSON list of paid runs, `{command, args}` each as `estimate` takes. Accepting spends nothing; call each of `runs` before any pick. Each runs once unasked, under every cap; `run.json` names the batch. A changed run asks alone. `entry` names a run refusing the list.
 
 MCP tool: `spend_batch`, arguments `runs`.
 
@@ -897,6 +897,6 @@ Serves one MCP tool per command but `mcp` over stdio. Each tool returns its comm
 - A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run survives a dropped client; repeating the request resumes it.
 - Serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
 - `--read-only` serves only tools that never write, pick or spend.
-- A TLS or proxy variable the settings' `environment.allow` does not list exits 2 `settings_invalid`.
+- A refused TLS or proxy variable never stops the server; key-sending tools exit 2 with `error.fix`.
 
 Stdout carries the protocol; logs go to stderr.

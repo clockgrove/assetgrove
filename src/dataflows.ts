@@ -110,6 +110,8 @@ export interface ProviderKey {
   keyEnv: string | null;
   /** Whether this process sees a value in `keyEnv`. */
   keySeen: boolean;
+  /** The entry's `keyAttached`: the platform attaches the key to each request, and none is read. */
+  keyAttached: boolean;
   /** Where an account is opened; null when the vendor documents no page of its own, or none is recorded. */
   signUpUrl: string | null;
   /** Where a key is made; null when none is recorded. */
@@ -162,6 +164,7 @@ export function providerKeys(
       vendor: account?.vendor ?? null,
       keyEnv,
       keySeen: keyEnv !== null && (keyValue(keyEnv, options.env) ?? "") !== "",
+      keyAttached: entry?.keyAttached === true,
       signUpUrl: account?.signUpUrl ?? null,
       keyUrl: account?.keyUrl ?? null,
       limitKinds: account ? [...account.limitKinds] : null,

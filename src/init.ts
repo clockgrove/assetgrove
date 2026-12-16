@@ -17,7 +17,7 @@ import { formatLine } from "./formats.ts";
 import { libraryConfig } from "./library/write.ts";
 import { lfsHooksInstalled, lfsSize, lfsVersion, requireWorkTree, withBlock } from "./gitlfs.ts";
 import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
-import { adapterKeyEnv, HARNESSES, keyRecipe, type Harness } from "./keys.ts";
+import { adapterKeyEnv, HARNESSES, keyRecipe, paidRunsChecks, type Harness } from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
@@ -782,6 +782,22 @@ export function searchSteps(directory: string, settings: Settings): InitStep[] {
 }
 
 /**
+ * The paid-runs step (`paidRunsChecks`): for the harness named, or for one whose session marker
+ * this process's environment carries.
+ */
+function paidRunsSteps(
+  harness: Harness,
+  keyEnvs: readonly string[],
+  env: Env | undefined,
+): InitStep[] {
+  return paidRunsChecks(harness, keyEnvs, env).map((check) => ({
+    id: "paid-runs",
+    status: check.status,
+    detail: check.detail,
+  }));
+}
+
+/**
  * Runs init: the tracked-key guard on the target (a refusal throws InitRefusedError before
  * anything is written), the project files, then the steps that remain.
  */
@@ -862,7 +878,7 @@ export async function initProject(
     policy !== null && !policy.measured
       ? ` No cut is measured for the prompt-policy check's route (${policy.provider}, ${policy.model}; promptPolicyRoute), so plan refuses a request with prompt text (exit 2 route_unavailable) until promptPolicy.cuts records one, or a provider with a measured route is added (policy/prompt-policy-cuts.json lists them; docs/prompt-policy.md).`
       : "";
-  const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen);
+  const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen && !f.keyAttached);
   const steps: InitStep[] = [
     {
       id: "guard",
@@ -886,6 +902,14 @@ export async function initProject(
         ...(step.rules && { rules: step.rules }),
         ...(step.settings && { settings: step.settings }),
       }),
+    ),
+    ...paidRunsSteps(
+      harness,
+      [
+        ...adapters.flatMap((adapter) => adapter.defaultKeyEnv ?? []),
+        ...Object.values(context.settings.providers).flatMap((entry) => entry.keyEnv ?? []),
+      ],
+      context.env,
     ),
     {
       id: "settings",
