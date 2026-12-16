@@ -216,10 +216,10 @@ test("pick over MCP: the form names the preview file and sha256, the pick succee
   const doc = picked.structuredContent as Doc;
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   const candidate = await candidateOf(runDir);
+  // The preview line names the staged file and the sha256 the digest covers (#1079).
   const message = forms[0]!.message;
-  assert.ok(message.includes(`file://`), message);
-  assert.ok(message.includes(candidate["sha256"]), message);
-  assert.match(message, /c1\.wav/);
+  const line = message.split("\n").find((l) => l.includes("c1.wav"));
+  assert.ok(line?.includes(candidate["sha256"]), message);
   const checked = await client.callTool({
     name: "library_check",
     arguments: { target: w.targetDir, profile: profilePath },

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { ElevenLabs, ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { BudgetExceededError } from "../budget.ts";
-import { NotReadyError, ProviderError } from "../errors.ts";
+import { ProviderError } from "../errors.ts";
+import { importPeer } from "../peer.ts";
 import { failureFacts, isQuotaRefusal, ProviderQuotaError } from "./failure.ts";
 import type {
   AccountReading,
@@ -31,35 +31,14 @@ export const ELEVENLABS_SDK = "@elevenlabs/elevenlabs-js";
 
 type Sdk = typeof import("@elevenlabs/elevenlabs-js");
 
-/** How to install the SDK next to this core, in a project and through npx, at the peer version. */
-export function elevenlabsSdkInstall(): string {
-  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
-    name: string;
-    version: string;
-    peerDependencies: Record<string, string>;
-  };
-  const sdk = `${ELEVENLABS_SDK}@${pkg.peerDependencies[ELEVENLABS_SDK]}`;
-  return `npm install -D ${sdk} in the project, or through npx: npx -y -p ${pkg.name}@${pkg.version} -p ${sdk} assetgrove <command>`;
-}
-
 /**
  * The SDK, imported on first use: it takes about a second to load. Not installed, it is exit 2
  * `not_ready` naming the install line, before any request.
  */
-export async function importElevenLabsSdk(
+export function importElevenLabsSdk(
   load: () => Promise<Sdk> = () => import("@elevenlabs/elevenlabs-js"),
 ): Promise<Sdk> {
-  try {
-    return await load();
-  } catch (error) {
-    if ((error as { code?: unknown } | null)?.code !== "ERR_MODULE_NOT_FOUND") throw error;
-    const fix = elevenlabsSdkInstall();
-    throw new NotReadyError(
-      `elevenlabs: its SDK ${ELEVENLABS_SDK} is not installed; install it: ${fix}`,
-      fix,
-      { cause: error },
-    );
-  }
+  return importPeer(ELEVENLABS_SDK, "elevenlabs: its SDK", load);
 }
 
 const PRO_TIERS = new Set(["pro", "scale", "business", "growing_business", "enterprise"]);
