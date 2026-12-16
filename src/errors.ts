@@ -85,6 +85,18 @@ export class SettingsError extends InputError {
   }
 }
 
+/** A prerequisite is missing, with the code `not_ready`; `fix` is how to provide it. */
+export class NotReadyError extends InputError {
+  readonly code = "not_ready";
+  readonly fix: string;
+
+  constructor(message: string, fix: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "NotReadyError";
+    this.fix = fix;
+  }
+}
+
 /**
  * A model provider call failed or returned nothing usable. Its message is redacted. When the
  * provider answered, `status` is its HTTP status and `providerCode` its error code, so callers

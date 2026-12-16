@@ -118,7 +118,7 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
 | `stable-audio-3.0`        | A job journaled at submit, up to 380 s, kept 24 h. A resumed run collects the same job. | none: route provider `stability` to this model; it keeps its terms and estimate | 8 credits a generation |
 | `eleven_text_to_sound_v3` | Synchronous, 0.5 to 30 s, no seed.                                         | `elevenlabs` | $0.12 a minute requested    |
 
-- **ElevenLabs tier.** The adapter reads the account's tier at `doctor`, at plan and at each call. A free tier is refused, and so is a sample rate the tier lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100). 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan`, with `exclusive: false`.
+- **ElevenLabs.** Install its SDK `@elevenlabs/elevenlabs-js`, an optional peer, beside Assetgrove. Its tier is read at `doctor`, plan and each call: a free tier is refused, as is a sample rate it lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100); 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan` (`exclusive: false`).
 - **Format.** Every route is asked for WAV; any other result is refused at intake.
 - **Training opt-out.** No vendor's opt-out can be read through its API. Declare it on the route or role: `"trainingOptOut": { "optedOut": true, "since": "2026-11-20" }`. Each call records it as declared by the developer.
 - **Refused routes** exit 2 `route_unavailable`, naming the reason:
@@ -254,7 +254,7 @@ A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. T
 
 ## Tracked keys
 
-A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. The guard reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY` and every provider's `keyEnv`. It counts two things:
+A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY` and every provider's `keyEnv`. It counts two things:
 
 - **The exact value** this process holds for a variable, when 16 characters or more. This is never acknowledged.
 - **A key-shaped literal assigned by name**: `NAME=value`, `export NAME=value`, a JSON `"NAME": "value"`, or a YAML `NAME: value` in a `.yml` or `.yaml` file. The value has 16 or more characters, no whitespace or brackets, and is not an expression (`process.env…`, `${…}`, a leading `$`). Placeholders do not count: a whole word such as `your`, `example`, `placeholder` or `xxxx`, one repeated character, or a trailing `...`.

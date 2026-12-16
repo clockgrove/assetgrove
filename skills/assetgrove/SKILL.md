@@ -123,7 +123,7 @@ The target profile's `handoff` lists presets, applied in order at `pick` and `wr
 
 ## Sound
 
-The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and, where its spec declares a loop, its loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it (`init`'s `audioQuestions` ask for it). The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`; a free account tier is refused). With both configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
+The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and, where its spec declares a loop, its loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it (`init`'s `audioQuestions` ask for it). The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`, and its SDK `@elevenlabs/elevenlabs-js` beside Assetgrove; a free tier is refused). With both configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
 
 ## Exit codes
 

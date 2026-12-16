@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { ElevenLabs, ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { BudgetExceededError } from "../budget.ts";
-import { ProviderError } from "../errors.ts";
+import { NotReadyError, ProviderError } from "../errors.ts";
 import { failureFacts, isQuotaRefusal, ProviderQuotaError } from "./failure.ts";
 import type {
   AccountReading,
@@ -24,6 +25,42 @@ export const ELEVENLABS_MAX_DURATION_S = 30;
 export const ELEVENLABS_MIN_DURATION_S = 0.5;
 export const ELEVENLABS_SAMPLE_RATES = [8000, 16000, 22050, 24000, 32000, 44100, 48000] as const;
 export const ELEVENLABS_DEFAULT_SAMPLE_RATE = 44100;
+
+/** The official SDK, an optional peer dependency: about 30,000 files, so not in every install. */
+export const ELEVENLABS_SDK = "@elevenlabs/elevenlabs-js";
+
+type Sdk = typeof import("@elevenlabs/elevenlabs-js");
+
+/** How to install the SDK next to this core, in a project and through npx, at the peer version. */
+export function elevenlabsSdkInstall(): string {
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    name: string;
+    version: string;
+    peerDependencies: Record<string, string>;
+  };
+  const sdk = `${ELEVENLABS_SDK}@${pkg.peerDependencies[ELEVENLABS_SDK]}`;
+  return `npm install -D ${sdk} in the project, or through npx: npx -y -p ${pkg.name}@${pkg.version} -p ${sdk} assetgrove <command>`;
+}
+
+/**
+ * The SDK, imported on first use: it takes about a second to load. Not installed, it is exit 2
+ * `not_ready` naming the install line, before any request.
+ */
+export async function importElevenLabsSdk(
+  load: () => Promise<Sdk> = () => import("@elevenlabs/elevenlabs-js"),
+): Promise<Sdk> {
+  try {
+    return await load();
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    const fix = elevenlabsSdkInstall();
+    throw new NotReadyError(
+      `elevenlabs: its SDK ${ELEVENLABS_SDK} is not installed; install it: ${fix}`,
+      fix,
+      { cause: error },
+    );
+  }
+}
 
 const PRO_TIERS = new Set(["pro", "scale", "business", "growing_business", "enterprise"]);
 const PRO_RATES = new Set<number>([44100, 48000]);
@@ -52,6 +89,7 @@ export class ElevenLabsProvider implements GenerationProvider {
   readonly #keyEnv: string;
   readonly #baseUrl: string;
   readonly #fetch: typeof fetch;
+  readonly #sdk: (() => Promise<Sdk>) | undefined;
   #client: ElevenLabsClient | undefined;
   #tier: string | undefined;
 
@@ -62,11 +100,14 @@ export class ElevenLabsProvider implements GenerationProvider {
     /** Tests only: a loopback fixture. Settings never set it. */
     baseUrl?: string;
     fetch?: typeof fetch;
+    /** Tests only: the SDK's import. */
+    sdk?: () => Promise<Sdk>;
   }) {
     this.#apiKey = options.apiKey || undefined;
     this.#keyEnv = options.keyEnv ?? "ELEVENLABS_API_KEY";
     this.#baseUrl = (options.baseUrl ?? ELEVENLABS_BASE_URL).replace(/\/+$/, "");
     this.#fetch = options.fetch ?? fetch;
+    this.#sdk = options.sdk;
     this.billing = {
       adapter: "elevenlabs",
       providerId: "elevenlabs",
@@ -162,16 +203,13 @@ export class ElevenLabsProvider implements GenerationProvider {
     }
   }
 
-  /**
-   * The SDK is imported on first use: it takes about a second to load, and every Assetgrove
-   * process loads this adapter whether or not it calls ElevenLabs.
-   */
+  /** Every Assetgrove process loads this adapter, so the SDK is imported only for a call. */
   async #clientOrThrow(): Promise<ElevenLabsClient> {
     if (this.#apiKey === undefined) {
       throw new ProviderError(`elevenlabs: no API key; set ${this.#keyEnv}`);
     }
     if (this.#client !== undefined) return this.#client;
-    const { ElevenLabsClient } = await import("@elevenlabs/elevenlabs-js");
+    const { ElevenLabsClient } = await importElevenLabsSdk(this.#sdk);
     this.#client ??= new ElevenLabsClient({
       apiKey: this.#apiKey,
       baseUrl: this.#baseUrl,
