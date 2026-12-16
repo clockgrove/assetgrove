@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { providerKeys } from "../dataflows.ts";
+import { harnessConfigEnv } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { HARNESSES, type Harness, keyRecipe } from "../keys.ts";
 import {
@@ -89,13 +90,16 @@ the server sees each key.`,
         throw new InputError(
           `unknown provider adapter "${id}"; known: ${adapters.map((a) => a.id).join(", ")}`,
         );
-    const env = ctx.env ?? process.env;
     const listed: { provider: string; keyEnv: string }[] = [];
-    for (const k of providerKeys(ctx.settings, { asked, adapters, env }))
+    for (const k of providerKeys(ctx.settings, {
+      asked,
+      adapters,
+      ...(ctx.env && { env: ctx.env }),
+    }))
       if (k.keyEnv !== null && !listed.some((l) => l.keyEnv === k.keyEnv))
         listed.push({ provider: k.providerId, keyEnv: k.keyEnv });
 
-    const path = harnessConfigPath(kind, env, args.config);
+    const path = harnessConfigPath(kind, harnessConfigEnv(ctx.env), args.config);
     const project = projectHolding(path);
     if (project !== undefined)
       throw new InputError(
