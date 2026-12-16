@@ -80,12 +80,18 @@ function parsed(harness: FileHarness, path: string, text: string): Record<string
   return harness === "codex" ? parseTomlFile(path, text) : parseJson(path, text);
 }
 
-/** The env of the server's existing registration; undefined when there is none. */
-export function readRegistration(
-  harness: FileHarness,
-  path: string,
-): Record<string, string> | undefined {
-  return envOf(entryIn(parsed(harness, path, readText(path) ?? ""), harness));
+/** The server's existing registration, as the file holds it; undefined when there is none. */
+export interface Registered {
+  /** The whole entry, to check at write time that nothing in it changed meanwhile. */
+  entry: Record<string, unknown>;
+  /** Its env's string values. */
+  env: Record<string, string>;
+}
+
+/** The server's existing registration in the harness's file; undefined when there is none. */
+export function readRegistration(harness: FileHarness, path: string): Registered | undefined {
+  const entry = entryIn(parsed(harness, path, readText(path) ?? ""), harness);
+  return entry === undefined ? undefined : { entry, env: envOf(entry)! };
 }
 
 /**
@@ -150,8 +156,9 @@ function jsonText(existing: string, entry: unknown): string {
 
 /**
  * Writes the server's registration into the harness's file, keeping the rest of the file and the
- * entry's other settings. `expectedEnv` is the registration's env the caller read before asking
- * (undefined: none); when the file now holds another, it changed meanwhile and nothing is written.
+ * entry's other settings. `expected` is the registration the caller read before asking (undefined:
+ * none); when the file now holds another entry (its command, args, env or any other setting), it
+ * changed meanwhile and nothing is written.
  * The new text is checked to hold every other value of the file unchanged and exactly this entry,
  * and is written owner-only (0600), as it holds keys.
  */
@@ -159,12 +166,13 @@ export function writeRegistration(
   harness: FileHarness,
   path: string,
   server: ServerRegistration,
-  expectedEnv?: Record<string, string>,
+  expected?: Registered,
 ): void {
   const existing = readText(path) ?? "";
   const before = parsed(harness, path, existing);
   const current = entryIn(before, harness);
-  if (!isDeepStrictEqual(envOf(current), expectedEnv))
+  const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as unknown;
+  if (!isDeepStrictEqual(plain(current), plain(expected?.entry)))
     throw new InputError(
       `${path}'s ${SERVER_NAME} registration changed while keys was asking; nothing was written, run keys again`,
     );
@@ -176,7 +184,6 @@ export function writeRegistration(
   } catch {
     after = {};
   }
-  const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as unknown;
   if (
     !isDeepStrictEqual(plain(entryIn(after, harness)), plain(entry)) ||
     !isDeepStrictEqual(withoutEntry(harness, after), withoutEntry(harness, before))

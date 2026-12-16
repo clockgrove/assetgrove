@@ -282,6 +282,7 @@ function keyReports(
         `unknown provider adapter "${id}"; known: ${adapters.map((a) => a.id).join(", ")}`,
       );
   return providerKeys(ctx.settings, {
+    packs: true,
     asked: ids,
     adapters,
     ...(ctx.env && { env: ctx.env }),

@@ -154,3 +154,28 @@ test("init names every listed provider's key and gives the keys command", async 
   // the command passes only the requested adapters, and keys adds the settings' entries itself.
   assert.equal(step.command, "keys --harness claude-code --providers vercel-ai-gateway,tripo");
 });
+
+test("doctor reports keySeen for a requested loaded pack adapter with no entry yet", async () => {
+  const dir = await project();
+  writeSettings({ extensions: [PACKAGE], providers: {} });
+  const result = await new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
+    const child = execFile(
+      process.execPath,
+      [join(root, "src", "cli.ts"), "doctor", "--providers", "keyed:paint", "--json"],
+      { cwd: dir, env: { ...process.env, KEYED_API_KEY: "synthetic-keyed-value" } },
+      (error, stdout, stderr) =>
+        done({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
+    );
+    child.stdin?.end();
+  });
+  const keys = JSON.parse(result.stdout).keys as {
+    provider: string;
+    keyEnv: string;
+    keySeen: boolean;
+  }[];
+  assert.deepEqual(
+    keys.map(({ provider, keyEnv, keySeen }) => ({ provider, keyEnv, keySeen })),
+    [{ provider: "keyed:paint", keyEnv: "KEYED_API_KEY", keySeen: true }],
+  );
+  assert.ok(!result.stdout.includes("synthetic-keyed-value"));
+});

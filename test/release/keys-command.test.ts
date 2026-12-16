@@ -1,7 +1,10 @@
 import "../fixtures/env.ts";
+import { resetSettings, writeSettings } from "../fixtures/env.ts";
+import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdtempSync,
@@ -16,6 +19,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { parse } from "smol-toml";
 import { createRunContext } from "../../src/commands/context.ts";
 import { keysCommand } from "../../src/commands/keys.ts";
@@ -24,6 +28,8 @@ import { classify } from "../../src/commands/result.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 
 const dir = mkdtempSync(join(realpathSync(tmpdir()), "assetgrove-keys-"));
+const keyedFixture = fileURLToPath(new URL("../fixtures/extension-keyed-package", import.meta.url));
+const KEYED_PACKAGE = "assetgrove-fixture-keyed";
 const PROVIDERS = "vercel-ai-gateway,tripo";
 const ANSWERS: Record<string, string> = {
   VERCEL_AI_GATEWAY_API_KEY: "synthetic-gateway-value",
@@ -207,4 +213,77 @@ test("keys writes nothing when the registration changed while it was asking", as
   );
   assert.equal(out.exitCode, 2);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), during);
+});
+
+test("keys writes nothing when the entry's command or args changed while it was asking", async () => {
+  const file = join(dir, "raced-command.json");
+  const env = { TRIPO_API_KEY: "old" };
+  const before = { mcpServers: { assetgrove: { command: "x", args: ["a"], env } } };
+  const during = { mcpServers: { assetgrove: { command: "y", args: ["b"], env } } };
+  writeFileSync(file, JSON.stringify(before));
+  const out = await run(
+    "claude-code",
+    file,
+    port((label) => {
+      writeFileSync(file, JSON.stringify(during));
+      return label.startsWith("VERCEL") ? "synthetic-gateway-value" : "";
+    }),
+  );
+  assert.equal(out.exitCode, 2);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), during);
+});
+
+test("keys refuses a config in another Git checkout, through a symlink too, before asking", async (t) => {
+  const checkout = gitTarget(join(dir, "dotfiles"));
+  const target = join(checkout, "claude.json");
+  writeFileSync(target, "{}");
+  let asked = false;
+  const ask = port(() => {
+    asked = true;
+    return "synthetic";
+  });
+  assert.equal((await run("claude-code", target, ask)).exitCode, 2);
+  const link = join(dir, "dotfiles-link.json");
+  try {
+    symlinkSync(target, link);
+  } catch {
+    t.skip("symlinks are not available here");
+    return;
+  }
+  assert.equal((await run("claude-code", link, ask)).exitCode, 2);
+  assert.equal(asked, false);
+  assert.equal(readFileSync(target, "utf8"), "{}");
+});
+
+test("keys asks for a requested loaded pack adapter's key before its entry exists", async () => {
+  const project = gitTarget(join(dir, "pack-game"));
+  cpSync(keyedFixture, join(project, "node_modules", KEYED_PACKAGE), { recursive: true });
+  writeFileSync(
+    join(project, "package.json"),
+    JSON.stringify({ private: true, dependencies: { [KEYED_PACKAGE]: "1.0.0" } }),
+  );
+  writeSettings({ extensions: [KEYED_PACKAGE], providers: {} });
+  try {
+    const ctx = await createRunContext({ log: () => {}, cwd: project, env: process.env });
+    const asked: string[] = [];
+    const ask = port((label) => {
+      asked.push(label.split(" ")[0]!);
+      return "synthetic";
+    });
+    const file = join(dir, "pack.json");
+    const out = await keysCommand.run(
+      { harness: "claude-code", providers: "tripo,keyed:paint", config: file },
+      { ...ctx, prompt: ask },
+    );
+    assert.equal(out.exitCode, 0);
+    assert.deepEqual(asked, ["TRIPO_API_KEY", "KEYED_API_KEY"]);
+    asked.length = 0;
+    await keysCommand.run(
+      { harness: "claude-code", providers: "keyed:paint", config: join(dir, "pack-only.json") },
+      { ...ctx, prompt: ask },
+    );
+    assert.deepEqual(asked, ["KEYED_API_KEY"]);
+  } finally {
+    resetSettings();
+  }
 });

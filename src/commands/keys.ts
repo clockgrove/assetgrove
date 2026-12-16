@@ -26,12 +26,14 @@ export const keysCommand = defineCommand<KeysArgs>({
   tool: null,
   summary: "enter each provider's key once, hidden, and register the server for your harness",
   details: `Asks, at a terminal and without echo, for the key of each provider the project uses or will use
-(the keys list of doctor: each entry of the settings, each --providers adapter, else the gateway),
+(the keys list of doctor: each entry of the settings, each --providers adapter, core or a loaded
+pack's, else the gateway),
 then writes the server's user-scope registration (name assetgrove, command node, this CLI's mcp)
 with those variables as its env into the harness's config file: claude-code ~/.claude.json
 (CLAUDE_CONFIG_DIR/.claude.json), copilot-cli ~/.copilot/mcp-config.json, codex
 ~/.codex/config.toml (CODEX_HOME). --config names the file instead; a file inside a Git work tree (the
-current directory's project) is refused before any prompt. The rest of the file stays; an existing
+current directory's project, or any checkout holding the file or a symlink's target) is refused
+before any prompt. The rest of the file stays; an existing
 assetgrove entry keeps its other settings (tools, enabled) and env variables, and is written only if
 it did not change while keys was asking. The file is written owner-only (0600). An empty answer keeps
 that variable's current value. Prints each variable as set, unchanged or not set, never a value, its
@@ -50,7 +52,8 @@ the server sees each key.`,
       },
       providers: {
         type: "string",
-        description: "comma-separated core adapter ids to ask for besides the settings' providers",
+        description:
+          "comma-separated adapter ids (core, or a loaded pack's) to ask for besides the settings' providers",
         placeholder: "<adapterId,...>",
       },
       config: {
@@ -93,6 +96,7 @@ the server sees each key.`,
     const listed: { provider: string; keyEnv: string }[] = [];
     for (const k of providerKeys(ctx.settings, {
       asked,
+      packs: true,
       adapters,
       ...(ctx.env && { env: ctx.env }),
     }))
@@ -108,7 +112,7 @@ the server sees each key.`,
         `${path} is inside the project ${project}; the registration holds keys, so it must live outside every repository`,
       );
     const registered = readRegistration(kind, path);
-    const current = registered ?? {};
+    const current = registered?.env ?? {};
     const entered: Record<string, string> = {};
     for (const { provider, keyEnv } of listed) {
       const answer = await secret(

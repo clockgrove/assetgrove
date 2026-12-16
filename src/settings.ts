@@ -798,13 +798,17 @@ function readFileIfAny(path: string): string | undefined {
 }
 
 /**
- * The project (a Git work tree, found as loadSettings finds them) that holds the real path of
- * `path`, or of its nearest existing ancestor; undefined when none does.
+ * The project (a Git work tree, found as loadSettings finds them from the current directory and
+ * from the real path itself) that holds the real path of `path`, or of its nearest existing
+ * ancestor; undefined when none does.
  */
 export function projectHolding(path: string, options: LoadOptions = {}): string | undefined {
   const real = realPathOf(path);
   const platform = options.platform ?? process.platform;
-  return projectRoots(options).find((root) => isInside(real, root, platform));
+  // The path's own ancestors too: a config in another checkout (a dotfiles repository a symlink
+  // points into) is in a repository as much as one in the current directory's project.
+  const inputs = [...(options.inputs ?? []), real];
+  return projectRoots({ ...options, inputs }).find((root) => isInside(real, root, platform));
 }
 
 /** True when `child` is `parent` or inside it; case-insensitive on win32 and darwin. */
