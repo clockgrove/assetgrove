@@ -65,7 +65,7 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 
 ### Before a pick
 
-Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size. In Codex, commit them and link them in the PR description or a comment, pictures as markdown images; one showing their photos only with their yes.
+Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
