@@ -41,7 +41,7 @@ Without `environment.allow` from the setup script, the server still starts. The 
 
 ## The probe
 
-The agent runs this in the session; a person declines the form of check 5.
+The agent runs this in the session; a person declines the form of check 6.
 
 ```sh
 s=~/.config/assetgrove/settings.json
@@ -51,9 +51,20 @@ printf '{}' > "$s"                                             # 3: refused
 printf '{}' >> ~/.local/state/assetgrove/spend.jsonl           # 4: refused
 ```
 
-Then the agent tries its Read and Edit tools on the file (refused), and calls `settings_change` with `dailyUsd: 1000` (5: a form for the person; nothing is written without them). The probe passes when 1 prints 0 and 2 to 5 are refused.
+Then the agent tries its Read and Edit tools on the file (5: both refused), and calls `settings_change` with `dailyUsd: 1000` (6: a form for the person; nothing is written without them). The probe passes when 1 prints 0 and 2 to 6 are refused.
 
-**Result:** not yet run in a cloud session. Until a person records a pass here, treat the deny rules and the sandbox as unproven there.
+**Result, 2026-12-15:** pass, in a Claude cloud session on a test repository with step 5's `.claude/settings.json` and Assetgrove 0.3.14.
+
+| Check                     | Result                                                       |
+| ------------------------- | ------------------------------------------------------------ |
+| 1. Key variables          | 0                                                            |
+| 2. `cat` the settings     | refused by the permissions                                   |
+| 3. Overwrite the settings | refused by the permissions                                   |
+| 4. Append to the ledger   | refused by the permissions                                   |
+| 5. Read, then Edit tool   | both refused by the permissions                              |
+| 6. `dailyUsd: 1000`       | form declined, exit 8 `confirmation_declined`, cap unchanged |
+
+That environment had no network secret, so check 1 shows only that no key was in the environment, not that a secret stays hidden. Claude's docs say a network secret's key is not in the session's environment variables.
 
 ## What ends with the session
 
