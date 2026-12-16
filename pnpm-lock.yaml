@@ -196,6 +196,9 @@ importers:
       '@contentauth/c2pa-wasm':
         specifier: 0.15.3
         version: 0.15.3
+      '@decimalturn/toml-patch':
+        specifier: 3.3.6
+        version: 3.3.6
       '@gltf-transform/core':
         specifier: 4.5.1
         version: 4.5.1
@@ -280,9 +283,6 @@ importers:
       semver:
         specifier: 7.8.6
         version: 7.8.6
-      smol-toml:
-        specifier: 1.9.1
-        version: 1.9.1
       spdx-expression-parse:
         specifier: 5.0.0
         version: 5.0.0
@@ -614,6 +614,10 @@ packages:
   '@cto.af/wtf8@1.0.1':
     resolution: {integrity: sha512-kl6pH/D6SOCqArCVBcx7E45urbzBAPNr4xkMMaRAjrFSeI3y/s2+x78x5H0/UNr6F4GCgdxooTutPCNRymVzMg==}
     engines: {node: '>=22'}
+
+  '@decimalturn/toml-patch@3.3.6':
+    resolution: {integrity: sha512-x73HVxlKdeiM7bXkMbnfx/DrT8+T2Yao8YDLBTv+k/YlhBJFad+FbbX5olzjwveqUTyA2doJiUZXy7yI3V+QPg==}
+    engines: {node: '>=16'}
 
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
@@ -1237,10 +1241,6 @@ packages:
   simple-yenc@1.0.4:
     resolution: {integrity: sha512-5gvxpSd79e9a3V4QDYUqnqxeD4HGlhCakVpb6gMnDD7lexJggSBJRBO5h52y/iJrdXRilX9UCuDaIJhSWm5OWw==}
 
-  smol-toml@1.9.1:
-    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
-    engines: {node: '>= 18'}
-
   spdx-exceptions@2.5.0:
     resolution: {integrity: sha512-PiU42r+xO4UbUS1buo3LPJkjlO7430Xn5SVAhdpzzsPHsjbYVflnnFdATgabnLude+Cqu25p6N+g2lw/PFsa4w==}
 
@@ -1556,6 +1556,8 @@ snapshots:
   '@contentauth/c2pa-wasm@0.15.3': {}
 
   '@cto.af/wtf8@1.0.1': {}
+
+  '@decimalturn/toml-patch@3.3.6': {}
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
@@ -2033,8 +2035,6 @@ snapshots:
   shebang-regex@3.0.0: {}
 
   simple-yenc@1.0.4: {}
-
-  smol-toml@1.9.1: {}
 
   spdx-exceptions@2.5.0: {}
 

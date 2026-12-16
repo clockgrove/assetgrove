@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { parse } from "smol-toml";
+import { parse } from "@decimalturn/toml-patch";
 import { createRunContext } from "../../src/commands/context.ts";
 import { keysCommand } from "../../src/commands/keys.ts";
 import { EXIT } from "../../src/errors.ts";
@@ -94,7 +94,7 @@ test("codex: writes TOML, keeps other tables and replaces on a rerun", async () 
       TRIPO_API_KEY: "synthetic-new",
     },
   );
-  assert.equal(readFileSync(file, "utf8").split("[mcp_servers.assetgrove]").length, 2);
+  assert.equal(readFileSync(file, "utf8").split("mcp_servers.assetgrove").length, 2);
 });
 
 test("keys refuses without a secret prompt, writes nothing on cancel, keeps an empty answer", async () => {
@@ -189,13 +189,53 @@ test("keys keeps an existing entry's access and enablement settings", async () =
   assert.deepEqual({ ...(toml.mcp_servers["assetgrove"]?.["env"] as object) }, ANSWERS);
 });
 
-test("keys refuses a TOML edit that would change another value, writing nothing", async () => {
+test("keys turns an HTTP registration into a stdio one, dropping the remote transport's settings", async () => {
+  const codex = join(dir, "remote.toml");
+  writeFileSync(
+    codex,
+    '[mcp_servers.assetgrove]\nurl = "https://mcp.example/mcp"\nbearer_token_env_var = "T"\nstartup_timeout_sec = 20\n',
+  );
+  assert.equal((await run("codex", codex, port(typed))).exitCode, 0);
+  const toml = parse(readFileSync(codex, "utf8")) as {
+    mcp_servers: Record<string, Record<string, unknown>>;
+  };
+  const entry = toml.mcp_servers["assetgrove"]!;
+  assert.equal(entry["url"], undefined);
+  assert.equal(entry["bearer_token_env_var"], undefined);
+  assert.equal(entry["command"], "node");
+  assert.equal(entry["startup_timeout_sec"], 20);
+
+  const claude = join(dir, "remote.json");
+  writeFileSync(
+    claude,
+    JSON.stringify({
+      mcpServers: {
+        assetgrove: { type: "http", url: "https://mcp.example/mcp", headers: { A: "b" } },
+      },
+    }),
+  );
+  assert.equal((await run("claude-code", claude, port(typed))).exitCode, 0);
+  const json = JSON.parse(readFileSync(claude, "utf8")).mcpServers.assetgrove;
+  assert.deepEqual(
+    [json.type, json.url, json.headers, json.command],
+    ["stdio", undefined, undefined, "node"],
+  );
+});
+
+test("keys leaves a table example inside a multiline string as it is", async () => {
   const file = join(dir, "multiline.toml");
   const text =
-    'developer_instructions = """\nExample:\n[mcp_servers.assetgrove]\ncommand = "node"\n[note]\nend\n"""\n';
+    '# comment kept\ndeveloper_instructions = """\nExample:\n[mcp_servers.assetgrove]\ncommand = "node"\n[note]\nend\n"""\n';
   writeFileSync(file, text);
-  assert.equal((await run("codex", file, port(typed))).exitCode, 2);
-  assert.equal(readFileSync(file, "utf8"), text);
+  assert.equal((await run("codex", file, port(typed))).exitCode, 0);
+  const written = readFileSync(file, "utf8");
+  assert.ok(written.startsWith(text));
+  const toml = parse(written) as {
+    developer_instructions: string;
+    mcp_servers: Record<string, Record<string, unknown>>;
+  };
+  assert.equal(toml.developer_instructions, parse(text).developer_instructions);
+  assert.deepEqual({ ...(toml.mcp_servers["assetgrove"]?.["env"] as object) }, ANSWERS);
 });
 
 test("keys writes nothing when the registration changed while it was asking", async () => {

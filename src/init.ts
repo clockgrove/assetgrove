@@ -10,7 +10,7 @@ import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
-import { providerFacts, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
+import { providerFacts, providerKeys, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
@@ -861,7 +861,14 @@ export async function initProject(
     ...(context.extensions && { operations: context.extensions.operations }),
   };
   const facts = providerFacts(context.settings, projection);
-  const keyed = facts.filter((f) => f.keyEnv !== null);
+  // The keys keys and doctor ask and report: the same pack-aware list, apart from the routing
+  // projection, which leaves out a requested pack adapter that has no entry yet.
+  const keyed = providerKeys(context.settings, {
+    asked: providers,
+    packs: true,
+    adapters,
+    ...(context.env && { env: context.env }),
+  }).filter((k) => k.keyEnv !== null);
   const recipe = keyRecipe(
     harness,
     { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
@@ -870,10 +877,10 @@ export async function initProject(
     keyed.length === 0
       ? undefined
       : {
-          keyEnvs: [...new Set(keyed.map((f) => f.keyEnv!))],
+          keyEnvs: [...new Set(keyed.map((k) => k.keyEnv!))],
           // Only the requested adapters: keys adds the settings' entries itself, and refuses an id
           // that is no adapter (a configured provider such as `hosted`).
-          providerIds: providers,
+          providerIds: providers.filter((id) => adapters.some((a) => a.id === id)),
         },
   );
   const suggested = suggestedRoutes(context.settings, projection);

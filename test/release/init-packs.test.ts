@@ -179,3 +179,14 @@ test("doctor reports keySeen for a requested loaded pack adapter with no entry y
   );
   assert.ok(!result.stdout.includes("synthetic-keyed-value"));
 });
+
+test("with no provider entry, init's key step asks for a requested pack adapter's key", async () => {
+  const dir = await project();
+  writeSettings({ extensions: [PACKAGE], providers: {} });
+  const result = await cli([...initArgs(dir), "--json"], dir);
+  assert.equal(result.code, 0, result.stderr);
+  const doc = JSON.parse(result.stdout);
+  const first = doc.steps.find((s: { id: string }) => s.id === "claude-code.user-scope");
+  assert.match(first.detail, /keys --harness claude-code --providers keyed:paint`/);
+  assert.match(first.detail, /it asks for KEYED_API_KEY without echo/);
+});

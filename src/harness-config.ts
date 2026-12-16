@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
-import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
+import { parse as parseToml, patch as patchToml } from "@decimalturn/toml-patch";
 import { isDeepStrictEqual } from "node:util";
 import { InputError } from "./errors.ts";
 import type { Harness } from "./keys.ts";
@@ -95,8 +95,24 @@ export function readRegistration(harness: FileHarness, path: string): Registered
 }
 
 /**
+ * An HTTP or SSE server's settings, which a stdio entry must not carry: Codex refuses `url` beside
+ * `command` ("url is not supported for stdio"), and the JSON harnesses' `url` and `headers` belong
+ * to their remote transports.
+ */
+const REMOTE_FIELDS = [
+  "url",
+  "headers",
+  "headersHelper",
+  "oauth",
+  "http_headers",
+  "env_http_headers",
+  "bearer_token_env_var",
+];
+
+/**
  * The entry written: the existing one's other settings (a Copilot `tools` list, Codex's `enabled`,
- * a timeout) kept as they are, with this server's transport, command, args and env.
+ * a timeout) kept as they are, with this server's transport, command, args and env; a remote
+ * transport's settings are dropped, as the entry becomes a local (stdio) one.
  */
 function entryOf(
   harness: FileHarness,
@@ -104,9 +120,12 @@ function entryOf(
   server: ServerRegistration,
 ): Record<string, unknown> {
   const { command, args, env } = server;
-  if (harness === "codex") return { ...existing, command, args, env };
-  if (harness === "claude-code") return { ...existing, type: "stdio", command, args, env };
-  return { tools: ["*"], ...existing, type: "local", command, args, env };
+  const kept = Object.fromEntries(
+    Object.entries(existing ?? {}).filter(([key]) => !REMOTE_FIELDS.includes(key)),
+  );
+  if (harness === "codex") return { ...kept, command, args, env };
+  if (harness === "claude-code") return { ...kept, type: "stdio", command, args, env };
+  return { tools: ["*"], ...kept, type: "local", command, args, env };
 }
 
 /** The parsed file without this server's entry, to check that nothing else changed. */
@@ -123,25 +142,16 @@ function withoutEntry(harness: FileHarness, root: Record<string, unknown>): unkn
   return JSON.parse(JSON.stringify(copy));
 }
 
-const HEADER = /^\s*\[\[?\s*mcp_servers\s*\.\s*["']?assetgrove["']?\s*(\.[^\]]*)?\]\]?/;
-
-function withoutServerTables(text: string): string {
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const kept: string[] = [];
-  let skipping = false;
-  for (const line of text.split(/\r?\n/)) {
-    if (/^\s*\[/.test(line)) skipping = HEADER.test(line);
-    if (!skipping) kept.push(line);
-  }
-  return kept.join(eol).replace(/(\r?\n)+$/, "");
-}
-
-function tomlText(existing: string, entry: Record<string, unknown>): string {
-  const table = { mcp_servers: { [SERVER_NAME]: entry } };
+/**
+ * The file with this server's entry set, through toml-patch's format-preserving patch: every other
+ * table, comment and layout stays as it was.
+ */
+function tomlText(existing: string, before: Record<string, unknown>, entry: unknown): string {
+  const servers = isRecord(before["mcp_servers"]) ? before["mcp_servers"] : {};
+  const updated = { ...before, mcp_servers: { ...servers, [SERVER_NAME]: entry } };
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
-  const rest = withoutServerTables(existing);
-  const added = stringifyToml(table).replace(/\r?\n/g, eol);
-  return `${rest === "" ? "" : `${rest}${eol}${eol}`}${added}${eol}`;
+  const next = patchToml(existing, updated);
+  return next.endsWith(eol) ? next : `${next}${eol}`;
 }
 
 function jsonText(existing: string, entry: unknown): string {
@@ -177,7 +187,7 @@ export function writeRegistration(
       `${path}'s ${SERVER_NAME} registration changed while keys was asking; nothing was written, run keys again`,
     );
   const entry = entryOf(harness, current, server);
-  const text = harness === "codex" ? tomlText(existing, entry) : jsonText(existing, entry);
+  const text = harness === "codex" ? tomlText(existing, before, entry) : jsonText(existing, entry);
   let after: Record<string, unknown>;
   try {
     after = parsed(harness, path, text);

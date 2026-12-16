@@ -117,3 +117,10 @@ test("every harness's first step names every listed key, has a reconnect and no 
     assert.equal(steps[0]!.command, command);
   }
 });
+
+test("no harness's key recipe puts a key placeholder in a command", () => {
+  for (const harness of HARNESSES) {
+    const text = JSON.stringify(keyRecipe(harness));
+    assert.doesNotMatch(text, /<key>|=<key|api-key </, harness);
+  }
+});
