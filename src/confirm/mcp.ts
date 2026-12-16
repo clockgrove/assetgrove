@@ -38,6 +38,32 @@ export interface FormAnswer {
   content?: Record<string, unknown>;
 }
 
+/**
+ * How a call's confirmation form ended, as its tool result's `form` says: `accepted` when the
+ * person submitted it and confirmed; `declined` when they declined it, or submitted it without
+ * confirming (`approve` false, candidate `none`); `cancelled` when they dismissed it; `unavailable`
+ * when a person had to confirm and no form could be shown (a client without form elicitation, or a
+ * form left unanswered past the wait). Absent when the call asked no one.
+ */
+export const FORM_OUTCOMES = ["accepted", "declined", "cancelled", "unavailable"] as const;
+export type FormOutcome = (typeof FORM_OUTCOMES)[number];
+
+/**
+ * The `form` of a call's result: from the answer the call was given, and the error the command
+ * ended with (`confirmation_declined` for a submitted form that confirmed nothing,
+ * `confirmation_required` with no answer when no form was shown).
+ */
+export function formOutcome(
+  answer: FormAnswer | undefined,
+  errorCode: string | undefined,
+): FormOutcome | undefined {
+  if (answer === undefined)
+    return errorCode === "confirmation_required" ? "unavailable" : undefined;
+  if (answer.action === "cancel") return "cancelled";
+  if (answer.action === "decline" || errorCode === "confirmation_declined") return "declined";
+  return "accepted";
+}
+
 /** The client of a tool call, as the record names it. */
 export interface McpClient {
   /** True when the client declares form elicitation. */

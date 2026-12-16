@@ -15,8 +15,13 @@ export interface ConfirmRequest {
   id: string;
   /** One line naming what is asked. */
   summary: string;
-  /** The flat fields the person is shown, in order. */
+  /** The flat fields of the request, in order; a person is shown each unless `lines` is set. */
   details: Record<string, unknown>;
+  /**
+   * What a person reads under the summary, one line each, when that is not each detail in turn
+   * (a spend shows one line per cost); made from the same body as the details.
+   */
+  lines?: string[];
   /**
    * For spend, pick, write and settings: the request body whose sha256 of canonical JSON is `id`, so
    * `assetgrove confirm` can check a pending request names what its id hashes.
@@ -74,13 +79,75 @@ export interface ConfirmPort {
   edit?(request: ConfirmRequest): Promise<Record<string, unknown> | undefined>;
 }
 
-/** The request as the lines a person reads. */
+/**
+ * How many leading characters of a request's id a person is shown. What is confirmed is still the
+ * whole id: a form's sealed state, a record and `assetgrove confirm <id>` each carry all of it.
+ */
+export const SHOWN_ID_LENGTH = 12;
+
+/** A request's id as a person reads it: its first `SHOWN_ID_LENGTH` characters. */
+export function shownId(id: string): string {
+  return id.length > SHOWN_ID_LENGTH ? `${id.slice(0, SHOWN_ID_LENGTH)}…` : id;
+}
+
+type Scalar = string | number | boolean;
+
+function isScalar(value: unknown): value is Scalar {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+}
+
+/**
+ * A scalar as text: a number without floating-point noise (0.32200000000000006 reads 0.322); a
+ * string with each control or format character escaped, so no value breaks or redraws a line.
+ */
+function scalarText(value: Scalar): string {
+  if (typeof value === "number") return String(Number(value.toPrecision(10)));
+  return String(value).replace(
+    /[\p{Cc}\p{Cf}\u2028\u2029]/gu,
+    (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`,
+  );
+}
+
+/** A value on one line: a list comma-separated, an object as `name value` pairs, no JSON quoting. */
+function valueText(value: unknown): string {
+  if (isScalar(value)) return scalarText(value);
+  if (Array.isArray(value)) return value.map(valueText).join(", ");
+  if (value !== null && typeof value === "object")
+    return Object.entries(value)
+      .filter(([, v]) => v !== null && v !== undefined)
+      .map(([k, v]) =>
+        isScalar(v) || (Array.isArray(v) && v.every(isScalar))
+          ? `${k} ${valueText(v)}`
+          : `${k} ${JSON.stringify(v)}`,
+      )
+      .join(", ");
+  return "";
+}
+
+/** One detail's lines: a list of objects gives one line per item, numbered from 1. */
+function detailLines(name: string, value: unknown): string[] {
+  if (Array.isArray(value) && !value.every(isScalar))
+    return value.map((item, i) => `${name} ${i + 1}: ${valueText(item)}`);
+  return [`${name}: ${valueText(value)}`];
+}
+
+/**
+ * The request as a person reads it, in a terminal or in a narrow plain-text card (a phone's form,
+ * which may drop line breaks): the summary on the first line, then one line per item, each led by
+ * `- ` so the items stay apart when line breaks are dropped. The items are the request's `lines`
+ * when it has them, else each detail but an empty one and the id; last, the id shortened (a
+ * command's hash, any other request's digest).
+ */
 export function describeRequest(request: ConfirmRequest): string {
-  const lines = [request.summary];
-  for (const [name, value] of Object.entries(request.details)) {
-    lines.push(`  ${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`);
-  }
-  return lines.join("\n");
+  const items =
+    request.lines?.map(scalarText) ??
+    Object.entries(request.details)
+      .filter(([, value]) => value !== null && value !== undefined && value !== request.id)
+      .flatMap(([name, value]) => detailLines(name, value));
+  const id = `${request.kind === "command" ? "hash" : "digest"}: ${shownId(request.id)}`;
+  return [request.summary, ...items, id]
+    .map((line, i) => (i === 0 ? line : `- ${line}`))
+    .join("\n");
 }
 
 /**

@@ -259,9 +259,10 @@ export async function pickRequest(
     kind: "pick",
     id,
     summary:
+      // The target is a detail line of its own: the first line stays short.
       (args.candidate === undefined
-        ? `pick a candidate of run ${run.runId} into ${body.target}`
-        : `pick candidate ${args.candidate} of run ${run.runId} into ${body.target}`) +
+        ? `pick a candidate of run ${run.runId}`
+        : `pick candidate ${args.candidate} of run ${run.runId}`) +
       replacing +
       (labels === undefined ? "" : `, with the labels in ${labels.file}`) +
       (duplicates.length === 0

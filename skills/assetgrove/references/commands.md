@@ -1,6 +1,6 @@
 # Assetgrove commands
 
-One section per command: usage, behaviour, MCP tool and arguments. All take `--help` (their rules); all but `mcp` take `--json`.
+Every command takes `--help` (its rules); all but `mcp` take `--json`.
 
 ## How paid commands run
 
@@ -892,9 +892,9 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 mcp [--read-only] [--target <dir>] [--work-item <label>] [--provider-script <module>]
 ```
 
-Serves one MCP tool per command but `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok. File paths are local to the server.
+Serves one MCP tool per command but `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok and `form` when it asked a person (`accepted`, `declined`, `cancelled`, `unavailable`). File paths are local to the server.
 
-- A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run goes on if the client drops; repeating the request resumes it.
+- A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run survives a dropped client; repeating the request resumes it.
 - Serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
 - `--read-only` serves only tools that never write, pick or spend.
 - A TLS or proxy variable the settings' `environment.allow` does not list exits 2 `settings_invalid`.
