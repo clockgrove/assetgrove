@@ -7,8 +7,9 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { cli as runCli } from "../src/testing/cli.ts";
+import { pickRequest } from "../src/commands/pick.ts";
 import type { CliCallResult } from "../src/testing/cli.ts";
 import { loadStyleBible } from "../src/inputs.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
@@ -367,6 +368,22 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     assert.ok(renders.includes(view), view);
   }
   assert.equal(renders.filter((n) => n.startsWith("clip-idle-")).length, 4);
+  // The phone preview (#1087): in the stage result's artifacts, and in the pick form's previews.
+  assert.ok(c1.artifacts.includes("c1-character-3d/fern-c1.usdz"));
+  const phone = join(w.runs, run["runId"], "c1-character-3d", "fern-c1.usdz");
+  const form = await pickRequest({
+    run: join(w.runs, run["runId"]),
+    candidate: "c1",
+    target: w.target,
+  });
+  assert.deepEqual(form.details["previews"], [
+    {
+      candidate: "c1",
+      file: pathToFileURL(phone).href,
+      path: phone,
+      mediaType: "model/vnd.usdz+zip",
+    },
+  ]);
 
   // The staged file is the rigged, animated glb with a single root and the family's clip name.
   const staged = new Uint8Array(await readFile(join(w.runs, run["runId"], c1.file)));

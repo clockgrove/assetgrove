@@ -339,9 +339,9 @@ asset://<game>/                          views, counts and the root index.md
 
 `assetgrove-library://facets` returns `{game, total, kinds, labels}`: asset counts in total, per supported kind and per canonical label.
 
-Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates. Reading one returns the full media bytes, checked against the candidate's recorded sha256. A link is for inspection only and never approves anything.
+Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates. Reading one returns the full media bytes, checked against the candidate's recorded sha256. A link is for inspection and never approves anything.
 
-An audio candidate's preview is its staged master: MCP `audio` content under the 64 KB cap, else a `file://` link. The pick form lists audio previews under `details.previews`.
+An audio candidate's preview is its staged master: MCP `audio` content under the 64 KB cap, else a `file://` link. The pick form's `details.previews` lists them and each 3D candidate's [`.usdz`](characters-3d.md#phone-preview).
 
 ## Read-only MCP mounting
 

@@ -2,7 +2,7 @@
 
 `stage` turns a `character-3d` spec and the bible's approved references of the character into rigged, animated binary glTF (`.glb`) candidates, QA-filters them within the cost cap and writes turntable renders. `pick` writes the chosen candidate into a target whose profile declares `model3d`. Assetgrove never picks.
 
-Static props use the same commands: see [props-3d.md](props-3d.md). [look-dev.md](look-dev.md) gives a picked, rigged character its base colour, fur groom maps and eyes.
+Static props: [props-3d.md](props-3d.md). [look-dev.md](look-dev.md) gives a picked, rigged character its base colour, fur groom maps and eyes.
 
 ```sh
 assetgrove stage --spec fern-3d.json --bible .assetgrove/art-direction/BIBLE.md --profile profile.json --dry-run
@@ -33,7 +33,7 @@ Targets read the field names below. Fields may be added, not renamed.
 - `heightM` (optional): the standing height in metres the model is scaled to and checked against. Without it, the provider's units are kept as metres.
 - `tier` (optional): a tier of `model3d.tiers`. Its budgets replace the keys it declares ([Detail levels and tiers](#detail-levels-and-tiers)).
 - `tierClass` (optional): `character` or `prop`, the class that class-nested budgets and tiers are read under. Class-nested `budgets` default to `character`; a class-nested tier needs `tierClass` set.
-- `fields`: reaches the templates as `spec.fields.*`.
+- `fields`: the templates' `spec.fields.*`.
 
 **Target profile**
 
@@ -73,7 +73,7 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
    - A `view` declared on the reference wins ([target-profile.md](target-profile.md#style-bible)).
    - Otherwise the answer of one `reference-view` decision on the image and its `role`, cached in `<stateDir>/reference-views/<sha256>.json`.
 
-   The forecast counts one view call per reference with no declared view, cached or not. With no `front` view (a `sheet` does not count), `stage` exits 2 before any call, `--dry-run` included; with undeclared views, only after their view calls. To make the references from photos, run [`turnaround`](turnaround.md) and `pick` a candidate.
+   The forecast counts a view call per undeclared reference, cached or not. With no `front` view (a `sheet` does not count), `stage` exits 2 before any call, `--dry-run` included; with undeclared views, only after their view calls. To make the references from photos, run [`turnaround`](turnaround.md) and `pick` a candidate.
 
    References go front first. With a front view and at least one of left, back or right, Tripo builds from all of them (`multiview_to_model`); otherwise from the front alone. The triangle budget goes with the call as Tripo's `face_limit`.
 
@@ -90,16 +90,20 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
    - scales it to `heightM`;
    - stands it on y = 0 and centres it on x and z.
 5. **QA**, recorded per candidate before the pick:
-   - `gltf-validator`: the Khronos glTF validator reports no errors. Warnings are listed but do not fail.
+   - `gltf-validator`: the Khronos glTF validator reports no errors; warnings are listed, not failed.
    - `mesh-hierarchy`: a single scene root with triangle geometry.
    - [Core's model checks](#cores-model-checks).
    - `skeleton`: a skin with joints.
    - `clip-<family>`: the clip exists, lasts more than zero and animates joints of the skin. A missing family passes with `missing, not faked`.
    - `loop-<family>`: a looping clip's last pose returns to its first within `loopTolerance`.
    - `turntable`: front, three-quarter, side and back renders and 4 three-quarter frames per clip, from 15° above the horizon, in `<run>/c<n>-character-3d/`, filtered candidates included.
-   - `identity-lock`: the identity call scores the front and three-quarter renders against the approved references. It always runs in shadow mode, even with `enforce`.
+   - `identity-lock`: the identity call scores the front and three-quarter renders against the approved references, always in shadow mode, even with `enforce`.
 
 A candidate that fails a filtering check is not staged. The run's `rejections` list it with its reasons, cost, renders and, once its model exists, `c<n>.glb` with its `sha256` and `provenance`. `pick` never takes it; `rig` can re-rig it ([below](#shared-rig-and-generated-gait)). A candidate that failed before its model existed is listed in `errors`.
+
+### Phone preview
+
+The render folder also holds `<subject>-c<n>.usdz` (`pick`: `details.previews[].path`): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in the chat; saved to Files and opened there, it can be placed in the room.
 
 ## Core's model checks
 
@@ -112,7 +116,7 @@ Core checks every `.glb` that `stage`, `rig`, `lod` and `look-dev` write, before
 - `rig-template`, when the profile declares `model3d.rig`: every skin's bones are the template's joints, by name and in order. A template path resolves from the profile's directory, which `run.json` records as `profileDir`.
 - `clip-<family>`, for each family in the spec's `clips`: a clip of that name lasts more than 0 ms. A family in `missingClips` passes with `missing, not faked`. `stage` and `rig` use their stricter `clip-<family>` instead.
 
-A target's validator checks what its game owns, such as its manifest, licences and engine rules. A target that needs every clip checks that itself.
+A target's validator checks what its game owns: manifest, licences, engine rules, and every clip if it needs them.
 
 ## Shared rig and generated gait
 
@@ -278,7 +282,7 @@ A target with a shared rig can declare its other clips as motions: looping idles
 
 ## Spend
 
-`stage` reserves every call against the cap before the first, and refuses a run that does not fit (exit 3). Per request: the `reference-view` calls and one `clip-map` decision per `map` family. Per candidate: generation, facing, rigging, one call per `direct` or `map` clip, and identity. Routes, prices, the probed clip library and how Tripo calls settle are in [models.md](models.md#3d-routes-tripo-not-the-gateway).
+`stage` reserves every call against the cap first, and refuses a run that does not fit (exit 3). Per request: the `reference-view` calls and one `clip-map` decision per `map` family. Per candidate: generation, facing, rigging, one call per `direct` or `map` clip, and identity. Routes, prices, the probed clip library and how Tripo calls settle are in [models.md](models.md#3d-routes-tripo-not-the-gateway).
 
 `stage --dry-run` prints the forecast without a key, and in `plan.clips` each family's `forecastUsd`, `ifMissingUsd` and `delivery`: `direct`, `map`, or `cannot` (it will be missing, at no charge).
 
@@ -290,9 +294,9 @@ A missing family is charged only its `clip-map` decision (`provenance.parameters
 
 The provenance records models, routes, prompts, parameters, reference hashes, Tripo task IDs, costs, provider terms and the `outputGrant` combined over every call. `parameters.references[]` gives each reference's `view`, its `viewSource` (`declared`, `judged` or `cached`) and any reported `probability`.
 
-A grant the target cannot accept is refused with exit 7 before anything is written ([target-profile.md](target-profile.md)). A free-plan grant such as CC BY 4.0 ships only when the profile lists it in `acceptedLicenses`; its credit line is then `{{provenance.outputGrant.attribution}}`.
+A grant the target cannot accept is refused with exit 7 before any write ([target-profile.md](target-profile.md)). A free-plan grant such as CC BY 4.0 ships only when the profile lists it in `acceptedLicenses`; its credit line is then `{{provenance.outputGrant.attribution}}`.
 
-An undefined manifest or layout value exits 2 `invalid_input`, named in `error.template`, unless it is marked optional, as in `"{{output.rig?}}"`. A value inside a longer string, such as a layout path, cannot be optional.
+An undefined manifest or layout value exits 2 `invalid_input`, named in `error.template`, unless marked optional (`"{{output.rig?}}"`), which a value inside a longer string cannot be.
 
 ### The profile at pick
 
@@ -313,11 +317,11 @@ An undefined manifest or layout value exits 2 `invalid_input`, named in `error.t
 }
 ```
 
-- `clipFields`: manifest clip field → Assetgrove clip field, so a field can be renamed (`"speed": "speedMps"`). Unnamed fields are left out, and so is a named field a clip lacks. Without it, every clip field goes.
+- `clipFields`: manifest clip field → Assetgrove clip field, so a field can be renamed (`"speed": "speedMps"`). Unnamed fields, and named fields a clip lacks, are left out. Without it, every clip field goes.
 - `sideImages`: `beside` (default) or `embedded`. `embedded` puts look-dev's groom maps, tints and eye mask inside the `.glb` and leaves `output.groom`, `output.textures` and `output.eyes` unset.
 - `meshopt` and `ktx2`: see [Compression](#compression). `lods`: see [Packaging](#packaging).
 
-A malformed field is refused before any spend (exit 2). Other `handoff` fields are the target's own notes. `pick` measures each clip's `durationMs` and `output.bounds` on the handed-off file, unrounded.
+A malformed field exits 2 before any spend; other `handoff` fields are the target's notes. `pick` measures each clip's `durationMs` and `output.bounds` on the handed-off file, unrounded.
 
 ### Compression
 
@@ -333,13 +337,13 @@ A malformed field is refused before any spend (exit 2). Other `handoff` fields a
 - **`meshopt`** (default `false`): every handed-off `.glb`, level and tier files included, is written with `EXT_meshopt_compression`. It is lossless.
 - **`ktx2`** (default off): `true` or `{ mode, mipmaps, maxRmse }`. `mode` is `uastc` (default) or `etc1s`; `mipmaps` defaults to `true`; `maxRmse` defaults to 4 for `uastc` and 12 for `etc1s` ([KTX2 textures](handoff.md#ktx2-textures)). Every PNG or JPEG a material uses becomes KTX2 under `KHR_texture_basisu`, colour slots sRGB and the rest linear. Another material texture type, such as WebP, refuses the hand-off (exit 2).
 
-A texture over `maxRmse` against its source refuses the hand-off (exit 2). So does a compressed file that fails the Khronos validator or measures differently from the uncompressed one. The staged candidate stays uncompressed; changing either setting after staging exits `plan_changed` at pick. When a setting is on, `output.compression` is `{ meshopt, ktx2?: { mode, mipmaps, encoder, textures: [{ image, colorSpace, rmse, maxRmse }] } }`. The same input and settings give the same bytes.
+A texture over `maxRmse` against its source refuses the hand-off (exit 2). So does a compressed file that fails the Khronos validator or measures differently from the uncompressed one. The staged candidate stays uncompressed; changing a setting after staging exits `plan_changed` at pick. When a setting is on, `output.compression` is `{ meshopt, ktx2?: { mode, mipmaps, encoder, textures: [{ image, colorSpace, rmse, maxRmse }] } }`. The same input and settings give the same bytes.
 
-`lod`, `rig` and `look-dev` decode a meshopt `.glb`, but not KTX2: `look-dev` refuses KTX2 textures (exit 2), and a `lod` tier that resizes them fails. three.js `GLTFLoader` needs `setMeshoptDecoder` and `KTX2Loader` for these files.
+`lod`, `rig` and `look-dev` decode a meshopt `.glb`, but not KTX2: `look-dev` refuses KTX2 textures (exit 2), and a `lod` tier that resizes them fails. three.js: [threejs.md](threejs.md).
 
 ## Detail levels and tiers
 
-`assetgrove lod` makes detail levels and quality tiers from a staged `stage`, `rig` or `look-dev` candidate, or from a handed-off model with its side maps. It stages a one-candidate run for `pick`. It calls no model and spends nothing, and exits 5 when the chain fails QA.
+`assetgrove lod` makes detail levels and quality tiers from a staged `stage`, `rig` or `look-dev` candidate, or from a handed-off model with its side maps. It stages a one-candidate run for `pick`, calls no model, spends nothing, and exits 5 when the chain fails QA.
 
 ```sh
 assetgrove lod --run .assetgrove/runs/<run> --candidate c1
@@ -372,13 +376,13 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
 
 ### What it does
 
-1. **Levels.** meshoptimizer's attribute-aware simplifier drops triangles per primitive, keeping UV seams. Kept vertices, the skeleton, clips, materials and textures are unchanged. A small primitive such as an eye keeps at least 16 triangles.
+1. **Levels.** meshoptimizer's attribute-aware simplifier drops triangles per primitive, keeping UV seams. Kept vertices, skeleton, clips, materials and textures are unchanged. A small primitive such as an eye keeps at least 16 triangles.
 2. **QA per level.** A failing level is dropped from the chain, recorded in shadow, and none of its files is written.
    - `lod-<n>-triangles`: within its ratio.
    - `lod-<n>-rig`: same skins, joints, materials and clips; kept vertices unchanged.
    - `lod-<n>-clips`: every clip, same length.
    - `lod-<n>-silhouette`: within `lodQa.silhouette` in every turntable view and clip frame.
-3. **Tiers.** Each tier takes the passing levels within its `triangles`, at most `lods` of them. Larger images are scaled down and written as PNG; a tier without fur drops look-dev's side maps. `tier-<name>` filters the candidate (exit 5) when no level fits. A tier the main file already serves gets no files.
+3. **Tiers.** Each tier takes the passing levels within its `triangles`, at most `lods` of them. Larger images are scaled down and written as PNG; a tier without fur drops look-dev's side maps. `tier-<name>` filters the candidate (exit 5) when no level fits. A tier the main file serves gets no files.
 4. **File checks.** The main file gets every 3D candidate check; every other `.glb` must pass the Khronos validator.
 5. **Renders** in `<run>/c1-lod/`: `lod<n>-<view>.png`, `lods-<view>.png`, `lods-clips.png` and `tier-<name>.png`.
 6. **Provenance.** An `lod-chain` step and `parameters.lod`: source, method, packaging, tolerance, each level's triangles and verdict, and the tiers.
@@ -395,4 +399,4 @@ assetgrove lod --model fern.glb --provenance fern.glb.provenance.json --spec fer
 
 3D calls go through the provider contract in `src/gateway/provider.ts` (`generateModel`, `rigModel`, `animateModel`).
 
-Tests use a scripted provider (`test/fixtures/model3d-script.ts`). `pnpm test:real`'s Tripo check reads the credit balance, spends nothing and skips without `TRIPO_API_KEY`.
+Tests use a scripted provider (`test/fixtures/model3d-script.ts`); `pnpm test:real`'s Tripo check spends nothing and skips without `TRIPO_API_KEY`.

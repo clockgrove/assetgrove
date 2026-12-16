@@ -61,9 +61,9 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 
 1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
 2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give the person the id, then run it again.
-3. Hand the run directory and candidate IDs to the person. Report `unusableSpend`: rejected candidates' and missing clips' cost.
+3. Hand the run directory and candidate IDs to the person. For 3D, send each candidate's `.usdz` (`artifacts`): an iPhone shows it in chat and, from Files, in their room at real size. Report `unusableSpend`: rejected candidates' and missing clips' cost.
 
-New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest refreshing it when they approve art that shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
+New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
 ### Make a subject's references from photos
 
@@ -116,9 +116,9 @@ Only these write into the target: `init`, `bible preset`, `migrate`, `pick`, `pi
 
 The target profile's `handoff` lists presets, applied in order at `pick` and `write-families`. Core's are `manifest` (default), `atlas-json`, `aseprite-json`, `atlas-pack`, `unity` and `tiled`; packs add their own. See [docs/handoff.md](https://github.com/clockgrove/assetgrove/blob/main/docs/handoff.md).
 
-- A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part, and let them choose.
+- A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part; they choose.
 - `atlas check` re-reads every committed `atlas-pack` atlas offline, so a game's CI can run it.
-- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene: its files, units, clip names and loop flags. Ask the person before adding a file or a dependency to their game.
+- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene. Ask the person before adding a file or a dependency to their game.
 - Every library write rewrites the credits report, `credits.report.json` and `credits.report.md` at the library root. `library check` reports a stale one (`credits_stale`).
 
 ## Sound
@@ -158,7 +158,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 - `TRIPO_API_KEY`: the Tripo key, for the 3D calls of a `character-3d` or `prop-3d` stage.
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
 - Keys come from the environment only, in the server's env, never the agent's shell. The per-harness recipe is `docs/keys.md` in the repository.
-- `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls cost nothing and the ledger does not count them; `--cap` still applies.
+- `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls are free and unrecorded; `--cap` still applies.
 - Caps come from the developer settings: `caps.runUsd`, `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`. `--cap`, a run options file's `capUsd` and a command's own lower default may only lower the run cap; `capSource` names which applied. A profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the other two.
 - Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would cross a cap exits 3. `--dry-run` shows the spend left under each.
 - A paid call to a provider whose settings entry declares no `limit` exits 3 `provider_limit_undeclared`. `spend check` compares declared limits with the provider's balance; `settings check` validates the settings.

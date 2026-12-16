@@ -52,6 +52,7 @@ import type {
 } from "../../types.ts";
 import { uncompressedGlb } from "../compress.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "../glb.ts";
+import { phonePreview } from "../usdz.ts";
 import type { Glb } from "../glb.ts";
 import { CHARACTER_3D_KIND, characterSpec, model3dSettings, profileBudgets } from "../profile.ts";
 import { coreModelChecks, coreModelSettings } from "../core-checks.ts";
@@ -1628,8 +1629,18 @@ export async function lookDev(
     textureMaxPx: Math.max(embeddedMeasures.textureMaxPx ?? 0, groomSize),
   };
 
-  // 5. After: per season, turntables with map-driven shell fur, and the close-up.
-  const artifacts: Array<{ name: string; bytes: Uint8Array }> = [...viewArtifacts];
+  // 5. After: per season, turntables with map-driven shell fur, and the close-up; and the phone
+  // preview of the textured model (#1087).
+  const artifacts: Array<{ name: string; bytes: Uint8Array }> = [
+    ...viewArtifacts,
+    await phonePreview(written, {
+      candidate: id,
+      spec,
+      bible,
+      forward: settings.forward,
+      resources: Object.fromEntries(sidecars.map((side) => [side.name, side.bytes])),
+    }),
+  ];
   const afterBySeason: Record<string, Raster[]> = {};
   const afterMaskBySeason: Record<string, Uint8Array[]> = {};
   const afterClose: Record<string, Raster> = {};

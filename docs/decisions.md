@@ -621,6 +621,19 @@ An exact check is deterministic and free. Core runs it under a `Caller` that ref
 - glTF-Transform's `mergeDocuments` and `copyToDocument` copy a whole scene or the property graph, so the animation would bring its own nodes, skin and meshes. Retargeting by name would still be hand-written on top.
 - Its tests check keyframe values, the node mapping, chunk padding and that a node the base lacks leaves the base unchanged. `gltf-validator` runs on every merged model.
 
+## A 3D candidate's phone preview is written as USDA, packed by `fflate` (#1087)
+
+`src/model3d/usdz.ts` writes each 3D candidate's `.usdz`: one USDA layer with `UsdPreviewSurface` materials and the model's images, in a zip of stored entries, each starting on a 64-byte boundary.
+
+- **Package: `fflate`** (MIT, no dependencies, 0.8 MB), imported only when a preview is written. Its `extra` field pads each local header to the boundary.
+- **Scene: written here.** Nothing converts glTF to USD in Node:
+  - three.js's `USDZExporter` draws every texture on a DOM canvas, so a textured model fails without a browser, and `three` is 21 MB.
+  - `tinyusdz` on npm only loads USD into three.js.
+  - Pixar's `usd-core`, Apple's `usdzconvert` and Blender are Python or native programs.
+- The geometry is `posedPrimitives`' rest pose, the one the turntable renders draw, so the preview and the renders show the same model. Clips are left out.
+- USDA, not binary `usdc`: a text layer is short to write and to check, and iPhones open both.
+- `test/release/usdz.test.ts` checks the package layout, the size and the textures. Pixar's `usd-core` reads the sample robot's preview with no validator error.
+
 ## Atlas writers are hand-written
 
 The `atlas-json` and `aseprite-json` presets (`src/handoff/presets`) write their JSON themselves.

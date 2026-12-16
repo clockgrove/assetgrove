@@ -43,6 +43,7 @@ import { PROP_FACING_CHECK, filteringState } from "../qa/stability.ts";
 import { renderTurntable, renderView } from "./render.ts";
 import { boundsOf, keepClips, measure, normalize, posedPrimitives, yawBetween } from "./scene.ts";
 import type { Axis } from "./scene.ts";
+import { phonePreview } from "./usdz.ts";
 import {
   ReferenceViewCache,
   loadReferenceViews,
@@ -346,6 +347,12 @@ export const prop3dGenerator: Generator = {
       Math.max(64, Math.round(settings.turntablePx / 2)),
       forwardYawDeg,
     );
+    const phone = await phonePreview(written, {
+      candidate: `c${context.index + 1}`,
+      spec,
+      bible,
+      forward: settings.forward,
+    });
     reasons.push({
       check: "turntable",
       passed: renders.length >= 4,
@@ -405,6 +412,7 @@ export const prop3dGenerator: Generator = {
       artifacts: [
         ...renders.map((r) => ({ name: r.name, bytes: r.png })),
         { name: PREVIEW_FILE, bytes: preview },
+        phone,
         // The renders the facing decision saw, so a person can check its answer.
         ...facing.renders.map((r) => ({ name: `facing-yaw-${r.yawDeg}.png`, bytes: r.bytes })),
       ],
