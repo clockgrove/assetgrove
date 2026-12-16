@@ -400,7 +400,6 @@ export async function confirmOnGithub(
         owner,
         repo,
         issue_number: pull.number,
-        since: pushed,
         per_page: 100,
       }),
     )) as GithubComment[];
