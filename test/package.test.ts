@@ -20,11 +20,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 // npm reaches the registry through the machine's proxy, which the fixture removed for Assetgrove.
 const npmEnv = { ...process.env, ...machineProxyEnv };
 const FIVE_MINUTES = 5 * 60 * 1000;
-// Installing the tarball writes about 34,000 files, 29,000 of them `@elevenlabs/elevenlabs-js`'s
-// (the official SDK the ElevenLabs adapter uses, decisions.md). On a Windows runner, where each
-// file written is scanned, this test once ran past five minutes, so it gets eight, which stays
-// inside the test job's 20-minute limit with the rest of its shard.
-const EIGHT_MINUTES = 8 * 60 * 1000;
 // A tarball built elsewhere (a release candidate) is installed instead of packing this checkout.
 const prebuilt = process.env["ASSETGROVE_TEST_TARBALL"];
 
@@ -130,7 +125,7 @@ test("npm pack lists only package.json, README.md, LICENSE, dist/, skills/, poli
 });
 
 test("the packed tarball installs and its bin runs without TypeScript stripping", {
-  timeout: EIGHT_MINUTES,
+  timeout: FIVE_MINUTES,
 }, async () => {
   const temps: string[] = [];
   const temp = async () => {
@@ -148,6 +143,12 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       { cwd: install },
     );
     await stat(join(install, "node_modules/.bin/assetgrove"));
+    // The ElevenLabs SDK, about 30,000 files, is an optional peer: a default install leaves it out.
+    // Its install line names the peer version, which must be the version the tests run.
+    const sdk = "@elevenlabs/elevenlabs-js";
+    assert.equal(existsSync(join(install, "node_modules", sdk)), false);
+    const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+    assert.equal(manifest.peerDependencies[sdk], manifest.devDependencies[sdk]);
     const installed = join(install, "node_modules/@clockgrove/assetgrove");
     if (prebuilt) {
       // The installed package directory holds exactly the tarball's files.
@@ -307,7 +308,7 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
 });
 
 test("pnpm installs the packed tarball with no build to approve and its bin runs", {
-  timeout: EIGHT_MINUTES,
+  timeout: FIVE_MINUTES,
 }, async () => {
   const temps: string[] = [];
   const temp = async () => {

@@ -22,7 +22,7 @@ Demo Garden is a synthetic game; its files are in [examples/launch/](examples/la
 
 ## 1. Versioned source: everything lives in the game's repository
 
-You need Node 24 or later, Git with Git LFS, and a Godot 4 project in the game repository. Demo Garden keeps its Godot project in `game/`.
+You need Node 22 or later, Git with Git LFS, and a Godot 4 project in the game repository. Demo Garden keeps its Godot project in `game/`.
 
 Install Assetgrove and its Godot pack; `<v>` is a version from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove). Core loads a listed pack only when its name resolves from the directory you run in ([extensions.md](extensions.md#loading)). Keep `node_modules/` out of Git; the empty `.gdignore` stops Godot importing the packages:
 

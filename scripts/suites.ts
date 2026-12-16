@@ -276,7 +276,7 @@ export function checkSuites(root: string): { problems: string[]; changeTests: nu
   };
 }
 
-// Not `import.meta.main`: Node added it in 24.2.0, and package.json allows any Node 24.
+// Not `import.meta.main`: Node added it in 24.2.0, and package.json allows Node 22.
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { problems, changeTests } = checkSuites(process.cwd());
   for (const problem of problems) console.error(`suites: ${problem}`);

@@ -242,7 +242,7 @@ export function readiness(list: Prerequisite[]): {
   };
 }
 
-/** The lowest Node major core's package.json `engines.node` admits (`>=24`). */
+/** The lowest Node major core's package.json `engines.node` admits (`>=22`). */
 function nodeMinimum(): number | undefined {
   try {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
