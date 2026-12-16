@@ -239,7 +239,7 @@ test("stage generates a target's declared motions beside the walk, with hashes a
     assert.match(rig.motions[family].sha256, /^[0-9a-f]{64}$/);
     assert.deepEqual(rig.motions[family].profile, profile.model3d.motions[family]);
     assert.ok(
-      c.artifacts.includes(`c1-character-3d/${family}-preview.webp`),
+      c.artifacts.includes(`c1-character-3d/${family}-preview.mp4`),
       c.artifacts.join(", "),
     );
   }

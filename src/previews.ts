@@ -13,6 +13,8 @@ import { candidateNumber, comparisonFile } from "./contact.ts";
 import { readMedia } from "./library/lfs.ts";
 import { RUN_FILE, readRun } from "./loop.ts";
 import type { StagedCandidate } from "./loop.ts";
+import { MP4_MEDIA_TYPE } from "./image/mp4.ts";
+import { LOOP_PREVIEW_CHECK } from "./model3d/render.ts";
 import { USDZ_MEDIA_TYPE } from "./model3d/usdz.ts";
 import { readRecordPath } from "./paths.ts";
 import { isTurnaroundRun, readTurnaround } from "./turnaround.ts";
@@ -36,7 +38,13 @@ export interface PickPreview {
   sha256?: string;
 }
 
-const LOOP_PREVIEW = /-preview\.webp$/;
+const LOOP_PREVIEW = /-preview\.mp4$/;
+
+/** A candidate whose loop previews were not made, and why (its `loop-preview` reason). */
+export interface SkippedPreview {
+  candidate: string;
+  reason: string;
+}
 
 function preview(
   candidate: string,
@@ -74,8 +82,8 @@ function comparison(
 /**
  * The previews of a staged run's `candidates` of `asset`, in order, but those `verified` does not
  * hold (their staged bytes changed, so a picture of them may be stale), each one's: its comparison
- * picture, its audio master, its USDZ and its looping previews, each a clip
- * (`<clip>-preview.webp`) or a prop's turn.
+ * picture, its audio master, its USDZ and its looping MP4s, each a clip (`<clip>-preview.mp4`)
+ * or a prop's turn.
  */
 export function stagedPreviews(
   runDir: string,
@@ -115,17 +123,34 @@ export function stagedPreviews(
           ),
         );
     }
-    for (const { name, path } of artifacts) {
-      if (!LOOP_PREVIEW.test(name) || !existsSync(path)) continue;
-      const clip = name.replace(LOOP_PREVIEW, "");
+    for (const { name: file, path } of artifacts) {
+      if (!LOOP_PREVIEW.test(file) || !existsSync(path)) continue;
+      const clip = file.replace(LOOP_PREVIEW, "");
+      // The Claude iPhone app shows an MP4 still until it is tapped.
       out.push(
         clip === "turntable"
-          ? preview(c.id, "turntable", path, "image/webp", `${name} turning, looped`)
-          : preview(c.id, "clip", path, "image/webp", `${name} playing ${clip}, looped`, { clip }),
+          ? preview(c.id, "turntable", path, MP4_MEDIA_TYPE, `${name} turning loop (tap to play)`)
+          : preview(c.id, "clip", path, MP4_MEDIA_TYPE, `${name} ${clip} loop (tap to play)`, {
+              clip,
+            }),
       );
     }
     return out;
   });
+}
+
+/** The `verified` candidates whose loop previews were not made, each with its reason. */
+export function skippedPreviews(
+  candidates: readonly StagedCandidate[],
+  verified: ReadonlySet<string>,
+): SkippedPreview[] {
+  return candidates.flatMap((c) =>
+    verified.has(c.id)
+      ? c.reasons
+          .filter((r) => r.check === LOOP_PREVIEW_CHECK)
+          .map((r) => ({ candidate: c.id, reason: r.reason }))
+      : [],
+  );
 }
 
 /** The candidates of a staged run whose staged bytes still match the run's record. */
@@ -163,23 +188,33 @@ export async function turnaroundPreviews(
  */
 export async function runPreviews(
   runDir: string,
-): Promise<{ previews: PickPreview[] } | { previewsError: string }> {
+): Promise<{ previews: PickPreview[]; skipped: SkippedPreview[] } | { previewsError: string }> {
   try {
-    if (isTurnaroundRun(runDir)) return { previews: await turnaroundPreviews(runDir) };
-    if (!existsSync(join(runDir, RUN_FILE))) return { previews: [] };
+    if (isTurnaroundRun(runDir)) return { previews: await turnaroundPreviews(runDir), skipped: [] };
+    if (!existsSync(join(runDir, RUN_FILE))) return { previews: [], skipped: [] };
     const run = await readRun(runDir);
     const verified = await verifiedCandidates(runDir, run.candidates);
-    return { previews: stagedPreviews(runDir, run.spec.assetId, run.candidates, verified) };
+    return {
+      previews: stagedPreviews(runDir, run.spec.assetId, run.candidates, verified),
+      skipped: skippedPreviews(run.candidates, verified),
+    };
   } catch (error) {
     return { previewsError: error instanceof Error ? error.message : String(error) };
   }
 }
 
-/** A run result's fields for `runPreviews`'s answer: `previews` when any, else its error. */
+/**
+ * A run result's fields for `runPreviews`'s answer: `previews` and `previewsSkipped` when any,
+ * else its error.
+ */
 export function previewFields(found: Awaited<ReturnType<typeof runPreviews>>): {
   previews?: PickPreview[];
+  previewsSkipped?: SkippedPreview[];
   previewsError?: string;
 } {
   if ("previewsError" in found) return found;
-  return found.previews.length > 0 ? { previews: found.previews } : {};
+  return {
+    ...(found.previews.length > 0 && { previews: found.previews }),
+    ...(found.skipped.length > 0 && { previewsSkipped: found.skipped }),
+  };
 }

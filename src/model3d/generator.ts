@@ -55,7 +55,7 @@ import {
 } from "./profile.ts";
 import type { CharacterSpec } from "./profile.ts";
 import { clipChecks, hierarchyCheck, qaPassed, skeletonCheck, validatorCheck } from "./qa.ts";
-import { clipPreviews, renderTurntable } from "./render.ts";
+import { LOOP_PREVIEW_CHECK, clipPreviews, renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
 import { profileSha256, riggedCandidate } from "./rig/candidate.ts";
 import { declaresRig, loadRig, rigProfileOf } from "./rig/template.ts";
@@ -162,6 +162,7 @@ export const CHARACTER_3D_CHECKS: KindCheck[] = [
     "mesh-hierarchy",
     "skeleton",
     "turntable",
+    LOOP_PREVIEW_CHECK,
     "budget-*",
     "clip-*",
     "loop-*",
@@ -529,6 +530,12 @@ export const character3dGenerator: Generator = {
       durationMs: Math.round(c.durationS * 1000),
       loop: delivered.find((p) => p.family === c.name)?.loop ?? false,
     }));
+    // The provider's clips, each as a loop a person plays before the pick (#1079).
+    const loopPreviews = await clipPreviews(written, {
+      sizePx: settings.turntablePx,
+      forwardYawDeg: (yawBetween("+z", settings.forward) * 180) / Math.PI,
+    });
+    if (loopPreviews.skipped) reasons.push(loopPreviews.skipped);
     return {
       output: {
         mediaType: GLB_MEDIA_TYPE,
@@ -570,11 +577,7 @@ export const character3dGenerator: Generator = {
       artifacts: [
         ...renders.map((r) => ({ name: r.name, bytes: r.png })),
         phone,
-        // The provider's clips, each as a loop a person plays before the pick (#1079).
-        ...clipPreviews(written, {
-          sizePx: settings.turntablePx,
-          forwardYawDeg: (yawBetween("+z", settings.forward) * 180) / Math.PI,
-        }),
+        ...loopPreviews.files,
       ],
     };
   },

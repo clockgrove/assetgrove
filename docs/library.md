@@ -341,7 +341,7 @@ asset://<game>/                          views, counts and the root index.md
 
 Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates; reading one returns the full bytes, checked against the recorded sha256. A link never approves anything.
 
-Forms hold no pictures, so a run's result `previews` lists what the agent sends first, captioned by asset and candidate: `compare-c<n>.png` (images above references), the audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and clip loops. The pick form names its pick's by caption and file. An unreadable run gives `previewsError`.
+Forms hold no pictures: a run's result `previews` lists what to send first, captioned by asset and candidate: `compare-c<n>.png`, the audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and MP4 loops. The pick form names its pick's by caption and file. `previewsSkipped` says why loops are missing; `previewsError`, why all are.
 
 ## Read-only MCP mounting
 

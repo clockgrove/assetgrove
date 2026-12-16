@@ -24,7 +24,12 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
 import { loadVocabulary, tileKinds } from "../library/labels.ts";
 import { isTurnaroundRun, pickTurnaround, readTurnaround } from "../turnaround.ts";
-import { stagedPreviews, turnaroundPreviews, verifiedCandidates } from "../previews.ts";
+import {
+  skippedPreviews,
+  stagedPreviews,
+  turnaroundPreviews,
+  verifiedCandidates,
+} from "../previews.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -129,6 +134,7 @@ export async function pickRequest(
   const verified = await verifiedCandidates(runDir, candidates);
   // A form holds no image, audio or model: it names what the agent sent the person before it.
   const previews = stagedPreviews(runDir, run.spec.assetId, candidates, verified);
+  const previewsSkipped = skippedPreviews(candidates, verified);
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
   const matches = (await exactMatches(profile, resolve(target), hashes)).filter(
     (m) => m.assetId !== current.assetId || m.sha256 !== current.sha256,
@@ -243,6 +249,7 @@ export async function pickRequest(
       contactSheet: run.contactSheet ? join(runDir, run.contactSheet) : null,
       candidates: ids,
       ...(previews.length > 0 && { previews }),
+      ...(previewsSkipped.length > 0 && { previewsSkipped }),
       ...(args.candidate !== undefined && { candidate: args.candidate }),
       ...(labels !== undefined && { labels }),
       target: body.target,

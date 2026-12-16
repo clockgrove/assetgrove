@@ -20,11 +20,14 @@ import { pickRequest } from "../../src/commands/pick.ts";
 import { pickBatchRequest } from "../../src/commands/pick-batch.ts";
 import { COMPARE_CELL_PX, comparisonLayout, fit } from "../../src/contact.ts";
 import type { ContactCellBox } from "../../src/contact.ts";
+import { encodeMp4 } from "../../src/image/mp4.ts";
 import { decodeImage, encodePng, getPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
+import { LOOP_PREVIEW_CHECK, loops } from "../../src/model3d/render.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
+import { mp4Frames } from "../fixtures/mp4.ts";
 import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
@@ -211,4 +214,23 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);
+});
+
+test("a loop preview is an index-first H.264 MP4; with no encoder installed it is skipped with a reason that says how to install it", async () => {
+  const frames = [drawSubject(63, 0), drawSubject(63, 3)];
+  // The encoder's Emscripten build would add process-wide crash handlers: none are left behind.
+  const handlers = ["uncaughtException", "unhandledRejection"].map((e) => process.listenerCount(e));
+  assert.equal(mp4Frames(await encodeMp4(frames, 10)), 2);
+  assert.deepEqual(
+    ["uncaughtException", "unhandledRejection"].map((e) => process.listenerCount(e)),
+    handlers,
+  );
+  const absent = () => import("assetgrove-no-such-package" as string);
+  const skipped = await loops(async () => [
+    { name: "walk-preview.mp4", bytes: await encodeMp4(frames, 10, absent) },
+  ]);
+  assert.deepEqual(skipped.files, []);
+  assert.equal(skipped.skipped?.check, LOOP_PREVIEW_CHECK);
+  assert.equal(skipped.skipped?.passed, true);
+  assert.ok(skipped.skipped?.reason.includes("npm install -D h264-mp4-encoder@1.0.12"));
 });

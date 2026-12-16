@@ -96,7 +96,7 @@ The `.glb` carries each animation's `extras.loop`, since glTF has no loop flag. 
    - `skeleton`: a skin with joints.
    - `clip-<family>`: the clip exists, lasts more than zero and animates joints of the skin. A missing family passes with `missing, not faked`.
    - `loop-<family>`: a looping clip's last pose returns to its first within `loopTolerance`.
-   - `turntable`: front, three-quarter, side and back renders and 4 three-quarter frames per clip, from 15° above the horizon, in `<run>/c<n>-character-3d/`, filtered candidates included. Each clip, generated ones too, also loops in `<clip>-preview.webp`, three-quarter at 10 fps.
+   - `turntable`: front, three-quarter, side and back renders and 4 three-quarter frames per clip, from 15° above the horizon, in `<run>/c<n>-character-3d/`, filtered candidates included. Each clip, generated ones too, also loops in `<clip>-preview.mp4`, three-quarter at 10 fps.
    - `identity-lock`: the identity call scores the front and three-quarter renders against the approved references, always in shadow mode, even with `enforce`.
 
 A candidate that fails a filtering check is not staged. The run's `rejections` list it with its reasons, cost, renders and, once its model exists, `c<n>.glb` with its `sha256` and `provenance`. `pick` never takes it; `rig` can re-rig it ([below](#shared-rig-and-generated-gait)). A candidate that failed before its model existed is listed in `errors`.

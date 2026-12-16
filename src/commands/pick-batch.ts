@@ -18,7 +18,7 @@ import { readRun } from "../loop.ts";
 import { readRecordPath } from "../paths.ts";
 import { sha256 } from "../request.ts";
 import { PlanChangedError } from "../planning.ts";
-import type { PickPreview } from "../previews.ts";
+import type { PickPreview, SkippedPreview } from "../previews.ts";
 import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turnaround.ts";
 import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
@@ -202,6 +202,7 @@ export async function pickBatchRequest(
   const lines: Record<string, string> = {};
   // Each entry's previews, as its run's result captions them (#1079): the agent sent those.
   const previews: Array<PickPreview & { entry: number }> = [];
+  const previewsSkipped: Array<SkippedPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {
     const pick = await forEntry(i, entry, async () => {
       const planned = await pickRequest(entry, usage, loudness);
@@ -212,6 +213,8 @@ export async function pickBatchRequest(
       lines[`entry ${i + 1}`] = await entryLine(entry, planned);
       for (const p of (planned.details["previews"] ?? []) as PickPreview[])
         previews.push({ ...p, entry: i + 1 });
+      for (const p of (planned.details["previewsSkipped"] ?? []) as SkippedPreview[])
+        previewsSkipped.push({ ...p, entry: i + 1 });
       return planned;
     });
     picks.push(pick);
@@ -229,7 +232,12 @@ export async function pickBatchRequest(
       kind: "pick",
       id,
       summary: `pick ${entries.length} entries, each as listed`,
-      details: { ...lines, ...(previews.length > 0 && { previews }), digest: id },
+      details: {
+        ...lines,
+        ...(previews.length > 0 && { previews }),
+        ...(previewsSkipped.length > 0 && { previewsSkipped }),
+        digest: id,
+      },
       body,
       entries: picks.map((p) => ({
         candidate: typeof p.body["candidate"] === "string" ? p.body["candidate"] : null,

@@ -332,6 +332,9 @@ importers:
       exiftool-vendored:
         specifier: 39.5.0
         version: 39.5.0
+      h264-mp4-encoder:
+        specifier: 1.0.12
+        version: 1.0.12
       opus-decoder:
         specifier: 0.7.12
         version: 0.7.12
@@ -1104,6 +1107,9 @@ packages:
 
   gltf-validator@2.0.0-dev.3.10:
     resolution: {integrity: sha512-odJ4k0tRkGXiDGn78yDBg+fBbAIvBnXxh3RwAta0emSxGtyagFE8B4xELB1oYe3S5RD8Ci3uZAsZaascH2LAEQ==}
+
+  h264-mp4-encoder@1.0.12:
+    resolution: {integrity: sha512-xih3J+Go0o1RqGjhOt6TwXLWWGqLONRPyS8yoMu/RoS/S8WyEv4HuHp1KBsDDl8srZQ3gw9f95JYkCSjCuZbHQ==}
 
   he@1.2.0:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
@@ -1922,6 +1928,8 @@ snapshots:
   fflate@0.8.4: {}
 
   gltf-validator@2.0.0-dev.3.10: {}
+
+  h264-mp4-encoder@1.0.12: {}
 
   he@1.2.0: {}
 

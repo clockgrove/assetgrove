@@ -2,6 +2,7 @@ import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
+import { mp4Frames } from "./fixtures/mp4.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -390,7 +391,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     [
       ["comparison", undefined, "../compare-c1.png", "image/png"],
       ["model", undefined, "fern-c1.usdz", "model/vnd.usdz+zip"],
-      ["clip", "idle", "idle-preview.webp", "image/webp"],
+      ["clip", "idle", "idle-preview.mp4", "video/mp4"],
     ].map(([shows, clip, name, mediaType]) => ({
       shows,
       clip,
@@ -399,11 +400,10 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
       mediaType,
     })),
   );
-  // An animated WebP: the extended header's animation flag, then one frame per tenth of a second.
-  const loop = await readFile(join(dir, "idle-preview.webp"));
-  assert.equal(loop.toString("ascii", 12, 16), "VP8X");
-  assert.equal(loop[20]! & 0x02, 0x02);
-  assert.equal(loop.toString("binary").split("ANMF").length - 1, 15);
+  // An H.264 MP4, index first: one frame per tenth of a second of the 1.5 s idle.
+  assert.equal(mp4Frames(await readFile(join(dir, "idle-preview.mp4"))), 15);
+  // A clip says it plays when tapped: the iPhone app shows an MP4 still until then.
+  assert.equal(previews[2]!["caption"], "fern c1 idle loop (tap to play)");
   assert.deepEqual(
     (run["previews"] as Array<Record<string, string>>).filter((p) => p["candidate"] === "c1"),
     previews,
