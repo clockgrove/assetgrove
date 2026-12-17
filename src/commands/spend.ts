@@ -43,7 +43,7 @@ export const spendCommand = defineCommand<SpendArgs>({
           remainingUsd, forecastUsd)
   check   per configured provider (--provider narrows it): whether a limit is declared, the
           provider's reading where it gives one to an ordinary key (gateway credits, Tripo
-          balance) and whether the reading verifies the limit. Exits 3 provider_limit_mismatch
+          balance, OpenRouter key limit) and whether the reading verifies the limit. Exits 3 provider_limit_mismatch
           when a reading contradicts a declared limit.
 Spends nothing and writes nothing.`,
   input: {

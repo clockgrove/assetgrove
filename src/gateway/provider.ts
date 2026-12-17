@@ -59,6 +59,12 @@ export interface ProviderResult {
   requestIdSource?: "provider" | "local";
   /** The cost the provider reported, in USD, when it reports one. */
   costUsd?: number;
+  /**
+   * With no `costUsd`: the adapter's own figure for the call, in USD, from its list price and what
+   * came back. The call settles there (never above its reservation) as an estimate, which
+   * reconcile settles to the provider's cost once it can be looked up.
+   */
+  estimateUsd?: number;
   /** The seed the provider used, when it reports one. */
   seed?: number;
   /**
@@ -225,6 +231,24 @@ export interface LimitReading {
   unit?: string;
   /** Where the reading came from, for example `gateway credits`. */
   source: string;
+  /**
+   * The key's own spending limit, where the provider reports one (OpenRouter's `GET /key`): its
+   * amount in USD (null: the key has none), the period it resets on (`daily`, `weekly`, `monthly`,
+   * or `none` for a limit that never resets), what the key has used and what it has left.
+   */
+  keyLimit?: {
+    usd: number | null;
+    period: string;
+    usedUsd: number;
+    remainingUsd?: number;
+    /**
+     * Which budget bounds the key first, when it is not the key's own limit (a guardrail's or a
+     * workspace's): `usd` and `period` are then that budget's.
+     */
+    scope?: string;
+    /** The key has spent on its own provider keys (BYOK), which that budget does not count. */
+    byokUncounted?: boolean;
+  };
 }
 
 /** A declared limit at the provider, as settings hold it (`providers.<id>.limit`). */

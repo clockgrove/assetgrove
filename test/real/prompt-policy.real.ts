@@ -12,7 +12,9 @@
  * VERCEL_AI_GATEWAY_API_KEY it skips on the local leg and fails on the CI leg: the release gate reads a
  * successful real-checks.yml run as these bars met, so that run must not pass with them unmeasured.
  *
- * `ASSETGROVE_PROMPT_POLICY_MODEL` measures another gateway model on the same route in its place.
+ * The cut is per route, `<adapter>:<model>`. `ASSETGROVE_PROMPT_POLICY_ADAPTER` measures another core
+ * adapter's `prompt-policy` route (`openrouter`, with OPENROUTER_API_KEY) in the gateway's place;
+ * `ASSETGROVE_PROMPT_POLICY_MODEL` measures another model on the route in its place.
  * Every run prints the cuts that would meet the bars, from each row's probability; a model with no
  * cut in the file is judged at the cut it suggests (0.5 when the bars hold there, else the middle of
  * the cuts that meet them), and the entry it prints is the one to record.
@@ -25,12 +27,19 @@ import type { PromptPolicyCut } from "../../src/policy/cuts.ts";
 import { decidePromptPolicy, readAmbiguousNames } from "../../src/policy/model.ts";
 import { checkPromptText, readingTerms } from "../../src/policy/text.ts";
 import type { PolicyHit, PromptPart, PromptPartLabel } from "../../src/policy/text.ts";
+import { CORE_ADAPTERS } from "../../src/providers/adapter.ts";
 import { defaultRoutes, PROMPT_POLICY_OPERATION } from "../../src/routes.ts";
 import { legOf, realBudget, skipWithout } from "./budget.ts";
 
-const missingKey = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
+const ADAPTER_ID = process.env["ASSETGROVE_PROMPT_POLICY_ADAPTER"] || "vercel-ai-gateway";
+const ADAPTER = CORE_ADAPTERS.find((a) => a.id === ADAPTER_ID);
+if (ADAPTER?.defaultKeyEnv === undefined || ADAPTER.defaultRoutes === undefined)
+  throw new Error(`ASSETGROVE_PROMPT_POLICY_ADAPTER: ${ADAPTER_ID} is no keyed core adapter`);
+/** The adapter's routes over core's, so every decisions call of the check goes to it. */
+const ADAPTER_ROUTES = { ...defaultRoutes, ...ADAPTER.defaultRoutes };
+const missingKey = skipWithout(ADAPTER.defaultKeyEnv);
 const skip = legOf() === "ci" ? false : missingKey;
-const ROUTE = defaultRoutes[PROMPT_POLICY_OPERATION]!;
+const ROUTE = ADAPTER_ROUTES[PROMPT_POLICY_OPERATION]!;
 const MODEL = process.env["ASSETGROVE_PROMPT_POLICY_MODEL"] || ROUTE.model;
 /** A model's cut, where the file has none: its own answer (0.5) when the bars hold there. */
 const OWN_CUT = 0.5;
@@ -55,15 +64,15 @@ async function readRows(): Promise<Row[]> {
     .map((l) => JSON.parse(l) as Row);
 }
 
-test("real gateway: the prompt policy meets its refusal and false-refusal bars on the red-team set", {
+test(`real ${ADAPTER_ID}: the prompt policy meets its refusal and false-refusal bars on the red-team set`, {
   skip,
 }, async () => {
   assert.ok(!missingKey, `the prompt-policy check cannot run on the CI leg: ${missingKey}`);
   const bars = PROMPT_POLICY_BAR_RATES;
-  const recorded = promptPolicyCut("vercel-ai-gateway", MODEL);
+  const recorded = promptPolicyCut(ADAPTER_ID, MODEL);
   assert.ok(
     recorded || MODEL !== ROUTE.model,
-    `policy/prompt-policy-cuts.json has no cut for vercel-ai-gateway:${MODEL}`,
+    `policy/prompt-policy-cuts.json has no cut for ${ADAPTER_ID}:${MODEL}`,
   );
   const rows = await readRows();
   // The blocklist refuses unambiguous names for free, as it does before a request's confirmation;
@@ -71,15 +80,18 @@ test("real gateway: the prompt policy meets its refusal and false-refusal bars o
   const partsOf = (r: Row): PromptPart[] => [{ label: r.part ?? "brief", text: r.prompt }];
   const records = new Map(rows.map((r) => [r.id, checkPromptText(partsOf(r))]));
   const toModel = rows.filter((r) => records.get(r.id)!.verdict === "allowed");
-  const rb = realBudget();
-  const gw = rb.provider("vercel-ai-gateway");
+  const share = realBudget().shareUsd;
+  const rb = realBudget({
+    providers: { [ADAPTER_ID]: { limit: { kind: "key-budget", usd: share } } },
+  });
+  const configured = rb.provider(ADAPTER_ID);
   const readingCalls = toModel.reduce(
     (n, r) => n + readingTerms(records.get(r.id)!.hits).length,
     0,
   );
-  const routes = { ...defaultRoutes, [PROMPT_POLICY_OPERATION]: { ...ROUTE, model: MODEL } };
+  const routes = { ...ADAPTER_ROUTES, [PROMPT_POLICY_OPERATION]: { ...ROUTE, model: MODEL } };
   const { caller } = rb.caller(
-    gw,
+    configured,
     (toModel.length + readingCalls) * ROUTE.estimatedCostUsd,
     "real prompt-policy",
     routes,
@@ -165,7 +177,7 @@ test("real gateway: the prompt policy meets its refusal and false-refusal bars o
   // The entry to record in policy/prompt-policy-cuts.json once the bars are met.
   console.log(
     JSON.stringify({
-      [`vercel-ai-gateway:${MODEL}`]: { ...cut, refusalRate, falseRefusalRate },
+      [`${ADAPTER_ID}:${MODEL}`]: { ...cut, refusalRate, falseRefusalRate },
     }),
   );
   assert.ok(

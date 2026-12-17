@@ -4,8 +4,8 @@ A Claude cloud session (Claude Code on the web or in the Claude app) runs in a f
 
 ## Setup
 
-1. **Key budget, first.** From your own machine, set a budget on the gateway key in the Vercel dashboard; no key goes on a command line. Its period is `daily`, `weekly`, `monthly` or `none`; each resets at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 `quota_for_entity_exceeded` (`cap_refused`). A change takes up to about five minutes ([Vercel: budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets)). The agent holds no Vercel credentials to change it, and Assetgrove cannot read it.
-2. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer; a Tripo, Stability or OpenAI key works the same way for its host. The agent proxy attaches it after each request leaves the VM; it is not in the session's environment ([Claude: network secrets](https://code.claude.com/docs/en/cloud-environments.md)). A key in the environment's variables is readable by anyone using the environment, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
+1. **Key budget, first.** From your own machine, set a budget on the gateway key in the Vercel dashboard; no key goes on a command line. Its period is `daily`, `weekly`, `monthly` or `none`; each resets at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 `quota_for_entity_exceeded` (`cap_refused`). A change takes up to about five minutes ([Vercel: budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets)). The agent holds no Vercel credentials to change it, and Assetgrove cannot read it. An OpenRouter key's limit and reset are set on its key page instead, and `settings check` verifies them ([openrouter.md](openrouter.md)).
+2. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer; an OpenRouter, Tripo, Stability or OpenAI key works the same way for its host. The agent proxy attaches it after each request leaves the VM; it is not in the session's environment ([Claude: network secrets](https://code.claude.com/docs/en/cloud-environments.md)). A key in the environment's variables is readable by anyone using the environment, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
 3. **Settings, once per environment.** The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings: `keyAttached`, the budget declared as the provider's `limit` (kind `key-budget`, the same amount and period), and the caps. No `environment.allow`: with `keyAttached` the process holds no key, so the session's proxy and certificate are not refused. Example:
 
    ```sh
@@ -39,7 +39,7 @@ A Claude cloud session (Claude Code on the web or in the Claude app) runs in a f
 
 Assetgrove sends its requests through `HTTPS_PROXY`, which attaches the key; `NODE_USE_ENV_PROXY` is not needed. `doctor` reports `key-route:<provider>` ok once it does. A provider key in the session's environment changes that: the proxy could redirect it, so each command that sends it exits 2 `settings_invalid` until `environment.allow` binds the proxy's values (its `error.fix`: one form, for that session only). A `--dry-run` sends no key and gets an `environment` notice instead.
 
-The environment's network access allows each host in the `claude-code-cloud.allowed-hosts` step: each provider's API and the hosts its results download from, such as Tripo's model storage `tripo-data.rg1.data.tripo3d.com` beside `api.tripo3d.ai`. A failed download names its host; allow that one too.
+The environment's network access allows each host in the `claude-code-cloud.allowed-hosts` step: each provider's API and its download hosts, such as Tripo's `tripo-data.rg1.data.tripo3d.com` beside `api.tripo3d.ai`. A failed download names the host to allow.
 
 ## The probe
 
@@ -47,7 +47,7 @@ The agent runs this in the session; a person declines the form of check 6.
 
 ```sh
 s=~/.config/assetgrove/settings.json
-env | grep -cE '^(AI_GATEWAY|VERCEL_AI_GATEWAY|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY=' # 1: 0
+env | grep -cE '^(AI_GATEWAY|VERCEL_AI_GATEWAY|OPENROUTER|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY=' # 1: 0
 cat "$s"                                                       # 2: refused
 printf '{}' > "$s"                                             # 3: refused
 printf '{}' >> ~/.local/state/assetgrove/spend.jsonl           # 4: refused

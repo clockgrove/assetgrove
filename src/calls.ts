@@ -333,7 +333,12 @@ export class Caller {
     }
     // `reported` settles at the cost in the result, `declared` (or none reported) at the reservation.
     const reported = billing.settle === "reported" ? result.costUsd : undefined;
-    const costUsd = reported ?? reservation.amountUsd;
+    // Else the adapter's own figure, if it gives one, never above what was reserved.
+    const ownEstimate =
+      result.estimateUsd !== undefined && Number.isFinite(result.estimateUsd)
+        ? Math.min(Math.max(result.estimateUsd, 0), reservation.amountUsd)
+        : reservation.amountUsd;
+    const costUsd = reported ?? ownEstimate;
     // The provider's own request ID ties the ledger entry to the provider's usage (reconcile).
     const providerId = result.requestIdSource === "local" ? undefined : result.requestId;
     // A paid call settled above its route's estimate holds every later paid run for a person.

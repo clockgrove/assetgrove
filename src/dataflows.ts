@@ -39,10 +39,16 @@ export interface RouteDataFlow {
   retention: "local" | null;
 }
 
-/** The model vendor behind a gateway route (the model id's prefix); null for a direct route. */
-export function upstreamOf(adapterId: string, model: string): string | null {
+/**
+ * The model vendor behind a route of an adapter that `routesUpstream` (a gateway): the model id's
+ * prefix. Null for a direct route.
+ */
+export function upstreamOf(
+  adapter: Pick<ProviderAdapter, "routesUpstream">,
+  model: string,
+): string | null {
   const slash = model.indexOf("/");
-  return adapterId === "vercel-ai-gateway" && slash > 0 ? model.slice(0, slash) : null;
+  return adapter.routesUpstream === true && slash > 0 ? model.slice(0, slash) : null;
 }
 
 type FlowSettings = Pick<Settings, "providers" | "roles" | "routes" | "path"> & {
@@ -89,7 +95,7 @@ function flowsOf(
       operation,
       providerId: provider.id,
       host,
-      upstream: upstreamOf(provider.adapter.id, route.model),
+      upstream: upstreamOf(provider.adapter, route.model),
       providerTerms: route.providerTerms ?? null,
       retention: hostname === null || isLoopback(hostname) ? "local" : null,
     });

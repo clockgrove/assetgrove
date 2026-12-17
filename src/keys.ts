@@ -92,6 +92,20 @@ const DEFAULT_LISTED: ListedKeys = {
   providerIds: ["vercel-ai-gateway"],
 };
 
+/** Where each listed provider's key budget is set, and whether Assetgrove can read it back. */
+const KEY_BUDGETS: Record<string, string> = {
+  "vercel-ai-gateway":
+    "For the gateway key, set it in the Vercel dashboard (AI Gateway, API keys). Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on it.",
+  openrouter:
+    "For the OpenRouter key, set its credit limit and its reset (daily, weekly, monthly or none) on its page at openrouter.ai (Settings, API keys). Assetgrove reads it back with the key itself: settings check and spend check verify the declared key-budget or name the difference.",
+};
+
+function budgetAt(providerIds: readonly string[]): string {
+  return providerIds
+    .flatMap((id) => (KEY_BUDGETS[id] === undefined ? [] : [` ${KEY_BUDGETS[id]}`]))
+    .join("");
+}
+
 function names(items: readonly string[]): string {
   return items.length < 2
     ? items.join("")
@@ -261,7 +275,7 @@ function claudeCodeCloud(
       {
         id: "claude-code-cloud.key-budget",
         title: "Set the key's own budget first, from your own machine",
-        text: `Before ${names(listed.keyEnvs)} reach any session, give each key a budget at its provider. For the gateway key, set it in the Vercel dashboard (AI Gateway, API keys), from your own machine; no key goes on a command line. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
+        text: `Before ${names(listed.keyEnvs)} reach any session, give each key a budget at its provider, from your own machine; no key goes on a command line.${budgetAt(listed.providerIds)} This budget is what bounds spend across sessions: the agent holds no provider credentials to change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period; a key that has a budget already needs nothing more.`,
         reconnect: "Start a new session after adding or changing a key's secret.",
       },
       {

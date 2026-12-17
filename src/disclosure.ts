@@ -322,7 +322,7 @@ export async function disclose(
       const entry = options.settings?.providers[providerId] ?? {};
       const adapter = options.settings === undefined ? undefined : adapterOf(providerId, entry);
       const model = route.slice(2).join(":");
-      const vendor = adapter === undefined ? null : upstreamOf(adapter.id, model);
+      const vendor = adapter === undefined ? null : upstreamOf(adapter, model);
       if (vendor !== null) vendorNames.add(vendor);
     }
     if (

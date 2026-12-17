@@ -117,7 +117,8 @@ export function thinkingLevelOf(route: {
 /**
  * The settings an image call sends that shape its output: a language-served model's ratio and tier
  * (and PNG on the Interactions API, which `src/gateway/vercel.ts` always asks for, with the
- * `background` its `responseFormat` image entry names), else the route's size and each `quality`,
+ * `background` its `responseFormat` image entry names, unless the route states it sends no output
+ * format, as OpenRouter's does), else the route's size and each `quality`,
  * `background` and `outputFormat` its provider options name for any vendor; on either, the
  * thinking level its options ask (`thinkingLevelOf`).
  */
@@ -126,6 +127,7 @@ export function requestedOutput(
     model: string;
     size?: string;
     providerOptions?: Record<string, Record<string, unknown>>;
+    unstatedOutput?: Partial<Record<string, string>>;
   },
   languageImage?: LanguageImageSettings,
 ): RequestedOutput {
@@ -138,7 +140,8 @@ export function requestedOutput(
     return {
       ...(languageImage.aspectRatio !== undefined && { aspectRatio: languageImage.aspectRatio }),
       ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
-      ...(INTERACTIONS_IMAGE_MODELS.has(route.model) && { outputFormat: "png" }),
+      ...(INTERACTIONS_IMAGE_MODELS.has(route.model) &&
+        route.unstatedOutput?.["outputFormat"] === undefined && { outputFormat: "png" }),
       ...(background !== undefined && { background }),
       ...thinking,
     };

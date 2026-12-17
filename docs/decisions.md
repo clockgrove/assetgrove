@@ -1460,6 +1460,20 @@ A Codex cloud task has no form and no terminal. With one GitHub account, the per
 - **After the latest push.** GitHub's activity log times each push. An approval made before the branch's latest push doesn't count, so a request that ran and was pushed needs a new approval. Commit dates are the agent's, so they aren't used.
 - **Octokit.** `@octokit/core` with `@octokit/plugin-paginate-rest`, GitHub's own SDK, sent through the guarded `fetch` to `api.github.com` only. It adds about 6.7 MB to the install, 5.2 MB of it type definitions.
 
+## OpenRouter requests written here, vision on the AI SDK (#1151, 2026-12-16)
+
+The `openrouter` adapter sends vision through `@ai-sdk/openai-compatible`, already a dependency. OpenRouter's chat completions are OpenAI-compatible, and the response body gives each call's `usage.cost`.
+
+Its other requests are written here: images (`POST /images`), typed decisions (`POST /decisions`), speech (`POST /audio/speech`), and the free key and generation lookups. Each is one JSON request through the guarded `fetch`. What was looked at:
+
+- `@openrouter/sdk`, OpenRouter's official SDK, covers all of them, but runs an install script (`postinstall`). Under pnpm 12, installing Assetgrove then stops with `ERR_PNPM_IGNORED_BUILDS` (test/package.test.ts).
+- `@openrouter/ai-sdk-provider` covers chat and decisions, the latter on the alpha endpoint. It does not cover images, speech or the lookups, so it would add a dependency and leave most of the requests still written here.
+- `@ai-sdk/openai-compatible` takes images only as the OpenAI images API shapes them. OpenRouter's `input_references`, `aspect_ratio` and `resolution` are not that shape, and its speech and lookups are outside the package.
+
+Decisions go to the Decisions API, not to chat completions with a schema. The decider is a typed decision model there too, and its answer carries probabilities, confidence and cost.
+
+Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused). Core's encoder writes the WAV master from it, at the rate and channels the content type names.
+
 ## Rig QA measures skin stretch anywhere (#1153, 2026-12-16)
 
 `skinning-<clip>` measures girth at knees, elbows, ankles and wrists only, so a sit and a hind-leg lift that tore a long-coated dog's rump passed. `stretch-<clip>` measures each triangle's deformed area over its rest area, by region. A joint's region is the triangles touching a vertex it weights most, so a seam counts in both. A region's stretch is what its most stretched 1% of rest area reaches, so no one sliver decides.

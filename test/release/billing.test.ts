@@ -244,6 +244,7 @@ test("a billing that does not declare settle and reconcile is refused", () => {
 test("every core adapter declares settle and reconcile", () => {
   const expected: Record<string, [Billing["settle"], Billing["reconcile"]]> = {
     "vercel-ai-gateway": ["reported", "lookup"],
+    openrouter: ["reported", "lookup"],
     anthropic: ["declared", "unavailable"],
     openai: ["declared", "unavailable"],
     tripo: ["reported", "lookup"],

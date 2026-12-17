@@ -20,6 +20,7 @@ export { EnvironmentRefusedError, SettingsError };
  */
 export const DEFAULT_KEY_ENV = [
   "VERCEL_AI_GATEWAY_API_KEY",
+  "OPENROUTER_API_KEY",
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",

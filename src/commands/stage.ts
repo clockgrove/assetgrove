@@ -188,14 +188,14 @@ export const stageCommand = defineCommand<StageArgs>({
   name: "stage",
   tool: "stage",
   summary: "generate candidates within a cost cap and stage those that pass QA",
-  details: `Generates candidates through the Vercel AI Gateway (VERCEL_AI_GATEWAY_API_KEY from the environment)
+  details: `Generates candidates through the routed provider (its key from the environment)
 within the cost cap in USD, and stages only the ones that pass QA.
 --note adds the author's note to each candidate's prompt (policy-checked, part of the request's digest);
 with --round it asks for another round. 3D kinds do not take it.
 --dry-run prints the planned calls, the cost forecast and the spend left under the daily and
 work-item limits, writes nothing and needs no key.
 --provider-script answers every model call from a module whose default export is
-{ image, vision } instead of calling the gateway.
+{ image, vision } instead of calling a provider.
 A character-3d spec makes rigged, animated .glb candidates from the subject's approved
 turnaround: its 3D calls go to Tripo (TRIPO_API_KEY from the environment) and its identity call to
 the gateway; turntable renders are written beside each candidate (docs/characters-3d.md).

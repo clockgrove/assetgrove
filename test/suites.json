@@ -197,6 +197,7 @@
   { "file": "test/release/keys-command.test.ts", "suite": "release" },
   { "file": "test/release/keys.test.ts", "suite": "release" },
   { "file": "test/release/cloud-sessions.test.ts", "suite": "release" },
+  { "file": "test/release/openrouter-adapter.test.ts", "suite": "release" },
   { "file": "test/release/kind-operations.test.ts", "suite": "release" },
   { "file": "test/release/kind-schemas.test.ts", "suite": "release" },
   { "file": "test/release/launch-guide.test.ts", "suite": "release" },

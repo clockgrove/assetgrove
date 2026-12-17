@@ -13,9 +13,9 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [settings.md](settings.md): providers, routes, caps, limits, delegation and refused environment variables.
 - [keys.md](keys.md): keeping keys from the agent.
 - [github-approval.md](github-approval.md): Codex confirmations on GitHub.
-- [models.md](models.md): default routes, local-only setup.
+- [models.md](models.md): default routes, local-only setup, [OpenRouter](openrouter.md).
 - [prices.md](prices.md): each default route's list price, before any key.
-- [testing-hosts.md](testing-hosts.md): the MCP server checked per harness.
+- [testing-hosts.md](testing-hosts.md): MCP server checked per harness.
 - [cloud-sessions.md](cloud-sessions.md): Claude cloud sessions.
 
 ## Describe and steer what you make

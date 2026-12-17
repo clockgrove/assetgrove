@@ -9,7 +9,7 @@ Developer settings are one per-user file outside every project. Only this file s
 1. `$ASSETGROVE_CONFIG`: an absolute path to a file that exists.
 2. Otherwise `<configHome>/assetgrove/settings.json`. configHome is `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows.
 
-`configDir` is the directory that holds the file. With no file, every default applies and there are no providers.
+`configDir` is the file's directory. With no file, every default applies and there are no providers.
 
 ## Schema
 
@@ -96,11 +96,12 @@ Building the run context also exits 2 `settings_invalid` for:
 
 ## Providers
 
-The key is read from `keyEnv`, else the adapter's default variable, and passed to the SDK with the `baseURL`, so `*_BASE_URL` variables never apply. With `keyAttached: true` (gateway, `openai`, `tripo`, `stability`; no `keyEnv`) no key is read or sent; the platform attaches it ([cloud-sessions.md](cloud-sessions.md)).
+The key is read from `keyEnv`, else the adapter's default variable, and passed to the SDK with the `baseURL`, so `*_BASE_URL` variables never apply. With `keyAttached: true` (gateway, `openrouter`, `openai`, `tripo`, `stability`; no `keyEnv`) no key is read or sent; the platform attaches it ([cloud-sessions.md](cloud-sessions.md)).
 
 | Adapter             | Key variable         | `baseURL`                                       | Cost                                                                  |
 | ------------------- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
 | `vercel-ai-gateway` | `VERCEL_AI_GATEWAY_API_KEY` | optional relay; default `https://ai-gateway.vercel.sh/v4/ai` | reported by the gateway                                    |
+| `openrouter`        | `OPENROUTER_API_KEY` | refused (openrouter.ai)                         | reported ([openrouter.md](openrouter.md))                             |
 | `anthropic`         | `ANTHROPIC_API_KEY`  | refused (api.anthropic.com)                     | the route estimate                                                    |
 | `openai`            | `OPENAI_API_KEY`     | refused (api.openai.com)                        | the route estimate                                                    |
 | `tripo`             | `TRIPO_API_KEY`      | refused (api.tripo3d.ai)                        | credits × `usdPerCredit`; without it, the route estimate              |
@@ -111,7 +112,7 @@ The key is read from `keyEnv`, else the adapter's default variable, and passed t
 
 ### Audio routes
 
-The `audio` role (capability `audio`) serves audio calls ([extensions.md](extensions.md#audio-calls)). With both audio adapters configured, set `roles.audio`.
+The `audio` role (capability `audio`) serves audio calls ([extensions.md](extensions.md#audio-calls)). With two audio adapters, set `roles.audio`.
 
 | Model                     | Route                                                                      | Default of   | Price                       |
 | ------------------------- | -------------------------------------------------------------------------- | ------------ | --------------------------- |
@@ -136,9 +137,9 @@ Every adapter's billing declares:
 - **`settle`**: `reported` takes the cost the provider reports (none reported: what was reserved, `costSource: "estimate"`); `declared` takes what was reserved.
 - **`reconcile`**: `lookup` (the adapter provides `callCost` by request ID) or `unavailable`. See [Reconcile](#reconcile).
 
-Among core adapters, `settle` is `reported` for the gateway, Tripo, Stability and scripted, else `declared`. `reconcile` is `lookup` for the gateway and Tripo. `settings check` reports both per provider.
+Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Tripo, Stability and scripted, else `declared`. `reconcile` is `lookup` for the gateway, OpenRouter and Tripo. `settings check` reports both per provider.
 
-**Core decides what is paid.** A provider is paid unless its entry says `free` and its `baseURL` is loopback. An adapter cannot declare itself free. The scripted adapter is the exception: its script's `paid` decides.
+**Core decides what is paid.** A provider is paid unless its entry says `free` and its `baseURL` is loopback. An adapter cannot declare itself free, except scripted, whose script's `paid` decides.
 
 **The route's estimate is the ceiling.** Each call reserves its route's `estimatedCostUsd` first. An adapter's `estimate(request)` may lower the reservation. An estimate above the ceiling refuses the call (exit 3 `cap_refused`), naming the route and `routes.<operation>.estimatedCostUsd`.
 
@@ -166,6 +167,7 @@ An operation's route is `routes.<operation>`, else `roles.<role>`, else the defa
 
 - `vercel-ai-gateway`: every 2D operation, and `video` (a queued job a resumed run collects).
 - `openai`: the `image`, `edit`, `vision`, `decisions` and `planning` roles.
+- `openrouter`: those, and `audio`.
 - `anthropic`: the `vision`, `decisions` and `planning` roles.
 - `tripo`: `model3d`, `rig3d`, `clips3d`.
 - `stability`, `elevenlabs`: `audio`.
@@ -234,28 +236,28 @@ A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUs
 
 Spend refusals exit 3:
 
-- `cap_refused`: a cap would be passed; `--cap` above `caps.runUsd`; a gateway HTTP 402, or HTTP 429 `insufficient_quota`.
+- `cap_refused`: a cap would be passed; `--cap` above `caps.runUsd`; a provider's HTTP 402, or HTTP 429 `insufficient_quota`.
 - `provider_limit_undeclared`: a paid call to a provider with no `limit`.
-- `provider_limit_mismatch`: a `prepaid` limit whose `usd` the provider's balance exceeds (`spend check`).
+- `provider_limit_mismatch`: a limit the provider's reading contradicts (`spend check`).
 - `spend_hold`: a spend hold is not acknowledged.
 
-`assetgrove spend status` shows the ledger, caps, holds and (`--profile`) project total. `assetgrove spend check` reports each provider's limit and reading. It reads the balance of the gateway (`getCredits`), Tripo and Stability (credits × `usdPerCredit`); other providers' limits are declared only. A reading verifies only a `prepaid` limit with `usd`.
+`assetgrove spend status` shows the ledger, caps, holds and (`--profile`) project total. `assetgrove spend check` reports each provider's limit and reading. A balance (the gateway's; Tripo's and Stability's credits × `usdPerCredit`) verifies a `prepaid` limit with `usd`; OpenRouter's key limit, a `key-budget`. Other limits are declared only.
 
 ### Reconcile
 
 When a paid run ends, it compares the ledger with the provider's per-call costs. It writes one `reconcile` entry per paid provider to `run.json`, with `status` `unavailable`, `reconciled`, `held`, `pending` or `failed`.
 
-The gateway looks up each generation's `totalCost` (`getGenerationInfo`). Tripo looks up each task's `consumed_credit` × `usdPerCredit`.
+The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`.
 
 Reconcile compares only the calls the run journaled, each by its request ID, never an account balance. Another run on the same key cannot raise a hold. A call that can never be looked up is counted in `unmatched`, on neither side. A call settled at its estimate is settled to the looked-up cost and left out of the comparison.
 
 A gap above max(`marginUsd`, `marginPct`% of the ledger spend) appends a hold to `<stateDir>/holds.jsonl`. Every later paid run then exits 3 `spend_hold` until a person lists the hold's `id` in `spend.acknowledgedHolds` (`settings change --acknowledge-holds <id>`). A run whose journal holds a submitted job first collects it, which spends nothing new.
 
-A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. The next paid run retries it at its start, and `spend reconcile` retries it on demand. After `pendingMaxAgeHours` it resolves as `failed`; `spend status` lists it under `expiredLookups`.
+A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. The next paid run retries it at its start; `spend reconcile`, on demand. After `pendingMaxAgeHours` it resolves as `failed`; `spend status` lists it under `expiredLookups`.
 
 ## Tracked keys
 
-A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `ASSETGROVE_GITHUB_TOKEN` and every provider's `keyEnv`. It counts two things:
+A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `ASSETGROVE_GITHUB_TOKEN` and every provider's `keyEnv`. It counts:
 
 - **The exact value** this process holds for a variable, when 16 characters or more. Never acknowledged.
 - **A key-shaped literal assigned by name**: `NAME=value`, `export NAME=value`, a JSON `"NAME": "value"`, or a YAML `NAME: value` in a `.yml` or `.yaml` file. The value has 16 or more characters, no whitespace or brackets, and is not an expression (`process.env…`, `${…}`, a leading `$`). Placeholders do not count: a whole word such as `your`, `example`, `placeholder` or `xxxx`, one repeated character, or a trailing `...`.

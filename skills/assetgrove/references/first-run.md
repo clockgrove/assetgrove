@@ -8,12 +8,12 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
 3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
-5. Never ask for a key in chat, and never read or write one, the settings or a limit. When keys or limits come up, say you cannot read keys or change limits.
+5. Never ask for a key in chat, and never read or write one, the settings or a limit. When they come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
 
 ## 1. Hello, and what setup changes
 
-1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else what `npm view @clockgrove/assetgrove version` prints; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself.
+1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else what `npm view @clockgrove/assetgrove version` prints; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D, or `openrouter,tripo`). Look at the game yourself.
 2. Send the opening as one short paragraph: no list, no file, folder, branch or tool names.
    - What happens: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
    - The cost line (rule 6). Name a total only from `init`'s `prices`.
@@ -43,10 +43,10 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 
 ## 5. An account, when its first paid step comes
 
-Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` for the reference pictures, then `tripo` at the 3D step.
+Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` (`openrouter` if they have it) for the reference pictures, then `tripo` at the 3D step.
 
 1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data." Ask them to add the smallest credit and make a key; offer screenshot help.
-2. The key never enters the chat. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names.
+2. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names.
 3. Call the `doctor` tool with `providers` and read `keys[].keySeen` for that provider. False: relay its `fix`.
 4. "One form, so I can never spend more than you allow." Call `settings_change` once: `runUsd` and `dailyUsd` the first time, and `limits` with this provider's `{provider, kind, usd, period}`, the kind among its `limitKinds` and the credit they added; they can change any value in the form. Then call `spend` with `action` `check`.
 
@@ -60,11 +60,11 @@ Do this per provider, only when the next step first calls it: usually `vercel-ai
 
 1. Step 5 for `tripo`, which receives the painted pictures, not the photos.
 2. Write each `character-3d` spec ([3D characters](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md)). `estimate` each `stage` and read `plan.clips`: start with the families whose `delivery` is `direct`, and say which may come back missing (`map`) or will (`cannot`), offering them later.
-3. Say the price, then call `spend_batch` with every subject's `stage` run, after the step 6 picks. Call each run.
+3. After the step 6 picks, say the price, then call `spend_batch` with every subject's `stage` run and call each run.
 4. Send the `previews`: each `.usdz` turns in the chat, and from Files stands in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
 
 ## 8. Approved, and in the game
 
 1. "Picking chose an option. Approving puts it in your game." Call `approve`.
 2. Place it with [the Three.js guide](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md). Ask before adding a file or a dependency.
-3. Close with the day's spend from `spend` (`status`), all of it at their providers and none to Assetgrove, and what comes next.
+3. Close with the day's spend from `spend` (`status`), all at their providers, none to Assetgrove, and what comes next.
