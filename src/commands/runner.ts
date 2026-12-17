@@ -2,7 +2,13 @@ import { parseArgs } from "node:util";
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { ValidateFunction } from "ajv";
 import type { Ajv2020 } from "ajv/dist/2020.js";
-import { EnvironmentRefusedError, SettingsError } from "../env.ts";
+import {
+  EnvironmentRefusedError,
+  envUses,
+  refusedVariables,
+  SettingsError,
+  withoutKeySends,
+} from "../env.ts";
 import { EXIT, InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { checkTrackedKeys } from "../guard.ts";
@@ -174,9 +180,12 @@ function spends(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
   return canSpend(spec, ctx) && (spec.planned?.(args, ctx) ?? true);
 }
 
-/** Whether a call can send a key: a paid call, or a free one that reads the provider. */
+/**
+ * Whether a call can send a key: a paid call that is not a dry run, or a free one that reads the
+ * provider. A dry run's plan step sends one only to read an account, which `refuseKeySend` guards.
+ */
 function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
-  if (spends(spec, args, ctx)) return true;
+  if (spends(spec, args, ctx)) return args["dryRun"] !== true;
   if (!KEY_READINGS.has(spec.name)) return false;
   const actions = KEY_READINGS.get(spec.name);
   return actions === null || actions === undefined || actions.includes(String(args["action"]));
@@ -185,9 +194,11 @@ function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
 /**
  * Validates a command's input and runs it; a thrown error becomes its refusal outcome. A command
  * that can send a key first refuses an environment its settings do not allow (exit 2
- * `settings_invalid`); a paid command then refuses a key in a tracked file of the working
- * directory's repository (exit 2 `key_tracked`); pick and write-families refuse a key in a tracked
- * file of their target's repository. A command that needs the search slot exits 2
+ * `settings_invalid`); a dry run sends none, so it runs with the refusal as its `environment`
+ * notice, unless its plan step would read an account with a key or the search store is s3://. A
+ * paid command then refuses a key in a tracked file of the working directory's repository (exit 2
+ * `key_tracked`); pick and write-families refuse a key in a tracked file of their target's
+ * repository. A command that needs the search slot exits 2
  * `extension_unavailable` while no loaded extension fills it, and checks the environment too.
  * The command's log is redacted.
  */
@@ -223,6 +234,12 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
     }
     // The server starts in any environment: each of its tool calls that sends a key checks it.
     if (spec.name !== "mcp" && sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
+    // A dry run sends no key (#1140): a refused environment is a notice, and its plan step
+    // refuses only if it would read an account with a key. With an s3:// store its near-match
+    // search could read redirected index data, so the refusal stands.
+    const dryRun = args["dryRun"] === true && spends(spec, args, ctx);
+    const refusal = dryRun ? environmentRefusal(ctx) : undefined;
+    if (refusal !== undefined && envUses(ctx.settings).s3Store) throw refusal;
     if (spends(spec, args, ctx)) checkTrackedKeys(process.cwd(), guard);
     await validateArgs(spec, args);
     if (spec.tool !== null && GUARDED_TARGETS.has(spec.tool) && typeof args["target"] === "string")
@@ -234,10 +251,41 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
       (spec.planned?.(args, logged) ?? true)
     )
       return await planned(spec, args, logged);
-    return await spec.run(args, logged);
+    if (refusal === undefined) return await spec.run(args, logged);
+    const outcome = await withoutKeySends(refusal, () => spec.run(args, logged));
+    return outcome.error === undefined ? withEnvironmentNotice(outcome, refusal, ctx) : outcome;
   } catch (error) {
     return errorOutcome(error);
   }
+}
+
+/** The refusal `checkContextEnvironment` would throw; undefined when the environment is allowed. */
+function environmentRefusal(ctx: RunContext): EnvironmentRefusedError | undefined {
+  try {
+    checkContextEnvironment(ctx);
+    return undefined;
+  } catch (error) {
+    if (error instanceof EnvironmentRefusedError) return error;
+    throw error;
+  }
+}
+
+/**
+ * A dry run's outcome with the refusal it was spared as a notice: `environment {refused, notice,
+ * fix}`, and the notice as the text's last line.
+ */
+function withEnvironmentNotice(
+  outcome: Outcome,
+  refusal: EnvironmentRefusedError,
+  ctx: RunContext,
+): Outcome {
+  const refused = refusedVariables(ctx.settings.environment.allow, ctx.env, envUses(ctx.settings));
+  const notice = `a dry run sends no key, so it ran; a run that sends one exits 2 settings_invalid: ${refusal.message}`;
+  return {
+    ...outcome,
+    fields: { ...outcome.fields, environment: { refused, notice, fix: refusal.fix } },
+    human: `${outcome.human}\nnotice: ${notice}`,
+  };
 }
 
 /**

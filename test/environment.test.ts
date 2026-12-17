@@ -15,10 +15,13 @@ import {
   checkEnvironment,
   currentBinding,
   envUses,
+  type EnvironmentRefusedError,
   REFUSED_VARIABLES,
   refusedVariables,
   SettingsError,
+  withoutKeySends,
 } from "../src/env.ts";
+import { checkAccounts } from "../src/runs/plan.ts";
 import type { AllowedVariable, Env } from "../src/env.ts";
 import { settingsPath } from "../src/settings.ts";
 import { checkChange } from "../src/settings-write.ts";
@@ -193,7 +196,7 @@ async function stageArgs(): Promise<string[]> {
   return ["stage", "--spec", spec, "--bible", bible, "--profile", profile, "--dry-run", "--json"];
 }
 
-test("the server starts with HTTPS_PROXY set and not allowed; a paid CLI command exits 2 settings_invalid naming the one step", async () => {
+test("the server starts with HTTPS_PROXY set and not allowed; a command that sends a key exits 2 settings_invalid naming the one step, and a dry run runs with it as a notice", async () => {
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
     HTTPS_PROXY: "http://proxy.invalid:3128",
@@ -203,7 +206,21 @@ test("the server starts with HTTPS_PROXY set and not allowed; a paid CLI command
   assert.equal(server.code, 0, server.stderr);
   assert.equal(server.stdout, "");
 
-  const paid = await cli(await stageArgs(), { env });
+  // A dry run sends no key (#1140): its forecast comes with the refusal as a notice.
+  const dry = await cli(await stageArgs(), { env });
+  assert.equal(dry.code, 0, dry.stdout);
+  const forecast = JSON.parse(dry.stdout) as {
+    dryRun: boolean;
+    forecastUsd: number;
+    environment: { refused: string[]; notice: string; fix: { arguments: unknown } };
+  };
+  assert.equal(forecast.dryRun, true);
+  assert.equal(typeof forecast.forecastUsd, "number");
+  assert.deepEqual(forecast.environment.refused, ["HTTPS_PROXY"]);
+  assert.deepEqual(forecast.environment.fix.arguments, { allowEnvironment: ["HTTPS_PROXY"] });
+  assert.match(forecast.environment.notice, /HTTPS_PROXY=http:\/\/proxy\.invalid:3128 is set/);
+
+  const paid = await cli(["spend", "check", "--json"], { env });
   assert.equal(paid.code, 2, paid.stderr);
   const document = JSON.parse(paid.stdout) as {
     ok: boolean;
@@ -305,7 +322,134 @@ test("server start and a paid CLI command proceed when environment.allow binds H
 
   const paid = await cli(await stageArgs(), { env });
   assert.equal(paid.code, 0, paid.stderr);
-  assert.equal((JSON.parse(paid.stdout) as { ok: boolean }).ok, true);
+  const document = JSON.parse(paid.stdout) as { ok: boolean; environment?: unknown };
+  assert.equal(document.ok, true);
+  assert.equal(document.environment, undefined);
+});
+
+/**
+ * A loopback proxy that records each CONNECT's host and port and refuses it: enough to see a
+ * request reach the proxy without a certificate for the host it names.
+ */
+async function connectProxy(): Promise<{ url: string; seen: string[]; close: () => void }> {
+  const seen: string[] = [];
+  const proxy = createServer((_req, res) => res.writeHead(405).end());
+  proxy.on("connect", (req, socket) => {
+    seen.push(req.url ?? "");
+    socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+  });
+  await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+  const { port } = proxy.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}`, seen, close: () => proxy.close() };
+}
+
+test("with keyAttached, a provider request goes through the allowed HTTPS_PROXY without NODE_USE_ENV_PROXY; doctor reports the route", async () => {
+  const proxy = await connectProxy();
+  try {
+    const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-route-")));
+    const path = join(dir, "settings.json");
+    const write = (allow: AllowedVariable[]) =>
+      writeFile(
+        path,
+        JSON.stringify({
+          format: "assetgrove-settings/2",
+          stateDir: join(dir, "state"),
+          providers: {
+            "vercel-ai-gateway": {
+              keyAttached: true,
+              baseURL: "https://gateway.invalid/v1/ai",
+              limit: { kind: "prepaid", usd: 5 },
+            },
+          },
+          environment: { allow },
+        }),
+      );
+    const env: NodeJS.ProcessEnv = { ...cleanEnv(), ASSETGROVE_CONFIG: path };
+    for (const name of ["NO_PROXY", "no_proxy", "NODE_USE_ENV_PROXY"]) delete env[name];
+    const route = async () => {
+      const doctor = await cli(["doctor", "--offline", "--json"], { env });
+      const document = JSON.parse(doctor.stdout) as {
+        prerequisites: { id: string; status: string; fix: string | null }[];
+        ready: { now: boolean; blocking: string[] };
+      };
+      return {
+        prerequisite: document.prerequisites.find((p) => p.id === "key-route:vercel-ai-gateway"),
+        ready: document.ready,
+      };
+    };
+
+    // No proxy set: no one attaches the key, so doctor is not ready.
+    await write([]);
+    const none = await route();
+    assert.equal(none.prerequisite?.status, "missing");
+    assert.ok(none.ready.blocking.includes("key-route:vercel-ai-gateway"));
+    assert.equal(none.ready.now, false);
+
+    // Set and not allowed: doctor names the allowance, and the reading is refused unsent. A
+    // loopback proxy is allowed beside its certificate, as in a Claude cloud session.
+    env["HTTPS_PROXY"] = proxy.url;
+    env["NODE_EXTRA_CA_CERTS"] = caFile().path;
+    const refusedRoute = await route();
+    assert.equal(refusedRoute.prerequisite?.status, "missing");
+    assert.equal(
+      refusedRoute.prerequisite?.fix,
+      "assetgrove settings change --allow-environment NODE_EXTRA_CA_CERTS --allow-environment HTTPS_PROXY",
+    );
+    assert.equal(refusedRoute.ready.now, false);
+    const refusedCheck = await cli(["spend", "check", "--json"], { env });
+    assert.equal(JSON.parse(refusedCheck.stdout).error.code, "settings_invalid");
+    assert.deepEqual(proxy.seen, []);
+
+    // Allowed: the gateway's credits reading goes to the proxy, which would attach the key.
+    await write(allowing(env));
+    const allowed = await route();
+    assert.equal(allowed.prerequisite?.status, "ok");
+    assert.ok(!allowed.ready.blocking.includes("key-route:vercel-ai-gateway"));
+    await cli(["spend", "check", "--json"], { env });
+    assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
+
+    // No longer allowed (a different proxy value): requests go direct again, and are refused.
+    await write([]);
+    await cli(["spend", "check", "--json"], { env });
+    await fetch("https://gateway.invalid/v1/ai/credits").catch(() => undefined);
+    assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
+  } finally {
+    proxy.close();
+  }
+});
+
+test("a dry run in a refused environment refuses only when its plan step would read an account with a key", async () => {
+  const refusal = (() => {
+    try {
+      checkEnvironment([], { HTTPS_PROXY: "http://proxy.invalid:3128" });
+    } catch (error) {
+      return error as EnvironmentRefusedError;
+    }
+    throw new Error("not refused");
+  })();
+  let read = 0;
+  const providers = {
+    get: () => ({
+      provider: {
+        checkAccount: async () => {
+          read++;
+          return { plan: "synthetic", source: "test" };
+        },
+      },
+    }),
+    routes: {},
+  } as unknown as Parameters<typeof checkAccounts>[0];
+  const jobs = [
+    { provider: "audio", operation: "speech", model: "m", count: 1 },
+  ] as unknown as Parameters<typeof checkAccounts>[1];
+  await checkAccounts(providers, jobs);
+  assert.equal(read, 1);
+  await assert.rejects(
+    withoutKeySends(refusal, () => checkAccounts(providers, jobs)),
+    (error) => refused(error) && error === refusal,
+  );
+  assert.equal(read, 1, "the account was read in a refused environment");
+  await withoutKeySends(refusal, () => checkAccounts(providers, []));
 });
 
 test("spend check and spend reconcile refuse a refused environment before any provider call; settings check reports it and reads nothing", async () => {

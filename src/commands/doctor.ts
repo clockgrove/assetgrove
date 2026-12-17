@@ -12,9 +12,11 @@ import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
 import { checkPrerequisites, readiness } from "../prerequisites.ts";
+import type { Prerequisite } from "../prerequisites.ts";
 import { InputError, NotReadyError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe, markedHarness, paidRunsChecks } from "../keys.ts";
 import { CORE_ADAPTERS } from "../providers/adapter.ts";
+import { allowStep, envUses, proxyRoute } from "../env.ts";
 import type { Env } from "../env.ts";
 import { providerKeys } from "../dataflows.ts";
 
@@ -42,8 +44,10 @@ blocks init and the first fix. It checks a Git work tree at the target (git-repo
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
-(provider-key:<id>), and whether each origin a loaded pack downloads from answers a HEAD
-(host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
+(provider-key:<id>), for each provider with keyAttached whether its requests go through the proxy
+that attaches the key, HTTPS_PROXY set and allowed by environment.allow (key-route:<id>, blocks
+now), and whether each origin a loaded pack downloads from answers a HEAD (host:<host>), skipped
+with --offline. A pack that cannot load is reported, not refused.
 Every result also has server {from, startedAt, version}: the process that ran this check (from "server"
 on an MCP call, "cli" on the command line, where the shell's environment is not the server's), and
 keys, one {provider, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, fix} per provider the
@@ -122,6 +126,7 @@ the vendor's free subscription endpoint.`,
       ...(ctx.env && { env: ctx.env }),
       ...(args.offline && { offline: true }),
     });
+    prerequisites.push(...attachedKeyRoutes(ctx));
     const { ready, later } = readiness(prerequisites);
     const blockedLine = `init blocked by ${ready.blocking.join(", ")}; first fix: ${ready.fixes[0]}`;
     const outcome = ready.now
@@ -195,6 +200,46 @@ the vendor's free subscription endpoint.`,
     };
   },
 });
+
+/**
+ * One prerequisite per provider whose key the platform attaches (`keyAttached`), blocking now:
+ * whether its requests go through the proxy that attaches the key (#1139). They do once
+ * `HTTPS_PROXY` (or `HTTP_PROXY`) is set and `environment.allow` allows it (`proxyRoute`, the route
+ * every command takes); with it refused, every command that sends a key exits 2 `settings_invalid`;
+ * with neither set, no proxy sees the request, so no key is attached.
+ */
+function attachedKeyRoutes(ctx: RunContext): Prerequisite[] {
+  const providers = (ctx.settings.providers ?? {}) as Settings["providers"];
+  const attached = Object.keys(providers)
+    .filter((id) => providers[id]?.keyAttached === true)
+    .sort();
+  if (attached.length === 0) return [];
+  const allow = ctx.settings.environment?.allow ?? [];
+  const { route, refused } = proxyRoute(allow, ctx.env, envUses(ctx.settings));
+  return attached.map((id): Prerequisite => {
+    const base = { id: `key-route:${id}`, blocks: "now" };
+    if (route !== undefined)
+      return {
+        ...base,
+        status: "ok",
+        detail: `requests to ${id} go through the proxy in ${route.httpsProxy !== "" ? "HTTPS_PROXY" : "HTTP_PROXY"}, which attaches the key (keyAttached)`,
+        fix: null,
+      };
+    if (refused.length > 0)
+      return {
+        ...base,
+        status: "missing",
+        detail: `${refused.join(", ")} ${refused.length === 1 ? "is" : "are"} not allowed for the value set now, so requests to ${id} would not reach the proxy that attaches the key; every command that sends one exits 2 settings_invalid`,
+        fix: allowStep(refused).command,
+      };
+    return {
+      ...base,
+      status: "missing",
+      detail: `providers.${id} has keyAttached, but neither HTTPS_PROXY nor HTTP_PROXY is set: no proxy sees its requests, so no key is attached and each gets HTTP 401`,
+      fix: `run where the platform's proxy attaches the key and sets HTTPS_PROXY (a Claude cloud session with the key as a network secret), or drop providers.${id}.keyAttached and set its key variable`,
+    };
+  });
+}
 
 type CoreFinding = DoctorFinding & { presets: string[] };
 

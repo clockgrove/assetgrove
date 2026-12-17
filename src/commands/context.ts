@@ -2,10 +2,11 @@
  * The one RunContext the CLI and the MCP server build: developer settings loaded fresh for each
  * CLI command and each tool call, the log, and the provider options the server was started with.
  */
-import { checkEnvironment, envUses } from "../env.ts";
+import { checkEnvironment, envUses, proxyRoute } from "../env.ts";
 import type { Env } from "../env.ts";
 import type { ConfirmPort } from "../confirm/prompt.ts";
 import { loadExtensions } from "../extensions/registry.ts";
+import { routeRequests } from "../gateway/proxy.ts";
 import { createProviders } from "../providers/adapter.ts";
 import { registerKeyEnv } from "../redact.ts";
 import { loadSettings } from "../settings.ts";
@@ -105,6 +106,9 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...(options.target !== undefined && { target: options.target }),
     ...(options.inputs && { inputs: options.inputs }),
   });
+  // Requests go through the proxy the environment names once its settings allow it (#1139); a
+  // command that sends a key refuses a proxy they do not allow before sending anything.
+  await routeRequests(proxyRoute(settings.environment.allow, options.env, envUses(settings)).route);
   // Extensions first: a listed package that cannot load refuses (exit 2) before anything else.
   const extensions = await loadExtensions(
     settings,

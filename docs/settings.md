@@ -312,10 +312,10 @@ Some variables can redirect a key or index data, or unwrap the TLS that carries 
 - With an `anthropic` provider: `ANTHROPIC_BASE_URL`. With an `openai` provider: `OPENAI_BASE_URL`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
-Behind a proxy or CA, allow only what it needs; whoever runs it can read the key. The refusal's `error.fix` (`settings_change` with `allowEnvironment`) opens one form showing each value, from the server's environment.
+Behind a proxy or CA, allow only what it needs; whoever runs it can read the key. The refusal's `error.fix` opens one form showing each value from the server's environment.
 
 An entry binds a value, never a name: `value` (a URL with scheme and host, minus credentials and query; a loopback proxy drops its port and needs `NODE_EXTRA_CA_CERTS` allowed), plus `sha256` for a file, or `sha256` alone for a secret. Another value is refused.
 
 Limits: locally, the pinned certificate cannot stop an intercepting proxy whose CA key the agent can read (mitmproxy as the same user). Node may read the certificate before the check: a narrow window to swap a writable file.
 
-The MCP server starts anyway; the check runs before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.
+The server starts anyway; the check runs before every command that can send a key: paid commands, `spend check` and `spend reconcile`. A `--dry-run` gets a notice, unless it reads an account or `s3://` store. Allowed proxies carry Assetgrove's requests. `settings check` lists refused variables, reading no provider. A validator or material command runs without key variables, its output redacted.

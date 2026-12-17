@@ -2,6 +2,7 @@
  * Where settings and the refusal rule read the environment: settings location, config and state homes, and the
  * variables that can redirect or unwrap the TLS carrying a key.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -374,6 +375,57 @@ export function checkEnvironment(
     `${shown.join(", ")} ${refused.length === 1 ? "is" : "are"} set and not allowed for that value; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or allow ${them} once: call ${step.tool} with ${JSON.stringify(step.arguments)} (${step.command}); a person confirms the values shown in one form, which writes them to environment.allow in ${file}, and a different value is refused again.`,
     step,
   );
+}
+
+/** The proxy Assetgrove's own requests go through: `HTTPS_PROXY` and `HTTP_PROXY` as set, and `NO_PROXY`. */
+export interface ProxyRoute {
+  httpsProxy: string;
+  httpProxy: string;
+  noProxy: string;
+}
+
+/**
+ * Whether Assetgrove's own requests go through the proxy the environment names (#1139): a route
+ * when `HTTPS_PROXY` or `HTTP_PROXY` is set and no TLS or proxy variable is refused, so the proxy
+ * and its certificate are allowed for the values they have now; none when neither is set. With one
+ * refused, `refused` names them and there is no route: every command that sends a key refuses
+ * first. Node's own `fetch` reads neither variable, so without a route a request bypasses the
+ * proxy, and a proxy that attaches a key (`keyAttached`) never sees it.
+ */
+export function proxyRoute(
+  allow: readonly AllowedVariable[] = [],
+  env: Env = process.env,
+  uses?: EnvUses,
+): { route?: ProxyRoute; refused: string[] } {
+  const value = (name: string) => setVariants(name, env)[0]?.[1] ?? "";
+  const httpsProxy = value("HTTPS_PROXY");
+  const httpProxy = value("HTTP_PROXY");
+  if (httpsProxy === "" && httpProxy === "") return { refused: [] };
+  const tls: readonly string[] = TLS_PROXY_VARIABLES;
+  const refused = refusedVariables(allow, env, uses).filter((name) =>
+    tls.includes(name.toUpperCase()),
+  );
+  if (refused.length > 0) return { refused };
+  return { route: { httpsProxy, httpProxy, noProxy: value("NO_PROXY") }, refused: [] };
+}
+
+const keySendRefusal = new AsyncLocalStorage<EnvironmentRefusedError>();
+
+/**
+ * Runs `fn` where no key may be sent (#1140): a dry run in an environment `checkEnvironment`
+ * refuses runs, and `refuseKeySend` throws `refusal` inside it.
+ */
+export function withoutKeySends<T>(refusal: EnvironmentRefusedError, fn: () => T): T {
+  return keySendRefusal.run(refusal, fn);
+}
+
+/**
+ * Throws the refusal of the enclosing `withoutKeySends`, if any: called before a free read that
+ * sends a key, such as a plan step's account check, so a dry run that would send one still refuses.
+ */
+export function refuseKeySend(): void {
+  const refusal = keySendRefusal.getStore();
+  if (refusal !== undefined) throw refusal;
 }
 
 /**
