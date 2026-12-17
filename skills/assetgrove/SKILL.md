@@ -39,7 +39,7 @@ Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer s
 
 `approve`, `library adopt`, `card accept`, `write-families`, a borderline prompt-policy clearance and `settings change` are never delegated. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#delegation).
 
-Without a form or terminal (a Codex cloud task), confirm through [GitHub approval](references/github-approval.md).
+Codex cloud tasks confirm through [GitHub approval](references/github-approval.md).
 
 ## Packs
 
@@ -51,7 +51,7 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ### Set up a target
 
-With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask.
+With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask. In a Claude cloud session, set up as [cloud sessions](references/cloud-session.md) says.
 
 1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change and writes nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. A limit's `provider` is one of the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file). A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
@@ -182,7 +182,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 | Each provider with a pending cost lookup (gateway, Tripo)                    | `spend reconcile`, and the start of each paid run. Free.                                                                         |
 | The store `storage.store` names (Git)                                        | `storage push` and `storage fetch`.                                                                                              |
 | The hosts a pack's setup names                                               | `extensions setup`.                                                                                                              |
-| `api.github.com`                                                             | A confirmation under `githubApproval`. Free.                                                                                     |
+| `api.github.com`                                                             | `githubApproval` confirmations.                                                                                                  |
 | The download origin of each listed pack's setup (`HEAD`, such as `huggingface.co`, `github.com`) | `doctor` without `--offline`, when a listed pack declares them. Free. |
 
 Nothing else reaches a host. `--provider-script` reaches none. `pick` and `write-families` run the target's validator command locally.

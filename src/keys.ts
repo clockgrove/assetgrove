@@ -1,6 +1,7 @@
 import { adapterOf, CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import type { ProviderSettings } from "./settings.ts";
 import { claudeCloudSession, keyValue, SDK_KEY_ENV, type Env } from "./env.ts";
+import { CORE_PACKAGE, coreVersion } from "./extensions/version.ts";
 
 export const HARNESSES = [
   "claude-code",
@@ -23,6 +24,14 @@ export interface KeyRules {
   sandboxDenyWrite?: string[];
   /** Hosts that must not appear in the sandbox's network allowlist. */
   providerHosts?: string[];
+  /** Hosts the cloud environment's network access must allow. */
+  allowedHosts?: string[];
+}
+
+/** A file in the game repository a key step has the agent write, path relative to its root. */
+export interface ProjectFile {
+  path: string;
+  json: Record<string, unknown>;
 }
 
 export interface KeyStep {
@@ -36,6 +45,8 @@ export interface KeyStep {
   command?: string;
   /** Config keys the step sets in the harness's config file, each with its value. */
   settings?: Record<string, boolean>;
+  /** The repository file the step adds, with what it holds. */
+  projectFile?: ProjectFile;
 }
 
 export interface KeyRecipe {
@@ -54,10 +65,23 @@ const BIN = "<game>/node_modules/@clockgrove/assetgrove/dist/cli.js";
 const REGISTER = `node ${BIN} mcp`;
 const CHECK_DOCS = "If a command has changed, check the harness's current docs.";
 
+/**
+ * One provider `init` lists: the host its calls reach, its key variable (null: it takes no key) and
+ * whether the platform can attach its key.
+ */
+export interface ListedProvider {
+  id: string;
+  host: string | null;
+  keyEnv: string | null;
+  keyAttachable: boolean;
+}
+
 /** The key variables and provider ids `init` lists, which the key steps name. */
 export interface ListedKeys {
   keyEnvs: string[];
   providerIds: string[];
+  /** Every provider listed (default: the adapters `providerIds` names). */
+  providers?: ListedProvider[];
 }
 
 const DEFAULT_LISTED: ListedKeys = {
@@ -166,6 +190,135 @@ function claudeCode(
   };
 }
 
+/** The providers listed, from `listed.providers`, else the adapters `listed.providerIds` names. */
+function listedProviders(
+  adapters: readonly ProviderAdapter[],
+  listed: ListedKeys,
+): ListedProvider[] {
+  return (
+    listed.providers ??
+    listed.providerIds.flatMap((id) => {
+      const adapter = adapters.find((a) => a.id === id);
+      return adapter === undefined
+        ? []
+        : [
+            {
+              id,
+              host: adapter.fixedHosts[0] ?? null,
+              keyEnv: adapter.defaultKeyEnv ?? null,
+              keyAttachable: adapter.keyAttachable === true,
+            },
+          ];
+    })
+  );
+}
+
+/** The `.mcp.json` entry that starts this version's server with npx. */
+export function mcpJson(version = coreVersion() ?? "<version>"): Record<string, unknown> {
+  return {
+    mcpServers: {
+      assetgrove: {
+        command: "npx",
+        args: ["-y", "-p", `${CORE_PACKAGE}@${version}`, "assetgrove", "mcp"],
+      },
+    },
+  };
+}
+
+function claudeCodeCloud(
+  dirs: KeyDirs,
+  adapters: readonly ProviderAdapter[],
+  listed: ListedKeys,
+): KeyRecipe {
+  const configDir = dirs.configDir ?? "<configDir>";
+  const stateDir = dirs.stateDir ?? "<stateDir>";
+  const pattern = (dir: string, placeholder: string) =>
+    dir === placeholder ? `//${placeholder}/**` : absolute(dir);
+  const configPattern = pattern(configDir, "<configDir>");
+  const statePattern = pattern(stateDir, "<stateDir>");
+  const providers = listedProviders(adapters, listed);
+  const keyed = providers.filter((p) => p.keyEnv !== null);
+  const attachable = keyed.filter((p) => p.keyAttachable && p.host !== null);
+  const unattachable = keyed.filter((p) => !p.keyAttachable);
+  const hosts = [...new Set(providers.flatMap((p) => p.host ?? []))];
+  const secretHosts = [...new Set(attachable.map((p) => p.host!))];
+  const canAttach = adapters.filter((a) => a.keyAttachable === true).map((a) => a.id);
+  const secrets =
+    attachable.length === 0
+      ? `None of the listed providers can run with a key the platform attaches (only ${names(canAttach)} can).`
+      : `In the cloud environment's settings, add each key as a network secret for its provider's host, secret type Bearer (header Authorization, prefix Bearer): ${names(attachable.map((p) => `${p.host} (${p.id})`))}. Set keyAttached: true on ${attachable.length === 1 ? "that provider's entry" : "each of those providers' entries"} in the developer settings (claude-code-cloud.setup-script). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it.`;
+  const without =
+    unattachable.length === 0
+      ? ""
+      : ` ${names(unattachable.map((p) => p.id))} cannot run with an attached key: ${unattachable.length === 1 ? "its key" : "their keys"} would sit in the session's environment, where paid runs are unsupported (paid-runs), so use ${unattachable.length === 1 ? "it" : "them"} from a local session.`;
+  return {
+    harness: "claude-code-cloud",
+    steps: [
+      {
+        id: "claude-code-cloud.key-budget",
+        title: "Set the key's own budget first, from your own machine",
+        text: `Before ${names(listed.keyEnvs)} reach any session, give each key a budget at its provider. For the gateway key, set it in the Vercel dashboard (AI Gateway, API keys), from your own machine; no key goes on a command line. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
+        reconnect: "Start a new session after adding or changing a key's secret.",
+      },
+      {
+        id: "claude-code-cloud.network-secret",
+        title: "Keep the key in a network secret, outside the session",
+        text: `${secrets}${without} Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step). Keep ${names(listed.keyEnvs)} out of the checkout and out of any committed file.`,
+        reconnect: "Start a new session after changing the secret.",
+      },
+      {
+        id: "claude-code-cloud.allowed-hosts",
+        title: "Allow the providers' hosts in the environment's network access",
+        text: `In the cloud environment's network access, allow ${names(hosts)}, the hosts the listed providers' calls reach (init's providers[].host), beside the default allowed domains, which hold the npm registry npx needs. A call to a host not allowed fails with CONNECT tunnel failed, response 403.`,
+        rules: { allowedHosts: hosts },
+        reconnect: "Start a new session after changing the network access.",
+      },
+      {
+        id: "claude-code-cloud.plugin-registered",
+        title: "A plugin-registered server needs no key setting",
+        text: "A plugin's server runs in the session like any other, so the network secret reaches its requests the same way (claude-code-cloud.network-secret); there is no plugin setting. After changing the secret, start a new session.",
+        reconnect: "Start a new session after changing the secret.",
+      },
+      {
+        id: "claude-code-cloud.setup-script",
+        title: "Write the settings from the environment's setup script",
+        text: `The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings outside the checkout (${plain(configDir)}/settings.json): the provider's keyAttached and key-budget limit, the caps, and environment.allow binding the proxy and certificate variables the session sets to their values, as the first refusal and its form show them (a loopback proxy as scheme and host, any port; the certificate's path and sha256), written as literals, so the proxy is allowed once per environment. Without that field, or when a value changes, the first command that sends a key exits 2 settings_invalid and its error.fix, settings_change with allowEnvironment, allows the values shown through one form for that session only. A delegation ({by, scopes}) the person chooses goes there too: within its scopes the agent's own call answers a spend or pick confirmation, the one way to confirm without a form.`,
+      },
+      {
+        id: "claude-code-cloud.deny-rules",
+        title: "Deny the agent the settings and the ledger in the repository's Claude settings",
+        text: "A cloud session with one repository reads the repository's .claude/settings.json. Add the Read and Edit deny rules, and turn on the sandbox with configDir and stateDir in sandbox.filesystem.denyRead and denyWrite and allowUnsandboxedCommands false, so the agent's tools and shell cannot read the settings, raise a cap or rewrite the ledger. Review the file as code.",
+        rules: {
+          permissionsDeny: [
+            `Read(${configPattern})`,
+            `Read(${statePattern})`,
+            `Edit(${configPattern})`,
+            `Edit(${statePattern})`,
+          ],
+          sandboxDenyRead: [plain(configDir), plain(stateDir)],
+          sandboxDenyWrite: [plain(configDir), plain(stateDir)],
+        },
+        settings: { "sandbox.enabled": true, "sandbox.allowUnsandboxedCommands": false },
+      },
+      {
+        id: "claude-code-cloud.mcp-server",
+        title: "Register the server in the repository's .mcp.json, then start one new session",
+        text: "Add the assetgrove entry of projectFile to mcpServers in the repository's .mcp.json (project scope: review it as code), pinned to this version, and commit it on the setup branch. Do this before any paid step or confirmation: only the MCP tools show forms, which a person answers in the Claude app, and over the CLI a confirmation needs a terminal (exit 8). The server starts only in a session that begins with the file, and a new session starts from a fresh clone, so files the branch does not hold (.assetgrove/runs/, photos sent in the chat) stay behind.",
+        projectFile: { path: ".mcp.json", json: mcpJson() },
+        reconnect:
+          "Start one new session on the branch that holds .mcp.json, after the environment steps.",
+      },
+    ],
+    limits: [
+      AGENT_HOLDS_SHELL,
+      `The proxy attaches the key to every request from the session for ${names(secretHosts)}, so a shell the agent starts can still spend on the key without Assetgrove; the key's own budget (claude-code-cloud.key-budget) is the limit.`,
+      "Whether the deny rules and the sandbox bind the agent in a cloud session is proven only by the probe in docs/cloud-sessions.md run there.",
+      "The local spend record (stateDir) ends with the session: Assetgrove's caps apply within one session, and across sessions only the key's budget bounds spend.",
+      PROJECT_SCOPE,
+    ],
+  };
+}
+
 type RecipeOf = (
   dirs: KeyDirs,
   adapters: readonly ProviderAdapter[],
@@ -174,68 +327,7 @@ type RecipeOf = (
 
 const RECIPES: Record<Harness, RecipeOf> = {
   "claude-code": claudeCode,
-  "claude-code-cloud": (dirs, adapters, listed) => {
-    const configDir = dirs.configDir ?? "<configDir>";
-    const stateDir = dirs.stateDir ?? "<stateDir>";
-    const pattern = (dir: string, placeholder: string) =>
-      dir === placeholder ? `//${placeholder}/**` : absolute(dir);
-    const configPattern = pattern(configDir, "<configDir>");
-    const statePattern = pattern(stateDir, "<stateDir>");
-    const attachable = adapters.filter((adapter) => adapter.keyAttachable === true);
-    const hosts = providerHosts(attachable);
-    const ids = attachable.map((adapter) => adapter.id);
-    return {
-      harness: "claude-code-cloud",
-      steps: [
-        {
-          id: "claude-code-cloud.key-budget",
-          title: "Set the key's own budget first, from your own machine",
-          text: `Before ${names(listed.keyEnvs)} reach any session, give each key a budget at its provider. For the gateway key, set it in the Vercel dashboard (AI Gateway, API keys), from your own machine; no key goes on a command line. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
-          reconnect: "Start a new session after adding or changing a key's secret.",
-        },
-        {
-          id: "claude-code-cloud.network-secret",
-          title: "Keep the key in a network secret, outside the session",
-          text: `In the cloud environment's settings, add the key as a network secret for ${hosts.join(", ")}, secret type Bearer (header Authorization, prefix Bearer), and set keyAttached: true on the provider's entry in the developer settings (${ids.join(", ")}). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step). Keep ${names(listed.keyEnvs)} out of the checkout and out of any committed file.`,
-          reconnect: "Start a new session after changing the secret.",
-        },
-        {
-          id: "claude-code-cloud.plugin-registered",
-          title: "A plugin-registered server needs no key setting",
-          text: "A plugin's server runs in the session like any other, so the network secret reaches its requests the same way (claude-code-cloud.network-secret); there is no plugin setting. After changing the secret, start a new session.",
-          reconnect: "Start a new session after changing the secret.",
-        },
-        {
-          id: "claude-code-cloud.setup-script",
-          title: "Write the settings from the environment's setup script",
-          text: `The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings outside the checkout (${plain(configDir)}/settings.json): the provider's keyAttached and key-budget limit, the caps, and environment.allow binding the proxy and certificate variables the session sets to their values, as the first refusal and its form show them (a loopback proxy as scheme and host, any port; the certificate's path and sha256), written as literals, so the proxy is allowed once per environment. Without that field, or when a value changes, the first command that sends a key exits 2 settings_invalid and its error.fix, settings_change with allowEnvironment, allows the values shown through one form for that session only. The server is registered in the repository's .mcp.json, which is project scope: review it as code.`,
-        },
-        {
-          id: "claude-code-cloud.deny-rules",
-          title: "Deny the agent the settings and the ledger in the repository's Claude settings",
-          text: "A cloud session with one repository reads the repository's .claude/settings.json. Add the Read and Edit deny rules, and turn on the sandbox with configDir and stateDir in sandbox.filesystem.denyRead and denyWrite and allowUnsandboxedCommands false, so the agent's tools and shell cannot read the settings, raise a cap or rewrite the ledger. Review the file as code.",
-          rules: {
-            permissionsDeny: [
-              `Read(${configPattern})`,
-              `Read(${statePattern})`,
-              `Edit(${configPattern})`,
-              `Edit(${statePattern})`,
-            ],
-            sandboxDenyRead: [plain(configDir), plain(stateDir)],
-            sandboxDenyWrite: [plain(configDir), plain(stateDir)],
-          },
-          settings: { "sandbox.enabled": true, "sandbox.allowUnsandboxedCommands": false },
-        },
-      ],
-      limits: [
-        AGENT_HOLDS_SHELL,
-        `The proxy attaches the key to every request from the session for ${hosts.join(", ")}, so a shell the agent starts can still spend on the key without Assetgrove; the key's own budget (claude-code-cloud.key-budget) is the limit.`,
-        "Whether the deny rules and the sandbox bind the agent in a cloud session is proven only by the probe in docs/cloud-sessions.md run there.",
-        "The local spend record (stateDir) ends with the session: Assetgrove's caps apply within one session, and across sessions only the key's budget bounds spend.",
-        PROJECT_SCOPE,
-      ],
-    };
-  },
+  "claude-code-cloud": claudeCodeCloud,
   "copilot-cli": (dirs, _adapters, listed) => {
     const configDir = plain(dirs.configDir ?? "<configDir>");
     return {
