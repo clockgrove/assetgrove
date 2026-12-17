@@ -525,3 +525,21 @@ test("a task finished at 47 s is collected within 3 s, the first check after 1 s
   assert.equal(waits[0], 1000);
   assert.ok(clock >= 47_000 && clock - 47_000 <= 3000, `collected at ${clock}`);
 });
+
+test("a 429 for the concurrency limit carries Tripo's Retry-After, so a job submit waits that long", async () => {
+  const tripo = new TripoProvider({
+    apiKey: "synthetic",
+    fetch: async () =>
+      new Response(
+        JSON.stringify({ code: 2000, message: "You have exceeded the limit of generation" }),
+        {
+          status: 429,
+          headers: { "Retry-After": "7" },
+        },
+      ),
+  });
+  await assert.rejects(
+    tripo.balance(),
+    (error: ProviderError) => error.status === 429 && error.retryAfterMs === 7000,
+  );
+});

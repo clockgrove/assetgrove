@@ -692,7 +692,7 @@ test("a run stopped after its paid jobs resumes under its own cap, collecting th
   const model = provider.jobs!.model!;
   const { submit, result } = model;
   // The first attempt: Tripo refuses the fourth task for its concurrency limit (HTTP 429, code
-  // 2000), and no finished model can be downloaded.
+  // 2000) through every paced resubmit, and no finished model can be downloaded.
   let firstAttempt = true;
   model.submit = (request, options) =>
     firstAttempt && provider.submitted.length === 3
@@ -767,4 +767,31 @@ test("a run stopped after its paid jobs resumes under its own cap, collecting th
   assert.equal(provider.submitted.length, 4, "only the refused call is submitted again");
   assert.equal(mine().length, 5, "the collected jobs take no new reservation");
   assert.equal(resumed.fields["spentUsd"], 4 * COST);
+});
+
+test("a submit refused for a rate limit waits its Retry-After and is submitted again on the same reservation", async () => {
+  const dir = await runDir();
+  const provider = new JobScript();
+  const model = provider.jobs!.model!;
+  const { submit } = model;
+  const keys: string[] = [];
+  // The concurrency limit is full for the first submit: Tripo's 429, code 2000, Retry-After 2.
+  model.submit = (request, options) => {
+    keys.push(options.key);
+    return keys.length === 1
+      ? Promise.reject(
+          new ProviderError("tripo model: limit (HTTP 429)", { status: 429, retryAfterMs: 2000 }),
+        )
+      : submit(request, options);
+  };
+  const waits: number[] = [];
+  const sleep = async (ms: number) => {
+    waits.push(ms);
+  };
+  const made = await call(dir, provider, { jobPolling: { firstMs: 1, maxMs: 1, sleep } }).result;
+  assert.equal(made.handle, "job-1");
+  assert.equal(waits[0], 2000, "the provider's Retry-After");
+  assert.deepEqual(keys, [keys[0], keys[0]], "the same key: the refusal made no job");
+  assert.equal(reservations(dir).length, 1, "nothing reserved for the wait");
+  assert.equal(reservations(dir)[0]?.costUsd, COST);
 });

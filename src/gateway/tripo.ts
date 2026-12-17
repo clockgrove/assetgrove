@@ -1,4 +1,4 @@
-import { ProviderError } from "../errors.ts";
+import { ProviderError, retryAfterMs } from "../errors.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { movingAnimations } from "../model3d/scene.ts";
 import { JOB_POLL, nextPollDelay, type PollSchedule } from "./poll.ts";
@@ -326,7 +326,13 @@ export class TripoProvider implements GenerationProvider {
       const text = `tripo ${label}: ${message} (HTTP ${response.status}, code ${String(code)})`;
       if (isQuotaRefusal({ message, status: response.status }))
         throw new ProviderQuotaError(`refused: ${text}`, response.status, String(code));
-      throw new ProviderError(text, { status: response.status, providerCode: String(code) });
+      // A 429 (code 2000: the task category's concurrency is full) says when to try again.
+      const wait = retryAfterMs(response.headers.get("retry-after"));
+      throw new ProviderError(text, {
+        status: response.status,
+        providerCode: String(code),
+        ...(wait !== undefined && { retryAfterMs: wait }),
+      });
     }
     return isRecord(json["data"]) ? json["data"] : {};
   }

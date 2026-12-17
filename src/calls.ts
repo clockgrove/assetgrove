@@ -473,7 +473,7 @@ export class Caller {
       });
       let handle: string;
       try {
-        handle = await jobs.submit(request, { key });
+        handle = await this.submitPaced(jobs, request, key);
       } catch (error) {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
@@ -555,6 +555,40 @@ export class Caller {
           `the ${operation} call's job failed ${entry.attempt} times (last ${handle}); repeating the request submits it again`,
         );
       [entry, reservation] = await submit(entry.attempt + 1);
+    }
+  }
+
+  /**
+   * Submits a job, and while the provider refuses it for a rate limit (a 429 that is no quota
+   * refusal: Tripo's concurrency limit, code 2000) waits and submits it again under the same key and
+   * reservation: the refusal made no job. Each wait is the provider's `Retry-After`, else a backoff
+   * from 5 s doubling to 60 s; at most `SUBMIT_PACING.tries` submits within `totalMs` of waiting,
+   * after which the last refusal is thrown. A run stopped meanwhile stops here, submitting nothing.
+   */
+  private async submitPaced<Request, Result>(
+    jobs: JobProvider<Request, Result>,
+    request: Request,
+    key: string,
+  ): Promise<string> {
+    let waited = 0;
+    let backoff = SUBMIT_PACING.firstMs;
+    for (let tries = 1; ; tries++) {
+      try {
+        return await jobs.submit(request, { key });
+      } catch (error) {
+        if (!rateLimited(error) || tries >= SUBMIT_PACING.tries) throw error;
+        const wait = (error as ProviderError).retryAfterMs ?? backoff;
+        if (waited + wait > SUBMIT_PACING.totalMs) throw error;
+        await this.polling.sleep(wait);
+        waited += wait;
+        backoff = Math.min(SUBMIT_PACING.maxMs, backoff * 2);
+        try {
+          throwIfStopped();
+        } catch {
+          // Stopped by another task's failure: the refusal stands, with nothing submitted.
+          throw error;
+        }
+      }
     }
   }
 
@@ -1381,6 +1415,14 @@ export interface JobPolling {
 
 /** How many times one call's job is submitted in one process before the call fails. */
 const JOB_ATTEMPTS = 3;
+
+/**
+ * How a job submit refused for a rate limit is paced (`submitPaced`). A Tripo concurrency slot
+ * frees when one of the account's running tasks ends, a model task taking a minute or a few, so
+ * five minutes of waiting lets the tasks ahead of it finish; past that the limit is not one this
+ * run's own tasks hold, and the refusal fails the call as before.
+ */
+const SUBMIT_PACING = { tries: 8, firstMs: 5000, maxMs: 60_000, totalMs: 5 * 60_000 };
 
 /**
  * A submit the provider answered and refused (an HTTP 4xx other than a timeout): no job was made.
