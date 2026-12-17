@@ -170,6 +170,11 @@ export interface AudioRequest {
   /** The requested duration in seconds; the provider chooses one when absent. */
   durationS?: number;
   seed?: number;
+  /**
+   * The WAV the route asks for (`Route.audioModel.format`); an adapter asks its API for it and
+   * refuses a result that differs.
+   */
+  format?: { sampleRate: number; bitDepth: number; channels: number };
   /** How closely the output follows the prompt, 0 to 1, where the provider has such a control. */
   promptInfluence?: number;
   providerOptions?: Record<string, Record<string, unknown>>;

@@ -454,11 +454,16 @@ export interface CallRecord {
    */
   outputGrant?: OutputGrant;
   /**
-   * The training opt-out the developer declared for its route in settings, with the date it was
-   * set. No vendor's opt-out can be read through its API, so it is recorded as declared, never
-   * assumed; absent when none is declared.
+   * The training opt-out for the route with the date it was set, and where it comes from: the
+   * developer's declaration in settings, or the provider's published terms where the adapter's
+   * route states it. No vendor's opt-out can be read through its API, so it is never assumed;
+   * absent when none is declared.
    */
-  trainingOptOut?: { optedOut: boolean; since: string; source: "declared by the developer" };
+  trainingOptOut?: {
+    optedOut: boolean;
+    since: string;
+    source: "declared by the developer" | "provider terms";
+  };
   /** For a typed decision call: what it answered, how sure and how long it took. */
   decision?: DecisionLog;
 }

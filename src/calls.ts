@@ -13,7 +13,13 @@ import type { Reservation } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
-import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import {
+  ConcurrentStopError,
+  InputError,
+  JobStoppedError,
+  ProviderBlockedError,
+  ProviderError,
+} from "./errors.ts";
 import { leaving } from "./image/sent.ts";
 import { currentCommand, refuseLocal } from "./local-use.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
@@ -325,8 +331,12 @@ export class Caller {
       try {
         result = await direct(served.provider, sent);
       } catch (error) {
-        // A failed call may still have been billed; count what was reserved so the cap stays safe.
-        this.budget.settle(reservation, reservation.amountUsd);
+        // A failed call may still have been billed; count what was reserved so the cap stays safe,
+        // unless the provider refused it unbilled.
+        this.budget.settle(
+          reservation,
+          error instanceof ProviderBlockedError ? error.billedUsd : reservation.amountUsd,
+        );
         throw providerError(operation, error);
       }
     }
@@ -392,7 +402,11 @@ export class Caller {
         },
       }),
       ...(route.trainingOptOut !== undefined && {
-        trainingOptOut: { ...route.trainingOptOut, source: "declared by the developer" as const },
+        trainingOptOut: {
+          optedOut: route.trainingOptOut.optedOut,
+          since: route.trainingOptOut.since,
+          source: route.trainingOptOut.source ?? ("declared by the developer" as const),
+        },
       }),
     };
     this.keep(record);
@@ -905,6 +919,16 @@ export class Caller {
           operation,
           `route unavailable: the ${operation} call passes ${name}, which provider "${served.id}" (${adapter} adapter) does not map; route ${operation} to a provider whose adapter declares it`,
         );
+    const model = route.audioModel;
+    if (
+      model !== undefined &&
+      given.durationS !== undefined &&
+      (given.durationS < model.minDurationS || given.durationS > model.maxDurationS)
+    )
+      throw new InputError(
+        `the ${operation} call asks for ${given.durationS} s, but route ${served.id}:${operation}:${route.model} makes ${model.minDurationS} s to ${model.maxDurationS} s`,
+      );
+    const format = model?.format;
     const sendSeed = route.supportsSeed ? given.seed : undefined;
     const sent: AudioParameters = {
       ...(given.durationS !== undefined && { durationS: given.durationS }),
@@ -914,6 +938,7 @@ export class Caller {
     const keyed = Object.keys(sent).length > 0 ? sent : undefined;
     const parameters: Record<string, unknown> = {
       ...sent,
+      ...(format !== undefined && { format }),
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
     };
     const { result }: { result: AudioResult } = await this.record(
@@ -928,6 +953,7 @@ export class Caller {
         prompt,
         ...(sent.durationS !== undefined && { durationS: sent.durationS }),
         ...(sendSeed !== undefined && { seed: sendSeed }),
+        ...(format !== undefined && { format }),
         ...(sent.promptInfluence !== undefined && { promptInfluence: sent.promptInfluence }),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
       }),

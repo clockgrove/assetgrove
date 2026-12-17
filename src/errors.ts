@@ -131,6 +131,21 @@ export class ProviderError extends Error {
 }
 
 /**
+ * The provider refused the request on its own policy, such as a blocked prompt, and did not bill
+ * it. Exit 4 `provider_error`.
+ */
+export class ProviderBlockedError extends ProviderError {
+  readonly billedUsd = 0;
+  constructor(
+    message: string,
+    options?: ErrorOptions & { status?: number; providerCode?: string },
+  ) {
+    super(message, options);
+    this.name = "ProviderBlockedError";
+  }
+}
+
+/**
  * A queued job's call stopped with the job journaled and its reservation open (design section 9):
  * the deadline, an `unknown` status, a submit that may have reached the provider, or a person must
  * look. Exit 4 `provider_error`. It is not a `ProviderError`, so a loop that goes on past one failed

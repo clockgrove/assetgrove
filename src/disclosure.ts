@@ -162,7 +162,7 @@ function soundOf(
     (exclusive ? "" : ", non-exclusive") +
     (optOut === undefined
       ? ""
-      : `, training opt-out declared by the developer: ${optOut.optedOut ? "yes" : "no"} since ${optOut.since}`);
+      : `, training opt-out ${optOut.source}: ${optOut.optedOut ? "yes" : "no"} since ${optOut.since}`);
   return {
     asset,
     kind,

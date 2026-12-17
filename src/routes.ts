@@ -126,6 +126,14 @@ export const AUDIO_OPERATION = "audio";
 /** Image-to-video for animation cycles (#821): the operation that holds the video default route. */
 export const VIDEO_OPERATION = "video";
 
+/** What an audio model makes and the WAV it returns (`Route.audioModel`). */
+export interface AudioModel {
+  kinds: readonly ("sfx" | "ambience" | "music")[];
+  minDurationS: number;
+  maxDurationS: number;
+  format: { sampleRate: number; bitDepth: number; channels: number };
+}
+
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
   /** The settings id of the provider that serves it; set on every resolved route. */
@@ -156,9 +164,11 @@ export interface Route {
   styleReferences?: number;
   /**
    * The vendor's training opt-out as the developer declared it in settings for this route, with
-   * the date it was set; recorded on each call as declared by the developer.
+   * the date it was set; recorded on each call as declared by the developer. An adapter's route
+   * sets `source: "provider terms"` where the provider's published terms state the opt-out; the
+   * settings cannot set it.
    */
-  trainingOptOut?: { optedOut: boolean; since: string };
+  trainingOptOut?: { optedOut: boolean; since: string; source?: "provider terms" };
   providerOptions?: Record<string, Record<string, unknown>>;
   /**
    * The route's provider options when they differ from the default route of the route's own
@@ -198,6 +208,12 @@ export interface Route {
    * model, dropped by one that changes either.
    */
   imageModel?: ImageModel;
+  /**
+   * An audio model's limits and WAV format (#1115), set on an adapter's route only: a call outside
+   * the duration bounds is refused before any reservation, and the adapter asks its API for the
+   * format. Kept by an override of the same provider and model, dropped by one that changes either.
+   */
+  audioModel?: AudioModel;
   /**
    * An images-API model's token prices (#915, src/image-output.ts), set on an adapter's route only:
    * each call reserves its own worst case from what it sends, and the route's plan estimate is the
@@ -553,6 +569,40 @@ export const ELEVENLABS_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
     providerTermsAsOf: "2026-11-18",
   },
 };
+
+/**
+ * Google Lyria 4 through the Gemini API, paid tier only (#1115): $0.10 a song, 45 s to 307 s,
+ * 48 kHz stereo, WAV on request, and no seed. The output is non-exclusive and the paid-tier terms
+ * state that prompts and responses are not used to improve Google's products.
+ */
+const lyria4Route: Route = {
+  model: "lyria-4",
+  estimatedCostUsd: 0.1,
+  supportsSeed: false,
+  audioModel: {
+    kinds: ["music"],
+    minDurationS: 45,
+    maxDurationS: 307,
+    format: { sampleRate: 48000, bitDepth: 16, channels: 2 },
+  },
+  outputGrant: {
+    license: "LicenseRef-google-gemini-api",
+    plan: "paid",
+    commercial: true,
+    relabel: true,
+    exclusive: false,
+  },
+  providerTerms:
+    "Gemini API Additional Terms of Service, paid tier (effective 2026-03-23, read 2026-12-15): Google claims no ownership of generated content, but may generate the same or similar content for others, so output is non-exclusive. Paid-tier prompts and responses are not used to improve Google's products. Output carries a SynthID watermark and an embedded C2PA manifest.",
+  providerTermsAsOf: "2026-12-15",
+  trainingOptOut: { optedOut: true, since: "2026-03-23", source: "provider terms" },
+};
+
+/** The Gemini adapter's default routes: audio on Lyria 4. */
+export const GEMINI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = { audio: lyria4Route };
+
+/** The Gemini adapter's audio models by name. */
+export const GEMINI_MODEL_ROUTES: Readonly<Record<string, Route>> = { "lyria-4": lyria4Route };
 
 /**
  * Audio routes the design refuses, each with its reason (docs/settings.md): a route of
@@ -1282,6 +1332,7 @@ export const defaultRoutes: Routes = {
  * core adapter's default route has one (`src/prices.ts`).
  */
 export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
+  "lyria-4": "2026-12-15",
   "openai/gpt-image-2": "2026-12-10",
   "gpt-image-2": "2026-12-10",
   "bfl/flux-kontext-pro": "2026-11-07",
