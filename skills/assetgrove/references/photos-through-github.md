@@ -1,0 +1,9 @@
+# Photos through GitHub
+
+Use this when you can see a photo in the chat but have no file of it, as in a ChatGPT Codex task, where an attached photo is only an image in your context. The developer adds the photos to their repository from their phone, and you read them from your checkout. [The first run's rules](first-run.md#rules-for-every-message) still hold: one ask per message, plain words.
+
+1. Check the repository is private: `gh repo view --json visibility`, or, without `gh`, whether its GitHub page opens signed out. If it is public, ask for nothing there yet: "Anything added to this repository can be seen by anyone. Can you make it private first?"
+2. Make the link: `https://github.com/<owner>/<repo>/upload/<branch>/.assetgrove/photos/<subject>`. The branch is yours if it is on GitHub, else the one you started from; GitHub makes the folder. That folder is outside the library, so no LFS rule of `init`'s covers it, so the photos arrive as plain files.
+3. One message, the link as plain text: "Open this link in your phone's browser, tap choose your files, pick the photos of <name>, then tap Commit changes. They'll be saved in your private repository."
+4. When they're done, fetch that branch. If you can't reach GitHub from here, say the photos reach a new task started on that branch. Read them as any photo: `turnaround --photo .assetgrove/photos/<subject>/<file>`, HEIC included, `--check-photos` first. Each is recorded by its hash, and its location and other metadata are removed before any provider call. A photo that is a Git LFS pointer exits 2 with the `git lfs pull` that fetches it.
+5. After the pick, delete the folder in a commit on that branch and say: "Your photos are out of the repository's files now. Its history still holds them, so anyone you let into the repository could find them."
