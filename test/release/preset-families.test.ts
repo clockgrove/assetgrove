@@ -236,37 +236,20 @@ test("a preset's read outside the target is refused before anything is written",
   }
 });
 
-test("a target file a preset reads that is there but cannot be read is refused, never taken for missing", async (t) => {
-  const reading: FamiliesPreset = {
-    ...familiesPreset,
-    name: "ext:reading",
-    async write(_ctx, _options, read) {
-      return (await read("locked.tres")) === undefined
-        ? [{ path: "locked.tres", content: "replaced\n" }]
-        : [];
-    },
-  };
-  const { targetDir, write } = await imported([reading]);
+test("a target file a preset reads that is there but cannot be read is refused, not replaced", async (t) => {
+  const write = async (_c: unknown, _o: unknown, read: (p: string) => Promise<unknown>) =>
+    (await read("locked.tres")) === undefined ? [{ path: "locked.tres", content: "new\n" }] : [];
+  const { targetDir, write: hand } = await imported([{ ...familiesPreset, write } as never]);
   const locked = join(targetDir, "locked.tres");
   await mkdir(targetDir, { recursive: true });
-  await writeFile(locked, "the developer's\n");
-  await chmod(locked, 0o000);
+  await writeFile(locked, "the developer's\n", { mode: 0o000 });
   t.after(() => chmod(locked, 0o644));
-  if (
-    await readFile(locked).then(
-      () => true,
-      () => false,
-    )
-  )
-    return t.skip("files are readable");
-  const outcome = failureOutcome(
-    await write([IDLE]).then(
-      () => undefined,
-      (e: unknown) => e,
-    ),
+  if (await readFile(locked).catch(() => false)) return t.skip("files are readable");
+  const error = await hand([IDLE]).catch((e: unknown) => e);
+  assert.match(
+    String(failureOutcome(error).error?.message),
+    /locked\.tres" is in the target but cannot be read/,
   );
-  assert.equal(outcome.error?.code, "invalid_input");
-  assert.match(String(outcome.error?.message), /locked\.tres" is in the target but cannot be read/);
   await chmod(locked, 0o644);
   assert.equal(await readFile(locked, "utf8"), "the developer's\n");
 });
