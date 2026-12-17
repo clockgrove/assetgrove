@@ -25,6 +25,7 @@ import type {
   CallKind,
   CallTypes,
   DecisionQuestion,
+  AudioInputFile,
   DecisionResult,
   EmbedResult,
   GenerationProvider,
@@ -172,6 +173,8 @@ export class Caller {
     promptLayout?: "flat" | "labelled",
     /** An image call's asked, reported and returned output settings (#915), recorded likewise. */
     outputOf?: (result: CallTypes[K][1]) => OutputRecord,
+    /** An audio call's input audio and edit: keyed and recorded, never sent as images. */
+    audioInputs?: { files: AudioInputFile[]; edit?: Record<string, unknown> },
   ): Promise<{ result: CallTypes[K][1]; record: CallRecord }> {
     type Result = CallTypes[K][1];
     if (this.plannedCalls !== undefined) {
@@ -218,7 +221,11 @@ export class Caller {
       provider: served.id,
       model: route.model,
       prompt,
-      referenceHashes: references.map((r) => r.sha256),
+      referenceHashes: [
+        ...references.map((r) => r.sha256),
+        ...(audioInputs?.files.map((f) => f.sha256) ?? []),
+      ],
+      ...(audioInputs?.edit !== undefined && { edit: audioInputs.edit }),
       ...(seed !== undefined && { seed }),
       ...(this.index !== undefined && { index: this.index }),
       ...(route.keyedProviderOptions !== undefined && {
@@ -387,6 +394,15 @@ export class Caller {
       prompt,
       parameters,
       referenceHashes: references.map((r) => r.sha256),
+      ...(audioInputs !== undefined &&
+        audioInputs.files.length > 0 && {
+          inputAudio: audioInputs.files.map((f) => ({
+            role: f.role,
+            sha256: f.sha256,
+            mediaType: f.mediaType,
+          })),
+        }),
+      ...(audioInputs?.edit !== undefined && { edit: audioInputs.edit }),
       ...(styleSent !== undefined &&
         styleSent.length > 0 && {
           styleReferences: styleSent.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
@@ -945,7 +961,11 @@ export class Caller {
   async audio(
     operation: string,
     prompt: string,
-    options: { parameters?: AudioParameters } = {},
+    options: {
+      parameters?: AudioParameters;
+      inputs?: AudioInputFile[];
+      edit?: Record<string, unknown>;
+    } = {},
   ): Promise<ImageInput> {
     const given = checkAudioParameters(options.parameters, operation);
     const route = this.route(operation);
@@ -976,6 +996,19 @@ export class Caller {
       throw new InputError(
         `the ${operation} call asks for ${d} s, but route ${served.id}:${operation}:${route.model} makes ${bounds.minDurationS} s to ${bounds.maxDurationS} s`,
       );
+    const inputs = options.inputs ?? [];
+    if (inputs.length > 0) {
+      if (bounds?.inputAudio === undefined)
+        throw new RouteUnavailableError(
+          operation,
+          `route unavailable: the ${operation} call passes input audio, which route ${served.id}:${operation}:${route.model} does not take; route ${operation} to a model that does`,
+        );
+      for (const input of inputs)
+        if (!isWav(input) && !isMp3(input))
+          throw new InputError(
+            `the ${operation} call's input audio ${input.path} is ${input.mediaType || "an unnamed media type"}, not a WAV or an MP3`,
+          );
+    }
     const sendSeed = route.supportsSeed ? given.seed : undefined;
     const sent: AudioParameters = {
       ...(given.durationS !== undefined && { durationS: given.durationS }),
@@ -1001,6 +1034,9 @@ export class Caller {
         ...(sendSeed !== undefined && { seed: sendSeed }),
         ...(sent.promptInfluence !== undefined && { promptInfluence: sent.promptInfluence }),
         ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
+        ...(inputs.length > 0 && {
+          inputAudio: inputs.map((i) => ({ mediaType: i.mediaType, bytes: i.bytes })),
+        }),
       }),
       (provider, request) => {
         const generate = provider.generateAudio?.bind(provider);
@@ -1008,6 +1044,14 @@ export class Caller {
         return generate(request);
       },
       keyed,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      inputs.length > 0 || options.edit !== undefined
+        ? { files: inputs, ...(options.edit !== undefined && { edit: options.edit }) }
+        : undefined,
     );
     const audio = result.audio as ImageInput | undefined;
     if (audio === undefined) throw new ProviderError(`the ${operation} call returned no audio`);

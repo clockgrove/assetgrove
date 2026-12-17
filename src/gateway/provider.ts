@@ -186,6 +186,17 @@ export interface AudioRequest {
   /** How closely the output follows the prompt, 0 to 1, where the provider has such a control. */
   promptInfluence?: number;
   providerOptions?: Record<string, Record<string, unknown>>;
+  /** Audio the model is given beside the prompt (an edit's parent, a reference), in order. */
+  inputAudio?: Array<{ mediaType: string; bytes: Uint8Array }>;
+}
+
+/** One audio file given to an audio call: a WAV or an MP3, with the hash that keys and records it. */
+export interface AudioInputFile {
+  role: "parent" | "reference";
+  path: string;
+  mediaType: "audio/wav" | "audio/mpeg";
+  bytes: Uint8Array;
+  sha256: string;
 }
 
 export interface AudioResult extends ProviderResult {

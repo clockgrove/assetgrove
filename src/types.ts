@@ -416,6 +416,10 @@ export interface CallRecord {
   prompt: string;
   parameters: Record<string, unknown>;
   referenceHashes: string[];
+  /** The audio an audio call was given (an edit's parent, a reference); absent when none. */
+  inputAudio?: Array<{ role: string; sha256: string; mediaType: string }>;
+  /** The edit an audio call made of its parent, as given; recorded, not sent. */
+  edit?: Record<string, unknown>;
   /** The style references this call sent, in order; absent when none. */
   styleReferences?: Array<{ role: string; path: string; sha256: string }>;
   /**

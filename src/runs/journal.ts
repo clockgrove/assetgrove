@@ -44,6 +44,8 @@ export interface CallKeyInput {
   routeOptions?: RouteOptions;
   /** The typed per-call parameters the kind passed, the palette by path and hash; absent when none, so the key is the one it always was. */
   parameters?: KeyedCallParameters | AudioParameters;
+  /** An audio edit's record; absent when none, so the key is the one it always was. */
+  edit?: Record<string, unknown>;
 }
 
 /** One journaled call: its key, the record the `Caller` kept and the provider's result. */
@@ -115,6 +117,7 @@ export function callKey(input: CallKeyInput & { occurrence?: number }): string {
       providerOptions: input.providerOptions,
       routeOptions: input.routeOptions,
       parameters: input.parameters,
+      edit: input.edit,
       occurrence: input.occurrence,
     }),
   );

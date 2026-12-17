@@ -2,7 +2,7 @@ import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 import { decodeAudio, encodeWav } from "../audio/engine.ts";
 import { mp3Signature } from "../audio/mp3.ts";
-import { ProviderError } from "../errors.ts";
+import { InputError, ProviderError } from "../errors.ts";
 import { sniffMediaType } from "../request.ts";
 import { providerFailure } from "./failure.ts";
 import type {
@@ -503,6 +503,8 @@ export class OpenRouterProvider implements GenerationProvider {
   async generateAudio(request: AudioRequest): Promise<AudioResult> {
     const model = this.#audioModel(request);
     if (model.endpoint === "chat-stream") return this.#streamedAudio(request);
+    if (request.inputAudio !== undefined && request.inputAudio.length > 0)
+      throw new InputError(`${request.model} on the speech endpoint takes no input audio`);
     const { own, provider } = ownOptions(request.providerOptions);
     const { pcm, response } = await this.#guard("audio", async () => {
       const response = await this.#request("audio", "/audio/speech", {
@@ -543,6 +545,19 @@ export class OpenRouterProvider implements GenerationProvider {
   async #streamedAudio(request: AudioRequest): Promise<AudioResult> {
     const { own, provider } = ownOptions(request.providerOptions);
     const label = "audio";
+    const content =
+      request.inputAudio === undefined || request.inputAudio.length === 0
+        ? request.prompt
+        : [
+            { type: "text", text: request.prompt },
+            ...request.inputAudio.map((input) => ({
+              type: "input_audio",
+              input_audio: {
+                data: Buffer.from(input.bytes).toString("base64"),
+                format: input.mediaType === "audio/mpeg" ? "mp3" : "wav",
+              },
+            })),
+          ];
     const deadline = AbortSignal.timeout(this.#streamDeadlineMs);
     const read = await this.#guard(label, async () => {
       const response = await this.#request(
@@ -551,7 +566,7 @@ export class OpenRouterProvider implements GenerationProvider {
         {
           ...own,
           model: request.model,
-          messages: [{ role: "user", content: request.prompt }],
+          messages: [{ role: "user", content }],
           modalities: ["text", "audio"],
           stream: true,
           provider,
