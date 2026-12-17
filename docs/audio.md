@@ -74,8 +74,6 @@ The hand-off's provenance lists the same entries under `renditions`, whether or 
 - `unmeasured`: the asset ids of the members whose WAV could not be read or decoded, such as a Git LFS pointer. `pick` names each in a warning, with the reason.
 - `file`: `{ path, sha256 }` of `<subject>.variant-set.json` beside the master. Every member's hand-off rewrites it, so it always describes the whole set. An earlier member's own `members` list the set as it was at that member's pick.
 
-`output.layerSet`, on a music stem edit (`remove-stem`, `add-stem`, `swap-stem`): `{ root, members }`, the layer set it belongs to. `root` is the root master's asset id. Each member is `{ assetId, path, frames }`, the root first, then by asset id; `path` is the WAV relative to the target. Members must have equal `frames` so the layers stay in sync; `pick` warns when they differ and `library check` refuses it (`layer_set_length`).
-
 ## Padding and loop points
 
 A lossy encoder adds samples a decoder must drop to play the sound gaplessly:

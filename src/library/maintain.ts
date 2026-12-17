@@ -59,8 +59,6 @@ import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
 import { relationshipGraph } from "./relations.ts";
-import { layerFrames, layerSets, stemEditOf } from "../audio/layer-set.ts";
-import type { LayerCard } from "../audio/layer-set.ts";
 import {
   checkReviewPaths,
   currentVersion,
@@ -387,40 +385,6 @@ async function gather(config: LibraryConfig, problems: LibraryProblem[]): Promis
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** A stem edit whose frame count differs from its layer set's root. */
-async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise<LibraryProblem[]> {
-  const cards: LayerCard[] = [];
-  for (const asset of assets) {
-    const data = asset.card?.parsed.data;
-    if (data === undefined || data["kind"] !== "music") continue;
-    const edit = stemEditOf(data);
-    const lock = data["lock"] as { sha256?: unknown } | undefined;
-    cards.push({
-      id: asset.id,
-      dir: asset.dir,
-      ...(typeof data["resource"] === "string" && { resource: data["resource"] }),
-      ...(typeof lock?.sha256 === "string" && { sha256: lock.sha256 }),
-      ...(edit !== undefined && { edit }),
-    });
-  }
-  const problems: LibraryProblem[] = [];
-  for (const set of layerSets(cards).values()) {
-    const expected = await layerFrames(set.root);
-    if (expected === undefined) continue;
-    for (const member of set.members) {
-      const frames = await layerFrames(member);
-      if (frames === undefined || frames === expected) continue;
-      problems.push({
-        file: rel(config, join(member.dir, `${member.id}.md`)),
-        code: "layer_set_length",
-        reference: set.root.id,
-        message: `${member.id} has ${frames} frames, ${set.root.id} has ${expected}`,
-      });
-    }
-  }
-  return problems;
-}
-
 /** Compares the records with their projections; collects the problems, layout-only differences and writes. */
 export async function readLibrary(
   profile: TargetProfile,
@@ -433,7 +397,6 @@ export async function readLibrary(
   const writes: LibraryState["writes"] = [];
   const assets = await gather(config, problems);
   problems.push(...relationshipGraph(config.root, assets).problems);
-  problems.push(...(await layerSetProblems(config, assets)));
   // A card or record that cannot be read leaves its folders' projections underivable: that problem
   // is reported once, not again as a mismatch of the index and log it would have fed.
   const broken = new Set(problems.map((p) => dirname(join(config.root, p.file))));

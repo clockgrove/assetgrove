@@ -281,7 +281,7 @@ A failing check writes nothing for the whole batch and names the `entry`. After 
 - `machine_identity`: a record holds this machine's user name, host name or home path. Rewrite the value (a `declaredBy` to `human:unknown`) and run `library rebuild`. A provenance that holds the home path is fixed by handing the asset off again;
 - `path_leaves_target`: the provenance holds a source path outside the target; hand the asset off again;
 - `facing_missing`: a facing in the profile's `animation.facings` that a character lacks ([animation.md](animation.md#facing));
-- `lineage_invalid`, `lineage_cycle`: see [Typed asset relationships](#typed-asset-relationships); `layer_set_length`: [audio.md](audio.md).
+- `lineage_invalid`, `lineage_cycle`: see [Typed asset relationships](#typed-asset-relationships).
 
 A Markdown file is a card when its `type` is `Game Asset`, or when a review record of its id sits beside it. Indexes, logs and review records are compared after normalising order and duplicates. A file that differs only in layout is listed under `needsRebuild`, which is not a problem.
 
