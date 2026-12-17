@@ -30,6 +30,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `stateDir`: absolute directory for run state, outside every project. Default: `<stateHome>/assetgrove` (`$XDG_STATE_HOME` or `~/.local/state`; `%LOCALAPPDATA%` on Windows).
 - `headless.operator`: present, the mode is headless, run by this operator. Default: attended.
 - `delegation`: `by`, `scopes` (`pick`, `spend`, `command`), `note`. See [Delegation](#delegation).
+- `githubApproval`: `repository`, `approvers` ([github-approval.md](github-approval.md)).
 - `caps`: `runUsd`, `dailyUsd`, `workItemUsd`. See [Caps and ledger](#caps-and-ledger). Default: 5 / 10 / 5.
 - `providers.<id>`: `adapter` (default: the id), `keyEnv` (the key's variable), `keyAttached`, `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
 - `providers.<id>.limit`: `kind` (`key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid`, or `unlimited` with `acceptUnlimited: true`), `usd`, `period`.
@@ -48,7 +49,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `contentCredentials`: `certificate`, `privateKey`. See [Content credentials](#content-credentials). Default: a development certificate.
 - `storage`: `store` and `repositories` ([storage.md](storage.md)). Default: no store; every repository not public.
 - `search`: see [Search](#search).
-- `confirmedBy.<path>`: who confirmed a written field: `method`, `at`, `client`.
+- `confirmedBy.<path>`: who confirmed a written field: `method`, `at`, `client`; `approver`, `url` for `github`.
 
 ### Search
 
@@ -254,16 +255,16 @@ A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. T
 
 ## Tracked keys
 
-A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY` and every provider's `keyEnv`. It counts two things:
+A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `ASSETGROVE_GITHUB_TOKEN` and every provider's `keyEnv`. It counts two things:
 
 - **The exact value** this process holds for a variable, when 16 characters or more. Never acknowledged.
 - **A key-shaped literal assigned by name**: `NAME=value`, `export NAME=value`, a JSON `"NAME": "value"`, or a YAML `NAME: value` in a `.yml` or `.yaml` file. The value has 16 or more characters, no whitespace or brackets, and is not an expression (`process.env…`, `${…}`, a leading `$`). Placeholders do not count: a whole word such as `your`, `example`, `placeholder` or `xxxx`, one repeated character, or a trailing `...`.
 
-A by-name hit names the content's Git blob id. A person who has checked it is not a live key lists that id in `keyGuard.acknowledgedBlobs` (`settings change --acknowledge-blobs <id>`). Editing the file gives it a new blob id, so the refusal returns if the new content still matches.
+A by-name hit names the content's Git blob id. A person who has checked it is not a live key lists that id in `keyGuard.acknowledgedBlobs` (`settings change --acknowledge-blobs <id>`). Edited content gets a new blob id, so a match refuses again.
 
 ## Pack settings
 
-A pack's settings (a binary path, a size, a tier) live in `extensionSettings.<package>`, keyed by the package name in `extensions`:
+A pack's settings live in `extensionSettings.<package>`, keyed by the package name in `extensions`:
 
 ```json
 {
@@ -298,7 +299,7 @@ A delegated confirmation records method `delegated`, `delegatedBy`, `scope`, `cl
 
 Delegation never answers `approve`, `library adopt`, `card accept`, `write_families`, a borderline prompt-policy clearance or `settings change`.
 
-A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, then a form, prompt or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), then a prompt or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`, which approves nothing later.
+A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, a form, a prompt, [GitHub approval](github-approval.md) or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), a prompt, then GitHub approval or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`, which approves nothing later.
 
 With `spend` delegated, the spend tools are not marked `anthropic/requiresUserInteraction`; with `pick`, `pick` and `pick_batch` are not. `approve`, `library adopt` and `card accept` stay marked.
 

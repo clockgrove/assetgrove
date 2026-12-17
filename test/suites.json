@@ -53,6 +53,11 @@
   },
   { "file": "test/redact.test.ts", "suite": "change", "reason": "must-have:redaction" },
   { "file": "test/environment.test.ts", "suite": "change", "reason": "must-have:refused-env" },
+  {
+    "file": "test/github-approval.test.ts",
+    "suite": "change",
+    "reason": "must-have:github-approval"
+  },
   { "file": "test/mcp-forms.test.ts", "suite": "change", "reason": "contract" },
   { "file": "test/core.test.ts", "suite": "change", "reason": "must-have:reserve-before-call" },
   {

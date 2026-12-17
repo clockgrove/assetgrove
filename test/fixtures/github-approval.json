@@ -1,0 +1,121 @@
+{
+  "_source": "GitHub REST responses from assetgrove#1120's end-to-end proof (pull request 3 of a throwaway repository, logins and repository renamed), plus a ChatGPT Codex connector comment's app and user type as GitHub returned them on a public pull request, and a review with its state set to CHANGES_REQUESTED; the write probe's answers (status, message, rate-limit headers) recorded 2026-12-17 from a GitHub Actions job token with and without issues and pull requests write",
+  "digest": "908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+  "other": "9d94633d0be56e8e6707596109e2108a2e8de84e485f4995560d5ad324e071bd",
+  "pushes": {
+    "request": "2026-12-16T05:01:11Z",
+    "later": "2026-12-16T05:02:24Z"
+  },
+  "comments": [
+    {
+      "html_url": "https://github.com/example/project/pull/3#issuecomment-7759841974",
+      "body": "/assetgrove approve 9d94633d0be56e8e6707596109e2108a2e8de84e485f4995560d5ad324e071bd",
+      "user": {
+        "login": "person",
+        "type": "User"
+      },
+      "created_at": "2026-12-16T05:01:22Z",
+      "updated_at": "2026-12-16T05:01:22Z",
+      "performed_via_github_app": null
+    },
+    {
+      "html_url": "https://github.com/example/project/pull/3#issuecomment-7759842199",
+      "body": "/assetgrove approve 908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+      "user": {
+        "login": "person",
+        "type": "User"
+      },
+      "created_at": "2026-12-16T05:01:23Z",
+      "updated_at": "2026-12-16T05:01:26Z",
+      "performed_via_github_app": null
+    },
+    {
+      "html_url": "https://github.com/example/project/pull/3#issuecomment-7759846270",
+      "body": "/assetgrove approve 908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+      "user": {
+        "login": "github-actions[bot]",
+        "type": "Bot"
+      },
+      "created_at": "2026-12-16T05:01:36Z",
+      "updated_at": "2026-12-16T05:01:36Z",
+      "performed_via_github_app": {
+        "slug": "github-actions"
+      }
+    },
+    {
+      "html_url": "https://github.com/example/project/pull/3#issuecomment-7759860560",
+      "body": "/assetgrove approve 908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+      "user": {
+        "login": "person",
+        "type": "User"
+      },
+      "created_at": "2026-12-16T05:02:20Z",
+      "updated_at": "2026-12-16T05:02:20Z",
+      "performed_via_github_app": null
+    },
+    {
+      "html_url": "https://github.com/example/project/pull/3#issuecomment-7759884396",
+      "body": "/assetgrove decline 908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+      "user": {
+        "login": "person",
+        "type": "User"
+      },
+      "created_at": "2026-12-16T05:03:38Z",
+      "updated_at": "2026-12-16T05:03:38Z",
+      "performed_via_github_app": null
+    },
+    {
+      "html_url": "https://github.com/example/project/pull/3#issuecomment-7759908703",
+      "body": "/assetgrove approve 908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+      "user": {
+        "login": "person",
+        "type": "User"
+      },
+      "created_at": "2026-12-16T05:04:56Z",
+      "updated_at": "2026-12-16T05:04:56Z",
+      "performed_via_github_app": null
+    }
+  ],
+  "codexConnectorComment": {
+    "html_url": "https://github.com/example/project/pull/3#issuecomment-7759193475",
+    "body": "/assetgrove approve 908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
+    "user": {
+      "login": "person",
+      "type": "User"
+    },
+    "created_at": "2026-12-16T05:06:04Z",
+    "updated_at": "2026-12-16T05:06:04Z",
+    "performed_via_github_app": {
+      "slug": "chatgpt-codex-connector"
+    }
+  },
+  "changesRequested": {
+    "html_url": "https://github.com/example/project/pull/3#pullrequestreview-1",
+    "state": "CHANGES_REQUESTED",
+    "user": {
+      "login": "person",
+      "type": "User"
+    },
+    "submitted_at": "2026-12-16T05:05:30Z"
+  },
+  "probe": {
+    "readOnly": {
+      "status": 403,
+      "message": "Resource not accessible by integration",
+      "headers": {
+        "x-accepted-github-permissions": "issues=write; pull_requests=write",
+        "x-ratelimit-remaining": "4998",
+        "x-ratelimit-resource": "core"
+      }
+    },
+    "writes": {
+      "status": 422,
+      "message": "Invalid request.\n\n\"body\" wasn't supplied.",
+      "headers": {
+        "x-accepted-github-permissions": "issues=write; pull_requests=write",
+        "x-ratelimit-remaining": "4999",
+        "x-ratelimit-resource": "core"
+      }
+    }
+  }
+}

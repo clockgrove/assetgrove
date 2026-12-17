@@ -38,6 +38,7 @@ export const MUST_HAVES = [
   "json-shape",
   "mcp-equals-cli",
   "mcp-read-only-refusals",
+  "github-approval", // binding rules of a confirmation approved on GitHub
 ] as const;
 
 /** One end-to-end flow per command family: `spine:<family>`. */
