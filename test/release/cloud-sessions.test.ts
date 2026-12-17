@@ -178,7 +178,7 @@ test("init's cloud key steps name the secret before the plugin, allow every prov
   const target = dir();
   git(target, ["init", "-q"]);
   const r = await cli(
-    ["init", "--directory", target, "--providers", "vercel-ai-gateway,tripo", "--json"],
+    ["init", "--directory", target, "--providers", "vercel-ai-gateway,tripo,elevenlabs", "--json"],
     { env: { ...keyless(), CLAUDE_CODE_REMOTE: "true" } },
   );
   assert.equal(r.code, 0, r.stdout);
@@ -198,10 +198,11 @@ test("init's cloud key steps name the secret before the plugin, allow every prov
   assert.ok(at("mcp-server") < ids.indexOf("settings"));
   const hosts = json.providers.flatMap((p) => p.host ?? []);
   assert.deepEqual(json.steps[at("allowed-hosts")]!.rules?.allowedHosts, hosts);
-  // Only the gateway's key can be attached; Tripo's is named as not.
+  // The gateway's and Tripo's keys can be attached; ElevenLabs' (not Bearer) is named as not.
   const secret = json.steps[at("network-secret")]!.detail;
   assert.match(secret, /ai-gateway\.vercel\.sh \(vercel-ai-gateway\)/);
-  assert.match(secret, /tripo cannot run with an attached key/);
+  assert.match(secret, /api\.tripo3d\.ai \(tripo\)/);
+  assert.match(secret, /elevenlabs cannot run with an attached key/);
   const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
   assert.deepEqual(json.steps[at("mcp-server")]!.projectFile, {
     path: ".mcp.json",
