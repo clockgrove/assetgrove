@@ -326,7 +326,8 @@ export class Caller {
         result = await direct(served.provider, sent);
       } catch (error) {
         // A failed call may still have been billed; count what was reserved so the cap stays safe.
-        this.budget.settle(reservation, reservation.amountUsd);
+        // A rate-limit refusal did no work, and is not counted.
+        this.budget.settle(reservation, rateLimited(error) ? 0 : reservation.amountUsd);
         throw providerError(operation, error);
       }
     }
@@ -476,8 +477,9 @@ export class Caller {
       } catch (error) {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
-          // so it keeps what was reserved, and the next attempt has a new key.
-          this.budget.settle(reserved, reserved.amountUsd);
+          // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
+          // limit, #1148), which did no work; the next attempt has a new key.
+          this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
           save({ ...intent, failed: true });
           throw providerError(operation, error);
         }
@@ -1387,6 +1389,14 @@ const JOB_ATTEMPTS = 3;
 function refusedSubmit(error: unknown): boolean {
   const status = error instanceof ProviderError ? error.status : undefined;
   return status !== undefined && status >= 400 && status < 500 && status !== 408;
+}
+
+/**
+ * A rate-limit refusal (HTTP 429 that is no quota refusal, which is `ProviderQuotaError`): the
+ * provider did no work for it and bills nothing, so it settles at 0, not at its reservation.
+ */
+function rateLimited(error: unknown): boolean {
+  return error instanceof ProviderError && error.status === 429;
 }
 
 /** A submitted job whose status or result could not be read: it stays journaled to collect. */

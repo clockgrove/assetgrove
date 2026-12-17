@@ -948,6 +948,7 @@ export async function initProject(
           providers: facts.map((f) => ({
             id: f.providerId,
             host: f.host,
+            hosts: f.hosts,
             keyEnv: f.keyEnv,
             keyAttachable: adapters.find((a) => a.id === f.adapter)?.keyAttachable === true,
           })),

@@ -71,7 +71,10 @@ const CHECK_DOCS = "If a command has changed, check the harness's current docs."
  */
 export interface ListedProvider {
   id: string;
+  /** The API host, which a network secret names. */
   host: string | null;
+  /** Every host its calls reach: the API host, then the hosts results download from. */
+  hosts: string[];
   keyEnv: string | null;
   keyAttachable: boolean;
 }
@@ -205,6 +208,7 @@ function listedProviders(
             {
               id,
               host: adapter.fixedHosts[0] ?? null,
+              hosts: [...adapter.fixedHosts],
               keyEnv: adapter.defaultKeyEnv ?? null,
               keyAttachable: adapter.keyAttachable === true,
             },
@@ -240,7 +244,7 @@ function claudeCodeCloud(
   const keyed = providers.filter((p) => p.keyEnv !== null);
   const attachable = keyed.filter((p) => p.keyAttachable && p.host !== null);
   const unattachable = keyed.filter((p) => !p.keyAttachable);
-  const hosts = [...new Set(providers.flatMap((p) => p.host ?? []))];
+  const hosts = [...new Set(providers.flatMap((p) => p.hosts))];
   const secretHosts = [...new Set(attachable.map((p) => p.host!))];
   const canAttach = adapters.filter((a) => a.keyAttachable === true).map((a) => a.id);
   const secrets =
@@ -269,7 +273,7 @@ function claudeCodeCloud(
       {
         id: "claude-code-cloud.allowed-hosts",
         title: "Allow the providers' hosts in the environment's network access",
-        text: `In the cloud environment's network access, allow ${names(hosts)}, the hosts the listed providers' calls reach (init's providers[].host), beside the default allowed domains, which hold the npm registry npx needs. A call to a host not allowed fails with CONNECT tunnel failed, response 403.`,
+        text: `In the cloud environment's network access, allow ${names(hosts)}, the hosts the listed providers' calls reach (init's providers[].hosts: each API, then the hosts its results download from), beside the default allowed domains, which hold the npm registry npx needs. A call to a host not allowed fails with CONNECT tunnel failed, response 403; a download names its host when it fails, so a provider's storage that moves (another region) is allowed from that message.`,
         rules: { allowedHosts: hosts },
         reconnect: "Start a new session after changing the network access.",
       },

@@ -304,7 +304,8 @@ test("the tripo adapter prices credits with the settings' usdPerCredit in its ba
     source: "tripo balance",
   });
   assert.equal(tripo.billing.paid, true);
-  assert.deepEqual(tripo.billing.hosts, ["api.tripo3d.ai"]);
+  // The API host, then the host its models download from (#1145).
+  assert.deepEqual(tripo.billing.hosts, ["api.tripo3d.ai", "tripo-data.rg1.data.tripo3d.com"]);
 });
 
 test("callCost prices a task by its consumed credits at usdPerCredit, and spends nothing", async () => {
