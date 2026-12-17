@@ -193,15 +193,15 @@ Hands off an `sfx`, `ambience` or `music` version whose media is a WAV. Anything
 { "preset": "godot:audio", "options": { "project": "game", "format": "ogg", "quality": 6 } }
 ```
 
-| Option       | Default | What                                                                                                                           |
-| ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `project`    | `""`    | The Godot project's folder, relative to the target.                                                                            |
-| `format`     | `"wav"` | `wav` delivers the master; `ogg` delivers its Ogg Vorbis rendition.                                                            |
-| `quality`    | 5       | The Ogg's libvorbis quality, −1 to 10.                                                                                         |
-| `ogg`        | `""`    | The Ogg's path, `{assetId}` replaced, ending in `.ogg`; `""` is beside the WAV.                                                |
-| `randomizer` | `""`    | A variant set's `AudioStreamRandomizer`, `{subject}` replaced, ending in `.tres`; `""` is `{subject}.tres` beside the stream.  |
+| Option       | Default | What                                                                                                                                  |
+| ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`    | `""`    | The Godot project's folder, relative to the target.                                                                                   |
+| `format`     | `"wav"` | `wav` delivers the master; `ogg` delivers its Ogg Vorbis rendition.                                                                   |
+| `quality`    | 5       | The Ogg's libvorbis quality, −1 to 10.                                                                                                |
+| `ogg`        | `""`    | The Ogg's path, `{assetId}` replaced, ending in `.ogg`; `""` is beside the WAV.                                                       |
+| `randomizer` | `""`    | A variant set's `AudioStreamRandomizer`, `{subject}` replaced, ending in `.tres`; `""` is `{subject}.tres` beside the stream.         |
 | `layers`     | `""`    | A layer set's `AudioStreamSynchronized`, `{root}` replaced, ending in `.tres`; `""` is `{root}.layers.tres` beside the root's stream. |
-| `import`     | `{}`    | Further Ogg import options, applied to a new `.import` only.                                                                   |
+| `import`     | `{}`    | Further Ogg import options, applied to a new `.import` only.                                                                          |
 
 - **WAV.** A loop carries its loop points in the WAV's `smpl` chunk, which Godot's importer reads by default. The preset writes no WAV `.import`. Godot compresses WAV with lossy QOA by default; pick PCM in the import dock to keep the master's samples.
 - **Ogg.** Core writes the WAV where the profile's layout puts the media, and the Ogg with its C2PA sidecar `<stem>.c2pa`. Only the Ogg must be inside the project. A new Ogg `.import` gets `loop` and `loop_offset`, plus `bpm`, `beat_count` and `bar_beats` for a music loop.

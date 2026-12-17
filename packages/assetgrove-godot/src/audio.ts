@@ -164,7 +164,10 @@ interface Layout {
 function streamOf(assetId: string, media: string, options: AudioOptions): string {
   if (options.format !== "ogg") return media;
   const given = options.ogg.replaceAll("{assetId}", assetId);
-  const stream = relativePath(given === "" ? media.replace(/\.wav$/i, ".ogg") : given, "options.ogg");
+  const stream = relativePath(
+    given === "" ? media.replace(/\.wav$/i, ".ogg") : given,
+    "options.ogg",
+  );
   if (!stream.endsWith(".ogg"))
     throw new GodotInputError(`options.ogg ${JSON.stringify(stream)} must end in .ogg`);
   return stream;
