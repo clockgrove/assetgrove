@@ -1168,6 +1168,16 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 - **Frames go inline.** The gateway refuses async video jobs over 300 KB, so a frame over 120 KB of base64 PNG goes as JPEG, shrunk to fit (`sent.encoding`).
 - **The sheet route stays the default.** On 2026-12-04, `scripts/video-cycle-sample.ts` accepted 3 of 4 strips on each route; video cost about eight times more. Choose it when sheets drift or a walk keeps failing `footprint-drift`.
 
+## Turnaround frames from a walk-around video (#1081)
+
+`turnaround --video` takes frames from a walk-around video, for animals that will not hold four poses.
+
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`**, as chosen above for clips (#821): nothing in JavaScript decodes HEVC or H.264 without a native binary or WebCodecs, and `@ffmpeg/core` is GPL. Its own fixed argv (`VIDEO_SAMPLE_ARGS`, `src/turnaround-video.ts`) samples 6 frames a second as displayed (the recorded rotation applied), at most 1536 px long, as JPEGs. It is approved before any spend; `--dry-run` runs it too. Unset, exit 2 naming `audio.ffmpeg`.
+- **Views are judged, not assumed from time.** A walk-around need not start at the front, and an animal turns while filmed. So the sharpest frame of each of 16 equal stretches is a candidate, and one `reference-view` decision per candidate says its view: 16 forecast calls per video. Each view takes its sharpest candidate showing it, both profiles when filmed.
+- **A whole subject.** In the trial, a sharp side frame cut off the head. The judge's `detail` option covers a subject cut off by the frame, so such a frame is never chosen.
+- **Sharpness** is the variance of the Laplacian of luma, compared within one video.
+- **A frame is a photo**: cropped, sent and recorded as one, labelled `video 1 at 4.67 s`, with the video's sha256 and media type and `timeS`. `turnaround.json`'s `frames` keeps each candidate's view. `--dry-run` lists candidate times but asks no model; `--check-photos` reports the views.
+
 ## Style references: the game's own art steers new images (#822)
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.

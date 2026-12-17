@@ -40,7 +40,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `extensionSettings`: each listed pack's settings, by package name. See [Pack settings](#pack-settings).
 - `environment.allow`: refused variables allowed for their values. See [Environment](#environment).
 - `audio.loudness`: `target`, `tolerance`, `truePeakCeiling`, `encoderHeadroom`, used where the target profile has no `audio.loudness` ([target-profile.md](target-profile.md#audio)).
-- `audio.ffmpeg`: absolute path of FFmpeg, run under approval. It runs as the tool `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)) and as `video:ffmpeg` to decode a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)).
+- `audio.ffmpeg`: absolute path of FFmpeg, run under approval: as `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)), and as `video:ffmpeg` for a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)) or [turnaround video](turnaround.md#from-a-walk-around-video).
 - `reconcile`: `marginUsd`, `marginPct`, `pendingMaxAgeHours`. See [Reconcile](#reconcile). Default: 0 / 0 / 24.
 - `spend.acknowledgedHolds`: ids of spend holds a person has looked at.
 - `keyGuard.acknowledgedBlobs`: Git blob ids a person has checked hold no live key. See [Tracked keys](#tracked-keys).

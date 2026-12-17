@@ -1,6 +1,8 @@
+import { requireVideoDecodeApproval } from "../animation/video-decode.ts";
 import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
+import { gateOf } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -10,13 +12,27 @@ import {
   CHECK_PHOTOS_FLAG,
   SHOT_LIST_HELP,
   checkPhotos,
+  checkedPhoto,
+  frameViewPrompt,
+  judgeView,
   photoViewPrompt,
   planPhotoCheck,
   shotList,
 } from "../turnaround-photos.ts";
 import {
+  FRAME_CANDIDATES,
+  SAMPLE_RATE,
+  VIDEO_FLAG,
+  VIDEO_SAMPLE_ARGS,
+  chooseFrames,
+  loadVideos,
+  sampleVideo,
+} from "../turnaround-video.ts";
+import type { LoadedVideo } from "../turnaround-video.ts";
+import {
   DEFAULT_TURNAROUND_CANDIDATES,
   TURNAROUND_OPERATION,
+  layoutViews,
   loadPhotos,
   photoRecords,
   planTurnaround,
@@ -39,7 +55,8 @@ import {
 
 interface TurnaroundArgs {
   subject: string;
-  photo: string[];
+  photo?: string[];
+  video?: string[];
   bible: string;
   profile: string;
   candidates?: number;
@@ -64,26 +81,46 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   const bible = await loadStyleBible(args.bible);
   const bibleDoc = await loadBible(args.bible);
   const profile = await loadProfile(args.profile);
-  const photos = await loadPhotos(args.photo);
+  const photos = await loadPhotos(args.photo ?? []);
+  const videos = await loadVideos(args.video ?? []);
+  if (photos.length + videos.length === 0)
+    throw new InputError(`a turnaround needs at least one --photo or ${VIDEO_FLAG}`);
+  // A video is sampled by the developer's approved FFmpeg: refused now, before any spend.
+  if (videos.length > 0)
+    await requireVideoDecodeApproval(gateOf(ctx), process.cwd(), VIDEO_SAMPLE_ARGS);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const entry = bible.value.subjects?.[args.subject];
   const description = entry?.description;
   const layout = turnaroundLayout(entry?.bounds);
+  // Each video's candidate frames are judged, one decision each, to choose its frames.
+  const frameCalls =
+    videos.length > 0 ? planPhotoCheck(videos.length * FRAME_CANDIDATES, routes) : [];
   // --check-photos plans the photo check alone: no sheet, so no sheet call is forecast or confirmed.
-  const perCall = args.checkPhotos
-    ? planPhotoCheck(photos.length, routes)
-    : planTurnaround(routes, candidates, layout);
+  const perCall = [
+    ...(args.checkPhotos
+      ? planPhotoCheck(photos.length, routes)
+      : planTurnaround(routes, candidates, layout)),
+    ...frameCalls,
+  ];
   const jobs = jobsOf(perCall, routes);
   const work = await buildWorkPlan(turnaroundCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible", "profile"],
-    sends: args.photo.map((path) => ({ path, option: "--photo" })),
-    // The photos' hashes, not their paths: a path in `inputs` would be read as a prompt file.
-    hashes: Object.fromEntries(photos.map((p, i) => [`photo/${i + 1}`, p.sha256])),
+    sends: [
+      ...(args.photo ?? []).map((path) => ({ path, option: "--photo" })),
+      ...(args.video ?? []).map((path) => ({ path, option: VIDEO_FLAG })),
+    ],
+    // The photos' and videos' hashes, not their paths: a path in `inputs` would be read as a
+    // prompt file.
+    hashes: Object.fromEntries([
+      ...photos.map((p, i) => [`photo/${i + 1}`, p.sha256]),
+      ...videos.map((v, i) => [`video/${i + 1}`, v.sha256]),
+    ]),
     reads: styleBibleReads("bible", bible),
     promptText: [
       args.subject,
+      ...(videos.length > 0 ? [frameViewPrompt(args.subject, description)] : []),
       args.checkPhotos
         ? photoViewPrompt(args.subject, description, "photo 1", photos.length)
         : turnaroundPrompt(bible.value, args.subject, 1, candidates, photos.length, {
@@ -105,6 +142,8 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
     bibleDoc,
     profile,
     photos,
+    videos,
+    frameCalls,
     providers,
     routes,
     capUsd,
@@ -116,10 +155,40 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
   };
 }
 
+/** Samples each video through the approved FFmpeg and chooses its frames, judged by `call` when given. */
+async function videoFrames(
+  videos: LoadedVideo[],
+  ctx: RunContext,
+  options: {
+    subject: string;
+    description: string | undefined;
+    layout: ReturnType<typeof turnaroundLayout>;
+    call?: Caller;
+  },
+) {
+  const sampled = [];
+  for (const video of videos)
+    sampled.push(await sampleVideo(video, { gate: gateOf(ctx), projectDir: process.cwd() }));
+  const { call } = options;
+  const prompt = frameViewPrompt(options.subject, options.description);
+  const chosen = await chooseFrames(
+    sampled,
+    layoutViews(options.layout),
+    call && ((photo) => judgeView(call, prompt, photo, photo.path)),
+  );
+  const shots = shotList(options.layout);
+  return {
+    ...chosen,
+    photos: chosen.frames.map((frame) => frame.photo),
+    checked: chosen.frames.map((frame) => checkedPhoto(frame.photo, frame.judgement, shots)),
+  };
+}
+
 export const turnaroundCommand = defineCommand<TurnaroundArgs>({
   name: "turnaround",
   tool: "turnaround",
-  summary: "turn a subject's photos into turnaround candidates for a person to pick",
+  summary:
+    "turn a subject's photos or walk-around video into turnaround candidates for a person to pick",
   details: `Asks the turnaround route's model, once per candidate, to redraw the subject alone from its
 photos (which may show it in a scene) as one sheet of four views (front, three-quarter, side,
 back) in the bible's look within the cost cap in USD; a flat subject, whose side view would be an
@@ -138,15 +207,24 @@ type and region when one is given, never its path. A photo is cropped, shown and
 and when it was taken, and the device); its record keeps the file's own sha256 and type.
 The photos wanted, one per view (the shot list); a flat subject needs no side:
 ${SHOT_LIST_HELP}
+${VIDEO_FLAG} takes a walk-around video instead of, or beside, photos: a slow circle round the
+subject. The developer's FFmpeg (audio.ffmpeg, approved once) samples it as displayed,
+${SAMPLE_RATE} frames a second. The sharpest frame of each of ${FRAME_CANDIDATES} equal stretches is a
+candidate; one reference-view decision per candidate (forecast) says which view it shows, and each
+wanted view, either profile for the side, takes its sharpest candidate. A candidate that cuts the
+subject off or shows only a part of it is never chosen. A chosen frame is sent and recorded as a
+photo, labelled "video <n> at <t> s", with the video's sha256 and its time (frames).
 ${CHECK_PHOTOS_FLAG} judges which view each photo shows, one reference-view decision per photo, and
 reports each wanted view as covered or missing (coverage, missing and each photo's view). It makes
 no sheet, so only those decisions are forecast, confirmed and spent: run it before the sheets. A
 profile of either side covers side; a close-up, or a subject cut off, hidden or curled up, covers
 no view. The judgement is a model's and is not measured against labels, so it never refuses a
 run: a view no photo shows is drawn from the others.
---dry-run prints the subject's shot list (plan.shots), the photos as the record names them, the
-planned calls, the cost forecast, the photo check's own forecast (plan.photoCheck) and the spend
-left under the daily and work-item limits, writes nothing and needs no key.
+--dry-run prints the subject's shot list (plan.shots), the photos as the record names them, each
+video's candidate frames by time (plan.frames: FFmpeg samples it; no decision is made, so their
+views are said by ${CHECK_PHOTOS_FLAG} or the run), the planned calls, the cost forecast, the photo
+check's own forecast (plan.photoCheck) and the spend left under the daily and work-item limits,
+writes nothing and needs no key.
 A person then picks one candidate with pick --run (no --target), which writes its views beside
 the bible and sets the subject's identity lock (docs/turnaround.md).`,
   input: {
@@ -158,6 +236,13 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         items: { type: "string" },
         description:
           "a photo of the subject, as a PNG, JPEG, HEIC or HEIF; repeat for each photo; <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> uses only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, keeps only the pixels the mask includes",
+        placeholder: "<file>",
+      },
+      video: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "a walk-around video of the subject, a slow circle round it, in any format FFmpeg reads (a phone's HEVC or H.264 QuickTime or MP4); repeat for each video; per view, a sharp frame judged to show the whole subject is chosen and sent as a photo; a #xywh= region or #mask= applies to every frame",
         placeholder: "<file>",
       },
       bible: {
@@ -203,7 +288,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       round: ROUND_PROPERTY,
       dryRun: DRY_RUN_PROPERTY,
     },
-    required: ["subject", "photo", "bible", "profile"],
+    required: ["subject", "bible", "profile"],
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "conditional", writes: "runs" },
@@ -216,6 +301,8 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       bibleDoc,
       profile,
       photos,
+      videos,
+      frameCalls,
       providers,
       routes,
       capUsd,
@@ -225,11 +312,12 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       perCall,
       work,
     } = await prepare(args, ctx);
+    const frameOptions = { subject: args.subject, description, layout };
     if (args.dryRun) {
       const shots = shotList(layout);
       const estimateUsd = perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0);
       // The photo check's own forecast, beside the sheets': what running it first would cost.
-      const checkCalls = planPhotoCheck(photos.length, routes, false);
+      const checkCalls = [...planPhotoCheck(photos.length, routes, false), ...frameCalls];
       const photoCheck = {
         flag: CHECK_PHOTOS_FLAG,
         argument: CHECK_PHOTOS_ARGUMENT,
@@ -242,10 +330,13 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
           paid: paidBy(providers, jobsOf(checkCalls, routes)),
         }),
       };
+      // Each video's candidate frames, sampled now; no decision is made, so no view is known.
+      const frames = (await videoFrames(videos, ctx, frameOptions)).choices;
       const plan = {
         kind: args.checkPhotos ? "turnaround-photo-check" : "turnaround",
         shots,
         photos: photoRecords(photos),
+        ...(frames.length > 0 && { frames }),
         photoCheck,
         calls: perCall.length,
         perCall,
@@ -253,12 +344,17 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         capUsd,
         withinCap: estimateUsd <= capUsd + 1e-9,
       };
+      const from = `${photos.length} photo(s)${videos.length > 0 ? ` and ${videos.length} video(s)` : ""}`;
       const human = [
         args.checkPhotos
-          ? `dry run: photo check of ${args.subject}, ${photos.length} photo(s), no sheet, nothing spent`
-          : `dry run: ${candidates} turnaround sheet(s) of ${args.subject} from ${photos.length} photo(s), nothing spent`,
+          ? `dry run: photo check of ${args.subject}, ${from}, no sheet, nothing spent`
+          : `dry run: ${candidates} turnaround sheet(s) of ${args.subject} from ${from}, nothing spent`,
         "photos wanted (plan.shots):",
         ...shots.map((shot) => `  ${shot.view}: ${shot.guidance}`),
+        ...frames.map(
+          (choice) =>
+            `${choice.video}, ${choice.durationS} s, ${choice.sampled} frames sampled: ${choice.candidates.length} candidates to judge (plan.frames), at ${choice.candidates.map((c) => c.timeS.toFixed(2)).join(", ")} s`,
+        ),
         "planned calls:",
         ...perCall.map(
           (c) =>
@@ -275,23 +371,32 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
     }
     const runDir = ctx.run?.dir ?? work.runDir;
+    // One budget for the whole run: the frames' decisions and the sheets count against one cap.
+    const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile.value));
+    const call = new Caller({ provider: providers, budget, routes, log: ctx.log });
     if (args.checkPhotos) {
-      const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile.value));
       budget.check(
         perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0),
-        `the photo check of ${photos.length} photo${photos.length === 1 ? "" : "s"}`,
+        `the photo check of ${photos.length} photo${photos.length === 1 ? "" : "s"}${videos.length > 0 ? ` and ${videos.length} video${videos.length === 1 ? "" : "s"}` : ""}`,
       );
-      const call = new Caller({ provider: providers, budget, routes, log: ctx.log });
-      const check = await checkPhotos(call, { subject: args.subject, description, photos, layout });
+      const video = await videoFrames(videos, ctx, { ...frameOptions, call });
+      const check = await checkPhotos(call, {
+        subject: args.subject,
+        description,
+        photos,
+        frames: video.checked,
+        layout,
+      });
       const fields = {
         runDir,
         subject: args.subject,
         ...check,
+        ...(video.choices.length > 0 && { frames: video.choices }),
         spentUsd: budget.spentUsd,
         paid: work.paid,
       };
       const human = [
-        `photo check of ${args.subject}: ${photos.length} photo(s), ${usd(budget.spentUsd)} spent, no sheet made`,
+        `photo check of ${args.subject}: ${photos.length} photo(s)${videos.length > 0 ? `, ${video.photos.length} video frame(s)` : ""}, ${usd(budget.spentUsd)} spent, no sheet made`,
         ...check.photos.map(
           (p) =>
             `  ${p.label}  ${p.view}${p.probability !== undefined ? ` (p ${p.probability.toFixed(2)})` : ""}`,
@@ -304,10 +409,22 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       ].join("\n");
       return { exitCode: 0, fields, human };
     }
+    budget.check(
+      perCall.reduce((sum, c) => sum + c.estimatedCostUsd, 0),
+      `${candidates} turnaround sheet${candidates === 1 ? "" : "s"}${videos.length > 0 ? " and the videos' frame decisions" : ""}`,
+    );
+    const video = await videoFrames(videos, ctx, { ...frameOptions, call });
+    if (photos.length + video.photos.length === 0)
+      return refusal(
+        "qa_found_nothing",
+        "no frame of the video shows the whole subject; film it again, the whole subject in frame",
+        { runDir, frames: video.choices, spentUsd: budget.spentUsd },
+        `no frame of the video shows the whole subject: ${usd(budget.spentUsd)} spent, no sheet made`,
+      );
     const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
     const record = await runTurnaround({
       subject: args.subject,
-      photos,
+      photos: [...photos, ...video.photos],
       bible: bible.value,
       biblePath: bibleDoc.path,
       bibleSha256: bibleDoc.hash,
@@ -316,6 +433,8 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
       provider: providers,
       ledger,
       capUsd,
+      budget,
+      ...(video.choices.length > 0 && { frames: video.choices }),
       runDir,
       candidates,
       ...(args.maxHalo !== undefined && { maxHaloFraction: args.maxHalo }),

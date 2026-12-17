@@ -25,7 +25,7 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 ## 2. Photos of each subject
 
 1. Ask for one subject's photos at a time. Offer both ways: pick them from the camera roll (suggest searching its name or an album) or take them now. Give the shot list from `turnaround --help`, or `plan.shots` once a provider is declared: front, side and back from its eye level, a three-quarter, the whole subject in the frame.
-2. Look at what arrives. In one line, say which views are covered and ask only for what is missing. For a subject that won't hold still: "Walk a slow circle around her and take eight or ten. Blurry ones are fine."
+2. Look at what arrives. In one line, say which views are covered and ask only for what is missing. For a pet: "Film a slow circle around her, about 15 seconds." Use `turnaround --video <file>` (needs FFmpeg).
 3. Photos are read where they are. A photo you see but have no file of (a Codex task) comes [through GitHub](photos-through-github.md).
 
 ## 3. Who they are
