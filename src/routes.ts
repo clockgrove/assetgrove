@@ -2008,13 +2008,6 @@ const OPENROUTER_MODELS: Readonly<Record<string, string>> = {
   "google/gemini-3-flash": "google/gemini-3-flash-preview",
 };
 
-/**
- * The thinking and text tokens an OpenRouter image call is forecast at: NB3's listed
- * `max_completion_tokens` (2026-12-17). OpenRouter's images API takes no thinking cap, so the
- * gateway's cap does not bound it; the forecast is the uncapped worst case.
- */
-const OPENROUTER_IMAGE_OUTPUT_TOKENS = 65_536;
-
 /** The roles OpenRouter serves from the core defaults: every 2D role but embeddings and video. */
 const OPENROUTER_ROLES = new Set(["image", "edit", "vision", "planning", "decisions"]);
 
@@ -2023,7 +2016,8 @@ const OPENROUTER_ROLES = new Set(["image", "edit", "vision", "planning", "decisi
  * and estimate, with the model's terms and OpenRouter's. The gateway's provider options are not
  * carried: Google's options do not reach a model through OpenRouter's images API, which takes no
  * output format, thinking cap or mask, so a Gemini image route asks only its ratio and size tier,
- * stage removes a cut-out's background itself, and the estimate is forecast uncapped.
+ * stage removes a cut-out's background itself. The forecast is the gateway's: a call that thinks past
+ * it settles at its reported cost, and the overrun holds paid runs (`Caller`).
  */
 function viaOpenRouter(route: Route): Route {
   const {
@@ -2041,18 +2035,7 @@ function viaOpenRouter(route: Route): Route {
     model: OPENROUTER_MODELS[route.model] ?? route.model,
     ...(gateway !== undefined && {
       // Its images API lists no 512 tier for the model: a size that small is asked at 1K.
-      imageModel: {
-        ...gateway,
-        sizeTiers: gateway.sizeTiers.filter((t) => t.tier !== "512"),
-        forecastOutputTokens: OPENROUTER_IMAGE_OUTPUT_TOKENS,
-      },
-      // The gateway's forecast at its own size tier, with the uncapped thinking in place of its own.
-      estimatedCostUsd:
-        rest.estimatedCostUsd +
-        ((OPENROUTER_IMAGE_OUTPUT_TOKENS -
-          (gateway.forecastOutputTokens ?? gateway.maxOutputTokens)) *
-          gateway.outputUsdPerMillion) /
-          1e6,
+      imageModel: { ...gateway, sizeTiers: gateway.sizeTiers.filter((t) => t.tier !== "512") },
       unstatedOutput: {
         ...rest.unstatedOutput,
         outputFormat:

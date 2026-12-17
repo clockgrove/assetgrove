@@ -46,9 +46,9 @@
 | `compiler`           | `vercel-ai-gateway` | `google/gemini-3-flash`                | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-12-04 |
 | `material-qa`        | `vercel-ai-gateway` | `google/gemini-3-flash`                | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-12-04 |
 | `video`              | `vercel-ai-gateway` | `klingai/kling-v2.6-i2v`               | clip            | 0.35   |         |           |            | 0.35        |               |          | 2026-12-04 |
-| `still`              | `openrouter`        | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.560928    |               |          | 2026-12-09 |
-| `edit`               | `openrouter`        | `google/gemini-nano-banana-3`          | image           | 0.0336 |         |           | 0          | 0.560928    |               |          | 2026-12-09 |
-| `sheet`              | `openrouter`        | `google/gemini-nano-banana-3`          | 1536x1024 image | 0.0504 |         | 1536x1024 | 0          | 0.577728    |               |          | 2026-12-09 |
+| `still`              | `openrouter`        | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.130848    |               |          | 2026-12-09 |
+| `edit`               | `openrouter`        | `google/gemini-nano-banana-3`          | image           | 0.0336 |         |           | 0          | 0.130848    |               |          | 2026-12-09 |
+| `sheet`              | `openrouter`        | `google/gemini-nano-banana-3`          | 1536x1024 image | 0.0504 |         | 1536x1024 | 0          | 0.147648    |               |          | 2026-12-09 |
 | `vision`             | `openrouter`        | `google/gemini-3-flash-preview`        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-12-16 |
 | `identity`           | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `prompt-policy`      | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
@@ -71,9 +71,9 @@
 | `identity-cast`      | `openrouter`        | `openai/gpt-6.1-terra`                 | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `identity-check`     | `openrouter`        | `openai/gpt-6.1-terra`                 | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-11 |
 | `flicker`            | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `turnaround`         | `openrouter`        | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.560928    | 15            | 1.694784 | 2026-12-09 |
+| `turnaround`         | `openrouter`        | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.130848    | 15            | 0.404544 | 2026-12-09 |
 | `turnaround-subject` | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `lookdev`            | `openrouter`        | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.544128    |               |          | 2026-12-09 |
+| `lookdev`            | `openrouter`        | `google/gemini-nano-banana-3`          | 1024x1024 image | 0.0336 |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-09 |
 | `lookdev-locate`     | `openrouter`        | `google/gemini-3-flash-preview`        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-12-16 |
 | `lookdev-groom`      | `openrouter`        | `google/gemini-3-flash-preview`        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-12-16 |
 | `lookdev-markings`   | `openrouter`        | `google/gemini-3-flash-preview`        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-12-16 |
