@@ -228,8 +228,6 @@ export interface AudioInput {
   imports: string[];
   /** The variant set's AudioStreamRandomizer: loaded when it `existing`, keeping its `uid`. */
   randomizer?: { resource: string; existing: boolean; uid?: string };
-  /** The layer set's AudioStreamSynchronized: its member streams in order, keeping `uid`. */
-  layers?: { resource: string; streams: string[]; uid?: string };
 }
 
 /** What the build script writes back. */
@@ -262,6 +260,4 @@ export interface BuildResult {
   stream?: Record<string, number | boolean | string>;
   /** For a randomizer: the paths of its streams, in order. */
   streams?: string[];
-  /** For a layer set: the paths of its streams, in order. */
-  layerStreams?: string[];
 }

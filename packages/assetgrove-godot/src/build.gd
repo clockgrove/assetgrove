@@ -9,7 +9,7 @@
 # or, for a glTF scene (godot:gltf, `"build": "gltf"`), it applies a fresh source's import options,
 # reimports it and checks the imported scene against what the asset declares; or, for audio
 # (godot:audio, `"build": "audio"`), it reads the imported stream's loop points and tempo back
-# against the version's and builds a variant set's AudioStreamRandomizer and a layer set's AudioStreamSynchronized. For a SpriteFrames
+# against the version's and builds a variant set's AudioStreamRandomizer. For a SpriteFrames
 # or a TileSet it first applies the input's import options to the `.import` of each fresh source
 # (one the target had no `.import` for), reimports them and checks the options held.
 # It saves it with ResourceSaver (keeping the target's UID when it had one), reloads it with
@@ -1064,13 +1064,6 @@ func _build_audio(input: Dictionary) -> Dictionary:
 		result["resource"] = built["resource"]
 		result["uid"] = built["uid"]
 		result["streams"] = built["streams"]
-	if input.has("layers"):
-		var layered := _build_layers(input["layers"])
-		if not _errors.is_empty():
-			return {}
-		result["resource"] = layered["resource"]
-		result["uid"] = layered["uid"]
-		result["layerStreams"] = layered["streams"]
 	return result
 
 
@@ -1176,44 +1169,6 @@ func _build_randomizer(stream_path: String, stream: AudioStream, spec: Dictionar
 		_fail("%s loaded back without %s (it has %s)" % [path, stream_path, streams])
 	if streams.size() != entries.size():
 		_fail("%s loaded back with %d streams, built with %d" % [path, streams.size(), entries.size()])
-	return {
-		"resource": path,
-		"uid": ResourceUID.id_to_text(ResourceLoader.get_resource_uid(path)),
-		"streams": streams,
-	}
-
-
-## Builds a layer set's AudioStreamSynchronized: every member's stream, in order, at 0 dB, saved
-## keeping the target's UID and reloaded, and must hold the same streams in the same order.
-func _build_layers(spec: Dictionary) -> Dictionary:
-	var path := String(spec["resource"])
-	var paths: Array = spec["streams"]
-	var synced := AudioStreamSynchronized.new()
-	synced.stream_count = paths.size()
-	for i in paths.size():
-		var member = ResourceLoader.load(String(paths[i]), "AudioStream")
-		if not (member is AudioStream):
-			_fail("%s did not load as an audio stream" % paths[i])
-			return {}
-		synced.set_sync_stream(i, member)
-		synced.set_sync_stream_volume(i, 0.0)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	var saved := ResourceSaver.save(synced, path)
-	if saved != OK:
-		_fail("ResourceSaver could not save %s: %s" % [path, error_string(saved)])
-		return {}
-	if not _keep_uid(path, spec.get("uid")):
-		return {}
-	var loaded = ResourceLoader.load(path, "AudioStreamSynchronized", ResourceLoader.CACHE_MODE_IGNORE)
-	if not (loaded is AudioStreamSynchronized):
-		_fail("ResourceLoader could not load %s back as an AudioStreamSynchronized" % path)
-		return {}
-	var streams := []
-	for i in loaded.stream_count:
-		var member = loaded.get_sync_stream(i)
-		streams.append("" if member == null else String(member.resource_path))
-	if streams != paths:
-		_fail("%s loaded back with the streams %s, built with %s" % [path, streams, paths])
 	return {
 		"resource": path,
 		"uid": ResourceUID.id_to_text(ResourceLoader.get_resource_uid(path)),
