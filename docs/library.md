@@ -259,35 +259,36 @@ Every library write rewrites the report: a pick, `write-families`, `library adop
 - **The pick form.** A replacement names the current version in the form and its digest, so a stored confirmation does not outlive a new version. The form warns when the working media differs from `lock.sha256`, and lists each hand-off preset's known usage of the asset ([extensions.md](extensions.md#engine-presets)). If the version changed meanwhile, the pick exits 2 `version_changed` and writes nothing.
 - **Candidate annotations.** Notes in `<run>/reviews/<candidate>.review.json` move into the asset's record, retargeted at the new version.
 - **Card.** The first hand-off sets `title` (else the asset id), `description` and `tags` from the spec's `fields`.
-- **Recovery.** Re-running the same pick completes a half-finished hand-off without appending the version twice.
+- **Recovery.** Re-running the pick completes a half-finished hand-off without appending the version twice.
 
 ### Batch picks
 
 `pick --batch <file.json>` (tool `pick_batch`, argument `entries`) picks one candidate from each of several runs with one confirmation. The form lists each entry's subject, run, candidate and whether it approves an identity lock. Changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer a batch only where they would answer every entry alone.
 
-A failing check writes nothing for the whole batch and names the `entry`. After that each entry is written as a single pick; a write that fails stops the batch, and earlier entries stay written. Entries sharing `atlas-pack` pages follow [handoff.md](handoff.md#packed-atlas-pages).
+A failing check writes nothing for the batch and names the `entry`. After that each entry is written as a single pick; a failing write stops the batch; earlier entries stay written. Entries sharing `atlas-pack` pages follow [handoff.md](handoff.md#packed-atlas-pages).
 
 ## Commands
 
 `library check`, `library rebuild`, `library stats`, `library drift` and `library judge-stale` take `--target` and `--profile` (default `<target>/.assetgrove/profile.json`).
 
-**`library check`** is read-only. It reports `problems: [{file, code}]`, relative to the library root, and exits 6 `library_check_failed` when there are any.
+**`library check`** is read-only and reports `problems: [{file, code}]`, relative to the library root, and exits 6 `library_check_failed` on any.
 
 - `card_missing`, `card_invalid`, `review_missing`, `review_invalid`, `media_missing`, `media_invalid`;
 - `media_not_lfs`: `git check-attr filter` is not `lfs` or `unset` (skipped outside Git);
 - `machine_field_mismatch`, and `index_*` or `log_*` with `missing`, `mismatch` or `invalid`;
 - `credits_stale`, `credits_invalid`: see [Credits report](#credits-report);
-- `provenance_unrecorded`: the provenance holds a `human-edit` step no version records, left by an interrupted `library adopt`; run the adopt again;
-- `machine_identity`: a record holds this machine's user name, host name or home path. Rewrite the value (a `declaredBy` to `human:unknown`) and run `library rebuild`. A provenance that holds the home path is fixed by handing the asset off again;
+- `provenance_unrecorded`: the provenance holds a `human-edit` step no version records, left by an interrupted `library adopt`; re-run the adopt;
+- `machine_identity`: a record holds this machine's user name, host name or home path. Rewrite the value (a `declaredBy` to `human:unknown`) and run `library rebuild`. A provenance holding the home path: hand the asset off again;
 - `path_leaves_target`: the provenance holds a source path outside the target; hand the asset off again;
 - `facing_missing`: a facing in the profile's `animation.facings` that a character lacks ([animation.md](animation.md#facing));
-- `lineage_invalid`, `lineage_cycle`: see [Typed asset relationships](#typed-asset-relationships); `layer_set_length`: members of a layer set (a picked music master and the stem edits of it) differ in frame count; the problem names the set (`reference`) and each member's `frames` under `members`; re-pick the edit ([audio.md](audio.md)).
+- `lineage_invalid`, `lineage_cycle`: see [Typed asset relationships](#typed-asset-relationships);
+- `layer_set_length`: a [layer set](audio.md)'s members differ in frames, each named with its `frames`; re-pick the edit.
 
-A Markdown file is a card when its `type` is `Game Asset`, or when a review record of its id sits beside it. Indexes, logs and review records are compared after normalising order and duplicates. A file that differs only in layout is listed under `needsRebuild`, which is not a problem.
+A Markdown file is a card when its `type` is `Game Asset`, or when a review record of its id sits beside it. Indexes, logs and review records are compared after normalising order and duplicates. A file differing only in layout is listed under `needsRebuild`, not a problem.
 
-**`library rebuild`** rewrites machine fields, every `index.md` and `log.md`, the credits report and the canonical layout of review records, under the library write lock. A second run changes nothing. The root log's `bible` lines are kept from the existing file, so a deleted root log loses them. An unreadable card or review record keeps its asset's existing index and log rows, and is reported by name. Picks in that folder list it under `library.unreadable`.
+**`library rebuild`** rewrites machine fields, every `index.md` and `log.md`, the credits report and the canonical layout of review records, under the library write lock. A second run changes nothing. The root log's `bible` lines are kept from the existing file, so a deleted root log loses them. An unreadable card or review record keeps its asset's index and log rows and is reported by name. Picks in that folder list it under `library.unreadable`.
 
-**`library stats`** gives counts by `kind` and `state`, and `changeRequests` (`total`, `approvedWithinTwoVersions`, `share`). A change request counts as approved when one of the next two versions is approved.
+**`library stats`** gives counts by `kind` and `state`, and `changeRequests` (`total`, `approvedWithinTwoVersions`, `share`). A change request counts as approved when either of the next two versions is approved.
 
 **`library drift`** lists, with no model call:
 
