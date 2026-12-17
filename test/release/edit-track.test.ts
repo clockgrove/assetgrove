@@ -5,6 +5,7 @@ import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { parseCard } from "../../src/library/card.ts";
+import { AUDIO_OPERATION, OPERATION_SENDS } from "../../src/routes.ts";
 import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
 import type { AudioProject, CliResult } from "../fixtures/audio-project.ts";
 
@@ -73,14 +74,26 @@ test("edit-track stages one edit of a picked track, pick records the parent's ha
     form: "track",
     durationS: 45,
   };
-  const guided = await p.spec({ ...guide, reference: track });
+  const guided = await p.spec({ ...guide, reference: track, referenceInstrumental: true });
   const ref = await paid(["stage", "--spec", guided, ...common, "--candidates", "1", ...provider]);
   assert.equal((await pick(doc(ref)["runDir"])).code, 0, ref.stdout);
   assert.deepEqual((await cardOf("battle"))["reference"], { sha256: parentHash });
-  for (const edits of [[], ["--extend", "10", "--remove-stem", "drums"], ["--with", "piano"]]) {
+  // No edit, two edits, a repeated edit flag, a --with alone, a window past the parent's end.
+  for (const edits of [
+    [],
+    ["--extend", "10", "--remove-stem", "drums"],
+    ["--remove-stem", "drums", "--remove-stem", "piano"],
+    ["--with", "piano"],
+    ["--regenerate", "1:30-1:50"],
+  ]) {
     const refused = await cli(["edit-track", "--track", track, ...edits, ...common, ...provider]);
-    assert.deepEqual([refused.code, doc(refused)["error"].code], [2, "invalid_input"]);
+    assert.deepEqual(
+      [refused.code, doc(refused)["error"].code],
+      [2, "invalid_input"],
+      refused.stdout,
+    );
   }
+  assert.equal((await calls(p)).length, 2);
 
   const swap = ["--swap-stem", "drums", "--with", "congas"];
   const args = ["edit-track", "--track", track, ...swap, ...common, ...provider];
@@ -112,4 +125,22 @@ test("edit-track stages one edit of a picked track, pick records the parent's ha
   const picked = await pick(runDir);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
   assert.deepEqual((await cardOf("theme-swap-stem-drums"))["edit"], edit);
+
+  // library check accepts both cards as written, and rebuild keeps their edit and reference.
+  const library = (verb: string) =>
+    cli(["library", verb, "--target", p.target, "--profile", p.profilePath, "--json"]);
+  const checked = await library("check");
+  assert.doesNotMatch(checked.stdout, /machine_field_mismatch/, checked.stdout);
+  const rebuilt = await library("rebuild");
+  assert.equal(rebuilt.code, 0, rebuilt.stdout + rebuilt.stderr);
+  assert.deepEqual((await cardOf("theme-swap-stem-drums"))["edit"], edit);
+  assert.deepEqual((await cardOf("battle"))["reference"], { sha256: parentHash });
+});
+
+test("edit and reference are person fields on a card of another kind, and audio calls declare library audio", () => {
+  const card = (kind: string) =>
+    `---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: t\nresource: t.png\nkind: ${kind}\nreference: sketch.png\nedit: revised\n---\n`;
+  assert.equal(parseCard(card("still"), "t.md").data["reference"], "sketch.png");
+  assert.throws(() => parseCard(card("music"), "t.md"), /reference/);
+  assert.deepEqual(OPERATION_SENDS[AUDIO_OPERATION], ["library"]);
 });

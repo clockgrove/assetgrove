@@ -88,7 +88,7 @@ const AMBIENCE_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
 const EDIT_OPS = ["extend", "intro", "regenerate", "remove-stem", "add-stem", "swap-stem"] as const;
 
 /** M:SS (seconds 00 to 59, optionally with a fraction) as seconds; undefined for any other text. */
-function clockSeconds(text: string | undefined): number | undefined {
+export function clockSeconds(text: string | undefined): number | undefined {
   const match = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(text ?? "");
   return match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
 }
@@ -135,6 +135,7 @@ const MUSIC_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
   durationS: positive.optional(),
   edit: EDIT_SCHEMA.optional(),
   reference: z.string().min(1).optional(),
+  referenceInstrumental: z.literal(true).optional(),
   loop: z
     .strictObject({
       bpm: positive,
@@ -167,6 +168,19 @@ const MUSIC_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
         message: "a spec has an edit or a reference, not both",
       });
   }
+  if (spec.reference !== undefined && spec.referenceInstrumental !== true)
+    context.addIssue({
+      code: "custom",
+      path: ["referenceInstrumental"],
+      message:
+        "a reference must be instrumental (Lyria takes no vocals): declare it with referenceInstrumental: true",
+    });
+  if (spec.reference === undefined && spec.referenceInstrumental !== undefined)
+    context.addIssue({
+      code: "custom",
+      path: ["referenceInstrumental"],
+      message: "referenceInstrumental declares a reference; give it with reference",
+    });
   if (spec.loop === undefined && spec.durationS === undefined && spec.edit === undefined)
     context.addIssue({
       code: "custom",
@@ -427,6 +441,11 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
           throw new InputError(
             `the parent ${path} was not made by ${route.model}; an edit is of a track the routed model made`,
           );
+        const end = clockSeconds(edit?.to);
+        if (edit !== undefined && end !== undefined && end > input.durationS)
+          throw new InputError(
+            `the regenerate window ${edit.from}-${edit.to} runs past the end of the parent ${path} (${input.durationS.toFixed(2)} s)`,
+          );
         if (edit !== undefined) {
           const base = input.durationS;
           const wanted = edit.op === "extend" || edit.op === "intro" ? base + edit.seconds! : base;
@@ -486,6 +505,8 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
             ...(output.fields?.["audio"] as object),
             ...(mp3 && { source: received }),
             ...record,
+            // An edit's spec sets no durationS: audio:duration judges the length the edit makes.
+            ...(edit !== undefined && { targetDurationS: durationS }),
           },
         };
       return {

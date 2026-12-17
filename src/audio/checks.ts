@@ -222,7 +222,10 @@ const DURATION = check("audio:duration", ({ input, audio, kind, settings }) => {
       frames === loop.frames,
       `the master is ${frames} frames, the loop is ${loop.frames} frames`,
     );
-  const want = num(field(spec, "durationS"));
+  // A music edit's spec sets none: its candidate records the length the edit makes (#1116).
+  const target = (input.output.fields?.["audio"] as { targetDurationS?: unknown } | undefined)
+    ?.targetDurationS;
+  const want = num(field(spec, "durationS")) ?? num(target);
   if (want === undefined) return reason(name, true, "the spec sets no durationS");
   const tol = settings.durationToleranceS;
   return reason(

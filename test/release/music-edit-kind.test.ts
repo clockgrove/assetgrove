@@ -125,6 +125,17 @@ test("extend asks for the parent's length plus the seconds", async () => {
   assert.equal((await candidate(result)).fields.audio.edit.parent, parentHash);
 });
 
+test("an extend whose take adds no time fails audio:duration against the length the edit makes", async () => {
+  const { result } = await stage(
+    { edit: { parent: "masters/parent.wav", op: "extend", seconds: 10 } },
+    -10,
+  );
+  assert.match(
+    result.stdout,
+    /"check": "audio:duration",\s*"passed": false,\s*"reason": "the master is 45\.00 s, 55\.00 s/,
+  );
+});
+
 test("an unpicked, mismatched, foreign, short or malformed edit exits 2 invalid_input", async () => {
   const edit = (
     parent: string,
@@ -140,16 +151,24 @@ test("an unpicked, mismatched, foreign, short or malformed edit exits 2 invalid_
     edit("masters/parent.wav", { op: "regenerate", from: "1:30", to: "0:45" }),
     edit("masters/parent.wav", { op: "regenerate", from: "0:75", to: "1:00" }),
     edit("masters/parent.wav", { op: "extend" }),
+    edit("masters/parent.wav", { op: "regenerate", from: "1:30", to: "1:50" }),
+    { durationS: 60, reference: "masters/parent.wav" },
+    { durationS: 60, referenceInstrumental: true },
     { ...edit("masters/parent.wav"), reference: "masters/parent.wav" },
     { ...edit("masters/parent.wav"), loop: { bpm: 120, bars: 4, beatsPerBar: 4 } },
   ]) {
-    const { result } = await stage(spec);
+    const { result, requests } = await stage(spec);
     assert.deepEqual([result.code, doc(result)["error"].code], [2, "invalid_input"], result.stdout);
+    assert.equal(requests.length, 0);
   }
 });
 
 test("a reference goes with the new track and is recorded by hash", async () => {
-  const { result, requests } = await stage({ durationS: 60, reference: "masters/parent.wav" });
+  const { result, requests } = await stage({
+    durationS: 60,
+    reference: "masters/parent.wav",
+    referenceInstrumental: true,
+  });
   assert.equal(result.code, 0, result.stdout + result.stderr);
   assert.deepEqual(requests[0].inputs, [{ mediaType: "audio/wav", sha256: parentHash }]);
   assert.match(requests[0].prompt, /as the reference for style/);

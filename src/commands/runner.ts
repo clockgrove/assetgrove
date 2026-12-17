@@ -94,8 +94,14 @@ export function parseCommandLine(spec: CommandSpec, argv: string[]): { args: Arg
     options: parseOptions(spec),
     strict: true,
     allowPositionals: positionals.length > 0,
+    tokens: true,
   });
   const help = parsed.values["help"] === true;
+  for (const name of spec.once ?? []) {
+    const flag = flagName(name);
+    const given = parsed.tokens.filter((t) => t.kind === "option" && t.name === flag).length;
+    if (given > 1) throw new InputError(`--${flag} is given ${given} times; give it once`);
+  }
   const args: Args = {};
   // With --help the command only prints its usage, as before: no option is coerced or checked.
   if (help) return { args, help };

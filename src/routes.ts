@@ -1440,7 +1440,8 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   rig3d: ["generated"],
   clips3d: ["generated"],
   [EMBED_OPERATION]: ["references", "sources", "library", "generated"],
-  [AUDIO_OPERATION]: [],
+  // A music edit's parent and a new track's reference are picked library masters (#1116).
+  [AUDIO_OPERATION]: ["library"],
   [VIDEO_OPERATION]: ["references", "sources"],
 };
 

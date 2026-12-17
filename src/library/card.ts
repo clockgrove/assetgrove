@@ -94,6 +94,12 @@ export interface Card {
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/, "must be a 64-hex sha256");
 const nonEmpty = z.string().min(1);
 
+/** A `music` card's own fields (#1116): on any other kind `edit` and `reference` are person fields. */
+const musicCardSchema = z.looseObject({
+  edit: z.looseObject({ parent: hex64 }).optional(),
+  reference: z.looseObject({ sha256: hex64 }).optional(),
+});
+
 const cardSchema = z.looseObject({
   type: z.literal("Game Asset"),
   format: z.string(),
@@ -111,8 +117,6 @@ const cardSchema = z.looseObject({
   animationFamily: z.string().optional(),
   action: z.string().optional(),
   facing: z.string().optional(),
-  edit: z.looseObject({ parent: hex64 }).optional(),
-  reference: z.looseObject({ sha256: hex64 }).optional(),
   state: z.enum(["approved", "rejected", "changes-requested", "pending"]).optional(),
   version: z.number().int().positive().optional(),
   bible: z.string().optional(),
@@ -198,8 +202,10 @@ export function parseCard(text: string, source: string): Card {
   const { preamble, entries, data } = splitEntries(split.front, source);
   readFormat("card", data, source, LIBRARY_FORMATS.card);
   const checked = cardSchema.safeParse(data);
-  if (!checked.success) {
-    const detail = checked.error.issues
+  const music = data["kind"] === "music" ? musicCardSchema.safeParse(data) : undefined;
+  const issues = [...(checked.error?.issues ?? []), ...(music?.error?.issues ?? [])];
+  if (issues.length > 0) {
+    const detail = issues
       .map((issue) => `${issue.path.length ? issue.path.join(".") : "(root)"}: ${issue.message}`)
       .join("; ");
     throw new InputError(`${source}: ${detail}`);

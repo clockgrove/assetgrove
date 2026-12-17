@@ -5,6 +5,7 @@
  * through `pick`. The parent is checked free in the plan step: a music card beside it records its hash.
  */
 import { basename, dirname, extname, resolve } from "node:path";
+import { clockSeconds } from "../audio/kinds.ts";
 import { loadPickedMaster } from "../audio/music-inputs.ts";
 import { InputError } from "../errors.ts";
 import { DRY_RUN_PROPERTY, ROUND_PROPERTY } from "../runs/plan.ts";
@@ -63,7 +64,12 @@ async function built(args: EditTrackArgs): Promise<BuiltSpec> {
   const track = resolve(args.track);
   const dir = dirname(track);
   const edit = editOf(args);
-  await loadPickedMaster(basename(track), "parent", dir);
+  const parent = await loadPickedMaster(basename(track), "parent", dir);
+  const end = typeof edit["to"] === "string" ? clockSeconds(edit["to"]) : undefined;
+  if (end !== undefined && end > parent.durationS)
+    throw new InputError(
+      `the regenerate window ${String(edit["from"])}-${edit["to"]} runs past the end of ${args.track} (${parent.durationS.toFixed(2)} s)`,
+    );
   const parentId = basename(track, extname(track));
   const slug = [edit["op"], edit["stem"]]
     .filter((p): p is string => typeof p === "string")
@@ -96,6 +102,8 @@ const stemProperty = (what: string) => ({
 export const editTrackCommand = defineCommand<EditTrackArgs>({
   name: "edit-track",
   tool: "edit_track",
+  // A repeated edit flag would collapse to its last value: exactly one edit is one flag, once.
+  once: ["extend", "intro", "regenerate", "removeStem", "addStem", "swapStem", "with"],
   summary: "stage edits of one picked Lyria track: extend, intro, regenerate a window or one stem",
   details: `Sends the picked master (a music card beside it records its hash) to the routed Lyria
 model with exactly one edit, and stages the candidates as stage does; pick them as any candidate.
