@@ -507,7 +507,7 @@ A process dying mid-job does not lose the job, because it is journaled before it
 - A resumed run adopts a journaled job's open reservation and collects it without a new cap check. A run under a spend hold may still collect its jobs.
 - An intent with no handle is resubmitted with the same key where the adapter dedupes, or looked up with `find`. Otherwise the run stops for a person, naming the call, key and job record.
 - Neither Ctrl-C nor the deadline cancels a job; repeating the request collects it. These stops are a `JobStoppedError` (exit 4 `provider_error`).
-- A failed job keeps its reservation unless its provider looks up costs and reports $0, and is retried with the next attempt's key, up to three attempts.
+- A failed job keeps its reservation unless its provider reports $0, and is retried with the next attempt's key, up to three attempts. A rate-limited submit (429) waits its `Retry-After` and resubmits, up to 5 minutes; refused still, it settles at $0.
 
 One window remains: a crash after a provider accepted a job and before its handle is journaled, on a provider with neither `dedupesByKey` nor `find`. The resumed run then stops for a person instead of paying twice. Tripo is such a provider.
 
@@ -1473,3 +1473,19 @@ Its other requests are written here: images (`POST /images`), typed decisions (`
 Decisions go to the Decisions API, not to chat completions with a schema. The decider is a typed decision model there too, and its answer carries probabilities, confidence and cost.
 
 Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused). Core's encoder writes the WAV master from it, at the rate and channels the content type names.
+
+## Rig QA measures skin stretch anywhere (#1153, 2026-12-16)
+
+`skinning-<clip>` measures girth at knees, elbows, ankles and wrists only, so a sit and a hind-leg lift that tore a long-coated dog's rump passed. `stretch-<clip>` measures each triangle's deformed area over its rest area, by region. A joint's region is the triangles touching a vertex it weights most, so a seam counts in both. A region's stretch is what its most stretched 1% of rest area reaches, so no one sliver decides.
+
+**`maxAreaStretch` 4, inside a measured gap** (worst region over a clip):
+
+- Clean: the tests' synthetic walks and motions 1.1 to 3.4 (the low-poly biped's wave); the sample set robot's own Tripo walk 2.2; the bench's Tripo fox (`fox-prop-3d`) on `assetgrove:quadruped-digitigrade`, idling 1.5 and sniffing 2.1.
+- Torn, by eye too: the fox in the issue's sit 9.7, its rump a flat sheet; lifting a hind leg 0.2 body lengths 6.3; walking 5.2 (it rests sitting). The synthetic quadruped's pelvis skin dragged 0.2 body lengths: 5.9.
+- Between: the fox lifting 0.1 body lengths, 3.9, its tail tip drawn thin. It passes.
+
+**The ratio grows with mesh density.** The same 0.1 body-length drag reads 3.4 on the 430-vertex synthetic and 12.8 on the 13,600-vertex fox, whose seam triangles are smaller. So the limit sits nearer the clean side; a coarse model can still tear under it, and its target can lower `maxAreaStretch`. The torn cases are a sitting fox, not the dog, which is not in the repository.
+
+## A motion's foot contact is measured on every planted key (#1154, 2026-12-16)
+
+A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit had no frame left and failed with "sample the clip more densely", which more samples could not fix. A motion's foot now needs two planted keys each time it is down. A reason with too few frames says which applies.

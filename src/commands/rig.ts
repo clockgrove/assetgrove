@@ -23,7 +23,7 @@ export const rigCommand = defineCommand<RigArgs>({
   details: `Fits the target profile's skeleton template (model3d.rig) to an existing character model, such
 as a picked candidate, skins it, generates the clips its gait profiles (model3d.gaits) and
 motions (model3d.motions) declare for the spec's clips, and checks foot contact, joint limits,
-skinning, loops and one-shot ends per clip. The result is staged as a one-candidate run, with
+skinning, skin stretch, loops and one-shot ends per clip. The result is staged as a one-candidate run, with
 turntable renders, side views and a looping preview per clip, that pick hands off
 as for stage. The source's provenance is carried over with the rig's hashes. No model is called
 and nothing is spent (docs/characters-3d.md).`,

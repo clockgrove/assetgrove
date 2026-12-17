@@ -326,7 +326,8 @@ export class Caller {
         result = await direct(served.provider, sent);
       } catch (error) {
         // A failed call may still have been billed; count what was reserved so the cap stays safe.
-        this.budget.settle(reservation, reservation.amountUsd);
+        // A rate-limit refusal did no work, and is not counted.
+        this.budget.settle(reservation, rateLimited(error) ? 0 : reservation.amountUsd);
         throw providerError(operation, error);
       }
     }
@@ -477,12 +478,13 @@ export class Caller {
       });
       let handle: string;
       try {
-        handle = await jobs.submit(request, { key });
+        handle = await this.submitPaced(jobs, request, key);
       } catch (error) {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
-          // so it keeps what was reserved, and the next attempt has a new key.
-          this.budget.settle(reserved, reserved.amountUsd);
+          // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
+          // limit, #1148), which did no work; the next attempt has a new key.
+          this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
           save({ ...intent, failed: true });
           throw providerError(operation, error);
         }
@@ -558,6 +560,40 @@ export class Caller {
           `the ${operation} call's job failed ${entry.attempt} times (last ${handle}); repeating the request submits it again`,
         );
       [entry, reservation] = await submit(entry.attempt + 1);
+    }
+  }
+
+  /**
+   * Submits a job, and while the provider refuses it for a rate limit (a 429 that is no quota
+   * refusal: Tripo's concurrency limit, code 2000) waits and submits it again under the same key and
+   * reservation: the refusal made no job. Each wait is the provider's `Retry-After`, else a backoff
+   * from 5 s doubling to 60 s; at most `SUBMIT_PACING.tries` submits within `totalMs` of waiting,
+   * after which the last refusal is thrown. A run stopped meanwhile stops here, submitting nothing.
+   */
+  private async submitPaced<Request, Result>(
+    jobs: JobProvider<Request, Result>,
+    request: Request,
+    key: string,
+  ): Promise<string> {
+    let waited = 0;
+    let backoff = SUBMIT_PACING.firstMs;
+    for (let tries = 1; ; tries++) {
+      try {
+        return await jobs.submit(request, { key });
+      } catch (error) {
+        if (!rateLimited(error) || tries >= SUBMIT_PACING.tries) throw error;
+        const wait = (error as ProviderError).retryAfterMs ?? backoff;
+        if (waited + wait > SUBMIT_PACING.totalMs) throw error;
+        await this.polling.sleep(wait);
+        waited += wait;
+        backoff = Math.min(SUBMIT_PACING.maxMs, backoff * 2);
+        try {
+          throwIfStopped();
+        } catch {
+          // Stopped by another task's failure: the refusal stands, with nothing submitted.
+          throw error;
+        }
+      }
     }
   }
 
@@ -1386,12 +1422,28 @@ export interface JobPolling {
 const JOB_ATTEMPTS = 3;
 
 /**
+ * How a job submit refused for a rate limit is paced (`submitPaced`). A Tripo concurrency slot
+ * frees when one of the account's running tasks ends, a model task taking a minute or a few, so
+ * five minutes of waiting lets the tasks ahead of it finish; past that the limit is not one this
+ * run's own tasks hold, and the refusal fails the call as before.
+ */
+const SUBMIT_PACING = { tries: 8, firstMs: 5000, maxMs: 60_000, totalMs: 5 * 60_000 };
+
+/**
  * A submit the provider answered and refused (an HTTP 4xx other than a timeout): no job was made.
  * Anything else (no answer, a server error, no task id) may have left a job at the provider.
  */
 function refusedSubmit(error: unknown): boolean {
   const status = error instanceof ProviderError ? error.status : undefined;
   return status !== undefined && status >= 400 && status < 500 && status !== 408;
+}
+
+/**
+ * A rate-limit refusal (HTTP 429 that is no quota refusal, which is `ProviderQuotaError`): the
+ * provider did no work for it and bills nothing, so it settles at 0, not at its reservation.
+ */
+function rateLimited(error: unknown): boolean {
+  return error instanceof ProviderError && error.status === 429;
 }
 
 /** A submitted job whose status or result could not be read: it stays journaled to collect. */

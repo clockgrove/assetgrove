@@ -130,6 +130,11 @@ export interface ProviderKey {
 export interface ProviderFacts extends ProviderKey {
   /** The host its calls reach; null when it reaches none, or its endpoint is not set yet. */
   host: string | null;
+  /**
+   * Every host its calls reach: `host` first, then the hosts results are downloaded from (Tripo's
+   * model storage), which a cloud environment's network access must allow too.
+   */
+  hosts: string[];
   /** The model vendors behind its routes (a gateway's); none when it serves its own models. */
   upstreams: string[];
   /**
@@ -264,6 +269,7 @@ export function providerFacts(settings: FlowSettings, options: FactOptions = {})
     return {
       ...key,
       host: made?.provider.billing.hosts[0] ?? null,
+      hosts: [...(made?.provider.billing.hosts ?? [])],
       upstreams: [...new Set(own.flatMap((f) => (f.upstream === null ? [] : [f.upstream])))],
       receives,
       undeclaredOperations: own

@@ -1,7 +1,7 @@
 /**
  * QA of a generated clip, measured on the written file's deformed mesh before a person sees it:
  * foot contact (on the ground line, not sliding, plantigrade heels down), joint limits by gait
- * phase, and skinning (no collapsed girth at bent leg joints).
+ * phase, skinning (no collapsed girth at bent leg joints) and stretch (no skin torn anywhere).
  */
 import type { Reason } from "../../types.ts";
 import type { Glb } from "../glb.ts";
@@ -17,12 +17,28 @@ import { dominantJoint } from "./fit.ts";
 import { inSpan } from "./gait.ts";
 import type { GeneratedClip } from "./gait.ts";
 import { jointNode } from "./build.ts";
-import { QUAT_IDENTITY, add, dot, eulerXyzDeg, length, rotY, rotate, scale, sub } from "./math.ts";
+import {
+  QUAT_IDENTITY,
+  add,
+  cross,
+  dot,
+  eulerXyzDeg,
+  length,
+  rotY,
+  rotate,
+  scale,
+  sub,
+} from "./math.ts";
 import type { Quat, V3 } from "./math.ts";
 import type { JointLimits, RigQaTolerances } from "./template.ts";
 
 export const QA_SAMPLES = 24;
-/** Frames this close to touchdown or lift-off (as a fraction of the cycle) are not stance-checked. */
+/**
+ * A gait's frames this close to touchdown or lift-off (as a fraction of the cycle) are not
+ * stance-checked: its QA samples can fall between keys, where a stance key blends into a swing key.
+ * A motion is sampled on its keys, and a foot is down on a key only when it is not lifted at all,
+ * so every key it is down is measured.
+ */
 const STANCE_MARGIN = 0.03;
 const LIMIT_SLACK_DEG = 0.5;
 
@@ -159,11 +175,12 @@ export function contactCheck(
     let worstGround = 0;
     let worstHeel = -Infinity;
     let slide = 0;
+    const margin = clip.dutyFactor === undefined ? 0 : STANCE_MARGIN;
     for (const span of clip.contacts[f]!) {
       const ground: Array<[number, number]> = [];
       for (const s of samples) {
         const { p, inside } = inSpan(s.phase, span);
-        if (!inside || p < STANCE_MARGIN || p > span.length - STANCE_MARGIN) continue;
+        if (!inside || p < margin || p > span.length - margin) continue;
         let minY = Infinity;
         let cx = 0;
         let cz = 0;
@@ -178,9 +195,18 @@ export function contactCheck(
         if (foot.plantigrade) worstHeel = Math.max(worstHeel, lowestY(s, heel) - lowestY(s, toe));
       }
       if (ground.length < MIN_STANCE_SAMPLES) {
+        // Why there are too few: a motion's span is its planted keys, and a gait's stance can be
+        // no longer than the margins it skips; only otherwise would more samples help.
+        const why =
+          margin === 0
+            ? `it is planted for ${fmt(span.length, 3)} of the clip: hold it down for ${MIN_STANCE_SAMPLES} keys or more`
+            : span.length <= 2 * margin
+              ? `it is down for ${fmt(span.length, 3)} of the cycle, no more than the ${fmt(2 * margin, 2)} ` +
+                `skipped at touchdown and lift-off: keep it down longer`
+              : "sample the clip more densely";
         failures.push(
           `${foot.name} has ${ground.length} stance frame${ground.length === 1 ? "" : "s"} to measure ` +
-            `of ${samples.length} (needs ${MIN_STANCE_SAMPLES}): sample the clip more densely`,
+            `of ${samples.length} (needs ${MIN_STANCE_SAMPLES}): ${why}`,
         );
         return;
       }
@@ -381,7 +407,8 @@ function segmentDistance(p: V3, a: V3, b: V3): number {
 /**
  * Girth at each bent leg joint (knee or elbow, ankle or wrist): the mean distance of the skin
  * around the joint from its two bones, deformed over rest. A ratio under the tolerance is volume
- * collapsing where the joint bends.
+ * collapsing where the joint bends. Nothing else is measured here: skin stretch, at the hips or
+ * anywhere, is `stretchCheck`'s.
  */
 export function skinningCheck(
   family: string,
@@ -439,8 +466,91 @@ export function skinningCheck(
     `skinning-${family}`,
     failing.length === 0,
     failing.length === 0
-      ? `girth at bent leg joints kept at ${(Math.min(...results.map((r) => r.ratio)) * 100).toFixed(0)}% of rest or more (minimum ${(tolerances.minGirthRatio * 100).toFixed(0)}%)`
+      ? `girth at the knees, elbows, ankles and wrists kept at ${(Math.min(...results.map((r) => r.ratio)) * 100).toFixed(0)}% of rest or more (minimum ${(tolerances.minGirthRatio * 100).toFixed(0)}%); skin stretch elsewhere is stretch-${family}'s`
       : `volume collapses at ${failing.map(describe).join(", ")} (minimum ${(tolerances.minGirthRatio * 100).toFixed(0)}% of rest girth)`,
+  );
+}
+
+/** The share of a region's rest area whose stretch `stretchCheck` ignores, so a sliver alone does not fail. */
+const STRETCH_SHARE = 0.01;
+
+/**
+ * Skin stretch anywhere on the mesh: each triangle's deformed area over its rest area, by region.
+ * A region is a joint's: the triangles touching a vertex whose largest weight is that joint, so the
+ * seam between two regions is in both. A region's stretch on a frame is the ratio its most
+ * stretched `STRETCH_SHARE` of rest area reaches. Past `maxAreaStretch` the skin tears away, as a
+ * rump pulled toward the hind feet does, wherever on the body that is.
+ */
+export function stretchCheck(
+  family: string,
+  samples: ClipSample[],
+  skeleton: Skeleton,
+  mesh: BakedMesh,
+  skin: SkinWeights,
+  tolerances: RigQaTolerances,
+): Reason {
+  const triangles: number[] = [];
+  for (const p of mesh.primitives) for (const i of p.indices) triangles.push(p.first + i);
+  const area = (vertices: Float64Array, t: number) => {
+    const [a, b, c] = [triangles[t * 3]! * 3, triangles[t * 3 + 1]! * 3, triangles[t * 3 + 2]! * 3];
+    const u: V3 = [
+      vertices[b]! - vertices[a]!,
+      vertices[b + 1]! - vertices[a + 1]!,
+      vertices[b + 2]! - vertices[a + 2]!,
+    ];
+    const w: V3 = [
+      vertices[c]! - vertices[a]!,
+      vertices[c + 1]! - vertices[a + 1]!,
+      vertices[c + 2]! - vertices[a + 2]!,
+    ];
+    return length(cross(u, w)) / 2;
+  };
+  const rest: number[] = [];
+  const regions = new Map<number, number[]>();
+  for (let t = 0; t < triangles.length / 3; t++) {
+    rest.push(area(mesh.facing, t));
+    if (!(rest[t]! > 0)) continue;
+    const joints = new Set([0, 1, 2].map((k) => dominantJoint(skin, triangles[t * 3 + k]!)));
+    for (const j of joints) (regions.get(j) ?? regions.set(j, []).get(j)!).push(t);
+  }
+  let worst = { ratio: 0, joint: -1, timeS: 0 };
+  const failing = new Map<number, { ratio: number; timeS: number }>();
+  for (const s of samples) {
+    const ratio = rest.map((r, t) => (r > 0 ? area(s.vertices, t) / r : 0));
+    for (const [joint, tris] of regions) {
+      // The ratio reached by the region's most stretched STRETCH_SHARE of rest area.
+      const sorted = [...tris].sort((a, b) => ratio[b]! - ratio[a]!);
+      const total = tris.reduce((sum, t) => sum + rest[t]!, 0);
+      let covered = 0;
+      let stretch = 0;
+      for (const t of sorted) {
+        covered += rest[t]!;
+        stretch = ratio[t]!;
+        if (covered >= STRETCH_SHARE * total) break;
+      }
+      if (stretch > worst.ratio) worst = { ratio: stretch, joint, timeS: s.timeS };
+      if (stretch > tolerances.maxAreaStretch && stretch > (failing.get(joint)?.ratio ?? 0)) {
+        failing.set(joint, { ratio: stretch, timeS: s.timeS });
+      }
+    }
+  }
+  const check = `stretch-${family}`;
+  if (worst.joint < 0) return deterministic(check, false, "no skin triangles to measure");
+  const at = (joint: number, r: { ratio: number; timeS: number }) =>
+    `${skeleton.names[joint]} ${r.ratio.toFixed(1)}x at ${r.timeS.toFixed(2)} s`;
+  const measured = `the most stretched ${STRETCH_SHARE * 100}% of each joint's region, over rest`;
+  if (failing.size === 0) {
+    return deterministic(
+      check,
+      true,
+      `skin stretch anywhere within ${tolerances.maxAreaStretch}x: worst ${at(worst.joint, worst)} (${measured})`,
+    );
+  }
+  const list = [...failing].sort((a, b) => b[1].ratio - a[1].ratio).slice(0, 4);
+  return deterministic(
+    check,
+    false,
+    `skin tears: ${list.map(([j, r]) => at(j, r)).join(", ")} (${measured}; maximum ${tolerances.maxAreaStretch}x)`,
   );
 }
 

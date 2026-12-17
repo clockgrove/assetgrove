@@ -678,3 +678,120 @@ test("a job finished at 47 s is collected within 3 s on the default schedule, th
   assert.equal(waits[0], 1000);
   assert.ok(clock >= 47_000 && clock - 47_000 <= 3000, `collected at ${clock}`);
 });
+
+test("a run stopped after its paid jobs resumes under its own cap, collecting them with no new reservation (#1148)", async () => {
+  const runs = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-jobs-resume-")));
+  temporary.push(runs);
+  // Its own run id: the settings' ledger holds the other runs' calls.
+  const runId = "r-00000000000000cc";
+  const dir = join(runs, runId);
+  mkdirSync(dir);
+  const settings = loadSettings();
+  const ledger = SpendLedger.fromSettings(settings);
+  const provider = new JobScript();
+  const model = provider.jobs!.model!;
+  const { submit, result } = model;
+  // The first attempt: Tripo refuses the fourth task for its concurrency limit (HTTP 429, code
+  // 2000) through every paced resubmit, and no finished model can be downloaded.
+  let firstAttempt = true;
+  model.submit = (request, options) =>
+    firstAttempt && provider.submitted.length === 3
+      ? Promise.reject(new ProviderError("tripo model: limit (HTTP 429)", { status: 429 }))
+      : submit(request, options);
+  model.result = (handle, request) =>
+    firstAttempt ? Promise.reject(new Error("model download failed")) : result(handle, request);
+  // The forecast is exactly the cap: counting the refusal, or a submitted job twice, refuses it.
+  const plan: WorkPlan = {
+    jobs: [
+      { operation: "model3d", provider: "jobs", model: "m", count: 4, estimatedCostUsd: ESTIMATE },
+    ],
+    candidates: 4,
+    forecastUsd: 4 * ESTIMATE,
+    capUsd: 4 * ESTIMATE,
+    paid: true,
+    inputs: {},
+    options: {},
+    policyTextSha256: "",
+    digest: "e".repeat(64),
+    runDir: dir,
+  };
+  const execute = () =>
+    executeRun({
+      command: "jobs-test",
+      plan,
+      ctx: { settings, log: () => {} },
+      toOutcome: errorOutcome,
+      run: async () => {
+        const budget = new Budget(plan.capUsd, ledger);
+        budget.check(plan.forecastUsd, "the run");
+        const made = await Promise.allSettled(
+          ["a", "b", "c", "d"].map((prompt) =>
+            new Caller({
+              provider,
+              providerName: "jobs",
+              budget,
+              routes,
+              jobPolling: { firstMs: 1, maxMs: 1, sleep: () => Promise.resolve() },
+            }).model3d("model3d", prompt, [view]),
+          ),
+        );
+        const stopped = made.find(
+          (m) => m.status === "rejected" && m.reason instanceof JobStoppedError,
+        );
+        if (stopped !== undefined) throw (stopped as PromiseRejectedResult).reason;
+        return { exitCode: 0, fields: { spentUsd: budget.spentUsd }, human: "" };
+      },
+    });
+
+  const first = await execute();
+  assert.equal(first.error?.code, "provider_error", JSON.stringify(first));
+  const mine = () => ledger.entries().filter((e) => e.runId === runId);
+  assert.equal(new Journal(dir, runId).openJobs().length, 3, "three jobs stay submitted");
+  assert.equal(mine().find((e) => e.costUsd !== undefined)?.costUsd, 0, "the refusal did no work");
+  // Under a lower cap, the resume's refusal counts the submitted jobs as used and asks only for
+  // the call the journal lacks.
+  await withRunScope({ journal: new Journal(dir, runId), clearance }, async () => {
+    assert.throws(
+      () => new Budget(4 * ESTIMATE - 0.01, ledger).check(plan.forecastUsd, "the run"),
+      (error: BudgetExceededError) =>
+        Math.abs(error.usedUsd - 3 * ESTIMATE) < 1e-9 &&
+        Math.abs(error.requestedUsd - ESTIMATE) < 1e-9,
+    );
+  });
+
+  firstAttempt = false;
+  rmSync(join(dir, "lock"), { force: true });
+  const resumed = await execute();
+  assert.equal(resumed.exitCode, 0, JSON.stringify(resumed));
+  assert.deepEqual(provider.results.toSorted(), ["job-1", "job-2", "job-3", "job-4"]);
+  assert.equal(provider.submitted.length, 4, "only the refused call is submitted again");
+  assert.equal(mine().length, 5, "the collected jobs take no new reservation");
+  assert.equal(resumed.fields["spentUsd"], 4 * COST);
+});
+
+test("a submit refused for a rate limit waits its Retry-After and is submitted again on the same reservation", async () => {
+  const dir = await runDir();
+  const provider = new JobScript();
+  const model = provider.jobs!.model!;
+  const { submit } = model;
+  const keys: string[] = [];
+  // The concurrency limit is full for the first submit: Tripo's 429, code 2000, Retry-After 2.
+  model.submit = (request, options) => {
+    keys.push(options.key);
+    return keys.length === 1
+      ? Promise.reject(
+          new ProviderError("tripo model: limit (HTTP 429)", { status: 429, retryAfterMs: 2000 }),
+        )
+      : submit(request, options);
+  };
+  const waits: number[] = [];
+  const sleep = async (ms: number) => {
+    waits.push(ms);
+  };
+  const made = await call(dir, provider, { jobPolling: { firstMs: 1, maxMs: 1, sleep } }).result;
+  assert.equal(made.handle, "job-1");
+  assert.equal(waits[0], 2000, "the provider's Retry-After");
+  assert.deepEqual(keys, [keys[0], keys[0]], "the same key: the refusal made no job");
+  assert.equal(reservations(dir).length, 1, "nothing reserved for the wait");
+  assert.equal(reservations(dir)[0]?.costUsd, COST);
+});

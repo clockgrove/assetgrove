@@ -24,7 +24,7 @@ import { ScriptedProvider } from "../gateway/scripted.ts";
 import type { Script } from "../gateway/scripted.ts";
 import { ELEVENLABS_BASE_URL, ElevenLabsProvider } from "../gateway/elevenlabs.ts";
 import { STABILITY_BASE_URL, StabilityProvider } from "../gateway/stability.ts";
-import { TRIPO_BASE_URL, TripoProvider } from "../gateway/tripo.ts";
+import { TRIPO_BASE_URL, TRIPO_DOWNLOAD_HOSTS, TripoProvider } from "../gateway/tripo.ts";
 import { OPENROUTER_BASE_URL, OpenRouterProvider } from "../gateway/openrouter.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
 import { MASKED_IMAGE_MODELS } from "../image-model.ts";
@@ -335,7 +335,7 @@ export const tripoAdapter: ProviderAdapter = {
     keyUrl: "https://developers.tripo3d.ai/en/keys",
     limitKinds: ["prepaid"],
   },
-  fixedHosts: [new URL(TRIPO_BASE_URL).host],
+  fixedHosts: [new URL(TRIPO_BASE_URL).host, ...TRIPO_DOWNLOAD_HOSTS],
   endpointFromSettings: false,
   keyAttachable: true,
   defaultRoutes: TRIPO_DEFAULT_ROUTES,

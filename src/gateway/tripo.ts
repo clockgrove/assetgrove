@@ -1,4 +1,4 @@
-import { ProviderError } from "../errors.ts";
+import { ProviderError, retryAfterMs } from "../errors.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { movingAnimations } from "../model3d/scene.ts";
 import { JOB_POLL, nextPollDelay, type PollSchedule } from "./poll.ts";
@@ -20,6 +20,12 @@ import type {
 
 /** Tripo's fixed endpoint; settings never move it. */
 export const TRIPO_BASE_URL = "https://api.tripo3d.ai/v2/openapi";
+/**
+ * The hosts Tripo's task output URLs (the model to download) have been seen on, beside the API:
+ * the signed links carry no key. Tripo documents no list; a download from a host not named here
+ * fails naming its host (#1145), which then goes here.
+ */
+export const TRIPO_DOWNLOAD_HOSTS: readonly string[] = ["tripo-data.rg1.data.tripo3d.com"];
 const FILE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -88,7 +94,7 @@ export class TripoProvider implements GenerationProvider {
       settle: "reported",
       reconcile: "lookup",
       ...options.billing,
-      hosts: [new URL(this.#baseUrl).host],
+      hosts: [new URL(this.#baseUrl).host, ...TRIPO_DOWNLOAD_HOSTS],
       readLimit: () => this.limitReading(),
       callCost: (taskId) => this.callCost(taskId),
     };
@@ -320,7 +326,13 @@ export class TripoProvider implements GenerationProvider {
       const text = `tripo ${label}: ${message} (HTTP ${response.status}, code ${String(code)})`;
       if (isQuotaRefusal({ message, status: response.status }))
         throw new ProviderQuotaError(`refused: ${text}`, response.status, String(code));
-      throw new ProviderError(text, { status: response.status, providerCode: String(code) });
+      // A 429 (code 2000: the task category's concurrency is full) says when to try again.
+      const wait = retryAfterMs(response.headers.get("retry-after"));
+      throw new ProviderError(text, {
+        status: response.status,
+        providerCode: String(code),
+        ...(wait !== undefined && { retryAfterMs: wait }),
+      });
     }
     return isRecord(json["data"]) ? json["data"] : {};
   }
@@ -387,14 +399,26 @@ export class TripoProvider implements GenerationProvider {
       .find((v): v is string => typeof v === "string" && v !== "");
     if (url === undefined)
       throw new ProviderError(`tripo ${type}: task ${taskId} has no model output`);
+    // The model is served from Tripo's storage, not the API host: name the host, which a sandbox
+    // or a cloud environment's network access has to allow.
+    let host: string;
+    try {
+      host = new URL(url).host;
+    } catch {
+      throw new ProviderError(`tripo ${type}: task ${taskId} has no valid model URL`);
+    }
     let response: Response;
     try {
       response = await this.#fetch(url);
     } catch (error) {
-      throw new ProviderError(`tripo ${type}: model download failed`, { cause: error });
+      throw new ProviderError(`tripo ${type}: model download from ${host} failed`, {
+        cause: error,
+      });
     }
     if (!response.ok) {
-      throw new ProviderError(`tripo ${type}: model download failed (HTTP ${response.status})`);
+      throw new ProviderError(
+        `tripo ${type}: model download from ${host} failed (HTTP ${response.status})`,
+      );
     }
     const glb = new Uint8Array(await response.arrayBuffer());
     if (new TextDecoder().decode(glb.subarray(0, 4)) !== "glTF") {

@@ -121,15 +121,27 @@ export class NotReadyError extends InputError {
 export class ProviderError extends Error {
   readonly status: number | undefined;
   readonly providerCode: string | undefined;
+  /** How long the provider asked to wait before trying again (its `Retry-After`), in ms. */
+  readonly retryAfterMs: number | undefined;
   constructor(
     message: string,
-    options?: ErrorOptions & { status?: number; providerCode?: string },
+    options?: ErrorOptions & { status?: number; providerCode?: string; retryAfterMs?: number },
   ) {
     super(redact(message), options);
     this.name = "ProviderError";
     this.status = options?.status;
     this.providerCode = options?.providerCode;
+    this.retryAfterMs = options?.retryAfterMs;
   }
+}
+
+/** A `Retry-After` header in ms (delay seconds or an HTTP date); undefined when absent or unreadable. */
+export function retryAfterMs(header: string | null, now = Date.now()): number | undefined {
+  if (header === null || header.trim() === "") return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return seconds >= 0 ? seconds * 1000 : undefined;
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }
 
 /**
