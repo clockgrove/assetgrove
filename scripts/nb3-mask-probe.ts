@@ -22,8 +22,8 @@
  *   node scripts/nb3-mask-probe.ts [--work <dir>] [--dry-run]
  *
  * Writes `bench/nb3-mask/results.json`, each returned image (`<arm>-<subject>.png`) and each mask
- * sent (`region-<subject>.png`). Needs AI_GATEWAY_API_KEY (or
- * VERCEL_AI_GATEWAY_API_KEY); AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL, is the endpoint.
+ * sent (`region-<subject>.png`). Needs
+ * VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL, is the endpoint.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -126,9 +126,9 @@ function gatewayBaseURL(): string | undefined {
   return relay ? `${relay.replace(/\/$/, "")}/v4/ai` : undefined;
 }
 
-const apiKey = process.env["AI_GATEWAY_API_KEY"] ?? process.env["VERCEL_AI_GATEWAY_API_KEY"];
+const apiKey = process.env["VERCEL_AI_GATEWAY_API_KEY"];
 if (!apiKey) {
-  console.error("nb3-mask-probe: AI_GATEWAY_API_KEY is not set");
+  console.error("nb3-mask-probe: VERCEL_AI_GATEWAY_API_KEY is not set");
   process.exit(2);
 }
 const baseURL = gatewayBaseURL();
