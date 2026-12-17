@@ -45,7 +45,7 @@ async function master(generator: typeof musicGenerator, spec: AssetSpec, profile
     spec,
     profile,
     seed: 1,
-    call: { audio: async () => ({ bytes: source }) },
+    call: { audio: async () => ({ bytes: source }), route: () => ({}) },
   };
   const made = await generator.generate(context as never);
   return made as unknown as {
