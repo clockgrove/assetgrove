@@ -3,7 +3,7 @@ import { toolRunner, type ToolRunner, type ToolScope } from "../extension/tools.
  * Provider adapters (design section 11): each makes provider instances from a settings entry and
  * declares how their calls are billed (`billing`: where a cost comes from, whether it can be looked
  * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `anthropic`, `openai`,
- * `openai-compatible`, `tripo`, `stability`, `elevenlabs` and `scripted`. Each lists the operations it serves by default
+ * `openai-compatible`, `tripo`, `stability`, `elevenlabs`, `gemini` and `scripted`. Each lists the operations it serves by default
  * (`defaultRoutes`, src/routes.ts).
  * An adapter reads its key from the entry's `keyEnv` or its default variable and passes `apiKey`
  * and `baseURL` to its SDK explicitly, so no `*_BASE_URL` variable ever applies.
@@ -23,6 +23,7 @@ import { OpenAICompatibleProvider } from "../gateway/openai-compatible.ts";
 import { ScriptedProvider } from "../gateway/scripted.ts";
 import type { Script } from "../gateway/scripted.ts";
 import { ELEVENLABS_BASE_URL, ElevenLabsProvider } from "../gateway/elevenlabs.ts";
+import { GEMINI_BASE_URL, GeminiProvider } from "../gateway/gemini.ts";
 import { STABILITY_BASE_URL, StabilityProvider } from "../gateway/stability.ts";
 import { TRIPO_BASE_URL, TripoProvider } from "../gateway/tripo.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
@@ -31,6 +32,8 @@ import {
   ANTHROPIC_DEFAULT_ROUTES,
   defaultRoutes,
   ELEVENLABS_DEFAULT_ROUTES,
+  GEMINI_DEFAULT_ROUTES,
+  GEMINI_MODEL_ROUTES,
   GATEWAY_DEFAULT_ROUTES,
   GATEWAY_MODEL_ROUTES,
   OPENAI_DEFAULT_ROUTES,
@@ -378,6 +381,40 @@ export const elevenlabsAdapter: ProviderAdapter = {
 };
 
 /**
+ * Lyria 4 music on the Gemini API through its official SDK, `@google/genai`, given the guarded
+ * `fetch` and one attempt (src/gateway/gemini.ts). Paid tier only: a song costs the published
+ * $0.10, reserved and settled.
+ */
+export const geminiAdapter: ProviderAdapter = {
+  id: "gemini",
+  capabilities: ["audio"],
+  defaultKeyEnv: "GEMINI_API_KEY",
+  account: {
+    vendor: "Google",
+    signUpUrl: "https://aistudio.google.com/",
+    keyUrl: "https://aistudio.google.com/apikey",
+    limitKinds: ["project-hard-limit", "prepaid"],
+  },
+  fixedHosts: [new URL(GEMINI_BASE_URL).host],
+  endpointFromSettings: false,
+  defaultRoutes: GEMINI_DEFAULT_ROUTES,
+  audioParameters: ["durationS"],
+  create: (c) =>
+    new GeminiProvider({
+      apiKey: c.apiKey,
+      ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
+      fetch: c.fetch,
+      billing: {
+        adapter: "gemini",
+        paid: true,
+        settle: "reported",
+        reconcile: "unavailable",
+        ...billingFrom(c),
+      },
+    }),
+};
+
+/**
  * Any OpenAI-compatible endpoint at the settings' `baseURL` (a loopback image or chat server, or a
  * hosted one). It serves what the server offers, so it has no default routes: settings route each
  * operation to it, with the grant the server's terms give. Paid unless the entry is `free` (a
@@ -436,8 +473,8 @@ export const scriptedAdapter: ProviderAdapter = {
   fixedHosts: [],
   endpointFromSettings: false,
   defaultRoutes,
-  // The stand-in takes the gateway's model routes too, so a test routes to them without a key.
-  modelRoutes: GATEWAY_MODEL_ROUTES,
+  // The stand-in takes the gateway's and Gemini's model routes too, so a test routes to them without a key.
+  modelRoutes: { ...GATEWAY_MODEL_ROUTES, ...GEMINI_MODEL_ROUTES },
   parameters: [...CALL_PARAMETERS],
   audioParameters: [...AUDIO_PARAMETERS],
   create: (c) =>
@@ -456,6 +493,7 @@ export const CORE_ADAPTERS: readonly ProviderAdapter[] = [
   tripoAdapter,
   stabilityAdapter,
   elevenlabsAdapter,
+  geminiAdapter,
   openaiCompatibleAdapter,
   scriptedAdapter,
 ];

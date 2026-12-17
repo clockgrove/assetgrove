@@ -8,3 +8,4 @@ minimumReleaseAgeExclude:
   - ai@7.0.173
 allowBuilds:
   esbuild: false
+  protobufjs: false

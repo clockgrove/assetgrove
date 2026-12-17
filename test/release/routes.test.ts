@@ -116,7 +116,7 @@ test("with no provider entry a route's refusal names what to declare: init's ada
   };
   assert.deepEqual(declare("edit"), ["vercel-ai-gateway"]);
   assert.deepEqual(declare("model3d"), ["tripo"]);
-  assert.deepEqual(declare("audio"), ["stability", "elevenlabs"]);
+  assert.deepEqual(declare("audio"), ["stability", "elevenlabs", "gemini"]);
   // No core adapter embeds by default: the refusal still names the route to set.
   assert.equal(declare("embed"), undefined);
 });
