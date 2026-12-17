@@ -14,14 +14,74 @@ export type Env = Record<string, string | undefined>;
 
 export { EnvironmentRefusedError, SettingsError };
 
-/** The key variable each adapter reads by default; settings may name more with `keyEnv`. */
+/**
+ * The key variable each adapter reads by default, and the GitHub approval's reading token; settings
+ * may name more with `keyEnv`. Each is redacted, kept from a developer's commands and scanned for.
+ */
 export const DEFAULT_KEY_ENV = [
   "VERCEL_AI_GATEWAY_API_KEY",
   "OPENROUTER_API_KEY",
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",
+  "ASSETGROVE_GITHUB_TOKEN",
 ] as const;
+
+/**
+ * The read-only GitHub token a GitHub approval is read with (src/confirm/github.ts). Redacted like
+ * a key, and refused when it can write a comment.
+ */
+export const GITHUB_TOKEN_ENV = "ASSETGROVE_GITHUB_TOKEN";
+
+/** `$ASSETGROVE_GITHUB_TOKEN` as set; undefined when unset or empty. */
+export function githubToken(env: Env = process.env): string | undefined {
+  return env["ASSETGROVE_GITHUB_TOKEN"] || undefined;
+}
+
+/** A GitHub token of any format (personal, OAuth, user-to-server, server, refresh), anywhere in a value. */
+export const GITHUB_TOKEN_PATTERN = /github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}/g;
+
+/**
+ * The names of the variables that hold a GitHub token other than `$ASSETGROVE_GITHUB_TOKEN`'s:
+ * another credential the agent could comment with. A token counts anywhere in a value, such as in
+ * `https://x:<token>@github.com` or `Bearer <token>`.
+ */
+export function otherGithubTokens(env: Env = process.env): string[] {
+  const own = env["ASSETGROVE_GITHUB_TOKEN"]?.trim();
+  return Object.entries(env)
+    .filter(([name]) => name !== GITHUB_TOKEN_ENV)
+    .filter(([, value]) =>
+      [...(value ?? "").matchAll(GITHUB_TOKEN_PATTERN)].some(([token]) => token !== own),
+    )
+    .map(([name]) => name)
+    .sort();
+}
+
+/**
+ * Git's user-level configuration and credential files: `$GIT_CONFIG_GLOBAL` (else `~/.gitconfig`),
+ * `<XDG config>/git/config`, `~/.git-credentials` and `<XDG config>/git/credentials`, where the
+ * XDG config directory is `$XDG_CONFIG_HOME`, else `~/.config`, on every platform as Git reads it.
+ */
+export function gitUserFiles(env: Env = process.env): { configs: string[]; credentials: string[] } {
+  const home = homeDir(env);
+  const xdg = env["XDG_CONFIG_HOME"];
+  const gitXdg = join(xdg && isAbsolute(xdg) ? xdg : join(home, ".config"), "git");
+  const global = env["GIT_CONFIG_GLOBAL"];
+  return {
+    configs: [
+      global && isAbsolute(global) ? global : join(home, ".gitconfig"),
+      join(gitXdg, "config"),
+    ],
+    credentials: [join(home, ".git-credentials"), join(gitXdg, "credentials")],
+  };
+}
+
+/** GitHub CLI's configuration directory: `$GH_CONFIG_DIR`, else `<configHome>/gh`. */
+export function ghConfigDir(env: Env = process.env, platform: string = process.platform): string {
+  const dir = env["GH_CONFIG_DIR"];
+  if (dir && isAbsolute(dir)) return dir;
+  return join(configHome(env, platform), platform === "win32" ? "GitHub CLI" : "gh");
+}
 
 /**
  * Key variables no adapter names but an SDK reads on its own: the AI Gateway SDK reads

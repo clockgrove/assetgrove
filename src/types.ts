@@ -669,7 +669,20 @@ export interface ProvenanceBinding {
 }
 
 /** How a confirmation was given (design section 7). */
-export type ConfirmationMethod = "headless" | "tty" | "terminal" | "elicitation" | "delegated";
+export type ConfirmationMethod =
+  | "headless"
+  | "tty"
+  | "terminal"
+  | "elicitation"
+  | "delegated"
+  | "github";
+
+/** What a GitHub approval records: the approving login, its comment and when it was made. */
+export interface GithubApprovalFields {
+  approver: string;
+  url: string;
+  at: string;
+}
 
 /**
  * A person's confirmation of a spend, pick or write, as written to
@@ -701,6 +714,8 @@ export interface ConfirmationRecord {
   /** For method `delegated`: the person whose settings delegated it, and the scope that did. */
   delegatedBy?: string;
   scope?: "pick" | "spend";
+  /** For method `github`: the approver, their comment's URL and when they made it. */
+  github?: GithubApprovalFields;
   /** The method is what the channel reported; Assetgrove cannot prove a person answered. */
   selfReported: true;
   /** A spend's command, from the confirmed request. */

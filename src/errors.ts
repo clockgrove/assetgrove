@@ -47,6 +47,7 @@ export const EXIT = {
   storage_unset: 2,
   storage_failed: 2,
   storage_path_unsafe: 2,
+  github_approval_refused: 2,
   cap_refused: 3,
   provider_limit_undeclared: 3,
   provider_limit_mismatch: 3,
@@ -62,6 +63,7 @@ export const EXIT = {
   license_refused: 7,
   confirmation_required: 8,
   confirmation_declined: 8,
+  github_approval_pending: 8,
   prompt_refused: 9,
 } as const satisfies Record<string, Exclude<keyof typeof EXIT_MEANING, 0>>;
 

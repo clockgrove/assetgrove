@@ -37,6 +37,7 @@ const DESIGN: Record<number, string[]> = {
     "storage_unset",
     "storage_failed",
     "storage_path_unsafe",
+    "github_approval_refused",
   ],
   3: ["cap_refused", "provider_limit_undeclared", "provider_limit_mismatch", "spend_hold"],
   4: ["provider_error", "install_failed"],
@@ -49,7 +50,7 @@ const DESIGN: Record<number, string[]> = {
     "storage_missing",
   ],
   7: ["license_refused"],
-  8: ["confirmation_required", "confirmation_declined"],
+  8: ["confirmation_required", "confirmation_declined", "github_approval_pending"],
   9: ["prompt_refused"],
 };
 

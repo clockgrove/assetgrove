@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Generates game assets through generation models and hands them to a game's own asset pipeline with full provenance.",
   "keywords": [
     "game-assets",
@@ -81,6 +81,8 @@
     "@gltf-transform/extensions": "4.5.1",
     "@jsquash/webp": "1.5.0",
     "@modelcontextprotocol/server": "2.4.0",
+    "@octokit/core": "7.0.8",
+    "@octokit/plugin-paginate-rest": "16.0.0",
     "@xprite/pixelate": "0.2.3",
     "ai": "7.1.1",
     "ajv": "8.20.0",

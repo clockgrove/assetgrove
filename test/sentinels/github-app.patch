@@ -1,0 +1,6 @@
+Must fail: test/github-approval.test.ts
+--- a/src/confirm/github.ts
++++ b/src/confirm/github.ts
+@@ -203 +203 @@
+-    if (comment.performed_via_github_app !== null) {
++    if (comment.performed_via_github_app === undefined) {

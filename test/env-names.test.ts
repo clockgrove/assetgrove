@@ -29,6 +29,9 @@ const ALLOWED = [
   "TRIPO_API_KEY",
   "ASSETGROVE_CONFIG",
   "ASSETGROVE_WORK_ITEM",
+  "ASSETGROVE_GITHUB_TOKEN",
+  "GH_CONFIG_DIR",
+  "GIT_CONFIG_GLOBAL",
   "XDG_CONFIG_HOME",
   "XDG_STATE_HOME",
   "APPDATA",
@@ -79,6 +82,7 @@ const DYNAMIC_READERS = new Set([
   "windowsSearchPath",
   "isolateForSettings",
   "replaceEnv",
+  "otherGithubTokens",
 ]);
 
 function files(dir: string, pattern: RegExp): string[] {

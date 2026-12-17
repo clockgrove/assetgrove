@@ -18,6 +18,9 @@ import { savePending } from "./confirm/pending.ts";
 import type { ConfirmPort, ConfirmRequest } from "./confirm/prompt.ts";
 import type { RequestConfirmation } from "./confirm/index.ts";
 import { delegatedFields, delegationFor } from "./confirm/delegation.ts";
+import { confirmOnGithub } from "./confirm/github.ts";
+import type { GithubWait } from "./confirm/github.ts";
+import type { GithubApprovalFields } from "./types.ts";
 import { loadSettings } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
@@ -52,7 +55,13 @@ export interface CommandIdentity {
 }
 
 /** How a command came to be approved. */
-export type ApprovalMethod = "settings" | "tty" | "terminal" | "elicitation" | "delegated";
+export type ApprovalMethod =
+  | "settings"
+  | "tty"
+  | "terminal"
+  | "elicitation"
+  | "delegated"
+  | "github";
 
 /** A command step as provenance records it. */
 export interface CommandStep {
@@ -67,6 +76,8 @@ export interface CommandStep {
   scope?: "command";
   client?: string;
   selfReported?: true;
+  /** For method `github`: the approver, their comment's URL and when they made it. */
+  github?: GithubApprovalFields;
 }
 
 /**
@@ -83,6 +94,7 @@ export interface ApprovalGate {
     | "contentCredentials"
     | "audio"
     | "delegation"
+    | "githubApproval"
     | "storage"
   >;
   prompt?: ConfirmPort;
@@ -99,8 +111,10 @@ export interface ApprovalRecord {
   files: Record<string, string>;
   /** The projects (`CommandIdentity.root`) a person approved the command in. */
   roots: string[];
-  method: "tty" | "terminal" | "elicitation";
+  method: "tty" | "terminal" | "elicitation" | "github";
   at: string;
+  /** For method `github`: the approver, their comment's URL and when they made it. */
+  github?: GithubApprovalFields;
 }
 
 /** The `error.confirmation` of a gated command no one approved. */
@@ -126,21 +140,28 @@ export interface SettingsConfirmation {
   change: object;
 }
 
-/** What exit 8 asks a person to confirm: a command, or a spend, pick, write or settings request. */
-export type Confirmation = CommandConfirmation | RequestConfirmation | SettingsConfirmation;
+/**
+ * What exit 8 asks a person to confirm: a command, or a spend, pick, write or settings request;
+ * with `github` when it waits for, or was declined by, a person on GitHub (src/confirm/github.ts).
+ */
+export type Confirmation = (CommandConfirmation | RequestConfirmation | SettingsConfirmation) & {
+  github?: GithubWait;
+};
+
+/** The exit-8 codes: no one confirmed, a person declined, or it waits for a GitHub approval. */
+export type ConfirmationCode =
+  | "confirmation_required"
+  | "confirmation_declined"
+  | "github_approval_pending";
 
 /**
  * Exit 8: a person must confirm (`confirmation_required` or `_declined`). A paid call outside any
  * run has no request to name, so its confirmation is absent.
  */
 export class ConfirmationError extends Error {
-  readonly code: "confirmation_required" | "confirmation_declined";
+  readonly code: ConfirmationCode;
   readonly confirmation: Confirmation | undefined;
-  constructor(
-    code: "confirmation_required" | "confirmation_declined",
-    message: string,
-    confirmation?: Confirmation,
-  ) {
+  constructor(code: ConfirmationCode, message: string, confirmation?: Confirmation) {
     super(message);
     this.name = "ConfirmationError";
     this.code = code;
@@ -347,6 +368,7 @@ export async function writeApproval(
   configDir: string,
   identity: CommandIdentity,
   method: ApprovalRecord["method"],
+  github?: GithubApprovalFields,
 ): Promise<string> {
   const earlier = await readRecord(configDir, identity.hash);
   const record: ApprovalRecord = {
@@ -359,6 +381,7 @@ export async function writeApproval(
     roots: [...new Set([...(earlier?.roots ?? []), identity.root])],
     method,
     at: new Date().toISOString(),
+    ...(github !== undefined && { github }),
   };
   const path = approvalPath(configDir, identity.hash);
   await mkdir(dirname(path), { recursive: true });
@@ -411,7 +434,9 @@ async function recordDelegated(stateDir: string, step: CommandStep, cwd: string)
  * `delegation` with the `command` scope, for this run only (it writes no approval record, only
  * the delegated record under `<stateDir>/delegated`); under headless settings nothing else
  * counts; the prompt, whose accept writes that record.
- * Otherwise the request is saved to `<stateDir>/pending/<hex>.json` and exit 8 carries the command.
+ * Otherwise the request is saved to `<stateDir>/pending/<hex>.json`; with `githubApproval` set, an
+ * approval on GitHub writes that record (method `github`, src/confirm/github.ts), else exit 8
+ * carries the command.
  */
 export async function requireApproval(
   identity: CommandIdentity,
@@ -461,6 +486,16 @@ export async function requireApproval(
     return step(gate.prompt.method);
   }
   await savePending(settings.stateDir, request);
+  if (settings.githubApproval !== undefined) {
+    const github = await confirmOnGithub(
+      request,
+      settings.githubApproval,
+      asked,
+      settings.stateDir,
+    );
+    await writeApproval(settings.configDir, identity, "github", github);
+    return { ...step("github"), github };
+  }
   throw new ConfirmationError(
     "confirmation_required",
     `${named(identity)} ${JSON.stringify(identity.argv)} in ${identity.cwd} needs approval; run: ${asked.confirmCommand}`,

@@ -55,6 +55,17 @@ export interface Delegation {
   note?: string;
 }
 
+/**
+ * The developer settings' `githubApproval` block: where no form or terminal can ask, a person
+ * approves on GitHub with an account in `approvers` (src/confirm/github.ts).
+ */
+export interface GithubApproval {
+  /** The repository whose pull requests carry the requests, as `owner/name`. */
+  repository: string;
+  /** The GitHub logins whose comment approves. */
+  approvers: string[];
+}
+
 export const LIMIT_KINDS = [
   "key-budget",
   "team-budget",
@@ -200,6 +211,13 @@ const settingsSchema = z.strictObject({
       note: z.string().optional(),
     })
     .optional(),
+  /** Confirmations a person gives on GitHub where no form or terminal can ask (src/confirm/github.ts). */
+  githubApproval: z
+    .strictObject({
+      repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/, "must be owner/name"),
+      approvers: z.array(z.string().regex(/^[A-Za-z0-9-]+$/, "must be a GitHub login")).min(1),
+    })
+    .optional(),
   caps: z
     .strictObject({ runUsd: usd.optional(), dailyUsd: usd.optional(), workItemUsd: usd.optional() })
     .optional(),
@@ -245,7 +263,16 @@ const settingsSchema = z.strictObject({
     })
     .optional(),
   confirmedBy: z
-    .record(name, z.strictObject({ method: name, at: name, client: z.string().optional() }))
+    .record(
+      name,
+      z.strictObject({
+        method: name,
+        at: name,
+        client: z.string().optional(),
+        approver: z.string().optional(),
+        url: z.string().optional(),
+      }),
+    )
     .optional(),
   search: searchSchema.optional(),
   /** Storage levels: the store restricted media goes to, and which repositories are public (docs/storage.md). */
@@ -297,6 +324,11 @@ export interface Settings {
    * within `scopes`, a confirmation that would ask a person is answered and recorded `delegated`.
    */
   delegation?: Delegation;
+  /**
+   * Set only by a person editing the file: where no form or terminal can ask, a confirmation is
+   * given on GitHub by one of `approvers` and recorded `github`.
+   */
+  githubApproval?: GithubApproval;
   caps: { runUsd: number; dailyUsd: number; workItemUsd: number };
   providers: Record<string, ProviderSettings>;
   roles: NonNullable<SettingsFile["roles"]>;
@@ -576,6 +608,7 @@ function complete(
     mode: file.headless ? "headless" : "attended",
     ...(file.headless && { headless: file.headless }),
     ...(file.delegation && { delegation: file.delegation }),
+    ...(file.githubApproval && { githubApproval: file.githubApproval }),
     caps: { ...DEFAULT_CAPS, ...file.caps },
     providers: file.providers ?? {},
     roles: file.roles ?? {},
