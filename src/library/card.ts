@@ -26,7 +26,7 @@ import type { CardSummary, SummaryEntry } from "./summary.ts";
 import type { MediaEvidence } from "./media-metadata.ts";
 
 /**
- * The fields Assetgrove writes, in the order a card lists them. `form` and `tempo` are owned on a
+ * The fields Assetgrove writes, in the order a card lists them. `form`, `tempo`, `edit` and `reference` are owned on a
  * `music` card only (`machineFieldsOf`); on any other card they are person fields.
  */
 export const MACHINE_FIELDS = [
@@ -43,6 +43,8 @@ export const MACHINE_FIELDS = [
   "facing",
   "form",
   "tempo",
+  "edit",
+  "reference",
   "state",
   "version",
   "bible",
@@ -57,7 +59,7 @@ export const MACHINE_FIELDS = [
 export const PERSON_FIELDS = ["title", "description", "tags"] as const;
 
 /** The fields Assetgrove owns on a `music` card only. */
-export const MUSIC_MACHINE_FIELDS: readonly string[] = ["form", "tempo"];
+export const MUSIC_MACHINE_FIELDS: readonly string[] = ["form", "tempo", "edit", "reference"];
 
 /** The fields Assetgrove owns on every card, whatever its kind. */
 export const OWNED_FIELDS: readonly string[] = MACHINE_FIELDS.filter(
@@ -109,6 +111,8 @@ const cardSchema = z.looseObject({
   animationFamily: z.string().optional(),
   action: z.string().optional(),
   facing: z.string().optional(),
+  edit: z.looseObject({ parent: hex64 }).optional(),
+  reference: z.looseObject({ sha256: hex64 }).optional(),
   state: z.enum(["approved", "rejected", "changes-requested", "pending"]).optional(),
   version: z.number().int().positive().optional(),
   bible: z.string().optional(),
@@ -247,6 +251,10 @@ export interface MachineInput {
   form?: string;
   /** A `music` spec's requested tempo, in beats per minute. */
   tempo?: number;
+  /** A `music` candidate's edit of a parent master: the parent's sha256 and the operation. */
+  edit?: Record<string, unknown>;
+  /** A `music` candidate's reference master, by sha256. */
+  reference?: { sha256: string };
   /** The Assetgrove version, e.g. "0.2.0". */
   assetgrove: string;
   media?: MediaEvidence;
@@ -346,6 +354,8 @@ export function machineFields(input: MachineInput): Record<string, unknown> {
     ...(input.facing !== undefined && { facing: input.facing }),
     ...(input.form !== undefined && { form: input.form }),
     ...(input.tempo !== undefined && { tempo: input.tempo }),
+    ...(input.edit !== undefined && { edit: input.edit }),
+    ...(input.reference !== undefined && { reference: input.reference }),
     state: versionStatus(review, current.sha256),
     version: versionNumber(review, current.sha256),
     bible: provenance.bibleVersion,
