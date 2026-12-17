@@ -127,7 +127,7 @@ The target profile's `handoff` lists presets, applied in order at `pick` and `wr
 
 ## Sound
 
-The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and, where its spec declares a loop, its loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it, as `init`'s `audioQuestions` ask. The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`, and its SDK `@elevenlabs/elevenlabs-js` beside Assetgrove; a free tier is refused). With both configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
+The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and, where its spec declares a loop, its loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it, as `init`'s `audioQuestions` ask. The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`, and its SDK `@elevenlabs/elevenlabs-js` beside Assetgrove; a free tier is refused) and Gemini (Lyria 4: `GEMINI_API_KEY`, and its SDK `@google/genai` beside Assetgrove; music only, 45 to 307 s, 48 kHz profiles only). With more than one configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
 
 ## Exit codes
 
@@ -160,7 +160,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 
 - `VERCEL_AI_GATEWAY_API_KEY`: the Vercel AI Gateway key. Not needed for `--dry-run` or `--provider-script`.
 - `TRIPO_API_KEY`: the Tripo key, for the 3D calls of a `character-3d` or `prop-3d` stage.
-- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
+- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
 - Keys come only from the server's environment, never the agent's shell; `docs/keys.md` in the repository has each harness's recipe.
 - `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls are free and unrecorded; `--cap` still applies.
 - Caps come from the developer settings: `caps.runUsd`, `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`. `--cap`, a run options file's `capUsd` and a command's own lower default may only lower the run cap; `capSource` names which applied. A profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the other two.
@@ -173,7 +173,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 | Host                                                                         | Reached by                                                                                                                       |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `ai-gateway.vercel.sh`                                                       | Paid commands (those `estimate` takes) whose routes are on the gateway. A `baseURL` on the gateway entry in the settings moves it. |
-| `api.openai.com`, `api.anthropic.com`, `api.stability.ai`, `api.elevenlabs.io` | Only operations the settings route to that adapter.                                                                              |
+| `api.openai.com`, `api.anthropic.com`, `api.stability.ai`, `api.elevenlabs.io`, `generativelanguage.googleapis.com` | Only operations the settings route to that adapter.                                                                              |
 | `api.tripo3d.ai`, and the download URL each Tripo task returns               | `stage` of a `character-3d` or `prop-3d` spec.                                                                                   |
 | Each configured gateway or Tripo provider with a key                         | `spend check` and `settings check`, to read the balance. Free.                                                                   |
 | `api.elevenlabs.io` (`GET /v1/user/subscription`)                            | When that provider is configured: `doctor`, the plan step of a request with a job routed to it (`--dry-run` too), and each call. |

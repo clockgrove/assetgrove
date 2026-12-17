@@ -116,4 +116,5 @@
 | `clips3d`            | `tripo`             | `tripo/animate-retarget-v2.5-20260210` | call            | 0.2    |         |           |            | 0.2         |               |          | 2026-11-10 |
 | `audio`              | `stability`         | `stable-audio-2.5`                     | generation      | 0.08   |         |           |            | 0.08        |               |          | 2026-11-18 |
 | `audio`              | `elevenlabs`        | `eleven_text_to_sound_v3`              | generation      | 0.06   |         |           |            | 0.06        |               |          | 2026-11-18 |
+| `audio`              | `gemini`            | `lyria-4`                              | generation      | 0.1    |         |           |            | 0.1         |               |          | 2026-12-15 |
 <!-- prices:end -->

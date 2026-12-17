@@ -2,11 +2,11 @@
 
 A pack (extension) adds asset kinds, engine presets and provider adapters. Core registers its own through the same contract (`src/extensions/core.ts`):
 
-| What     | Core's                                                                                                          |
-| -------- | --------------------------------------------------------------------------------------------------------------- |
-| Kinds    | `still`, `sprite-strip`, `character-3d`, `prop-3d`, `sfx`, `ambience`, `music`                                  |
-| Presets  | `manifest`, `atlas-json`, `aseprite-json`, `atlas-pack`, `unity`, `tiled`                                       |
-| Adapters | `vercel-ai-gateway`, `anthropic`, `openai`, `openai-compatible`, `tripo`, `stability`, `elevenlabs`, `scripted` |
+| What     | Core's                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Kinds    | `still`, `sprite-strip`, `character-3d`, `prop-3d`, `sfx`, `ambience`, `music`                                            |
+| Presets  | `manifest`, `atlas-json`, `aseprite-json`, `atlas-pack`, `unity`, `tiled`                                                 |
+| Adapters | `vercel-ai-gateway`, `anthropic`, `openai`, `openai-compatible`, `tripo`, `stability`, `elevenlabs`, `gemini`, `scripted` |
 
 The packs in this repository, each under `packages/` with its own skill:
 

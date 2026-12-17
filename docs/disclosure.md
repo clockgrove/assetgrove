@@ -23,6 +23,7 @@ Every PNG, JPEG, WebP, WAV and `.m4a` file a hand-off writes also carries a sign
 
 - Its `c2pa.actions.v2` assertion records `c2pa.created` with the IPTC source type and the models as `softwareAgent`.
 - The assertion `org.clockgrove.assetgrove.input` names the sha256 of the signed bytes, the certificate's sha256 and whether it is the development certificate.
+- A WAV whose provider source carried its own C2PA manifest (Lyria 4) names that file, kept as the artifact `provider-source.wav`, as a `componentOf` ingredient titled `vendor <file>`.
 - An asset adopted with `library adopt` ([library.md](library.md#review-actions)) records `c2pa.opened` of the AI-made original, as its `parentOf` ingredient, then `c2pa.edited` with source type `compositeWithTrainedAlgorithmicMedia`.
 
 The signer is the certificate and key in the developer settings' `contentCredentials`, else a local development certificate created once in the state directory ([settings.md](settings.md#content-credentials)). The hand-off result and the provenance record which certificate signed; with the development certificate the result carries a `warning`. Re-running a hand-off on an unchanged asset, signed by the same certificate, leaves the file's bytes as they were.
@@ -58,7 +59,7 @@ The `disclosure` tool takes the same arguments. It reads the cards under `root` 
 - provider terms, each with the date its route recorded (`providerTermsAsOf`);
 - content credentials: how many assets were signed and by which certificate. When the development certificate signed any, a note says no C2PA trust list holds it and a recognised certificate should replace it before release;
 - draft text for Steam's AI content survey and itch.io's AI disclosure, with tags;
-- `sounds`: one line per audio asset, also appended to the Steam and itch.io text. The line reads `Sound: <asset> (<kind>): <models> via <provider>, <plan> plan`. It adds `, non-exclusive` when the output grant says so, and the training opt-out the developer declared for the route. A card without a route record says `route record unavailable`;
+- `sounds`: one line per audio asset, also appended to the Steam and itch.io text. The line reads `Sound: <asset> (<kind>): <models> via <provider>, <plan> plan`. It adds `, non-exclusive` when the output grant says so, and the training opt-out of the route, as `training opt-out <source>: yes since <date>`, where the source is `declared by the developer` or `provider terms`. A card without a route record says `route record unavailable`;
 - `godot` and `playdate`: evidence for the Godot Asset Store's AI disclosure and Playdate Catalog's AI policy. Each has its `policy` URL, the date it was checked (`checkedOn`), `status`, `affectedAssets` and `unresolvedAssets`.
 
 `--out` writes the summary as Markdown to a path inside the current directory. Check the store text against each store's form before submitting it.

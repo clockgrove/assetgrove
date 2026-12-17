@@ -1449,3 +1449,7 @@ By kind of asset, from the bench above:
 **Recommendation.** A first-class additive operation on `google/gemini-4-neon` at `thinkingLevel: "low"` for pixel sprites, icons and low-poly 3D props other than vehicles. `astra` fails the 2D format and costs more in 3D. One candidate per subject and arm; a first judging, before metadata was measured on the delivered files, favoured `neon-low` on all sprites.
 
 **No operation, default or route changes here; the maintainer decides.**
+
+## Lyria 4 goes direct through Google's SDK (#1115, 2026-12-16)
+
+The AI Gateway does not list Lyria (checked 2026-12-15), so Lyria 4 is called through a direct `gemini` adapter on the official `@google/genai` SDK (Apache-2.0), as `@elevenlabs/elevenlabs-js` is for ElevenLabs. It is an optional peer, because it pulls `google-auth-library` and `protobufjs`, whose install script stays off ([packaging](#packaging)). The key is `GEMINI_API_KEY`, the host `generativelanguage.googleapis.com`.

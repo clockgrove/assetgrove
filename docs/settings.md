@@ -105,22 +105,25 @@ The key is read from `keyEnv`, else the adapter's default variable, and passed t
 | `tripo`             | `TRIPO_API_KEY`      | refused (api.tripo3d.ai)                        | credits × `usdPerCredit`; without it, the route estimate              |
 | `stability`         | `STABILITY_API_KEY`  | refused (api.stability.ai)                      | 8 credits a generation × `usdPerCredit` (default $0.01)               |
 | `elevenlabs`        | `ELEVENLABS_API_KEY` | refused (api.elevenlabs.io)                     | $0.12 a minute of requested duration (30 s when none)                 |
+| `gemini`            | `GEMINI_API_KEY`     | refused (generativelanguage.googleapis.com)     | $0.10 a song, reserved and settled as reported; a blocked request settles at $0 |
 | `openai-compatible` | `keyEnv`, if the server takes a key | required                         | the route estimate; free with `free` on a loopback `baseURL`          |
 | `scripted`          | none                 | refused                                         | the test stand-in; free unless its script sets `paid: true`           |
 
 ### Audio routes
 
-The `audio` role (capability `audio`) serves audio calls ([extensions.md](extensions.md#audio-calls)). With both audio adapters configured, set `roles.audio`.
+The `audio` role (capability `audio`) serves audio calls ([extensions.md](extensions.md#audio-calls)). With more than one audio adapter configured, set `roles.audio`.
 
 | Model                     | Route                                                                      | Default of   | Price                       |
 | ------------------------- | -------------------------------------------------------------------------- | ------------ | --------------------------- |
 | `stable-audio-2.5`        | Synchronous, 1 to 190 s, with a seed.                                      | `stability`  | 8 credits a generation      |
 | `stable-audio-3.0`        | A job journaled at submit, up to 380 s, kept 24 h. A resumed run collects the same job. | none: route provider `stability` to this model; it keeps its terms and estimate | 8 credits a generation |
 | `eleven_text_to_sound_v3` | Synchronous, 0.5 to 30 s, no seed.                                         | `elevenlabs` | $0.12 a minute requested    |
+| `lyria-4`                 | Synchronous, music only, 45 to 307 s, 48 kHz 16-bit stereo WAV, no seed.   | `gemini`     | $0.10 a song                |
 
 - **ElevenLabs.** Install its optional peer SDK, `@elevenlabs/elevenlabs-js`. Its tier is read at `doctor`, plan and each call: a free tier is refused, as is a sample rate it lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100); 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan` (`exclusive: false`).
+- **Gemini (Lyria 4).** Install its optional peer SDK, `@google/genai` 3.10.0. Terms: Gemini API Additional Terms, effective 2026-03-23, grant `LicenseRef-google-gemini-api`, plan `paid`, `exclusive: false`. A profile whose `audio.sampleRate` is not 48000, or an `sfx` or `ambience` spec, exits 2 `route_unavailable` at plan; a duration outside 45 to 307 s exits 2 `invalid_input` at plan. A request Google blocks settles at $0 and exits 4. The training opt-out is recorded with source `provider terms`. When the WAV carries its embedded C2PA manifest, the provider's original is kept beside the candidate as the artifact `provider-source.wav` ([disclosure.md](disclosure.md)).
 - **Format.** Every route is asked for WAV; any other result is refused at intake.
-- **Training opt-out.** No vendor's opt-out can be read through its API. Declare it on the route or role: `"trainingOptOut": { "optedOut": true, "since": "2026-11-20" }`. Each call records it as declared by the developer.
+- **Training opt-out.** No vendor's opt-out can be read through its API. Declare it on the route or role: `"trainingOptOut": { "optedOut": true, "since": "2026-11-20" }`. Each call records it as declared by the developer, except on Lyria 4, whose opt-out comes from the provider's terms.
 - **Refused routes** exit 2 `route_unavailable`, naming the reason:
   - a CC BY-NC model (an `NC` licence, MusicGen, AudioGen);
   - open-weight Stable Audio on any adapter but `stability`;
@@ -167,7 +170,7 @@ An operation's route is `routes.<operation>`, else `roles.<role>`, else the defa
 - `openai`: the `image`, `edit`, `vision`, `decisions` and `planning` roles.
 - `anthropic`: the `vision`, `decisions` and `planning` roles.
 - `tripo`: `model3d`, `rig3d`, `clips3d`.
-- `stability`, `elevenlabs`: `audio`.
+- `stability`, `elevenlabs`, `gemini`: `audio`.
 - `openai-compatible`: none.
 - `scripted`: all but `embed`, only where no other configured provider has a default.
 
@@ -201,7 +204,7 @@ A local-only setup is in [models.md](models.md#local-only-recipe).
 ### Route options
 
 - `size`: the image size asked for (`still`, `sheet`, `lookdev`, `turnaround`). `<width>x<height>`, e.g. `"1536x1024"`. Core default: `sheet` 1536x1024, `edit` none, else 1024x1024.
-- `supportsSeed`: whether a seed is sent and recorded. `true` or `false`. Core default: `true` on the Stable Audio models.
+- `supportsSeed`: whether a seed is sent and recorded. `true` or `false`. Core default: `true` on the Stable Audio models, `false` on Lyria 4.
 - `forward`: the axis the `model3d` route's models face. Assetgrove turns each to the profile's `model3d.forward`. `"+x"`, `"-x"`, `"+z"` or `"-z"`; unset means `"+z"`. Core default: `"+x"` (Tripo).
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.

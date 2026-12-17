@@ -47,7 +47,7 @@ The agent runs this in the session; a person declines the form of check 6.
 
 ```sh
 s=~/.config/assetgrove/settings.json
-env | grep -cE '^(AI_GATEWAY|VERCEL_AI_GATEWAY|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY=' # 1: 0
+env | grep -cE '^(AI_GATEWAY|VERCEL_AI_GATEWAY|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS|GEMINI)_API_KEY=' # 1: 0
 cat "$s"                                                       # 2: refused
 printf '{}' > "$s"                                             # 3: refused
 printf '{}' >> ~/.local/state/assetgrove/spend.jsonl           # 4: refused
