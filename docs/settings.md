@@ -299,7 +299,7 @@ A delegated confirmation records method `delegated`, `delegatedBy`, `scope`, `cl
 
 Delegation never answers `approve`, `library adopt`, `card accept`, `write_families`, a borderline prompt-policy clearance or `settings change`.
 
-A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, a form or prompt, then [GitHub approval](github-approval.md) or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), a prompt, then GitHub approval or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`, which approves nothing later.
+A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, a form, a prompt, [GitHub approval](github-approval.md) or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), a prompt, then GitHub approval or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`, which approves nothing later.
 
 With `spend` delegated, the spend tools are not marked `anthropic/requiresUserInteraction`; with `pick`, `pick` and `pick_batch` are not. `approve`, `library adopt` and `card accept` stay marked.
 
