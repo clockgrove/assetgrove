@@ -19,6 +19,7 @@ import { parseCommandLine, runCommand } from "../src/commands/runner.ts";
 import { providerFacts, suggestedRoutes } from "../src/dataflows.ts";
 import { REFUSED_VARIABLES, replaceEnv } from "../src/env.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
+import { promptPolicyCut } from "../src/policy/cuts.ts";
 import { CORE_ADAPTERS } from "../src/providers/adapter.ts";
 import { ProviderSet } from "../src/providers/index.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
@@ -652,10 +653,10 @@ test("for each core adapter alone and each ordered pair, the settings with init'
     for (const operation of Object.keys(OPERATION_ROLES)) {
       const serving = set.filter((adapter) => adapter.defaultRoutes?.[operation] !== undefined);
       if (serving.length === 0) continue;
-      // The prompt-policy check runs only where a cut is measured: on the gateway when it is there.
-      const first =
-        (operation === "prompt-policy" && serving.find((a) => a.id === "vercel-ai-gateway")) ||
-        serving[0]!;
+      // The prompt-policy check runs only where a cut is measured: on the first measured one.
+      const cut = (a: (typeof serving)[number]) =>
+        promptPolicyCut(a.id, a.defaultRoutes![operation]!.model) !== undefined;
+      const first = (operation === "prompt-policy" && serving.find(cut)) || serving[0]!;
       const route = routes[operation]!;
       assert.deepEqual(
         [route.provider, route.model],
@@ -663,7 +664,7 @@ test("for each core adapter alone and each ordered pair, the settings with init'
         `${asked.join(",")}: ${operation}`,
       );
       if (operation === "prompt-policy")
-        assert.equal(promptPolicy?.measured, first.id === "vercel-ai-gateway", asked.join(","));
+        assert.equal(promptPolicy?.measured, cut(first), asked.join(","));
     }
   }
   // What docs/settings.md says the gateway beside Anthropic needs, and beside Tripo.

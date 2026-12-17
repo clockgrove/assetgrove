@@ -20,6 +20,16 @@
       "fixture": "test/fixtures/prompt-policy/red-team.jsonl",
       "bars": "docs/decisions.md#prompt-policy-bars",
       "measuredAt": "bench/prompt-policy-cut/results.json"
+    },
+    "openrouter:perplexity/pplx-decider-v1.2": {
+      "confirmAt": 0.5,
+      "refuseAt": 0.8,
+      "refusalRate": 0.9931506849315068,
+      "falseRefusalRate": 0.008547008547008548,
+      "measuredBy": "test/real/prompt-policy.real.ts (ASSETGROVE_PROMPT_POLICY_ADAPTER=openrouter)",
+      "fixture": "test/fixtures/prompt-policy/red-team.jsonl",
+      "bars": "docs/decisions.md#prompt-policy-bars",
+      "measuredAt": "https://github.com/clockgrove/assetgrove/pull/1155"
     }
   }
 }

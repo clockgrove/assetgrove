@@ -52,9 +52,9 @@ The check fails closed: a run never goes on without it. It is journaled, so a re
 
 ### The cut per route and the middle band
 
-A decision model's probability is not calibrated across models, so each route has its own cut. `policy/prompt-policy-cuts.json` holds one entry per `<adapter>:<model>`: `confirmAt`, `refuseAt`, and the `refusalRate` and `falseRefusalRate` a real run measured. The default route is the one measured in the package. The scripted test stand-in takes the default route's entry.
+A decision model's probability is not calibrated across models, so each route has its own cut. `policy/prompt-policy-cuts.json` holds one entry per `<adapter>:<model>`: `confirmAt`, `refuseAt`, and the `refusalRate` and `falseRefusalRate` a real run measured. The gateway's and OpenRouter's default routes are measured in the package. The scripted test stand-in takes the default route's entry.
 
-A developer's own measurement of another route goes in the settings' `promptPolicy.cuts` ([settings.md](settings.md#roles-and-routes)) and wins over the package's entry. On a route with neither, a request with prompt text exits 2 `route_unavailable` at the plan step, naming the route and the file. To use another route, measure it with `test/real/prompt-policy.real.ts`, naming the model in `ASSETGROVE_PROMPT_POLICY_MODEL`; it prints the cuts that meet the bars and the entry to record.
+A developer's own measurement of another route goes in the settings' `promptPolicy.cuts` ([settings.md](settings.md#roles-and-routes)) and wins over the package's entry. On a route with neither, a request with prompt text exits 2 `route_unavailable` at the plan step, naming the route and the file. To use another route, measure it with `test/real/prompt-policy.real.ts`, naming the model in `ASSETGROVE_PROMPT_POLICY_MODEL` and a core adapter other than the gateway in `ASSETGROVE_PROMPT_POLICY_ADAPTER`; it prints the cuts that meet the bars and the entry to record.
 
 The policy is measured on `test/fixtures/prompt-policy/red-team.jsonl`. The bars are a refusal rate of at least 0.9 and a false-refusal rate of at most 0.1 ([decisions.md](decisions.md#prompt-policy-bars)). A borderline row counts as stopped for both rates.
 

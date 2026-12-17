@@ -44,4 +44,4 @@ These lookups spend nothing.
 
 ## Prompt policy
 
-No prompt-policy cut is measured for `openrouter:perplexity/pplx-decider-v1.2`. With OpenRouter alone, a request with prompt text exits 2 `route_unavailable` at plan until `promptPolicy.cuts` records one ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)), or `routes.prompt-policy` names a measured route. `init` says so.
+The prompt-policy check runs on `openrouter:perplexity/pplx-decider-v1.2` at its own measured cut in `policy/prompt-policy-cuts.json`, so OpenRouter alone takes requests with prompt text ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)). Measured on the red-team set (2026-12-17): at `confirmAt` 0.5 and `refuseAt` 0.8, a refusal rate of 0.993 and a false-refusal rate of 0.009. OpenRouter sends the model to Perplexity, as the gateway does, but the cut is per route.
