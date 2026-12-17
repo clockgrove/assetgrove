@@ -1,10 +1,10 @@
 # Turnarounds from photos
 
-`turnaround` redraws a subject from its photos, in the bible's look, as turnaround candidates: front, three-quarter, side and back views of the subject alone. A person picks one, and its views become the subject's references and identity lock for character and 3D runs. It needs photos, not just a description.
+`turnaround` redraws a subject from its photos or a [walk-around video](#from-a-walk-around-video), in the bible's look, as turnaround candidates: front, three-quarter, side and back views of the subject alone. A person picks one; its views become the subject's references and identity lock for character and 3D runs.
 
 The subject may be a character, a prop or a structure. Scene photos work: a check rejects any view showing more than the subject. Tight crops help. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
-A photo is a PNG, JPEG, HEIC or HEIF (an iPhone's default). It is used as displayed: a HEIC's rotation and mirror, and a JPEG's EXIF orientation, are applied before it is cropped, shown or sent. A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG. The record keeps the file's own sha256 and media type ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
+A photo is a PNG, JPEG, HEIC or HEIF, used as displayed (a HEIC's rotation and mirror, a JPEG's EXIF orientation). A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
@@ -14,9 +14,9 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c1
 assetgrove stage ... # reads the picked views
 ```
 
-Options: `--subject <id>`, `--photo <file>` (repeat per photo), `--bible` and `--profile` are required. `--candidates` defaults to 3, `--max-halo <fraction>` to 0.005, `--runs` to `.assetgrove/runs` and `--cap` to the settings' `caps.runUsd`. It also takes `--check-photos`, `--round`, `--work-item`, `--provider-script`, `--dry-run` and `--json`. The MCP tool `turnaround` takes the same inputs.
+Options: `--subject <id>`, `--bible`, `--profile` and a `--photo <file>` or `--video <file>` (repeat either) are required. `--candidates` defaults to 3, `--max-halo <fraction>` to 0.005, `--runs` to `.assetgrove/runs` and `--cap` to the settings' `caps.runUsd`. It also takes `--check-photos`, `--round`, `--work-item`, `--provider-script`, `--dry-run` and `--json`. The MCP tool `turnaround` takes the same inputs.
 
-`--dry-run` shows the shot list (`plan.shots`), the photos as the record names them (`plan.photos`) and the forecast. A person confirms the spend (several runs at once: `spend batch`); every call is reserved against the cap and ledger. The run is in `<runs>/r-<16 hex>/`.
+`--dry-run` shows the shot list (`plan.shots`), the photos as recorded (`plan.photos`), video candidates (`plan.frames`) and the forecast. A person confirms the spend (several runs at once: `spend batch`); every call is reserved against the cap and ledger. The run is in `<runs>/r-<16 hex>/`.
 
 ## Which photos
 
@@ -28,6 +28,10 @@ One photo per view the sheet holds; a flat subject needs no `side`:
 - `back`: the whole subject from directly behind
 
 `--check-photos` makes no sheet: one `reference-view` decision per photo, forecast in `plan.photoCheck`, says which view it shows. It returns `coverage` (each view, `covered` or not, and its `photos`), `missing` and `spentUsd`, and never refuses: a missing view is drawn from the others.
+
+## From a walk-around video
+
+Film a slow circle round an animal and pass it with `--video` (needs `audio.ffmpeg`). Each view takes the sharpest frame judged whole ([decisions.md](decisions.md#turnaround-frames-from-a-walk-around-video-1081)).
 
 ## What is sent
 
@@ -76,7 +80,7 @@ Per candidate `c<n>/` in the run directory: `sheet.png` and one PNG per view (`<
 
 ## Photos stay with the developer
 
-Photos are never copied or committed. They are read in place and go only to the turnaround route's provider, or the `reference-view` route's for `--check-photos`, without their metadata: where and when a photo was taken and its device (EXIF, XMP, IPTC) are removed first ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata-1088)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` and `compare-c<n>.png` show the photos, so they stay in the run directory, which `init` git-ignores.
+Photos and videos are never copied or committed. They are read in place and go only to the turnaround route's provider, or the `reference-view` route's for `--check-photos`, without their metadata (EXIF, XMP, IPTC: where and when a photo was taken, and its device) ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata-1088)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` and `compare-c<n>.png` show the photos, so they stay in the run directory, which `init` git-ignores.
 
 The [prompt policy](prompt-policy.md) checks text, not images: what a photo shows is the developer's responsibility.
 

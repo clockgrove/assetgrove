@@ -247,6 +247,8 @@ export interface LoadedReference {
    * reference's role `photo`.
    */
   photo?: true;
+  /** Set on a video's frame given as a photo (src/turnaround-video.ts): its video and time. */
+  frame?: { video: { label: string; sha256: string; mediaType: string }; timeS: number };
 }
 
 /**

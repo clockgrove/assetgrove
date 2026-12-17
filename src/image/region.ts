@@ -185,7 +185,8 @@ export async function readSourceImage(
   baseDir = process.cwd(),
   { reference = false } = {},
 ): Promise<SourceImage> {
-  const { path, selector, mask, use } = splitImageArg(value, option, baseDir);
+  const arg = splitImageArg(value, option, baseDir);
+  const { path, use } = arg;
   const full = resolve(baseDir, path);
   let file: Uint8Array;
   try {
@@ -198,13 +199,28 @@ export async function readSourceImage(
   const pointer = isLfsPointer(file) ? referenceImageProblem(file, full) : undefined;
   if (pointer !== undefined) throw new InputError(`${option} ${full} ${pointer}`);
   const read = noteRead(full, path, file, use === "local" ? suffixSource(option) : undefined);
-  const local = read ? { local: read } : {};
+  const image = await sourceImageOf(file, arg, option, value, { reference });
+  return { ...image, ...(read && { local: read }) };
+}
+
+/**
+ * `readSourceImage`'s part after the read: the image `file`, which option `option`'s `value` gave
+ * through `arg`, as the command uses it. A video's frame takes it too (src/turnaround-video.ts), so
+ * a frame is cropped, masked and sent as a photo is.
+ */
+export async function sourceImageOf(
+  file: Uint8Array,
+  arg: ImageArg,
+  option: string,
+  value: string,
+  { reference = false } = {},
+): Promise<SourceImage> {
+  const { path, selector, mask } = arg;
   const mediaType = sniffMediaType(file);
   const whole = selector === undefined && mask === undefined;
-  if (whole && reference)
-    return { path, ...(await sentImage(file, `${option} ${path}`)), ...local };
+  if (whole && reference) return { path, ...(await sentImage(file, `${option} ${path}`)) };
   if (whole && !isHeif(mediaType) && exifOrientation(file, mediaType) === 1)
-    return { path, bytes: file, mediaType, ...local };
+    return { path, bytes: file, mediaType };
   let image = await decodeAs(file, mediaType, `${option} ${path}`);
   if (selector !== undefined) {
     const box = regionBox(selector, image.width, image.height);
@@ -242,7 +258,6 @@ export async function readSourceImage(
       mediaType,
       ...(embedded !== undefined && { digitalSourceType: embedded }),
     },
-    ...local,
   };
 }
 

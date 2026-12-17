@@ -22,6 +22,8 @@ import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
 import type { DecisionQuestion, GenerationProvider } from "./gateway/provider.ts";
 import { readSourceImage, sourceRecord } from "./image/region.ts";
+import type { SourceImage } from "./image/region.ts";
+import type { FrameChoice } from "./turnaround-video.ts";
 import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import type { ReferenceView } from "./model3d/views.ts";
@@ -96,7 +98,12 @@ export interface TurnaroundRecord {
     mediaType: string;
     region?: string;
     mask?: { path: string; sha256: string };
+    /** A video's frame: the video's label, sha256 and media type, and the frame's time. */
+    video?: { label: string; sha256: string; mediaType: string };
+    timeS?: number;
   }[];
+  /** How each video's frames were chosen, when videos were given (src/turnaround-video.ts). */
+  frames?: FrameChoice[];
   /** The sheet's grid: the subject's declared proportions shape its cells. */
   layout: TurnaroundLayout;
   candidates: TurnaroundCandidate[];
@@ -434,41 +441,54 @@ export async function judgeSubject(
     : { check: NOT_SUBJECT_CHECK, passed: false, reason: failures.join("; "), source: "decision" };
 }
 
-/** How a record names the photos: each by its label, its file's sha256 and media type, and its region. */
+/**
+ * How a record names the photos: each by its label, its file's sha256 and media type, and its
+ * region; a video's frame also by its video's label, sha256 and media type, and its time.
+ */
 export function photoRecords(photos: LoadedReference[]) {
-  return photos.map((p) => ({ label: p.path, ...sourceRecord(p) }));
+  return photos.map((p) => ({
+    label: p.path,
+    ...sourceRecord(p),
+    ...(p.frame && { video: p.frame.video, timeS: p.frame.timeS }),
+  }));
+}
+
+/**
+ * A photo, or a video's frame, as a turnaround sends it: `image` as `readSourceImage` gives it,
+ * labelled `label`, refused when it is no reference image or the contact sheet cannot show it.
+ */
+export function photoReference(image: SourceImage, label: string, name: string): LoadedReference {
+  const { bytes } = image;
+  const problem = referenceImageProblem(bytes, name);
+  if (problem !== undefined) throw new InputError(`the photo ${name} ${problem}`);
+  // The contact sheet shows every photo, and only PNG and JPEG decode here: refuse any
+  // other photo now, before an edit is paid for, not after.
+  try {
+    decodeImage(bytes);
+  } catch (error) {
+    throw new InputError(
+      `the photo ${name} cannot be shown on the contact sheet; give it as a PNG or JPEG`,
+      { cause: error },
+    );
+  }
+  return {
+    role: "photo",
+    photo: true,
+    path: label,
+    mediaType: image.mediaType,
+    bytes,
+    sha256: sha256(bytes),
+    ...(image.region && { region: image.region }),
+    ...(image.local && { local: image.local }),
+  };
 }
 
 /** Reads the photos where they are. Their labels, never their paths, go on into the record. */
 export async function loadPhotos(paths: string[]): Promise<LoadedReference[]> {
-  if (paths.length === 0) throw new InputError("a turnaround needs at least one photo");
   const photos: LoadedReference[] = [];
   for (const [i, path] of paths.entries()) {
     const image = await readSourceImage(path, "--photo", undefined, { reference: true });
-    const { bytes } = image;
-    const full = resolve(image.path);
-    const problem = referenceImageProblem(bytes, full);
-    if (problem !== undefined) throw new InputError(`the photo ${full} ${problem}`);
-    // The contact sheet shows every photo, and only PNG and JPEG decode here: refuse any
-    // other photo now, before an edit is paid for, not after.
-    try {
-      decodeImage(bytes);
-    } catch (error) {
-      throw new InputError(
-        `the photo ${full} cannot be shown on the contact sheet; give it as a PNG or JPEG`,
-        { cause: error },
-      );
-    }
-    photos.push({
-      role: "photo",
-      photo: true,
-      path: `photo ${i + 1}`,
-      mediaType: image.mediaType,
-      bytes,
-      sha256: sha256(bytes),
-      ...(image.region && { region: image.region }),
-      ...(image.local && { local: image.local }),
-    });
+    photos.push(photoReference(image, `photo ${i + 1}`, resolve(image.path)));
   }
   return photos;
 }
@@ -597,6 +617,10 @@ export interface RunTurnaroundOptions {
   /** The run's log: a call that settles above its reservation is reported there. */
   log?: (message: string) => void;
   now?: () => Date;
+  /** The run's budget when calls were made before the sheets (choosing a video's frames). */
+  budget?: Budget;
+  /** The record of how the videos' frames among `photos` were chosen. */
+  frames?: FrameChoice[];
 }
 
 export async function runTurnaround(options: RunTurnaroundOptions): Promise<TurnaroundRecord> {
@@ -613,7 +637,9 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     route !== undefined
       ? { ...routes, [TURNAROUND_OPERATION]: turnaroundRoute(route, layout) }
       : routes;
-  const budget = new Budget(options.capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const budget =
+    options.budget ??
+    new Budget(options.capUsd, ledgerFor(options.ledger, options.provider, profile));
   budget.check(
     plan.reduce((sum, c) => sum + c.estimatedCostUsd, 0),
     `${candidates} turnaround sheet${candidates === 1 ? "" : "s"}`,
@@ -728,6 +754,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     subject,
     bible: { path: resolve(options.biblePath), sha256: options.bibleSha256 },
     photos: photoRecords(photos),
+    ...(options.frames !== undefined && { frames: options.frames }),
     layout,
     candidates: results,
     filtering: [...filtering.values()],

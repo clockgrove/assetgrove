@@ -239,19 +239,20 @@ MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out
 ### `turnaround`
 
 ```text
-turnaround --subject <id> --photo <file>... --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--check-photos] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+turnaround --subject <id> [--photo <file>...] [--video <file>...] --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--check-photos] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Turns a subject's photos, scene photos included, into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
+Turns a subject's photos or walk-around video into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
 
+- `--video` (`audio.ffmpeg`): each view's sharpest frame judged whole goes as a photo.
 - `--check-photos`: no sheet; one `reference-view` decision per photo; returns `coverage`, `missing`, `spentUsd`. `--dry-run`: `plan.shots`, `plan.photoCheck`.
-- Sheets are cut into views and matted. Rejected: an empty cell, a figure touching its cell's edge, a matte's background edge (`--max-halo`, default 0.005), a view showing more than the subject (`turnaround:not-subject`).
+- Rejected: an empty cell, a figure on its cell's edge, a background edge (`--max-halo`), more than the subject (`turnaround:not-subject`).
 - Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.
-- Photos reach only the turnaround provider, or the check's, as displayed, without metadata. Records name label and sha256, never path.
+- Photos reach only the turnaround or check provider, as displayed, without metadata; records name label, sha256, never path.
 
 See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
-MCP tool: `turnaround`, arguments `subject`, `photo` (array of paths), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `checkPhotos`, `workItem`, `runs`, `round`.
+MCP tool: `turnaround`, arguments `subject`, `photo`, `video` (path arrays), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `checkPhotos`, `workItem`, `runs`, `round`.
 
 ### `vary`
 

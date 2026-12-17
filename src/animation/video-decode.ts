@@ -29,11 +29,12 @@ export const VIDEO_DECODE_ARGS: readonly string[] = [
   ...["-fflags", "+bitexact", "-f", "image2", "-start_number", "0", "f%05d.png"],
 ];
 
-function decodeTool(settings: Pick<Settings, "audio">): RegisteredTool {
+/** The tool `video:ffmpeg` on the executable `audio.ffmpeg` names; unset, bad input naming the fix. */
+export function videoTool(settings: Pick<Settings, "audio">): RegisteredTool {
   const ffmpeg = settings.audio?.ffmpeg;
   if (ffmpeg === undefined)
     throw new InputError(
-      "a video is decoded by FFmpeg; set audio.ffmpeg in the developer settings to the absolute path of the FFmpeg executable",
+      "a video is decoded by FFmpeg, which Assetgrove does not ship; install FFmpeg (https://ffmpeg.org/download.html) and set audio.ffmpeg in the developer settings to the absolute path of its executable",
     );
   return {
     id: VIDEO_DECODE_TOOL,
@@ -45,14 +46,21 @@ function decodeTool(settings: Pick<Settings, "audio">): RegisteredTool {
   };
 }
 
-/** The identity of the decode run with `executable`, which a developer approves. */
-export function videoDecodeToolIdentity(executable: string, projectDir: string): CommandIdentity {
+/**
+ * The identity of the decode run with `executable` and the fixed `args` (the clip decode's by
+ * default), which a developer approves.
+ */
+export function videoDecodeToolIdentity(
+  executable: string,
+  projectDir: string,
+  args: readonly string[] = VIDEO_DECODE_ARGS,
+): CommandIdentity {
   const scratch = mkdtempSync(join(tmpdir(), "assetgrove-video-identity-"));
   try {
     return toolIdentity({
       tool: VIDEO_DECODE_TOOL,
-      executable: toolExecutable(decodeTool({ audio: { ffmpeg: executable } })),
-      args: VIDEO_DECODE_ARGS,
+      executable: toolExecutable(videoTool({ audio: { ffmpeg: executable } })),
+      args,
       scratch,
       projectDir: projectOf(projectDir),
     });
@@ -65,9 +73,10 @@ export function videoDecodeToolIdentity(executable: string, projectDir: string):
 export async function requireVideoDecodeApproval(
   gate: ApprovalGate,
   projectDir: string,
+  args: readonly string[] = VIDEO_DECODE_ARGS,
 ): Promise<void> {
-  const executable = toolExecutable(decodeTool(gate.settings));
-  await requireApproval(videoDecodeToolIdentity(executable, projectDir), gate);
+  const executable = toolExecutable(videoTool(gate.settings));
+  await requireApproval(videoDecodeToolIdentity(executable, projectDir, args), gate);
 }
 
 /** Decodes a video through the approved FFmpeg run; the version and frame rate are read from stderr. */
@@ -82,7 +91,7 @@ export async function decodeVideo(
   tool: ToolStep;
 }> {
   const ran = await runTool(
-    decodeTool(run.gate.settings),
+    videoTool(run.gate.settings),
     { args: [...VIDEO_DECODE_ARGS], files: { [INPUT]: bytes } },
     { gate: run.gate, projectDir: run.projectDir },
   );
