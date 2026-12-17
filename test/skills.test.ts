@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
@@ -58,6 +58,37 @@ test("the skill init writes meets the rules, where every harness reads skills", 
 });
 
 const skillDir = fileURLToPath(new URL("../skills/assetgrove/", import.meta.url));
+
+test("init copies the package's assetgrove skill into every skill root and keeps it at this version", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-skills-"));
+  const options = { directory: dir, world: "Synthetic world" };
+  try {
+    const shipped = (await readdir(skillDir, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(skillDir, join(entry.parentPath, entry.name)));
+    const copies = (await writeProjectFiles(options)).filter((f) => f.role === "assetgrove-skill");
+    assert.equal(copies.length, shipped.length * 2);
+    for (const root of [".claude/skills", ".agents/skills"])
+      for (const file of shipped)
+        assert.equal(
+          await readFile(join(dir, root, "assetgrove", file), "utf8"),
+          await readFile(join(skillDir, file), "utf8"),
+        );
+    await checkSkill(join(dir, ".claude/skills/assetgrove/SKILL.md"));
+    // An older copy is replaced, never refused: the skill is Assetgrove's, not the developer's.
+    const first = join(dir, ".claude/skills/assetgrove/references/first-run.md");
+    await writeFile(first, "an older version\n");
+    const again = await writeProjectFiles(options);
+    assert.equal(again.find((f) => f.path === first)?.status, "overwritten");
+    assert.equal(
+      await readFile(first, "utf8"),
+      await readFile(join(skillDir, "references/first-run.md"), "utf8"),
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 /** The search package's skill: the reference of the commands that need the search slot. */
 const searchSkillDir = fileURLToPath(
   new URL("../packages/assetgrove-search/skills/assetgrove-search/", import.meta.url),

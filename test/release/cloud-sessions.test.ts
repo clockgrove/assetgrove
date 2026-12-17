@@ -6,7 +6,7 @@
 import "../fixtures/env.ts";
 import { git } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -148,9 +148,12 @@ test("with no harness named, the documented cloud marker runs the paid-runs chec
   const env = { ...keyless(), CLAUDE_CODE_REMOTE: "true", [sdkKey]: `synthetic-${"0123456789"}` };
   const init = await cli(["init", "--directory", target, "--json"], { env });
   assert.equal(init.code, 0, init.stdout);
-  const step = (
-    JSON.parse(init.stdout).steps as Array<{ id: string; status: string; detail: string }>
-  ).find((s) => s.id === "paid-runs")!;
+  const initJson = JSON.parse(init.stdout);
+  // init infers the harness as doctor does, so its key steps are the cloud ones (#1141).
+  assert.deepEqual(initJson.harness, { id: "claude-code-cloud", source: "environment" });
+  const steps = initJson.steps as Array<{ id: string; status: string; detail: string }>;
+  assert.ok(steps.some((s) => s.id === "claude-code-cloud.mcp-server"));
+  const step = steps.find((s) => s.id === "paid-runs")!;
   assert.equal(step.status, "refused");
   assert.match(
     step.detail,
@@ -169,4 +172,46 @@ test("with no harness named, the documented cloud marker runs the paid-runs chec
     (await cli(["doctor", "--target", target, "--offline", "--json"], { env: local })).stdout,
   );
   assert.deepEqual(plain.paidRuns, []);
+});
+
+test("init's cloud key steps name the secret before the plugin, allow every provider's host and pin the server in .mcp.json", async () => {
+  const target = dir();
+  git(target, ["init", "-q"]);
+  const r = await cli(
+    ["init", "--directory", target, "--providers", "vercel-ai-gateway,tripo", "--json"],
+    { env: { ...keyless(), CLAUDE_CODE_REMOTE: "true" } },
+  );
+  assert.equal(r.code, 0, r.stdout);
+  const json = JSON.parse(r.stdout) as {
+    providers: Array<{ providerId: string; host: string | null }>;
+    steps: Array<{
+      id: string;
+      detail: string;
+      rules?: { allowedHosts?: string[] };
+      projectFile?: unknown;
+    }>;
+  };
+  const ids = json.steps.map((s) => s.id);
+  const at = (id: string) => ids.indexOf(`claude-code-cloud.${id}`);
+  assert.ok(at("network-secret") < at("plugin-registered"));
+  // The server is registered last of the key steps, before settings and any confirmation.
+  assert.ok(at("mcp-server") < ids.indexOf("settings"));
+  const hosts = json.providers.flatMap((p) => p.host ?? []);
+  assert.deepEqual(json.steps[at("allowed-hosts")]!.rules?.allowedHosts, hosts);
+  // Only the gateway's key can be attached; Tripo's is named as not.
+  const secret = json.steps[at("network-secret")]!.detail;
+  assert.match(secret, /ai-gateway\.vercel\.sh \(vercel-ai-gateway\)/);
+  assert.match(secret, /tripo cannot run with an attached key/);
+  const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+  assert.deepEqual(json.steps[at("mcp-server")]!.projectFile, {
+    path: ".mcp.json",
+    json: {
+      mcpServers: {
+        assetgrove: {
+          command: "npx",
+          args: ["-y", "-p", `@clockgrove/assetgrove@${version}`, "assetgrove", "mcp"],
+        },
+      },
+    },
+  });
 });
