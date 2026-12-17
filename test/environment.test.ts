@@ -440,7 +440,6 @@ test("with keyAttached only, an unallowed HTTPS_PROXY is not refused and carries
     );
     const refusedCheck = await cli(["spend", "check", "--json"], { env });
     assert.equal(JSON.parse(refusedCheck.stdout).error.code, "settings_invalid");
-    await fetch("https://gateway.invalid/v1/ai/credits").catch(() => undefined);
     assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
 
     // Allowed: routed again.
