@@ -71,7 +71,7 @@ test(`real ${ADAPTER_ID}: the prompt policy meets its refusal and false-refusal 
   const bars = PROMPT_POLICY_BAR_RATES;
   const recorded = promptPolicyCut(ADAPTER_ID, MODEL);
   assert.ok(
-    recorded || MODEL !== ROUTE.model || ADAPTER_ID !== "vercel-ai-gateway",
+    recorded || MODEL !== ROUTE.model,
     `policy/prompt-policy-cuts.json has no cut for ${ADAPTER_ID}:${MODEL}`,
   );
   const rows = await readRows();

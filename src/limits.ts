@@ -115,9 +115,11 @@ const resets = (period: string): string =>
   period === "none" ? "never resets" : `resets ${period}`;
 
 /**
- * Compares a declared `key-budget` limit with the key's own limit as the provider reports it: the
- * same amount (to the cent) and the same period verify it; any difference is a mismatch, named.
- * Another kind cannot be confirmed by a key's limit.
+ * Compares a declared `key-budget` limit with the budget that bounds the key as the provider
+ * reports it: the key's own limit, or a guardrail's or workspace's budget that blocks it first
+ * (`scope`, named in the note). The same amount (to the cent) and the same period, in any case,
+ * verify it; any difference is a mismatch, named. So is BYOK spend that budget does not count: the
+ * key can then spend past it. Another kind cannot be confirmed by a key's limit.
  */
 function compareKeyLimit(
   limit: NonNullable<Billing["limit"]>,
@@ -131,19 +133,28 @@ function compareKeyLimit(
     };
   if (limit.usd === undefined)
     return { verified: false, mismatch: false, note: "the declared key-budget has no usd" };
+  const bound = key.scope === undefined ? "the key's limit" : `the key's ${key.scope} budget`;
   const problems: string[] = [];
   if (key.usd === null) problems.push("the key has no spending limit at the provider");
   else if (Math.abs(key.usd - limit.usd) >= 0.005)
+    problems.push(`${bound} is $${key.usd.toFixed(2)}, not the declared $${limit.usd.toFixed(2)}`);
+  const period = key.period.toLowerCase();
+  const declared = periodOf(limit.period).toLowerCase();
+  if (key.usd !== null && period !== declared)
+    problems.push(`${bound} ${resets(period)}; the declared one ${resets(declared)}`);
+  if (key.byokUncounted === true)
     problems.push(
-      `the key's limit is $${key.usd.toFixed(2)}, not the declared $${limit.usd.toFixed(2)}`,
+      `the key has spent on its own provider keys (BYOK), which ${bound} does not count`,
     );
-  if (key.usd !== null && key.period !== periodOf(limit.period))
-    problems.push(
-      `the key's limit ${resets(key.period)}; the declared one ${resets(periodOf(limit.period))}`,
-    );
+  const scoped =
+    key.scope === undefined ? {} : { note: `bounded first by ${bound}, not its own limit` };
   return problems.length > 0
-    ? { verified: false, mismatch: true, note: problems.join("; ") }
-    : { verified: true, mismatch: false };
+    ? {
+        verified: false,
+        mismatch: true,
+        note: [...problems, scoped.note].filter(Boolean).join("; "),
+      }
+    : { verified: true, mismatch: false, ...scoped };
 }
 
 /** Checks one provider's declared limit against its reading, when it offers one. */

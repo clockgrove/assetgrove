@@ -10,7 +10,7 @@ import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
 import { ProviderError } from "../../src/errors.ts";
 import { ProviderQuotaError } from "../../src/gateway/failure.ts";
-import { OPENROUTER_BASE_URL, OpenRouterProvider } from "../../src/gateway/openrouter.ts";
+import { OPENROUTER_BASE_URL, OpenRouterProvider, pcmWav } from "../../src/gateway/openrouter.ts";
 import { checkLimit } from "../../src/limits.ts";
 import { openrouterAdapter } from "../../src/providers/adapter.ts";
 import { ProviderSet } from "../../src/providers/set.ts";
@@ -69,31 +69,41 @@ const BILLING = {
 const provider = (impl: typeof fetch, extra: { apiKey?: string; keyAttached?: boolean } = {}) =>
   new OpenRouterProvider({ apiKey: KEY, fetch: impl, ...extra });
 
+const IMAGE_ANSWER = json(
+  {
+    created: 1,
+    data: [{ b64_json: Buffer.from(PNG).toString("base64"), media_type: "image/png" }],
+    usage: {
+      prompt_tokens: 1200,
+      completion_tokens: 2085,
+      total_tokens: 3285,
+      completion_tokens_details: { reasoning_tokens: 965 },
+      cost: 0.0408525,
+    },
+  },
+  200,
+  { "x-generation-id": "gen-img-1" },
+);
+const IMAGE_REQUEST = {
+  model: "google/gemini-nano-banana-3",
+  prompt: "a fox, front view",
+  references: [{ mediaType: "image/png", bytes: PNG }],
+  languageImage: { aspectRatio: "1:1", imageSize: "1K", maxOutputTokens: 4096 },
+};
+/** A route's own options trying to undo the call's model, answer format and data-collection deny. */
+const OVERRIDES = {
+  openrouter: {
+    provider: { data_collection: "allow" },
+    model: "x/other",
+    response_format: "url",
+  },
+};
+
 test("an image goes to the images API with its references, ratio and tier, data collection denied, and settles at the reported cost", async () => {
-  const f = fake({
-    "POST /images": [
-      json(
-        {
-          created: 1,
-          data: [{ b64_json: Buffer.from(PNG).toString("base64"), media_type: "image/png" }],
-          usage: {
-            prompt_tokens: 1200,
-            completion_tokens: 2085,
-            total_tokens: 3285,
-            completion_tokens_details: { reasoning_tokens: 965 },
-            cost: 0.0408525,
-          },
-        },
-        200,
-        { "x-generation-id": "gen-img-1" },
-      ),
-    ],
-  });
+  const f = fake({ "POST /images": [IMAGE_ANSWER] });
   const result = await provider(f.impl).generateImage({
-    model: "google/gemini-nano-banana-3",
-    prompt: "a fox, front view",
-    references: [{ mediaType: "image/png", bytes: PNG }],
-    languageImage: { aspectRatio: "1:1", imageSize: "1K", maxOutputTokens: 4096 },
+    ...IMAGE_REQUEST,
+    providerOptions: OVERRIDES,
   });
   const [call] = f.sent;
   assert.equal(call!.auth, `Bearer ${KEY}`);
@@ -119,36 +129,44 @@ test("an image goes to the images API with its references, ratio and tier, data 
   assert.deepEqual(result.tokens, { input: 1200, output: 2085, reasoning: 965 });
 });
 
-test("vision asks chat completions with image parts and JSON, data collection denied", async () => {
-  const f = fake({
-    "POST /chat/completions": [
-      json({
-        id: "gen-v-1",
-        object: "chat.completion",
-        created: 1,
-        model: "google/gemini-3-flash-preview",
-        choices: [
-          {
-            index: 0,
-            finish_reason: "stop",
-            logprobs: null,
-            message: { role: "assistant", content: '{"ok":1}' },
-          },
-        ],
-        system_fingerprint: null,
-        usage: { prompt_tokens: 10, completion_tokens: 3, total_tokens: 13, cost: 0.0002 },
-      }),
-    ],
-  });
+const VISION_ANSWER = json({
+  id: "gen-v-1",
+  object: "chat.completion",
+  created: 1,
+  model: "google/gemini-3-flash-preview",
+  choices: [
+    {
+      index: 0,
+      finish_reason: "stop",
+      logprobs: null,
+      message: { role: "assistant", content: '{"ok":1}' },
+    },
+  ],
+  system_fingerprint: null,
+  usage: { prompt_tokens: 10, completion_tokens: 3, total_tokens: 13, cost: 0.0002 },
+});
+const VISION_REQUEST = {
+  model: "google/gemini-3-flash-preview",
+  prompt: "is it a fox?",
+  images: [{ mediaType: "image/png", bytes: PNG }],
+  json: true as const,
+  maxOutputTokens: 512,
+};
+
+test("vision asks chat completions with image parts and JSON, data collection denied, the call's own fields kept", async () => {
+  const f = fake({ "POST /chat/completions": [VISION_ANSWER] });
   const result = await provider(f.impl).analyzeImages({
-    model: "google/gemini-3-flash-preview",
-    prompt: "is it a fox?",
-    images: [{ mediaType: "image/png", bytes: PNG }],
-    json: true,
-    maxOutputTokens: 512,
-    providerOptions: { openrouter: { provider: { data_collection: "allow", sort: "price" } } },
+    ...VISION_REQUEST,
+    providerOptions: {
+      openrouter: {
+        ...OVERRIDES.openrouter,
+        messages: [],
+        provider: { data_collection: "allow", sort: "price" },
+      },
+    },
   });
   const body = f.sent[0]!.body!;
+  assert.equal(body["model"], "google/gemini-3-flash-preview");
   assert.deepEqual(body["provider"], { data_collection: "deny", sort: "price" });
   assert.deepEqual(body["response_format"], { type: "json_object" });
   assert.equal(body["max_tokens"], 512);
@@ -209,7 +227,7 @@ const PCM = new Uint8Array(new Int16Array([1000, -1000, 16384, -16384]).buffer);
 const speech = (headers: Record<string, string>) => () =>
   new Response(PCM, { status: 200, headers });
 
-test("audio asks Seed Audio for raw PCM, keeps it as a WAV at its rate and channels, and settles at the generation's recorded cost, else its listed price", async () => {
+test("audio asks Seed Audio for raw PCM, keeps it as a WAV at its rate and channels, and settles at the generation's recorded cost, else estimates its listed price", async () => {
   const pcmType = "audio/pcm;rate=24000;channels=2";
   const f = fake({
     "POST /audio/speech": [speech({ "content-type": pcmType, "x-generation-id": "gen-a-1" })],
@@ -220,7 +238,7 @@ test("audio asks Seed Audio for raw PCM, keeps it as a WAV at its rate and chann
   });
   const p = provider(f.impl);
   const request = { model: "bytedance-seed/seed-audio-1-0", prompt: "a dog barks", durationS: 3 };
-  const first = await p.generateAudio(request);
+  const first = await p.generateAudio({ ...request, providerOptions: OVERRIDES });
   assert.deepEqual(f.sent[0]!.body, {
     model: "bytedance-seed/seed-audio-1-0",
     input: "a dog barks",
@@ -238,22 +256,38 @@ test("audio asks Seed Audio for raw PCM, keeps it as a WAV at its rate and chann
     [1000, 16384],
   );
   assert.deepEqual([first.requestId, first.costUsd], ["gen-a-1", 0.00695]);
-  // Not recorded yet: the listed $0.0025 a second for the two frames returned.
+  // Not recorded yet: an estimate at the listed $0.0025 a second for the two frames returned.
   const second = await p.generateAudio(request);
-  assert.equal(second.costUsd, (2 / 24000) * 0.0025);
+  assert.deepEqual([second.costUsd, second.estimateUsd], [undefined, (2 / 24000) * 0.0025]);
   // A duration past 120 s, an unknown model and MP3 are refused.
   await assert.rejects(p.generateAudio({ ...request, durationS: 121 }), /at most 120 seconds/);
   await assert.rejects(p.generateAudio({ ...request, model: "x/y" }), /unknown audio model/);
   const mp3 = fake({ "POST /audio/speech": [speech({ "content-type": "audio/mpeg" })] });
   await assert.rejects(provider(mp3.impl).generateAudio(request), /not raw PCM/);
+  // No channels (which would loop forever), a missing parameter, or too many channels: refused.
+  for (const type of [
+    "audio/pcm;rate=24000;channels=0",
+    "audio/pcm;rate=24000",
+    "audio/pcm;channels=2;rate=",
+    "audio/pcm;rate=24000;channels=9",
+  ])
+    assert.throws(
+      () => pcmWav(PCM, type),
+      (e: Error) => e instanceof ProviderError && e.message.includes(type),
+      type,
+    );
 });
 
-test("through core, an OpenRouter audio call made from settings passes intake and settles at the generation's cost", async () => {
+test("through core, an OpenRouter audio call made from settings passes intake and settles at the generation's cost, else as an estimate reconcile settles later", async () => {
   const f = fake({
     "POST /audio/speech": [
       speech({ "content-type": "audio/pcm;rate=24000;channels=2", "x-generation-id": "gen-c-1" }),
     ],
-    "GET /generation": [json({ data: { id: "gen-c-1", total_cost: 0.004 } })],
+    "GET /generation": [
+      json({ data: { id: "gen-c-1", total_cost: 0.004 } }),
+      json({ error: { code: 404, message: "not found" } }, 404),
+      json({ data: { id: "gen-c-1", total_cost: 0.0042 } }),
+    ],
   });
   const realFetch = globalThis.fetch;
   globalThis.fetch = f.impl;
@@ -270,12 +304,19 @@ test("through core, an OpenRouter audio call made from settings passes intake an
     );
     const caller = new Caller({ provider: set, budget: new Budget(5), routes: set.routes });
     const clearance = { digest: "d", record: {} } as unknown as Clearance;
-    const audio = await withRunScope({ journal: new Journal(dir, "run-1"), clearance }, () =>
-      caller.audio("audio", "a dog barks", { parameters: { durationS: 3 } }),
-    );
-    assert.equal(audio.mediaType, "audio/wav");
-    const [record] = caller.records;
-    assert.deepEqual([record!.costUsd, record!.requestId], [0.004, "gen-c-1"]);
+    const audio = (prompt: string) =>
+      withRunScope({ journal: new Journal(dir, "run-1"), clearance }, () =>
+        caller.audio("audio", prompt, { parameters: { durationS: 3 } }),
+      );
+    assert.equal((await audio("a dog barks")).mediaType, "audio/wav");
+    await audio("a cat purrs");
+    const [found, missed] = caller.records.map((r) => [r.costUsd, r.costSource, r.requestId]);
+    assert.deepEqual(found, [0.004, "provider", "gen-c-1"]);
+    // The lookup missed: the listed price for the two frames, as an estimate reconcile re-settles
+    // (reconcile.test.ts) at the cost the billing's lookup then finds.
+    assert.deepEqual(missed, [(2 / 24000) * 0.0025, "estimate", "gen-c-1"]);
+    const billing = set.configured.find((c) => c.id === "openrouter")!.provider.billing;
+    assert.equal(await billing.callCost!("gen-c-1"), 0.0042);
   } finally {
     globalThis.fetch = realFetch;
     await rm(dir, { recursive: true, force: true });
@@ -283,9 +324,24 @@ test("through core, an OpenRouter audio call made from settings passes intake an
 });
 
 test("with keyAttached no Authorization is sent; with neither key nor attachment the call fails naming the variable, sending nothing", async () => {
-  const f = fake({ "GET /key": [json({ data: keyData(20, "monthly") })] });
-  await provider(f.impl, { apiKey: undefined, keyAttached: true }).keyReading();
-  assert.equal(f.sent[0]!.auth, null);
+  const f = fake({
+    "GET /key": [json({ data: keyData(20, "monthly") })],
+    "POST /images": [IMAGE_ANSWER],
+    "POST /chat/completions": [VISION_ANSWER],
+    "POST /audio/speech": [
+      speech({ "content-type": "audio/pcm;rate=24000;channels=2", "x-generation-id": "gen-k-1" }),
+    ],
+    "GET /generation": [json({ data: { id: "gen-k-1", total_cost: 0.001 } })],
+  });
+  const attached = provider(f.impl, { apiKey: undefined, keyAttached: true });
+  await attached.keyReading();
+  await attached.generateImage(IMAGE_REQUEST);
+  await attached.analyzeImages(VISION_REQUEST);
+  await attached.generateAudio({ model: "bytedance-seed/seed-audio-1-0", prompt: "x" });
+  assert.deepEqual(
+    f.sent.map((s) => [s.path.split("?")[0], s.auth]),
+    ["/key", "/images", "/chat/completions", "/audio/speech", "/generation"].map((p) => [p, null]),
+  );
   const none = fake({});
   await assert.rejects(
     provider(none.impl, { apiKey: undefined }).keyReading(),
@@ -294,19 +350,24 @@ test("with keyAttached no Authorization is sent; with neither key nor attachment
   assert.equal(none.sent.length, 0);
 });
 
-/** The fields a key-budget reading uses; the SDK refuses the rest missing, so this also proves the raw read. */
-function keyData(limit: number | null, reset: string | null) {
+/** The fields a key-budget reading uses, and any others the case needs. */
+function keyData(limit: number | null, reset: string | null, more: Record<string, unknown> = {}) {
   return {
     limit,
     limit_remaining: limit === null ? null : limit - 1.5,
     limit_reset: reset,
     usage: 1.5,
+    ...more,
   };
 }
 
-test("a key-budget is verified against the key's own limit and period, and each difference is named", async () => {
-  const check = async (key: [number | null, string | null], period?: string) => {
-    const f = fake({ "GET /key": [json({ data: keyData(...key) })] });
+test("a key-budget is verified against the budget that bounds the key, its period in any case, and each difference is named", async () => {
+  const check = async (
+    key: [number | null, string | null],
+    period?: string,
+    more: Record<string, unknown> = {},
+  ) => {
+    const f = fake({ "GET /key": [json({ data: keyData(...key, more) })] });
     const p = new OpenRouterProvider({
       apiKey: KEY,
       fetch: f.impl,
@@ -326,6 +387,36 @@ test("a key-budget is verified against the key's own limit and period, and each 
     remainingUsd: 18.5,
   });
   assert.equal((await check([20, null])).verified, true, "no period declared: never resets");
+  assert.equal((await check([20, "Monthly"], "monthly")).verified, true, "period in any case");
+  // A guardrail's or workspace's budget that blocks the key first is the bound, named.
+  const budget = (usd: number, reset: string, scope = "workspace") => ({
+    effective_budget: {
+      scope,
+      limit_usd: usd,
+      spend_usd: 2,
+      remaining_usd: usd - 2,
+      reset_interval: reset,
+    },
+  });
+  const scoped = await check([20, "monthly"], "monthly", budget(20, "monthly"));
+  assert.deepEqual([scoped.verified, scoped.reading?.keyLimit?.scope], [true, "workspace"]);
+  assert.match(scoped.note ?? "", /bounded first by the key's workspace budget/);
+  const tighter = await check([20, "monthly"], "monthly", budget(5, "daily", "api_key"));
+  assert.deepEqual([tighter.verified, tighter.mismatch], [false, true]);
+  assert.match(tighter.note ?? "", /api_key budget is \$5\.00.*resets daily/);
+  assert.equal(
+    (await check([20, "monthly"], "monthly", budget(5, "daily", "key_limit"))).verified,
+    true,
+  );
+  // BYOK spend the bound does not count lets the key spend past it.
+  const byok = await check([20, "monthly"], "monthly", {
+    byok_usage: 3,
+    include_byok_in_limit: false,
+  });
+  assert.deepEqual([byok.verified, byok.mismatch], [false, true]);
+  assert.match(byok.note ?? "", /BYOK/);
+  const counted = { byok_usage: 3, include_byok_in_limit: true };
+  assert.equal((await check([20, "monthly"], "monthly", counted)).verified, true);
   // A different amount, a different period, and a key with no limit: each a named mismatch.
   for (const [key, period] of [
     [[25, "monthly"], "monthly"],
@@ -336,6 +427,29 @@ test("a key-budget is verified against the key's own limit and period, and each 
     const r = await check([...key], period);
     assert.deepEqual([r.verified, r.mismatch, typeof r.note], [false, true, "string"], `${key}`);
   }
+});
+
+test("a BYOK call costs OpenRouter's fee plus the upstream charge, in its answer and its generation record", async () => {
+  const f = fake({
+    "POST /decisions": [
+      json({
+        id: "gen-b-1",
+        answers: { answer: { type: "noul", noul: 0.2, confidence: 0.9 } },
+        usage: { cost: 0.0001, is_byok: true, cost_details: { upstream_inference_cost: 0.002 } },
+      }),
+    ],
+    "GET /generation": [
+      json({ data: { total_cost: 0.0001, is_byok: true, upstream_inference_cost: 0.002 } }),
+      json({ data: { total_cost: 0.0001, is_byok: true } }),
+    ],
+  });
+  const p = provider(f.impl);
+  const question = { type: "boolean" as const, instructions: "One fox?", whenTrue: "one fox" };
+  const request = { model: "perplexity/pplx-decider-v1.2", prompt: "x", images: [], question };
+  const decided = await p.decide(request);
+  assert.equal(decided.costUsd, 0.0021);
+  assert.equal(await p.generationCost("gen-b-1"), 0.0021);
+  assert.equal(await p.generationCost("gen-b-1"), undefined, "upstream not recorded yet");
 });
 
 test("HTTP 402 is a quota refusal; another error keeps its status and OpenRouter's message", async () => {

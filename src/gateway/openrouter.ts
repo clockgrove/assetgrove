@@ -75,11 +75,29 @@ function tokensOf(usage: unknown): { tokens?: TokenCounts } {
   return counts.length > 0 ? { tokens: Object.fromEntries(counts) } : {};
 }
 
-/** The cost a response's `usage` reports, in USD. */
+/**
+ * What a call cost, in USD: OpenRouter's charge, plus, when it ran on the account's own provider
+ * key (BYOK, `isByok`), what that provider charged (`upstream`), for which OpenRouter's charge is
+ * only its fee. A BYOK call whose upstream charge is missing has no known cost.
+ */
+function billed(cost: unknown, isByok: unknown, upstream: unknown): number | undefined {
+  const fee = toNumber(cost);
+  if (fee === undefined) return undefined;
+  if (isByok !== true) return fee;
+  const theirs = toNumber(upstream);
+  return theirs === undefined ? undefined : fee + theirs;
+}
+
+/** The cost a response's `usage` reports, in USD (`billed`). */
 const costOf = (usage: unknown): { costUsd?: number } => {
-  const cost = isRecord(usage) ? toNumber(usage["cost"]) : undefined;
+  if (!isRecord(usage)) return {};
+  const details = isRecord(usage["cost_details"]) ? usage["cost_details"] : {};
+  const cost = billed(usage["cost"], usage["is_byok"], details["upstream_inference_cost"]);
   return cost === undefined ? {} : { costUsd: cost };
 };
+
+/** Request fields a route's own options may not set on a chat request: the call's own. */
+const CHAT_FIELDS = ["model", "messages", "response_format", "stream", "max_tokens", "provider"];
 
 /** A failed request: OpenRouter's status, its error code and message, never the body. */
 class OpenRouterHttpError extends Error {
@@ -186,10 +204,36 @@ export class OpenRouterProvider implements GenerationProvider {
     }
   }
 
-  /** The key's own spending limit, its reset and its usage (`GET /key`); spends nothing. */
+  /**
+   * The budget that bounds the key, its reset and its spend (`GET /key`); spends nothing. That is
+   * the key's own limit, unless `effective_budget` names another that blocks it first.
+   */
   async keyReading(): Promise<LimitReading> {
     const { json } = await this.#guard("key", () => this.#json("key", "/key"));
     const data = isRecord(json["data"]) ? json["data"] : {};
+    const byokSpent = (toNumber(data["byok_usage"]) ?? 0) > 0;
+    // The budget that blocks the key first (a guardrail's or a workspace's), when it is not the
+    // key's own limit: that is the bound a declared key-budget must match.
+    const first = isRecord(data["effective_budget"]) ? data["effective_budget"] : undefined;
+    if (first !== undefined && first["scope"] !== "key_limit") {
+      const usd = toNumber(first["limit_usd"]);
+      const used = toNumber(first["spend_usd"]);
+      if (usd === undefined || used === undefined)
+        throw new ProviderError("openrouter key: its effective budget has no limit or spend");
+      const remaining = toNumber(first["remaining_usd"]);
+      const period = first["reset_interval"];
+      return {
+        source: "openrouter key",
+        keyLimit: {
+          usd,
+          period: typeof period === "string" ? period : "none",
+          usedUsd: used,
+          ...(remaining !== undefined && { remainingUsd: remaining }),
+          scope: String(first["scope"]),
+          ...(byokSpent && first["include_byok"] !== true && { byokUncounted: true }),
+        },
+      };
+    }
     const usd = data["limit"];
     const used = toNumber(data["usage"]);
     const remaining = toNumber(data["limit_remaining"]);
@@ -203,6 +247,7 @@ export class OpenRouterProvider implements GenerationProvider {
         period: typeof period === "string" ? period : "none",
         usedUsd: used,
         ...(remaining !== undefined && { remainingUsd: remaining }),
+        ...(byokSpent && data["include_byok_in_limit"] !== true && { byokUncounted: true }),
       },
     };
   }
@@ -210,8 +255,9 @@ export class OpenRouterProvider implements GenerationProvider {
   /**
    * OpenRouter's recorded cost of one generation (`GET /generation`, `total_cost`); spends nothing.
    * Undefined while it may still come: not known yet (404), busy or failing (429, 5xx, no answer),
-   * or no key to ask with. Null when it never will: not a generation id, a request OpenRouter
-   * rejects (400, 401, 403), or an answer with no cost.
+   * or no key to ask with, or a BYOK generation with no upstream charge recorded. Null when it never
+   * will: not a generation id, a request OpenRouter rejects (400, 401, 403), or an answer with no
+   * cost. A BYOK generation costs its `total_cost` (OpenRouter's fee) plus `upstream_inference_cost`.
    */
   async generationCost(requestId: string): Promise<number | null | undefined> {
     if (!requestId.startsWith("gen-")) return null;
@@ -222,7 +268,9 @@ export class OpenRouterProvider implements GenerationProvider {
         `/generation?id=${encodeURIComponent(requestId)}`,
       );
       const data = isRecord(json["data"]) ? json["data"] : {};
-      return toNumber(data["total_cost"]) ?? null;
+      if (toNumber(data["total_cost"]) === undefined) return null;
+      // A BYOK generation whose upstream charge is not recorded yet may still get it.
+      return billed(data["total_cost"], data["is_byok"], data["upstream_inference_cost"]);
     } catch (error) {
       const status = error instanceof OpenRouterHttpError ? error.statusCode : undefined;
       return status === 400 || status === 401 || status === 403 ? null : undefined;
@@ -305,7 +353,10 @@ export class OpenRouterProvider implements GenerationProvider {
       fetch: this.#send,
     });
     const chat = this.#chat;
-    const { own, provider } = ownOptions(req.providerOptions);
+    const { own: options, provider } = ownOptions(req.providerOptions);
+    const own = Object.fromEntries(
+      Object.entries(options).filter(([key]) => !CHAT_FIELDS.includes(key)),
+    );
     const result = await this.#guard("vision", () =>
       ai.generateText({
         model: chat.chatModel(req.model),
@@ -402,8 +453,8 @@ export class OpenRouterProvider implements GenerationProvider {
   /**
    * One audio generation. On the speech endpoint the free prompt goes in `input`, raw PCM is asked
    * (its rate and channels in the content type) and kept as a 16-bit WAV, sample for sample. The
-   * response reports no cost: the generation's recorded cost settles it, else its listed price for
-   * the seconds returned.
+   * response reports no cost: the generation's recorded cost settles it; before it is recorded, the
+   * listed price for the seconds returned is the call's estimate, for reconcile to settle.
    */
   async generateAudio(request: AudioRequest): Promise<AudioResult> {
     const model = this.#audioModel(request);
@@ -421,25 +472,40 @@ export class OpenRouterProvider implements GenerationProvider {
     const audio = pcmWav(pcm, response.headers.get("content-type") ?? "");
     const generation = response.headers.get("x-generation-id") ?? undefined;
     const recorded = generation === undefined ? undefined : await this.generationCost(generation);
-    const costUsd = typeof recorded === "number" ? recorded : audio.seconds * model.usdPerSecond;
     return {
       audio: { mediaType: "audio/wav", bytes: audio.wav },
       ...requestIdOf(generation),
-      costUsd,
+      // Not recorded yet (it often takes a few seconds): the listed price, settled as an estimate
+      // that reconcile settles to the generation's cost.
+      ...(typeof recorded === "number"
+        ? { costUsd: recorded }
+        : { estimateUsd: audio.seconds * model.usdPerSecond }),
     };
   }
 }
 
+/** The most channels a raw PCM answer may name: 7.1 surround. */
+const MAX_PCM_CHANNELS = 8;
+
 /**
  * Raw 16-bit little-endian PCM as a WAV, at the rate and channels its content type names
- * (`audio/pcm;rate=24000;channels=2`); any other type is refused rather than guessed.
+ * (`audio/pcm;rate=24000;channels=2`): a positive whole rate and 1 to 8 channels. Any other type,
+ * or a missing or bad parameter, is refused rather than guessed.
  */
 export function pcmWav(pcm: Uint8Array, contentType: string): { wav: Uint8Array; seconds: number } {
   const [type, ...params] = contentType.split(";").map((p) => p.trim().toLowerCase());
   const named = Object.fromEntries(params.map((p) => p.split("=") as [string, string]));
-  const rate = Number(named["rate"]);
-  const count = Number(named["channels"]);
-  if (type !== "audio/pcm" || !Number.isInteger(rate) || rate < 1 || !Number.isInteger(count))
+  // A parameter that is missing or empty reads as NaN, never as 0.
+  const rate = named["rate"] ? Number(named["rate"]) : Number.NaN;
+  const count = named["channels"] ? Number(named["channels"]) : Number.NaN;
+  if (
+    type !== "audio/pcm" ||
+    !Number.isInteger(rate) ||
+    rate < 1 ||
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > MAX_PCM_CHANNELS
+  )
     throw new ProviderError(
       `openrouter audio: returned ${contentType || "no content type"}, not raw PCM with its rate and channels`,
     );

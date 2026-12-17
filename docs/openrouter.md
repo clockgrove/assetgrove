@@ -30,15 +30,17 @@ Differences from the gateway routes:
 
 ## Data and terms
 
-Every request sets `provider.data_collection: "deny"`: OpenRouter routes only to providers that do not store or train on it. A route's `providerOptions.openrouter` fields join each request, but cannot lift that.
+Every request sets `provider.data_collection: "deny"`: OpenRouter routes only to providers that do not store or train on it. A route's `providerOptions.openrouter` fields join each request, but cannot lift that or replace the call's model, messages or answer format.
 
 OpenRouter's terms (updated 2026-08-31) claim no ownership of output; each model's own terms apply. No Seed Audio terms beyond those were found: its grant is recorded as `LicenseRef-bytedance-seed-api`, non-exclusive.
 
 ## Spend
 
-- **Settle.** Images, vision and decisions settle at the `usage.cost` OpenRouter reports. Sound reports none: it settles at the generation's recorded `total_cost` (`GET /generation`), else at the listed $0.0025 a second of returned audio. The sound route reserves $0.30, 120 s.
-- **Reconcile.** Each call's generation id is looked up the same way when a paid run ends.
-- **Limit.** `settings check` and `spend check` read the key's own limit (`GET /key`: `limit`, `limit_reset`, `usage`). A `key-budget` with the same amount, to the cent, and period is verified; a different amount or period, or a key with no limit, is named as a mismatch, and `spend check` exits 3 `provider_limit_mismatch`. An undeclared period means `none`.
+- **Forecast.** The images API takes no thinking cap, so an image is forecast at Nano Banana 3's 65,536 output tokens, not the gateway's 8,192 ([prices.md](prices.md)).
+- **Settle.** Images, vision and decisions settle at the `usage.cost` OpenRouter reports. Sound reports none: it settles at the generation's recorded `total_cost` (`GET /generation`); while that is not recorded yet, at the listed $0.0025 a second of returned audio, as an estimate. The sound route reserves $0.30, 120 s.
+- **BYOK.** On a call served with your own provider key, OpenRouter's cost is only its fee: it settles at the fee plus `upstream_inference_cost`.
+- **Reconcile.** Each call's generation id is looked up the same way when a paid run ends; an estimate settles to the recorded cost.
+- **Limit.** `settings check` and `spend check` read the budget bounding the key (`GET /key`): its own limit, or the guardrail or workspace budget in `effective_budget` that blocks it first. A `key-budget` with the same amount, to the cent, and period is verified; a different amount or period, a key with no limit, or BYOK spend that budget does not count is named as a mismatch, and `spend check` exits 3 `provider_limit_mismatch`. An undeclared period means `none`.
 
 These lookups spend nothing.
 
