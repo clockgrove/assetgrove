@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-icons",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "UI icon families for Assetgrove: one icon per asset at one size, with a boundary contrast check against each background.",
   "keywords": [
     "assetgrove",
@@ -48,7 +48,7 @@
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^1.0.0-rc.1"
+    "@clockgrove/assetgrove": "^1.0.0-rc.2"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
