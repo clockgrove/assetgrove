@@ -39,6 +39,8 @@ A Claude cloud session (Claude Code on the web or in the Claude app) runs in a f
 
 Assetgrove sends its requests through `HTTPS_PROXY`, which attaches the key; `NODE_USE_ENV_PROXY` is not needed. `doctor` reports `key-route:<provider>` ok once it does. A provider key in the session's environment changes that: the proxy could redirect it, so each command that sends it exits 2 `settings_invalid` until `environment.allow` binds the proxy's values (its `error.fix`: one form, for that session only). A `--dry-run` sends no key and gets an `environment` notice instead.
 
+The environment's network access allows each host in the `claude-code-cloud.allowed-hosts` step: each provider's API and the hosts its results download from, such as Tripo's model storage `tripo-data.rg1.data.tripo3d.com` beside `api.tripo3d.ai`. A failed download names its host; allow that one too.
+
 ## The probe
 
 The agent runs this in the session; a person declines the form of check 6.

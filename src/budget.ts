@@ -11,15 +11,31 @@ import type { Hold, ProjectSpend, ReserveMeta, SpendLedger } from "./spend.ts";
 export class BudgetExceededError extends Error {
   readonly capUsd: number;
   readonly requestedUsd: number;
+  /** What the run had used of the cap: spent, reserved and, on a resume, what its journal holds. */
+  readonly usedUsd: number;
   /** The target's total against its profile's `spend.projectLimitUsd`, when one applies. */
   project?: ProjectSpend;
-  constructor(capUsd: number, committedUsd: number, requestedUsd: number, what: string) {
+  /**
+   * `resumed`: the run's journal holds paid calls or submitted jobs, which only this request's run
+   * collects without paying again; the message says so, since a higher cap is another request.
+   */
+  constructor(
+    capUsd: number,
+    committedUsd: number,
+    requestedUsd: number,
+    what: string,
+    resumed = false,
+  ) {
     super(
-      `refused: ${what} needs $${requestedUsd.toFixed(4)} but only $${(capUsd - committedUsd).toFixed(4)} of the $${capUsd.toFixed(2)} cap remains`,
+      `refused: ${what} needs $${requestedUsd.toFixed(4)} but only $${(capUsd - committedUsd).toFixed(4)} of the $${capUsd.toFixed(2)} cap remains` +
+        (resumed
+          ? `: the run has used $${committedUsd.toFixed(4)}, its journaled calls and submitted jobs (collected without paying again) and its earlier attempts' failed calls included. A higher cap is another request, whose new run would pay for those calls again`
+          : ""),
     );
     this.name = "BudgetExceededError";
     this.capUsd = capUsd;
     this.requestedUsd = requestedUsd;
+    this.usedUsd = committedUsd;
   }
 }
 
@@ -91,16 +107,18 @@ export class Budget {
   /**
    * The run-level check before any call: throws `BudgetExceededError` when the whole forecast does
    * not fit the cap beside what is spent and reserved, or would cross a ledger limit. Records nothing.
-   * Inside a resumed run, the calls its journal already holds are answered without a reservation
-   * and are already in the ledger, so the ledger is asked only for the rest of the forecast.
+   * Inside a resumed run, the calls its journal already holds (answered, or submitted jobs it
+   * adopts) are collected without a new reservation and are in the ledger already: they count as
+   * used, and the forecast asks the cap and the ledger only for the calls the journal lacks (#1148).
    */
   check(amountUsd: number, what: string): void {
-    this.fitCap(amountUsd, what);
     const run = currentRunScope();
     // The executor's own journaled calls are not answered from the journal by this budget's calls.
     const journaled = Math.max(0, (run?.journal?.spentUsd() ?? 0) - (run?.priorSpentUsd ?? 0));
     // A job an earlier attempt reserved is adopted, not reserved again: it is in the ledger already.
     const adopted = (run?.journal?.openJobs() ?? []).reduce((sum, j) => sum + j.reservedUsd, 0);
+    const held = Math.min(amountUsd, journaled + adopted);
+    this.fitCap(amountUsd - held, what, held, held > 0 || this.unansweredUsd > 0);
     this.ledger?.check(Math.max(0, amountUsd - journaled - adopted), what);
   }
 
@@ -164,11 +182,12 @@ export class Budget {
     this.spent += amountUsd;
   }
 
-  private fitCap(amountUsd: number, what: string): void {
-    const committed = this.spent + this.reserved;
+  /** `heldUsd`: what the run's journal holds beyond what is spent and reserved, counted as used. */
+  private fitCap(amountUsd: number, what: string, heldUsd = 0, resumed = false): void {
+    const committed = this.spent + this.reserved + heldUsd;
     // The epsilon absorbs floating-point sums of cent values.
     if (committed + amountUsd > this.capUsd + 1e-9) {
-      const error = new BudgetExceededError(this.capUsd, committed, amountUsd, what);
+      const error = new BudgetExceededError(this.capUsd, committed, amountUsd, what, resumed);
       const project = this.ledger?.project(amountUsd);
       if (project !== undefined) error.project = project;
       throw error;
