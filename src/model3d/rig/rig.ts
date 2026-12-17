@@ -29,6 +29,7 @@ import {
   sampleClip,
   sampleSourceClip,
   skinningCheck,
+  stretchCheck,
 } from "./qa.ts";
 import type { LoadedRig } from "./template.ts";
 
@@ -42,7 +43,7 @@ export interface RiggedCharacter {
   clips: GeneratedClip[];
   /** Requested families the profile declares no gait or motion for: reported, never faked. */
   missing: Array<{ family: string; why: string }>;
-  /** contact, joint-limits and skinning per clip. */
+  /** contact, joint-limits, skinning and stretch per clip. */
   reasons: Reason[];
   /** Side-view frames and a looping preview per clip, and the walk beside its reference frames. */
   artifacts: Array<{ name: string; bytes: Uint8Array }>;
@@ -113,6 +114,7 @@ export async function rigCharacter(options: {
       contactCheck(clip.family, samples, clip, skeleton, sole, ends, rig.qa),
       jointLimitCheck(clip.family, samples, clip, skeleton),
       skinningCheck(clip.family, samples, skeleton, mesh, skin, rig.qa),
+      stretchCheck(clip.family, samples, skeleton, mesh, skin, rig.qa),
     );
     // When the source carries its own clip of this family (a provider's library walk), the
     // person also gets both measured the same way, so what the generated clip fixed is recorded.

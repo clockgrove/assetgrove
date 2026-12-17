@@ -173,6 +173,8 @@ test("a biped idles and waves on the shared rig: every check passes, jump is mis
     "joint-limits-wave",
     "skinning-idle",
     "skinning-wave",
+    "stretch-idle",
+    "stretch-wave",
   ]) {
     assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
   }
@@ -433,6 +435,37 @@ test("QA filters a motion that does not end on its idle, slides a planted foot, 
     /upper_arm_r in any phase at [\d.]+ s: z -?[\d.]+° outside \[-90, 90\]/,
   );
   assert.equal(qaPassed(over.reasons), false);
+});
+
+test("a one-shot's foot lifted for most of the clip is measured on every key it is planted", async () => {
+  const lifted = { feet: { foot_l: { liftBodyLengths: 0.06 } } };
+  const run = async (entryS: number, exitS: number) => {
+    const wave: MotionProfile = {
+      ...bipedWave(),
+      entryS,
+      exitS,
+      durationS: 5,
+      keys: [
+        { at: 0, pose: {} },
+        { at: 0.05, pose: lifted },
+        { at: 0.95, pose: lifted },
+        { at: 1, pose: {} },
+      ],
+    };
+    const rig = loaded(bipedTemplate(), { idle: bipedIdle(), wave });
+    return checksOf(await candidate(syntheticBiped(), "biped", rig, ["wave"]))["contact-wave"]!;
+  };
+  // Planted through the entry and the exit only, each under the 0.03 a gait skips at its ends.
+  const brief = await run(0.15, 0.15);
+  assert.equal(brief.passed, true, brief.reason);
+  assert.match(brief.reason, /foot_l sole/);
+  // Planted on the first key alone.
+  const once = await run(0, 0);
+  assert.equal(once.passed, false, once.reason);
+  assert.match(
+    once.reason,
+    /foot_l has 1 stance frame .*: it is planted for 0\.007 of the clip: hold it down/,
+  );
 });
 
 /** A target with a rig, a walk and motions, a model to re-rig, and the spec and profile files. */

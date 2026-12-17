@@ -1459,3 +1459,19 @@ A Codex cloud task has no form and no terminal. With one GitHub account, the per
 - **The reading token must fail to write.** Before it reads a decision, Assetgrove posts an empty comment with the token. A real read-only Actions token got 403; a token that can write got 422 and wrote nothing. Comparing the token's user with the approver can't work, because with one account they are the same.
 - **After the latest push.** GitHub's activity log times each push. An approval made before the branch's latest push doesn't count, so a request that ran and was pushed needs a new approval. Commit dates are the agent's, so they aren't used.
 - **Octokit.** `@octokit/core` with `@octokit/plugin-paginate-rest`, GitHub's own SDK, sent through the guarded `fetch` to `api.github.com` only. It adds about 6.7 MB to the install, 5.2 MB of it type definitions.
+
+## Rig QA measures skin stretch anywhere (#1153, 2026-12-16)
+
+`skinning-<clip>` measures girth at knees, elbows, ankles and wrists only, so a sit and a hind-leg lift that tore a long-coated dog's rump passed. `stretch-<clip>` measures each triangle's deformed area over its rest area, by region. A joint's region is the triangles touching a vertex it weights most, so a seam counts in both. A region's stretch is what its most stretched 1% of rest area reaches, so no one sliver decides.
+
+**`maxAreaStretch` 4, inside a measured gap** (worst region over a clip):
+
+- Clean: the tests' synthetic walks and motions 1.1 to 3.4 (the low-poly biped's wave); the sample set robot's own Tripo walk 2.2; the bench's Tripo fox (`fox-prop-3d`) on `assetgrove:quadruped-digitigrade`, idling 1.5 and sniffing 2.1.
+- Torn, by eye too: the fox in the issue's sit 9.7, its rump a flat sheet; lifting a hind leg 0.2 body lengths 6.3; walking 5.2 (it rests sitting). The synthetic quadruped's pelvis skin dragged 0.2 body lengths: 5.9.
+- Between: the fox lifting 0.1 body lengths, 3.9, its tail tip drawn thin. It passes.
+
+**The ratio grows with mesh density.** The same 0.1 body-length drag reads 3.4 on the 430-vertex synthetic and 12.8 on the 13,600-vertex fox, whose seam triangles are smaller. So the limit sits nearer the clean side; a coarse model can still tear under it, and its target can lower `maxAreaStretch`. The torn cases are a sitting fox, not the dog, which is not in the repository.
+
+## A motion's foot contact is measured on every planted key (#1154, 2026-12-16)
+
+A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit had no frame left and failed with "sample the clip more densely", which more samples could not fix. A motion's foot now needs two planted keys each time it is down. A reason with too few frames says which applies.

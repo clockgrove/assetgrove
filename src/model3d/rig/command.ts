@@ -218,7 +218,7 @@ export const RIG_CHECKS = [
   "rig-template",
   "skeleton",
   "budget-bones",
-  /^(clip|loop|ends|contact|joint-limits|skinning|compare|reference)-/,
+  /^(clip|loop|ends|contact|joint-limits|skinning|stretch|compare|reference)-/,
 ] as const;
 
 const isRigCheck = (check: string): boolean =>

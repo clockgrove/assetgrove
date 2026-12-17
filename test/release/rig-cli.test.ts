@@ -213,6 +213,7 @@ test("stage generates a target's declared motions beside the walk, with hashes a
     "contact-paw",
     "joint-limits-paw",
     "skinning-paw",
+    "stretch-paw",
   ]) {
     assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
   }
@@ -309,6 +310,7 @@ test("stage fits the shared rig, generates the walk, checks every clip, and pick
       "contact-walk",
       "joint-limits-walk",
       "skinning-walk",
+      "stretch-walk",
       "turntable",
     ]) {
       assert.equal(checks[check]?.passed, true, `${c.id} ${check}: ${checks[check]?.reason}`);
