@@ -199,6 +199,8 @@ export interface LedgerCall {
   route: string;
   /** The route's estimate the reservation recorded, else the reserved amount (older entries). */
   ceilingUsd: number;
+  /** The provider's request ID its settlement records, when it records one. */
+  requestId?: string;
 }
 
 /** One reservation of the ledger with its settlement, as `entries()` lists it. */
@@ -600,18 +602,20 @@ export class SpendLedger {
    */
   runCalls(runId: string): LedgerCall[] {
     const entries = this.read();
-    const settled = new Map<string, number>();
-    for (const e of entries) if (e.op === "settle") settled.set(e.id, e.costUsd);
+    const settled = new Map<string, Extract<Entry, { op: "settle" }>>();
+    for (const e of entries) if (e.op === "settle") settled.set(e.id, e);
     const calls: LedgerCall[] = [];
     for (const e of entries) {
       if (e.op !== "reserve" || e.runId !== runId) continue;
+      const settle = settled.get(e.id);
       calls.push({
         id: e.id,
         provider: e.provider ?? "",
         ...(e.callKey !== undefined && { callKey: e.callKey }),
-        costUsd: settled.get(e.id) ?? e.amountUsd,
+        costUsd: settle?.costUsd ?? e.amountUsd,
         route: e.route,
         ceilingUsd: e.ceilingUsd ?? e.amountUsd,
+        ...(typeof settle?.requestId === "string" && { requestId: settle.requestId }),
       });
     }
     return calls;

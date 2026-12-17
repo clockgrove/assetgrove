@@ -1,5 +1,7 @@
 import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { EventSourceParserStream } from "eventsource-parser/stream";
 import { decodeAudio, encodeWav } from "../audio/engine.ts";
+import { mp3Signature } from "../audio/mp3.ts";
 import { ProviderError } from "../errors.ts";
 import { sniffMediaType } from "../request.ts";
 import { providerFailure } from "./failure.ts";
@@ -25,19 +27,45 @@ import { jsonText, requestIdOf, userMessage } from "./structured.ts";
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 
 /**
- * The audio models the adapter serves, by model id: the endpoint that makes them, the longest clip
- * in seconds and the listed price per second of output (GET /api/v1/models, 2026-12-16). Seed
- * Audio 1.0 takes a free prompt on the speech endpoint and returns MP3 or raw PCM; it takes no
- * duration, so the kind's prompt states it.
+ * The audio models the adapter serves, by model id: the endpoint that makes them, the shortest and
+ * longest clip in seconds and the listed price (GET /api/v1/models). Seed Audio 1.0 (2026-12-16)
+ * takes a free prompt on the speech endpoint and returns MP3 or raw PCM, at a price per second of
+ * output. Lyria 4 (2026-12-17) answers a streamed chat completion with an MP3, at a price per song.
+ * Neither takes a duration, so the kind's prompt states it.
  */
 export const OPENROUTER_AUDIO_MODELS: Readonly<
-  Record<string, { endpoint: "speech"; maxS: number; usdPerSecond: number }>
+  Record<
+    string,
+    | { endpoint: "speech"; minS: number; maxS: number; usdPerSecond: number }
+    | { endpoint: "chat-stream"; minS: number; maxS: number; usdPerSong: number }
+  >
 > = {
-  "bytedance-seed/seed-audio-1-0": { endpoint: "speech", maxS: 120, usdPerSecond: 0.0025 },
+  "bytedance-seed/seed-audio-1-0": {
+    endpoint: "speech",
+    minS: 0,
+    maxS: 120,
+    usdPerSecond: 0.0025,
+  },
+  "google/lyria-4": { endpoint: "chat-stream", minS: 45, maxS: 307, usdPerSong: 0.1 },
 };
+
+/**
+ * How long a streamed music call may run before it fails: ten minutes. Lyria took about 15 s live
+ * for 45 s of audio; at that pace its longest, 307 s, takes under two minutes, so this is some six
+ * times that, and a generation kept open only by `: OPENROUTER PROCESSING` lines still ends.
+ */
+export const STREAM_DEADLINE_MS = 600_000;
 
 /** Every request routes only to providers that do not collect its data (#1151). */
 const DENY = { data_collection: "deny" } as const;
+
+/** What an audio result records of where OpenRouter sent it: the upstream it names, data denied. */
+const upstreamOf = (provider: unknown) => ({
+  upstream: {
+    ...(typeof provider === "string" && provider !== "" && { provider }),
+    dataCollection: DENY.data_collection,
+  },
+});
 
 type Client = ReturnType<typeof createOpenAICompatible>;
 
@@ -81,10 +109,12 @@ function tokensOf(usage: unknown): { tokens?: TokenCounts } {
  * only its fee. A BYOK call whose upstream charge is missing has no known cost.
  */
 function billed(cost: unknown, isByok: unknown, upstream: unknown): number | undefined {
-  const fee = toNumber(cost);
+  // A negative charge is no refund the ledger may count: each part is at least $0.
+  const atLeastZero = (n: number | undefined) => (n === undefined ? undefined : Math.max(0, n));
+  const fee = atLeastZero(toNumber(cost));
   if (fee === undefined) return undefined;
   if (isByok !== true) return fee;
-  const theirs = toNumber(upstream);
+  const theirs = atLeastZero(toNumber(upstream));
   return theirs === undefined ? undefined : fee + theirs;
 }
 
@@ -130,6 +160,7 @@ export class OpenRouterProvider implements GenerationProvider {
   readonly #keyAttached: boolean;
   readonly #keyEnv: string;
   readonly #fetch: typeof fetch;
+  readonly #streamDeadlineMs: number;
   #chat: Client | undefined;
 
   constructor(options: {
@@ -138,7 +169,10 @@ export class OpenRouterProvider implements GenerationProvider {
     keyEnv?: string;
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
     fetch?: typeof fetch;
+    /** How long a streamed call may run; `STREAM_DEADLINE_MS` unless given. */
+    streamDeadlineMs?: number;
   }) {
+    this.#streamDeadlineMs = options.streamDeadlineMs ?? STREAM_DEADLINE_MS;
     this.#keyAttached = options.keyAttached === true;
     this.#apiKey = this.#keyAttached ? undefined : options.apiKey || undefined;
     this.#keyEnv = options.keyEnv ?? "OPENROUTER_API_KEY";
@@ -172,10 +206,16 @@ export class OpenRouterProvider implements GenerationProvider {
   };
 
   /** One request to `path`; a non-2xx answer throws OpenRouter's status, code and message. */
-  async #request(label: string, path: string, body?: unknown): Promise<Response> {
+  async #request(
+    label: string,
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     this.#needKey(label);
     const response = await this.#send(`${OPENROUTER_BASE_URL}${path}`, {
       method: body === undefined ? "GET" : "POST",
+      ...(signal !== undefined && { signal }),
       ...(body !== undefined && {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -279,8 +319,8 @@ export class OpenRouterProvider implements GenerationProvider {
 
   /**
    * The audio model of a request, checked before anything is sent: an unknown model, or a duration
-   * past the model's longest clip, refuses. The model chooses its length: the route's estimate is
-   * its longest clip at its listed price.
+   * outside the model's clip lengths, refuses. The model chooses its length: a per-second route's
+   * estimate is its longest clip at its listed price.
    */
   #audioModel(request: AudioRequest) {
     const model = OPENROUTER_AUDIO_MODELS[request.model];
@@ -289,9 +329,13 @@ export class OpenRouterProvider implements GenerationProvider {
         `openrouter: unknown audio model "${request.model}"; use ${Object.keys(OPENROUTER_AUDIO_MODELS).join(" or ")}`,
       );
     const d = request.durationS;
-    if (d !== undefined && !(Number.isFinite(d) && d > 0 && d <= model.maxS))
+    const fits = (n: number) =>
+      Number.isFinite(n) && n <= model.maxS && (model.minS > 0 ? n >= model.minS : n > 0);
+    if (d !== undefined && !fits(d))
       throw new ProviderError(
-        `openrouter: ${request.model} makes at most ${model.maxS} seconds, not ${String(d)}`,
+        model.minS > 0
+          ? `openrouter: ${request.model} makes ${model.minS} to ${model.maxS} seconds, not ${String(d)}`
+          : `openrouter: ${request.model} makes at most ${model.maxS} seconds, not ${String(d)}`,
       );
     return model;
   }
@@ -458,6 +502,7 @@ export class OpenRouterProvider implements GenerationProvider {
    */
   async generateAudio(request: AudioRequest): Promise<AudioResult> {
     const model = this.#audioModel(request);
+    if (model.endpoint === "chat-stream") return this.#streamedAudio(request);
     const { own, provider } = ownOptions(request.providerOptions);
     const { pcm, response } = await this.#guard("audio", async () => {
       const response = await this.#request("audio", "/audio/speech", {
@@ -480,6 +525,124 @@ export class OpenRouterProvider implements GenerationProvider {
       ...(typeof recorded === "number"
         ? { costUsd: recorded }
         : { estimateUsd: audio.seconds * model.usdPerSecond }),
+      ...upstreamOf(undefined),
+    };
+  }
+
+  /**
+   * Music on a streamed chat completion (Lyria 4, #1115): the prompt as the user's message, text
+   * and audio asked (`modalities`), streamed, since the endpoint refuses an unstreamed request. The
+   * audio arrives as base64 parts of `delta.audio.data`, joined in order and kept as received (an
+   * MP3); the text parts of `delta.content` are the model's account of the piece. The cost is the
+   * final chunk's `usage.cost`. A stream with no audio (a request Google blocks) fails at the cost
+   * it reports, $0 when blocked; one with an error chunk fails the same way. A stream that ends
+   * before `[DONE]` or a `stop` finish, finishes for another reason, or outruns the deadline
+   * (`STREAM_DEADLINE_MS`) fails too, at the reservation unless it reported a cost. Each failure
+   * keeps the generation's ID, so reconcile can settle it to the cost OpenRouter recorded.
+   */
+  async #streamedAudio(request: AudioRequest): Promise<AudioResult> {
+    const { own, provider } = ownOptions(request.providerOptions);
+    const label = "audio";
+    const deadline = AbortSignal.timeout(this.#streamDeadlineMs);
+    const read = await this.#guard(label, async () => {
+      const response = await this.#request(
+        label,
+        "/chat/completions",
+        {
+          ...own,
+          model: request.model,
+          messages: [{ role: "user", content: request.prompt }],
+          modalities: ["text", "audio"],
+          stream: true,
+          provider,
+        },
+        deadline,
+      );
+      const parts: string[] = [];
+      let text = "";
+      let cost: number | undefined;
+      let id: unknown;
+      let upstream: unknown;
+      let failure: Record<string, unknown> | undefined;
+      let finish: unknown;
+      let done = false;
+      let broken: string | undefined;
+      try {
+        if (response.body === null) throw new Error("no stream");
+        const events = response.body
+          .pipeThrough(new TextDecoderStream())
+          .pipeThrough(new EventSourceParserStream());
+        for await (const event of events) {
+          if (event.data === "[DONE]") {
+            done = true;
+            break;
+          }
+          let chunk: unknown;
+          try {
+            chunk = JSON.parse(event.data);
+          } catch {
+            throw new Error("a stream chunk is not JSON");
+          }
+          if (!isRecord(chunk)) continue;
+          id ??= chunk["id"];
+          upstream ??= chunk["provider"];
+          if (isRecord(chunk["error"])) failure = chunk["error"];
+          cost = costOf(chunk["usage"]).costUsd ?? cost;
+          const choices = Array.isArray(chunk["choices"]) ? chunk["choices"] : [];
+          const choice = isRecord(choices[0]) ? choices[0] : {};
+          finish = choice["finish_reason"] ?? finish;
+          const delta = isRecord(choice["delta"]) ? choice["delta"] : {};
+          if (typeof delta["content"] === "string") text += delta["content"];
+          const audio = isRecord(delta["audio"]) ? delta["audio"]["data"] : undefined;
+          if (typeof audio === "string") parts.push(audio);
+        }
+      } catch (error) {
+        // Kept, not thrown: the failure below names the generation it broke off.
+        broken = deadline.aborted
+          ? `no finished answer within ${this.#streamDeadlineMs / 1000} s`
+          : `a stream that broke off (${error instanceof Error ? error.message : String(error)})`;
+      }
+      return {
+        parts,
+        text,
+        cost,
+        id,
+        upstream,
+        failure,
+        finish,
+        done,
+        broken,
+        generation: response.headers.get("x-generation-id"),
+      };
+    });
+    const bytes = new Uint8Array(Buffer.from(read.parts.join(""), "base64"));
+    const ids = requestIdOf(read.id, read.generation);
+    const costs = read.cost !== undefined ? { costUsd: read.cost } : {};
+    const fail = (why: string, code?: unknown): never => {
+      throw new ProviderError(`openrouter ${label}: ${request.model} returned ${why}`, {
+        ...costs,
+        ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }),
+        ...(typeof code === "string" && { providerCode: code }),
+      });
+    };
+    if (read.failure !== undefined)
+      fail(
+        `an error in the stream: ${String(read.failure["message"] ?? read.failure["code"] ?? "unnamed")}`,
+        read.failure["code"],
+      );
+    if (read.broken !== undefined) fail(read.broken);
+    if (read.finish !== undefined && read.finish !== null && read.finish !== "stop")
+      fail(`a stream that finished for "${String(read.finish)}", not "stop"`);
+    if (!read.done && read.finish !== "stop") fail("a stream that ended before it finished");
+    if (bytes.length === 0) fail("no audio");
+    if (!mp3Signature(bytes)) fail("audio that is not an MP3");
+    const description = read.text.trim();
+    return {
+      audio: { mediaType: "audio/mpeg", bytes },
+      ...ids,
+      ...costs,
+      ...upstreamOf(read.upstream),
+      ...(description !== "" && { description }),
     };
   }
 }

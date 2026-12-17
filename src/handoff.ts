@@ -433,6 +433,11 @@ export interface TargetWrite {
     /** Run under the library write lock before the first write; it throws to stop the adopt. */
     underLock?: () => Promise<void>;
   };
+  /**
+   * The provider's file the master was decoded from, as received (Lyria's MP3, #1115): when it
+   * carries the vendor's C2PA manifest, the master's credentials name it as a `componentOf` ingredient.
+   */
+  vendorSource?: { bytes: Uint8Array; mediaType: string; name: string };
 }
 
 /** What a hand-off wrote into the library (docs/library.md). */
@@ -1029,7 +1034,13 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     contentSha256 = sha256(output.bytes);
     // The path is rendered first to find the file already there, then again with the signed bytes.
     const rel = renderString(layout.media, context, "layout.media");
-    output.bytes = await sign(rel, output.bytes, output.mediaType, write.adopt?.original);
+    output.bytes = await sign(
+      rel,
+      output.bytes,
+      output.mediaType,
+      write.adopt?.original,
+      write.vendorSource,
+    );
     (context["output"] as Record<string, unknown>)["sha256"] = sha256(output.bytes);
   }
   const mediaRel = renderString(layout.media, context, "layout.media");
@@ -1389,8 +1400,9 @@ function credentialSigner(
   bytes: Uint8Array,
   mediaType: string,
   original?: Uint8Array,
+  vendor?: { bytes: Uint8Array; mediaType: string; name: string },
 ) => Promise<Uint8Array> {
-  return async (rel, bytes, mediaType, original) => {
+  return async (rel, bytes, mediaType, original, vendor) => {
     const path = targetPath(guard, rel);
     const existing = await readFile(path).then(
       (data) => new Uint8Array(data),
@@ -1403,6 +1415,9 @@ function credentialSigner(
       models,
       title,
       ...(original !== undefined && { original: { bytes: original, mediaType, title } }),
+      ...(vendor !== undefined && {
+        vendor: { bytes: vendor.bytes, mediaType: vendor.mediaType, title: vendor.name },
+      }),
     };
     return credentialed(bytes, mediaType, claim, signer, assetgroveVersion(), existing);
   };
@@ -1705,6 +1720,33 @@ export async function pick(options: PickOptions): Promise<PickResult> {
   return (await preparePick(options)).commit();
 }
 
+/**
+ * The provider's file an audio candidate was decoded from, as received (`fields.audio.source`,
+ * src/audio/kinds.ts), read from its artifact and checked against the hash recorded at stage;
+ * undefined for a candidate without one.
+ */
+async function providerSource(
+  runDir: string,
+  candidate: StagedCandidate,
+): Promise<{ bytes: Uint8Array; mediaType: string; name: string } | undefined> {
+  const audio = candidate.fields?.["audio"] as { source?: Record<string, unknown> } | undefined;
+  const source = audio?.source;
+  if (source === undefined) return undefined;
+  const file = candidate.artifacts?.find((path) => posix.basename(path) === source["file"]);
+  if (file === undefined || typeof source["mediaType"] !== "string")
+    throw new InputError(`the candidate's provider file ${String(source["file"])} was not staged`);
+  const bytes = await readFile(join(runDir, readRecordPath(file, "staged artifact"))).then(
+    (read) => new Uint8Array(read),
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      throw new InputError(`the candidate's provider file ${file} is missing from the run`);
+    },
+  );
+  if (sha256(bytes) !== source["sha256"])
+    throw new InputError(`staged file ${file} changed since it was staged`);
+  return { bytes, mediaType: source["mediaType"], name: posix.basename(file) };
+}
+
 /** Checks and renders the author's pick (see `prepareTargetWrite`); `commit` writes it and records it. */
 export async function preparePick(options: PickOptions): Promise<PreparedPick> {
   const record = await readRun(options.runDir);
@@ -1740,6 +1782,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       ...(staged.extra !== undefined && { extra: staged.extra }),
     });
   }
+  const vendorSource = await providerSource(options.runDir, candidate);
   const fields = { ...candidate.fields, ...options.fields };
   // A 3D output takes the shape its target declares: clip fields, side images (assetgrove#137).
   const targetDir = resolve(options.targetDir);
@@ -1791,6 +1834,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       answers: { version: record.changeRequest.version, answers: record.changeRequest.answers },
     }),
     ...(candidate.summary !== undefined && { summary: candidate.summary }),
+    ...(vendorSource !== undefined && { vendorSource }),
     candidateReview: {
       path: join(options.runDir, "reviews", `${candidate.id}.review.json`),
       root: resolve(options.runDir),

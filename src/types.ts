@@ -444,6 +444,13 @@ export interface CallRecord {
    * fan-out a run's settled spend passes its cap only by such overruns of calls in flight together.
    */
   overrun?: { model: string; reservedUsd: number; settledUsd: number };
+  /**
+   * Where a router sent the request (OpenRouter): the upstream provider it reports serving it, and
+   * the data-collection setting the request carried; absent when the adapter reports none.
+   */
+  upstream?: { provider?: string; dataCollection: "deny" };
+  /** Text the model returned beside its output (Lyria's account of the piece); absent when none. */
+  description?: string;
   /** The provider terms of its route; absent when the route records none. */
   providerTerms?: string;
   /** The date (YYYY-MM-DD) those terms were read, from its route. */

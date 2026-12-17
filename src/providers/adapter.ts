@@ -36,6 +36,7 @@ import {
   GATEWAY_MODEL_ROUTES,
   OPENAI_DEFAULT_ROUTES,
   OPENROUTER_DEFAULT_ROUTES,
+  OPENROUTER_MODEL_ROUTES,
   STABILITY_DEFAULT_ROUTES,
   STABILITY_MODEL_ROUTES,
   TRIPO_DEFAULT_ROUTES,
@@ -225,7 +226,7 @@ export const gatewayAdapter: ProviderAdapter = {
 /**
  * OpenRouter (#1151), a peer of the gateway through its official SDK (src/gateway/openrouter.ts):
  * still images, edits and references, vision, typed decisions and audio (sound effects and ambience
- * on Seed Audio). Paid; each call settles at the cost OpenRouter reports, else the generation's
+ * on Seed Audio, music tracks on Lyria 4 as a model route). Paid; each call settles at the cost OpenRouter reports, else the generation's
  * recorded cost, which `spend reconcile` also looks up. Its `key-budget` limit is verified against
  * the key's own limit (`GET /key`).
  */
@@ -244,6 +245,7 @@ export const openrouterAdapter: ProviderAdapter = {
   keyAttachable: true,
   routesUpstream: true,
   defaultRoutes: OPENROUTER_DEFAULT_ROUTES,
+  modelRoutes: OPENROUTER_MODEL_ROUTES,
   audioParameters: ["durationS"],
   create: (c) =>
     new OpenRouterProvider({
@@ -489,8 +491,9 @@ export const scriptedAdapter: ProviderAdapter = {
   fixedHosts: [],
   endpointFromSettings: false,
   defaultRoutes,
-  // The stand-in takes the gateway's model routes too, so a test routes to them without a key.
-  modelRoutes: GATEWAY_MODEL_ROUTES,
+  // The stand-in takes the gateway's and OpenRouter's model routes too, so a test routes to them
+  // without a key.
+  modelRoutes: { ...GATEWAY_MODEL_ROUTES, ...OPENROUTER_MODEL_ROUTES },
   parameters: [...CALL_PARAMETERS],
   audioParameters: [...AUDIO_PARAMETERS],
   create: (c) =>

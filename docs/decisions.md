@@ -1489,3 +1489,12 @@ Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused). Co
 ## A motion's foot contact is measured on every planted key (#1154, 2026-12-16)
 
 A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit had no frame left and failed with "sample the clip more densely", which more samples could not fix. A motion's foot now needs two planted keys each time it is down. A reason with too few frames says which applies.
+
+## Lyria's MP3: decoded by mpg123-decoder, its stream read by eventsource-parser (#1115, 2026-12-17)
+
+Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav` request is ignored). The MP3 is kept as received; its samples make the kind's master at the profile's rate.
+
+- **Decoder: `mpg123-decoder`** 1.0.3, pinned exactly: mpg123 compiled to WebAssembly by the maintainer of `@wasm-audio-decoders`, with no install script or native binary. Its wrapper is MIT; mpg123 is LGPL-2.1. As with `libheif-js`, core's build bundles no dependency, so it stays a separate, replaceable package, imported only when an MP3 is decoded.
+- **Format from the frames.** mpg123 gives two channels at the last frame's rate, and `music-metadata` reads only the first frame, so every frame header is read here; frames that disagree are refused. mpg123's console errors go into that refusal. Samples are copied to the engine's 64-bit planes: about 0.5 GB at peak for 307 s of stereo.
+- **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) is a 2020 demo with a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port, a month old; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
+- **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here under the #1151 entry: `@ai-sdk/openai-compatible` reads no `delta.audio`.
