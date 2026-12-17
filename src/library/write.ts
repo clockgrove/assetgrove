@@ -766,7 +766,8 @@ export function newer(a: string, b: string): boolean {
 export interface LibraryVersionInput {
   /** The media bytes as written. */
   mediaBytes: Uint8Array;
-  provenance: Pick<Provenance, "route" | "bibleVersion" | "license" | "finishedAt">;
+  provenance: Pick<Provenance, "route" | "bibleVersion" | "license" | "finishedAt"> &
+    Partial<Pick<Provenance, "parameters">>;
   /** The provenance file's bytes, when it is a file of its own. */
   provenanceBytes?: Uint8Array | string;
   /** The sha256 of the media before C2PA credentials were signed in, when they were. */
@@ -884,7 +885,7 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     }),
     ...(input.spec.action !== undefined && { action: input.spec.action }),
     ...(input.spec.facing !== undefined && { facing: input.spec.facing }),
-    ...musicFields(input.spec),
+    ...musicFields(input.spec, input.provenance.parameters),
     assetgrove: input.assetgrove,
     ...(input.storage !== undefined && { storage: input.storage }),
   });
@@ -917,15 +918,31 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
   return { record, copies, at, appended, card };
 }
 
-/** A `music` spec's form and requested tempo (its loop's bpm, else its bpm), for the card. */
-function musicFields(spec: object): { form?: string; tempo?: number } {
+/** A `music` spec's form and requested tempo, and its candidate's edit and reference, for the card. */
+function musicFields(
+  spec: object,
+  parameters?: Record<string, unknown>,
+): {
+  form?: string;
+  tempo?: number;
+  edit?: Record<string, unknown>;
+  reference?: { sha256: string };
+} {
   const music = spec as { kind?: unknown; form?: unknown; bpm?: unknown; loop?: { bpm?: unknown } };
   if (music.kind !== "music") return {};
   const tempo = [music.loop?.bpm, music.bpm].find((v) => typeof v === "number");
+  const { edit, reference } = parameters ?? {};
+  const sha = (reference as { sha256?: unknown } | undefined)?.sha256;
   return {
     ...(typeof music.form === "string" && { form: music.form }),
     ...(typeof tempo === "number" && { tempo }),
+    ...(isRecord(edit) && { edit }),
+    ...(typeof sha === "string" && { reference: { sha256: sha } }),
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function checkLibraryRules(
