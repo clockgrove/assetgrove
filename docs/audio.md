@@ -122,4 +122,4 @@ An `aac` rendition is made by the developer's FFmpeg, named by absolute path as 
 
 ## Edits and references
 
-A music spec may carry one `edit` of a picked Lyria master, or a `reference`, not both. `edit` is `{ parent, op, ... }`: `extend`/`intro` with `seconds`; `regenerate` with `from`, `to` (`M:SS`); `remove-stem`/`add-stem`/`swap-stem` with `stem` (`with` for a swap). The parent has a card beside it matching its hash. A stem edit is fitted to its parent's frames. The card records the parent's hash and the edit.
+A music spec may carry one `edit` of a picked Lyria master, or a `reference`, not both. `edit` is `{ parent, op, ... }`: `extend`/`intro` with `seconds`; `regenerate` with `from`, `to` (`M:SS`); `remove-stem`/`add-stem`/`swap-stem` with `stem` (`with` for a swap). The parent has a card beside it matching its hash. A stem edit is fitted to its parent's frames. The card records the parent's hash and the edit. `edit-track` builds such a spec from a picked master and one edit flag, and stages it. Each edit's call is journaled with the parent's hash and the edit, so a resumed run never pays for it twice.

@@ -25,7 +25,7 @@ import type { Route, Routes } from "../routes.ts";
 import { chooseStyleReferences, fileHashes, stillSends } from "../style-references.ts";
 import { dryRunOutcome, formatPlan, formatRun, formatStyleReferences, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
-import type { Outcome, RunContext, WorkPlan } from "./types.ts";
+import type { JsonSchemaObject, Outcome, RunContext, WorkPlan } from "./types.ts";
 import {
   DRY_RUN_PROPERTY,
   NOTE_PROPERTY,
@@ -38,8 +38,13 @@ import {
   styleBibleReads,
 } from "../runs/plan.ts";
 
-interface StageArgs {
+interface StageArgs extends StageOptions {
   spec: string;
+}
+
+/** What a staged request takes beside its spec. */
+export interface StageOptions {
+  spec?: string;
   bible: string;
   profile: string;
   candidates?: number;
@@ -80,11 +85,22 @@ function clipsOf(
   });
 }
 
+/**
+ * A spec another command builds in memory and stages (`edit-track`): the command whose arguments
+ * key the request, its input files, its spec and the person-written text its prompt carries.
+ */
+export interface BuiltSpec {
+  command: { name: string; input: JsonSchemaObject };
+  inputs: string[];
+  spec: { value: AssetSpec; dir: string };
+  promptText: string[];
+}
+
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
-async function prepare(args: StageArgs, ctx: RunContext) {
+async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const candidates = args.candidates ?? DEFAULT_CANDIDATES;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
-  const spec = await readJson<AssetSpec>(args.spec);
+  const spec = built?.spec ?? (await readJson<AssetSpec>(args.spec!));
   const bible = await loadStyleBible(args.bible);
   const loaded = await loadProfile(args.profile);
   const profile = {
@@ -140,12 +156,12 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     ctx,
     own: await fileHashes(queryPaths),
   });
-  const work: WorkPlan = await buildWorkPlan(stageCommand, args, {
+  const work: WorkPlan = await buildWorkPlan(built?.command ?? stageCommand, args, {
     near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends: stillSends({ spec, bible, jobs, operations, choice }),
     promptAllow: ctx.settings.promptPolicy.allow,
-    inputs: ["spec", "bible", "profile"],
+    inputs: built?.inputs ?? ["spec", "bible", "profile"],
     // The effective loudness block (the profile's, else the developer settings') sets the master's
     // gain and which candidates pass, so a request made to another loudness is another request.
     ...(profile.value.audio?.loudness !== undefined && {
@@ -153,7 +169,11 @@ async function prepare(args: StageArgs, ctx: RunContext) {
     }),
     // The candidate prompts name the subject (the asset id when the spec has no subject), so the
     // plan step checks it, free, before the spend is confirmed.
-    promptText: [subjectOf(spec.value), ...(args.note !== undefined ? [args.note] : [])],
+    promptText: [
+      subjectOf(spec.value),
+      ...(built?.promptText ?? []),
+      ...(args.note !== undefined ? [args.note] : []),
+    ],
     reads: {
       ...bibleFiles,
       ...specReads("spec", spec),
@@ -251,60 +271,76 @@ of its staged candidates, and name that file as keyPose in the strip spec.`,
   effect: { readOnly: false, spends: "conditional", writes: "runs" },
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
-  async run(args, ctx) {
-    const ledger = spendLedger(ctx, args.workItem);
-    const {
-      candidates,
-      stageGenerators,
-      capUsd,
-      spec,
-      bible,
-      profile,
-      providers,
-      routes,
-      plan,
-      work,
-      choice,
-      operations,
-    } = await prepare(args, ctx);
-
-    if (args.dryRun) {
-      return dryRunOutcome(
-        work,
-        [formatPlan(plan), ...formatStyleReferences(work)].join("\n"),
-        ledger.forProfile(profile.value),
-        plan as unknown as Record<string, unknown>,
-      );
-    }
-
-    // The runner opened the request's run directory `<runs>/r-<16 hex>/`; stage runs in it.
-    const dir = ctx.run?.dir ?? work.runDir;
-    const { run, runDir } = await stage({
-      spec: spec.value,
-      specDir: spec.dir,
-      bible: bible.value,
-      bibleDir: bible.dir,
-      profile: profile.value,
-      profileDir: profile.dir,
-      routes,
-      provider: providers,
-      generators: stageGenerators,
-      runsDir: dirname(dir),
-      runId: basename(dir),
-      candidates,
-      capUsd,
-      ledger,
-      stateDir: ctx.settings.stateDir,
-      ...(args.note !== undefined && { note: args.note }),
-      ...(choice.references.length > 0 && {
-        styleReferences: { operations, references: choice.references },
-      }),
-      log: ctx.log,
-      ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
-    });
-    return stageOutcome(run, runDir, bible.value);
-  },
+  run: (args, ctx) => runStage(args, ctx),
 });
+
+/** The free plan step of a staged request: its WorkPlan. */
+export async function planStaged(
+  args: StageOptions,
+  ctx: RunContext,
+  built?: BuiltSpec,
+): Promise<WorkPlan> {
+  return (await prepare(args, ctx, built)).work;
+}
+
+/** Stages the request's candidates in the run directory the runner opened (or its dry run). */
+export async function runStage(
+  args: StageOptions,
+  ctx: RunContext,
+  built?: BuiltSpec,
+): Promise<Outcome> {
+  const ledger = spendLedger(ctx, args.workItem);
+  const {
+    candidates,
+    stageGenerators,
+    capUsd,
+    spec,
+    bible,
+    profile,
+    providers,
+    routes,
+    plan,
+    work,
+    choice,
+    operations,
+  } = await prepare(args, ctx, built);
+
+  if (args.dryRun) {
+    return dryRunOutcome(
+      work,
+      [formatPlan(plan), ...formatStyleReferences(work)].join("\n"),
+      ledger.forProfile(profile.value),
+      plan as unknown as Record<string, unknown>,
+    );
+  }
+
+  // The runner opened the request's run directory `<runs>/r-<16 hex>/`; stage runs in it.
+  const dir = ctx.run?.dir ?? work.runDir;
+  const { run, runDir } = await stage({
+    spec: spec.value,
+    specDir: spec.dir,
+    bible: bible.value,
+    bibleDir: bible.dir,
+    profile: profile.value,
+    profileDir: profile.dir,
+    routes,
+    provider: providers,
+    generators: stageGenerators,
+    runsDir: dirname(dir),
+    runId: basename(dir),
+    candidates,
+    capUsd,
+    ledger,
+    stateDir: ctx.settings.stateDir,
+    ...(args.note !== undefined && { note: args.note }),
+    ...(choice.references.length > 0 && {
+      styleReferences: { operations, references: choice.references },
+    }),
+    log: ctx.log,
+    ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
+  });
+  return stageOutcome(run, runDir, bible.value);
+}
 
 /**
  * The outcome of a stage loop that returned: its candidates, or why it has none. A loop that
