@@ -1,26 +1,26 @@
 # First run: leading someone new
 
-Follow this when a developer who has never used Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Quoted lines are what to say, in your own words. Tool names are the MCP server's; until step 5 registers it, run the same commands with the CLI.
+Follow this when a developer who has never used Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Quoted lines are what to say, in your own words. Tool names are the MCP server's; until it is registered (step 5, or step 1 [in a cloud session](cloud-session.md)), run the same commands with the CLI.
 
 ## Rules for every message
 
 1. One ask per message, a few short sentences. No tables, no file paths, no command output.
 2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
-3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal.
+3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When keys or limits come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
 
 ## 1. Hello, and what setup changes
 
-1. Check read-only, changing nothing. With nothing installed, run `npx -y -p @clockgrove/assetgrove@latest assetgrove <command>`: `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself.
-2. Send the opening:
-   - What happens, in their terms: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
+1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else what `npm view @clockgrove/assetgrove version` prints; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D). Look at the game yourself.
+2. Send the opening as one short paragraph: no list, no file, folder, branch or tool names.
+   - What happens: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
    - The cost line (rule 6). Name a total only from `init`'s `prices`.
-   - What you need from them: photos of each subject, a picture of the look if they have one, an account at each AI service when its first step comes, and their choices.
-   - What setup changes: each entry of the preview's `files` in plain words (a `.assetgrove` folder for its settings, large-file storage rules, the lines `adds` puts in `.gitignore`, instructions for agents), Assetgrove as a pinned dev dependency at that version, and `doctor`'s `ready.fixes`. Say it all goes on a branch with a pull request, committed as you go, so their game is untouched until they merge.
+   - What you need: photos of each subject, a picture of the look if they have one, an account at each AI service when its turn comes, and their choices.
+   - What setup changes, in one sentence: "I'll add Assetgrove and its settings to your game on a separate branch, so nothing changes until you approve it." Give `files` and `ready.fixes` only if asked.
    - One ask: "OK to set it up?"
-3. On their yes, which also answers committing: make the branch, run `ready.fixes`, install that version as a pinned dev dependency (the README's step 1), and call `init` as the preview's `apply` names it. A `conflicts` entry stops you: say which file and ask. Commit.
+3. On their yes, which also answers committing: make the branch, run `ready.fixes`, install that version as a pinned dev dependency (the README's step 1), and call `init` as the preview's `apply` names it. A `conflicts` entry stops you: say which file and ask. Commit. In a cloud session (`claude-code-cloud`), follow [cloud sessions](cloud-session.md) now, before step 2.
 
 ## 2. Photos of each subject
 

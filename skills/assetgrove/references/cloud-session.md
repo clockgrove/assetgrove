@@ -1,0 +1,26 @@
+# Claude cloud sessions
+
+`doctor`'s `harness.id` is `claude-code-cloud` in a Claude cloud session: Claude Code on the web or in the Claude app, often on a phone. `init` then gives that harness's key steps. The person has no terminal, so a confirmation over the CLI (exit 8) has nobody to answer it. Set the session up right after the first run's step 1, before any photo, paid step or confirmation. Keys and settings take effect only in a new session, which starts from a fresh clone: photos sent in the chat and `.assetgrove/runs/` stay behind.
+
+## Your part, on the setup branch
+
+1. Write `.mcp.json` from the `claude-code-cloud.mcp-server` step: add its `projectFile` entry to `mcpServers`, keeping any other server. It pins the version you run.
+2. Merge the `claude-code-cloud.deny-rules` step's `rules` and `settings` into `.claude/settings.json`.
+3. Commit and push; both go in the pull request.
+
+## Their part, in the environment's settings
+
+One step per message, in plain words, from `init`'s steps; offer screenshot help. Do the first run's step 5.1 now for each provider that can take an attached key: a key added later costs another new session.
+
+1. A budget on each key at its provider (`claude-code-cloud.key-budget`).
+2. Each key as a network secret for its provider's `host`, type Bearer (`claude-code-cloud.network-secret`), never in the environment's variables. A provider that step says cannot take an attached key has no paid runs here.
+3. Network access allowing each host in the `claude-code-cloud.allowed-hosts` step's `rules.allowedHosts`. A blocked host fails with `CONNECT tunnel failed, response 403`.
+4. The setup script (`claude-code-cloud.setup-script`). Draft its text for them to paste: it writes their settings with `keyAttached`, each key's budget as the provider's `limit`, and the caps they choose. Leave out `environment.allow`: the first refusal's form allows the proxy for one session and shows the values to add.
+
+Then: "Start one new session on this branch." Go on there from the first run's step 2. The script holds the caps and limits, so step 5's `settings_change` changes only the current session.
+
+## Confirmations from a phone
+
+- **Forms.** In the new session the MCP tools show forms the person answers in the app: `settings_change`, `spend`, picks. Use them for every yes.
+- **The setup script.** What it writes holds every session without a form. A `delegation` there (`{by, scopes}`, scopes `spend` and `pick`) lets your own call answer those confirmations. Offer it only when a form cannot reach them, say what each scope lets you do, and add it to the draft only if they ask.
+- Never confirm for them: never run `confirm`, answer a form or change their settings yourself. Only the script they save writes them.

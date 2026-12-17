@@ -10,7 +10,7 @@ Each step's id is marked `key:<id>`. `init` fills in your directories, packs' ke
 
 ## Claude Code
 
-- `key:claude-code.user-scope`: run in your terminal, in the game repository; it asks for each key without echo and registers the server in `~/.claude.json`. Afterwards: quit and start Claude Code again; a running session does not load it.
+- `key:claude-code.user-scope`: run in your terminal, in the game repository; it asks for each key without echo and registers the server in `~/.claude.json`. Afterwards: quit and start Claude Code again.
 
   ```sh
   npx assetgrove keys --harness claude-code --providers <ids>
@@ -31,11 +31,13 @@ Limits:
 
 Setup and probe: [cloud-sessions.md](cloud-sessions.md).
 
-- `key:claude-code-cloud.key-budget`: first, from your own machine, a budget on the gateway key.
+- `key:claude-code-cloud.key-budget`: first, a budget on the gateway key.
 - `key:claude-code-cloud.network-secret`: the key is a network secret, with `keyAttached: true`; `keys` refuses this harness.
-- `key:claude-code-cloud.plugin-registered`: the secret reaches a plugin's server too. Afterwards, for both: a new session.
+- `key:claude-code-cloud.allowed-hosts`: network access allows the provider hosts.
+- `key:claude-code-cloud.plugin-registered`: the secret reaches a plugin's server too.
 - `key:claude-code-cloud.setup-script`: the setup script writes the settings, proxy allowed.
 - `key:claude-code-cloud.deny-rules`: deny rules and the sandbox in the repository's `.claude/settings.json`.
+- `key:claude-code-cloud.mcp-server`: the pinned server in `.mcp.json`; then a new session.
 
 Limits:
 

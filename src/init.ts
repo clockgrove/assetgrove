@@ -3,8 +3,9 @@
  * person, or the agent for them, must take next. It never writes a key, the developer settings
  * file or a project-scope harness config, and it is idempotent: a second run changes nothing.
  */
-import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
@@ -17,7 +18,15 @@ import { formatLine } from "./formats.ts";
 import { libraryConfig } from "./library/write.ts";
 import { lfsHooksInstalled, lfsSize, lfsVersion, requireWorkTree, withBlock } from "./gitlfs.ts";
 import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
-import { adapterKeyEnv, HARNESSES, keyRecipe, paidRunsChecks, type Harness } from "./keys.ts";
+import {
+  adapterKeyEnv,
+  HARNESSES,
+  keyRecipe,
+  markedHarness,
+  paidRunsChecks,
+  type Harness,
+  type ProjectFile,
+} from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
@@ -33,6 +42,8 @@ export const TEMPLATE_PATH = ".assetgrove/prompts/default.md";
 export const PROFILE_PATH = ".assetgrove/profile.json";
 /** The folders harnesses read skills from: Claude Code `.claude/skills`, Codex `.agents/skills`. */
 export const SKILL_ROOTS = [".claude/skills", ".agents/skills"] as const;
+/** The package's own skill, which init copies into each of `SKILL_ROOTS`. */
+export const ASSETGROVE_SKILL = "assetgrove";
 /** The default output folders init keeps out of Git. */
 export const GITIGNORE_RULES = [
   ".assetgrove/runs/",
@@ -223,11 +234,13 @@ export type FileRole =
   | "style-preset"
   | "template"
   | "skill"
+  | "assetgrove-skill"
   | "gitignore"
   | "gitattributes";
 /**
  * What init did to a file: `written` (it was absent), `changed` (a shared file, .gitignore or
- * .gitattributes, gained lines), `overwritten` (it differed, with `overwrite`) or `unchanged`.
+ * .gitattributes, gained lines), `overwritten` (it differed, with `overwrite`, or it is a file of
+ * the assetgrove skill, which init keeps at its own version) or `unchanged`.
  * With `preview` nothing is written, and the status says what the same call without it would do:
  * `would-write`, `would-change`, `would-overwrite`, `unchanged`, or `conflict`, a differing file
  * that call would refuse.
@@ -273,6 +286,8 @@ export interface InitStep {
   rules?: unknown;
   /** A key step's harness config keys and their values. */
   settings?: Record<string, boolean>;
+  /** A key step's repository file for the agent to write, path relative to the repository. */
+  projectFile?: ProjectFile;
   /**
    * For the settings step: the entries the settings' `roles` and `routes` need so that no
    * operation is left to two providers (`suggestRoutes`), for the person to add as given; both
@@ -327,9 +342,16 @@ export interface PackSettings {
   settings: Record<string, unknown>;
 }
 
+/** The harness whose key steps init gives, and how it was chosen (as doctor's `harness`). */
+export interface InitHarness {
+  id: Harness;
+  source: "argument" | "environment" | "default";
+}
+
 export interface InitResult {
   /** Each option init filled, with the value it used; `{}` when every one was passed. */
   defaults: InitDefaults;
+  harness: InitHarness;
   steps: InitStep[];
   adapters: PackAdapter[];
   packSettings: PackSettings[];
@@ -404,6 +426,8 @@ interface Desired {
   path: string;
   role: FileRole;
   content: string;
+  /** Assetgrove's own file, kept at this version: a differing one is replaced, never refused. */
+  managed?: true;
 }
 
 /** Assetgrove's BIBLE.md reference, linked from the art-direction skill `init` writes. */
@@ -511,7 +535,31 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
       role: "skill" as const,
       content: skillText(options.world),
     })),
+    ...(await packageSkill()).flatMap(({ file, content }) =>
+      SKILL_ROOTS.map((root) => ({
+        path: join(directory, root, ASSETGROVE_SKILL, file),
+        role: "assetgrove-skill" as const,
+        content,
+        managed: true as const,
+      })),
+    ),
   ];
+}
+
+/** Each file of the assetgrove skill this package ships, path relative to its folder, sorted. */
+async function packageSkill(): Promise<Array<{ file: string; content: string }>> {
+  const root = new URL(`../skills/${ASSETGROVE_SKILL}/`, import.meta.url);
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(fileURLToPath(root), join(entry.parentPath, entry.name)))
+    .sort();
+  return Promise.all(
+    files.map(async (file) => ({
+      file,
+      content: await readFile(new URL(file.split(sep).join("/"), root), "utf8"),
+    })),
+  );
 }
 
 async function existing(path: string): Promise<string | undefined> {
@@ -575,7 +623,8 @@ async function applyChanges(
   changes: Change[],
   options: { overwrite?: boolean; preview?: boolean },
 ): Promise<InitFile[]> {
-  const differs = (c: Change) => !c.lines && c.before !== undefined && c.before !== c.content;
+  const differs = (c: Change) =>
+    !c.lines && !c.managed && c.before !== undefined && c.before !== c.content;
   const conflicts = options.overwrite ? [] : changes.filter(differs);
   if (conflicts.length > 0 && !options.preview)
     throw new InitConflictError(conflicts.map((c) => c.path));
@@ -743,16 +792,30 @@ export class InitRefusedError extends KeyTrackedError {
   }
 }
 
-/** Checks the options that do not touch the disk: the harness and the providers. */
-function checkOptions(options: InitOptions, adapters: readonly ProviderAdapter[]): Harness {
-  const harness = options.harness ?? "claude-code";
-  if (!(HARNESSES as readonly string[]).includes(harness))
-    throw new InputError(`unknown harness ${harness}; use one of ${HARNESSES.join(", ")}`);
+/**
+ * Checks the options that do not touch the disk: the providers, and the harness, which is the one
+ * named, else the one whose documented marker `env` carries (`markedHarness`, as doctor infers it),
+ * else claude-code.
+ */
+function checkOptions(
+  options: InitOptions,
+  adapters: readonly ProviderAdapter[],
+  env: Env | undefined,
+): InitHarness {
   const known = adapters.map((adapter) => adapter.id);
   for (const id of options.providers ?? [])
     if (!known.includes(id))
       throw new InputError(`unknown provider adapter ${id}; use one of ${known.join(", ")}`);
-  return harness as Harness;
+  const given = options.harness;
+  if (given === undefined) {
+    const marked = markedHarness(env);
+    return marked
+      ? { id: marked.id, source: "environment" }
+      : { id: "claude-code", source: "default" };
+  }
+  if (!(HARNESSES as readonly string[]).includes(given))
+    throw new InputError(`unknown harness ${given}; use one of ${HARNESSES.join(", ")}`);
+  return { id: given as Harness, source: "argument" };
 }
 
 /**
@@ -783,10 +846,10 @@ export function searchSteps(directory: string, settings: Settings): InitStep[] {
 
 /**
  * The paid-runs step (`paidRunsChecks`): for the harness named, or for one whose session marker
- * this process's environment carries.
+ * this process's environment carries, which the step then names.
  */
 function paidRunsSteps(
-  harness: Harness,
+  harness: Harness | undefined,
   keyEnvs: readonly string[],
   env: Env | undefined,
 ): InitStep[] {
@@ -807,7 +870,8 @@ export async function initProject(
 ): Promise<InitResult> {
   const { options, defaults } = withDefaults(given);
   const adapters = context.extensions?.adapters ?? CORE_ADAPTERS;
-  const harness = checkOptions(options, adapters);
+  const chosen = checkOptions(options, adapters, context.env);
+  const harness = chosen.id;
   const directory = resolve(options.directory);
   requireWorkTree(directory);
   try {
@@ -881,6 +945,12 @@ export async function initProject(
           // Only the requested adapters: keys adds the settings' entries itself, and refuses an id
           // that is no adapter (a configured provider such as `hosted`).
           providerIds: providers.filter((id) => adapters.some((a) => a.id === id)),
+          providers: facts.map((f) => ({
+            id: f.providerId,
+            host: f.host,
+            keyEnv: f.keyEnv,
+            keyAttachable: adapters.find((a) => a.id === f.adapter)?.keyAttachable === true,
+          })),
         },
   );
   const suggested = suggestedRoutes(context.settings, projection);
@@ -918,10 +988,11 @@ export async function initProject(
         ...(step.command && { command: step.command }),
         ...(step.rules && { rules: step.rules }),
         ...(step.settings && { settings: step.settings }),
+        ...(step.projectFile && { projectFile: step.projectFile }),
       }),
     ),
     ...paidRunsSteps(
-      harness,
+      chosen.source === "argument" ? harness : undefined,
       [
         ...adapters.flatMap((adapter) => adapter.defaultKeyEnv ?? []),
         ...Object.values(context.settings.providers).flatMap((entry) => entry.keyEnv ?? []),
@@ -965,6 +1036,7 @@ export async function initProject(
   ];
   return {
     defaults,
+    harness: chosen,
     steps,
     adapters: packAdapters,
     packSettings,
