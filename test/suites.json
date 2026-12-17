@@ -194,7 +194,9 @@
   { "file": "test/release/init-packs.test.ts", "suite": "release" },
   { "file": "test/release/init-painted.test.ts", "suite": "release" },
   { "file": "test/release/jobs.test.ts", "suite": "release" },
+  { "file": "test/release/keys-command.test.ts", "suite": "release" },
   { "file": "test/release/keys.test.ts", "suite": "release" },
+  { "file": "test/release/cloud-sessions.test.ts", "suite": "release" },
   { "file": "test/release/kind-operations.test.ts", "suite": "release" },
   { "file": "test/release/kind-schemas.test.ts", "suite": "release" },
   { "file": "test/release/launch-guide.test.ts", "suite": "release" },
@@ -248,6 +250,7 @@
   { "file": "test/release/model3d-core-checks.test.ts", "suite": "release" },
   { "file": "test/release/model3d-facing.test.ts", "suite": "release" },
   { "file": "test/release/pick-current-profile.test.ts", "suite": "release" },
+  { "file": "test/release/pick-previews.test.ts", "suite": "release" },
   { "file": "test/release/prop-3d-facing.test.ts", "suite": "release" },
   { "file": "test/release/prompt-layout.test.ts", "suite": "release" },
   { "file": "test/release/model3d-qa.test.ts", "suite": "release" },
@@ -353,6 +356,7 @@
   { "file": "test/release/tripo.test.ts", "suite": "release" },
   { "file": "test/release/turnaround-cli.test.ts", "suite": "release" },
   { "file": "test/release/turnaround.test.ts", "suite": "release" },
+  { "file": "test/release/usdz.test.ts", "suite": "release" },
   { "file": "test/release/wav-marks.test.ts", "suite": "release" },
   { "file": "test/release/webp.test.ts", "suite": "release" }
 ]

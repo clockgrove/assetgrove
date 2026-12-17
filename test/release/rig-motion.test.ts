@@ -1,5 +1,6 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { mp4Frames } from "../fixtures/mp4.ts";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -147,10 +148,6 @@ const failing = (c: RiggedCandidate) =>
     .map((r) => `${r.check}: ${r.reason}`)
     .join("\n");
 
-const isWebp = (bytes: Uint8Array) =>
-  Buffer.from(bytes.subarray(0, 4)).toString("latin1") === "RIFF" &&
-  Buffer.from(bytes.subarray(8, 12)).toString("latin1") === "WEBP";
-
 /** The animations of a written model by name, with their extras. */
 function animations(c: RiggedCandidate) {
   return Object.fromEntries(
@@ -212,12 +209,12 @@ test("a biped idles and waves on the shared rig: every check passes, jump is mis
   assert.equal(clips[1]!["durationMs"], 1800);
 
   const named = new Map(first.artifacts.map((a) => [a.name, a.bytes]));
-  for (const name of ["idle-preview.webp", "wave-preview.webp"]) {
+  for (const name of ["idle-preview.mp4", "wave-preview.mp4"]) {
     assert.ok(named.has(name), name);
-    assert.ok(isWebp(named.get(name)!), `${name} is a WebP`);
+    assert.ok(mp4Frames(named.get(name)!) > 1, name);
   }
   assert.ok(named.has("wave-side.png"));
-  assert.ok(!named.has("jump-preview.webp"));
+  assert.ok(!named.has("jump-preview.mp4"));
 
   const params = first.parameters["rig"] as Record<string, Record<string, unknown>>;
   assert.deepEqual(Object.keys(params["motions"]!), ["idle", "wave"]);
@@ -225,8 +222,8 @@ test("a biped idles and waves on the shared rig: every check passes, jump is mis
   const second = await candidate(bytes, "biped", rig, families);
   assert.deepEqual(second.bytes, first.bytes, "the same input makes the same file");
   assert.deepEqual(
-    second.artifacts.find((a) => a.name === "wave-preview.webp")!.bytes,
-    named.get("wave-preview.webp"),
+    second.artifacts.find((a) => a.name === "wave-preview.mp4")!.bytes,
+    named.get("wave-preview.mp4"),
   );
 });
 
@@ -261,7 +258,7 @@ test("a quadruped walks, idles and gestures in one file", async () => {
   assert.deepEqual(Object.keys(params["motions"]!), ["idle", "paw"]);
   for (const name of ["walk", "idle", "paw"]) {
     assert.ok(
-      isWebp(c.artifacts.find((a) => a.name === `${name}-preview.webp`)!.bytes),
+      mp4Frames(c.artifacts.find((a) => a.name === `${name}-preview.mp4`)!.bytes) > 1,
       `${name} preview`,
     );
   }
@@ -582,14 +579,14 @@ test("assetgrove rig stages a re-rigged model with its motions, hashes and previ
 
   for (const family of ["idle", "paw"]) {
     assert.ok(
-      c1.artifacts.includes(`c1-character-3d/${family}-preview.webp`),
+      c1.artifacts.includes(`c1-character-3d/${family}-preview.mp4`),
       c1.artifacts.join(", "),
     );
   }
   const renders = await readdir(join(run["runDir"], "c1-character-3d"));
-  assert.ok(renders.includes("paw-preview.webp"));
-  const preview = await readFile(join(run["runDir"], "c1-character-3d", "paw-preview.webp"));
-  assert.ok(isWebp(preview));
+  assert.ok(renders.includes("paw-preview.mp4"));
+  const preview = await readFile(join(run["runDir"], "c1-character-3d", "paw-preview.mp4"));
+  assert.ok(mp4Frames(preview) > 1);
 });
 
 test("assetgrove rig resolves a look-dev'd model's external maps beside it and keeps its asset extras", async () => {

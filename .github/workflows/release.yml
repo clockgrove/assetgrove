@@ -8,7 +8,7 @@ name: Release
 # version (and, for core, a tag) that already exists, and attests the tarball; verify installs and runs
 # each on Linux, macOS and Windows. publish runs only when asked, only for a package already on the
 # registry, and only after the owner approves it in the npm-release environment, through npm trusted
-# publishing (no npm token); a package's first version is published by hand from the verified artifact. quick-start times docs/quick-start.md from
+# publishing (no npm token), a pre-release version under the next dist-tag; a package's first version is published by hand from the verified artifact. quick-start times docs/quick-start.md from
 # core's and the Godot pack's tarballs on every run (quick-start.yml, docs/release.md).
 on:
   workflow_dispatch:
@@ -136,7 +136,11 @@ jobs:
       - name: Dry-run the publish
         env:
           TARBALL: ${{ matrix.target.tarball }}
-        run: npm publish "./out/$TARBALL" --access public --dry-run
+          VERSION: ${{ matrix.target.version }}
+        run: |
+          # The same dist-tag rule as the real publish: npm refuses a pre-release without --tag.
+          tag=latest; case "$VERSION" in *-*) tag=next ;; esac
+          npm publish "./out/$TARBALL" --access public --tag "$tag" --dry-run
 
       - name: Attest the tarball
         id: attest
@@ -244,7 +248,10 @@ jobs:
       - name: Publish the verified tarball
         env:
           TARBALL: ${{ matrix.target.tarball }}
+          VERSION: ${{ matrix.target.version }}
         run: |
           (cd out && sha256sum -c "$TARBALL.sha256")
           node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); if (a < 11 || (a === 11 && (b < 5 || (b === 5 && c < 1)))) { console.error(`npm ${process.argv[1]} is older than 11.5.1, which trusted publishing needs`); process.exit(1); }' "$(npm --version)"
-          npm publish "./out/$TARBALL" --access public --tag latest
+          # A pre-release (1.0.0-rc.1) goes to the next dist-tag, so latest stays on the last final release.
+          tag=latest; case "$VERSION" in *-*) tag=next ;; esac
+          npm publish "./out/$TARBALL" --access public --tag "$tag"

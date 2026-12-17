@@ -87,6 +87,20 @@ export class SettingsError extends InputError {
   }
 }
 
+/**
+ * A refused environment variable is set (`settings_invalid`); `fix` is the one step that allows it:
+ * the tool, its arguments and the command line.
+ */
+export class EnvironmentRefusedError extends SettingsError {
+  readonly fix: { tool: string; arguments: Record<string, unknown>; command: string };
+
+  constructor(message: string, fix: EnvironmentRefusedError["fix"]) {
+    super(message);
+    this.name = "EnvironmentRefusedError";
+    this.fix = fix;
+  }
+}
+
 /** A prerequisite is missing, with the code `not_ready`; `fix` is how to provide it. */
 export class NotReadyError extends InputError {
   readonly code = "not_ready";

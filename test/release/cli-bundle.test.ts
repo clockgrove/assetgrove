@@ -74,9 +74,11 @@ test("look sample run from the CLI bundled into one file prints the unbundled CL
     format: "esm",
     external: EXTERNAL,
     nodePaths: [join(root, "node_modules")],
-    // CommonJS dependencies call require(), which an ES module has not.
+    // CommonJS dependencies call require(), which an ES module has not. The banner is not renamed
+    // with the bundle, so its import takes a name no dependency's own top-level import takes
+    // (fflate's Node build imports createRequire).
     banner: {
-      js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);',
+      js: 'import { createRequire as bundleRequire } from "node:module"; const require = bundleRequire(import.meta.url);',
     },
     logLevel: "silent",
   });

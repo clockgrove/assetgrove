@@ -110,6 +110,8 @@ export interface ProviderKey {
   keyEnv: string | null;
   /** Whether this process sees a value in `keyEnv`. */
   keySeen: boolean;
+  /** The entry's `keyAttached`: the platform attaches the key to each request, and none is read. */
+  keyAttached: boolean;
   /** Where an account is opened; null when the vendor documents no page of its own, or none is recorded. */
   signUpUrl: string | null;
   /** Where a key is made; null when none is recorded. */
@@ -147,10 +149,24 @@ interface FactOptions extends FlowOptions {
  */
 export function providerKeys(
   settings: Pick<Settings, "providers">,
-  options: Pick<FactOptions, "asked" | "env" | "adapters"> = {},
+  options: Pick<FactOptions, "asked" | "env" | "adapters"> & {
+    /**
+     * Also each loaded pack adapter `asked` names that no entry uses (doctor, keys): its key is
+     * asked and reported before its entry exists. A settings change limit cannot create one.
+     */
+    packs?: boolean;
+  } = {},
 ): ProviderKey[] {
   const adapters = options.adapters ?? CORE_ADAPTERS;
-  return limitProviderIds(settings, options.asked ?? [], adapters).map((id) => {
+  const ids = limitProviderIds(settings, options.asked ?? [], adapters);
+  if (options.packs) {
+    const used = new Set(
+      Object.entries(settings.providers).map(([id, entry]) => adapterOf(id, entry, adapters)?.id),
+    );
+    for (const id of options.asked ?? [])
+      if (!ids.includes(id) && !used.has(id) && adapters.some((a) => a.id === id)) ids.push(id);
+  }
+  return ids.map((id) => {
     const entry = settings.providers[id];
     const adapter = adapterOf(id, entry ?? {}, adapters);
     const keyEnv = entry?.keyEnv ?? adapter?.defaultKeyEnv ?? null;
@@ -162,6 +178,7 @@ export function providerKeys(
       vendor: account?.vendor ?? null,
       keyEnv,
       keySeen: keyEnv !== null && (keyValue(keyEnv, options.env) ?? "") !== "",
+      keyAttached: entry?.keyAttached === true,
       signUpUrl: account?.signUpUrl ?? null,
       keyUrl: account?.keyUrl ?? null,
       limitKinds: account ? [...account.limitKinds] : null,

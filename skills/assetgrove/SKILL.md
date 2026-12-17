@@ -13,11 +13,11 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 - Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled` or `unavailable`.
 - Logs go to stderr. A command prompts only when stdin and stderr are a terminal, never in an agent's shell: a command that needs a person exits 8.
-- `assetgrove --help` lists the commands; `assetgrove <command> --help` prints one's usage and rules (`usage` with `--json`); `--version` prints the version.
+- `assetgrove --help` lists the commands. `assetgrove <command> --help` prints one command's usage and rules; with `--json`, its `usage` field holds the text. `--version` prints the version.
 
 ## The rule
 
-**Agents may plan, apply authorized plans, stage, generate and import, check, fix frames and run local operations. Dry-run every paid command first.** Assetgrove never marks anything approved. Hand the person the run or import directory and candidate IDs instead.
+**Agents may plan, apply authorized plans, stage, generate and import, check, fix frames and run local operations. Dry-run every paid command first.** Assetgrove never marks anything approved. Hand the person the run or import directory and the candidate IDs instead.
 
 Only a person:
 
@@ -31,7 +31,7 @@ Headless settings are the operator's, never an agent's. Without a delegation, th
 
 ### Delegation
 
-Only the developer sets `delegation` (`{by, scopes, note?}`) and `githubApproval`, in the developer settings outside the repository; `settings change` cannot write them. `init`, `doctor` and `settings show` show both. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person, recorded with method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
+Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init`, `doctor` and `settings show` show it. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person. Its record has method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
 
 - `pick`: `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` in every batch entry), else exit 2. A pick with `--labels` is never delegated.
 - `spend`: Spend confirmations only. Every cap and limit still applies.
@@ -39,21 +39,19 @@ Only the developer sets `delegation` (`{by, scopes, note?}`) and `githubApproval
 
 `approve`, `library adopt`, `card accept`, `write-families`, a borderline prompt-policy clearance and `settings change` are never delegated. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#delegation).
 
-### GitHub approval
-
-Where no form or terminal can ask (a Codex cloud task) and `githubApproval` is set, a confirmation exits 8 `github_approval_pending`. Commit `error.confirmation.github.file` to the pull request, have the person comment `github.approve` there, then run the command again. `github.ignored` says why a comment did not count. Never comment yourself. Exit 2 `github_approval_refused`: the token is unset or can write, or another GitHub credential is visible. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#github-approval).
+Without a form or terminal (a Codex cloud task), confirm through [GitHub approval](references/github-approval.md).
 
 ## Packs
 
-`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list leave them out and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` installs the version core loads, proposes the settings change that lists it (one confirmation) and runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup, such as the search model download; `assetgrove extensions` shows each download's size first.
+`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list omit them and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` installs the version core loads, proposes the settings change listing it (one confirmation, with caps and provider limits) and runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup, such as the search model download; `assetgrove extensions` shows each download's size first.
 
-The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio`. Its [assetgrove-godot](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) skill describes them.
+The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio`, built by a pinned headless Godot. Its [assetgrove-godot](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) skill describes them.
 
 ## Suggested flow
 
 ### Set up a target
 
-With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask, and when.
+With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask.
 
 1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change and writes nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. A limit's `provider` is one of the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file). A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
@@ -64,36 +62,40 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 ### Stage candidates
 
 1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
-2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give the person the id, then run it again.
-3. Hand the run directory and candidate IDs to the person. Report `unusableSpend`: rejected candidates' and missing clips' cost.
+2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give them the id, then rerun.
+3. Report `unusableSpend`: rejected candidates' and missing clips' cost.
 
-New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest refreshing it when they approve art that shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
+### Before a pick
+
+Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
+
+New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
 ### Make a subject's references from photos
 
 1. Ask for photos as [the first run](references/first-run.md#2-photos-of-each-subject) does. `turnaround --check-photos --json`, `--dry-run` first, reports each `missing` view; more are optional.
-2. Likewise `turnaround --json`. Show `contact.png`; they `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
+2. Likewise `turnaround --json`. They `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
 3. Several subjects: confirm every check and sheet once with `spend_batch`, starting each before any pick, which rewrites the bible. After the picks, batch the 3D `stage` runs.
 
-Photos reach only the `turnaround` and `reference-view` providers; no policy judges them, so what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
 
 ### Fill a character's directions
 
-When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model, free.
+When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model, free.
 
-Once the person confirms the spend, run it (one import per direction); they review and confirm each `grouping.json` and run `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
+Once they confirm the spend, run it: one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
 
 Then check the set: `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
 ### Animation cycles
 
-`generate-sheet` draws a whole cycle as one sheet; with `--technique video` it animates the key pose with an image-to-video model and the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when sheets keep drifting between frames or the motion has many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets drift between frames, or for motion with many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 `render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
 ### A four-legged 3D character
 
-When the provider's rig or clips fail a four-legged `character-3d` candidate, set the target profile's `model3d.rig` to `{ "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" }` and `gaits.walk` to `"assetgrove:quadruped-plantigrade-walk"` (`digitigrade` for an animal on its toes). `stage` then makes no provider rig or clip call; `rig` re-rigs an existing model, free. See [the shipped rigs](https://github.com/clockgrove/assetgrove/blob/main/rig/README.md).
+When the provider's rig or clips fail a four-legged `character-3d` candidate, use the shared rig the package ships. In the target profile's `model3d`, set `rig` to `{ "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" }` and `gaits.walk` to `"assetgrove:quadruped-plantigrade-walk"`. For an animal that walks on its toes, name `assetgrove:quadruped-digitigrade` and `assetgrove:quadruped-digitigrade-walk` instead. No file is copied. `stage` then makes no provider rig or clip call, and `rig` re-rigs an existing model, free. See [the shipped rigs](https://github.com/clockgrove/assetgrove/blob/main/rig/README.md).
 
 ### After a pick
 
@@ -103,10 +105,10 @@ When the provider's rig or clips fail a four-legged `character-3d` candidate, se
 
 ## Batch picks
 
-When several runs wait for a pick, send the person each run's contact sheet and ask for every choice in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?, profile?}`. The person confirms the one form. Never answer it yourself; only a `pick` delegation does, with every entry naming its `candidate`.
+When several runs wait for a pick, send every run's `previews` and ask for every choice in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?, profile?}`. The person confirms the one form. Never answer it yourself; only a `pick` delegation does, with every entry naming its `candidate`.
 
 - An entry whose candidate exactly matches a tracked version fails the batch: pick that run alone, where a person chooses the duplicate outcome.
-- A failing entry writes nothing for the whole batch. Fix it and call again.
+- A failing entry writes nothing for the whole batch; fix it and retry.
 - A validator that rejects an entry exits 6 `validator_rejected` after every entry is written.
 - When a write fails after shared `atlas-pack` pages were written, `unwrittenInAtlas` lists the entries to pick again.
 
@@ -120,14 +122,14 @@ Only these write into the target: `init`, `bible preset`, `migrate`, `pick`, `pi
 
 The target profile's `handoff` lists presets, applied in order at `pick` and `write-families`. Core's are `manifest` (default), `atlas-json`, `aseprite-json`, `atlas-pack`, `unity` and `tiled`; packs add their own. See [docs/handoff.md](https://github.com/clockgrove/assetgrove/blob/main/docs/handoff.md).
 
-- A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part, and let them choose.
+- A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part; they choose.
 - `atlas check` re-reads every committed `atlas-pack` atlas offline, so a game's CI can run it.
-- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene. Ask the person before adding a file or a dependency to their game.
-- Every library write rewrites the credits report (`credits.report.json`, `.md`) at the library root; `library check` reports a stale one (`credits_stale`).
+- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene. Ask before adding a file or a dependency to their game.
+- Every library write rewrites the credits report (`credits.report.json`, `credits.report.md`) at the library root. `library check` reports a stale one (`credits_stale`).
 
 ## Sound
 
-The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and any declared loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it (`init`'s `audioQuestions` ask for it). The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`, and its SDK `@elevenlabs/elevenlabs-js` beside Assetgrove; a free tier is refused). With both configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
+The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and, where its spec declares a loop, its loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it, as `init`'s `audioQuestions` ask. The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`, and its SDK `@elevenlabs/elevenlabs-js` beside Assetgrove; a free tier is refused). With both configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
 
 ## Exit codes
 
@@ -144,26 +146,25 @@ The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV maste
 | 8    | a person must confirm   | `confirmation_required`, `confirmation_declined`, `github_approval_pending`                                                                                                                                                                                                                                                                                                                                          |
 | 9    | prompt refused          | `prompt_refused`                                                                                                                                                                                                                                                                                                                                                                                   |
 
-Decide on the exit and `error.code`, never on the message.
+Decide on the exit and `error.code`, not the message.
 
 - 1: also `identity-check` when a record disagrees or could not be checked (no `error`).
 - 3: the run's cap or a spend limit across runs, also when a dry-run forecast is over either.
 - 4: a missing key where a call needs one (`VERCEL_AI_GATEWAY_API_KEY`, or `TRIPO_API_KEY` for a 3D stage), or every candidate failed to generate.
 - 5: no candidate passed, or a check failed.
-- 6: a hand-off preset's check or the target's validator rejected what was written (`error.problems` lists each), `library check` found records that disagree, or a stored file's bytes are wrong or missing.
+- 6: a hand-off preset's check or the target's validator rejected what was written; `error.problems` lists each. Or `library check` found records that disagree. Or a stored file's bytes are wrong or missing.
 - 7: the provider's output grant, or a third-party origin's terms, do not allow the output. Nothing is written.
-- 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). A blocklist refusal spends nothing. A model-check refusal spends only that check. Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
+- 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). A blocklist refusal spends nothing; a model-check refusal, only that check. Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
 
-A model-backed QA check (a vision verdict, identity flicker, holes, look-dev markings) filters only where it is measured stable on the run's model; otherwise its reasons are advisory (`shadow`) and never filter a candidate or cause exit 5. The run's `filtering: [{check, state, cause?}]` says which: `state` `filtering` or `advisory`, `cause` `no-entry` or `model-differs`.
+A model-backed QA check (a vision verdict, identity flicker, holes, look-dev markings) filters only where it is measured stable on the run's model. Otherwise its reasons are advisory: marked `shadow`, never filtering a candidate or causing an exit 5. The run's `filtering: [{check, state, cause?}]` says which: `state` is `filtering` or `advisory`, and `cause` is `no-entry` or `model-differs`.
 
 ## Environment
 
 - `VERCEL_AI_GATEWAY_API_KEY`: the Vercel AI Gateway key. Not needed for `--dry-run` or `--provider-script`.
 - `TRIPO_API_KEY`: the Tripo key, for the 3D calls of a `character-3d` or `prop-3d` stage.
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
-- `ASSETGROVE_GITHUB_TOKEN`: a read-only token for [GitHub approval](#github-approval).
-- Keys come from the environment only, in the server's env, never the agent's shell. The per-harness recipe is `docs/keys.md` in the repository.
-- `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls cost nothing and the ledger does not count them; `--cap` still applies.
+- Keys come only from the server's environment, never the agent's shell; `docs/keys.md` in the repository has each harness's recipe.
+- `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls are free and unrecorded; `--cap` still applies.
 - Caps come from the developer settings: `caps.runUsd`, `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`. `--cap`, a run options file's `capUsd` and a command's own lower default may only lower the run cap; `capSource` names which applied. A profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the other two.
 - Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would cross a cap exits 3. `--dry-run` shows the spend left under each.
 - A paid call to a provider whose settings entry declares no `limit` exits 3 `provider_limit_undeclared`. `spend check` compares declared limits with the provider's balance; `settings check` validates the settings.

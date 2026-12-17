@@ -71,6 +71,37 @@ test("requireLfsMedia asks Git: inside the library passes, outside the rules ref
   );
 });
 
+test("requireLfsMedia follows a .gitattributes that keeps media out of LFS: -filter passes, no filter refuses", () => {
+  // A repository that does not use LFS says so in its own .gitattributes (#1089).
+  const root = library();
+  writeFileSync(join(root, "assets/source/.gitattributes"), `${BLOCK}* -filter\n`);
+  requireLfsMedia([join(root, "assets/source/hero.png"), join(root, "assets/source/a.glb")]);
+  assert.equal(
+    lfsFilters(root, ["assets/source/hero.png"])?.get("assets/source/hero.png"),
+    "unset",
+  );
+  assert.throws(() => requireLfsMedia([join(root, "elsewhere/hero.png")]), LfsRequiredError);
+});
+
+test("requireLfsMedia refuses a typo'd or bare filter and names the value found: only -filter opts out", () => {
+  const root = library();
+  writeFileSync(
+    join(root, "assets/source/.gitattributes"),
+    `${BLOCK}*.png filter=lsf\n*.glb filter\n`,
+  );
+  for (const [file, filter] of [
+    ["hero.png", "lsf"],
+    ["a.glb", "set"],
+  ] as const) {
+    assert.throws(
+      () => requireLfsMedia([join(root, "assets/source", file)]),
+      (error) =>
+        error instanceof LfsRequiredError &&
+        error.message.includes(`${file} (git check-attr filter: ${filter})`),
+    );
+  }
+});
+
 test("requireLfsMedia covers audio: wav and ogg pass in the library and refuse elsewhere", () => {
   const root = library();
   requireLfsMedia([join(root, "assets/source/a.wav"), join(root, "assets/source/a.ogg")]);

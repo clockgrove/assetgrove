@@ -93,6 +93,16 @@ function reportedTokens(usage: {
 }
 
 /**
+ * `fetch` without the `Authorization` header: with `keyAttached` the platform's proxy adds the
+ * gateway key to the request after it leaves this process.
+ */
+const withoutAuthorization: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.delete("authorization");
+  return fetch(input, { ...init, headers });
+};
+
+/**
  * The Vercel AI Gateway adapter, the only place that touches the `ai` SDK.
  *
  * Request ID, in order of preference: the gateway generation ID from provider metadata, the
@@ -104,6 +114,7 @@ function reportedTokens(usage: {
 export class VercelGateway implements GenerationProvider {
   readonly billing: Billing;
   readonly #apiKey: string | undefined;
+  readonly #keyAttached: boolean;
   readonly #baseURL: string;
   #gateway: Gateway | undefined;
   readonly #keyEnv: string;
@@ -111,17 +122,20 @@ export class VercelGateway implements GenerationProvider {
   /**
    * `apiKey` and `baseURL` are always passed to the SDK, so no `*_BASE_URL` or key variable of the
    * environment ever applies. Without a key every call fails with a provider error naming
-   * `keyEnv`.
+   * `keyEnv`, unless `keyAttached`: then no key is held or sent, and the platform's network
+   * attaches it to each request (a Claude cloud environment's network secret).
    */
   constructor(options: {
     apiKey: string | undefined;
+    keyAttached?: boolean;
     keyEnv?: string;
     baseURL?: string;
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
   }) {
     const baseURL = options.baseURL ?? GATEWAY_BASE_URL;
     this.#keyEnv = options.keyEnv ?? "VERCEL_AI_GATEWAY_API_KEY";
-    this.#apiKey = options.apiKey !== "" ? options.apiKey : undefined;
+    this.#keyAttached = options.keyAttached === true;
+    this.#apiKey = this.#keyAttached || options.apiKey === "" ? undefined : options.apiKey;
     this.#baseURL = baseURL;
     this.billing = {
       adapter: "vercel-ai-gateway",
@@ -144,12 +158,19 @@ export class VercelGateway implements GenerationProvider {
    * calls the gateway never loads it.
    */
   async #client(label: string): Promise<{ gateway: Gateway; ai: typeof Ai }> {
-    if (this.#apiKey === undefined)
+    if (this.#apiKey === undefined && !this.#keyAttached)
       throw new ProviderError(
-        `gateway ${label}: ${this.#keyEnv} is not set; the gateway key must come from the environment`,
+        `gateway ${label}: ${this.#keyEnv} is not set; the gateway key must come from the environment, or the platform attaches it (keyAttached)`,
       );
     const ai = await import("ai");
-    this.#gateway ??= ai.createGateway({ apiKey: this.#apiKey, baseURL: this.#baseURL });
+    this.#gateway ??= this.#keyAttached
+      ? // The SDK insists on a key; this stand-in is stripped from every request before it leaves.
+        ai.createGateway({
+          apiKey: "attached",
+          baseURL: this.#baseURL,
+          fetch: withoutAuthorization,
+        })
+      : ai.createGateway({ apiKey: this.#apiKey, baseURL: this.#baseURL });
     return { gateway: this.#gateway, ai };
   }
 
@@ -182,7 +203,7 @@ export class VercelGateway implements GenerationProvider {
    */
   async generationCost(requestId: string): Promise<number | null | undefined> {
     if (!requestId.startsWith("gen_")) return null;
-    if (this.#apiKey === undefined) return undefined;
+    if (this.#apiKey === undefined && !this.#keyAttached) return undefined;
     const { gateway } = await this.#client("generation");
     let info: { totalCost?: unknown };
     try {

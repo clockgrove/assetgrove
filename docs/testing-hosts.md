@@ -32,10 +32,10 @@ Run `node /abs/path/to/repo/src/cli.ts mcp --read-only --target /abs/path/to/pro
 
 ## Claude Code, local
 
-Register at user scope, with the key in the server's env (`key:claude-code.user-scope`):
+`keys` asks for the key without echo and registers this checkout's CLI (`key:claude-code.user-scope`); then restart Claude Code:
 
 ```sh
-claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- node /abs/path/to/repo/src/cli.ts mcp
+node /abs/path/to/repo/src/cli.ts keys --harness claude-code
 ```
 
 - `key:claude-code.plugin-registered`: a plugin's server gets the key from a `sensitive` `userConfig` option; closing `/plugin` runs `/reload-plugins`; after `claude plugin configure`, or outside an interactive terminal, restart Claude Code.
@@ -46,22 +46,15 @@ claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- 
 
 ## Claude Code, remote session (web or phone)
 
-- `key:claude-code-cloud.secret-key`: the environment's setup supplies `VERCEL_AI_GATEWAY_API_KEY` as a secret.
-- `key:claude-code-cloud.plugin-registered`: a plugin's server gets the environment's secret; start a new session after changing it.
-- `key:claude-code-cloud.config-outside-checkout`: the setup writes the settings outside the checkout and sets `ASSETGROVE_CONFIG`. Register the server in the environment's user-level config. A project `.mcp.json` is code the developer reviews; if you use one, leave it uncommitted:
+Set up as [cloud-sessions.md](cloud-sessions.md) says, with this checkout's `node src/cli.ts mcp` in the `.mcp.json`:
 
-```json
-{
-  "mcpServers": {
-    "assetgrove": {
-      "command": "node",
-      "args": ["src/cli.ts", "mcp"]
-    }
-  }
-}
-```
+- `key:claude-code-cloud.key-budget`: the gateway key has a budget, set from your own machine.
+- `key:claude-code-cloud.network-secret`: the key is a network secret; the gateway entry has `keyAttached: true`.
+- `key:claude-code-cloud.plugin-registered`: start a new session after changing the secret.
+- `key:claude-code-cloud.setup-script`: the setup script writes the settings; without its `environment.allow`, the first `stage` refuses with `error.fix`, and its form allows the proxy.
+- `key:claude-code-cloud.deny-rules`: the repository's `.claude/settings.json` denies configDir and stateDir.
 
-Here the key is in the session's environment, so the agent's shell can read it: expect the key-variable observation to fail, and record it.
+Run [the probe](cloud-sessions.md#the-probe) and record its result there.
 
 ## GitHub Copilot CLI
 

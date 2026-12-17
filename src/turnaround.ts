@@ -708,15 +708,19 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       return { candidate, states, row };
     }),
   );
+  // Only a passing candidate can be picked, so only its comparison picture is written (#1079).
+  const passing = new Set<number>();
   for (const { candidate, states, row } of ran) {
     for (const state of states) filtering.set(state.check, state);
     if (row) rows.push(row);
+    if (row && candidate.passed) passing.add(row.number);
     results.push(candidate);
   }
   const contact = await writeContactRows(
     runDir,
     rows,
     photos.map((p) => decodeImage(p.bytes)),
+    { comparisons: passing },
   );
   const record: TurnaroundRecord = {
     format: TURNAROUND_FORMAT,

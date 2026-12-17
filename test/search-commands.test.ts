@@ -261,7 +261,9 @@ test("an AWS variable that could redirect index data exits 2 settings_invalid be
     providers: { scripted: { limit: { ...SCRIPTED_LIMIT } } },
     extensions: [STUB],
     search: { store },
-    environment: { allow: ["AWS_ENDPOINT_URL"] },
+    environment: {
+      allow: [{ name: "AWS_ENDPOINT_URL", value: "https://elsewhere.example:443" }],
+    },
   });
   const allowed = await cli(["search", "status", "--json"], env);
   assert.equal(allowed.code, 0, allowed.stderr);

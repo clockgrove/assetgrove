@@ -25,6 +25,7 @@ import { boundsOf, clips, imageSize, measure, posedPrimitives, yawBetween } from
 import { buildChain, dropUnusedMeshes } from "./chain.ts";
 import { lodSettings } from "./settings.ts";
 import type { SideFile } from "./textures.ts";
+import { phonePreview } from "../usdz.ts";
 
 export const LOD_STEP = "lod-chain";
 export const LOD_METHOD =
@@ -325,6 +326,10 @@ export async function lodChain(
     reason: `${chain.artifacts.length} render(s) of the levels and tiers: ${chain.artifacts.map((a) => a.name).join(", ")}`,
     source: "deterministic",
   });
+  // The phone preview of the main file (#1087), beside the level renders.
+  chain.artifacts.push(
+    await phonePreview(main, { candidate: "c1", spec, forward: settings.forward, resources }),
+  );
 
   const now = options.now ?? (() => new Date());
   const runId =

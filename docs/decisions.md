@@ -621,6 +621,19 @@ An exact check is deterministic and free. Core runs it under a `Caller` that ref
 - glTF-Transform's `mergeDocuments` and `copyToDocument` copy a whole scene or the property graph, so the animation would bring its own nodes, skin and meshes. Retargeting by name would still be hand-written on top.
 - Its tests check keyframe values, the node mapping, chunk padding and that a node the base lacks leaves the base unchanged. `gltf-validator` runs on every merged model.
 
+## A 3D candidate's phone preview is written as USDA, packed by `fflate` (#1087)
+
+`src/model3d/usdz.ts` writes each 3D candidate's `.usdz`: one USDA layer with `UsdPreviewSurface` materials and the model's images, in a zip of stored entries, each starting on a 64-byte boundary.
+
+- **Package: `fflate`** (MIT, no dependencies, 0.8 MB), imported only when a preview is written. Its `extra` field pads each local header to the boundary.
+- **Scene: written here.** Nothing converts glTF to USD in Node:
+  - three.js's `USDZExporter` draws every texture on a DOM canvas, so a textured model fails without a browser, and `three` is 21 MB.
+  - `tinyusdz` on npm only loads USD into three.js.
+  - Pixar's `usd-core`, Apple's `usdzconvert` and Blender are Python or native programs.
+- The geometry is `posedPrimitives`' rest pose, the one the turntable renders draw, so the preview and the renders show the same model. Clips are left out.
+- USDA, not binary `usdc`: a text layer is short to write and to check, and iPhones open both.
+- `test/release/usdz.test.ts` checks the package layout, the size and the textures. Pixar's `usd-core` reads the sample robot's preview with no validator error.
+
 ## Atlas writers are hand-written
 
 The `atlas-json` and `aseprite-json` presets (`src/handoff/presets`) write their JSON themselves.
@@ -962,6 +975,12 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 - **ElevenLabs** uses its official SDK, `@elevenlabs/elevenlabs-js`, with core's guarded `fetch` and retries off: it never repeats a paid call.
 - **The SDK is an optional peer dependency.** It is about 30,000 files, 83% of a cold install's files. As a dependency it made a cold `npx` start of `assetgrove mcp` take 27 s on a WSL2 box (6 s without), against Claude Code's 30 s MCP startup limit. Only the direct `elevenlabs` adapter uses it. Without it, a call exits 2 `not_ready` and `doctor` reports the install line, both before any request.
 - **Stability** publishes no JavaScript SDK for its REST API; its Python SDK targets the retired gRPC API. So `src/gateway/stability.ts` speaks the documented REST API over the guarded `fetch`. Stable Audio 2.5 is one multipart POST; 3.0 a POST returning a job id, then a GET of `/v2beta/results/{id}`.
+
+## Loop previews are H.264 MP4 through an optional peer (#1079)
+
+- **MP4, not animated WebP.** The Claude iPhone app plays an H.264 MP4 (yuv420p, index first) when tapped, and shows no animated WebP, GIF or APNG. So a 3D clip's `<clip>-preview.mp4` and a prop's `turntable-preview.mp4` are MP4. Animation QA's sprite loops stay WebP: they keep pixel art sharp and are no pick's preview.
+- **The encoder is `h264-mp4-encoder`, an optional peer dependency.** It is MIT, minih264 and minimp4 compiled to WebAssembly: no native binary and no WebCodecs, about 7 MB unpacked. FFmpeg's wasm build is 30 MB or more and GPL; `mp4-wasm` only muxes, encoding through WebCodecs, which Node lacks. Core writes the index first itself.
+- **Without it, loops are skipped, said.** A candidate gets a passed `loop-preview` reason with the install line, and the run's result and the pick list it under `previewsSkipped`.
 
 ## A loop master's `smpl` end is the loop length, as Godot reads it (#521)
 

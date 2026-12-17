@@ -1,5 +1,6 @@
 import { adapterOf, CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import type { ProviderSettings } from "./settings.ts";
+import { claudeCloudSession, keyValue, SDK_KEY_ENV, type Env } from "./env.ts";
 
 export const HARNESSES = [
   "claude-code",
@@ -18,6 +19,8 @@ export interface KeyRules {
   permissionsDeny?: string[];
   /** Paths for the sandbox's filesystem `denyRead`. */
   sandboxDenyRead?: string[];
+  /** Paths for the sandbox's filesystem `denyWrite`. */
+  sandboxDenyWrite?: string[];
   /** Hosts that must not appear in the sandbox's network allowlist. */
   providerHosts?: string[];
 }
@@ -29,6 +32,8 @@ export interface KeyStep {
   rules?: KeyRules;
   /** The reconnect or restart the harness needs before the server sees a new key. */
   reconnect?: string;
+  /** The assetgrove CLI command (after the bin name) that does the step, when one does. */
+  command?: string;
   /** Config keys the step sets in the harness's config file, each with its value. */
   settings?: Record<string, boolean>;
 }
@@ -48,6 +53,34 @@ export interface KeyDirs {
 const BIN = "<game>/node_modules/@clockgrove/assetgrove/dist/cli.js";
 const REGISTER = `node ${BIN} mcp`;
 const CHECK_DOCS = "If a command has changed, check the harness's current docs.";
+
+/** The key variables and provider ids `init` lists, which the key steps name. */
+export interface ListedKeys {
+  keyEnvs: string[];
+  providerIds: string[];
+}
+
+const DEFAULT_LISTED: ListedKeys = {
+  keyEnvs: ["VERCEL_AI_GATEWAY_API_KEY"],
+  providerIds: ["vercel-ai-gateway"],
+};
+
+function names(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function keysCommand(harness: Harness, listed: ListedKeys): string {
+  return listed.providerIds.length === 0
+    ? `keys --harness ${harness}`
+    : `keys --harness ${harness} --providers ${listed.providerIds.join(",")}`;
+}
+
+function keysText(harness: Harness, file: string, listed: ListedKeys): string {
+  return `In your own terminal (not the agent's), run \`npx assetgrove ${keysCommand(harness, listed)}\` from the game repository: it asks for ${names(listed.keyEnvs)} without echo and writes the server's user-scope registration (${file}) with them in its env. No key goes on a command line.`;
+}
+
 const AGENT_HOLDS_SHELL =
   "The agent holds a shell: these controls stop an over-eager or drifting agent, and text in shared files that tries to steer one, not an agent set on getting round them. The hard money limit is the provider's.";
 
@@ -64,7 +97,11 @@ function plain(dir: string): string {
   return dir.replaceAll("\\", "/").replace(/\/+$/, "");
 }
 
-function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRecipe {
+function claudeCode(
+  dirs: KeyDirs,
+  adapters: readonly ProviderAdapter[],
+  listed: ListedKeys,
+): KeyRecipe {
   const configDir = dirs.configDir ?? "<configDir>";
   const stateDir = dirs.stateDir ?? "<stateDir>";
   const pattern = (dir: string, placeholder: string) =>
@@ -77,8 +114,11 @@ function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRec
     steps: [
       {
         id: "claude-code.user-scope",
-        title: "Register at user scope with the key in the server's env",
-        text: `claude mcp add --scope user --env VERCEL_AI_GATEWAY_API_KEY=<key> assetgrove -- ${REGISTER}. ${CHECK_DOCS}`,
+        title: "Enter the key hidden to register at user scope",
+        text: `${keysText("claude-code", "~/.claude.json", listed)} ${CHECK_DOCS}`,
+        command: keysCommand("claude-code", listed),
+        reconnect:
+          "Quit and start Claude Code again: a running session does not load the new registration or keys.",
       },
       {
         id: "claude-code.plugin-registered",
@@ -126,45 +166,87 @@ function claudeCode(dirs: KeyDirs, adapters: readonly ProviderAdapter[]): KeyRec
   };
 }
 
-type RecipeOf = (dirs: KeyDirs, adapters: readonly ProviderAdapter[]) => KeyRecipe;
+type RecipeOf = (
+  dirs: KeyDirs,
+  adapters: readonly ProviderAdapter[],
+  listed: ListedKeys,
+) => KeyRecipe;
 
 const RECIPES: Record<Harness, RecipeOf> = {
   "claude-code": claudeCode,
-  "claude-code-cloud": () => ({
-    harness: "claude-code-cloud",
-    steps: [
-      {
-        id: "claude-code-cloud.secret-key",
-        title: "Supply the key as a secret in the environment's setup",
-        text: "The cloud environment's setup supplies VERCEL_AI_GATEWAY_API_KEY as a secret. Keep it out of the checkout and out of any committed file.",
-      },
-      {
-        id: "claude-code-cloud.plugin-registered",
-        title: "Give a plugin-registered server the key through the environment's secret",
-        text: "A plugin's server is started in the session's environment like any other, so it gets the key the environment's setup supplies as a secret (claude-code-cloud.secret-key). There is no separate plugin setting. After changing the secret, start a new session.",
-        reconnect: "Start a new session after changing the secret.",
-      },
-      {
-        id: "claude-code-cloud.config-outside-checkout",
-        title: "Write settings outside the checkout",
-        text: "The setup writes the developer settings to a file outside the checkout and points ASSETGROVE_CONFIG at it. Register the server in the environment's own user-level config; a `.mcp.json` in the checkout is project scope, so review it as code and leave it uncommitted.",
-      },
-    ],
-    limits: [
-      AGENT_HOLDS_SHELL,
-      "The key is in the session's environment, so the agent's shell can read it. The provider's cap is the limit.",
-      PROJECT_SCOPE,
-    ],
-  }),
-  "copilot-cli": (dirs) => {
+  "claude-code-cloud": (dirs, adapters, listed) => {
+    const configDir = dirs.configDir ?? "<configDir>";
+    const stateDir = dirs.stateDir ?? "<stateDir>";
+    const pattern = (dir: string, placeholder: string) =>
+      dir === placeholder ? `//${placeholder}/**` : absolute(dir);
+    const configPattern = pattern(configDir, "<configDir>");
+    const statePattern = pattern(stateDir, "<stateDir>");
+    const attachable = adapters.filter((adapter) => adapter.keyAttachable === true);
+    const hosts = providerHosts(attachable);
+    const ids = attachable.map((adapter) => adapter.id);
+    return {
+      harness: "claude-code-cloud",
+      steps: [
+        {
+          id: "claude-code-cloud.key-budget",
+          title: "Set the key's own budget first, from your own machine",
+          text: `Before ${names(listed.keyEnvs)} reach any session, give each key a budget at its provider. For the gateway key, set it in the Vercel dashboard (AI Gateway, API keys), from your own machine; no key goes on a command line. Its period is daily, weekly, monthly or none, each resetting at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 quota_for_entity_exceeded (cap_refused). A change takes up to about five minutes. This budget is what bounds spend across sessions: the agent holds no Vercel credentials and cannot change it, and Assetgrove's own record ends with each session. Declare it in the settings as the provider's limit, kind key-budget, with its amount and period. Assetgrove cannot read the budget with the gateway key, so nothing checks or waits on this step; a key that has a budget already needs nothing more.`,
+          reconnect: "Start a new session after adding or changing a key's secret.",
+        },
+        {
+          id: "claude-code-cloud.network-secret",
+          title: "Keep the key in a network secret, outside the session",
+          text: `In the cloud environment's settings, add the key as a network secret for ${hosts.join(", ")}, secret type Bearer (header Authorization, prefix Bearer), and set keyAttached: true on the provider's entry in the developer settings (${ids.join(", ")}). Anthropic's agent proxy adds the key to each request after it leaves the session's VM, so neither Assetgrove nor the agent holds it. Never put a key in the environment's variables: anyone who uses the environment can read them, and paid runs are then unsupported (init's paid-runs step). Keep ${names(listed.keyEnvs)} out of the checkout and out of any committed file.`,
+          reconnect: "Start a new session after changing the secret.",
+        },
+        {
+          id: "claude-code-cloud.plugin-registered",
+          title: "A plugin-registered server needs no key setting",
+          text: "A plugin's server runs in the session like any other, so the network secret reaches its requests the same way (claude-code-cloud.network-secret); there is no plugin setting. After changing the secret, start a new session.",
+          reconnect: "Start a new session after changing the secret.",
+        },
+        {
+          id: "claude-code-cloud.setup-script",
+          title: "Write the settings from the environment's setup script",
+          text: `The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings outside the checkout (${plain(configDir)}/settings.json): the provider's keyAttached and key-budget limit, the caps, and environment.allow binding the proxy and certificate variables the session sets to their values, as the first refusal and its form show them (a loopback proxy as scheme and host, any port; the certificate's path and sha256), written as literals, so the proxy is allowed once per environment. Without that field, or when a value changes, the first command that sends a key exits 2 settings_invalid and its error.fix, settings_change with allowEnvironment, allows the values shown through one form for that session only. The server is registered in the repository's .mcp.json, which is project scope: review it as code.`,
+        },
+        {
+          id: "claude-code-cloud.deny-rules",
+          title: "Deny the agent the settings and the ledger in the repository's Claude settings",
+          text: "A cloud session with one repository reads the repository's .claude/settings.json. Add the Read and Edit deny rules, and turn on the sandbox with configDir and stateDir in sandbox.filesystem.denyRead and denyWrite and allowUnsandboxedCommands false, so the agent's tools and shell cannot read the settings, raise a cap or rewrite the ledger. Review the file as code.",
+          rules: {
+            permissionsDeny: [
+              `Read(${configPattern})`,
+              `Read(${statePattern})`,
+              `Edit(${configPattern})`,
+              `Edit(${statePattern})`,
+            ],
+            sandboxDenyRead: [plain(configDir), plain(stateDir)],
+            sandboxDenyWrite: [plain(configDir), plain(stateDir)],
+          },
+          settings: { "sandbox.enabled": true, "sandbox.allowUnsandboxedCommands": false },
+        },
+      ],
+      limits: [
+        AGENT_HOLDS_SHELL,
+        `The proxy attaches the key to every request from the session for ${hosts.join(", ")}, so a shell the agent starts can still spend on the key without Assetgrove; the key's own budget (claude-code-cloud.key-budget) is the limit.`,
+        "Whether the deny rules and the sandbox bind the agent in a cloud session is proven only by the probe in docs/cloud-sessions.md run there.",
+        "The local spend record (stateDir) ends with the session: Assetgrove's caps apply within one session, and across sessions only the key's budget bounds spend.",
+        PROJECT_SCOPE,
+      ],
+    };
+  },
+  "copilot-cli": (dirs, _adapters, listed) => {
     const configDir = plain(dirs.configDir ?? "<configDir>");
     return {
       harness: "copilot-cli",
       steps: [
         {
           id: "copilot-cli.user-scope",
-          title: "Register in ~/.copilot/mcp-config.json with the key in the server's env",
-          text: `Add the server to ~/.copilot/mcp-config.json (user scope) with command node, args ["${BIN}", "mcp"] and env { "VERCEL_AI_GATEWAY_API_KEY": "<key>" }. ${CHECK_DOCS}`,
+          title: "Enter the key hidden to register in ~/.copilot/mcp-config.json",
+          text: `${keysText("copilot-cli", "~/.copilot/mcp-config.json", listed)} The entry it writes has command node, args ["${BIN}", "mcp"] and an env holding ${names(listed.keyEnvs)}. ${CHECK_DOCS}`,
+          command: keysCommand("copilot-cli", listed),
+          reconnect: "Run /restart, or quit and start copilot again.",
         },
         {
           id: "copilot-cli.plugin-registered",
@@ -193,13 +275,15 @@ const RECIPES: Record<Harness, RecipeOf> = {
       ],
     };
   },
-  codex: (): KeyRecipe => ({
+  codex: (_dirs, _adapters, listed): KeyRecipe => ({
     harness: "codex",
     steps: [
       {
         id: "codex.user-scope",
-        title: "Register in ~/.codex/config.toml with the key in the server's env",
-        text: `Add [mcp_servers.assetgrove] to ~/.codex/config.toml with command = "node", args = ["${BIN}", "mcp"] and env = { VERCEL_AI_GATEWAY_API_KEY = "<key>" }. ${CHECK_DOCS}`,
+        title: "Enter the key hidden to register in ~/.codex/config.toml",
+        text: `${keysText("codex", "~/.codex/config.toml", listed)} The [mcp_servers.assetgrove] entry it writes has command = "node", args = ["${BIN}", "mcp"] and an env holding ${names(listed.keyEnvs)}. ${CHECK_DOCS}`,
+        command: keysCommand("codex", listed),
+        reconnect: "Quit and start Codex again; there is no in-session reload.",
       },
       {
         id: "codex.plugin-registered",
@@ -216,7 +300,7 @@ const RECIPES: Record<Harness, RecipeOf> = {
       {
         id: "codex.shell-env-policy",
         title: "Keep key variables out of the shell",
-        text: "Set shell_environment_policy so VERCEL_AI_GATEWAY_API_KEY and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.",
+        text: `Set shell_environment_policy so ${names(listed.keyEnvs)} and the other key variables are not passed to the agent's shell. shell_environment_policy.ignore_default_excludes defaults to true, which keeps variables named KEY, SECRET or TOKEN: set it to false, or filter the key variables by name in shell_environment_policy.filters.`,
         settings: { "shell_environment_policy.ignore_default_excludes": false },
       },
     ],
@@ -226,13 +310,14 @@ const RECIPES: Record<Harness, RecipeOf> = {
       PROJECT_SCOPE,
     ],
   }),
-  other: () => ({
+  other: (_dirs, _adapters, listed) => ({
     harness: "other",
     steps: [
       {
         id: "other.user-scope",
         title: "Register at user scope with the key in the server's env",
-        text: `Register ${REGISTER} in the harness's user-level config, with VERCEL_AI_GATEWAY_API_KEY in the server's env. ${CHECK_DOCS}`,
+        text: `Register ${REGISTER} in the harness's user-level config file by editing it, with ${names(listed.keyEnvs)} in the server's env. Never put a key on a command line. ${CHECK_DOCS}`,
+        reconnect: "Restart the harness, or reconnect the server the way the harness offers.",
       },
       {
         id: "other.plugin-registered",
@@ -253,6 +338,95 @@ const RECIPES: Record<Harness, RecipeOf> = {
     ],
   }),
 };
+
+/**
+ * A harness setup where the probe (docs/cloud-sessions.md#the-probe) cannot pass, so paid runs are
+ * unsupported there; init's and doctor's paid-runs check says so when it finds the setup, on the
+ * harness named or in a session its documented marker marks (`markedHarness`).
+ */
+export interface UnsupportedSetup {
+  harness: Harness;
+  setup: "key-in-environment";
+  reason: string;
+}
+
+/** A variable a harness's own documentation says marks a session of it, with that page. */
+export interface HarnessMarker {
+  variable: string;
+  value: string;
+  source: string;
+}
+
+/** The marker of a Claude cloud session (`claudeCloudSession`). */
+const CLAUDE_CLOUD_MARKER: HarnessMarker = {
+  variable: "CLAUDE_CODE_REMOTE",
+  value: "true",
+  source: "https://code.claude.com/docs/en/env-vars",
+};
+
+/** The harness whose documented marker `env` carries, with the marker; undefined when none does. */
+export function markedHarness(env?: Env): { id: Harness; marker: HarnessMarker } | undefined {
+  return claudeCloudSession(env)
+    ? { id: "claude-code-cloud", marker: CLAUDE_CLOUD_MARKER }
+    : undefined;
+}
+
+export const UNSUPPORTED_FOR_PAID_RUNS: readonly UnsupportedSetup[] = [
+  {
+    harness: "claude-code-cloud",
+    setup: "key-in-environment",
+    reason:
+      "a key in the cloud environment's variables is in the session's environment, where anyone who uses the environment, the agent included, can print it",
+  },
+];
+
+/** What the paid-runs check found for one unsupported setup (init's `paid-runs` step, doctor's `paidRuns`). */
+export interface PaidRunsCheck {
+  harness: Harness;
+  /** How the harness was known: named by the caller, or its marker set as its documentation says. */
+  found: "harness" | "marker";
+  status: "refused" | "notice";
+  detail: string;
+}
+
+/**
+ * The paid-runs check of each setup `UNSUPPORTED_FOR_PAID_RUNS` lists for `harness`, or for the
+ * harness whose marker `env` carries (`markedHarness`): `refused` when any of `keyEnvs` or `SDK_KEY_ENV` is set (the probe cannot
+ * pass), else a notice of the setup that would be unsupported. Only presence is read, never a
+ * value.
+ */
+export function paidRunsChecks(
+  harness: Harness | undefined,
+  keyEnvs: readonly string[],
+  env?: Env,
+): PaidRunsCheck[] {
+  const seen = [...new Set([...keyEnvs, ...SDK_KEY_ENV])].filter(
+    (name) => (keyValue(name, env) ?? "") !== "",
+  );
+  const marked = markedHarness(env);
+  return UNSUPPORTED_FOR_PAID_RUNS.flatMap((entry): PaidRunsCheck[] => {
+    if (entry.harness !== harness && entry.harness !== marked?.id) return [];
+    const where =
+      entry.harness === harness || marked === undefined
+        ? `on ${entry.harness}`
+        : `in this ${entry.harness} session (${marked.marker.variable}=${marked.marker.value}, ${marked.marker.source})`;
+    return [
+      {
+        harness: entry.harness,
+        found: entry.harness === harness ? "harness" : "marker",
+        ...(seen.length > 0
+          ? {
+              status: "refused" as const,
+              detail: `Paid runs are unsupported ${where}: ${seen.join(", ")} ${seen.length === 1 ? "is" : "are"} in the environment, and ${entry.reason}, so the probe (docs/cloud-sessions.md#the-probe) cannot pass. Remove the key from the environment's variables and keep it in a network secret (${entry.harness}.network-secret).`,
+            }
+          : {
+              status: "notice" as const,
+              detail: `Paid runs ${where} are supported only with no key in the session's environment: ${entry.reason}. This environment holds none.`,
+            }),
+      },
+    ];
+  });
+}
 
 /**
  * The variable an adapter reads its key from under these settings: the `keyEnv` of the first
@@ -292,13 +466,15 @@ export function keyRecipe(
   dirs: KeyDirs = {},
   adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
   providers: Readonly<Record<string, ProviderSettings>> = {},
+  listed: ListedKeys = DEFAULT_LISTED,
 ): KeyRecipe {
   if (!(HARNESSES as readonly string[]).includes(harness)) {
     throw new Error(`Unknown harness "${harness}". Use one of: ${HARNESSES.join(", ")}.`);
   }
-  const recipe = RECIPES[harness as Harness](dirs, adapters);
+  const recipe = RECIPES[harness as Harness](dirs, adapters, listed);
   const keys = packKeys(adapters, providers);
   const [first] = recipe.steps;
   if (keys !== "" && first) first.text += keys;
+  if (first?.reconnect) first.text += ` Then: ${first.reconnect}`;
   return recipe;
 }

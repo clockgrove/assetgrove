@@ -551,7 +551,12 @@ export async function writeSheetContact(
   const references = spec.keyPose
     ? [decodeImage((await loadReference(spec.keyPose, "key pose (approved)", specDir)).bytes)]
     : [];
-  return (await writeContactRows(runDir, [{ number: 1, images: shown }], references))?.file;
+  // A generated sheet is imported, never picked: it needs no comparison picture.
+  return (
+    await writeContactRows(runDir, [{ number: 1, images: shown }], references, {
+      comparisons: false,
+    })
+  )?.file;
 }
 
 /** Imports a generated sheet and writes the run's contact-sheet row; every generation route ends here. */

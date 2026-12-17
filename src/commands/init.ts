@@ -55,7 +55,9 @@ harness config.
 target directory's name; defaults lists each option init filled and the value it used.
 
 Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
-written), files, accounts, the key recipe's steps for --harness (needs-person), settings (needs-person: the
+written), files, accounts, the key recipe's steps for --harness (needs-person), for a harness
+with a setup unsupported for paid runs paid-runs (refused when this process sees a provider's key in
+its environment, else a notice), settings (needs-person: the
 agent calls settings_change once with the caps and a limit for each provider of the step's
 providerIds, which are the settings' provider entries, else the adapter whose entry a confirmed
 limit creates; its suggestedRoles and suggestedRoutes are the roles and routes entries the person
@@ -69,14 +71,15 @@ values and their source); adapters, each adapter of a listed extension pack with
 variable; packSettings, each listed pack's settings (its extensionSettings block with the pack's
 defaults filled, never written by init); providers, one per provider the project uses or will use
 (the settings' entries, each --providers adapter with no entry yet, else the gateway): {providerId,
-adapter, declared, vendor, host, upstreams, keyEnv, keySeen, signUpUrl, keyUrl, limitKinds,
+adapter, declared, vendor, host, upstreams, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, limitKinds,
 receives, undeclaredOperations, routes}. signUpUrl and keyUrl are the vendor's own pages and
 limitKinds the limits it enforces (null: not recorded for the adapter); keySeen is whether this
-process sees the key variable, never its value; receives lists, per kind of sentKinds (photos,
+process sees the key variable, never its value, and keyAttached that the platform attaches it
+(the entry's keyAttached), so none is read; receives lists, per kind of sentKinds (photos,
 references, sources, library, generated), the operations routed to it whose calls can carry that
 kind, so an empty photos list means no route to it carries a photo; routes is each operation's
 upstream vendor, terms and retention. The accounts step is needs-person while a key is
-unseen. And files [{path, role, status}].
+unseen and not attached. And files [{path, role, status}].
 
 Profile presets: sprite-32 (pixel sprites, 32x32 frames, crisp binary alpha), sprite-64 (smooth
 sprites, 64x64 frames, soft alpha), painted (painted stills and scenes: no frame size, a still keeps

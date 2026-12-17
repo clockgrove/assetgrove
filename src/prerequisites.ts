@@ -172,12 +172,17 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
     const entry = providers[id]!;
     const keyEnv = entry.keyEnv ?? adapterOf(id, entry, adapters)?.defaultKeyEnv;
     if (keyEnv === undefined) continue;
-    const set = (keyValue(keyEnv, env) ?? "") !== "";
+    const attached = entry.keyAttached === true;
+    const set = attached || (keyValue(keyEnv, env) ?? "") !== "";
     add({
       id: `provider-key:${id}`,
       status: set ? "ok" : "missing",
       blocks: `provider:${id}`,
-      detail: set ? `${keyEnv} is set` : `${keyEnv} is not set; calls routed to ${id} fail`,
+      detail: attached
+        ? `the platform attaches the key to each request (keyAttached); ${keyEnv} is not read`
+        : set
+          ? `${keyEnv} is set`
+          : `${keyEnv} is not set; calls routed to ${id} fail`,
       fix: `set ${keyEnv} in the environment the server or command runs in (never in a file)`,
     });
   }

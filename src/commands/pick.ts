@@ -1,12 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
-import { readMedia } from "../library/lfs.ts";
 import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
-import { readRecordPath } from "../paths.ts";
 import { InputError } from "../errors.ts";
 import { shownTerms, shownTermsText } from "../origin.ts";
 import { pick } from "../handoff.ts";
@@ -27,6 +24,12 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
 import { loadVocabulary, tileKinds } from "../library/labels.ts";
 import { isTurnaroundRun, pickTurnaround, readTurnaround } from "../turnaround.ts";
+import {
+  skippedPreviews,
+  stagedPreviews,
+  turnaroundPreviews,
+  verifiedCandidates,
+} from "../previews.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -128,20 +131,10 @@ export async function pickRequest(
   );
   // Only bytes that still match the run's record are compared. A changed staged file is refused
   // by pick at write time, and a changed run shows as a new request digest (plan_changed).
-  const verified = new Set<string>();
-  for (const candidate of candidates) {
-    const media = await readMedia(join(runDir, readRecordPath(candidate.file, "staged file")));
-    if (media.kind !== "lfs-pointer" && media.sha256 === candidate.sha256)
-      verified.add(candidate.id);
-  }
-  // An elicitation form cannot carry audio: it names the staged file whose bytes the digest covers.
-  const previews = candidates
-    .filter((c) => c.mediaType.startsWith("audio/") && verified.has(c.id))
-    .map((c) => ({
-      candidate: c.id,
-      file: pathToFileURL(join(runDir, readRecordPath(c.file, "staged file"))).href,
-      sha256: c.sha256,
-    }));
+  const verified = await verifiedCandidates(runDir, candidates);
+  // A form holds no image, audio or model: it names what the agent sent the person before it.
+  const previews = stagedPreviews(runDir, run.spec.assetId, candidates, verified);
+  const previewsSkipped = skippedPreviews(candidates, verified);
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
   const matches = (await exactMatches(profile, resolve(target), hashes)).filter(
     (m) => m.assetId !== current.assetId || m.sha256 !== current.sha256,
@@ -256,6 +249,7 @@ export async function pickRequest(
       contactSheet: run.contactSheet ? join(runDir, run.contactSheet) : null,
       candidates: ids,
       ...(previews.length > 0 && { previews }),
+      ...(previewsSkipped.length > 0 && { previewsSkipped }),
       ...(args.candidate !== undefined && { candidate: args.candidate }),
       ...(labels !== undefined && { labels }),
       target: body.target,
@@ -309,6 +303,7 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
     candidate: args.candidate ?? null,
   };
   const id = digestOf(body);
+  const previews = await turnaroundPreviews(runDir, args.candidate);
   return {
     kind: "pick",
     id,
@@ -317,6 +312,7 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
       run: runDir,
       contactSheet: record.contactSheet ? join(runDir, record.contactSheet) : null,
       candidates: ids,
+      ...(previews.length > 0 && { previews }),
       rejected: record.candidates
         .filter((c) => !c.passed)
         .map((c) => ({
@@ -380,7 +376,7 @@ library.log is false). A reserved asset id exits 2 asset_id_reserved and one car
 exits 2 asset_conflict, before any write. A pick into an asset that has a version names that
 version's sha256 in its form and digest and warns when the working file differs from the card's
 lock.sha256; if the current version is another by the time it writes, it exits 2 version_changed,
-and media identical to an older version exits 2 version_exists, both before any write. A target outside a Git work tree exits 2 git_required, and media that Git's check-attr filter does not map to lfs exits 2 lfs_required (run init), both before any write. A candidate of a
+and media identical to an older version exits 2 version_exists, both before any write. A target outside a Git work tree exits 2 git_required, and media whose Git check-attr filter is neither lfs nor unset (-filter) exits 2 lfs_required naming it (run init), both before any write. A candidate of a
 request_change run appends its version with answers naming the requests; one made on another version
 than the current one exits 2 version_changed. Re-running an interrupted pick completes it. Then runs
 the target profile's validator when it declares one. The validator runs only with an approval tied

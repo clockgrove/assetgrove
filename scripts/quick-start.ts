@@ -50,7 +50,7 @@ export const MARKER = /\s+#\s*timed-run:\s*([a-z][a-z0-9-]*)\s*$/;
 export const MARKS: Readonly<Record<string, string>> = {
   // The doc's npm install, of the tarball this release run packed instead of the registry's.
   install: "npm install -D --save-exact ../assetgrove-release/clockgrove-assetgrove-*.tgz",
-  // No Claude Code here: the run checks that the server command the registration names starts.
+  // No terminal or Claude Code here: the run checks that the server command `keys` registers starts.
   register: 'node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp --help',
   plan: 'npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --provider-script "$ASSETGROVE_QUICK_START_PROVIDER"',
   apply:

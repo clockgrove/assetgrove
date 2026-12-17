@@ -35,6 +35,8 @@ const root = mkdtempSync(join(realpathSync(tmpdir()), "assetgrove-test-"));
 
 // The caller's own work item would change what the tests measure.
 delete process.env["ASSETGROVE_WORK_ITEM"];
+// A Claude cloud session's marker would change the harness init and doctor infer.
+delete process.env["CLAUDE_CODE_REMOTE"];
 /** The refused variables as the machine set them, removed from process.env below. */
 export const machineProxyEnv: Record<string, string> = {};
 for (const name of REFUSED_VARIABLES) {

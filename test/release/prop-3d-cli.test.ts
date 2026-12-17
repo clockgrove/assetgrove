@@ -8,6 +8,7 @@ import "../fixtures/env.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
+import { mp4Frames } from "../fixtures/mp4.ts";
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
@@ -354,13 +355,12 @@ test("stage makes props with no rig or animate call, checked against the prop cl
     "three-quarter.png",
     "side.png",
     "back.png",
-    "turntable-preview.webp",
+    "turntable-preview.mp4",
   ]) {
     assert.ok(renders.includes(name), name);
   }
-  const preview = await readFile(join(runDir, "c1-prop-3d", "turntable-preview.webp"));
-  assert.equal(preview.subarray(8, 12).toString("latin1"), "WEBP");
-  assert.ok(preview.includes(Buffer.from("ANMF")), "an animated WebP");
+  const preview = await readFile(join(runDir, "c1-prop-3d", "turntable-preview.mp4"));
+  assert.equal(mp4Frames(preview), 24, "one turn");
   assert.equal(run["contactSheet"], "contact.png");
   assert.ok(existsSync(join(runDir, "contact.png")));
 

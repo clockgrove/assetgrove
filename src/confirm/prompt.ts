@@ -77,6 +77,8 @@ export interface ConfirmPort {
    * ones; undefined declines.
    */
   edit?(request: ConfirmRequest): Promise<Record<string, unknown> | undefined>;
+  /** A value typed without echo, trimmed; undefined when the person cancels. */
+  secret?(label: string): Promise<string | undefined>;
 }
 
 /**
@@ -132,6 +134,28 @@ function detailLines(name: string, value: unknown): string[] {
 }
 
 /**
+ * A pick's `previews` as a person reads them (#1079): how many of those the agent sent above are
+ * of what it picks, then each one's caption and file name, as the run's result gave them; no
+ * position, since the agent sent every candidate's. Undefined when the value is not a list of
+ * captioned files.
+ */
+function previewLines(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const items = value as Array<{ caption?: unknown; path?: unknown; sha256?: unknown }>;
+  if (!items.every((p) => typeof p?.caption === "string" && typeof p.path === "string"))
+    return undefined;
+  return [
+    `${items.length} preview${items.length === 1 ? "" : "s"} of what this picks, sent to you above, captioned:`,
+    ...items.map((p) => {
+      const name = (p.path as string).split(/[\\/]/).pop() ?? "";
+      // An audio master is the staged file itself: its sha256 is what the digest covers.
+      const sha = typeof p.sha256 === "string" ? `, sha256 ${p.sha256}` : "";
+      return `${scalarText(p.caption as string)} (${scalarText(name)}${scalarText(sha)})`;
+    }),
+  ];
+}
+
+/**
  * The request as a person reads it, in a terminal or in a narrow plain-text card (a phone's form,
  * which may drop line breaks): the summary on the first line, then one line per item, each led by
  * `- ` so the items stay apart when line breaks are dropped. The items are the request's `lines`
@@ -143,7 +167,11 @@ export function describeRequest(request: ConfirmRequest): string {
     request.lines?.map(scalarText) ??
     Object.entries(request.details)
       .filter(([, value]) => value !== null && value !== undefined && value !== request.id)
-      .flatMap(([name, value]) => detailLines(name, value));
+      .flatMap(([name, value]) =>
+        name === "previews"
+          ? (previewLines(value) ?? detailLines(name, value))
+          : detailLines(name, value),
+      );
   const id = `${request.kind === "command" ? "hash" : "digest"}: ${shownId(request.id)}`;
   return [request.summary, ...items, id]
     .map((line, i) => (i === 0 ? line : `- ${line}`))
@@ -170,8 +198,33 @@ export function ttyPort(
       rl.close();
     }
   };
+  const secret = (label: string): Promise<string | undefined> =>
+    new Promise((done) => {
+      const wasRaw = stdin.isRaw;
+      let typed = "";
+      stderr.write(label);
+      stdin.setRawMode(true);
+      stdin.resume();
+      const finish = (value: string | undefined) => {
+        stdin.off("data", onData);
+        stdin.setRawMode(wasRaw);
+        stdin.pause();
+        stderr.write("\n");
+        done(value === undefined ? undefined : value.trim());
+      };
+      const onData = (chunk: Buffer | string) => {
+        for (const ch of chunk.toString("utf8")) {
+          if (ch === "\r" || ch === "\n") return finish(typed);
+          if (ch === "\x03" || ch === "\x04") return finish(undefined);
+          if (ch === "\x7f" || ch === "\b") typed = typed.slice(0, -1);
+          else if (!/\p{Cc}/u.test(ch)) typed += ch;
+        }
+      };
+      stdin.on("data", onData);
+    });
   return {
     method: "tty",
+    secret,
     async confirm(request) {
       return /^y(es)?$/i.test(await ask(`${describeRequest(request)}\nApprove? [y/N] `));
     },

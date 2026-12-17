@@ -11,7 +11,14 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { audioLoudnessSchema } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
-import { configHome, configOverride, SettingsError, stateHome, type Env } from "./env.ts";
+import {
+  configHome,
+  configOverride,
+  SettingsError,
+  stateHome,
+  type AllowedVariable,
+  type Env,
+} from "./env.ts";
 import { FormatError, formatLine, readFormat } from "./formats.ts";
 import { grantProblems } from "./license.ts";
 import { barProblem } from "./policy/cuts.ts";
@@ -86,6 +93,23 @@ const envName = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be an environment variable name");
 
+/**
+ * One `environment.allow` entry: a refused variable bound to the value a person confirmed
+ * (src/env.ts `AllowedVariable`); never a name alone.
+ */
+const allowedVariableSchema = z
+  .strictObject({
+    name: envName,
+    value: z.string().min(1).optional(),
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/, "must be a sha256 in lowercase hex")
+      .optional(),
+  })
+  .refine((entry) => entry.value !== undefined || entry.sha256 !== undefined, {
+    message: "an allowed variable needs the value or sha256 it is allowed for, never a name alone",
+  });
+
 const storeSchema = z.strictObject({
   uri: z
     .string()
@@ -114,6 +138,8 @@ const searchSchema = z.strictObject({
 const providerSchema = z.strictObject({
   adapter: name.optional(),
   keyEnv: envName.optional(),
+  /** The platform keeps the key outside this process and attaches it to each request; no key is read. */
+  keyAttached: z.literal(true).optional(),
   baseURL: z.url().optional(),
   free: z.boolean().optional(),
   usdPerCredit: z.number().finite().positive().optional(),
@@ -201,7 +227,7 @@ const settingsSchema = z.strictObject({
   extensions: z.array(name).optional(),
   /** Each listed pack's own block, by package name; the pack's `settingsSchema` validates it. */
   extensionSettings: z.record(name, z.record(z.string(), z.unknown())).optional(),
-  environment: z.strictObject({ allow: z.array(name) }).optional(),
+  environment: z.strictObject({ allow: z.array(allowedVariableSchema) }).optional(),
   reconcile: z
     .strictObject({
       marginUsd: usd.optional(),
@@ -313,7 +339,7 @@ export interface Settings {
    * with the pack's `settingsSchema` and hands the pack the result (src/extensions/registry.ts).
    */
   extensionSettings: Record<string, Record<string, unknown>>;
-  environment: { allow: string[] };
+  environment: { allow: AllowedVariable[] };
   reconcile: NonNullable<SettingsFile["reconcile"]>;
   spend: { acknowledgedHolds: string[] };
   /** Git blob ids of files whose by-name key assignments a person has checked are not live keys. */
@@ -692,6 +718,11 @@ function checkProviders(file: SettingsFile, path: string): void {
         `${path}: providers.${id}.baseURL must be https, or http on a loopback host; got ${shown}.`,
       );
     }
+    if (provider.keyAttached === true && provider.keyEnv !== undefined) {
+      throw new SettingsError(
+        `${path}: providers.${id} sets both keyAttached and keyEnv; with keyAttached the platform attaches the key and no variable is read, so drop keyEnv.`,
+      );
+    }
     if (provider.free === true && !loopback) {
       throw new SettingsError(
         `${path}: providers.${id}.free is allowed only with a loopback baseURL (localhost, 127.0.0.0/8 or [::1]).`,
@@ -830,6 +861,20 @@ function readFileIfAny(path: string): string | undefined {
   }
 }
 
+/**
+ * The project (a Git work tree, found as loadSettings finds them from the current directory and
+ * from the real path itself) that holds the real path of `path`, or of its nearest existing
+ * ancestor; undefined when none does.
+ */
+export function projectHolding(path: string, options: LoadOptions = {}): string | undefined {
+  const real = realPathOf(path);
+  const platform = options.platform ?? process.platform;
+  // The path's own ancestors too: a config in another checkout (a dotfiles repository a symlink
+  // points into) is in a repository as much as one in the current directory's project.
+  const inputs = [...(options.inputs ?? []), real];
+  return projectRoots({ ...options, inputs }).find((root) => isInside(real, root, platform));
+}
+
 /** True when `child` is `parent` or inside it; case-insensitive on win32 and darwin. */
 export function isInside(
   child: string,
@@ -844,6 +889,14 @@ export function isInside(
   const c = fold(child);
   const p = fold(parent);
   return c === p || c.startsWith(`${p}/`) || (p === "" && c.startsWith("/"));
+}
+
+/**
+ * The real path of `path` (resolved against the cwd), or of its nearest existing ancestor joined
+ * with the rest, so that a symlink resolves to its target.
+ */
+export function realPathOf(path: string): string {
+  return realIfExists(resolve(path));
 }
 
 /**
