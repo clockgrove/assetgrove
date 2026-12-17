@@ -357,7 +357,10 @@ export async function proposeSettingsChange(
   const settings = ctx.settings;
   const listed = new Set(settings.extensions);
   const unchanged = packs.filter((p) => listed.has(p.package)).map((p) => p.package);
-  const proposedIn = { ...(ctx.env && { env: ctx.env }) };
+  const proposedIn = {
+    ...(ctx.env && { env: ctx.env }),
+    ...(ctx.extensions && { adapters: ctx.extensions.adapters }),
+  };
   const change = proposedChange(
     args,
     packs.filter((p) => !listed.has(p.package)),

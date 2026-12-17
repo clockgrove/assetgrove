@@ -194,7 +194,7 @@ function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
  * Validates a command's input and runs it; a thrown error becomes its refusal outcome. A command
  * that can send a key first refuses an environment its settings do not allow (exit 2
  * `settings_invalid`); a dry run sends none, so it runs with the refusal as its `environment`
- * notice, unless its plan step would read an account with a key or the search store is s3://. A
+ * notice, unless its plan step would read an account with a key or the search store is remote. A
  * paid command then refuses a key in a tracked file of the working directory's repository (exit 2
  * `key_tracked`); pick and write-families refuse a key in a tracked file of their target's
  * repository. A command that needs the search slot exits 2
@@ -234,11 +234,11 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
     // The server starts in any environment: each of its tool calls that sends a key checks it.
     if (spec.name !== "mcp" && sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
     // A dry run sends no key (#1140): a refused environment is a notice, and its plan step
-    // refuses only if it would read an account with a key. With an s3:// store its near-match
+    // refuses only if it would read an account with a key. With a remote store its near-match
     // search could read redirected index data, so the refusal stands.
     const dryRun = args["dryRun"] === true && spends(spec, args, ctx);
     const refusal = dryRun ? environmentRefusal(ctx) : undefined;
-    if (refusal !== undefined && contextUses(ctx).s3Store) throw refusal;
+    if (refusal !== undefined && contextUses(ctx).remoteStore) throw refusal;
     if (spends(spec, args, ctx)) checkTrackedKeys(process.cwd(), guard);
     await validateArgs(spec, args);
     if (spec.tool !== null && GUARDED_TARGETS.has(spec.tool) && typeof args["target"] === "string")

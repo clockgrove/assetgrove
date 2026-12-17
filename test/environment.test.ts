@@ -17,13 +17,17 @@ import {
   DEFAULT_KEY_ENV,
   SDK_KEY_ENV,
   envUses,
-  type EnvironmentRefusedError,
   REFUSED_VARIABLES,
   refusedVariables,
   SettingsError,
-  withoutKeySends,
 } from "../src/env.ts";
-import { checkAccounts } from "../src/runs/plan.ts";
+import { createRunContext } from "../src/commands/context.ts";
+import { runCommand } from "../src/commands/runner.ts";
+import { defineCommand } from "../src/commands/types.ts";
+import { CORE_ADAPTERS } from "../src/providers/adapter.ts";
+import type { ProviderAdapter } from "../src/providers/adapter.ts";
+import { ProviderSet } from "../src/providers/set.ts";
+import { buildWorkPlan, jobsOf } from "../src/runs/plan.ts";
 import type { AllowedVariable, Env } from "../src/env.ts";
 import { settingsPath } from "../src/settings.ts";
 import { checkChange } from "../src/settings-write.ts";
@@ -417,6 +421,13 @@ test("with keyAttached only, an unallowed HTTPS_PROXY is not refused and carries
     assert.notEqual(JSON.parse(checked.stdout).error?.code, "settings_invalid", checked.stdout);
     assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
 
+    // NO_PROXY naming the provider's domain sends it direct, as undici does: doctor says so.
+    env["NO_PROXY"] = "localhost,.invalid";
+    const bypassed = await route();
+    assert.equal(bypassed.prerequisite?.status, "missing");
+    assert.match(bypassed.prerequisite?.fix ?? "", /NO_PROXY/);
+    delete env["NO_PROXY"];
+
     // A second provider whose key is in the environment: the proxy could redirect it, so it is
     // refused until allowed, doctor names the allowance, and requests go direct again.
     env["TRIPO_API_KEY"] = `synthetic-${"0123456789"}`;
@@ -440,38 +451,77 @@ test("with keyAttached only, an unallowed HTTPS_PROXY is not refused and carries
   }
 });
 
-test("a dry run in a refused environment refuses only when its plan step would read an account with a key", async () => {
-  const refusal = (() => {
-    try {
-      checkEnvironment([], { HTTPS_PROXY: "http://proxy.invalid:3128" });
-    } catch (error) {
-      return error as EnvironmentRefusedError;
-    }
-    throw new Error("not refused");
-  })();
-  let read = 0;
-  const providers = {
-    get: () => ({
-      provider: {
-        checkAccount: async () => {
-          read++;
-          return { plan: "synthetic", source: "test" };
+test("a dry run whose plan step reads an account with a held key still refuses through the runner, before the read", async () => {
+  // A paid command whose dry run builds its plan: one audio job routed to ElevenLabs, whose plan
+  // step reads the account's tier with the key.
+  const spec = defineCommand<{ dryRun?: boolean }>({
+    name: "sound",
+    tool: null,
+    summary: "a synthetic paid audio command",
+    details: "",
+    input: {
+      type: "object",
+      properties: { dryRun: { type: "boolean", description: "dry run" } },
+      additionalProperties: false,
+    },
+    effect: { readOnly: false, spends: "always", writes: "runs" },
+    async run(_args, ctx) {
+      const set = ProviderSet.fromSettings(ctx.settings, { ...(ctx.env && { env: ctx.env }) });
+      const calls = [
+        { operation: "audio", model: set.routes["audio"]!.model, estimatedCostUsd: 0.06 },
+      ];
+      await buildWorkPlan(
+        { name: "sound", input: { type: "object", properties: {}, additionalProperties: false } },
+        {},
+        {
+          inputs: [],
+          jobs: jobsOf(calls, set.routes),
+          capUsd: 1,
+          paid: true,
+          providers: set,
+          candidates: 1,
         },
-      },
+      );
+      return { exitCode: 0, fields: {}, human: "planned" };
+    },
+  });
+  const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-account-")));
+  const path = join(dir, "settings.json");
+  await writeFile(
+    path,
+    JSON.stringify({
+      format: "assetgrove-settings/2",
+      stateDir: join(dir, "state"),
+      providers: { elevenlabs: { limit: { kind: "key-budget", usd: 5 } } },
+      roles: { audio: { provider: "elevenlabs", model: "eleven_text_to_sound_v3" } },
     }),
-    routes: {},
-  } as unknown as Parameters<typeof checkAccounts>[0];
-  const jobs = [
-    { provider: "audio", operation: "speech", model: "m", count: 1 },
-  ] as unknown as Parameters<typeof checkAccounts>[1];
-  await checkAccounts(providers, jobs);
-  assert.equal(read, 1);
-  await assert.rejects(
-    withoutKeySends(refusal, () => checkAccounts(providers, jobs)),
-    (error) => refused(error) && error === refusal,
   );
-  assert.equal(read, 1, "the account was read in a refused environment");
-  await withoutKeySends(refusal, () => checkAccounts(providers, []));
+  const reads: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    reads.push(new URL(new Request(input, init).url).pathname);
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  try {
+    const run = async (extra: Env) => {
+      const env = {
+        ...cleanEnv(),
+        ELEVENLABS_API_KEY: "synthetic-el",
+        ASSETGROVE_CONFIG: path,
+        ...extra,
+      };
+      const ctx = await createRunContext({ log: () => {}, env });
+      return runCommand(spec, { dryRun: true }, ctx);
+    };
+    const refusedRun = await run({ HTTPS_PROXY: "http://proxy.invalid:3128" });
+    assert.equal(refusedRun.error?.code, "settings_invalid", JSON.stringify(refusedRun));
+    assert.deepEqual(reads, [], "the account was read with the environment refused");
+    // Without the proxy the same dry run reads the account.
+    await run({});
+    assert.deepEqual(reads, ["/v1/user/subscription"]);
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test("spend check and spend reconcile refuse a refused environment before any provider call; settings check reports it and reads nothing", async () => {
@@ -572,6 +622,50 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
   }
 });
 
+test("a gs:// or az:// store refuses an unallowed proxy with no key held: its index data and credentials could be redirected", async () => {
+  for (const store of [
+    { uri: "gs://synthetic-bucket/index", credentialsEnv: { serviceAccountKey: "SYNTHETIC_SA" } },
+    {
+      uri: "az://synthetic-container/index",
+      credentialsEnv: { accountName: "SYNTHETIC_ACCOUNT", accountKey: "SYNTHETIC_KEY" },
+    },
+  ]) {
+    const env: NodeJS.ProcessEnv = {
+      ...cleanEnv(),
+      HTTPS_PROXY: "http://proxy.invalid:3128",
+      ASSETGROVE_CONFIG: await settings([], { store }),
+    };
+    const dry = await cli(await stageArgs(), { env });
+    assert.equal(dry.code, 2, `${store.uri}: ${dry.stdout}`);
+    assert.equal(JSON.parse(dry.stdout).error.code, "settings_invalid");
+  }
+});
+
+test("an allowance is checked against the adapters the context loaded: a pack provider's held key makes the proxy refusable", () => {
+  const keyed = {
+    id: "keyed:paint",
+    capabilities: ["image"],
+    fixedHosts: ["api.keyed.example"],
+    endpointFromSettings: false,
+    defaultKeyEnv: "KEYED_API_KEY",
+    create: () => {
+      throw new Error("never made");
+    },
+  } as unknown as ProviderAdapter;
+  const env = { HTTPS_PROXY: "http://proxy.example:3128", KEYED_API_KEY: "synthetic-keyed" };
+  const settingsOf = {
+    providers: { mine: { adapter: "keyed:paint" } },
+    stateDir: tmpdir(),
+    environment: { allow: [] },
+    search: undefined,
+  };
+  const change = { allowEnvironment: [bindingOf("HTTPS_PROXY", env.HTTPS_PROXY)!] };
+  assert.throws(() => checkChange(change, settingsOf, { env }), /not refused here/);
+  assert.doesNotThrow(() =>
+    checkChange(change, settingsOf, { env, adapters: [...CORE_ADAPTERS, keyed] }),
+  );
+});
+
 const uses = (
   uri: string | undefined,
   providers: Record<string, { adapter?: string }>,
@@ -622,7 +716,8 @@ test("TLS and proxy variables are refused whatever is configured while a key is 
   const env = { HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca.pem" };
   const both = ["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"];
   assert.deepEqual(refusedVariables([], env, uses(undefined, {})), both);
-  assert.deepEqual(refusedVariables([], env, uses("s3://bucket/index", {}, false)), both);
+  for (const uri of ["s3://bucket/index", "gs://bucket/index", "az://container/index"])
+    assert.deepEqual(refusedVariables([], env, uses(uri, {}, false)), both, uri);
   assert.deepEqual(refusedVariables([], env, uses(undefined, { anthropic: {} }, false)), []);
   assert.deepEqual(
     refusedVariables(

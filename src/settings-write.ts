@@ -28,6 +28,7 @@ import { ExtensionError } from "./extensions/errors.ts";
 import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
 import { CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
+import type { ProviderAdapter } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
 import { readHolds } from "./spend.ts";
@@ -258,6 +259,11 @@ function normalLimit({ provider, limit }: ProposedLimit): ProposedLimit {
  */
 export interface ProposedIn {
   env?: Env;
+  /**
+   * The adapters the proposing context loaded (core and its packs'), so a pack provider's key
+   * counts as held here as it does at run time (`holdsKey`); core's alone when absent.
+   */
+  adapters?: readonly ProviderAdapter[];
 }
 
 /**
@@ -286,7 +292,7 @@ function checkAllow(
   }
   if (allow.length === 0 || proposedIn === undefined) return;
   const env = proposedIn.env;
-  const uses = envUses(settings, holdsKey(settings, env));
+  const uses = envUses(settings, holdsKey(settings, env, proposedIn.adapters));
   const refused = refusedVariables(settings.environment.allow, env, uses).map((name) =>
     name.toUpperCase(),
   );

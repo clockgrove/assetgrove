@@ -116,7 +116,7 @@ export const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
 /**
  * Every variable that can redirect or unwrap the TLS carrying a key, or redirect search index data
  * (design section 7.2); each is refused unless allowed, only when there is something it could
- * redirect (`EnvUses`): a key this process holds, or index data in an s3:// store.
+ * redirect (`EnvUses`): a key this process holds, or a remote search store's index data.
  */
 export const REFUSED_VARIABLES = [
   ...TLS_PROXY_VARIABLES,
@@ -127,7 +127,10 @@ export const REFUSED_VARIABLES = [
 
 /** What the configuration uses, so the variables only those read are refused only then. */
 export interface EnvUses {
+  /** An s3:// search store: the AWS variables its object store reads. */
   s3Store: boolean;
+  /** Any remote search store (s3://, gs:// or az://): index data and its credentials leave the machine. */
+  remoteStore: boolean;
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
   /**
@@ -139,7 +142,7 @@ export interface EnvUses {
 }
 
 /**
- * The uses of `settings`: an s3:// search store, each provider's adapter (`adapter`, else its id),
+ * The uses of `settings`: an s3:// or other remote search store, each provider's adapter (`adapter`, else its id),
  * and whether this process holds a key one of them sends (`keysHeld`).
  */
 export function envUses(
@@ -148,6 +151,7 @@ export function envUses(
 ): EnvUses {
   return {
     s3Store: settings.search?.store?.uri.startsWith("s3://") ?? false,
+    remoteStore: /^(s3|gs|az):\/\//.test(settings.search?.store?.uri ?? ""),
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
     keysHeld,
   };
@@ -159,8 +163,8 @@ function inUse(name: string, uses: EnvUses | undefined): boolean {
   if (name === ANTHROPIC_BASE_URL_VARIABLE)
     return uses.keysHeld && uses.adapters.includes("anthropic");
   if (name === OPENAI_BASE_URL_VARIABLE) return uses.keysHeld && uses.adapters.includes("openai");
-  // A TLS or proxy variable could redirect a held key, or index data in an s3:// store.
-  return uses.keysHeld || uses.s3Store;
+  // A TLS or proxy variable could redirect a held key, or a remote store's index data and credentials.
+  return uses.keysHeld || uses.remoteStore;
 }
 
 /** Variables naming a proxy: bound by scheme, host and port, or with any port on loopback. */
@@ -422,6 +426,27 @@ export function proxyRoute(
   );
   if (refused.length > 0) return { refused };
   return { route: { httpsProxy, httpProxy, noProxy: value("NO_PROXY") }, refused: [] };
+}
+
+/**
+ * Whether `route`'s proxy is skipped for `url`, as undici's `EnvHttpProxyAgent` decides it: the
+ * URL's scheme has no proxy, or `NO_PROXY` is `*` or names its host (or a parent domain, a leading
+ * `.` or `*.` ignored), with the port when the entry gives one.
+ */
+export function bypassesProxy(route: ProxyRoute, url: URL): boolean {
+  const proxy = url.protocol === "https:" ? route.httpsProxy || route.httpProxy : route.httpProxy;
+  if (proxy === "") return true;
+  const entries = route.noProxy.split(/[,\s]/).filter(Boolean);
+  if (entries.length === 0) return false;
+  if (route.noProxy === "*") return true;
+  const host = url.host.replace(/:\d*$/, "").toLowerCase();
+  const port = Number.parseInt(url.port, 10) || (url.protocol === "https:" ? 443 : 80);
+  return entries.some((entry) => {
+    const parsed = /^(.+):(\d+)$/.exec(entry);
+    const name = (parsed ? parsed[1]! : entry).replace(/^\*?\./, "").toLowerCase();
+    if (parsed && Number.parseInt(parsed[2]!, 10) !== port) return false;
+    return host === name || host.endsWith(`.${name}`);
+  });
 }
 
 const keySendRefusal = new AsyncLocalStorage<EnvironmentRefusedError>();

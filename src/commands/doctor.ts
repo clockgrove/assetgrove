@@ -15,8 +15,8 @@ import { checkPrerequisites, readiness } from "../prerequisites.ts";
 import type { Prerequisite } from "../prerequisites.ts";
 import { InputError, NotReadyError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe, markedHarness, paidRunsChecks } from "../keys.ts";
-import { CORE_ADAPTERS } from "../providers/adapter.ts";
-import { allowStep, proxyRoute } from "../env.ts";
+import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
+import { allowStep, bypassesProxy, proxyRoute } from "../env.ts";
 import { contextUses } from "./context.ts";
 import type { Env } from "../env.ts";
 import { providerKeys } from "../dataflows.ts";
@@ -216,8 +216,24 @@ function attachedKeyRoutes(ctx: RunContext): Prerequisite[] {
   if (attached.length === 0) return [];
   const allow = ctx.settings.environment?.allow ?? [];
   const { route, refused } = proxyRoute(allow, ctx.env, contextUses(ctx));
+  const adapters = ctx.extensions?.adapters ?? CORE_ADAPTERS;
   return attached.map((id): Prerequisite => {
     const base = { id: `key-route:${id}`, blocks: "now" };
+    const entry = providers[id]!;
+    const host = adapterOf(id, entry, adapters)?.fixedHosts[0];
+    const url = entry.baseURL ?? (host !== undefined ? `https://${host}/` : undefined);
+    if (route !== undefined && url !== undefined && bypassesProxy(route, new URL(url))) {
+      const { host, hostname, protocol } = new URL(url);
+      const noScheme = protocol === "http:" && route.httpProxy === "";
+      return {
+        ...base,
+        status: "missing",
+        detail: `${noScheme ? "HTTP_PROXY is not set" : "NO_PROXY names it"}, so requests to ${id} at ${host} skip the proxy: no key is attached and each gets HTTP 401`,
+        fix: noScheme
+          ? `point providers.${id}.baseURL at an https:// URL`
+          : `remove ${hostname} (or its domain) from NO_PROXY in the environment the server or command runs in`,
+      };
+    }
     if (route !== undefined)
       return {
         ...base,

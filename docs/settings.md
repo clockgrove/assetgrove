@@ -308,7 +308,7 @@ Only `ASSETGROVE_WORK_ITEM` steers spend; adapters read only key variables.
 
 These variables can redirect a key or index data, or unwrap its TLS; a set one exits 2 `settings_invalid` unless `environment.allow` allows its value:
 
-- While a provider key is set (never with `keyAttached`) or the store is `s3://`: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
+- While a provider key is set (never with `keyAttached`) or the store is remote: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
 - With that key: `ANTHROPIC_BASE_URL` for `anthropic`, `OPENAI_BASE_URL` for `openai`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
@@ -318,4 +318,4 @@ An entry binds a value, never a name: `value` (a URL with scheme and host, minus
 
 Limits: locally, the pinned certificate cannot stop an intercepting proxy whose CA key the agent can read (mitmproxy as the same user). Node may read the certificate before the check: a window to swap a writable file.
 
-The server starts anyway; the check precedes each command that can send a key: paid commands, `spend check`, `spend reconcile`. A `--dry-run` gets a notice, unless it reads an account or `s3://` store. Unrefused proxies carry Assetgrove's requests. `settings check` lists refused variables, reading no provider. A validator or material command runs without key variables, its output redacted.
+The server starts anyway; the check precedes each command that can send a key: paid commands, `spend check`, `spend reconcile`. A `--dry-run` gets a notice, unless it reads an account or remote store. Unrefused proxies carry Assetgrove's requests. `settings check` lists refused variables, reading no provider. A validator or material command runs without key variables, its output redacted.

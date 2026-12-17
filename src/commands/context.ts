@@ -162,7 +162,7 @@ export function contextUses(ctx: RunContext): EnvUses {
 
 /**
  * Throws `settings_invalid` (exit 2) when a variable that can redirect or unwrap TLS is set, there
- * is a held key or s3:// index data it could redirect, and the settings' `environment.allow` does
+ * is a held key or remote-store index data it could redirect, and the settings' `environment.allow` does
  * not list it. Run before every command that can send a key (src/commands/runner.ts).
  */
 export function checkContextEnvironment(ctx: RunContext): void {
