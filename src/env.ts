@@ -115,8 +115,8 @@ export const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
 
 /**
  * Every variable that can redirect or unwrap the TLS carrying a key, or redirect search index data
- * (design section 7.2); each is refused in either case unless allowed, and the conditional ones
- * only when the configuration uses what reads them.
+ * (design section 7.2); each is refused unless allowed, only when there is something it could
+ * redirect (`EnvUses`): a key this process holds, or index data in an s3:// store.
  */
 export const REFUSED_VARIABLES = [
   ...TLS_PROXY_VARIABLES,
@@ -130,22 +130,37 @@ export interface EnvUses {
   s3Store: boolean;
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
+  /**
+   * Whether this process holds a key a configured provider sends (`holdsKey`,
+   * src/providers/adapter.ts). With only `keyAttached` keys it holds none: the platform's proxy
+   * adds them after a request leaves, so a proxy or CA has no key to redirect or unwrap (#1139).
+   */
+  keysHeld: boolean;
 }
 
-/** The uses of `settings`: an s3:// search store, and each provider's adapter (`adapter`, else its id). */
-export function envUses(settings: Pick<Settings, "providers" | "search">): EnvUses {
+/**
+ * The uses of `settings`: an s3:// search store, each provider's adapter (`adapter`, else its id),
+ * and whether this process holds a key one of them sends (`keysHeld`).
+ */
+export function envUses(
+  settings: Pick<Settings, "providers" | "search">,
+  keysHeld: boolean,
+): EnvUses {
   return {
     s3Store: settings.search?.store?.uri.startsWith("s3://") ?? false,
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
+    keysHeld,
   };
 }
 
 function inUse(name: string, uses: EnvUses | undefined): boolean {
   if (uses === undefined) return true;
   if ((AWS_STORE_VARIABLES as readonly string[]).includes(name)) return uses.s3Store;
-  if (name === ANTHROPIC_BASE_URL_VARIABLE) return uses.adapters.includes("anthropic");
-  if (name === OPENAI_BASE_URL_VARIABLE) return uses.adapters.includes("openai");
-  return true;
+  if (name === ANTHROPIC_BASE_URL_VARIABLE)
+    return uses.keysHeld && uses.adapters.includes("anthropic");
+  if (name === OPENAI_BASE_URL_VARIABLE) return uses.keysHeld && uses.adapters.includes("openai");
+  // A TLS or proxy variable could redirect a held key, or index data in an s3:// store.
+  return uses.keysHeld || uses.s3Store;
 }
 
 /** Variables naming a proxy: bound by scheme, host and port, or with any port on loopback. */
@@ -386,11 +401,11 @@ export interface ProxyRoute {
 
 /**
  * Whether Assetgrove's own requests go through the proxy the environment names (#1139): a route
- * when `HTTPS_PROXY` or `HTTP_PROXY` is set and no TLS or proxy variable is refused, so the proxy
- * and its certificate are allowed for the values they have now; none when neither is set. With one
- * refused, `refused` names them and there is no route: every command that sends a key refuses
- * first. Node's own `fetch` reads neither variable, so without a route a request bypasses the
- * proxy, and a proxy that attaches a key (`keyAttached`) never sees it.
+ * when `HTTPS_PROXY` or `HTTP_PROXY` is set and no TLS or proxy variable is refused: the process
+ * holds no key (`keyAttached` only), or the proxy and its certificate are allowed for the values
+ * they have now. None when neither is set. With one refused, `refused` names them and there is no
+ * route: every command that sends a key refuses first. Node's own `fetch` reads neither variable,
+ * so without a route a request bypasses the proxy, and a proxy that attaches a key never sees it.
  */
 export function proxyRoute(
   allow: readonly AllowedVariable[] = [],

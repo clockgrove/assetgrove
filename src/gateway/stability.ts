@@ -50,6 +50,8 @@ export class StabilityProvider implements GenerationProvider {
   readonly billing: Billing;
   readonly audioParameters = ["durationS", "seed"] as const;
   readonly #apiKey: string | undefined;
+  /** The entry's `keyAttached`: no key is held or sent; the platform's proxy attaches it. */
+  readonly #keyAttached: boolean;
   readonly #keyEnv: string;
   readonly #rate: number;
   readonly #baseUrl: string;
@@ -62,6 +64,7 @@ export class StabilityProvider implements GenerationProvider {
 
   constructor(options: {
     apiKey: string | undefined;
+    keyAttached?: boolean;
     keyEnv?: string;
     /** USD per Stability credit, from settings (`providers.<id>.usdPerCredit`). */
     usdPerCredit?: number;
@@ -73,7 +76,8 @@ export class StabilityProvider implements GenerationProvider {
     polling?: Partial<PollSchedule>;
     timeoutMs?: number;
   }) {
-    this.#apiKey = options.apiKey || undefined;
+    this.#keyAttached = options.keyAttached === true;
+    this.#apiKey = this.#keyAttached ? undefined : options.apiKey || undefined;
     this.#keyEnv = options.keyEnv ?? "STABILITY_API_KEY";
     this.#rate = options.usdPerCredit ?? DEFAULT_USD_PER_CREDIT;
     this.#baseUrl = (options.baseUrl ?? STABILITY_BASE_URL).replace(/\/+$/, "");
@@ -261,12 +265,15 @@ export class StabilityProvider implements GenerationProvider {
     accept: string,
     body?: FormData,
   ): Promise<Response> {
-    if (this.#apiKey === undefined)
+    if (this.#apiKey === undefined && !this.#keyAttached)
       throw new ProviderError(`stability ${label}: ${this.#keyEnv} is not set`);
     try {
       return await this.#fetch(`${this.#baseUrl}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${this.#apiKey}`, Accept: accept },
+        headers: {
+          ...(this.#apiKey !== undefined && { Authorization: `Bearer ${this.#apiKey}` }),
+          Accept: accept,
+        },
         ...(body !== undefined && { body }),
       });
     } catch (error) {

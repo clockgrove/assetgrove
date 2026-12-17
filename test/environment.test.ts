@@ -4,9 +4,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 import { Client } from "@modelcontextprotocol/client";
@@ -14,6 +14,8 @@ import {
   bindingOf,
   checkEnvironment,
   currentBinding,
+  DEFAULT_KEY_ENV,
+  SDK_KEY_ENV,
   envUses,
   type EnvironmentRefusedError,
   REFUSED_VARIABLES,
@@ -105,8 +107,13 @@ test("a proxy without a scheme and a host is never bound: its port would be lost
       () =>
         checkChange(
           { allowEnvironment: [{ name: "HTTPS_PROXY" }] },
-          { providers: {}, stateDir: tmpdir(), environment: { allow: [] }, search: undefined },
-          { env },
+          {
+            providers: { "vercel-ai-gateway": {} },
+            stateDir: tmpdir(),
+            environment: { allow: [] },
+            search: undefined,
+          },
+          { env: { ...env, ...HELD_KEY } },
         ),
       /cannot be allowed: HTTPS_PROXY is not a URL with a scheme and a host/,
     );
@@ -161,12 +168,15 @@ test("allowing one variable does not allow another", () => {
 /** This process's environment without a model key or any proxy or TLS variable. */
 function cleanEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
-  for (const name of REFUSED_VARIABLES) {
+  for (const name of [...REFUSED_VARIABLES, ...DEFAULT_KEY_ENV, ...SDK_KEY_ENV, "NO_PROXY"]) {
     delete env[name];
     delete env[name.toLowerCase()];
   }
   return env;
 }
+
+/** A synthetic gateway key in the environment: a key this process holds, which a proxy could redirect. */
+const HELD_KEY = { VERCEL_AI_GATEWAY_API_KEY: `agk-synthetic-${"0123456789abcdef"}` };
 
 /** A settings file outside every repository, allowing the given variables. */
 async function settings(allow: AllowedVariable[], search?: object): Promise<string> {
@@ -199,6 +209,7 @@ async function stageArgs(): Promise<string[]> {
 test("the server starts with HTTPS_PROXY set and not allowed; a command that sends a key exits 2 settings_invalid naming the one step, and a dry run runs with it as a notice", async () => {
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
+    ...HELD_KEY,
     HTTPS_PROXY: "http://proxy.invalid:3128",
     ASSETGROVE_CONFIG: await settings([]),
   };
@@ -242,6 +253,7 @@ test("behind a loopback proxy with its certificate, one accepted form allows the
   const ca = caFile();
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
+    ...HELD_KEY,
     HTTPS_PROXY: "http://127.0.0.1:9",
     HTTP_PROXY: "http://127.0.0.1:9",
     NODE_EXTRA_CA_CERTS: ca.path,
@@ -251,6 +263,12 @@ test("behind a loopback proxy with its certificate, one accepted form allows the
     LOCALAPPDATA: join(home, "state"),
   };
   delete env["ASSETGROVE_CONFIG"];
+  // A gateway entry whose key is in the environment: the proxy could redirect it.
+  mkdirSync(dirname(settingsPath(env)), { recursive: true });
+  writeFileSync(
+    settingsPath(env),
+    JSON.stringify({ format: "assetgrove-settings/2", providers: { "vercel-ai-gateway": {} } }),
+  );
   const forms: unknown[] = [];
   const client = new Client(
     { name: "environment-test", version: "0" },
@@ -312,6 +330,7 @@ test("behind a loopback proxy with its certificate, one accepted form allows the
 test("server start and a paid CLI command proceed when environment.allow binds HTTPS_PROXY to its value", async () => {
   const env: NodeJS.ProcessEnv = {
     ...cleanEnv(),
+    ...HELD_KEY,
     HTTPS_PROXY: "http://proxy.invalid:3128",
     ASSETGROVE_CONFIG: await settings([
       { name: "HTTPS_PROXY", value: "http://proxy.invalid:3128" },
@@ -343,12 +362,12 @@ async function connectProxy(): Promise<{ url: string; seen: string[]; close: () 
   return { url: `http://127.0.0.1:${port}`, seen, close: () => proxy.close() };
 }
 
-test("with keyAttached, a provider request goes through the allowed HTTPS_PROXY without NODE_USE_ENV_PROXY; doctor reports the route", async () => {
+test("with keyAttached only, an unallowed HTTPS_PROXY is not refused and carries the provider's requests without NODE_USE_ENV_PROXY; a held key brings the refusal back", async () => {
   const proxy = await connectProxy();
   try {
     const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-route-")));
     const path = join(dir, "settings.json");
-    const write = (allow: AllowedVariable[]) =>
+    const write = (allow: AllowedVariable[], more: object = {}) =>
       writeFile(
         path,
         JSON.stringify({
@@ -360,12 +379,13 @@ test("with keyAttached, a provider request goes through the allowed HTTPS_PROXY 
               baseURL: "https://gateway.invalid/v1/ai",
               limit: { kind: "prepaid", usd: 5 },
             },
+            ...more,
           },
           environment: { allow },
         }),
       );
     const env: NodeJS.ProcessEnv = { ...cleanEnv(), ASSETGROVE_CONFIG: path };
-    for (const name of ["NO_PROXY", "no_proxy", "NODE_USE_ENV_PROXY"]) delete env[name];
+    delete env["NODE_USE_ENV_PROXY"];
     const route = async () => {
       const doctor = await cli(["doctor", "--offline", "--json"], { env });
       const document = JSON.parse(doctor.stdout) as {
@@ -385,34 +405,36 @@ test("with keyAttached, a provider request goes through the allowed HTTPS_PROXY 
     assert.ok(none.ready.blocking.includes("key-route:vercel-ai-gateway"));
     assert.equal(none.ready.now, false);
 
-    // Set and not allowed: doctor names the allowance, and the reading is refused unsent. A
-    // loopback proxy is allowed beside its certificate, as in a Claude cloud session.
+    // A loopback proxy and its certificate, as in a Claude cloud session, with no environment.allow:
+    // the process holds no key, so nothing is refused, and the gateway's credits reading reaches
+    // the proxy, which attaches the key.
     env["HTTPS_PROXY"] = proxy.url;
     env["NODE_EXTRA_CA_CERTS"] = caFile().path;
+    const routed = await route();
+    assert.equal(routed.prerequisite?.status, "ok");
+    assert.ok(!routed.ready.blocking.includes("key-route:vercel-ai-gateway"));
+    const checked = await cli(["spend", "check", "--json"], { env });
+    assert.notEqual(JSON.parse(checked.stdout).error?.code, "settings_invalid", checked.stdout);
+    assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
+
+    // A second provider whose key is in the environment: the proxy could redirect it, so it is
+    // refused until allowed, doctor names the allowance, and requests go direct again.
+    env["TRIPO_API_KEY"] = `synthetic-${"0123456789"}`;
+    await write([], { tripo: { limit: { kind: "prepaid", usd: 5 } } });
     const refusedRoute = await route();
     assert.equal(refusedRoute.prerequisite?.status, "missing");
     assert.equal(
       refusedRoute.prerequisite?.fix,
       "assetgrove settings change --allow-environment NODE_EXTRA_CA_CERTS --allow-environment HTTPS_PROXY",
     );
-    assert.equal(refusedRoute.ready.now, false);
     const refusedCheck = await cli(["spend", "check", "--json"], { env });
     assert.equal(JSON.parse(refusedCheck.stdout).error.code, "settings_invalid");
-    assert.deepEqual(proxy.seen, []);
-
-    // Allowed: the gateway's credits reading goes to the proxy, which would attach the key.
-    await write(allowing(env));
-    const allowed = await route();
-    assert.equal(allowed.prerequisite?.status, "ok");
-    assert.ok(!allowed.ready.blocking.includes("key-route:vercel-ai-gateway"));
-    await cli(["spend", "check", "--json"], { env });
-    assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
-
-    // No longer allowed (a different proxy value): requests go direct again, and are refused.
-    await write([]);
-    await cli(["spend", "check", "--json"], { env });
     await fetch("https://gateway.invalid/v1/ai/credits").catch(() => undefined);
     assert.deepEqual(proxy.seen, ["gateway.invalid:443"]);
+
+    // Allowed: routed again.
+    await write(allowing(env), { tripo: { limit: { kind: "prepaid", usd: 5 } } });
+    assert.equal((await route()).prerequisite?.status, "ok");
   } finally {
     proxy.close();
   }
@@ -550,11 +572,18 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
   }
 });
 
-const uses = (uri: string | undefined, providers: Record<string, { adapter?: string }>) =>
-  envUses({
-    providers,
-    ...(uri && { search: { store: { uri } } }),
-  } as unknown as Parameters<typeof envUses>[0]);
+const uses = (
+  uri: string | undefined,
+  providers: Record<string, { adapter?: string }>,
+  keysHeld = true,
+) =>
+  envUses(
+    {
+      providers,
+      ...(uri && { search: { store: { uri } } }),
+    } as unknown as Parameters<typeof envUses>[0],
+    keysHeld,
+  );
 
 test("AWS variables are refused only with an s3:// search store", () => {
   for (const name of ["AWS_REGION", "AWS_PROFILE", "AWS_ACCESS_KEY_ID"]) {
@@ -589,10 +618,18 @@ test("a base URL variable is refused only with its adapter configured", () => {
   assert.deepEqual(refusedVariables([], anthropic, uses(undefined, { openai: {} })), []);
 });
 
-test("TLS and proxy variables are refused whatever is configured", () => {
+test("TLS and proxy variables are refused whatever is configured while a key is held or the store is s3://, and only then", () => {
   const env = { HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca.pem" };
-  assert.deepEqual(refusedVariables([], env, uses(undefined, {})), [
-    "NODE_EXTRA_CA_CERTS",
-    "HTTPS_PROXY",
-  ]);
+  const both = ["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"];
+  assert.deepEqual(refusedVariables([], env, uses(undefined, {})), both);
+  assert.deepEqual(refusedVariables([], env, uses("s3://bucket/index", {}, false)), both);
+  assert.deepEqual(refusedVariables([], env, uses(undefined, { anthropic: {} }, false)), []);
+  assert.deepEqual(
+    refusedVariables(
+      [],
+      { ANTHROPIC_BASE_URL: "http://x" },
+      uses(undefined, { anthropic: {} }, false),
+    ),
+    [],
+  );
 });

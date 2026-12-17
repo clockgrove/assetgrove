@@ -27,7 +27,7 @@ import { InputError } from "./errors.ts";
 import { ExtensionError } from "./extensions/errors.ts";
 import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
-import { CORE_ADAPTERS, createProvider } from "./providers/adapter.ts";
+import { CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
 import { readHolds } from "./spend.ts";
@@ -286,7 +286,7 @@ function checkAllow(
   }
   if (allow.length === 0 || proposedIn === undefined) return;
   const env = proposedIn.env;
-  const uses = envUses(settings);
+  const uses = envUses(settings, holdsKey(settings, env));
   const refused = refusedVariables(settings.environment.allow, env, uses).map((name) =>
     name.toUpperCase(),
   );

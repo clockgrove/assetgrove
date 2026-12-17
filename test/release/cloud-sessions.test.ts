@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { DEFAULT_KEY_ENV, REFUSED_VARIABLES, SDK_KEY_ENV } from "../../src/env.ts";
+import { StabilityProvider } from "../../src/gateway/stability.ts";
+import { TripoProvider } from "../../src/gateway/tripo.ts";
 import { cli } from "../../src/testing/cli.ts";
 
 const temporary: string[] = [];
@@ -72,6 +74,36 @@ test("with keyAttached the gateway runs with no key in its environment and sends
     assert.equal(shown.settings.providers["vercel-ai-gateway"].keyPresent, true);
   } finally {
     server.close();
+  }
+});
+
+test("with keyAttached, Tripo and Stability hold no key and send no Authorization header; OpenAI accepts keyAttached too", async () => {
+  const requests: Array<{ url: string | undefined; authorization: string | undefined }> = [];
+  const server = createServer((req, res) => {
+    requests.push({ url: req.url, authorization: req.headers.authorization });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ code: 0, data: { balance: 7 }, credits: 7 }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const tripo = new TripoProvider({ apiKey: "synthetic-held", keyAttached: true, baseUrl });
+    assert.equal((await tripo.limitReading()).balance, 7);
+    const stability = new StabilityProvider({ apiKey: undefined, keyAttached: true, baseUrl });
+    assert.equal((await stability.limitReading()).balance, 7);
+    assert.equal(requests.length, 2);
+    for (const request of requests) assert.equal(request.authorization, undefined, request.url);
+  } finally {
+    server.close();
+  }
+  for (const adapter of ["tripo", "stability", "openai"]) {
+    const env = {
+      ...keyless(),
+      ASSETGROVE_CONFIG: settingsFile({ [adapter]: { keyAttached: true } }),
+    };
+    const r = await cli(["settings", "show", "--json"], { env });
+    assert.equal(r.code, 0, `${adapter}: ${r.stdout}`);
   }
 });
 

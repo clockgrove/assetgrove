@@ -4,7 +4,6 @@ import type { ValidateFunction } from "ajv";
 import type { Ajv2020 } from "ajv/dist/2020.js";
 import {
   EnvironmentRefusedError,
-  envUses,
   refusedVariables,
   SettingsError,
   withoutKeySends,
@@ -17,7 +16,7 @@ import { markProjectBible } from "../local-marks.ts";
 import { redact } from "../redact.ts";
 import { executeRun } from "../runs/execute.ts";
 import { DEFAULT_ROUND } from "../runs/plan.ts";
-import { canSpend, checkContextEnvironment } from "./context.ts";
+import { canSpend, checkContextEnvironment, contextUses } from "./context.ts";
 import { failureOutcome } from "./result.ts";
 import type {
   CommandSpec,
@@ -239,7 +238,7 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
     // search could read redirected index data, so the refusal stands.
     const dryRun = args["dryRun"] === true && spends(spec, args, ctx);
     const refusal = dryRun ? environmentRefusal(ctx) : undefined;
-    if (refusal !== undefined && envUses(ctx.settings).s3Store) throw refusal;
+    if (refusal !== undefined && contextUses(ctx).s3Store) throw refusal;
     if (spends(spec, args, ctx)) checkTrackedKeys(process.cwd(), guard);
     await validateArgs(spec, args);
     if (spec.tool !== null && GUARDED_TARGETS.has(spec.tool) && typeof args["target"] === "string")
@@ -279,7 +278,7 @@ function withEnvironmentNotice(
   refusal: EnvironmentRefusedError,
   ctx: RunContext,
 ): Outcome {
-  const refused = refusedVariables(ctx.settings.environment.allow, ctx.env, envUses(ctx.settings));
+  const refused = refusedVariables(ctx.settings.environment.allow, ctx.env, contextUses(ctx));
   const notice = `a dry run sends no key, so it ran; a run that sends one exits 2 settings_invalid: ${refusal.message}`;
   return {
     ...outcome,

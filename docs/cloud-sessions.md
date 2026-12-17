@@ -5,15 +5,13 @@ A Claude cloud session (Claude Code on the web or in the Claude app) runs in a f
 ## Setup
 
 1. **Key budget, first.** From your own machine, set a budget on the gateway key in the Vercel dashboard; no key goes on a command line. Its period is `daily`, `weekly`, `monthly` or `none`; each resets at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 `quota_for_entity_exceeded` (`cap_refused`). A change takes up to about five minutes ([Vercel: budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets)). The agent holds no Vercel credentials to change it, and Assetgrove cannot read it.
-2. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer. The agent proxy attaches it after each request leaves the VM; it is not in the session's environment ([Claude: network secrets](https://code.claude.com/docs/en/cloud-environments.md)). A key in the environment's variables is readable by anyone using the environment, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
-3. **Settings, once per environment.** The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings: `keyAttached`, the budget declared as the provider's `limit` (kind `key-budget`, the same amount and period), the caps, and `environment.allow` with the proxy's values. Take them from the first refusal or its form: the proxy as scheme and host (any port, as the certificate is bound too), and the certificate's path and sha256. The script writes them as literals, as these variables may be unset while it runs. Example, from a 2026-12-15 session:
+2. **Key.** In the cloud environment's settings, add the gateway key as a network secret for `ai-gateway.vercel.sh`, type Bearer; a Tripo, Stability or OpenAI key works the same way for its host. The agent proxy attaches it after each request leaves the VM; it is not in the session's environment ([Claude: network secrets](https://code.claude.com/docs/en/cloud-environments.md)). A key in the environment's variables is readable by anyone using the environment, and `init --harness claude-code-cloud` then reports `paid-runs` refused.
+3. **Settings, once per environment.** The environment's setup script, which only the person edits, runs as root before each session and writes the developer settings: `keyAttached`, the budget declared as the provider's `limit` (kind `key-budget`, the same amount and period), and the caps. No `environment.allow`: with `keyAttached` the process holds no key, so the session's proxy and certificate are not refused. Example:
 
    ```sh
    mkdir -p ~/.config/assetgrove
-   printf '%s' '{"format":"assetgrove-settings/2","providers":{"vercel-ai-gateway":{"keyAttached":true,"limit":{"kind":"key-budget","usd":20,"period":"daily"}}},"caps":{"dailyUsd":10},"environment":{"allow":[{"name":"HTTPS_PROXY","value":"http://127.0.0.1"},{"name":"NODE_EXTRA_CA_CERTS","value":"/root/.ccr/ca-bundle.crt","sha256":"8c7cd5ab6b429219ebf7e99ced7477d17b54cac56292073422746e2367e238a3"}]}}' > ~/.config/assetgrove/settings.json
+   printf '%s' '{"format":"assetgrove-settings/2","providers":{"vercel-ai-gateway":{"keyAttached":true,"limit":{"kind":"key-budget","usd":20,"period":"daily"}}},"caps":{"dailyUsd":10}}' > ~/.config/assetgrove/settings.json
    ```
-
-   Two sessions had the same certificate and different proxy ports. A changed certificate is refused again; the form shows the new values, which the script then needs.
 
 4. **Server.** Register it in the repository's `.mcp.json`, project scope, reviewed as code:
 
@@ -39,7 +37,7 @@ A Claude cloud session (Claude Code on the web or in the Claude app) runs in a f
    }
    ```
 
-Without `environment.allow` from the setup script, the server still starts. A `--dry-run` sends no key: it prints the forecast with the refusal as an `environment` notice. The first command that sends a key exits 2 `settings_invalid`, and its `error.fix`, `settings_change` with `allowEnvironment`, allows the values shown through one form for that session only. Once allowed, Assetgrove's requests go through `HTTPS_PROXY`, which attaches the key, without `NODE_USE_ENV_PROXY`. Until then, `doctor` reports `key-route:<provider>` missing.
+Assetgrove sends its requests through `HTTPS_PROXY`, which attaches the key; `NODE_USE_ENV_PROXY` is not needed. `doctor` reports `key-route:<provider>` ok once it does. A provider key in the session's environment changes that: the proxy could redirect it, so each command that sends it exits 2 `settings_invalid` until `environment.allow` binds the proxy's values (its `error.fix`: one form, for that session only). A `--dry-run` sends no key and gets an `environment` notice instead.
 
 ## The probe
 

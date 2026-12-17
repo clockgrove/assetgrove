@@ -10,6 +10,17 @@
 import type { Dispatcher } from "undici";
 import type { ProxyRoute } from "../env.ts";
 
+/**
+ * `fetch` without the `Authorization` header, for a provider whose entry has `keyAttached`: the
+ * platform's proxy adds the key after the request leaves this process. An SDK that insists on a
+ * key is given a stand-in, which this strips from every request.
+ */
+export const withoutAuthorization: typeof fetch = (input, init) => {
+  const headers = new Headers(init?.headers);
+  headers.delete("authorization");
+  return fetch(input, { ...init, headers });
+};
+
 let undici: typeof import("undici") | undefined;
 /** The dispatcher in place before the first route: what a cleared route puts back. */
 let direct: Dispatcher | undefined;
