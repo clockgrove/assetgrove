@@ -1,5 +1,5 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile, settingsPath } from "../fixtures/env.ts";
+import { approve, approveProfile, settingsPath, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -25,6 +25,12 @@ import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { fernAseprite } from "../../src/testing/index.ts";
+import {
+  AUDIO_SCRIPT,
+  audioProject,
+  cleanAudioProjects,
+  cli as audioCli,
+} from "../fixtures/audio-project.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
 import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
@@ -61,6 +67,7 @@ const clients: Client[] = [];
 
 after(async () => {
   await Promise.all(clients.map((c) => c.close()));
+  await cleanAudioProjects();
   await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -618,6 +625,34 @@ const rows: Row[] = [
       return { entries };
     },
     cli: () => ({ file: join(work, "batch.json") }),
+  },
+  // One edit of a picked music master, staged and picked by the CLI on the scripted Lyria.
+  {
+    tool: "edit_track",
+    script: async () => AUDIO_SCRIPT,
+    prepare: async () => {
+      writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
+      const p = await audioProject();
+      const music = { kind: "music", assetId: "theme", brief: "a calm theme", form: "track" };
+      const staged = await audioCli([
+        ...["stage", "--spec", await p.spec({ ...music, durationS: 45 }), "--bible", p.bible],
+        ...["--profile", p.profilePath, "--runs", p.runs, "--candidates", "1"],
+        ...["--provider-script", AUDIO_SCRIPT, "--json"],
+      ]);
+      assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+      const runDir = (JSON.parse(staged.stdout) as Doc)["runDir"] as string;
+      const pick = ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"];
+      const picked = await audioCli(pick, p.target);
+      assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+      return {
+        track: join(p.target, "assets", "theme.wav"),
+        swapStem: "drums",
+        with: "congas",
+        bible: p.bible,
+        profile: p.profilePath,
+        runs: join(work, ".edit-runs"),
+      };
+    },
   },
   {
     tool: "intake",
