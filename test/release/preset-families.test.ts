@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -234,6 +234,24 @@ test("a preset's read outside the target is refused before anything is written",
     assert.match(String(outcome.error?.message), /may not read/, path);
     assert.equal(existsSync(join(targetDir, "assets/source/fern/idle.png")), false, path);
   }
+});
+
+test("a target file a preset reads that is there but cannot be read is refused, not replaced", async (t) => {
+  const write = async (_c: unknown, _o: unknown, read: (p: string) => Promise<unknown>) =>
+    (await read("locked.tres")) === undefined ? [{ path: "locked.tres", content: "new\n" }] : [];
+  const { targetDir, write: hand } = await imported([{ ...familiesPreset, write } as never]);
+  const locked = join(targetDir, "locked.tres");
+  await mkdir(targetDir, { recursive: true });
+  await writeFile(locked, "the developer's\n", { mode: 0o000 });
+  t.after(() => chmod(locked, 0o644));
+  if (await readFile(locked).catch(() => false)) return t.skip("files are readable");
+  const error = await hand([IDLE]).catch((e: unknown) => e);
+  assert.match(
+    String(failureOutcome(error).error?.message),
+    /locked\.tres" is in the target but cannot be read/,
+  );
+  await chmod(locked, 0o644);
+  assert.equal(await readFile(locked, "utf8"), "the developer's\n");
 });
 
 test("a path a preset returns outside the target is refused before anything is written", async () => {

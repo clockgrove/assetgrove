@@ -1,7 +1,9 @@
 import { dropPresetFiles } from "../handoff.ts";
 import type { PreparedTargetWrite } from "../handoff.ts";
+import type { PresetFile } from "./presets/index.ts";
 import { preparedLayerCard } from "../audio/handoff.ts";
 import type { LayerCard } from "../audio/layer-set.ts";
+import { markableMediaType } from "./mark-check.ts";
 
 /** The `atlas-pack` preset's files of a prepared hand-off, by the preset's index. */
 export function atlasFiles(p: PreparedTargetWrite): Array<[number, string[]]> {
@@ -29,23 +31,83 @@ export class SharedPages {
     return new Map(this.packed.get(target));
   }
 
-  /** Adds the `atlas-pack` files and the music master of an entry prepared into `target`. */
+  /**
+   * Adds the `atlas-pack` files and the music master of an entry prepared into `target`. A music
+   * master is a later layer-set member's peer, so its WAV and every preset file are read as written.
+   */
   add(target: string, p: PreparedTargetWrite): void {
     const overlay = this.packed.get(target) ?? new Map<string, Uint8Array>();
-    for (const [preset] of atlasFiles(p))
+    const layer = layerCardOf(p);
+    const shared = layer === undefined ? atlasFiles(p).map(([i]) => i) : p.presetFiles.keys();
+    for (const preset of shared)
       for (const f of p.presetFiles[preset] ?? [])
         overlay.set(f.path, typeof f.content === "string" ? Buffer.from(f.content) : f.content);
+    if (layer !== undefined) overlay.set(p.mediaRel.replaceAll("\\", "/"), p.mediaBytes);
     this.packed.set(target, overlay);
-    const layer = preparedLayerCard({
-      assetId: p.write.spec.assetId,
-      kind: p.write.spec.kind,
-      mediaType: p.write.output.mediaType,
-      mediaPath: p.mediaPath,
-      bytes: p.mediaBytes,
-      fields: p.write.output.fields,
-    });
     if (layer !== undefined) this.layers.set(target, [...this.layerPeers(target), layer]);
   }
+}
+
+/** A prepared hand-off's music master as a layer-set member, or undefined when it is none. */
+function layerCardOf(p: PreparedTargetWrite): LayerCard | undefined {
+  return preparedLayerCard({
+    assetId: p.write.spec.assetId,
+    kind: p.write.spec.kind,
+    mediaType: p.write.output.mediaType,
+    mediaPath: p.mediaPath,
+    bytes: p.mediaBytes,
+    fields: p.write.output.fields,
+  });
+}
+
+/** The root of the layer set a prepared hand-off's music master is a member of (`output.layerSet`). */
+function layerRootOf(p: PreparedTargetWrite): string | undefined {
+  const output = p.presetContext?.context["output"] as Record<string, unknown> | undefined;
+  const set = output?.["layerSet"] as { root?: unknown } | undefined;
+  return typeof set?.root === "string" && set.root !== "" ? set.root : undefined;
+}
+
+/**
+ * Members of one layer set handed off into one target together share the files their presets
+ * write for the set (an engine's one resource per set, #1168): each later member was prepared
+ * reading the earlier ones' (`SharedPages.add`), so such a file is written once, by the last member
+ * that writes it. Its writer is not moved ahead (`writeOrder`): the entries stay in order, so every
+ * member's media is written before the resource that references it. Only members of the same set
+ * share, only a file both mark `shared: "layer-set"`, and never a media file (each member's own
+ * rendition): every other file two entries write (a member's own manifest, say) is left to the
+ * batch's collision check.
+ */
+export function shareLayerFiles(
+  prepared: ReadonlyArray<PreparedTargetWrite | undefined>,
+  targets: readonly string[],
+): void {
+  for (let i = prepared.length - 2; i >= 0; i--) {
+    const p = prepared[i];
+    const root = p === undefined ? undefined : layerRootOf(p);
+    if (p === undefined || root === undefined) continue;
+    for (const [preset, files] of p.presetFiles.entries()) {
+      const own = layerSetFiles(files);
+      if (own.length === 0) continue;
+      const later = prepared.findIndex(
+        (q, j) =>
+          j > i &&
+          q !== undefined &&
+          targets[j] === targets[i] &&
+          layerRootOf(q) === root &&
+          layerSetFiles(q.presetFiles.flat()).some((path) => own.includes(path)),
+      );
+      if (later === -1) continue;
+      const theirs = new Set(layerSetFiles(prepared[later]!.presetFiles.flat()));
+      dropPresetFiles(p, preset, new Set(own.filter((path) => theirs.has(path))));
+    }
+  }
+}
+
+/** The paths of the files a preset marks as its layer set's shared resource, never a media file. */
+function layerSetFiles(files: readonly PresetFile[]): string[] {
+  return files
+    .filter((f) => f.shared === "layer-set" && markableMediaType(f.path) === undefined)
+    .map((f) => f.path);
 }
 
 /**

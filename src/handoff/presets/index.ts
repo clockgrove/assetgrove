@@ -54,12 +54,20 @@ export interface PresetFile {
    * hand-off's alone and carries its mark.
    */
   mark?: { digitalSourceType: DigitalSourceType; models: readonly string[] };
+  /**
+   * `"layer-set"`: a resource every member of the hand-off's layer set writes alike (an engine's
+   * one resource per set, #1168). In one batch the last member of the set that writes it into the
+   * target writes it, once. Absent, the file is this hand-off's own, and two entries writing it
+   * are refused as a collision. Never set on a media file.
+   */
+  shared?: "layer-set";
 }
 
 /**
  * Reads a file in the target by its path relative to the target: its bytes, or undefined when it
  * is missing. A path core's target-path rule refuses (outside the target, through a link out of it,
- * in `.git`, in the settings or state, a file the validator names) is refused (exit 2).
+ * in `.git`, in the settings or state, a file the validator names) is refused (exit 2), as is a
+ * file that is there but cannot be read.
  */
 export type TargetRead = (path: string) => Promise<Uint8Array | undefined>;
 

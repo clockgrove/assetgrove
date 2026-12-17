@@ -72,7 +72,7 @@ import {
 import { sha256 } from "./request.ts";
 import { isInside } from "./settings.ts";
 import { renderString, setPath } from "./template.ts";
-import { SharedPages, shareAtlasPages } from "./handoff/shared-pages.ts";
+import { SharedPages, shareAtlasPages, shareLayerFiles } from "./handoff/shared-pages.ts";
 import { pickProfile } from "./handoff/current-profile.ts";
 import type { CurrentProfile } from "./handoff/current-profile.ts";
 import { acquireLibraryLock } from "./runs/lock.ts";
@@ -268,7 +268,8 @@ function targetPath(guard: TargetGuard, rel: string): string {
 
 /**
  * What a preset's `write` reads the target through: a path the target-path rule refuses is refused
- * (exit 2); a file that is missing or cannot be read is undefined.
+ * (exit 2); a missing file is undefined, and one that is there but cannot be read is refused (exit
+ * 2), so no preset takes it for missing and replaces it.
  */
 function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
   return async (rel) => {
@@ -283,7 +284,14 @@ function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
     }
     return readFile(path).then(
       (bytes) => new Uint8Array(bytes),
-      () => undefined,
+      (error: unknown) => {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+        const why = error instanceof Error ? error.message : String(error);
+        throw new InputError(`"${rel}" is in the target but cannot be read: ${why}`, {
+          cause: error,
+        });
+      },
     );
   };
 }
@@ -295,15 +303,21 @@ function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
 export type TargetOverlay = ReadonlyMap<string, Uint8Array>;
 
 /**
- * Takes the files of the preset at `presetIndex` out of a prepared hand-off, so another hand-off of
- * the batch that packed them over this one's writes them instead. A restricted asset's storage
+ * Takes the files of the preset at `presetIndex` (only those in `only`, when given) out of a
+ * prepared hand-off, so another hand-off of the batch that packed them over this one's writes them
+ * instead. A restricted asset's storage
  * already names them, so it keeps them: false, and the batch refuses the shared write.
  */
-export function dropPresetFiles(p: PreparedTargetWrite, presetIndex: number): boolean {
+export function dropPresetFiles(
+  p: PreparedTargetWrite,
+  presetIndex: number,
+  only?: ReadonlySet<string>,
+): boolean {
   if (p.storage !== undefined) return false;
-  const rels = new Set((p.presetFiles[presetIndex] ?? []).map((f) => f.path));
+  const files = p.presetFiles[presetIndex] ?? [];
+  const rels = new Set(files.map((f) => f.path).filter((rel) => only?.has(rel) ?? true));
   const paths = new Set([...rels].map((rel) => targetPath(p.guard, rel)));
-  p.presetFiles[presetIndex] = [];
+  p.presetFiles[presetIndex] = files.filter((f) => !rels.has(f.path));
   p.rels = p.rels.filter((rel) => !rels.has(rel));
   p.writes = p.writes.filter(([path]) => !paths.has(path));
   if (p.credentials) p.credentials.rels = p.credentials.rels.filter((rel) => !rels.has(rel));
@@ -718,10 +732,9 @@ export async function prepareSharedWrites(
     prepared.push(p);
   }
   await runFamilyPresets(prepared);
-  const writer = shareAtlasPages(
-    prepared,
-    prepared.map((p) => resolve(p.targetDir)),
-  );
+  const targets = prepared.map((p) => resolve(p.targetDir));
+  const writer = shareAtlasPages(prepared, targets);
+  shareLayerFiles(prepared, targets);
   if (prepared.length > 1) checkPreparedWrites(prepared);
   for (const item of prepared)
     item.ruleFindings = await checkLibraryRules(
