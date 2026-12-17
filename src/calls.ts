@@ -328,15 +328,22 @@ export class Caller {
       } catch (error) {
         // A failed call may still have been billed: it settles at the cost the provider reports for
         // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
-        // safe. A rate-limit refusal did no work, and is not counted.
-        const failedCost =
-          billing.settle === "reported" && error instanceof ProviderError
-            ? error.costUsd
-            : undefined;
-        this.budget.settle(
+        // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
+        // failed request goes with it, so reconcile can look its cost up; a cost above the route's
+        // estimate holds later paid runs as a successful call's does.
+        const failed = error instanceof ProviderError ? error : undefined;
+        const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
+        const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
+        const hold = this.budget.settle(
           reservation,
-          rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd),
+          spent,
+          failed?.requestId,
+          billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
         );
+        if (hold !== undefined)
+          this.log(
+            `spend hold ${hold.id}: the failed ${operation} call settled at $${spent.toFixed(4)}, above route ${name}'s $${ceilingUsd.toFixed(4)} ceiling; paid runs are refused until it is acknowledged`,
+          );
         throw providerError(operation, error);
       }
     }

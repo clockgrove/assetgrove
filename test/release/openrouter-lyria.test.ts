@@ -6,8 +6,8 @@
 import "../fixtures/env.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -18,12 +18,14 @@ import { developmentSigner, readCredentials, signManifest } from "../../src/cred
 import { InputError, ProviderError } from "../../src/errors.ts";
 import { OpenRouterProvider } from "../../src/gateway/openrouter.ts";
 import { parseCard } from "../../src/library/card.ts";
+import { finishRunReconcile } from "../../src/reconcile.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { ProviderSet } from "../../src/providers/set.ts";
 import { RouteUnavailableError } from "../../src/routes.ts";
 import type { Clearance } from "../../src/runs/journal.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { loadSettings } from "../../src/settings.ts";
+import { SpendLedger, readHolds } from "../../src/spend.ts";
 import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
 
 after(cleanAudioProjects);
@@ -33,38 +35,75 @@ const TONE = new Uint8Array(
   readFileSync(new URL("../fixtures/audio/tone-48k-stereo.mp3", import.meta.url)),
 );
 
-/** An SSE answer as OpenRouter streams Lyria: the audio in two base64 parts, the cost last. */
-function stream(audio: Uint8Array | undefined, cost: number): Response {
+const DONE = "data: [DONE]\n\n";
+const CLEARANCE = { digest: "d", record: {} } as unknown as Clearance;
+const lyria = (audio: Record<string, unknown> = {}) =>
+  ({
+    providers: { openrouter: { limit: { kind: "key-budget", usd: 20, period: "monthly" } } },
+    roles: { audio: { provider: "openrouter", model: "google/lyria-4", ...audio } },
+    routes: {},
+    path: "settings.json",
+  }) as never;
+
+/** One SSE chunk of generation `id`: `delta` in its one choice, `extra` beside it. */
+const chunk = (
+  delta: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+  id = "gen-lyria-1",
+) =>
+  `data: ${JSON.stringify({ id, provider: "Google AI Studio", choices: [{ index: 0, delta }], ...extra })}\n\n`;
+
+/** The opening of an answer: the description, then the audio in two base64 parts. */
+function opening(audio: Uint8Array | undefined, id?: string): string[] {
   const b64 = audio === undefined ? "" : Buffer.from(audio).toString("base64");
   const half = Math.floor(b64.length / 8) * 4;
-  const chunk = (delta: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
-    `data: ${JSON.stringify({ id: "gen-lyria-1", provider: "Google AI Studio", choices: [{ index: 0, delta }], ...extra })}\n\n`;
-  const body = [
+  return [
     ": OPENROUTER PROCESSING\n\n",
-    chunk({ role: "assistant", content: "A calm theme " }),
-    chunk({ content: "for harp." }),
+    chunk({ role: "assistant", content: "A calm theme " }, {}, id),
+    chunk({ content: "for harp." }, {}, id),
     ...(audio === undefined
       ? []
       : [
-          chunk({ audio: { data: b64.slice(0, half) } }),
-          chunk({ audio: { data: b64.slice(half) } }),
+          chunk({ audio: { data: b64.slice(0, half) } }, {}, id),
+          chunk({ audio: { data: b64.slice(half) } }, {}, id),
         ]),
-    chunk({}, { usage: { cost } }),
-    "data: [DONE]\n\n",
-  ].join("");
-  return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  ];
 }
 
-/** A `fetch` answering every chat completion with `answers` in turn, keeping each body sent. */
-function fake(...answers: Array<() => Response>) {
+const sse = (events: string[]) =>
+  new Response(events.join(""), { headers: { "content-type": "text/event-stream" } });
+
+/** An SSE answer as OpenRouter streams Lyria: the opening, the cost last, then `[DONE]`. */
+const stream = (audio: Uint8Array | undefined, cost: number) =>
+  sse([...opening(audio), chunk({}, { usage: { cost } }), DONE]);
+
+/** An answer whose audio is followed by an error chunk reporting `cost`. */
+const failing =
+  (cost: number, id = "gen-lyria-1") =>
+  () =>
+    sse([
+      ...opening(TONE, id),
+      chunk({}, { error: { message: "blocked" }, usage: { cost } }, id),
+      DONE,
+    ]);
+
+/**
+ * A `fetch` answering every chat completion with `answers` in turn, keeping each body sent, and
+ * each generation lookup with its `total_cost` in `generations`.
+ */
+function fake(...answers: Array<(init?: RequestInit) => Response>) {
   const sent: Array<Record<string, unknown>> = [];
+  const generations: Record<string, number> = {};
   const impl = async (input: string | URL | Request, init?: RequestInit) => {
     const request = new Request(input, init);
-    assert.equal(new URL(request.url).pathname, "/api/v1/chat/completions");
+    const url = new URL(request.url);
+    if (url.pathname === "/api/v1/generation")
+      return Response.json({ data: { total_cost: generations[url.searchParams.get("id")!] } });
+    assert.equal(url.pathname, "/api/v1/chat/completions");
     sent.push(JSON.parse(await request.text()));
-    return answers.shift()!();
+    return answers.shift()!(init);
   };
-  return { sent, impl: impl as typeof fetch };
+  return { sent, generations, impl: impl as typeof fetch };
 }
 
 test("Lyria 4 is a streamed chat completion with data collection denied; its MP3 parts are joined as received with the cost, upstream and description; no audio fails at its reported cost", async () => {
@@ -99,6 +138,102 @@ test("Lyria 4 is a streamed chat completion with data collection denied; its MP3
   assert.equal(f.sent.length, 2);
 });
 
+test("a Lyria stream that errors, breaks off, finishes for another reason or outruns its deadline fails keeping the generation's ID; a stop without [DONE] succeeds; a cost reported missing is none, a negative one $0", async () => {
+  const ended = [...opening(TONE), chunk({}, { usage: { cost: 0.1 } })];
+  const stopped = (reason: string) =>
+    chunk({}, { choices: [{ index: 0, delta: {}, finish_reason: reason }] });
+  /** A stream that stalls after its audio, until the request's signal ends it. */
+  const stalled = (init?: RequestInit) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(opening(TONE).join("")));
+          init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason));
+        },
+      }),
+    );
+  const failures: Array<[(init?: RequestInit) => Response, RegExp, number | undefined]> = [
+    [failing(0), /an error in the stream: blocked/, 0],
+    [() => sse(opening(TONE)), /a stream that ended before it finished/, undefined],
+    [() => sse([...ended, stopped("length"), DONE]), /finished for "length", not "stop"/, 0.1],
+    [stalled, /no finished answer within 0.05 s/, undefined],
+  ];
+  for (const [answer, message, cost] of failures) {
+    const f = fake(answer);
+    const p = new OpenRouterProvider({ apiKey: KEY, fetch: f.impl, streamDeadlineMs: 50 });
+    const failed = await p
+      .generateAudio({ model: "google/lyria-4", prompt: "a theme", durationS: 45 })
+      .catch((e: unknown) => e);
+    assert.ok(failed instanceof ProviderError, String(failed));
+    assert.match(failed.message, message);
+    assert.deepEqual([failed.requestId, failed.costUsd], ["gen-lyria-1", cost], failed.message);
+  }
+  const f = fake(
+    () => sse([...opening(TONE), stopped("stop")]),
+    () => sse([...ended.slice(0, -1), chunk({}, { usage: { cost: -5 } }), DONE]),
+  );
+  const p = new OpenRouterProvider({ apiKey: KEY, fetch: f.impl });
+  const request = { model: "google/lyria-4", prompt: "a theme", durationS: 45 };
+  const unreported = await p.generateAudio(request);
+  assert.deepEqual([unreported.requestId, "costUsd" in unreported], ["gen-lyria-1", false]);
+  assert.equal((await p.generateAudio(request)).costUsd, 0);
+});
+
+test("a failed Lyria call settles under its generation ID, holding paid runs when above its estimate, and reconcile settles it to the generation's cost; one reporting no cost settles at the reservation", async () => {
+  const f = fake(
+    failing(0, "gen-a"),
+    () => sse([...opening(TONE, "gen-b"), DONE]),
+    failing(0.4, "gen-c"),
+  );
+  Object.assign(f.generations, { "gen-a": 0.08, "gen-b": 0.1, "gen-c": 0.4 });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = f.impl;
+  const stateDir = realpathSync(await mkdtemp(join(tmpdir(), "openrouter-lyria-")));
+  const runId = "r-00000000000000c1";
+  const runDir = join(stateDir, "runs", runId);
+  mkdirSync(runDir, { recursive: true });
+  const settings = {
+    stateDir,
+    caps: { runUsd: 10, dailyUsd: 100, workItemUsd: 100 },
+    reconcile: {},
+    spend: { acknowledgedHolds: [] as string[] },
+  };
+  try {
+    const set = ProviderSet.fromSettings(lyria(), { env: { OPENROUTER_API_KEY: KEY } });
+    const ledger = SpendLedger.fromSettings(settings, { env: {} });
+    const log: string[] = [];
+    const caller = new Caller({
+      provider: set,
+      budget: new Budget(5, ledger),
+      routes: set.routes,
+      log: (line) => log.push(line),
+    });
+    const call = (prompt: string) =>
+      withRunScope({ journal: new Journal(runDir, runId), clearance: CLEARANCE }, () =>
+        caller.audio("audio", prompt, { parameters: { durationS: 45 } }),
+      );
+    await assert.rejects(call("a"), ProviderError);
+    await call("b");
+    await assert.rejects(call("c"), ProviderError);
+    const settled = () => ledger.runCalls(runId).map((c) => [c.requestId, c.costUsd]);
+    assert.deepEqual(settled().flat(), ["gen-a", 0, "gen-b", 0.1, "gen-c", 0.4]);
+    const [hold] = readHolds(stateDir);
+    assert.deepEqual([hold?.reason, hold?.providerUsd], ["settle-above-ceiling", 0.4]);
+    assert.match(log.join("\n"), /spend hold .*the failed audio call settled at \$0\.4000/);
+    await finishRunReconcile(
+      { settings, providers: set.configured },
+      { runId, runDir, providers: ["openrouter"] },
+    );
+    assert.deepEqual(
+      settled().map((row) => row[1]),
+      [0.08, 0.1, 0.4],
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+    await rm(stateDir, { recursive: true, force: true });
+  }
+});
+
 test("through core, Lyria on openrouter reserves $0.10 and settles at the reported cost, $0 with no audio; a duration outside its bounds and a seed are refused before any reservation", async () => {
   const f = fake(
     () => stream(TONE, 0.1),
@@ -107,20 +242,12 @@ test("through core, Lyria on openrouter reserves $0.10 and settles at the report
   const realFetch = globalThis.fetch;
   globalThis.fetch = f.impl;
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "openrouter-lyria-")));
-  const settings = (audio: Record<string, unknown>) =>
-    ({
-      providers: { openrouter: { limit: { kind: "key-budget", usd: 20, period: "monthly" } } },
-      roles: { audio: { provider: "openrouter", model: "google/lyria-4", ...audio } },
-      routes: {},
-      path: "settings.json",
-    }) as never;
   try {
-    const set = ProviderSet.fromSettings(settings({}), { env: { OPENROUTER_API_KEY: KEY } });
+    const set = ProviderSet.fromSettings(lyria(), { env: { OPENROUTER_API_KEY: KEY } });
     const budget = new Budget(5);
     const caller = new Caller({ provider: set, budget, routes: set.routes });
-    const clearance = { digest: "d", record: {} } as unknown as Clearance;
     const call = (durationS: number) =>
-      withRunScope({ journal: new Journal(dir, `run-${durationS}`), clearance }, () =>
+      withRunScope({ journal: new Journal(dir, `run-${durationS}`), clearance: CLEARANCE }, () =>
         caller.audio("audio", "a calm theme", { parameters: { durationS, seed: 7 } }),
       );
     await assert.rejects(call(44), InputError);
@@ -143,7 +270,7 @@ test("through core, Lyria on openrouter reserves $0.10 and settles at the report
     assert.equal(budget.spentUsd, 0.1, "the request with no audio settled at its $0");
     assert.throws(
       () =>
-        ProviderSet.fromSettings(settings({ supportsSeed: true }), {
+        ProviderSet.fromSettings(lyria({ supportsSeed: true }), {
           env: { OPENROUTER_API_KEY: KEY },
         }).routes.audio,
       RouteUnavailableError,
@@ -184,10 +311,12 @@ function audioSpend(profilePath: string) {
   };
 }
 
-test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track keeps its MP3 by hash, its master at the profile's rate names Lyria's manifest as an ingredient, and library check passes", async () => {
+test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track Lyria made long keeps its MP3 by hash, its master is cut to 45 s at the profile's rate and names Lyria's manifest as an ingredient, and library check passes", async () => {
   writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
   useAttended();
-  const p = await audioProject({ durationToleranceS: 60 });
+  const p = await audioProject();
+  // The tone's frames 46 times over (it has no Xing frame or tags): about 47.5 s, as Lyria runs long.
+  const long = new Uint8Array(Buffer.concat(Array.from({ length: 46 }, () => TONE)));
   const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
   profile.layout.manifest = "assets/manifests/{{spec.assetId}}.json";
   profile.manifest.provenance = { generated: "{{provenance}}" };
@@ -200,7 +329,7 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
     format: "audio/mpeg",
     assertions: [{ label: "c2pa.actions.v2", data: { actions: [created] } }],
   };
-  const vendor = await signManifest(TONE, "audio/mpeg", definition, signer);
+  const vendor = await signManifest(long, "audio/mpeg", definition, signer);
   await writeFile(join(p.dir, "lyria.mp3"), vendor);
   const script = join(p.dir, "lyria-script.ts");
   await writeFile(script, SCRIPT);
@@ -241,6 +370,21 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
     [source.mediaType, source.sampleRate, source.channels, candidate.fields.audio.sampleRate],
     ["audio/mpeg", 48000, 2, 44100],
   );
+  // Cut at a zero crossing at most 10 ms before 45 s; the provider's length is kept beside it.
+  assert.ok(source.durationS > 47, String(source.durationS));
+  const master = candidate.fields.audio;
+  assert.ok(master.durationS <= 45 && master.durationS > 44.99, String(master.durationS));
+  const cut = master.steps.find((s: { op: string }) => s.op === "cut");
+  assert.equal(cut.report.sourceS, source.durationS);
+  assert.deepEqual(
+    master.steps.map((s: { op: string }) => s.op),
+    ["cut", "resample", "gain"],
+  );
+  const duration = candidate.reasons.find((r: { check: string }) => r.check === "audio:duration");
+  assert.deepEqual(
+    [duration.passed, duration.reason],
+    [true, "the master is 45.00 s, 45.00 s ± 0.50 s wanted"],
+  );
 
   // A kept MP3 replaced after stage is refused at pick, never signed as the ingredient.
   await writeFile(join(runDir, kept), TONE);
@@ -250,12 +394,16 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
   await confirm(doc(asked)["error"].confirmation.id as string);
   const swapped = await cli(pick, p.target);
   assert.deepEqual([swapped.code, doc(swapped)["error"].code], [2, "invalid_input"]);
+  await rename(join(runDir, kept), join(runDir, "gone.mp3"));
+  const missing = await cli(pick, p.target);
+  assert.deepEqual([missing.code, doc(missing)["error"].code], [2, "invalid_input"]);
+  assert.match(doc(missing)["error"].message, /provider-source\.mp3 is missing from the run/);
   await writeFile(join(runDir, kept), vendor);
   const picked = await cli(pick, p.target);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
-  const master = new Uint8Array(await readFile(join(p.target, "assets", "theme.wav")));
-  assert.equal(decodeAudio(master).sampleRate, 44100);
-  const credentials = await readCredentials(master, "audio/wav");
+  const wav = new Uint8Array(await readFile(join(p.target, "assets", "theme.wav")));
+  assert.equal(decodeAudio(wav).sampleRate, 44100);
+  const credentials = await readCredentials(wav, "audio/wav");
   assert.deepEqual([credentials?.state, credentials?.failures], ["Valid", []]);
   assert.deepEqual(
     credentials?.ingredients.map((i) => i.relationship),
@@ -269,6 +417,7 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
   const manifest = JSON.parse(await readFile(join(p.target, "assets", linked), "utf8"));
   const [call] = manifest.provenance.generated.calls;
   assert.deepEqual([call.model, "seed" in call], ["google/lyria-4", false]);
+  assert.equal(manifest.provenance.generated.parameters.providerDurationS, source.durationS);
   assert.match(call.providerTerms, /Gemini API Additional Terms.*2026-03-23/);
   assert.equal(call.outputGrant.exclusive, false);
   const checked = await cli(

@@ -49,6 +49,13 @@ export const OPENROUTER_AUDIO_MODELS: Readonly<
   "google/lyria-4": { endpoint: "chat-stream", minS: 45, maxS: 307, usdPerSong: 0.1 },
 };
 
+/**
+ * How long a streamed music call may run before it fails: ten minutes. Lyria took about 15 s live
+ * for 45 s of audio; at that pace its longest, 307 s, takes under two minutes, so this is some six
+ * times that, and a generation kept open only by `: OPENROUTER PROCESSING` lines still ends.
+ */
+export const STREAM_DEADLINE_MS = 600_000;
+
 /** Every request routes only to providers that do not collect its data (#1151). */
 const DENY = { data_collection: "deny" } as const;
 
@@ -102,10 +109,12 @@ function tokensOf(usage: unknown): { tokens?: TokenCounts } {
  * only its fee. A BYOK call whose upstream charge is missing has no known cost.
  */
 function billed(cost: unknown, isByok: unknown, upstream: unknown): number | undefined {
-  const fee = toNumber(cost);
+  // A negative charge is no refund the ledger may count: each part is at least $0.
+  const atLeastZero = (n: number | undefined) => (n === undefined ? undefined : Math.max(0, n));
+  const fee = atLeastZero(toNumber(cost));
   if (fee === undefined) return undefined;
   if (isByok !== true) return fee;
-  const theirs = toNumber(upstream);
+  const theirs = atLeastZero(toNumber(upstream));
   return theirs === undefined ? undefined : fee + theirs;
 }
 
@@ -151,6 +160,7 @@ export class OpenRouterProvider implements GenerationProvider {
   readonly #keyAttached: boolean;
   readonly #keyEnv: string;
   readonly #fetch: typeof fetch;
+  readonly #streamDeadlineMs: number;
   #chat: Client | undefined;
 
   constructor(options: {
@@ -159,7 +169,10 @@ export class OpenRouterProvider implements GenerationProvider {
     keyEnv?: string;
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
     fetch?: typeof fetch;
+    /** How long a streamed call may run; `STREAM_DEADLINE_MS` unless given. */
+    streamDeadlineMs?: number;
   }) {
+    this.#streamDeadlineMs = options.streamDeadlineMs ?? STREAM_DEADLINE_MS;
     this.#keyAttached = options.keyAttached === true;
     this.#apiKey = this.#keyAttached ? undefined : options.apiKey || undefined;
     this.#keyEnv = options.keyEnv ?? "OPENROUTER_API_KEY";
@@ -193,10 +206,16 @@ export class OpenRouterProvider implements GenerationProvider {
   };
 
   /** One request to `path`; a non-2xx answer throws OpenRouter's status, code and message. */
-  async #request(label: string, path: string, body?: unknown): Promise<Response> {
+  async #request(
+    label: string,
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     this.#needKey(label);
     const response = await this.#send(`${OPENROUTER_BASE_URL}${path}`, {
       method: body === undefined ? "GET" : "POST",
+      ...(signal !== undefined && { signal }),
       ...(body !== undefined && {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -516,50 +535,72 @@ export class OpenRouterProvider implements GenerationProvider {
    * audio arrives as base64 parts of `delta.audio.data`, joined in order and kept as received (an
    * MP3); the text parts of `delta.content` are the model's account of the piece. The cost is the
    * final chunk's `usage.cost`. A stream with no audio (a request Google blocks) fails at the cost
-   * it reports, $0 when blocked; one with an error chunk fails the same way.
+   * it reports, $0 when blocked; one with an error chunk fails the same way. A stream that ends
+   * before `[DONE]` or a `stop` finish, finishes for another reason, or outruns the deadline
+   * (`STREAM_DEADLINE_MS`) fails too, at the reservation unless it reported a cost. Each failure
+   * keeps the generation's ID, so reconcile can settle it to the cost OpenRouter recorded.
    */
   async #streamedAudio(request: AudioRequest): Promise<AudioResult> {
     const { own, provider } = ownOptions(request.providerOptions);
     const label = "audio";
+    const deadline = AbortSignal.timeout(this.#streamDeadlineMs);
     const read = await this.#guard(label, async () => {
-      const response = await this.#request(label, "/chat/completions", {
-        ...own,
-        model: request.model,
-        messages: [{ role: "user", content: request.prompt }],
-        modalities: ["text", "audio"],
-        stream: true,
-        provider,
-      });
-      if (response.body === null)
-        throw new ProviderError(`openrouter ${label}: ${request.model} returned no stream`);
+      const response = await this.#request(
+        label,
+        "/chat/completions",
+        {
+          ...own,
+          model: request.model,
+          messages: [{ role: "user", content: request.prompt }],
+          modalities: ["text", "audio"],
+          stream: true,
+          provider,
+        },
+        deadline,
+      );
       const parts: string[] = [];
       let text = "";
       let cost: number | undefined;
       let id: unknown;
       let upstream: unknown;
       let failure: Record<string, unknown> | undefined;
-      const events = response.body
-        .pipeThrough(new TextDecoderStream())
-        .pipeThrough(new EventSourceParserStream());
-      for await (const event of events) {
-        if (event.data === "[DONE]") break;
-        let chunk: unknown;
-        try {
-          chunk = JSON.parse(event.data);
-        } catch {
-          throw new ProviderError(`openrouter ${label}: a stream chunk is not JSON`);
+      let finish: unknown;
+      let done = false;
+      let broken: string | undefined;
+      try {
+        if (response.body === null) throw new Error("no stream");
+        const events = response.body
+          .pipeThrough(new TextDecoderStream())
+          .pipeThrough(new EventSourceParserStream());
+        for await (const event of events) {
+          if (event.data === "[DONE]") {
+            done = true;
+            break;
+          }
+          let chunk: unknown;
+          try {
+            chunk = JSON.parse(event.data);
+          } catch {
+            throw new Error("a stream chunk is not JSON");
+          }
+          if (!isRecord(chunk)) continue;
+          id ??= chunk["id"];
+          upstream ??= chunk["provider"];
+          if (isRecord(chunk["error"])) failure = chunk["error"];
+          cost = costOf(chunk["usage"]).costUsd ?? cost;
+          const choices = Array.isArray(chunk["choices"]) ? chunk["choices"] : [];
+          const choice = isRecord(choices[0]) ? choices[0] : {};
+          finish = choice["finish_reason"] ?? finish;
+          const delta = isRecord(choice["delta"]) ? choice["delta"] : {};
+          if (typeof delta["content"] === "string") text += delta["content"];
+          const audio = isRecord(delta["audio"]) ? delta["audio"]["data"] : undefined;
+          if (typeof audio === "string") parts.push(audio);
         }
-        if (!isRecord(chunk)) continue;
-        id ??= chunk["id"];
-        upstream ??= chunk["provider"];
-        if (isRecord(chunk["error"])) failure = chunk["error"];
-        cost = costOf(chunk["usage"]).costUsd ?? cost;
-        const choices = Array.isArray(chunk["choices"]) ? chunk["choices"] : [];
-        const delta =
-          isRecord(choices[0]) && isRecord(choices[0]["delta"]) ? choices[0]["delta"] : {};
-        if (typeof delta["content"] === "string") text += delta["content"];
-        const audio = isRecord(delta["audio"]) ? delta["audio"]["data"] : undefined;
-        if (typeof audio === "string") parts.push(audio);
+      } catch (error) {
+        // Kept, not thrown: the failure below names the generation it broke off.
+        broken = deadline.aborted
+          ? `no finished answer within ${this.#streamDeadlineMs / 1000} s`
+          : `a stream that broke off (${error instanceof Error ? error.message : String(error)})`;
       }
       return {
         parts,
@@ -568,34 +609,38 @@ export class OpenRouterProvider implements GenerationProvider {
         id,
         upstream,
         failure,
+        finish,
+        done,
+        broken,
         generation: response.headers.get("x-generation-id"),
       };
     });
     const bytes = new Uint8Array(Buffer.from(read.parts.join(""), "base64"));
-    const facts = {
-      ...requestIdOf(read.id, read.generation),
-      ...(read.cost !== undefined && { costUsd: read.cost }),
-    };
-    if (read.failure !== undefined || bytes.length === 0) {
-      const why =
-        read.failure !== undefined
-          ? `an error in the stream: ${String(read.failure["message"] ?? read.failure["code"] ?? "unnamed")}`
-          : "no audio";
+    const ids = requestIdOf(read.id, read.generation);
+    const costs = read.cost !== undefined ? { costUsd: read.cost } : {};
+    const fail = (why: string, code?: unknown): never => {
       throw new ProviderError(`openrouter ${label}: ${request.model} returned ${why}`, {
-        ...(read.cost !== undefined && { costUsd: read.cost }),
-        ...(read.failure !== undefined &&
-          typeof read.failure["code"] === "string" && { providerCode: read.failure["code"] }),
+        ...costs,
+        ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }),
+        ...(typeof code === "string" && { providerCode: code }),
       });
-    }
-    if (!mp3Signature(bytes))
-      throw new ProviderError(
-        `openrouter ${label}: ${request.model} returned audio that is not an MP3`,
-        { ...(read.cost !== undefined && { costUsd: read.cost }) },
+    };
+    if (read.failure !== undefined)
+      fail(
+        `an error in the stream: ${String(read.failure["message"] ?? read.failure["code"] ?? "unnamed")}`,
+        read.failure["code"],
       );
+    if (read.broken !== undefined) fail(read.broken);
+    if (read.finish !== undefined && read.finish !== null && read.finish !== "stop")
+      fail(`a stream that finished for "${String(read.finish)}", not "stop"`);
+    if (!read.done && read.finish !== "stop") fail("a stream that ended before it finished");
+    if (bytes.length === 0) fail("no audio");
+    if (!mp3Signature(bytes)) fail("audio that is not an MP3");
     const description = read.text.trim();
     return {
       audio: { mediaType: "audio/mpeg", bytes },
-      ...facts,
+      ...ids,
+      ...costs,
       ...upstreamOf(read.upstream),
       ...(description !== "" && { description }),
     };

@@ -271,10 +271,16 @@ export async function finishRunReconcile(
         // The journal holds one request ID per call key: a reservation an interrupted attempt made
         // for a call a later attempt paid again has no request ID of its own.
         for (const call of mine.toReversed()) {
-          const journaled = journaledCall(run.runDir, call.callKey);
-          if (journaled === undefined || seen.has(call.callKey!)) unmatched++;
+          // A failed call journals nothing: the ID it settled under is looked up instead, and its
+          // cost settled to the provider's, as an estimate's is.
+          const logged = journaledCall(run.runDir, call.callKey);
+          const journaled =
+            call.requestId !== undefined && logged?.requestId !== call.requestId
+              ? { requestId: call.requestId, costSource: "estimate" as const }
+              : logged;
+          if (journaled === undefined || seen.has(journaled.requestId)) unmatched++;
           else {
-            seen.add(call.callKey!);
+            seen.add(journaled.requestId);
             lookups.unshift({
               requestId: journaled.requestId,
               ledgerUsd: call.costUsd,

@@ -1735,8 +1735,12 @@ async function providerSource(
   const file = candidate.artifacts?.find((path) => posix.basename(path) === source["file"]);
   if (file === undefined || typeof source["mediaType"] !== "string")
     throw new InputError(`the candidate's provider file ${String(source["file"])} was not staged`);
-  const bytes = new Uint8Array(
-    await readFile(join(runDir, readRecordPath(file, "staged artifact"))),
+  const bytes = await readFile(join(runDir, readRecordPath(file, "staged artifact"))).then(
+    (read) => new Uint8Array(read),
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      throw new InputError(`the candidate's provider file ${file} is missing from the run`);
+    },
   );
   if (sha256(bytes) !== source["sha256"])
     throw new InputError(`staged file ${file} changed since it was staged`);

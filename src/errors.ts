@@ -129,6 +129,11 @@ export class ProviderError extends Error {
    * its reservation.
    */
   readonly costUsd: number | undefined;
+  /**
+   * The provider's own ID for the failed request, when it gave one (an OpenRouter generation ID):
+   * the ledger settles under it, so reconcile can look the call's cost up.
+   */
+  readonly requestId: string | undefined;
   constructor(
     message: string,
     options?: ErrorOptions & {
@@ -136,6 +141,7 @@ export class ProviderError extends Error {
       providerCode?: string;
       retryAfterMs?: number;
       costUsd?: number;
+      requestId?: string;
     },
   ) {
     super(redact(message), options);
@@ -144,6 +150,7 @@ export class ProviderError extends Error {
     this.providerCode = options?.providerCode;
     this.retryAfterMs = options?.retryAfterMs;
     this.costUsd = options?.costUsd;
+    this.requestId = options?.requestId;
   }
 }
 

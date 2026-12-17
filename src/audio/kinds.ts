@@ -204,9 +204,16 @@ function promptOf(spec: AssetSpec, durationS: number): string {
 }
 
 /** The default recipe's steps after the source has been decoded. */
-function recipeOf(spec: AssetSpec, item: AudioItem, settings: ResolvedAudioProfile): RecipeStep[] {
+function recipeOf(
+  spec: AssetSpec,
+  item: AudioItem,
+  settings: ResolvedAudioProfile,
+  cutS?: number,
+): RecipeStep[] {
   const kind = spec.kind as AudioKind;
   const steps: RecipeStep[] = [];
+  if (cutS !== undefined && crossfadeOf(spec) === undefined)
+    steps.push({ op: "cut", params: { seconds: cutS } });
   if (item.sampleRate !== settings.sampleRate)
     steps.push({ op: "resample", params: { sampleRate: settings.sampleRate } });
   if (settings.channels[kind] === "mono" && item.channels.length > 1) steps.push({ op: "mono" });
@@ -291,6 +298,9 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         parameters: { durationS, seed: context.seed },
       });
       const name = spec.assetId ?? kind;
+      // A model that picks its own length (Lyria 4) has a track that runs long cut to the brief's;
+      // one that runs short is judged by the profile's durationToleranceS, as any track is.
+      const cutS = call.route(AUDIO_OPERATION).audioModel !== undefined ? durationS : undefined;
       // An MP3 (Lyria 4) is kept as received beside the candidate; its samples make the master.
       const mp3 = mp3Signature(made.bytes);
       const source = mp3 ? await decodeMp3(made.bytes, name) : decodeAudio(made.bytes, name);
@@ -302,7 +312,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         channels: source.channels.length,
         durationS: (source.channels[0]?.length ?? 0) / source.sampleRate,
       };
-      const { output, parameters } = await masterOf(spec, profile, source);
+      const { output, parameters } = await masterOf(spec, profile, source, cutS);
       if (mp3)
         output.fields = {
           ...output.fields,
@@ -312,7 +322,11 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         output,
         qa: { passed: true, reasons: [] },
         prompt,
-        parameters: { durationS, ...parameters },
+        parameters: {
+          durationS,
+          ...parameters,
+          ...(cutS !== undefined && { providerDurationS: received.durationS }),
+        },
         ...(mp3 && { artifacts: [{ name: PROVIDER_SOURCE_ARTIFACT, bytes: made.bytes }] }),
       };
     },
@@ -328,6 +342,7 @@ export async function masterOf(
   spec: AssetSpec,
   profile: TargetProfile,
   source: AudioItem,
+  cutS?: number,
 ): Promise<{ output: MediaOutput; parameters: Record<string, unknown> }> {
   const kind = spec.kind as AudioKind;
   const settings = audioSettings(profile);
@@ -335,7 +350,7 @@ export async function masterOf(
   let items = [source];
   const steps: TransformStep[] = [];
   let refused: string | undefined;
-  for (const step of recipeOf(spec, source, settings)) {
+  for (const step of recipeOf(spec, source, settings, cutS)) {
     if (step.op === "gain" && kind === "sfx" && underMomentaryWindow(items[0]!)) continue;
     try {
       const ran = await runAudioOperation(items, step);

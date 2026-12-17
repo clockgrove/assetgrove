@@ -66,6 +66,26 @@ export const AUDIO_OPERATIONS: OperationSpec[] = [
     },
   },
   {
+    name: "cut",
+    summary: "cut a sound longer than a length at a zero crossing, then fade out its end",
+    scope: "each",
+    media: "audio",
+    params: {
+      type: "object",
+      properties: {
+        seconds: { type: "number", exclusiveMinimum: 0, description: "the length to cut to, s" },
+        windowMs: {
+          type: "number",
+          minimum: 0,
+          default: 10,
+          description: "how far before the length a zero crossing is looked for, ms",
+        },
+        fadeMs: { type: "number", minimum: 0, default: 50, description: "the fade-out, ms" },
+      },
+      required: ["seconds"],
+    },
+  },
+  {
     name: "gain",
     summary: "gain to a loudness target; refuses rather than limit the true peak",
     scope: "each",
@@ -204,6 +224,38 @@ function fade(item: AudioItem, params: Record<string, unknown>): AudioOperationR
   return {
     items: [deriveAudio(item, channels)],
     report: { fadeInFrames: nIn, fadeOutFrames: nOut },
+  };
+}
+
+/**
+ * A sound longer than `seconds` cut to it: at the last zero crossing of the channels' sum within
+ * `windowMs` before the length, else at the length, then faded out over `fadeMs`. A sound no
+ * longer than `seconds` is kept as it is; the report gives both lengths either way.
+ */
+function cut(item: AudioItem, params: Record<string, unknown>): AudioOperationResult {
+  const frames = frameCount(item);
+  const rate = item.sampleRate;
+  const want = Math.round((params["seconds"] as number) * rate);
+  const report = { sourceS: frames / rate, seconds: params["seconds"] as number };
+  if (frames <= want) return { items: [item], report: { ...report, cutFrames: 0 } };
+  const sum = (i: number) => item.channels.reduce((s, c) => s + c[i]!, 0);
+  const earliest = Math.max(1, want - Math.round(((params["windowMs"] as number) / 1000) * rate));
+  let end = want;
+  for (let i = want; i >= earliest; i--) {
+    if (sum(i) === 0 || Math.sign(sum(i)) !== Math.sign(sum(i - 1))) {
+      end = i;
+      break;
+    }
+  }
+  const nOut = Math.min(end, Math.round(((params["fadeMs"] as number) / 1000) * rate));
+  const channels = item.channels.map((c) => {
+    const out = c.slice(0, end);
+    for (let j = 0; j < nOut; j++) out[end - 1 - j]! *= j / nOut;
+    return out;
+  });
+  return {
+    items: [deriveAudio(item, channels)],
+    report: { ...report, cutFrames: frames - end, zeroCrossing: end !== want, fadeOutFrames: nOut },
   };
 }
 
@@ -375,6 +427,7 @@ async function encode(
 export const AUDIO_IMPLEMENTATIONS: Record<string, AudioOperationImpl> = {
   "trim-silence": async (item, params) => trimSilence(item, params),
   fade: async (item, params) => fade(item, params),
+  cut: async (item, params) => cut(item, params),
   gain: async (item, params) => gain(item, params),
   mono: async (item) => mono(item),
   resample: (item, params) => resample(item, params),
