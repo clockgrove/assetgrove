@@ -6,7 +6,9 @@
  * asks for, with the encoder padding a decoder must drop. Renditions are written beside the master;
  * the hand-off fills their path, hash and `masterSha256` once the master's bytes are final.
  */
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { layerFrames, layerSets, libraryLayerCards, rootOf, stemEditOf } from "./layer-set.ts";
+import { renderString } from "../template.ts";
 import { defaultGate } from "../approvals.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
@@ -172,6 +174,66 @@ async function variantSetOf(
   };
 }
 
+/** Where the target's layout puts this master, as far as the template reads the spec alone. */
+function ownMediaPath(profile: TargetProfile, spec: AssetSpec): string {
+  try {
+    return renderString(
+      profile.layout.media,
+      {
+        spec: { ...spec.fields, ...spec },
+        profile: { ...profile.values, name: profile.name },
+        output: { extension: "wav", mediaType: "audio/wav" },
+      },
+      "layout.media",
+    );
+  } catch {
+    return `${spec.assetId}.wav`;
+  }
+}
+
+/** `layerSet` of a picked stem edit: its root and members, with each WAV's path and frame count. */
+async function layerSetOf(
+  profile: TargetProfile,
+  spec: AssetSpec,
+  targetDir: string,
+  edit: { op: string; parent: string },
+  frames: number,
+  ownPath: string,
+): Promise<{ layerSet: Record<string, unknown>; warnings: string[] } | undefined> {
+  const { root } = libraryConfig(profile, targetDir);
+  const own = { id: spec.assetId, dir: root, edit };
+  const cards = [...libraryLayerCards(root).filter((c) => c.id !== spec.assetId), own];
+  const rootCard = rootOf(own, cards);
+  const set = rootCard === undefined ? undefined : layerSets(cards).get(rootCard.id);
+  if (set === undefined) return undefined;
+  const members: { assetId: string; path: string; frames: number }[] = [];
+  for (const card of [set.root, ...set.members]) {
+    if (card.id === spec.assetId) {
+      members.push({ assetId: card.id, path: ownPath, frames });
+      continue;
+    }
+    const n = await layerFrames(card);
+    if (n === undefined || card.resource === undefined) continue;
+    members.push({
+      assetId: card.id,
+      path: relative(targetDir, join(card.dir, card.resource)).split("\\").join("/"),
+      frames: n,
+    });
+  }
+  const first = members.find((m) => m.assetId === set.root.id);
+  const rest = members
+    .filter((m) => m.assetId !== set.root.id)
+    .sort((a, b) => (a.assetId < b.assetId ? -1 : a.assetId > b.assetId ? 1 : 0));
+  const ordered = first === undefined ? rest : [first, ...rest];
+  const warnings = ordered
+    .filter((m) => first !== undefined && m.frames !== first.frames)
+    .map(
+      (m) =>
+        `layer set "${set.root.id}": ${m.assetId} has ${m.frames} frames, ${set.root.id} has ${first!.frames}`,
+    );
+  return { layerSet: { root: set.root.id, members: ordered }, warnings };
+}
+
 /** What `pick` hands off for an audio candidate: the contract fields and the rendition files. */
 export interface ShapedAudio {
   fields: Record<string, unknown>;
@@ -194,6 +256,8 @@ export async function shapeAudioHandoff(input: {
   bytes: Uint8Array;
   fields: Record<string, unknown>;
   sidecars: AudioSidecar[];
+  /** The master's path relative to `targetDir`, when the caller knows it; else the layout's. */
+  mediaPath?: string;
 }): Promise<ShapedAudio> {
   const { profile, spec } = input;
   const kind = spec.kind as AudioKind;
@@ -255,6 +319,18 @@ export async function shapeAudioHandoff(input: {
       mediaType: "application/json",
       field: "variantSet.file",
     });
+  const stemEdit = kind === "music" ? stemEditOf(input.fields["audio"]) : undefined;
+  const layers =
+    stemEdit === undefined
+      ? undefined
+      : await layerSetOf(
+          profile,
+          spec,
+          input.targetDir,
+          stemEdit,
+          frames,
+          input.mediaPath ?? ownMediaPath(profile, spec),
+        );
   const fields: Record<string, unknown> = {
     ...input.fields,
     sampleRate: master.sampleRate,
@@ -264,6 +340,7 @@ export async function shapeAudioHandoff(input: {
     loudness,
     ...(loop !== undefined && { loop }),
     ...(variantSet !== undefined && { variantSet: { ...variantSet } }),
+    ...(layers !== undefined && { layerSet: layers.layerSet }),
     masterInSourceOnly: delivery.masterInSourceOnly,
     renditions: [],
   };
@@ -276,5 +353,6 @@ export async function shapeAudioHandoff(input: {
     warnings.push(
       `variant set "${variantSet!.subject}": ${id} could not be measured, so its loudness was not judged: ${reason}`,
     );
+  warnings.push(...(layers?.warnings ?? []));
   return { fields, sidecars: [...input.sidecars, ...sidecars], warnings };
 }

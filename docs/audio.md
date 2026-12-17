@@ -74,6 +74,8 @@ The hand-off's provenance lists the same entries under `renditions`, whether or 
 - `unmeasured`: the asset ids of the members whose WAV could not be read or decoded, such as a Git LFS pointer. `pick` names each in a warning, with the reason.
 - `file`: `{ path, sha256 }` of `<subject>.variant-set.json` beside the master. Every member's hand-off rewrites it, so it always describes the whole set. An earlier member's own `members` list the set as it was at that member's pick.
 
+`output.layerSet`, on a music stem edit (`remove-stem`, `add-stem`, `swap-stem`): `{ root, members }`, the layer set it belongs to. `root` is the root master's asset id. Each member is `{ assetId, path, frames }`, the root first, then by asset id; `path` is the WAV relative to the target. Members must have equal `frames` so the layers stay in sync; `pick` warns when they differ and `library check` refuses it (`layer_set_length`).
+
 ## Padding and loop points
 
 A lossy encoder adds samples a decoder must drop to play the sound gaplessly:
@@ -119,3 +121,7 @@ An `aac` rendition is made by the developer's FFmpeg, named by absolute path as 
 - The file is copied into scratch as `in`, because an M4A's `moov` box can follow its audio and FFmpeg must seek. The argv names no asset path, so one approval holds for every sound.
 - It is a separate approval from the AAC encode.
 - The candidate's `provenance.parameters` records `decodedBy` (FFmpeg's version) and the approved `tool` run.
+
+## Edits and references
+
+A music spec may carry one `edit` of a picked master, or a `reference`, never both. `edit` is `{ parent, op, ... }`: `extend` or `intro` with `seconds`; `regenerate` with `from` and `to` (`M:SS`); `remove-stem`, `add-stem` or `swap-stem` with `stem` (and `with` for a swap). Paths are relative to the spec. The parent must be a Lyria master with a card beside it whose `lock.sha256` matches, 3 to 307 s long. A stem edit is fitted to its parent's frame count by the `fit` step. The card records the parent's hash and the edit.
