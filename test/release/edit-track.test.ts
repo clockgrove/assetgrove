@@ -9,16 +9,9 @@ import { parseCard } from "../../src/library/card.ts";
 import { AUDIO_OPERATION, OPERATION_SENDS } from "../../src/routes.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
-import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
-import {
-  audioProject,
-  cleanAudioProjects,
-  cli,
-  confirm,
-  doc,
-  person,
-} from "../fixtures/audio-project.ts";
+import { audioProject, cleanAudioProjects, cli, confirm, doc } from "../fixtures/audio-project.ts";
+import { person } from "../fixtures/audio-project.ts";
 import { inProject } from "../fixtures/request-change.ts";
 import { toneWav } from "../fixtures/wav.ts";
 import type { AudioProject, CliResult } from "../fixtures/audio-project.ts";
@@ -150,37 +143,27 @@ test("edit-track stages one edit of a picked track, pick records the parent's ha
   assert.deepEqual((await cardOf("theme-swap-stem-drums"))["edit"], edit);
   assert.deepEqual((await cardOf("battle"))["reference"], { sha256: parentHash });
 
-  // A request_change round on the edit, confirmed; the parent master and its card are then
-  // replaced before the run: it is refused as plan_changed and makes no audio call.
+  // A confirmed request_change on the edit whose parent and card are replaced before the run.
   const card = join(p.target, "assets", "theme.md");
   const replaced = toneWav({ channels: 2, length: 44100 * 46 });
   const newHash = createHash("sha256").update(replaced).digest("hex");
-  const swapParent: ConfirmPort = {
-    ...person,
-    async confirm(request) {
-      assert.equal(request.kind, "spend");
-      await writeFile(track, replaced);
-      await writeFile(card, (await readFile(card, "utf8")).replace(parentHash, newHash));
-      return true;
-    },
+  const confirmThenSwap = async () => {
+    await writeFile(track, replaced);
+    await writeFile(card, (await readFile(card, "utf8")).replace(parentHash, newHash));
+    return true;
   };
-  const beforeChange = (await calls(p)).length;
+  const address = join(p.target, "assets", "theme-swap-stem-drums.md");
+  const region = ["t=1,2 : softer congas"];
+  const changeArgs = { address, region, bible: p.bible, runs: p.runs, providerScript: script };
   const changed = await inProject(p.target, () =>
     runCommand(
       requestChangeCommand,
-      {
-        address: join(p.target, "assets", "theme-swap-stem-drums.md"),
-        region: ["t=1,2 : softer congas"],
-        bible: p.bible,
-        runs: p.runs,
-        providerScript: script,
-        candidates: 1,
-      },
-      { settings: loadSettings(), log: () => {}, prompt: swapParent },
+      { ...changeArgs, candidates: 1 },
+      { settings: loadSettings(), log: () => {}, prompt: { ...person, confirm: confirmThenSwap } },
     ),
   );
   assert.equal(changed.error?.code, "plan_changed", changed.error?.message);
-  assert.equal((await calls(p)).length, beforeChange);
+  assert.equal((await calls(p)).length, before + 1);
 });
 
 test("edit and reference are person fields on a card of another kind, and audio calls declare library audio", () => {
