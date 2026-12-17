@@ -158,6 +158,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
           ? {
               declared: billing.limit !== undefined,
               verified: false,
+              mismatch: false,
               reading: null,
               note: "not read: the environment is refused",
             }
@@ -171,6 +172,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         limit: {
           declared: limit.declared,
           verified: limit.verified,
+          mismatch: limit.mismatch,
           reading: limit.reading,
           ...(limit.note !== undefined && { note: limit.note }),
         },
@@ -185,7 +187,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         (c) =>
           `  ${c.provider} (${c.adapter}, ${c.paid ? "paid" : "free"}): key ${c.keyEnv ?? "none"} ` +
           `${c.keyPresent ? "set" : "not set"}; limit ${c.limit.declared ? "declared" : "not declared"}` +
-          `${c.limit.verified ? ", verified" : ""}; settle ${c.settle}; reconcile ${c.reconcile}`,
+          `${c.limit.verified ? ", verified" : ""}${c.limit.mismatch ? `, mismatch: ${c.limit.note}` : ""}; settle ${c.settle}; reconcile ${c.reconcile}`,
       ),
       refused.length > 0 ? `  refused environment: ${refused.join(", ")}` : "  environment: ok",
     ].join("\n");

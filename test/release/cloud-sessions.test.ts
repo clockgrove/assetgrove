@@ -77,7 +77,7 @@ test("with keyAttached the gateway runs with no key in its environment and sends
   }
 });
 
-test("with keyAttached, Tripo and Stability hold no key and send no Authorization header; OpenAI accepts keyAttached too", async () => {
+test("with keyAttached, Tripo and Stability hold no key and send no Authorization header; OpenAI and OpenRouter accept keyAttached too", async () => {
   const requests: Array<{ url: string | undefined; authorization: string | undefined }> = [];
   const server = createServer((req, res) => {
     requests.push({ url: req.url, authorization: req.headers.authorization });
@@ -97,7 +97,7 @@ test("with keyAttached, Tripo and Stability hold no key and send no Authorizatio
   } finally {
     server.close();
   }
-  for (const adapter of ["tripo", "stability", "openai"]) {
+  for (const adapter of ["tripo", "stability", "openai", "openrouter"]) {
     const env = {
       ...keyless(),
       ASSETGROVE_CONFIG: settingsFile({ [adapter]: { keyAttached: true } }),

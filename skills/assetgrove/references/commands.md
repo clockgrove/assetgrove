@@ -846,7 +846,7 @@ spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile
 ```
 
 - `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
-- `check`: per provider (`--provider` narrows it), whether a limit is declared and the balance verifies it. Only a `prepaid` limit with `usd` can be verified; a balance above it exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
+- `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
 
 Spends and writes nothing.
 

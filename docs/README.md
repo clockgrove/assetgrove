@@ -16,6 +16,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [prices.md](prices.md): each default route's list price, before any key.
 - [testing-hosts.md](testing-hosts.md): the MCP server checked per harness.
 - [cloud-sessions.md](cloud-sessions.md): Claude cloud sessions.
+- [openrouter.md](openrouter.md): the OpenRouter provider.
 
 ## Describe and steer what you make
 

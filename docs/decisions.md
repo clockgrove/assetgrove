@@ -1449,3 +1449,13 @@ By kind of asset, from the bench above:
 **Recommendation.** A first-class additive operation on `google/gemini-4-neon` at `thinkingLevel: "low"` for pixel sprites, icons and low-poly 3D props other than vehicles. `astra` fails the 2D format and costs more in 3D. One candidate per subject and arm; a first judging, before metadata was measured on the delivered files, favoured `neon-low` on all sprites.
 
 **No operation, default or route changes here; the maintainer decides.**
+
+## OpenRouter through its own SDK (#1151, 2026-12-16)
+
+The `openrouter` adapter calls OpenRouter's API through `@openrouter/sdk`, its official SDK (Apache-2.0, one dependency, zod; its install script, a type check, is not run). Looked at: `@ai-sdk/openai-compatible`, already a dependency, covers chat completions only. OpenRouter's images, speech, Decisions, key and generation endpoints are outside it, and two SDKs for one host would split its error and header handling.
+
+Decisions go to OpenRouter's Decisions API (`POST /decisions`), not to chat completions with a schema: the decider is a typed decision model there too, and the answer carries its own probabilities, confidence and cost.
+
+The SDK validates every field of each answer. For the two free lookups, the key's limit (`GET /key`) and a generation's cost (`GET /generation`), a 200 the SDK refuses over a field the lookup does not read is read as sent. The record holds some forty fields and the lookup reads at most four, so a field OpenRouter adds, drops or renames elsewhere in it never stops a limit check or a settle. Paid calls stay strict.
+
+Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused), and the WAV master is written from it with core's encoder; the content type gives the rate and channels.

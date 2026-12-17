@@ -1287,6 +1287,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "bfl/flux-kontext-pro": "2026-11-07",
   "google/gemini-nano-banana-3": "2026-12-09",
   "google/gemini-3-flash": "2026-12-04",
+  "google/gemini-3-flash-preview": "2026-12-16",
   "perplexity/pplx-decider-v1.2": "2026-11-08",
   "openai/gpt-6.1-terra": "2026-11-11",
   "gpt-6.1-terra": "2026-11-14",
@@ -1296,6 +1297,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "tripo/animate-retarget-v2.5-20260210": "2026-11-10",
   "stable-audio-2.5": "2026-11-18",
   eleven_text_to_sound_v3: "2026-11-18",
+  "bytedance-seed/seed-audio-1-0": "2026-12-16",
   "claude-sonnet-5-5": "2026-11-14",
   "claude-haiku-5-5": "2026-11-14",
 };
@@ -1991,3 +1993,83 @@ export const OPENAI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRout
   openaiTerms,
   openaiTermsAsOf,
 );
+
+/**
+ * OpenRouter's terms, read 2026-12-16 (last updated 2026-08-31): it claims no ownership of output,
+ * which each model's own terms govern, and those terms apply beside its own.
+ */
+const openrouterTerms =
+  "OpenRouter Terms of Service (updated 2026-08-31): ownership of output follows the model's own terms; every request sets provider.data_collection deny";
+const openrouterTermsAsOf = "2026-12-16";
+
+/** A core default's model by its OpenRouter id, where that differs from the gateway's. */
+const OPENROUTER_MODELS: Readonly<Record<string, string>> = {
+  // OpenRouter lists Gemini 3 Flash only as its preview, at the gateway's prices (2026-12-16).
+  "google/gemini-3-flash": "google/gemini-3-flash-preview",
+};
+
+/** The roles OpenRouter serves from the core defaults: every 2D role but embeddings and video. */
+const OPENROUTER_ROLES = new Set(["image", "edit", "vision", "planning", "decisions"]);
+
+/**
+ * A core default route as OpenRouter serves it (#1151): the same model (its OpenRouter id), grant
+ * and estimate, with the model's terms and OpenRouter's. The gateway's provider options are not
+ * carried: Google's options do not reach a model through OpenRouter's images API, which takes no
+ * output format, thinking cap or mask, so a Gemini image route asks only its ratio and size tier and
+ * stage removes a cut-out's background itself.
+ */
+function viaOpenRouter(route: Route): Route {
+  const {
+    providerOptions: _options,
+    nativeAlpha: _alpha,
+    providerTerms,
+    providerTermsAsOf: _asOf,
+    ...rest
+  } = structuredClone(route);
+  const vendor = /^(.*), via Vercel AI Gateway (\(as of [0-9-]+\))$/.exec(providerTerms ?? "");
+  if (vendor === null) throw new Error(`no gateway terms to carry over: ${providerTerms}`);
+  return {
+    ...rest,
+    model: OPENROUTER_MODELS[route.model] ?? route.model,
+    ...(rest.imageModel !== undefined && {
+      unstatedOutput: {
+        ...rest.unstatedOutput,
+        outputFormat:
+          "OpenRouter's images API takes no output format for this model, which returns JPEG or PNG",
+        background:
+          "OpenRouter's images API is asked no background; stage removes a cut-out's background itself",
+      },
+    }),
+    providerTerms: `${vendor[1]} ${vendor[2]}, via ${openrouterTerms}`,
+    providerTermsAsOf: openrouterTermsAsOf,
+  };
+}
+
+/**
+ * The openrouter adapter's default routes (#1151): the core defaults of every role it serves, as
+ * `viaOpenRouter` carries them, and audio on ByteDance Seed Audio 1.0. Seed Audio takes a free
+ * prompt and no duration or seed, and makes at most 120 s at $0.0025 a second of output, so its
+ * estimate is its longest clip. No terms specific to Seed Audio were found: OpenRouter leaves the
+ * output's ownership to them and ByteDance's BytePlus terms claim none, so its grant is non-exclusive.
+ */
+export const OPENROUTER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
+  ...Object.fromEntries(
+    Object.entries(defaultRoutes)
+      .filter(([operation]) => OPENROUTER_ROLES.has(roleOf(operation) ?? ""))
+      .map(([operation, route]) => [operation, viaOpenRouter(route)]),
+  ),
+  [AUDIO_OPERATION]: {
+    model: "bytedance-seed/seed-audio-1-0",
+    estimatedCostUsd: 0.3,
+    supportsSeed: false,
+    outputGrant: {
+      license: "LicenseRef-bytedance-seed-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+      exclusive: false,
+    },
+    providerTerms: `ByteDance Seed through OpenRouter (as of 2026-12-16): no terms specific to Seed Audio are published; BytePlus claims no ownership of output. Via ${openrouterTerms}`,
+    providerTermsAsOf: openrouterTermsAsOf,
+  },
+};

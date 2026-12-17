@@ -2,11 +2,11 @@
 
 Assetgrove reads provider keys only from the server process's environment and never writes or prints one. The agent's `doctor` call confirms each key: `keys[].keySeen`, read in the server's process.
 
-The agent holds a shell. These steps stop a drifting agent or text in shared files steering one, not an agent set on getting round them. The hard money limit is the provider's spend limit ([settings.md](settings.md#caps-and-ledger)).
+The agent holds a shell. These steps stop a drifting agent or text in shared files steering one, not a determined agent. The hard money limit is the provider's spend limit ([settings.md](settings.md#caps-and-ledger)).
 
 Register the server at user scope with the key in its `env`, never in the project or on a command line: `npx assetgrove keys` asks for each key without echo. `NODE_OPTIONS` cannot be defended from inside the process, so review project-scope harness config as code. The server is `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js` ([quick-start.md](quick-start.md#1-install)), `<game>` the game's absolute path.
 
-Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
+Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
 ## Claude Code
 
@@ -19,7 +19,7 @@ Each step's id is marked `key:<id>`. `init` fills in your directories, packs' ke
 - `key:claude-code.plugin-registered`: a `sensitive: true` plugin `userConfig` option, kept in secure storage and substituted as `${user_config.<KEY>}` into the server's `env`. Set it in `/plugin` or with `claude plugin configure <plugin>@<marketplace> --values-stdin`. Afterwards: closing `/plugin` runs `/reload-plugins`; after the CLI, restart Claude Code. Otherwise use `claude-code.user-scope` and disable the plugin's server.
 - `key:claude-code.deny-read`: in `~/.claude/settings.json`, `Read(~/.claude.json)`, `Read(//<configDir>/**)` and `Read(//<stateDir>/**)` in `permissions.deny`, and the three paths in `sandbox.filesystem.denyRead`.
 - `key:claude-code.deny-edit`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)` in `permissions.deny`. `//` marks an absolute path: use those `npx assetgrove settings path --json` prints, or copy `init --json`'s rules.
-- `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `api.anthropic.com`, `api.openai.com`, `api.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
+- `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `openrouter.ai`, `api.anthropic.com`, `api.openai.com`, `api.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
 Limits:
@@ -31,7 +31,7 @@ Limits:
 
 Setup and probe: [cloud-sessions.md](cloud-sessions.md).
 
-- `key:claude-code-cloud.key-budget`: first, a budget on the gateway key.
+- `key:claude-code-cloud.key-budget`: first, a budget on each key.
 - `key:claude-code-cloud.network-secret`: the key is a network secret, with `keyAttached: true`; `keys` refuses this harness.
 - `key:claude-code-cloud.allowed-hosts`: network access allows the provider hosts.
 - `key:claude-code-cloud.plugin-registered`: the secret reaches a plugin's server too.

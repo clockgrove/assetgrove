@@ -225,6 +225,12 @@ export interface LimitReading {
   unit?: string;
   /** Where the reading came from, for example `gateway credits`. */
   source: string;
+  /**
+   * The key's own spending limit, where the provider reports one (OpenRouter's `GET /key`): its
+   * amount in USD (null: the key has none), the period it resets on (`daily`, `weekly`, `monthly`,
+   * or `none` for a limit that never resets), what the key has used and what it has left.
+   */
+  keyLimit?: { usd: number | null; period: string; usedUsd: number; remainingUsd?: number };
 }
 
 /** A declared limit at the provider, as settings hold it (`providers.<id>.limit`). */

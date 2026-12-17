@@ -1,0 +1,47 @@
+# OpenRouter
+
+The `openrouter` adapter is an alternative to the `vercel-ai-gateway` adapter: one key, the same 2D routes, plus sound effects and ambience. It calls OpenRouter's own API at `https://openrouter.ai/api/v1` through the official SDK, `@openrouter/sdk` ([why](decisions.md#openrouter-through-its-own-sdk-1151-2026-12-16)). 3D stays on Tripo.
+
+## Setup
+
+1. Make an account at https://openrouter.ai/sign-up and add credit.
+2. Make a key at https://openrouter.ai/settings/keys. Give it a credit limit and a reset (daily, weekly, monthly or none) there.
+3. Give the key to the server as `OPENROUTER_API_KEY` ([keys.md](keys.md)), or in a Claude cloud session as a network secret for `openrouter.ai`, type Bearer, with `keyAttached: true` ([cloud-sessions.md](cloud-sessions.md)).
+4. Declare the same limit: `settings change --limit provider=openrouter,kind=key-budget,usd=20,period=monthly`.
+
+`init --providers openrouter` lists its pages, key variable, host, upstream vendors, what each route receives and its prices. `doctor --providers openrouter` says whether the key is seen.
+
+## Routes
+
+| Role                     | Model                           | OpenRouter API                                   |
+| ------------------------ | ------------------------------- | ------------------------------------------------ |
+| `image`, `edit`          | `google/gemini-nano-banana-3`   | `POST /images`, references as `input_references` |
+| `vision`, `planning`     | `google/gemini-3-flash-preview` | `POST /chat/completions`                         |
+| `vision` (identity cast) | `openai/gpt-6.1-terra`          | `POST /chat/completions`                         |
+| `decisions`              | `perplexity/pplx-decider-v1.2`  | `POST /decisions`, images as assets              |
+| `audio`                  | `bytedance-seed/seed-audio-1-0` | `POST /audio/speech`                             |
+
+The image, vision and decision routes keep the gateway defaults' upstream, grant and terms, with OpenRouter's terms added. With both adapters configured, set `roles` or `routes` for each operation both serve; `init` suggests them.
+
+Differences from the gateway routes:
+
+- **Images.** OpenRouter's images API takes a ratio and a tier (`1K`, `2K`, `4K`), not a pixel size or format. Nano Banana 3 returns JPEG there; the call records that it was not asked for PNG. There is no 512 tier, mask or native transparency: a cut-out still is asked for as on any route without them.
+- **Sound.** Seed Audio serves `sfx` and `ambience`, up to 120 s, no seed. It takes no length: the prompt carries it, and a `durationS` over 120 is refused before spend. Assetgrove asks for raw PCM (24 kHz stereo, 16-bit) and keeps it as a WAV master; any other format is refused.
+
+## Data and terms
+
+Every request sets `provider.data_collection: "deny"`: OpenRouter routes only to providers that do not store or train on it. A route's `providerOptions.openrouter` fields join each request, but cannot lift that.
+
+OpenRouter's terms (updated 2026-08-31) claim no ownership of output; each model's own terms apply. No Seed Audio terms beyond those were found: its grant is recorded as `LicenseRef-bytedance-seed-api`, non-exclusive.
+
+## Spend
+
+- **Settle.** Images, vision and decisions settle at the `usage.cost` OpenRouter reports. Sound reports none: it settles at the generation's recorded `total_cost` (`GET /generation`), else at the listed $0.0025 a second of returned audio. The sound route reserves $0.30, 120 s.
+- **Reconcile.** Each call's generation id is looked up the same way when a paid run ends.
+- **Limit.** `settings check` and `spend check` read the key's own limit (`GET /key`: `limit`, `limit_reset`, `usage`). A `key-budget` with the same amount, to the cent, and period is verified; a different amount or period, or a key with no limit, is named as a mismatch, and `spend check` exits 3 `provider_limit_mismatch`. An undeclared period means `none`.
+
+These lookups spend nothing.
+
+## Prompt policy
+
+No prompt-policy cut is measured for `openrouter:perplexity/pplx-decider-v1.2`. With OpenRouter alone, a request with prompt text exits 2 `route_unavailable` at plan until `promptPolicy.cuts` records one ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)), or `routes.prompt-policy` names a measured route. `init` says so.

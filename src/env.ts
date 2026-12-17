@@ -17,6 +17,7 @@ export { EnvironmentRefusedError, SettingsError };
 /** The key variable each adapter reads by default; settings may name more with `keyEnv`. */
 export const DEFAULT_KEY_ENV = [
   "VERCEL_AI_GATEWAY_API_KEY",
+  "OPENROUTER_API_KEY",
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",

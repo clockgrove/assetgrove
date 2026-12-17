@@ -211,6 +211,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
+      '@openrouter/sdk':
+        specifier: 1.5.242
+        version: 1.5.242
       '@xprite/pixelate':
         specifier: 0.2.3
         version: 0.2.3
@@ -815,6 +818,9 @@ packages:
 
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
+
+  '@openrouter/sdk@1.5.242':
+    resolution: {integrity: sha512-0Ygd2+Vle0L+oJorraVWDidy1HGwqrTyZzWVKrKxK6QPM6ig4SfPY7OXYdgMtzUeXOk6K6kS5ZpbRHmZYrcj/Q==}
 
   '@peculiar/utils@4.1.0':
     resolution: {integrity: sha512-y2oDqAwp+VPZMUYFGFFMYlXM8xinwb7ehb69+2EhbEL+n7KsykCQX5F0u3/B+BFHxCkwTyft3T1id0ugyzNHVQ==}
@@ -1690,6 +1696,10 @@ snapshots:
   '@noble/hashes@2.4.0': {}
 
   '@nodable/entities@3.1.0': {}
+
+  '@openrouter/sdk@1.5.242':
+    dependencies:
+      zod: 4.6.7
 
   '@peculiar/utils@4.1.0': {}
 

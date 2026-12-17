@@ -8,7 +8,7 @@ You need:
 - Git with Git LFS;
 - Godot 4.7.2 on your `PATH` as `godot`;
 - a game repository with `project.godot` at its root;
-- a Vercel AI Gateway key, and a Tripo key for 3D, each with a provider-side spend limit.
+- a Vercel AI Gateway or OpenRouter key, and a Tripo key for 3D, each with a provider-side spend limit.
 
 Run every command in the game repository.
 

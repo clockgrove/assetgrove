@@ -2,7 +2,7 @@ import { toolRunner, type ToolRunner, type ToolScope } from "../extension/tools.
 /**
  * Provider adapters (design section 11): each makes provider instances from a settings entry and
  * declares how their calls are billed (`billing`: where a cost comes from, whether it can be looked
- * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `anthropic`, `openai`,
+ * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `openrouter`, `anthropic`, `openai`,
  * `openai-compatible`, `tripo`, `stability`, `elevenlabs` and `scripted`. Each lists the operations it serves by default
  * (`defaultRoutes`, src/routes.ts).
  * An adapter reads its key from the entry's `keyEnv` or its default variable and passes `apiKey`
@@ -25,6 +25,7 @@ import type { Script } from "../gateway/scripted.ts";
 import { ELEVENLABS_BASE_URL, ElevenLabsProvider } from "../gateway/elevenlabs.ts";
 import { STABILITY_BASE_URL, StabilityProvider } from "../gateway/stability.ts";
 import { TRIPO_BASE_URL, TripoProvider } from "../gateway/tripo.ts";
+import { OPENROUTER_BASE_URL, OpenRouterProvider } from "../gateway/openrouter.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
 import { MASKED_IMAGE_MODELS } from "../image-model.ts";
 import {
@@ -34,6 +35,7 @@ import {
   GATEWAY_DEFAULT_ROUTES,
   GATEWAY_MODEL_ROUTES,
   OPENAI_DEFAULT_ROUTES,
+  OPENROUTER_DEFAULT_ROUTES,
   STABILITY_DEFAULT_ROUTES,
   STABILITY_MODEL_ROUTES,
   TRIPO_DEFAULT_ROUTES,
@@ -119,6 +121,11 @@ export interface ProviderAdapter {
   fixedHosts: string[];
   /** Whether it can run with `keyAttached`: sending no key and leaving the platform to attach it. */
   keyAttachable?: boolean;
+  /**
+   * Whether it routes to other vendors' models, each named by its id's prefix (`google/...`): a
+   * gateway. init and doctor name each route's model vendor as its upstream.
+   */
+  routesUpstream?: boolean;
   /** Whether settings may set `baseURL`. */
   endpointFromSettings: boolean;
   /**
@@ -190,6 +197,7 @@ export const gatewayAdapter: ProviderAdapter = {
   fixedHosts: [new URL(VercelGateway.defaultBaseURL).host],
   endpointFromSettings: true,
   keyAttachable: true,
+  routesUpstream: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
   // Gemini image models (#862), served as language models that return images, and the image
   // defaults before #991.
@@ -206,6 +214,45 @@ export const gatewayAdapter: ProviderAdapter = {
       ...(c.baseURL !== undefined && { baseURL: c.baseURL }),
       billing: {
         adapter: "vercel-ai-gateway",
+        paid: true,
+        settle: "reported",
+        reconcile: "lookup",
+        ...billingFrom(c),
+      },
+    }),
+};
+
+/**
+ * OpenRouter (#1151), a peer of the gateway through its official SDK (src/gateway/openrouter.ts):
+ * still images, edits and references, vision, typed decisions and audio (sound effects and ambience
+ * on Seed Audio). Paid; each call settles at the cost OpenRouter reports, else the generation's
+ * recorded cost, which `spend reconcile` also looks up. Its `key-budget` limit is verified against
+ * the key's own limit (`GET /key`).
+ */
+export const openrouterAdapter: ProviderAdapter = {
+  id: "openrouter",
+  capabilities: ["image", "edit", "vision", "decide", "audio"],
+  defaultKeyEnv: "OPENROUTER_API_KEY",
+  account: {
+    vendor: "OpenRouter",
+    signUpUrl: "https://openrouter.ai/sign-up",
+    keyUrl: "https://openrouter.ai/settings/keys",
+    limitKinds: ["key-budget"],
+  },
+  fixedHosts: [new URL(OPENROUTER_BASE_URL).host],
+  endpointFromSettings: false,
+  keyAttachable: true,
+  routesUpstream: true,
+  defaultRoutes: OPENROUTER_DEFAULT_ROUTES,
+  audioParameters: ["durationS"],
+  create: (c) =>
+    new OpenRouterProvider({
+      apiKey: c.apiKey,
+      ...(c.keyAttached === true && { keyAttached: true }),
+      ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
+      fetch: c.fetch,
+      billing: {
+        adapter: "openrouter",
         paid: true,
         settle: "reported",
         reconcile: "lookup",
@@ -457,6 +504,7 @@ export const scriptedAdapter: ProviderAdapter = {
 /** The core adapters, by id. */
 export const CORE_ADAPTERS: readonly ProviderAdapter[] = [
   gatewayAdapter,
+  openrouterAdapter,
   anthropicAdapter,
   openaiAdapter,
   tripoAdapter,

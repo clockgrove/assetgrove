@@ -90,6 +90,7 @@ export function compareReading(
   reading: LimitReading,
 ): { verified: boolean; mismatch: boolean; note?: string } {
   if (limit === undefined) return { verified: false, mismatch: false, note: "no limit declared" };
+  if (reading.keyLimit !== undefined) return compareKeyLimit(limit, reading.keyLimit);
   if (reading.balanceUsd === undefined)
     return { verified: false, mismatch: false, note: "the reading has no USD balance" };
   if (limit.kind !== "prepaid" || limit.usd === undefined)
@@ -105,6 +106,44 @@ export function compareReading(
       note: `the provider reports a $${reading.balanceUsd.toFixed(2)} balance, above the declared $${limit.usd.toFixed(2)} prepaid limit`,
     };
   return { verified: true, mismatch: false };
+}
+
+/** A key's period as a declared limit names it: none declared is a limit that never resets. */
+const periodOf = (period: string | undefined): string => period ?? "none";
+
+const resets = (period: string): string =>
+  period === "none" ? "never resets" : `resets ${period}`;
+
+/**
+ * Compares a declared `key-budget` limit with the key's own limit as the provider reports it: the
+ * same amount (to the cent) and the same period verify it; any difference is a mismatch, named.
+ * Another kind cannot be confirmed by a key's limit.
+ */
+function compareKeyLimit(
+  limit: NonNullable<Billing["limit"]>,
+  key: NonNullable<LimitReading["keyLimit"]>,
+): { verified: boolean; mismatch: boolean; note?: string } {
+  if (limit.kind !== "key-budget")
+    return {
+      verified: false,
+      mismatch: false,
+      note: `a key's own limit cannot confirm a ${limit.kind} limit`,
+    };
+  if (limit.usd === undefined)
+    return { verified: false, mismatch: false, note: "the declared key-budget has no usd" };
+  const problems: string[] = [];
+  if (key.usd === null) problems.push("the key has no spending limit at the provider");
+  else if (Math.abs(key.usd - limit.usd) >= 0.005)
+    problems.push(
+      `the key's limit is $${key.usd.toFixed(2)}, not the declared $${limit.usd.toFixed(2)}`,
+    );
+  if (key.usd !== null && key.period !== periodOf(limit.period))
+    problems.push(
+      `the key's limit ${resets(key.period)}; the declared one ${resets(periodOf(limit.period))}`,
+    );
+  return problems.length > 0
+    ? { verified: false, mismatch: true, note: problems.join("; ") }
+    : { verified: true, mismatch: false };
 }
 
 /** Checks one provider's declared limit against its reading, when it offers one. */
