@@ -214,7 +214,11 @@ test("with format ogg the layer set lists each member's Ogg", async (t) => {
   assert.deepEqual(await handOff(dir, context(MEMBERS[1]!, 2), options), want);
 });
 
-const preparedOf = (dir: string, ctx: PresetContext, files: Array<{ path: string; shared?: "layer-set" }>) =>
+const preparedOf = (
+  dir: string,
+  ctx: PresetContext,
+  files: Array<{ path: string; shared?: "layer-set" }>,
+) =>
   ({
     ...{ write: { spec: ctx.context["spec"], output: { mediaType: "audio/wav", fields: {} } } },
     ...{ guard: { targetDir: dir, realTarget: dir, protectedDirs: [], commandFiles: [] } },
