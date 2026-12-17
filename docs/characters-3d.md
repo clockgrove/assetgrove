@@ -135,14 +135,14 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target ../my-game
 
 Any other file exits 2 `provenance_mismatch` ([decisions](decisions.md#provenance-is-bound-to-its-media)). `lod` and `look-dev` check it alike.
 
-`rig` also takes a rejected candidate (`c<n>.glb`, with its record from `rejections`) whose every failed check is a rig or clip check: `rig-template`, `skeleton`, `budget-bones`, or one starting `clip-`, `loop-`, `ends-`, `contact-`, `joint-limits-`, `skinning-`, `compare-` or `reference-`. Otherwise it exits 2, naming the checks. `lod` and `look-dev` take staged candidates only.
+`rig` also takes a rejected candidate (`c<n>.glb`, with its record from `rejections`) whose every failed check is a rig or clip check: `rig-template`, `skeleton`, `budget-bones`, or one starting `clip-`, `loop-`, `ends-`, `contact-`, `joint-limits-`, `skinning-`, `stretch-`, `compare-` or `reference-`. Otherwise it exits 2, naming the checks. `lod` and `look-dev` take staged candidates only.
 
 ```sh
 jq '.rejections[] | select(.id == "c2") | .provenance' .assetgrove/runs/<run>/run.json > c2-provenance.json
 assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.json --spec fern-3d.json --profile profile.json
 ```
 
-`rig` stages a one-candidate run, `c1`. It calls no model, spends nothing, and exits 5 when the model fails QA. The package ships [four-legged templates and walks](../rig/README.md). Re-rigging a look-dev'd model: [look-dev.md](look-dev.md).
+`rig` stages a one-candidate run, `c1`. It calls no model, spends nothing, and exits 5 when it fails QA. The package ships [four-legged templates and walks](../rig/README.md). Re-rigging a look-dev'd model: [look-dev.md](look-dev.md).
 
 ### Rig contract
 
@@ -171,7 +171,7 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 ```
 
 - `rig.template`: a path relative to the profile, or a shipped `assetgrove:<name>`. `rig.kind` names the character's kind.
-- `rig.qa` (optional): `contactBodyLengths` (default 0.01), `slideBodyLengths` (0.01), `heelBodyLengths` (0.02) and `minGirthRatio` (0.7).
+- `rig.qa` (optional): `contactBodyLengths` (default 0.01), `slideBodyLengths` (0.01), `heelBodyLengths` (0.02), `minGirthRatio` (0.7) and `maxAreaStretch` (4).
 - `gaits.<family>`, one clip family's gait, or a shipped `assetgrove:<name>`:
   - `footfall`: every template foot in touch-down order. Foot _i_ touches down at phase _i_ ÷ count.
   - `dutyFactor`: the fraction of the cycle each foot is down.
@@ -215,24 +215,25 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 - `role`: `pelvis`, `spine`, `neck`, `head` or `tail`.
 - `feet[].joints`: upper (hip or shoulder), lower (knee or elbow), ankle (or wrist), toe. `plantigrade: true` stands the foot flat in stance. `pair` is `fore` or `hind`.
 
-**Template outputs**, added to those above: `output.rig` (`{ template, sha256 }`), and `generated: true` and `speedMps` on each clip. `speedMps` is the ground speed at which the in-place cycle keeps the stance feet planted.
+**Template outputs**, added to those above: `output.rig` (`{ template, sha256 }`), and on each clip `generated: true` and `speedMps`, the ground speed that keeps the in-place cycle's stance feet planted.
 
 ### What the rig does
 
-1. **Fit.** The model is normalised and baked at rest; its skins and clips are dropped. The template is scaled by body length. Each foot moves to the mesh's nearest ground contact, and each joint re-centres in the mesh around it.
+1. **Fit.** The model is normalised and baked at rest without its skins and clips. The template scales by body length. Each foot moves to the mesh's nearest ground contact; each joint re-centres in the mesh around it.
 2. **Skin.** Inverse-distance weights (power 4), four rounds of smoothing, then the four largest weights, normalised. A plantigrade foot's bone starts 0.6 of its length behind the ankle, so the heel moves with the foot.
 3. **Generate.** Each clip is deterministic and in place, keyed at 30 fps, its last key equal to its first. Legs are solved by two-bone inverse kinematics. In stance the skinned sole stays on y = 0 and moves back at the clip's speed; a plantigrade foot stays flat.
-4. **QA**, per clip, on the written file's deformed mesh at 24 or more samples per cycle:
+4. **QA**, per clip, on the written file's deformed mesh, 24 or more samples per cycle:
    - `contact-<clip>`: each stance sole stays within `contactBodyLengths` of the ground, slides at most `slideBodyLengths`, and a plantigrade heel stays within `heelBodyLengths` of its toe. A foot with under two stance samples fails.
    - `joint-limits-<clip>`: every joint within `limits`, and a weight-bearing ankle or wrist within `stanceLimits`.
    - `skinning-<clip>`: girth at each knee, elbow, ankle and wrist stays at least `minGirthRatio` of rest.
+   - `stretch-<clip>`: skin stretch anywhere stays within `maxAreaStretch` ([measure](decisions.md#rig-qa-measures-skin-stretch-anywhere-1153-2026-12-16)).
    - `clip-<clip>`, `loop-<clip>` and `turntable` as above, plus `<clip>-side.png`. Gait `reference` frames are shown under the clip's in `<clip>-vs-reference.png`; unreadable ones fail `reference-<clip>`.
-   - `compare-<clip>`, in shadow: foot contact of the source model's own clip of the family, if any, beside the generated one.
+   - `compare-<clip>`, in shadow: foot contact of the source's own clip of the family, if any, beside the generated one.
 5. **Provenance.** `parameters.rig` records the kind, the template and each gait with their sha256, the source model's sha256, the QA tolerances and the fit. A `rig` run keeps the source's calls, cost and output grant, and adds `parameters.rerig` (`sourceModel`, `sourceModelSha256`) and a `rig-generated-gait` step.
 
 ## Motions besides walking
 
-A target with a shared rig can declare its other clips as motions: looping idles and one-shot gestures. They are generated on the walk's skeleton into the same `.glb`. A spec family with neither a gait nor a motion is listed in `missingClips`.
+A target with a shared rig can declare its other clips as motions, looping idles and one-shot gestures, generated on the walk's skeleton into the same `.glb`. A family with neither a gait nor a motion is listed in `missingClips`.
 
 ### Declaration
 
@@ -265,18 +266,18 @@ A target with a shared rig can declare its other clips as motions: looping idles
 - A family is a gait or a motion, not both.
 - `loop`: `true` for a looping family, `false` for a one-shot.
 - `keys`: poses at ascending `at`, a fraction of `durationS` from 0, eased (cosine) between keys. A looping motion wraps to its first key.
-- `idle`, `entryS`, `exitS` (one-shots only): the clip starts on the named looping motion's first pose and blends into the first key over `entryS`. It holds the last key to the end of `durationS`, then blends back over `exitS`. Both default to 0. Without `idle`, it starts and ends on the neutral stance.
+- `idle`, `entryS`, `exitS` (one-shots only): the clip blends from the named looping motion's first pose into the first key over `entryS`, holds the last key to the end of `durationS`, then blends back over `exitS`. Both default to 0. Without `idle`, it starts and ends on the neutral stance.
 - Pose fields default to 0, from the neutral stance:
   - `body`: `raiseBodyLengths`, `forwardBodyLengths`, `sideBodyLengths` (toward the left), `pitchDeg` (positive lowers the front), `yawDeg` (positive turns left) and `rollDeg`.
   - `backArchDeg`; `headPitchDeg` and `headYawDeg` over the `neck` and `head` joints; `tailPitchDeg` and `tailYawDeg` over the `tail` joints.
   - `joints.<name>`: an extra `{ x, y, z }` rotation of a joint such as an ear. Leg joints cannot be named.
-  - `feet.<name>`: `liftBodyLengths`, `forwardBodyLengths`, `sideBodyLengths` and `curlDeg`. An unlisted foot stays planted.
+  - `feet.<name>`: `liftBodyLengths`, `forwardBodyLengths`, `sideBodyLengths` and `curlDeg`. An unlisted foot stays planted. A lifted foot's every planted span needs two keys or more.
 
 ### What a motion does
 
 - The neutral stance is the fitted rest pose, lowered only as far as every leg needs to reach the ground.
 - Clips are keyed at 30 fps, at least 24 keys, with legs solved as in the walk. `speedMps` is 0.
-- QA runs at every key with the walk's tolerances: `contact-`, `joint-limits-`, `skinning-`, `clip-`, `loop-` (looping only) and `compare-` (shadow). A one-shot's `ends-<family>` holds its first and last poses within `loopTolerance` of its idle's first pose.
+- QA runs at every key, as for the walk (`loop-` on loops only). A one-shot's `ends-<family>` holds its first and last poses within `loopTolerance` of its idle's first pose.
 - `parameters.rig.motions.<family>` records `{ sha256, profile }`.
 
 ## Spend

@@ -6,7 +6,14 @@ import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import type { Glb } from "../../src/model3d/glb.ts";
 import { normalize } from "../../src/model3d/scene.ts";
 import { buildRiggedGlb } from "../../src/model3d/rig/build.ts";
-import { bakeMesh, fitSkeleton, skinWeights, soleEnds, soles } from "../../src/model3d/rig/fit.ts";
+import {
+  bakeMesh,
+  dominantJoint,
+  fitSkeleton,
+  skinWeights,
+  soleEnds,
+  soles,
+} from "../../src/model3d/rig/fit.ts";
 import type { BakedMesh, Skeleton } from "../../src/model3d/rig/fit.ts";
 import { footPhase, generateGait } from "../../src/model3d/rig/gait.ts";
 import type { GeneratedClip } from "../../src/model3d/rig/gait.ts";
@@ -17,6 +24,7 @@ import {
   jointLimitCheck,
   sampleClip,
   skinningCheck,
+  stretchCheck,
 } from "../../src/model3d/rig/qa.ts";
 import type { ClipSample } from "../../src/model3d/rig/qa.ts";
 import { rigCharacter } from "../../src/model3d/rig/rig.ts";
@@ -82,11 +90,13 @@ function pipeline(
   return {
     mesh,
     skeleton,
+    skin,
     clip,
     samples,
     contact: contactCheck("walk", samples, clip, skeleton, sole, ends, DEFAULT_RIG_QA),
     limits: jointLimitCheck("walk", samples, clip, skeleton),
     skinning: skinningCheck("walk", samples, skeleton, mesh, skin, DEFAULT_RIG_QA),
+    stretch: stretchCheck("walk", samples, skeleton, mesh, skin, DEFAULT_RIG_QA),
   };
 }
 
@@ -251,7 +261,7 @@ test("joint-limit QA reports each joint at its worst frame", () => {
 
 for (const digitigrade of [false, true]) {
   const kind = digitigrade ? "digitigrade" : "plantigrade";
-  test(`a ${kind} walk is valid glTF, deterministic, and passes contact, limits, skinning`, async () => {
+  test(`a ${kind} walk is valid glTF, deterministic, and passes contact, limits, skinning, stretch`, async () => {
     const rig = loaded(quadrupedTemplate({ digitigrade }), walkGait({ digitigrade }));
     const run = () =>
       rigCharacter({
@@ -267,7 +277,7 @@ for (const digitigrade of [false, true]) {
     const report = await validateBytes(first.bytes, { format: "glb" });
     assert.equal(report.issues.numErrors, 0);
     const checks = checksOf(first.reasons);
-    for (const check of ["contact-walk", "joint-limits-walk", "skinning-walk"]) {
+    for (const check of ["contact-walk", "joint-limits-walk", "skinning-walk", "stretch-walk"]) {
       assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
     }
     assert.equal(first.clips[0]!.loop, true);
@@ -393,10 +403,17 @@ test("contact QA sees a mesh heel that stays raised while the joint line is leve
   assert.match(r.contact.reason, /hind_l is plantigrade but its heel stays/);
 });
 
-test("contact QA fails a foot with too few stance frames to measure", () => {
+test("contact QA fails a foot with too few stance frames to measure, saying why", () => {
   const r = pipeline({}, quadrupedTemplate(), walkGait(), undefined, 3);
   assert.equal(r.contact.passed, false);
-  assert.match(r.contact.reason, /stance frames? to measure of 3 \(needs 2\)/);
+  assert.match(r.contact.reason, /stance frames? to measure of 3 \(needs 2\): sample the clip/);
+  // A stance no longer than the touchdown and lift-off margins: more samples would not help.
+  const brief = pipeline({}, quadrupedTemplate(), { ...walkGait(), dutyFactor: 0.05 });
+  assert.equal(brief.contact.passed, false);
+  assert.match(
+    brief.contact.reason,
+    /down for 0\.050 of the cycle, no more than the 0\.06 skipped/,
+  );
 });
 
 test("contact QA fails feet that float, sink or slide", () => {
@@ -451,6 +468,29 @@ test("skinning QA fails volume collapsing at a bent joint", () => {
   });
   assert.equal(r.skinning.passed, false, r.skinning.reason);
   assert.match(r.skinning.reason, /volume collapses at knee_l/);
+});
+
+test("stretch QA fails skin torn away anywhere, such as from the rump, naming region and frame", () => {
+  const r = pipeline({}, quadrupedTemplate(), walkGait());
+  assert.equal(r.stretch.passed, true, r.stretch.reason);
+  assert.match(r.skinning.reason, /stretch elsewhere is stretch-walk's/);
+  // On one frame the rump (the pelvis's skin) is dragged back and down, a fifth of a body length.
+  const pelvis = r.skeleton.names.indexOf("pelvis");
+  const drag = 0.2 * r.skeleton.bodyLength;
+  const torn = r.samples.map((s, k) => {
+    if (k !== 5) return s;
+    const vertices = Float64Array.from(s.vertices);
+    for (let v = 0; v < r.mesh.count; v++) {
+      if (dominantJoint(r.skin, v) !== pelvis) continue;
+      vertices[v * 3 + 1]! -= drag;
+      vertices[v * 3 + 2]! -= drag;
+    }
+    return { ...s, vertices };
+  });
+  const t = stretchCheck("walk", torn, r.skeleton, r.mesh, r.skin, DEFAULT_RIG_QA);
+  assert.equal(t.passed, false, t.reason);
+  const at = r.samples[5]!.timeS.toFixed(2);
+  assert.match(t.reason, new RegExp(`^skin tears: (.*, )?pelvis [\\d.]+x at ${at} s`));
 });
 
 test("a declared reference that yields no frames is a failing reason, not a silent skip", async () => {

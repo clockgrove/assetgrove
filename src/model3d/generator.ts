@@ -170,6 +170,7 @@ export const CHARACTER_3D_CHECKS: KindCheck[] = [
     "contact-*",
     "joint-limits-*",
     "skinning-*",
+    "stretch-*",
     "compare-*",
     "reference-*",
   ].map((name): KindCheck => ({ name, mode: "exact", source: "deterministic" })),

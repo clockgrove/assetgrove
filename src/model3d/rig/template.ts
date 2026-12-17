@@ -147,6 +147,8 @@ export interface RigQaTolerances {
   heelBodyLengths: number;
   /** The smallest posed-over-rest girth at a bent leg joint. */
   minGirthRatio: number;
+  /** The largest deformed-over-rest skin area a region's most stretched 1% may reach (`stretchCheck`). */
+  maxAreaStretch: number;
 }
 
 export const DEFAULT_RIG_QA: RigQaTolerances = {
@@ -154,6 +156,7 @@ export const DEFAULT_RIG_QA: RigQaTolerances = {
   slideBodyLengths: 0.01,
   heelBodyLengths: 0.02,
   minGirthRatio: 0.7,
+  maxAreaStretch: 4,
 };
 
 /** The profile's `model3d.rig`. */
