@@ -1,6 +1,6 @@
 # First run: leading someone new
 
-Follow this when a developer who has never used Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Quoted lines are what to say, in your own words. Tool names are the MCP server's; until it is registered (step 5, or step 1 [in a cloud session](cloud-session.md)), run the same commands with the CLI.
+Follow this when a developer new to Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Say quoted lines in your own words. Tool names are the MCP server's; until it is registered (step 5, or step 1 [in a cloud session](cloud-session.md)), run the same commands with the CLI.
 
 ## Rules for every message
 
@@ -26,7 +26,7 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 1. Ask for one subject's photos at a time. Offer both ways: pick them from the camera roll (suggest searching its name or an album) or take them now. Give the shot list from `turnaround --help`, or `plan.shots` once a provider is declared: front, side and back from its eye level, a three-quarter, the whole subject in the frame.
 2. Look at what arrives. In one line, say which views are covered and ask only for what is missing. For a subject that won't hold still: "Walk a slow circle around her and take eight or ten. Blurry ones are fine."
-3. Photos are read where they are and never committed.
+3. Photos are read where they are. A photo you see but have no file of (a Codex task) comes [through GitHub](photos-through-github.md).
 
 ## 3. Who they are
 
@@ -45,7 +45,7 @@ Follow this when a developer who has never used Assetgrove asks for assets, from
 
 Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` for the reference pictures, then `tripo` at the 3D step.
 
-1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data. They stay out of your repo." Ask them to add the smallest credit and make a key; offer screenshot help.
+1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data." Ask them to add the smallest credit and make a key; offer screenshot help.
 2. The key never enters the chat. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names.
 3. Call the `doctor` tool with `providers` and read `keys[].keySeen` for that provider. False: relay its `fix`.
 4. "One form, so I can never spend more than you allow." Call `settings_change` once: `runUsd` and `dailyUsd` the first time, and `limits` with this provider's `{provider, kind, usd, period}`, the kind among its `limitKinds` and the credit they added; they can change any value in the form. Then call `spend` with `action` `check`.
