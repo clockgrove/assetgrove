@@ -29,22 +29,62 @@ export class SharedPages {
     return new Map(this.packed.get(target));
   }
 
-  /** Adds the `atlas-pack` files and the music master of an entry prepared into `target`. */
+  /**
+   * Adds the `atlas-pack` files and the music master of an entry prepared into `target`. A music
+   * master is a later layer-set member's peer, so its WAV and every preset file are read as written.
+   */
   add(target: string, p: PreparedTargetWrite): void {
     const overlay = this.packed.get(target) ?? new Map<string, Uint8Array>();
-    for (const [preset] of atlasFiles(p))
+    const layer = layerCardOf(p);
+    const shared = layer === undefined ? atlasFiles(p).map(([i]) => i) : p.presetFiles.keys();
+    for (const preset of shared)
       for (const f of p.presetFiles[preset] ?? [])
         overlay.set(f.path, typeof f.content === "string" ? Buffer.from(f.content) : f.content);
+    if (layer !== undefined) overlay.set(p.mediaRel.replaceAll("\\", "/"), p.mediaBytes);
     this.packed.set(target, overlay);
-    const layer = preparedLayerCard({
-      assetId: p.write.spec.assetId,
-      kind: p.write.spec.kind,
-      mediaType: p.write.output.mediaType,
-      mediaPath: p.mediaPath,
-      bytes: p.mediaBytes,
-      fields: p.write.output.fields,
-    });
     if (layer !== undefined) this.layers.set(target, [...this.layerPeers(target), layer]);
+  }
+}
+
+/** A prepared hand-off's music master as a layer-set member, or undefined when it is none. */
+function layerCardOf(p: PreparedTargetWrite): LayerCard | undefined {
+  return preparedLayerCard({
+    assetId: p.write.spec.assetId,
+    kind: p.write.spec.kind,
+    mediaType: p.write.output.mediaType,
+    mediaPath: p.mediaPath,
+    bytes: p.mediaBytes,
+    fields: p.write.output.fields,
+  });
+}
+
+/**
+ * Layer-set members of one target prepared together share the files their presets write for the
+ * set (an engine's one resource per set, #1168): each later member was prepared reading the earlier
+ * ones' (`SharedPages.add`), so a file an earlier member and a later one both write is written once,
+ * by the last. Updates `writer` (from `shareAtlasPages`) to the entry that writes each one's.
+ */
+export function shareLayerFiles(
+  prepared: ReadonlyArray<PreparedTargetWrite | undefined>,
+  targets: readonly string[],
+  writer: number[],
+): void {
+  for (let i = prepared.length - 2; i >= 0; i--) {
+    const p = prepared[i];
+    if (p === undefined || layerCardOf(p) === undefined) continue;
+    for (const [preset, files] of p.presetFiles.entries()) {
+      const later = prepared.findIndex(
+        (q, j) =>
+          j > i &&
+          q !== undefined &&
+          targets[j] === targets[i] &&
+          q.presetFiles.some((theirs) => theirs.some((f) => files.some((g) => g.path === f.path))),
+      );
+      if (later === -1) continue;
+      const theirs = new Set(prepared[later]!.presetFiles.flat().map((f) => f.path));
+      const shared = new Set(files.map((f) => f.path).filter((path) => theirs.has(path)));
+      if (dropPresetFiles(p, preset, shared)) writer[i] = writer[later]!;
+    }
   }
 }
 

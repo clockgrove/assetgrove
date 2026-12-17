@@ -11,6 +11,7 @@ import type { PickResult, PreparedPick } from "../handoff.ts";
 import {
   SharedPages,
   shareAtlasPages,
+  shareLayerFiles,
   unwrittenInPages,
   writeOrder,
 } from "../handoff/shared-pages.ts";
@@ -340,6 +341,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   }
   const preparedWrites = prepared.map((p) => (p.turnaround ? undefined : p.pick.prepared));
   const writer = shareAtlasPages(preparedWrites, targets);
+  shareLayerFiles(preparedWrites, targets, writer);
   const collision = checkBatchWrites(
     prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
   );

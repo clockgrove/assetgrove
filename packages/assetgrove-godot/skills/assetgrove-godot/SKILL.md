@@ -135,7 +135,7 @@ The TileSet's metadata `assetgrove_godot_labels` records the layers the preset a
   - `bpm`, `beat_count` (bars × beats per bar) and `bar_beats` for a music loop;
   - any `import` options.
 - **Variant sets.** Each member (an `sfx` with `subject` and `variant`) joins one `AudioStreamRandomizer` per subject at `randomizer` (`{subject}` replaced; default `{subject}.tres` beside the stream). Godot replaces the member's stream or adds it at weight 1, keeps the others and their weights, orders them by path, and keeps the resource's UID.
-- **Layer sets.** A picked stem edit of a music track (same frame count as its parent) joins one `AudioStreamSynchronized` per set at `layers` (`{root}` replaced; default `{root}.layers.tres` beside the stream): every member's WAV, at 0 dB, in the hand-off's order (root first), UID kept. WAV only; `format: "ogg"` with a layer set is refused.
+- **Layer sets.** A picked stem edit of a music track (same frame count as its parent) joins one `AudioStreamSynchronized` per set at `layers` (`{root}` replaced; default `{root}.layers.tres` beside the root's stream): every member's stream (WAV, or Ogg with `format: "ogg"`), at 0 dB, in the hand-off's order (root first), UID kept. An existing file there that is not an `AudioStreamSynchronized` is refused, never overwritten.
 - **Check.** It reads the WAV's `smpl` loop back. It exits 6, naming the file and setting, when the project's existing `.import` disagrees with the version. It compares an Ogg's `loop`, `loop_offset`, `bpm`, `beat_count` and `bar_beats`, and a WAV's `edit/loop_mode`, `edit/loop_begin` and `edit/loop_end`. Tell the person to fix that setting in Godot's import dock, or delete the `.import` and hand off again.
 
 ## Pixel art and the texture filter

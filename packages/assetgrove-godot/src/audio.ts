@@ -9,7 +9,8 @@
  * `AudioStreamRandomizer` per subject, built by Godot, an existing one merged into and keeping its
  * UID. A layer set (the stem edits of a picked music track, which share its frame count) gets one
  * `AudioStreamSynchronized` per root, built the same way: every member's stream at 0 dB, in the
- * hand-off's order, so a game plays them in step. A layer set is delivered as WAV only.
+ * hand-off's order, so a game plays them in step: each member's stream as the format delivers it
+ * (its WAV, or its Ogg), and an existing file there that is not one is refused, never overwritten.
  *
  * Godot runs only when there is something to build, and then reads the imported stream's loop
  * points and tempo back and fails naming the property when they differ from the version's. The
@@ -57,7 +58,7 @@ export interface AudioOptions {
   randomizer: string;
   /**
    * The layer set's AudioStreamSynchronized, relative to the target, `{root}` replaced; empty is
-   * `{root}.layers.tres` beside the stream.
+   * `{root}.layers.tres` beside the root's stream, so every member's hand-off writes the same one.
    */
   layers: string;
   /** Godot Ogg import options by their `.import` key, applied to an Ogg the target has no `.import` for. */
@@ -155,23 +156,25 @@ interface Layout {
   randomizer?: string;
   /** The AudioStreamSynchronized of a layer set. */
   layers?: string;
+  /** Each layer set member's stream as the format delivers it, in the set's order. */
+  members?: Array<{ assetId: string; stream: string }>;
+}
+
+/** The stream an asset is delivered as: its WAV, or with `format: "ogg"` its Ogg. */
+function streamOf(assetId: string, media: string, options: AudioOptions): string {
+  if (options.format !== "ogg") return media;
+  const given = options.ogg.replaceAll("{assetId}", assetId);
+  const stream = relativePath(given === "" ? media.replace(/\.wav$/i, ".ogg") : given, "options.ogg");
+  if (!stream.endsWith(".ogg"))
+    throw new GodotInputError(`options.ogg ${JSON.stringify(stream)} must end in .ogg`);
+  return stream;
 }
 
 function layoutOf(asset: AudioAsset, options: AudioOptions): Layout {
   const project = relativePath(options.project, "options.project");
-  let stream = asset.media;
+  const stream = streamOf(asset.assetId, asset.media, options);
   // Only the delivered stream must be in the project: an Ogg's master WAV can stay outside it.
-  if (options.format !== "ogg") inProject(project, asset.media, "the audio");
-  else {
-    const given = options.ogg.replaceAll("{assetId}", asset.assetId);
-    stream = relativePath(
-      given === "" ? asset.media.replace(/\.wav$/i, ".ogg") : given,
-      "options.ogg",
-    );
-    if (!stream.endsWith(".ogg"))
-      throw new GodotInputError(`options.ogg ${JSON.stringify(stream)} must end in .ogg`);
-    inProject(project, stream, "the Ogg");
-  }
+  inProject(project, stream, options.format === "ogg" ? "the Ogg" : "the audio");
   const layout: Layout = { project, stream };
   if (asset.subject !== undefined) {
     const given = options.randomizer.replaceAll("{subject}", asset.subject);
@@ -187,20 +190,24 @@ function layoutOf(asset: AudioAsset, options: AudioOptions): Layout {
     layout.randomizer = randomizer;
   }
   if (asset.layerSet !== undefined) {
-    if (options.format === "ogg")
-      throw new GodotInputError(`a layer set is delivered as WAV, not with format "ogg"`);
-    const given = options.layers.replaceAll("{root}", asset.layerSet.root);
+    const { root } = asset.layerSet;
+    const members = asset.layerSet.members.map((m) => ({
+      assetId: m.assetId,
+      stream: m.path === asset.media ? stream : streamOf(m.assetId, m.path, options),
+    }));
+    for (const member of members) inProject(project, member.stream, "a layer");
+    // Beside the root's stream, whichever member is handed off: one resource per set.
+    const rootStream = members.find((m) => m.assetId === root)?.stream ?? stream;
+    const given = options.layers.replaceAll("{root}", root);
     const layers = relativePath(
-      given === ""
-        ? posix.join(posix.dirname(stream), `${asset.layerSet.root}.layers.tres`)
-        : given,
+      given === "" ? posix.join(posix.dirname(rootStream), `${root}.layers.tres`) : given,
       "options.layers",
     );
     if (!layers.endsWith(".tres"))
       throw new GodotInputError(`options.layers ${JSON.stringify(layers)} must end in .tres`);
     inProject(project, layers, "the layer set");
-    for (const member of asset.layerSet.members) inProject(project, member.path, "a layer");
     layout.layers = layers;
+    layout.members = members;
   }
   return layout;
 }
@@ -226,7 +233,7 @@ async function write(
   read: TargetRead,
 ): Promise<PresetFile[]> {
   const asset = audioAsset(ctx);
-  const { project, stream, randomizer, layers } = layoutOf(asset, options);
+  const { project, stream, randomizer, layers, members } = layoutOf(asset, options);
   const streamAt = inProject(project, stream, "the stream");
   const ogg = options.format === "ogg";
   const files: PresetFile[] = [];
@@ -283,16 +290,24 @@ async function write(
   if (layers !== undefined) {
     const layersAt = inProject(project, layers, "the layer set");
     layersBefore = await read(layers);
-    const uid = layersBefore === undefined ? undefined : resourceHeader(layersBefore)?.uid;
+    const header = layersBefore === undefined ? undefined : resourceHeader(layersBefore);
+    // Another resource at the path is the developer's: refused, never replaced.
+    if (layersBefore !== undefined && header?.type !== "AudioStreamSynchronized")
+      throw new GodotInputError(
+        `${layers} is not an AudioStreamSynchronized resource (it is ${header?.type ?? "no Godot text resource"}); move it or set options.layers`,
+      );
+    const uid = header?.uid;
     const streams: string[] = [];
-    for (const member of asset.layerSet!.members) {
-      const memberAt = inProject(project, member.path, "a layer");
-      if (member.path !== asset.media) {
-        const wav = await read(member.path);
-        if (wav === undefined)
-          throw new GodotInputError(`the layer ${member.path} (${member.assetId}) cannot be read`);
-        scratch[memberAt] = wav;
-        const imported = await read(`${member.path}.import`);
+    for (const member of members!) {
+      const memberAt = inProject(project, member.stream, "a layer");
+      if (member.stream !== stream) {
+        const bytes = await read(member.stream);
+        if (bytes === undefined)
+          throw new GodotInputError(
+            `the layer ${member.stream} (${member.assetId}) cannot be read`,
+          );
+        scratch[memberAt] = bytes;
+        const imported = await read(`${member.stream}.import`);
         if (imported !== undefined) scratch[`${memberAt}.import`] = imported;
       }
       if (!imports.includes(`res://${memberAt}`)) imports.push(`res://${memberAt}`);
@@ -460,7 +475,7 @@ async function check(
   read: TargetRead,
 ): Promise<string[]> {
   const asset = audioAsset(ctx);
-  const { project, stream, randomizer, layers } = layoutOf(asset, options);
+  const { project, stream, randomizer, layers, members } = layoutOf(asset, options);
   const streamAt = inProject(project, stream, "the stream");
   const problems: string[] = [];
   if (asset.loop !== undefined) {
@@ -495,7 +510,7 @@ async function check(
     problems.push(
       ...(await layersProblems(
         layers,
-        asset.layerSet!.members.map((m) => inProject(project, m.path, "a layer")),
+        members!.map((m) => inProject(project, m.stream, "a layer")),
         read,
       )),
     );
