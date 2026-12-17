@@ -20,7 +20,7 @@
  *   node scripts/nb3-transparency-probe.ts [--work <dir>] [--dry-run]
  *
  * Writes `bench/nb3-transparency/results.json` and each image as `<variant>-<n>.png`. Needs
- * AI_GATEWAY_API_KEY (or VERCEL_AI_GATEWAY_API_KEY); AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL,
+ * VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL,
  * is the gateway endpoint. `--dry-run` prints the planned calls and their forecast and calls nothing.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -99,9 +99,9 @@ function gatewayBaseURL(): string | undefined {
   return relay ? `${relay.replace(/\/$/, "")}/v4/ai` : undefined;
 }
 
-const apiKey = process.env["AI_GATEWAY_API_KEY"] ?? process.env["VERCEL_AI_GATEWAY_API_KEY"];
+const apiKey = process.env["VERCEL_AI_GATEWAY_API_KEY"];
 if (!apiKey) {
-  console.error("nb3-transparency-probe: AI_GATEWAY_API_KEY is not set");
+  console.error("nb3-transparency-probe: VERCEL_AI_GATEWAY_API_KEY is not set");
   process.exit(2);
 }
 const baseURL = gatewayBaseURL();
