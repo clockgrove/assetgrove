@@ -1,6 +1,6 @@
 # OpenRouter
 
-The `openrouter` adapter is an alternative to the `vercel-ai-gateway` adapter: one key, the same 2D routes, plus sound effects and ambience. It calls OpenRouter's own API at `https://openrouter.ai/api/v1` through the official SDK, `@openrouter/sdk` ([why](decisions.md#openrouter-through-its-own-sdk-1151-2026-12-16)). 3D stays on Tripo.
+The `openrouter` adapter is an alternative to the `vercel-ai-gateway` adapter: one key, the same 2D routes, plus sound effects and ambience. It calls OpenRouter's own API at `https://openrouter.ai/api/v1` ([how](decisions.md#openrouter-requests-written-here-vision-on-the-ai-sdk-1151-2026-12-16)). 3D stays on Tripo.
 
 ## Setup
 

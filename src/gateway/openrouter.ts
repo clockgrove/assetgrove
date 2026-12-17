@@ -1,9 +1,8 @@
-import type { OpenRouter } from "@openrouter/sdk";
+import type { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { decodeAudio, encodeWav } from "../audio/engine.ts";
-import { BudgetExceededError } from "../budget.ts";
 import { ProviderError } from "../errors.ts";
 import { sniffMediaType } from "../request.ts";
-import { isQuotaRefusal, ProviderQuotaError } from "./failure.ts";
+import { providerFailure } from "./failure.ts";
 import type {
   AudioRequest,
   AudioResult,
@@ -20,7 +19,7 @@ import type {
   VisionRequest,
   VisionResult,
 } from "./provider.ts";
-import { requestIdOf } from "./structured.ts";
+import { jsonText, requestIdOf, userMessage } from "./structured.ts";
 
 /** OpenRouter's fixed endpoint, at its SDK's own server URL; settings never move it. */
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
@@ -38,9 +37,9 @@ export const OPENROUTER_AUDIO_MODELS: Readonly<
 };
 
 /** Every request routes only to providers that do not collect its data (#1151). */
-const DENY = { dataCollection: "deny" } as const;
+const DENY = { data_collection: "deny" } as const;
 
-type Sdk = typeof import("@openrouter/sdk");
+type Client = ReturnType<typeof createOpenAICompatible>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,16 +61,16 @@ function ownOptions(providerOptions: Record<string, Record<string, unknown>> | u
   return { own, provider: { ...(isRecord(provider) ? provider : {}), ...DENY } };
 }
 
-/** The token counts a call reported, reasoning included, each only when reported. */
+/** The token counts a response's `usage` reported, reasoning included, each only when reported. */
 function tokensOf(usage: unknown): { tokens?: TokenCounts } {
   if (!isRecord(usage)) return {};
-  const details = isRecord(usage["completionTokensDetails"])
-    ? usage["completionTokensDetails"]
+  const details = isRecord(usage["completion_tokens_details"])
+    ? usage["completion_tokens_details"]
     : {};
   const counts = Object.entries({
-    input: toNumber(usage["promptTokens"] ?? usage["inputTokens"]),
-    output: toNumber(usage["completionTokens"] ?? usage["outputTokens"]),
-    reasoning: toNumber(details["reasoningTokens"]),
+    input: toNumber(usage["prompt_tokens"] ?? usage["input_tokens"]),
+    output: toNumber(usage["completion_tokens"] ?? usage["output_tokens"]),
+    reasoning: toNumber(details["reasoning_tokens"]),
   }).filter((e): e is [string, number] => e[1] !== undefined);
   return counts.length > 0 ? { tokens: Object.fromEntries(counts) } : {};
 }
@@ -82,14 +81,28 @@ const costOf = (usage: unknown): { costUsd?: number } => {
   return cost === undefined ? {} : { costUsd: cost };
 };
 
+/** A failed request: OpenRouter's status, its error code and message, never the body. */
+class OpenRouterHttpError extends Error {
+  readonly statusCode: number;
+  readonly data: { error: Record<string, unknown> };
+  constructor(statusCode: number, error: Record<string, unknown>) {
+    super(typeof error["message"] === "string" ? error["message"] : `HTTP ${statusCode}`);
+    this.statusCode = statusCode;
+    const code = error["code"];
+    // failureFacts reads a string code; OpenRouter's is often the status itself.
+    this.data = { error: { ...(typeof code === "string" && { code }) } };
+  }
+}
+
 /**
- * The OpenRouter adapter (#1151), through OpenRouter's official SDK, `@openrouter/sdk`, given the
- * guarded `fetch`, the key explicitly and retries off, so a paid call is never repeated by the SDK.
- * Images on the images API (`input_references`), vision on chat completions, typed decisions on
- * the Decisions API, audio on the speech endpoint. Every request sets `provider.data_collection`
- * to `deny`. A call settles at the cost its response reports; one that reports none (speech) at
- * the generation's recorded cost (`GET /generation`), else its listed price. The key's own
- * spending limit is read from `GET /key`.
+ * The OpenRouter adapter (#1151). Vision goes through chat completions on the AI SDK's
+ * OpenAI-compatible provider. Images (`POST /images`, references as `input_references`), typed
+ * decisions (`POST /decisions`), audio (`POST /audio/speech`) and the free key and generation
+ * lookups are plain JSON requests, because no SDK without an install script covers them
+ * (docs/decisions.md). Every request goes through the guarded `fetch`, once (no retries), and sets
+ * `provider.data_collection` to `deny`. A call settles at the cost its response reports; one that
+ * reports none (speech) at the generation's recorded cost (`GET /generation`), else its listed
+ * price. The key's own spending limit is read from `GET /key`.
  */
 export class OpenRouterProvider implements GenerationProvider {
   readonly billing: Billing;
@@ -99,7 +112,7 @@ export class OpenRouterProvider implements GenerationProvider {
   readonly #keyAttached: boolean;
   readonly #keyEnv: string;
   readonly #fetch: typeof fetch;
-  readonly #sdk: () => Promise<Sdk>;
+  #chat: Client | undefined;
 
   constructor(options: {
     apiKey: string | undefined;
@@ -107,14 +120,11 @@ export class OpenRouterProvider implements GenerationProvider {
     keyEnv?: string;
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
     fetch?: typeof fetch;
-    /** Tests only: the SDK's import. */
-    sdk?: () => Promise<Sdk>;
   }) {
     this.#keyAttached = options.keyAttached === true;
     this.#apiKey = this.#keyAttached ? undefined : options.apiKey || undefined;
     this.#keyEnv = options.keyEnv ?? "OPENROUTER_API_KEY";
     this.#fetch = options.fetch ?? fetch;
-    this.#sdk = options.sdk ?? (() => import("@openrouter/sdk"));
     this.billing = {
       adapter: "openrouter",
       providerId: "openrouter",
@@ -128,51 +138,62 @@ export class OpenRouterProvider implements GenerationProvider {
     };
   }
 
-  /**
-   * A client for one call; `seen` gets the response, whose headers carry the generation id. The SDK
-   * is imported on first use, so a process that never calls OpenRouter never loads it.
-   */
-  async #client(label: string, seen?: { response?: Response }): Promise<OpenRouter> {
+  #needKey(label: string): void {
     if (this.#apiKey === undefined && !this.#keyAttached)
       throw new ProviderError(
         `openrouter ${label}: ${this.#keyEnv} is not set; the key must come from the environment, or the platform attaches it (keyAttached)`,
       );
-    const { OpenRouter, HTTPClient } = await this.#sdk();
-    const httpClient = new HTTPClient({ fetcher: (input, init) => this.#fetch(input, init) });
-    if (seen !== undefined)
-      httpClient.addHook("response", (response) => {
-        seen.response = response;
-      });
-    return new OpenRouter({
-      ...(this.#apiKey !== undefined && { apiKey: this.#apiKey }),
-      serverURL: OPENROUTER_BASE_URL,
-      httpClient,
-      retryConfig: { strategy: "none" },
+  }
+
+  /** The guarded `fetch` with the key as a Bearer header, or none when the platform attaches it. */
+  #send = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const headers = new Headers(init?.headers);
+    headers.delete("authorization");
+    if (this.#apiKey !== undefined) headers.set("authorization", `Bearer ${this.#apiKey}`);
+    return this.#fetch(input, { ...init, headers });
+  };
+
+  /** One request to `path`; a non-2xx answer throws OpenRouter's status, code and message. */
+  async #request(label: string, path: string, body?: unknown): Promise<Response> {
+    this.#needKey(label);
+    const response = await this.#send(`${OPENROUTER_BASE_URL}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      ...(body !== undefined && {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
     });
+    if (!response.ok) {
+      const parsed: unknown = await response.json().catch(() => undefined);
+      const error = isRecord(parsed) && isRecord(parsed["error"]) ? parsed["error"] : {};
+      throw new OpenRouterHttpError(response.status, error);
+    }
+    return response;
+  }
+
+  async #json(label: string, path: string, body?: unknown) {
+    const response = await this.#request(label, path, body);
+    const parsed: unknown = await response.json();
+    if (!isRecord(parsed)) throw new ProviderError(`openrouter ${label}: the answer is not JSON`);
+    return { json: parsed, response };
   }
 
   async #guard<T>(label: string, call: () => Promise<T>): Promise<T> {
     try {
       return await call();
     } catch (error) {
-      throw openrouterFailure(label, error);
+      throw providerFailure("openrouter", label, error);
     }
   }
 
-  /**
-   * The key's own spending limit, its reset and its usage (`GET /key`); spends nothing. The SDK
-   * checks every field of the key's record; one it refuses that this reading does not use leaves
-   * the record read as sent (`lookedUp`).
-   */
+  /** The key's own spending limit, its reset and its usage (`GET /key`); spends nothing. */
   async keyReading(): Promise<LimitReading> {
-    const client = await this.#client("key");
-    const data = await this.#guard("key", () =>
-      lookedUp(() => client.apiKeys.getCurrentKeyMetadata()),
-    );
-    const usd = field(data, "limit", "limit");
-    const used = toNumber(field(data, "usage", "usage"));
-    const remaining = toNumber(field(data, "limitRemaining", "limit_remaining"));
-    const period = field(data, "limitReset", "limit_reset");
+    const { json } = await this.#guard("key", () => this.#json("key", "/key"));
+    const data = isRecord(json["data"]) ? json["data"] : {};
+    const usd = data["limit"];
+    const used = toNumber(data["usage"]);
+    const remaining = toNumber(data["limit_remaining"]);
+    const period = data["limit_reset"];
     if ((usd !== null && toNumber(usd) === undefined) || used === undefined)
       throw new ProviderError("openrouter key: no limit or usage returned");
     return {
@@ -195,12 +216,15 @@ export class OpenRouterProvider implements GenerationProvider {
   async generationCost(requestId: string): Promise<number | null | undefined> {
     if (!requestId.startsWith("gen-")) return null;
     if (this.#apiKey === undefined && !this.#keyAttached) return undefined;
-    const client = await this.#client("generation");
     try {
-      const data = await lookedUp(() => client.generations.getGeneration({ id: requestId }));
-      return toNumber(field(data, "totalCost", "total_cost")) ?? null;
+      const { json } = await this.#json(
+        "generation",
+        `/generation?id=${encodeURIComponent(requestId)}`,
+      );
+      const data = isRecord(json["data"]) ? json["data"] : {};
+      return toNumber(data["total_cost"]) ?? null;
     } catch (error) {
-      const status = (error as { statusCode?: unknown }).statusCode;
+      const status = error instanceof OpenRouterHttpError ? error.statusCode : undefined;
       return status === 400 || status === 401 || status === 403 ? null : undefined;
     }
   }
@@ -230,83 +254,80 @@ export class OpenRouterProvider implements GenerationProvider {
    * `resolution`, else the route's size. The images API takes no thinking cap or mask.
    */
   async generateImage(req: ImageRequest): Promise<ImageResult> {
-    const seen: { response?: Response } = {};
-    const client = await this.#client("image", seen);
     const { own, provider } = ownOptions(req.providerOptions);
     const sent = req.languageImage;
-    const result = await this.#guard("image", () =>
-      client.images.generate({
-        imageGenerationRequest: {
-          ...own,
-          model: req.model,
-          prompt: req.prompt,
-          ...(req.references.length > 0 && {
-            inputReferences: req.references.map((r) => ({
-              type: "image_url" as const,
-              imageUrl: { url: dataUrl(r) },
-            })),
-          }),
-          ...(sent?.aspectRatio !== undefined && { aspectRatio: sent.aspectRatio as never }),
-          ...(sent?.imageSize !== undefined && { resolution: sent.imageSize as never }),
-          ...(sent === undefined && req.size !== undefined && { size: req.size }),
-          ...(req.seed !== undefined && { seed: req.seed }),
-          responseFormat: "b64_json",
-          provider,
-        },
+    const { json, response } = await this.#guard("image", () =>
+      this.#json("image", "/images", {
+        ...own,
+        model: req.model,
+        prompt: req.prompt,
+        ...(req.references.length > 0 && {
+          input_references: req.references.map((r) => ({
+            type: "image_url",
+            image_url: { url: dataUrl(r) },
+          })),
+        }),
+        ...(sent?.aspectRatio !== undefined && { aspect_ratio: sent.aspectRatio }),
+        ...(sent?.imageSize !== undefined && { resolution: sent.imageSize }),
+        ...(sent === undefined && req.size !== undefined && { size: req.size }),
+        ...(req.seed !== undefined && { seed: req.seed }),
+        response_format: "b64_json",
+        provider,
       }),
     );
-    const images = result.data.flatMap((d) => {
-      if (typeof d.b64Json !== "string") return [];
-      const bytes = new Uint8Array(Buffer.from(d.b64Json, "base64"));
-      return [{ mediaType: d.mediaType ?? sniffMediaType(bytes), bytes }];
+    const data = Array.isArray(json["data"]) ? json["data"] : [];
+    const images = data.flatMap((d: unknown) => {
+      if (!isRecord(d) || typeof d["b64_json"] !== "string") return [];
+      const bytes = new Uint8Array(Buffer.from(d["b64_json"], "base64"));
+      const mediaType = typeof d["media_type"] === "string" ? d["media_type"] : undefined;
+      return [{ mediaType: mediaType ?? sniffMediaType(bytes), bytes }];
     });
     if (images.length === 0)
       throw new ProviderError(`openrouter image: ${req.model} returned no image`);
     return {
       images,
-      ...requestIdOf(seen.response?.headers.get("x-generation-id")),
-      ...costOf(result.usage),
-      ...tokensOf(result.usage),
+      ...requestIdOf(response.headers.get("x-generation-id")),
+      ...costOf(json["usage"]),
+      ...tokensOf(json["usage"]),
     };
   }
 
+  /** Vision on chat completions, through the AI SDK's OpenAI-compatible provider. */
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
-    const client = await this.#client("vision");
+    this.#needKey("vision");
+    const [{ createOpenAICompatible }, ai] = await Promise.all([
+      import("@ai-sdk/openai-compatible"),
+      import("ai"),
+    ]);
+    this.#chat ??= createOpenAICompatible({
+      name: "openrouter",
+      baseURL: OPENROUTER_BASE_URL,
+      fetch: this.#send,
+    });
+    const chat = this.#chat;
     const { own, provider } = ownOptions(req.providerOptions);
     const result = await this.#guard("vision", () =>
-      client.chat.send({
-        chatRequest: {
-          ...own,
-          model: req.model,
-          stream: false,
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "text", text: req.prompt },
-                ...req.images.map((i) => ({
-                  type: "image_url" as const,
-                  imageUrl: { url: dataUrl(i) },
-                })),
-              ],
-            },
-          ],
-          ...(req.json && { responseFormat: { type: "json_object" as const } }),
-          ...(req.maxOutputTokens !== undefined && { maxTokens: req.maxOutputTokens }),
-          provider,
-        },
+      ai.generateText({
+        model: chat.chatModel(req.model),
+        // One request per reservation: an SDK retry would resend a paid call.
+        maxRetries: 0,
+        // The body carries OpenRouter's `usage.cost`, which the SDK's usage leaves out.
+        include: { responseBody: true },
+        messages: userMessage(req.prompt, req.images),
+        ...(req.json && { output: jsonText(ai.Output) }),
+        ...(req.maxOutputTokens !== undefined && { maxOutputTokens: req.maxOutputTokens }),
+        providerOptions: { openrouter: { ...own, provider } } as never,
       }),
     );
-    const content: unknown = result.choices[0]?.message.content;
-    const text =
-      typeof content === "string"
-        ? content
-        : Array.isArray(content)
-          ? content
-              .map((p: unknown) => (isRecord(p) && typeof p["text"] === "string" ? p["text"] : ""))
-              .join("")
-          : "";
-    return { text, ...requestIdOf(result.id), ...costOf(result.usage), ...tokensOf(result.usage) };
+    const body: Record<string, unknown> = isRecord(result.response.body)
+      ? result.response.body
+      : {};
+    return {
+      text: result.text,
+      ...requestIdOf(result.response.id, body["id"]),
+      ...costOf(body["usage"]),
+      ...tokensOf(body["usage"]),
+    };
   }
 
   /**
@@ -314,16 +335,14 @@ export class OpenRouterProvider implements GenerationProvider {
    * each image as an asset, referenced in order from `state`. A Boolean is a `noul` question.
    */
   async decide(req: DecisionRequest): Promise<DecisionResult> {
-    const seen: { response?: Response } = {};
-    const client = await this.#client("decide", seen);
     const q = req.question;
     const question =
       q.type === "score"
-        ? { type: "score" as const, instructions: q.instructions, criteria: q.levels }
+        ? { type: "score", instructions: q.instructions, criteria: q.levels }
         : q.type === "choice"
-          ? { type: "choice" as const, instructions: q.instructions, criteria: q.options }
+          ? { type: "choice", instructions: q.instructions, criteria: q.options }
           : {
-              type: "noul" as const,
+              type: "noul",
               instructions: q.instructions,
               criteria: {
                 ...(q.whenTrue !== undefined && { true: q.whenTrue }),
@@ -337,30 +356,25 @@ export class OpenRouterProvider implements GenerationProvider {
           throw new ProviderError(
             `openrouter decide: decision models take PNG or JPEG images, not ${image.mediaType}`,
           );
-        return [
-          `image-${i + 1}`,
-          {
-            type: "image" as const,
-            format: format as "png" | "jpg" | "jpeg",
-            dataBase64: Buffer.from(image.bytes).toString("base64"),
-          },
-        ];
+        const asset = {
+          type: "image",
+          format,
+          data_base64: Buffer.from(image.bytes).toString("base64"),
+        };
+        return [`image-${i + 1}`, asset];
       }),
     );
-    const result = await this.#guard("decide", () =>
-      client.decisions.create({
-        decisionsV1Request: {
-          model: req.model,
-          state: [req.prompt, ...Object.keys(assets)],
-          ...(req.images.length > 0 && { assets }),
-          questions: { answer: question },
-          provider: DENY,
-        },
+    const { json, response } = await this.#guard("decide", () =>
+      this.#json("decide", "/decisions", {
+        model: req.model,
+        state: [req.prompt, ...Object.keys(assets)],
+        ...(req.images.length > 0 && { assets }),
+        questions: { answer: question },
+        provider: DENY,
       }),
     );
-    const raw: Record<string, unknown> = isRecord(result.answers["answer"])
-      ? result.answers["answer"]
-      : {};
+    const answers = isRecord(json["answers"]) ? json["answers"] : {};
+    const raw = isRecord(answers["answer"]) ? answers["answer"] : {};
     const probabilities = isRecord(raw["probabilities"])
       ? { probabilities: raw["probabilities"] as Record<string, number> }
       : {};
@@ -379,8 +393,8 @@ export class OpenRouterProvider implements GenerationProvider {
     return {
       answer,
       decisionSource: "decision-model",
-      ...requestIdOf(result.id, seen.response?.headers.get("x-generation-id")),
-      ...costOf(result.usage),
+      ...requestIdOf(json["id"], response.headers.get("x-generation-id")),
+      ...costOf(json["usage"]),
       ...(confidence !== undefined && { confidence }),
     };
   }
@@ -393,24 +407,19 @@ export class OpenRouterProvider implements GenerationProvider {
    */
   async generateAudio(request: AudioRequest): Promise<AudioResult> {
     const model = this.#audioModel(request);
-    const seen: { response?: Response } = {};
-    const client = await this.#client("audio", seen);
     const { own, provider } = ownOptions(request.providerOptions);
-    const stream = await this.#guard("audio", () =>
-      client.tts.createSpeech({
-        speechRequest: {
-          ...own,
-          model: request.model,
-          input: request.prompt,
-          responseFormat: "pcm",
-          provider,
-        },
-      }),
-    );
-    const pcm = new Uint8Array(await new Response(stream).arrayBuffer());
-    const type = seen.response?.headers.get("content-type") ?? "";
-    const audio = pcmWav(pcm, type);
-    const generation = seen.response?.headers.get("x-generation-id") ?? undefined;
+    const { pcm, response } = await this.#guard("audio", async () => {
+      const response = await this.#request("audio", "/audio/speech", {
+        ...own,
+        model: request.model,
+        input: request.prompt,
+        response_format: "pcm",
+        provider,
+      });
+      return { pcm: new Uint8Array(await response.arrayBuffer()), response };
+    });
+    const audio = pcmWav(pcm, response.headers.get("content-type") ?? "");
+    const generation = response.headers.get("x-generation-id") ?? undefined;
     const recorded = generation === undefined ? undefined : await this.generationCost(generation);
     const costUsd = typeof recorded === "number" ? recorded : audio.seconds * model.usdPerSecond;
     return {
@@ -420,29 +429,6 @@ export class OpenRouterProvider implements GenerationProvider {
     };
   }
 }
-
-/**
- * A free lookup's `data`: as the SDK parsed it, or, when the SDK refuses the answer of a 200 for a
- * field it requires (its records hold some forty), as OpenRouter sent it, so a lookup reads its few
- * fields whatever else the record lacks. Any other failure is thrown.
- */
-async function lookedUp(call: () => Promise<{ data: unknown }>): Promise<Record<string, unknown>> {
-  let value: unknown;
-  try {
-    value = (await call()).data;
-  } catch (error) {
-    const raw = (error as { name?: unknown; rawValue?: unknown }).rawValue;
-    if ((error as { name?: unknown }).name !== "ResponseValidationError" || !isRecord(raw))
-      throw error;
-    value = raw["data"];
-  }
-  if (!isRecord(value)) throw new ProviderError("openrouter: the lookup returned no data");
-  return value;
-}
-
-/** A field of a lookup's `data`: by the SDK's name, else by OpenRouter's. */
-const field = (data: Record<string, unknown>, parsed: string, sent: string): unknown =>
-  Object.hasOwn(data, parsed) ? data[parsed] : data[sent];
 
 /**
  * Raw 16-bit little-endian PCM as a WAV, at the rate and channels its content type names
@@ -468,40 +454,4 @@ export function pcmWav(pcm: Uint8Array, contentType: string): { wav: Uint8Array;
   // The engine reads back what it wrote: a WAV the rest of core takes.
   decodeAudio(wav);
   return { wav, seconds: frames / rate };
-}
-
-/**
- * The error for a failed call: OpenRouter's status, error code and message, never the body or the
- * key. HTTP 402 (no credit, or the key's limit reached) is a spend refusal, `cap_refused`.
- */
-export function openrouterFailure(label: string, error: unknown): Error {
-  if (error instanceof ProviderError || error instanceof BudgetExceededError) return error;
-  const e = isRecord(error) || error instanceof Error ? (error as Record<string, unknown>) : {};
-  const status = toNumber(e["statusCode"]);
-  const inner = isRecord(e["error"]) ? e["error"] : undefined;
-  const code = inner?.["code"];
-  const said = typeof inner?.["message"] === "string" ? inner["message"] : undefined;
-  const body = typeof e["body"] === "string" ? e["body"].trim() : "";
-  let message = said ?? (error instanceof Error ? error.message : String(error));
-  if (body !== "" && message.includes(body)) message = "request failed";
-  const providerCode = code === undefined || code === null ? undefined : String(code);
-  const detail = [
-    status !== undefined ? `HTTP ${status}` : undefined,
-    providerCode !== undefined && providerCode !== String(status)
-      ? `code ${providerCode}`
-      : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(", ");
-  const text = `openrouter ${label}: ${message}${detail ? ` (${detail})` : ""}`;
-  if (isQuotaRefusal({ message, ...(status !== undefined && { status }) }))
-    return new ProviderQuotaError(
-      `refused: ${text}; the provider's own limit for this key is reached`,
-      status,
-      providerCode,
-    );
-  return new ProviderError(text, {
-    ...(status !== undefined && { status }),
-    ...(providerCode !== undefined && { providerCode }),
-  });
 }

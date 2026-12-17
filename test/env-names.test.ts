@@ -23,6 +23,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 /** Every environment name the program may read. */
 const ALLOWED = [
   "VERCEL_AI_GATEWAY_API_KEY",
+  "OPENROUTER_API_KEY",
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",

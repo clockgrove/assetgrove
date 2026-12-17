@@ -1450,12 +1450,16 @@ By kind of asset, from the bench above:
 
 **No operation, default or route changes here; the maintainer decides.**
 
-## OpenRouter through its own SDK (#1151, 2026-12-16)
+## OpenRouter requests written here, vision on the AI SDK (#1151, 2026-12-16)
 
-The `openrouter` adapter calls OpenRouter's API through `@openrouter/sdk`, its official SDK (Apache-2.0, one dependency, zod; its install script, a type check, is not run). Looked at: `@ai-sdk/openai-compatible`, already a dependency, covers chat completions only. OpenRouter's images, speech, Decisions, key and generation endpoints are outside it, and two SDKs for one host would split its error and header handling.
+The `openrouter` adapter sends vision through `@ai-sdk/openai-compatible`, already a dependency. OpenRouter's chat completions are OpenAI-compatible, and the response body gives each call's `usage.cost`.
 
-Decisions go to OpenRouter's Decisions API (`POST /decisions`), not to chat completions with a schema: the decider is a typed decision model there too, and the answer carries its own probabilities, confidence and cost.
+Its other requests are written here: images (`POST /images`), typed decisions (`POST /decisions`), speech (`POST /audio/speech`), and the free key and generation lookups. Each is one JSON request through the guarded `fetch`. What was looked at:
 
-The SDK validates every field of each answer. For the two free lookups, the key's limit (`GET /key`) and a generation's cost (`GET /generation`), a 200 the SDK refuses over a field the lookup does not read is read as sent. The record holds some forty fields and the lookup reads at most four, so a field OpenRouter adds, drops or renames elsewhere in it never stops a limit check or a settle. Paid calls stay strict.
+- `@openrouter/sdk`, OpenRouter's official SDK, covers all of them, but runs an install script (`postinstall`). Under pnpm 12, installing Assetgrove then stops with `ERR_PNPM_IGNORED_BUILDS` (test/package.test.ts).
+- `@openrouter/ai-sdk-provider` covers chat and decisions, the latter on the alpha endpoint. It does not cover images, speech or the lookups, so it would add a dependency and leave most of the requests still written here.
+- `@ai-sdk/openai-compatible` takes images only as the OpenAI images API shapes them. OpenRouter's `input_references`, `aspect_ratio` and `resolution` are not that shape, and its speech and lookups are outside the package.
 
-Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused), and the WAV master is written from it with core's encoder; the content type gives the rate and channels.
+Decisions go to the Decisions API, not to chat completions with a schema. The decider is a typed decision model there too, and its answer carries probabilities, confidence and cost.
+
+Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused). Core's encoder writes the WAV master from it, at the rate and channels the content type names.
