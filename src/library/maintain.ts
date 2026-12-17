@@ -59,6 +59,8 @@ import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
 import { relationshipGraph } from "./relations.ts";
+import { layerFrames, layerSets, stemEditOf } from "../audio/layer-set.ts";
+import type { LayerCard } from "../audio/layer-set.ts";
 import {
   checkReviewPaths,
   currentVersion,
@@ -84,6 +86,8 @@ export interface LibraryProblem {
   code: string;
   reference?: string;
   message?: string;
+  /** For `layer_set_length`: each measured member of the set and its frame count. */
+  members?: { assetId: string; frames: number }[];
 }
 
 interface Asset {
@@ -410,6 +414,41 @@ async function gather(config: LibraryConfig, problems: LibraryProblem[]): Promis
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** A layer set whose measured members differ in frame count. */
+async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise<LibraryProblem[]> {
+  const cards: LayerCard[] = [];
+  for (const asset of assets) {
+    const data = asset.card?.parsed.data;
+    if (data === undefined || data["kind"] !== "music") continue;
+    const edit = stemEditOf(data);
+    const lock = data["lock"] as { sha256?: unknown } | undefined;
+    cards.push({
+      id: asset.id,
+      dir: asset.dir,
+      ...(typeof data["resource"] === "string" && { resource: data["resource"] }),
+      ...(typeof lock?.sha256 === "string" && { sha256: lock.sha256 }),
+      ...(edit !== undefined && { edit }),
+    });
+  }
+  const problems: LibraryProblem[] = [];
+  for (const set of layerSets(cards).values()) {
+    const members: { assetId: string; frames: number }[] = [];
+    for (const card of [set.root, ...set.members]) {
+      const measured = await layerFrames(card);
+      if ("frames" in measured) members.push({ assetId: card.id, frames: measured.frames });
+    }
+    if (new Set(members.map((m) => m.frames)).size < 2) continue;
+    problems.push({
+      file: rel(config, join(set.root.dir, `${set.root.id}.md`)),
+      code: "layer_set_length",
+      reference: set.root.id,
+      message: `layer set "${set.root.id}": ${members.map((m) => `${m.assetId} ${m.frames} frames`).join(", ")}`,
+      members,
+    });
+  }
+  return problems;
+}
+
 /** Compares the records with their projections; collects the problems, layout-only differences and writes. */
 export async function readLibrary(
   profile: TargetProfile,
@@ -425,6 +464,8 @@ export async function readLibrary(
   // A card or record that cannot be read leaves its folders' projections underivable: that problem
   // is reported once, not again as a mismatch of the index and log it would have fed.
   const broken = new Set(problems.map((p) => dirname(join(config.root, p.file))));
+  // A layer set's lengths leave every projection derivable (docs/audio.md).
+  problems.push(...(await layerSetProblems(config, assets)));
   const problem = (path: string, code: string) => problems.push({ file: rel(config, path), code });
 
   // Records: review records in canonical layout; cards' machine fields; media in LFS.
