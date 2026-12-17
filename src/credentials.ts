@@ -335,6 +335,11 @@ export interface CredentialClaim {
   title: string;
   /** For an adopted hand edit: the AI-made original, carried as the `parentOf` ingredient. */
   original?: { bytes: Uint8Array; mediaType: string; title: string };
+  /**
+   * For a re-encoded audio master: the provider's own file, whose embedded C2PA manifest the
+   * output was made from, carried as the `componentOf` ingredient.
+   */
+  vendor?: { bytes: Uint8Array; mediaType: string; title: string };
 }
 
 const IPTC = "http://cv.iptc.org/newscodes/digitalsourcetype/";
@@ -492,6 +497,12 @@ export async function signCredentials(
       definition: { title: claim.original.title, relationship: "parentOf", label: "original" },
       mediaType: claim.original.mediaType,
       bytes: claim.original.bytes,
+    });
+  } else if (claim.vendor && (await vendorManifest(claim.vendor.bytes, claim.vendor.mediaType))) {
+    ingredients.push({
+      definition: { title: `vendor ${claim.title}`, relationship: "componentOf", label: "vendor" },
+      mediaType: claim.vendor.mediaType,
+      bytes: claim.vendor.bytes,
     });
   } else if (await vendorManifest(bytes, mediaType)) {
     // A vendor's manifest in the source is replaced by ours; it stays as an ingredient. A
@@ -715,6 +726,8 @@ export async function credentialed(
     if (
       read !== undefined &&
       problem === undefined &&
+      (claim.vendor === undefined ||
+        read.ingredients.some((i) => i.relationship === "componentOf")) &&
       read.inputSha256 === sha256(bytes) &&
       read.certificateSha256 === signer.record.certificateSha256
     )

@@ -1,4 +1,5 @@
 import { shapeAudioHandoff } from "./audio/handoff.ts";
+import { PROVIDER_SOURCE_ARTIFACT } from "./audio/kinds.ts";
 import type { RuleFinding } from "./project-rules.ts";
 import { canCarryMark, markableMediaType, markProblems } from "./handoff/mark-check.ts";
 import {
@@ -433,6 +434,11 @@ export interface TargetWrite {
     /** Run under the library write lock before the first write; it throws to stop the adopt. */
     underLock?: () => Promise<void>;
   };
+  /**
+   * The provider's own WAV, whose embedded C2PA manifest the re-encoded master was made from: the
+   * master's credentials name it as a `componentOf` ingredient.
+   */
+  vendorSource?: Uint8Array;
 }
 
 /** What a hand-off wrote into the library (docs/library.md). */
@@ -1029,7 +1035,13 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     contentSha256 = sha256(output.bytes);
     // The path is rendered first to find the file already there, then again with the signed bytes.
     const rel = renderString(layout.media, context, "layout.media");
-    output.bytes = await sign(rel, output.bytes, output.mediaType, write.adopt?.original);
+    output.bytes = await sign(
+      rel,
+      output.bytes,
+      output.mediaType,
+      write.adopt?.original,
+      write.vendorSource,
+    );
     (context["output"] as Record<string, unknown>)["sha256"] = sha256(output.bytes);
   }
   const mediaRel = renderString(layout.media, context, "layout.media");
@@ -1389,8 +1401,9 @@ function credentialSigner(
   bytes: Uint8Array,
   mediaType: string,
   original?: Uint8Array,
+  vendor?: Uint8Array,
 ) => Promise<Uint8Array> {
-  return async (rel, bytes, mediaType, original) => {
+  return async (rel, bytes, mediaType, original, vendor) => {
     const path = targetPath(guard, rel);
     const existing = await readFile(path).then(
       (data) => new Uint8Array(data),
@@ -1403,6 +1416,7 @@ function credentialSigner(
       models,
       title,
       ...(original !== undefined && { original: { bytes: original, mediaType, title } }),
+      ...(vendor !== undefined && { vendor: { bytes: vendor, mediaType, title } }),
     };
     return credentialed(bytes, mediaType, claim, signer, assetgroveVersion(), existing);
   };
@@ -1740,6 +1754,15 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       ...(staged.extra !== undefined && { extra: staged.extra }),
     });
   }
+  const providerSource = candidate.artifacts?.find(
+    (path) => posix.basename(path) === PROVIDER_SOURCE_ARTIFACT,
+  );
+  const vendorSource =
+    candidate.mediaType === "audio/wav" && providerSource !== undefined
+      ? new Uint8Array(
+          await readFile(join(options.runDir, readRecordPath(providerSource, "staged artifact"))),
+        )
+      : undefined;
   const fields = { ...candidate.fields, ...options.fields };
   // A 3D output takes the shape its target declares: clip fields, side images (assetgrove#137).
   const targetDir = resolve(options.targetDir);
@@ -1791,6 +1814,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       answers: { version: record.changeRequest.version, answers: record.changeRequest.answers },
     }),
     ...(candidate.summary !== undefined && { summary: candidate.summary }),
+    ...(vendorSource !== undefined && { vendorSource }),
     candidateReview: {
       path: join(options.runDir, "reviews", `${candidate.id}.review.json`),
       root: resolve(options.runDir),
