@@ -389,7 +389,8 @@ export async function confirmOnGithub(
   const verdicts: Exclude<Verdict, { decision: "none" }>[] = [];
   const unpushed: string[] = [];
   for (const pull of carrying) {
-    if (pull.head.repo?.full_name !== config.repository) {
+    // GitHub's names are case-insensitive; `full_name` has the canonical case.
+    if (pull.head.repo?.full_name.toLowerCase() !== config.repository.toLowerCase()) {
       ignored.push({ url: pull.html_url, reason: "its branch is in another repository" });
       continue;
     }
