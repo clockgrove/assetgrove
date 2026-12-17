@@ -302,7 +302,8 @@ function audioSpend(profilePath: string) {
     .filter(Boolean)
     .map((l) => JSON.parse(l));
   const mine = entries.filter(
-    (e) => e.op === "reserve" && e.target === profilePath && e.route.includes(":audio:"),
+    (e) =>
+      e.op === "reserve" && e.target === realpathSync(profilePath) && e.route.includes(":audio:"),
   );
   const ids = mine.map((e) => e.id);
   return {
