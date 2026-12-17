@@ -834,7 +834,11 @@ version is appended with answers naming the requests. The run that made the asse
       return dryRunOutcome(work, formatWork("request-change", work), ledger, { job });
     if (
       ctx.run !== undefined &&
-      (changeQa !== undefined || ctx.run.plan.inputs["kindChecks"] !== undefined) &&
+      // An audio round's digest holds its edit parent's or reference's bytes (#1116): a master
+      // replaced after confirmation is another request.
+      (changeQa !== undefined ||
+        ctx.run.plan.inputs["kindChecks"] !== undefined ||
+        job === "audio-round") &&
       ctx.run.plan.digest !== work.digest
     )
       return refusal(
