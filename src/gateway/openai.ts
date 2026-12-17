@@ -1,4 +1,5 @@
 import type { createOpenAI } from "@ai-sdk/openai";
+import { withoutAuthorization } from "./proxy.ts";
 import { ProviderError } from "../errors.ts";
 import { providerFailure } from "./failure.ts";
 import { reportedImageSettings } from "./provider.ts";
@@ -44,28 +45,39 @@ type Client = ReturnType<typeof createOpenAI>;
 export class OpenAIProvider implements GenerationProvider {
   readonly billing: Billing;
   readonly #apiKey: string | undefined;
+  /** The entry's `keyAttached`: no key is held or sent; the platform's proxy attaches it. */
+  readonly #keyAttached: boolean;
   #client: Client | undefined;
   readonly #keyEnv: string;
 
   constructor(options: {
     apiKey: string | undefined;
+    keyAttached?: boolean;
     keyEnv?: string;
     billing: Omit<Billing, "hosts" | "readLimit">;
   }) {
     this.#keyEnv = options.keyEnv ?? "OPENAI_API_KEY";
-    this.#apiKey = options.apiKey !== "" ? options.apiKey : undefined;
+    this.#keyAttached = options.keyAttached === true;
+    this.#apiKey = this.#keyAttached || options.apiKey === "" ? undefined : options.apiKey;
     this.billing = { ...options.billing, hosts: [new URL(OPENAI_BASE_URL).host] };
   }
 
   /** The SDK is imported on first use, so a process that never calls OpenAI never loads it. */
   async #clientFor(label: string): Promise<Client> {
-    if (this.#apiKey === undefined)
+    if (this.#apiKey === undefined && !this.#keyAttached)
       throw new ProviderError(
-        `openai ${label}: ${this.#keyEnv} is not set; the OpenAI key must come from the environment`,
+        `openai ${label}: ${this.#keyEnv} is not set; the OpenAI key must come from the environment, or the platform attaches it (keyAttached)`,
       );
     if (this.#client === undefined) {
       const { createOpenAI } = await import("@ai-sdk/openai");
-      this.#client ??= createOpenAI({ apiKey: this.#apiKey, baseURL: OPENAI_BASE_URL });
+      this.#client ??= this.#keyAttached
+        ? // The SDK insists on a key; this stand-in is stripped from every request before it leaves.
+          createOpenAI({
+            apiKey: "attached",
+            baseURL: OPENAI_BASE_URL,
+            fetch: withoutAuthorization,
+          })
+        : createOpenAI({ apiKey: this.#apiKey, baseURL: OPENAI_BASE_URL });
     }
     return this.#client;
   }

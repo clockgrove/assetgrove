@@ -2,11 +2,12 @@
  * The one RunContext the CLI and the MCP server build: developer settings loaded fresh for each
  * CLI command and each tool call, the log, and the provider options the server was started with.
  */
-import { checkEnvironment, envUses } from "../env.ts";
-import type { Env } from "../env.ts";
+import { checkEnvironment, envUses, proxyRoute } from "../env.ts";
+import type { Env, EnvUses } from "../env.ts";
 import type { ConfirmPort } from "../confirm/prompt.ts";
 import { loadExtensions } from "../extensions/registry.ts";
-import { createProviders } from "../providers/adapter.ts";
+import { routeRequests } from "../gateway/proxy.ts";
+import { createProviders, holdsKey } from "../providers/adapter.ts";
 import { registerKeyEnv } from "../redact.ts";
 import { loadSettings } from "../settings.ts";
 import type { CommandSpec, RunContext } from "./types.ts";
@@ -112,6 +113,11 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     options.packLog,
     options.tolerantPacks ? { tolerant: true } : {},
   );
+  // Requests go through the proxy the environment names when nothing refuses it (#1139): this
+  // process holds no key, or the settings allow the proxy. A command that sends a held key refuses
+  // a proxy they do not allow before sending anything.
+  const uses = envUses(settings, holdsKey(settings, options.env, extensions.adapters));
+  await routeRequests(proxyRoute(settings.environment.allow, options.env, uses).route);
   // Each provider is made by its adapter now, so an adapter-aware refusal (an unknown adapter, a
   // baseURL the adapter does not take) exits 2 settings_invalid before any command runs. When a
   // tolerant load left a pack out, a provider whose adapter that pack may supply is left out too,
@@ -149,16 +155,16 @@ export function canSpend(spec: CommandSpec, ctx: RunContext): boolean {
   return isPaid(spec) && (spec.spendsWith?.(ctx) ?? true);
 }
 
+/** What the context's settings use (`envUses`), with whether this process holds a key they send. */
+export function contextUses(ctx: RunContext): EnvUses {
+  return envUses(ctx.settings, holdsKey(ctx.settings, ctx.env, ctx.extensions?.adapters));
+}
+
 /**
- * Throws `settings_invalid` (exit 2) when a variable that can redirect or unwrap TLS is set and
- * the settings' `environment.allow` does not list it. Run before every command that can send a key
- * (src/commands/runner.ts).
+ * Throws `settings_invalid` (exit 2) when a variable that can redirect or unwrap TLS is set, there
+ * is a held key or remote-store index data it could redirect, and the settings' `environment.allow` does
+ * not list it. Run before every command that can send a key (src/commands/runner.ts).
  */
 export function checkContextEnvironment(ctx: RunContext): void {
-  checkEnvironment(
-    ctx.settings.environment.allow,
-    ctx.env,
-    envUses(ctx.settings),
-    ctx.settings.path,
-  );
+  checkEnvironment(ctx.settings.environment.allow, ctx.env, contextUses(ctx), ctx.settings.path);
 }

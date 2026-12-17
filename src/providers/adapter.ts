@@ -260,10 +260,12 @@ export const openaiAdapter: ProviderAdapter = {
   },
   fixedHosts: [new URL(OPENAI_BASE_URL).host],
   endpointFromSettings: false,
+  keyAttachable: true,
   defaultRoutes: OPENAI_DEFAULT_ROUTES,
   create: (c) =>
     new OpenAIProvider({
       apiKey: c.apiKey,
+      ...(c.keyAttached === true && { keyAttached: true }),
       ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
       billing: {
         adapter: "openai",
@@ -288,10 +290,12 @@ export const tripoAdapter: ProviderAdapter = {
   },
   fixedHosts: [new URL(TRIPO_BASE_URL).host],
   endpointFromSettings: false,
+  keyAttachable: true,
   defaultRoutes: TRIPO_DEFAULT_ROUTES,
   create: (c) =>
     new TripoProvider({
       apiKey: c.apiKey,
+      ...(c.keyAttached === true && { keyAttached: true }),
       ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
       ...(c.settings.usdPerCredit !== undefined && { usdPerCredit: c.settings.usdPerCredit }),
       billing: {
@@ -322,12 +326,14 @@ export const stabilityAdapter: ProviderAdapter = {
   },
   fixedHosts: [new URL(STABILITY_BASE_URL).host],
   endpointFromSettings: false,
+  keyAttachable: true,
   defaultRoutes: STABILITY_DEFAULT_ROUTES,
   modelRoutes: STABILITY_MODEL_ROUTES,
   audioParameters: ["durationS"],
   create: (c) =>
     new StabilityProvider({
       apiKey: c.apiKey,
+      ...(c.keyAttached === true && { keyAttached: true }),
       ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
       ...(c.settings.usdPerCredit !== undefined && { usdPerCredit: c.settings.usdPerCredit }),
       fetch: c.fetch,
@@ -472,6 +478,24 @@ export interface ConfiguredProvider {
   /** The entry's `keyAttached`: no key is read; the platform attaches it to each request. */
   keyAttached: boolean;
   provider: GenerationProvider;
+}
+
+/**
+ * Whether this process holds a key a configured provider sends: an entry without `keyAttached`
+ * whose key variable (`keyEnv`, else its adapter's default) is set. Only then can a proxy or CA
+ * variable redirect a key (`EnvUses.keysHeld`, src/env.ts); a `keyAttached` key is added by the
+ * platform after the request leaves. Reads whether each variable is set, never its value.
+ */
+export function holdsKey(
+  settings: Pick<Settings, "providers">,
+  env?: Env,
+  adapters: readonly ProviderAdapter[] = CORE_ADAPTERS,
+): boolean {
+  return Object.entries(settings.providers).some(([id, entry]) => {
+    if (entry.keyAttached === true) return false;
+    const keyEnv = entry.keyEnv ?? adapterOf(id, entry, adapters)?.defaultKeyEnv;
+    return keyEnv !== undefined && (keyValue(keyEnv, env) ?? "") !== "";
+  });
 }
 
 /** The adapter a settings entry names: its `adapter` field, else its id. */

@@ -52,6 +52,8 @@ function isRecord(value: unknown): value is Json {
 export class TripoProvider implements GenerationProvider {
   readonly billing: Billing;
   readonly #apiKey: string | undefined;
+  /** The entry's `keyAttached`: no key is held or sent; the platform's proxy attaches it. */
+  readonly #keyAttached: boolean;
   readonly #keyEnv: string;
   readonly #usdPerCredit: number | undefined;
   readonly #baseUrl: string;
@@ -62,6 +64,7 @@ export class TripoProvider implements GenerationProvider {
 
   constructor(options: {
     apiKey: string | undefined;
+    keyAttached?: boolean;
     keyEnv?: string;
     /** USD per Tripo credit, from settings (`providers.<id>.usdPerCredit`). */
     usdPerCredit?: number;
@@ -73,7 +76,8 @@ export class TripoProvider implements GenerationProvider {
     polling?: Partial<PollSchedule>;
     timeoutMs?: number;
   }) {
-    this.#apiKey = options.apiKey || undefined;
+    this.#keyAttached = options.keyAttached === true;
+    this.#apiKey = this.#keyAttached ? undefined : options.apiKey || undefined;
     this.#keyEnv = options.keyEnv ?? "TRIPO_API_KEY";
     this.#usdPerCredit = options.usdPerCredit;
     this.#baseUrl = (options.baseUrl ?? TRIPO_BASE_URL).replace(/\/+$/, "");
@@ -281,9 +285,10 @@ export class TripoProvider implements GenerationProvider {
   }
 
   async #call(label: string, method: string, path: string, body?: FormData | Json): Promise<Json> {
-    if (this.#apiKey === undefined)
+    if (this.#apiKey === undefined && !this.#keyAttached)
       throw new ProviderError(`tripo ${label}: ${this.#keyEnv} is not set`);
-    const headers: Record<string, string> = { Authorization: `Bearer ${this.#apiKey}` };
+    const headers: Record<string, string> =
+      this.#apiKey === undefined ? {} : { Authorization: `Bearer ${this.#apiKey}` };
     let payload: FormData | string | undefined;
     if (body instanceof FormData) payload = body;
     else if (body !== undefined) {

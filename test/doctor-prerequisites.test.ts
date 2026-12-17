@@ -341,12 +341,13 @@ test("doctor reports the running process: server fields, and a key the server do
   assert.ok(viaCli.keys[0].fix.includes("key:other.plugin-registered"));
 });
 
-test("every harness's key fix names only steps its recipe has, the plugin-registered one first", () => {
+test("every harness's key fix names only steps its recipe has, the network secret first where there is one, else the plugin-registered one", () => {
   for (const id of HARNESSES) {
     const fix = keyFix({ id, source: "argument" }, "SOME_KEY", "server");
     const named = [...fix.matchAll(/key:(\S+)/g)].map((m) => m[1]!);
     const steps = keyRecipe(id).steps.map((s) => s.id);
-    assert.equal(named[0], `${id}.plugin-registered`);
+    const secret = `${id}.network-secret`;
+    assert.equal(named[0], steps.includes(secret) ? secret : `${id}.plugin-registered`);
     for (const step of named) assert.ok(steps.includes(step), `${id}: ${step}`);
   }
 });

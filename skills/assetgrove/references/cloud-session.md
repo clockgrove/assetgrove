@@ -15,7 +15,7 @@ One step per message, in plain words, from `init`'s steps; offer screenshot help
 1. A budget on each key at its provider (`claude-code-cloud.key-budget`).
 2. Each key as a network secret for its provider's `host`, type Bearer (`claude-code-cloud.network-secret`), never in the environment's variables. A provider that step says cannot take an attached key has no paid runs here.
 3. Network access allowing each host in the `claude-code-cloud.allowed-hosts` step's `rules.allowedHosts`. A blocked host fails with `CONNECT tunnel failed, response 403`.
-4. The setup script (`claude-code-cloud.setup-script`). Draft its text for them to paste: it writes their settings with `keyAttached`, each key's budget as the provider's `limit`, and the caps they choose. Leave out `environment.allow`: the first refusal's form allows the proxy for one session and shows the values to add.
+4. The setup script (`claude-code-cloud.setup-script`). Draft its text for them to paste: it writes their settings with `keyAttached`, each key's budget as the provider's `limit`, and the caps they choose. No `environment.allow` is needed: with `keyAttached` Assetgrove holds no key, so the session's proxy is not refused.
 
 Then: "Start one new session on this branch." Go on there from the first run's step 2. The script holds the caps and limits, so step 5's `settings_change` changes only the current session.
 

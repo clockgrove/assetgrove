@@ -3,7 +3,8 @@ import type { SettingsConfirmation } from "../approvals.ts";
 import { confirmOnGithub } from "../confirm/github.ts";
 import { savePending } from "../confirm/pending.ts";
 import { describeRequest } from "../confirm/prompt.ts";
-import { currentBinding, envUses, refusedVariables } from "../env.ts";
+import { currentBinding, refusedVariables } from "../env.ts";
+import { contextUses } from "./context.ts";
 import type { Env } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { checkLimit } from "../limits.ts";
@@ -150,7 +151,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
       return { exitCode: 0, fields, human: JSON.stringify(fields, null, 2) };
     }
     // A refused environment could redirect the key a reading sends, so nothing is read.
-    const refused = refusedVariables(s.environment.allow, ctx.env, envUses(s));
+    const refused = refusedVariables(s.environment.allow, ctx.env, contextUses(ctx));
     const checks = [];
     for (const configured of providers(ctx)) {
       const billing = configured.provider.billing;
@@ -359,7 +360,10 @@ export async function proposeSettingsChange(
   const settings = ctx.settings;
   const listed = new Set(settings.extensions);
   const unchanged = packs.filter((p) => listed.has(p.package)).map((p) => p.package);
-  const proposedIn = { ...(ctx.env && { env: ctx.env }) };
+  const proposedIn = {
+    ...(ctx.env && { env: ctx.env }),
+    ...(ctx.extensions && { adapters: ctx.extensions.adapters }),
+  };
   const change = proposedChange(
     args,
     packs.filter((p) => !listed.has(p.package)),

@@ -32,7 +32,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `delegation`: `by`, `scopes` (`pick`, `spend`, `command`), `note`. See [Delegation](#delegation).
 - `githubApproval`: `repository`, `approvers` ([github-approval.md](github-approval.md)).
 - `caps`: `runUsd`, `dailyUsd`, `workItemUsd`. See [Caps and ledger](#caps-and-ledger). Default: 5 / 10 / 5.
-- `providers.<id>`: `adapter` (default: the id), `keyEnv` (the variable that holds the key), `keyAttached`, `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
+- `providers.<id>`: `adapter` (default: the id), `keyEnv` (the key's variable), `keyAttached`, `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
 - `providers.<id>.limit`: `kind` (`key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid`, or `unlimited` with `acceptUnlimited: true`), `usd`, `period`.
 - `roles.<role>`: a route for every operation of the role. See [Roles and routes](#roles-and-routes). Default: the adapters' default routes.
 - `routes.<operation>`: a route for one operation; overrides its role. Default: the role.
@@ -96,7 +96,7 @@ Building the run context also exits 2 `settings_invalid` for:
 
 ## Providers
 
-The key is read from `keyEnv`, else the adapter's default variable, and passed to the SDK with the `baseURL`, so `*_BASE_URL` variables never apply. With `keyAttached: true` (gateway only, without `keyEnv`) no key is read or sent; the platform attaches it ([cloud-sessions.md](cloud-sessions.md)).
+The key is read from `keyEnv`, else the adapter's default variable, and passed to the SDK with the `baseURL`, so `*_BASE_URL` variables never apply. With `keyAttached: true` (gateway, `openai`, `tripo`, `stability`; no `keyEnv`) no key is read or sent; the platform attaches it ([cloud-sessions.md](cloud-sessions.md)).
 
 | Adapter             | Key variable         | `baseURL`                                       | Cost                                                                  |
 | ------------------- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
@@ -305,18 +305,18 @@ With `spend` delegated, the spend tools are not marked `anthropic/requiresUserIn
 
 ## Environment
 
-Only `ASSETGROVE_WORK_ITEM` steers spend; adapters read only their key variables.
+Only `ASSETGROVE_WORK_ITEM` steers spend; adapters read only key variables.
 
-Some variables can redirect a key or index data, or unwrap the TLS that carries a key. A set one exits 2 `settings_invalid` unless `environment.allow` allows its value:
+These variables can redirect a key or index data, or unwrap its TLS; a set one exits 2 `settings_invalid` unless `environment.allow` allows its value:
 
-- Always: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
-- With an `anthropic` provider: `ANTHROPIC_BASE_URL`. With an `openai` provider: `OPENAI_BASE_URL`.
+- While a provider key is set (never with `keyAttached`) or the store is remote: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
+- With that key: `ANTHROPIC_BASE_URL` for `anthropic`, `OPENAI_BASE_URL` for `openai`.
 - With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
-Behind a proxy or CA, allow only what it needs; whoever runs it can read the key. The refusal's `error.fix` (`settings_change` with `allowEnvironment`) opens one form showing each value, from the server's environment.
+Allow only what a proxy or CA needs: whoever runs it can read the key. The refusal's `error.fix` opens one form showing each value the server sees.
 
 An entry binds a value, never a name: `value` (a URL with scheme and host, minus credentials and query; a loopback proxy drops its port and needs `NODE_EXTRA_CA_CERTS` allowed), plus `sha256` for a file, or `sha256` alone for a secret. Another value is refused.
 
-Limits: locally, the pinned certificate cannot stop an intercepting proxy whose CA key the agent can read (mitmproxy as the same user). Node may read the certificate before the check: a narrow window to swap a writable file.
+Limits: locally, the pinned certificate cannot stop an intercepting proxy whose CA key the agent can read (mitmproxy as the same user). Node may read the certificate before the check: a window to swap a writable file.
 
-The MCP server starts anyway; the check runs before every command that can send a key: every paid command (its `--dry-run` too), `spend check` and `spend reconcile`. `settings check` lists the refused variables and reads no provider. A validator or material command runs with every key variable removed from its environment, and its output is redacted.
+The server starts anyway; the check precedes each command that can send a key: paid commands, `spend check`, `spend reconcile`. A `--dry-run` gets a notice, unless it reads an account or remote store. Unrefused proxies carry Assetgrove's requests. `settings check` lists refused variables, reading no provider. A validator or material command runs without key variables, its output redacted.

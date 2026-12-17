@@ -2,6 +2,7 @@
  * Where settings and the refusal rule read the environment: settings location, config and state homes, and the
  * variables that can redirect or unwrap the TLS carrying a key.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -174,8 +175,8 @@ export const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
 
 /**
  * Every variable that can redirect or unwrap the TLS carrying a key, or redirect search index data
- * (design section 7.2); each is refused in either case unless allowed, and the conditional ones
- * only when the configuration uses what reads them.
+ * (design section 7.2); each is refused unless allowed, only when there is something it could
+ * redirect (`EnvUses`): a key this process holds, or a remote search store's index data.
  */
 export const REFUSED_VARIABLES = [
   ...TLS_PROXY_VARIABLES,
@@ -186,25 +187,44 @@ export const REFUSED_VARIABLES = [
 
 /** What the configuration uses, so the variables only those read are refused only then. */
 export interface EnvUses {
+  /** An s3:// search store: the AWS variables its object store reads. */
   s3Store: boolean;
+  /** Any remote search store (s3://, gs:// or az://): index data and its credentials leave the machine. */
+  remoteStore: boolean;
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
+  /**
+   * Whether this process holds a key a configured provider sends (`holdsKey`,
+   * src/providers/adapter.ts). With only `keyAttached` keys it holds none: the platform's proxy
+   * adds them after a request leaves, so a proxy or CA has no key to redirect or unwrap (#1139).
+   */
+  keysHeld: boolean;
 }
 
-/** The uses of `settings`: an s3:// search store, and each provider's adapter (`adapter`, else its id). */
-export function envUses(settings: Pick<Settings, "providers" | "search">): EnvUses {
+/**
+ * The uses of `settings`: an s3:// or other remote search store, each provider's adapter (`adapter`, else its id),
+ * and whether this process holds a key one of them sends (`keysHeld`).
+ */
+export function envUses(
+  settings: Pick<Settings, "providers" | "search">,
+  keysHeld: boolean,
+): EnvUses {
   return {
     s3Store: settings.search?.store?.uri.startsWith("s3://") ?? false,
+    remoteStore: /^(s3|gs|az):\/\//.test(settings.search?.store?.uri ?? ""),
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
+    keysHeld,
   };
 }
 
 function inUse(name: string, uses: EnvUses | undefined): boolean {
   if (uses === undefined) return true;
   if ((AWS_STORE_VARIABLES as readonly string[]).includes(name)) return uses.s3Store;
-  if (name === ANTHROPIC_BASE_URL_VARIABLE) return uses.adapters.includes("anthropic");
-  if (name === OPENAI_BASE_URL_VARIABLE) return uses.adapters.includes("openai");
-  return true;
+  if (name === ANTHROPIC_BASE_URL_VARIABLE)
+    return uses.keysHeld && uses.adapters.includes("anthropic");
+  if (name === OPENAI_BASE_URL_VARIABLE) return uses.keysHeld && uses.adapters.includes("openai");
+  // A TLS or proxy variable could redirect a held key, or a remote store's index data and credentials.
+  return uses.keysHeld || uses.remoteStore;
 }
 
 /** Variables naming a proxy: bound by scheme, host and port, or with any port on loopback. */
@@ -434,6 +454,78 @@ export function checkEnvironment(
     `${shown.join(", ")} ${refused.length === 1 ? "is" : "are"} set and not allowed for that value; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or allow ${them} once: call ${step.tool} with ${JSON.stringify(step.arguments)} (${step.command}); a person confirms the values shown in one form, which writes them to environment.allow in ${file}, and a different value is refused again.`,
     step,
   );
+}
+
+/** The proxy Assetgrove's own requests go through: `HTTPS_PROXY` and `HTTP_PROXY` as set, and `NO_PROXY`. */
+export interface ProxyRoute {
+  httpsProxy: string;
+  httpProxy: string;
+  noProxy: string;
+}
+
+/**
+ * Whether Assetgrove's own requests go through the proxy the environment names (#1139): a route
+ * when `HTTPS_PROXY` or `HTTP_PROXY` is set and no TLS or proxy variable is refused: the process
+ * holds no key (`keyAttached` only), or the proxy and its certificate are allowed for the values
+ * they have now. None when neither is set. With one refused, `refused` names them and there is no
+ * route: every command that sends a key refuses first. Node's own `fetch` reads neither variable,
+ * so without a route a request bypasses the proxy, and a proxy that attaches a key never sees it.
+ */
+export function proxyRoute(
+  allow: readonly AllowedVariable[] = [],
+  env: Env = process.env,
+  uses?: EnvUses,
+): { route?: ProxyRoute; refused: string[] } {
+  const value = (name: string) => setVariants(name, env)[0]?.[1] ?? "";
+  const httpsProxy = value("HTTPS_PROXY");
+  const httpProxy = value("HTTP_PROXY");
+  if (httpsProxy === "" && httpProxy === "") return { refused: [] };
+  const tls: readonly string[] = TLS_PROXY_VARIABLES;
+  const refused = refusedVariables(allow, env, uses).filter((name) =>
+    tls.includes(name.toUpperCase()),
+  );
+  if (refused.length > 0) return { refused };
+  return { route: { httpsProxy, httpProxy, noProxy: value("NO_PROXY") }, refused: [] };
+}
+
+/**
+ * Whether `route`'s proxy is skipped for `url`, as undici's `EnvHttpProxyAgent` decides it: the
+ * URL's scheme has no proxy, or `NO_PROXY` is `*` or names its host (or a parent domain, a leading
+ * `.` or `*.` ignored), with the port when the entry gives one.
+ */
+export function bypassesProxy(route: ProxyRoute, url: URL): boolean {
+  const proxy = url.protocol === "https:" ? route.httpsProxy || route.httpProxy : route.httpProxy;
+  if (proxy === "") return true;
+  const entries = route.noProxy.split(/[,\s]/).filter(Boolean);
+  if (entries.length === 0) return false;
+  if (route.noProxy === "*") return true;
+  const host = url.host.replace(/:\d*$/, "").toLowerCase();
+  const port = Number.parseInt(url.port, 10) || (url.protocol === "https:" ? 443 : 80);
+  return entries.some((entry) => {
+    const parsed = /^(.+):(\d+)$/.exec(entry);
+    const name = (parsed ? parsed[1]! : entry).replace(/^\*?\./, "").toLowerCase();
+    if (parsed && Number.parseInt(parsed[2]!, 10) !== port) return false;
+    return host === name || host.endsWith(`.${name}`);
+  });
+}
+
+const keySendRefusal = new AsyncLocalStorage<EnvironmentRefusedError>();
+
+/**
+ * Runs `fn` where no key may be sent (#1140): a dry run in an environment `checkEnvironment`
+ * refuses runs, and `refuseKeySend` throws `refusal` inside it.
+ */
+export function withoutKeySends<T>(refusal: EnvironmentRefusedError, fn: () => T): T {
+  return keySendRefusal.run(refusal, fn);
+}
+
+/**
+ * Throws the refusal of the enclosing `withoutKeySends`, if any: called before a free read that
+ * sends a key, such as a plan step's account check, so a dry run that would send one still refuses.
+ */
+export function refuseKeySend(): void {
+  const refusal = keySendRefusal.getStore();
+  if (refusal !== undefined) throw refusal;
 }
 
 /**
