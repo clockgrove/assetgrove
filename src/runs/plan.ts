@@ -418,10 +418,19 @@ export function styleBibleReads(
 /** The key pose an asset spec names, as `<arg>/keyPose`; none when it names none. */
 export function specReads(
   arg: string,
-  spec: { value: { keyPose?: unknown; composition?: unknown }; dir: string },
+  spec: {
+    value: { keyPose?: unknown; composition?: unknown; edit?: unknown; reference?: unknown };
+    dir: string;
+  },
 ): Record<string, string> {
   const image = (spec.value.composition as { image?: unknown } | undefined)?.image;
+  const parent = (spec.value.edit as { parent?: unknown } | undefined)?.parent;
   return {
+    // A music edit's parent and reference (#1116): a changed master is another request.
+    ...(typeof parent === "string" && { [`${arg}/edit.parent`]: resolve(spec.dir, parent) }),
+    ...(typeof spec.value.reference === "string" && {
+      [`${arg}/reference`]: resolve(spec.dir, spec.value.reference),
+    }),
     ...(typeof spec.value.keyPose === "string" && {
       [`${arg}/keyPose`]: resolve(spec.dir, spec.value.keyPose),
     }),

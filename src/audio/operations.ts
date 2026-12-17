@@ -86,6 +86,19 @@ export const AUDIO_OPERATIONS: OperationSpec[] = [
     },
   },
   {
+    name: "fit",
+    summary: "trim the end or pad silence so the sound is exactly a number of frames",
+    scope: "each",
+    media: "audio",
+    params: {
+      type: "object",
+      properties: {
+        frames: { type: "integer", minimum: 1, description: "the length to fit to, frames" },
+      },
+      required: ["frames"],
+    },
+  },
+  {
     name: "gain",
     summary: "gain to a loudness target; refuses rather than limit the true peak",
     scope: "each",
@@ -259,6 +272,26 @@ function cut(item: AudioItem, params: Record<string, unknown>): AudioOperationRe
   };
 }
 
+/** A sound trimmed at its end or padded with silence to exactly `frames`. */
+function fit(item: AudioItem, params: Record<string, unknown>): AudioOperationResult {
+  const want = params["frames"] as number;
+  const sourceFrames = frameCount(item);
+  const channels = item.channels.map((c) => {
+    const out = new Float64Array(want);
+    out.set(c.subarray(0, want));
+    return out;
+  });
+  return {
+    items: [deriveAudio(item, channels)],
+    report: {
+      sourceFrames,
+      frames: want,
+      trimmedFrames: Math.max(0, sourceFrames - want),
+      paddedFrames: Math.max(0, want - sourceFrames),
+    },
+  };
+}
+
 function gain(item: AudioItem, params: Record<string, unknown>): AudioOperationResult {
   const target = params["target"] as number;
   const ceiling = params["truePeakCeiling"] as number;
@@ -428,6 +461,7 @@ export const AUDIO_IMPLEMENTATIONS: Record<string, AudioOperationImpl> = {
   "trim-silence": async (item, params) => trimSilence(item, params),
   fade: async (item, params) => fade(item, params),
   cut: async (item, params) => cut(item, params),
+  fit: async (item, params) => fit(item, params),
   gain: async (item, params) => gain(item, params),
   mono: async (item) => mono(item),
   resample: (item, params) => resample(item, params),
