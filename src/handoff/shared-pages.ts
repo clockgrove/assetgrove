@@ -1,5 +1,7 @@
 import { dropPresetFiles } from "../handoff.ts";
 import type { PreparedTargetWrite } from "../handoff.ts";
+import { preparedLayerCard } from "../audio/handoff.ts";
+import type { LayerCard } from "../audio/layer-set.ts";
 
 /** The `atlas-pack` preset's files of a prepared hand-off, by the preset's index. */
 export function atlasFiles(p: PreparedTargetWrite): Array<[number, string[]]> {
@@ -15,19 +17,34 @@ export function atlasFiles(p: PreparedTargetWrite): Array<[number, string[]]> {
  */
 export class SharedPages {
   private readonly packed = new Map<string, Map<string, Uint8Array>>();
+  private readonly layers = new Map<string, LayerCard[]>();
+
+  /** The music masters prepared into the target so far, as layer-set members (TargetWrite.layerPeers). */
+  layerPeers(target: string): LayerCard[] {
+    return [...(this.layers.get(target) ?? [])];
+  }
 
   /** A fresh copy of the target's pages so far, empty when there are none. */
   overlay(target: string): Map<string, Uint8Array> {
     return new Map(this.packed.get(target));
   }
 
-  /** Adds the `atlas-pack` files of an entry prepared into `target`. */
+  /** Adds the `atlas-pack` files and the music master of an entry prepared into `target`. */
   add(target: string, p: PreparedTargetWrite): void {
     const overlay = this.packed.get(target) ?? new Map<string, Uint8Array>();
     for (const [preset] of atlasFiles(p))
       for (const f of p.presetFiles[preset] ?? [])
         overlay.set(f.path, typeof f.content === "string" ? Buffer.from(f.content) : f.content);
     this.packed.set(target, overlay);
+    const layer = preparedLayerCard({
+      assetId: p.write.spec.assetId,
+      kind: p.write.spec.kind,
+      mediaType: p.write.output.mediaType,
+      mediaPath: p.mediaPath,
+      bytes: p.mediaBytes,
+      fields: p.write.output.fields,
+    });
+    if (layer !== undefined) this.layers.set(target, [...this.layerPeers(target), layer]);
   }
 }
 

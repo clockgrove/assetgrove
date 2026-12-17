@@ -6,14 +6,23 @@
  * asks for, with the encoder padding a decoder must drop. Renditions are written beside the master;
  * the hand-off fills their path, hash and `masterSha256` once the master's bytes are final.
  */
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { defaultGate } from "../approvals.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
+import { sha256 } from "../request.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
 import { lfsPullCommand, readMedia } from "../library/lfs.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { audioDelivery, makeRenditions } from "./delivery.ts";
+import {
+  layerFrames,
+  layerMediaPath,
+  layerSetOf,
+  libraryLayerCards,
+  stemEditOf,
+} from "./layer-set.ts";
+import type { LayerCard } from "./layer-set.ts";
 import type { AudioItem } from "./engine.ts";
 import { decodeAudio, frameCount, readWavLoop } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
@@ -65,6 +74,25 @@ export interface ContractVariantSet {
   /** The asset ids of the members whose loudness is outside target ± tolerance. */
   outside: string[];
   /** The asset ids of the members whose master could not be read or decoded, so were not judged. */
+  unmeasured: string[];
+}
+
+/** One member of a layer set, as `output.layerSet.members` lists it. */
+export interface LayerSetMember {
+  assetId: string;
+  /** The member's WAV relative to the target directory, with `/`. */
+  path: string;
+  /** The WAV's frame count; null when it could not be measured (then listed in `unmeasured`). */
+  frames: number | null;
+}
+
+/** `output.layerSet`. */
+export interface ContractLayerSet {
+  /** The asset id of the set's root: the music master the stem edits were made from. */
+  root: string;
+  /** The root first, then the stem edits ordered by asset id. */
+  members: LayerSetMember[];
+  /** The asset ids of the members whose WAV could not be read or decoded. */
   unmeasured: string[];
 }
 
@@ -169,6 +197,99 @@ async function variantSetOf(
   return {
     set: { subject, members, target, tolerance, outside, unmeasured: [...reasons.keys()] },
     reasons,
+  };
+}
+
+/**
+ * A music master prepared earlier in the same batch, as a layer-set member of the later ones: its
+ * card is not written yet, so the library does not hold it.
+ */
+export function preparedLayerCard(input: {
+  assetId: string;
+  kind: string;
+  mediaType: string;
+  mediaPath: string;
+  bytes: Uint8Array;
+  fields: Record<string, unknown>;
+}): LayerCard | undefined {
+  if (input.kind !== "music" || input.mediaType !== "audio/wav") return undefined;
+  const edit = stemEditOf(input.fields["audio"]);
+  const frames = input.fields["frames"];
+  return {
+    id: input.assetId,
+    dir: dirname(input.mediaPath),
+    media: input.mediaPath,
+    sha256: sha256(input.bytes),
+    ...(typeof frames === "number" && { frames }),
+    ...(edit !== undefined && { edit }),
+  };
+}
+
+/**
+ * `output.layerSet` of a picked music master, or undefined when it is in no set. Read once the
+ * master's bytes are final (marked and signed), since a stem edit's card records its parent by
+ * that hash; `peers` are the masters prepared before it in the same batch, in place of their cards.
+ * A member's card whose resource resolves outside the library root is refused (InputError).
+ */
+export async function layerSetHandoff(input: {
+  profile: TargetProfile;
+  spec: AssetSpec;
+  targetDir: string;
+  /** The master's final bytes. */
+  bytes: Uint8Array;
+  fields: Record<string, unknown>;
+  /** The master's path relative to the target. */
+  mediaRel: string;
+  peers?: readonly LayerCard[];
+}): Promise<{ layerSet: ContractLayerSet; warnings: string[] } | undefined> {
+  const { spec, targetDir } = input;
+  if (spec.kind !== "music") return undefined;
+  const { root } = libraryConfig(input.profile, targetDir);
+  const own = preparedLayerCard({
+    assetId: spec.assetId,
+    kind: "music",
+    mediaType: "audio/wav",
+    mediaPath: join(targetDir, input.mediaRel),
+    bytes: input.bytes,
+    fields: input.fields,
+  }) as LayerCard;
+  const peers = (input.peers ?? []).filter((c) => c.id !== own.id);
+  const prepared = new Set([own.id, ...peers.map((c) => c.id)]);
+  const cards = [...libraryLayerCards(root).filter((c) => !prepared.has(c.id)), ...peers, own];
+  const set = layerSetOf(spec.assetId, cards);
+  if (set === undefined) return undefined;
+  const members: LayerSetMember[] = [];
+  const reasons = new Map<string, string>();
+  for (const card of [set.root, ...set.members]) {
+    const media = layerMediaPath(card, root);
+    const path = media === undefined ? "" : relative(targetDir, media).split("\\").join("/");
+    const measured =
+      card === own
+        ? { frames: own.frames ?? frameCount(decodeAudio(input.bytes, own.id)) }
+        : await layerFrames(card, root);
+    if ("unmeasured" in measured) {
+      reasons.set(card.id, measured.unmeasured);
+      members.push({ assetId: card.id, path, frames: null });
+    } else members.push({ assetId: card.id, path, frames: measured.frames });
+  }
+  // The root first, then the stem edits by asset id (`layerSets` orders them so).
+  const first = members[0] as LayerSetMember;
+  const warnings = [
+    ...[...reasons].map(
+      ([id, reason]) => `layer set "${set.root.id}": ${id} could not be measured: ${reason}`,
+    ),
+    ...(first.frames === null
+      ? []
+      : members
+          .filter((m) => m.frames !== null && m.frames !== first.frames)
+          .map(
+            (m) =>
+              `layer set "${set.root.id}": ${m.assetId} has ${m.frames} frames, ${set.root.id} has ${first.frames}`,
+          )),
+  ];
+  return {
+    layerSet: { root: set.root.id, members, unmeasured: [...reasons.keys()] },
+    warnings,
   };
 }
 

@@ -327,6 +327,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
             requireLfs: true,
             replaces: typeof replaces === "string" ? replaces : null,
             overlay: packed.overlay(targets[i]!),
+            layerPeers: packed.layerPeers(targets[i]!),
           });
           packed.add(targets[i]!, pick.prepared);
           return { turnaround: false, pick, commit: () => pick.commit() };

@@ -824,6 +824,7 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
     );
   }
   const written = await commitTargetWrite(prepared);
+  const audioWarnings = [...(audio?.warnings ?? []), ...(prepared.layerWarnings ?? [])];
   return {
     assetId: asset.assetId,
     ...(written.ruleFindings && { ruleFindings: written.ruleFindings }),
@@ -838,6 +839,6 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
     ...(written.contentCredentials && { contentCredentials: written.contentCredentials }),
     ...(written.validator && { validator: written.validator }),
     ...(written.notRestored && { notRestored: written.notRestored }),
-    ...(audio !== undefined && audio.warnings.length > 0 && { audioWarnings: audio.warnings }),
+    ...(audioWarnings.length > 0 && { audioWarnings }),
   };
 }
