@@ -15,7 +15,7 @@
  *
  *   node scripts/default-nb3-live.ts [--work <dir>] [--dry-run]
  *
- * Needs AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL, is the gateway endpoint.
+ * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL, is the gateway endpoint.
  * `--dry-run` plans each command and spends nothing.
  */
 import { existsSync } from "node:fs";

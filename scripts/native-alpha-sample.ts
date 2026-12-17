@@ -26,8 +26,8 @@
  *   node scripts/native-alpha-sample.ts [--dry-run]
  *
  * Writes `bench/native-alpha/results.json` and each delivered frame and model image (`<arm>-<n>-
- * <subject>.png`, `.made.png`, the model's image scaled to 256 px). Needs AI_GATEWAY_API_KEY (or
- * VERCEL_AI_GATEWAY_API_KEY); AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL, is the endpoint.
+ * <subject>.png`, `.made.png`, the model's image scaled to 256 px). Needs
+ * VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, else PENDULUM_GATEWAY_URL, is the endpoint.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -133,9 +133,9 @@ if (DRY) {
   process.exit(0);
 }
 
-const apiKey = process.env["AI_GATEWAY_API_KEY"] ?? process.env["VERCEL_AI_GATEWAY_API_KEY"];
+const apiKey = process.env["VERCEL_AI_GATEWAY_API_KEY"];
 if (!apiKey) {
-  console.error("native-alpha-sample: AI_GATEWAY_API_KEY is not set");
+  console.error("native-alpha-sample: VERCEL_AI_GATEWAY_API_KEY is not set");
   process.exit(2);
 }
 const relay = process.env["PENDULUM_GATEWAY_URL"];
