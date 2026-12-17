@@ -1,8 +1,8 @@
 # GitHub approval
 
-A ChatGPT Codex cloud task has no MCP form and no terminal, so a confirmation can't be asked there. With `githubApproval` set in the developer settings, the person confirms it by commenting on the pull request from their own GitHub account instead. This covers a spend, a pick, an approval, a settings change and a gated command.
+A ChatGPT Codex cloud task has no MCP form and no terminal. With `githubApproval` set in the developer settings, the person confirms by commenting on the pull request from their own GitHub account. This covers a spend, a pick, an approval, a settings change and a gated command.
 
-It applies only where no form or terminal can ask. Claude's apps keep their forms, and a terminal keeps its prompt. Only the developer sets `githubApproval`, outside the repository. `settings change` can't write it.
+Claude's apps keep their forms; a terminal keeps its prompt. Only the developer sets `githubApproval`, outside the repository. `settings change` can't write it.
 
 ## Set it up once in Codex
 
@@ -37,24 +37,26 @@ A comment approves only when all of these hold:
 - Its author is in `approvers` and is a `User` account.
 - It came after the latest push to the pull request's branch, as GitHub's activity log times that push. A later push, such as a run's results, needs a new approval.
 - No GitHub App made it (`performed_via_github_app` is null), and it was never edited.
+- No earlier run used it: each approval pays for one run.
 
-The latest approval or decline that counts wins. The record's method is `github`, with `github: {approver, url, at}`. A settings change's `confirmedBy` entry names the approver and the comment's URL.
+The latest decision that counts wins. The record's method is `github`, with `github: {approver, url, at}`. A settings change's `confirmedBy` entry names the approver and the comment's URL.
 
 ## The reading token
 
-Before it reads a decision, Assetgrove posts an empty comment with the token. GitHub checks permission before it checks the body, so nothing is written. A token that can comment gets 422 and is refused with exit 2 `github_approval_refused`; a read-only token gets 403.
+Before it reads a decision, Assetgrove posts an empty comment with the token. GitHub checks permission before the body, so nothing is written. A token that can comment gets 422 and is refused with exit 2 `github_approval_refused`. Only a 404, or a 403 saying "Resource not accessible by …", counts as read-only.
 
 Exit 2 also comes when:
 
 - the variable is unset;
 - another variable holds a GitHub token;
-- GitHub CLI's `hosts.yml`, `~/.git-credentials`, `~/.gitconfig` or the checkout's `.git/config` holds a GitHub credential.
+- GitHub CLI's `hosts.yml`, a `.netrc`, or Git's credential files or configuration (user or checkout) holds a GitHub credential.
 
 ## What it does and doesn't protect against
 
-With one GitHub account, the person and Codex act as the same login. GitHub tells them apart: Codex writes through its GitHub App, so GitHub marks those comments `performed_via_github_app`. The GitHub app and website add no such mark. Review approvals don't count, for two reasons: GitHub records no app on a review, and an author can't approve their own pull request.
+With one GitHub account, the person and Codex act as the same login. Codex writes through its GitHub App, so GitHub marks those comments `performed_via_github_app`. The GitHub app and website add no such mark. Review approvals don't count: GitHub records no app on a review, and an author can't approve their own pull request.
 
-It stops an agent from approving its own request through Codex's connector, through the reading token, or through a GitHub credential Assetgrove can see. It doesn't stop:
+It stops an agent approving through Codex's connector, the reading token or a GitHub credential Assetgrove can see. It doesn't stop:
 
 - a write-capable credential Assetgrove can't see, such as a secret that Codex's proxy adds to requests to `api.github.com`;
+- a workflow the agent pushes that comments with a repository or organization secret holding the person's token;
 - an agent that changes Assetgrove, its settings or its records on the task's machine, which the agent controls. A record there is self-reported (`selfReported: true`), as with every method.

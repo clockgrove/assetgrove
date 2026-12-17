@@ -13,14 +13,23 @@
  * empty body must be refused. Another GitHub credential visible to the process is refused too. The
  * latest decision wins; `/assetgrove decline <digest>` or a review requesting changes declines.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { Octokit } from "@octokit/core";
 import { paginateRest } from "@octokit/plugin-paginate-rest";
 import { ConfirmationError, gitTopLevel } from "../approvals.ts";
 import type { Confirmation } from "../approvals.ts";
-import { GITHUB_TOKEN_ENV, ghConfigDir, githubToken, homeDir, otherGithubTokens } from "../env.ts";
+import {
+  GITHUB_TOKEN_ENV,
+  GITHUB_TOKEN_PATTERN,
+  ghConfigDir,
+  githubToken,
+  gitUserFiles,
+  homeDir,
+  otherGithubTokens,
+} from "../env.ts";
 import type { Env } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { guardedFetch } from "../extension/http.ts";
@@ -69,6 +78,12 @@ export class GithubApprovalRefusedError extends InputError {
     super(message, options);
     this.name = "GithubApprovalRefusedError";
   }
+}
+
+/** Where the use of approval comment `url` for request `id` is recorded, under `stateDir`. */
+export function usedPath(stateDir: string, url: string, id: string): string {
+  const key = createHash("sha256").update(`${url} ${id}`).digest("hex");
+  return join(stateDir, "github-approvals", `${key}.json`);
 }
 
 /** The comment that approves `id`. */
@@ -134,8 +149,8 @@ export type Verdict =
 /**
  * The decision the comments and reviews of one pull request make on request `id`, counting only
  * what was made after `postedAt`, the latest push to the pull request. An approval counts from an
- * approver's own account, made by no GitHub App and never edited. A decline counts from an
- * approver however it was made. The latest that counts wins.
+ * approver's own account, made by no GitHub App, never edited and not `used` before. A decline
+ * counts from an approver however it was made. The latest that counts wins.
  */
 export function decide(
   id: string,
@@ -143,6 +158,7 @@ export function decide(
   postedAt: string,
   comments: readonly GithubComment[],
   reviews: readonly GithubReview[],
+  used: (url: string) => boolean = () => false,
 ): { verdict: Verdict; ignored: Ignored[] } {
   const people = new Set(approvers.map((a) => a.toLowerCase()));
   const posted = Date.parse(postedAt);
@@ -196,6 +212,10 @@ export function decide(
       ignored.push({ url, reason: "edited after it was made" });
       continue;
     }
+    if (used(url)) {
+      ignored.push({ url, reason: "already approved an earlier run; each run needs its own" });
+      continue;
+    }
     decisions.push({ decision: "approved", by: login, url, at: comment.created_at });
   }
   for (const review of reviews) {
@@ -213,37 +233,90 @@ export function decide(
   return { verdict: latest ?? { decision: "none" }, ignored };
 }
 
+/** What GitHub answered a write probe: its status, its JSON `message` and its headers. */
+export interface ProbeAnswer {
+  status: number | undefined;
+  message?: string | undefined;
+  headers?: Record<string, string | number | undefined>;
+}
+
 /**
- * What a write probe's HTTP status says of the token: an empty comment is refused for want of
- * permission (401, 403, 404) by a token that cannot write, and accepted for validation (422) or
- * written (2xx) by one that can; anything else proves nothing.
+ * What a write probe's answer says of the token. A token that can write gets 422 for the empty
+ * body, or 2xx. A token that cannot gets 404, or 403 with GitHub's permission refusal ("Resource
+ * not accessible by integration", "… by personal access token"). GitHub also answers 403 for a
+ * rate limit, the content-creation limit among them, which refuses a write-capable token's POST
+ * while its reads work: a 403 with another message, a `retry-after` or `x-ratelimit-remaining: 0`
+ * proves nothing, as does any other answer.
  */
-export function writeProbe(status: number | undefined): "read-only" | "writes" | "unknown" {
-  if (status === 401 || status === 403 || status === 404) return "read-only";
+export function writeProbe(answer: ProbeAnswer): "read-only" | "writes" | "unknown" {
+  const { status, message, headers = {} } = answer;
   if (status === 422 || (status !== undefined && status >= 200 && status < 300)) return "writes";
+  if (status === 404) return "read-only";
+  const limited =
+    headers["retry-after"] !== undefined || String(headers["x-ratelimit-remaining"]) === "0";
+  if (status === 403 && !limited && /^Resource not accessible by /.test(message ?? ""))
+    return "read-only";
   return "unknown";
 }
 
 /**
  * The GitHub credentials, other than `$ASSETGROVE_GITHUB_TOKEN`, an agent in this process's
- * environment could comment with: another token-shaped variable, GitHub CLI's hosts file, Git's
- * stored credentials for github.com.
+ * environment could comment with: a variable holding a GitHub token; GitHub CLI's hosts file; a
+ * `.netrc`; Git's stored credentials for github.com, in its default files or a file a
+ * `credential.helper store --file` names; a token or an `http.extraheader` in Git's user
+ * configuration or the checkout's, a worktree's included.
  */
 export function otherCredentials(env?: Env, root?: string): string[] {
   const home = homeDir(env);
-  const holds = (path: string, pattern: RegExp) =>
-    existsSync(path) && statSync(path).isFile() && pattern.test(readFileSync(path, "utf8"));
-  const stored = [join(ghConfigDir(env), "hosts.yml"), join(home, ".git-credentials")].filter(
-    (path) => holds(path, /github\.com/),
+  const user = gitUserFiles(env);
+  const configs = [...user.configs, ...(root ? checkoutConfigs(root) : [])];
+  const helperFiles = configs.flatMap((path) =>
+    [...(readText(path) ?? "").matchAll(STORE_FILE)].map((m) =>
+      resolve(dirname(path), m[1]!.replace(/^~(?=[/\\])/, home)),
+    ),
   );
-  // A checkout can carry a token in a remote URL or an `http.extraheader`.
-  const configs = [join(home, ".gitconfig"), ...(root ? [join(root, ".git", "config")] : [])];
-  const inGit = configs.filter((path) => holds(path, GIT_CONFIG_CREDENTIAL));
-  return [...otherGithubTokens(env).map((name) => `$${name}`), ...stored, ...inGit];
+  const stored = [
+    join(ghConfigDir(env), "hosts.yml"),
+    join(home, ".netrc"),
+    join(home, "_netrc"),
+    ...user.credentials,
+    ...helperFiles,
+  ].filter((path) => /github\.com/i.test(readText(path) ?? ""));
+  const inGit = configs.filter((path) => GIT_CONFIG_CREDENTIAL.test(readText(path) ?? ""));
+  return [...otherGithubTokens(env).map((name) => `$${name}`), ...new Set([...stored, ...inGit])];
 }
 
-const GIT_CONFIG_CREDENTIAL =
-  /extraheader|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}/i;
+/** A file's text; undefined when it is not a readable file. */
+function readText(path: string): string | undefined {
+  try {
+    return statSync(path).isFile() ? readFileSync(path, "utf8") : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The checkout's Git configuration files: `.git/config`, or for a worktree (a `.git` file naming
+ * its `gitdir`) its own `config` and `config.worktree` and its common directory's `config`.
+ */
+function checkoutConfigs(root: string): string[] {
+  const dotGit = join(root, ".git");
+  const pointer = readText(dotGit);
+  const named = pointer === undefined ? undefined : /^gitdir:\s*(.+?)\s*$/m.exec(pointer)?.[1];
+  if (pointer !== undefined && named === undefined) return [];
+  const gitDir = named === undefined ? dotGit : resolve(root, named);
+  const commonDir = readText(join(gitDir, "commondir"))?.trim();
+  const common = commonDir ? resolve(gitDir, commonDir) : gitDir;
+  return [
+    ...new Set([join(gitDir, "config"), join(gitDir, "config.worktree"), join(common, "config")]),
+  ];
+}
+
+/** A `credential.helper` of Git's `store` with its own file: `store --file=<path>` or `--file <path>`. */
+const STORE_FILE = /\bstore\s+--file[=\s]\s*["']?([^"'\s]+)/g;
+
+/** A token or an `http.extraheader` in a Git configuration file. */
+const GIT_CONFIG_CREDENTIAL = new RegExp(`extraheader|${GITHUB_TOKEN_PATTERN.source}`, "i");
 
 /** Octokit with REST pagination: GitHub's own JavaScript SDK. */
 const GithubClient = Octokit.plugin(paginateRest);
@@ -251,6 +324,19 @@ const GithubClient = Octokit.plugin(paginateRest);
 const statusOf = (error: unknown): number | undefined => {
   const status = (error as { status?: unknown } | null)?.status;
   return typeof status === "number" ? status : undefined;
+};
+
+/** A failed request's status, JSON `message` and headers, as Octokit's error carries them. */
+const probeAnswer = (error: unknown): ProbeAnswer => {
+  const response = (error as { response?: { data?: unknown; headers?: unknown } } | null)?.response;
+  const data = response?.data as { message?: unknown } | undefined;
+  return {
+    status: statusOf(error),
+    ...(typeof data?.message === "string" && { message: data.message }),
+    ...(response?.headers !== undefined && {
+      headers: response.headers as Record<string, string | number | undefined>,
+    }),
+  };
 };
 
 /** One open pull request, as far as this module reads it. */
@@ -267,14 +353,15 @@ interface Pull {
  * exit 8 `confirmation_declined` once an approver declined, and exit 2 `github_approval_refused`
  * when the token is missing or can write, another credential is visible, or GitHub cannot be read.
  * `asked` is the confirmation exit 8 carries, to which `github` is added; the request's pending
- * copy under `stateDir` is removed once approved.
+ * copy under `stateDir` is removed once approved, and the comment recorded as used. `fetch` is the
+ * transport under the host guard, which still admits `api.github.com` only.
  */
 export async function confirmOnGithub(
   request: ConfirmRequest,
   config: GithubApproval,
   asked: Confirmation,
   stateDir: string,
-  options: { root?: string; env?: Env } = {},
+  options: { root?: string; env?: Env; fetch?: () => typeof fetch } = {},
 ): Promise<GithubApprovalFields> {
   const { env } = options;
   const root = options.root ?? gitTopLevel(process.cwd()) ?? process.cwd();
@@ -298,7 +385,13 @@ export async function confirmOnGithub(
   const client = new GithubClient({
     auth: token,
     userAgent: "assetgrove",
-    request: { fetch: guardedFetch({ adapter: "github", hosts: [API_HOST] }) },
+    request: {
+      fetch: guardedFetch({
+        adapter: "github",
+        hosts: [API_HOST],
+        ...(options.fetch && { base: options.fetch }),
+      }),
+    },
   });
   const read = async <T>(what: string, call: () => Promise<T>): Promise<T> => {
     try {
@@ -367,7 +460,7 @@ export async function confirmOnGithub(
     );
 
   const probe = carrying[0]!;
-  const status = await client
+  const answer = await client
     // An empty body: GitHub checks permission before it validates, so nothing can be written.
     .request("POST /repos/{owner}/{repo}/issues/{issue_number}/comments" as string, {
       owner,
@@ -375,14 +468,14 @@ export async function confirmOnGithub(
       issue_number: probe.number,
       data: {},
     })
-    .then((r) => r.status as number)
-    .catch(statusOf);
-  const can = writeProbe(status);
+    .then((r): ProbeAnswer => ({ status: r.status as number }))
+    .catch(probeAnswer);
+  const can = writeProbe(answer);
   if (can !== "read-only")
     throw new GithubApprovalRefusedError(
       can === "writes"
-        ? `${GITHUB_TOKEN_ENV} can comment on ${config.repository} (GitHub answered ${status} to an empty comment), so an agent could approve with it; give it read-only access (Pull requests, Contents and Metadata: Read)`
-        : `could not check that ${GITHUB_TOKEN_ENV} cannot comment on ${config.repository} (GitHub answered ${status ?? "nothing"} to an empty comment)`,
+        ? `${GITHUB_TOKEN_ENV} can comment on ${config.repository} (GitHub answered ${answer.status} to an empty comment), so an agent could approve with it; give it read-only access (Pull requests, Contents and Metadata: Read)`
+        : `could not check that ${GITHUB_TOKEN_ENV} cannot comment on ${config.repository} (GitHub answered ${answer.status ?? "nothing"}${answer.message ? `: ${answer.message}` : ""} to an empty comment); run this again later`,
     );
 
   const ignored: Ignored[] = [];
@@ -423,12 +516,34 @@ export async function confirmOnGithub(
         per_page: 100,
       }),
     )) as GithubReview[];
-    const decided = decide(request.id, config.approvers, pushed, comments, reviews);
+    const decided = decide(request.id, config.approvers, pushed, comments, reviews, (url) =>
+      existsSync(usedPath(stateDir, url, request.id)),
+    );
     ignored.push(...decided.ignored);
     if (decided.verdict.decision !== "none") verdicts.push(decided.verdict);
   }
   const latest = verdicts.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
   if (latest?.decision === "approved") {
+    // Each approval pays for one run: recorded before it is used, and refused once recorded.
+    const ledger = usedPath(stateDir, latest.url, request.id);
+    await mkdir(dirname(ledger), { recursive: true });
+    const record = { url: latest.url, request: request.id, approver: latest.by, at: latest.at };
+    try {
+      await writeFile(
+        ledger,
+        `${JSON.stringify({ ...record, usedAt: new Date().toISOString() })}\n`,
+        {
+          flag: "wx",
+        },
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      throw pending(
+        `${latest.url} was just used by another run; comment again to approve this one`,
+        carrying,
+        ignored,
+      );
+    }
     await rm(path, { force: true });
     await removePending(stateDir, request.id);
     return { approver: latest.by, url: latest.url, at: latest.at };

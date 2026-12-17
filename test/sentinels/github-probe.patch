@@ -1,6 +1,6 @@
 Must fail: test/github-approval.test.ts
 --- a/src/confirm/github.ts
 +++ b/src/confirm/github.ts
-@@ -223 +223 @@
+@@ -253 +253 @@
 -  if (status === 422 || (status !== undefined && status >= 200 && status < 300)) return "writes";
 +  if ((status !== undefined && status >= 200 && status < 300)) return "writes";

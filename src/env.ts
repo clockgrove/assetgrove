@@ -36,20 +36,42 @@ export function githubToken(env: Env = process.env): string | undefined {
   return env["ASSETGROVE_GITHUB_TOKEN"] || undefined;
 }
 
-/** The prefixes of GitHub's token formats: personal, OAuth, user-to-server, server, refresh. */
-const GITHUB_TOKEN_PREFIX = /^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/;
+/** A GitHub token of any format (personal, OAuth, user-to-server, server, refresh), anywhere in a value. */
+export const GITHUB_TOKEN_PATTERN = /github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}/g;
 
 /**
- * The names of the variables, other than `$ASSETGROVE_GITHUB_TOKEN`, that hold a GitHub token
- * other than it: another credential the agent could comment with.
+ * The names of the variables that hold a GitHub token other than `$ASSETGROVE_GITHUB_TOKEN`'s:
+ * another credential the agent could comment with. A token counts anywhere in a value, such as in
+ * `https://x:<token>@github.com` or `Bearer <token>`.
  */
 export function otherGithubTokens(env: Env = process.env): string[] {
-  const own = env["ASSETGROVE_GITHUB_TOKEN"];
+  const own = env["ASSETGROVE_GITHUB_TOKEN"]?.trim();
   return Object.entries(env)
-    .filter(([name, value]) => name !== GITHUB_TOKEN_ENV && value !== undefined && value !== own)
-    .filter(([, value]) => GITHUB_TOKEN_PREFIX.test(value!.trim()))
+    .filter(([name]) => name !== GITHUB_TOKEN_ENV)
+    .filter(([, value]) =>
+      [...(value ?? "").matchAll(GITHUB_TOKEN_PATTERN)].some(([token]) => token !== own),
+    )
     .map(([name]) => name)
     .sort();
+}
+
+/**
+ * Git's user-level configuration and credential files: `$GIT_CONFIG_GLOBAL` (else `~/.gitconfig`),
+ * `<XDG config>/git/config`, `~/.git-credentials` and `<XDG config>/git/credentials`, where the
+ * XDG config directory is `$XDG_CONFIG_HOME`, else `~/.config`, on every platform as Git reads it.
+ */
+export function gitUserFiles(env: Env = process.env): { configs: string[]; credentials: string[] } {
+  const home = homeDir(env);
+  const xdg = env["XDG_CONFIG_HOME"];
+  const gitXdg = join(xdg && isAbsolute(xdg) ? xdg : join(home, ".config"), "git");
+  const global = env["GIT_CONFIG_GLOBAL"];
+  return {
+    configs: [
+      global && isAbsolute(global) ? global : join(home, ".gitconfig"),
+      join(gitXdg, "config"),
+    ],
+    credentials: [join(home, ".git-credentials"), join(gitXdg, "credentials")],
+  };
 }
 
 /** GitHub CLI's configuration directory: `$GH_CONFIG_DIR`, else `<configHome>/gh`. */
