@@ -181,6 +181,7 @@
   { "file": "test/release/identity-plan.test.ts", "suite": "release" },
   { "file": "test/release/identity-set.test.ts", "suite": "release" },
   { "file": "test/release/gemini-image.test.ts", "suite": "release" },
+  { "file": "test/release/gemini-music.test.ts", "suite": "release" },
   { "file": "test/release/identity-sheet.test.ts", "suite": "release" },
   { "file": "test/release/identity.test.ts", "suite": "release" },
   { "file": "test/release/image-output.test.ts", "suite": "release" },
