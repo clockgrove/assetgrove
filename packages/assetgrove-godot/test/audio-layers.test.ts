@@ -221,7 +221,14 @@ const preparedOf = (
 ) =>
   ({
     ...{ write: { spec: ctx.context["spec"], output: { mediaType: "audio/wav", fields: {} } } },
-    ...{ guard: { targetDir: dir, realTarget: dir, protectedDirs: [], commandFiles: [] } },
+    ...{
+      guard: {
+        targetDir: dir,
+        realTarget: realpathSync.native(dir),
+        protectedDirs: [],
+        commandFiles: [],
+      },
+    },
     ...{ presetFiles: [files], rels: [], presetContext: ctx, mediaBytes: ctx.mediaBytes },
     presets: [{ preset: { name: AUDIO_PRESET } }],
     ...{ mediaRel: ctx.context["output"]!["path" as never], mediaPath: dir },
