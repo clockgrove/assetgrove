@@ -11,8 +11,8 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
-import { withNote } from "../request.ts";
-import { AUDIO_OPERATION } from "../routes.ts";
+import { sha256, withNote } from "../request.ts";
+import { AUDIO_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { RecipeStep, TransformStep } from "../transform/types.ts";
 import type { AssetSpec, MediaOutput, TargetProfile } from "../types.ts";
@@ -20,6 +20,7 @@ import { AUDIO_CHECKS, loopFrames } from "./checks.ts";
 import { decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import type { AudioItem } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
+import { decodeMp3, mp3Signature } from "./mp3.ts";
 import { audioSettings, loudnessFor } from "./profile.ts";
 import type { AudioKind, ResolvedAudioProfile } from "./profile.ts";
 import { runAudioOperation } from "./run.ts";
@@ -30,6 +31,13 @@ const MUSIC_CROSSFADE = { ms: 100, curve: "equal-gain" } as const;
 
 /** Seconds added to a loop's requested duration so the overhang survives a resample's rounding. */
 const OVERHANG_MARGIN_S = 0.01;
+
+/**
+ * A provider's MP3 as received (Lyria 4, #1115), kept beside the candidate it was decoded for and
+ * named with its hash in `fields.audio.source`; pick checks the hash and names the MP3's embedded
+ * C2PA manifest as an ingredient of the master's credentials (src/handoff.ts).
+ */
+export const PROVIDER_SOURCE_ARTIFACT = "provider-source.mp3";
 
 const brief = z.string().min(1);
 const positive = z.number().finite().positive();
@@ -250,7 +258,21 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       const settings = audioSettings(profile);
       const route = routes[AUDIO_OPERATION];
       if (!route) throw new InputError(`no model route for operation "${AUDIO_OPERATION}"`);
-      requestedDurationS(spec, settings);
+      const durationS = requestedDurationS(spec, settings);
+      const model = route.audioModel;
+      const name = `${route.provider ?? "?"}:${AUDIO_OPERATION}:${route.model}`;
+      if (model !== undefined && !model.kinds.includes(kind))
+        throw new RouteUnavailableError(
+          AUDIO_OPERATION,
+          `route unavailable: route ${name} makes only ${model.kinds.join(", ")}, not ${kind}; route roles.audio (or routes.audio) to a model that makes it`,
+        );
+      if (
+        model !== undefined &&
+        !(durationS >= model.minDurationS && durationS <= model.maxDurationS)
+      )
+        throw new InputError(
+          `the ${kind} spec asks for ${durationS} s, but route ${name} makes ${model.minDurationS} s to ${model.maxDurationS} s`,
+        );
       return [
         {
           operation: AUDIO_OPERATION,
@@ -268,13 +290,30 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       const made = await call.audio(AUDIO_OPERATION, prompt, {
         parameters: { durationS, seed: context.seed },
       });
-      const source = decodeAudio(made.bytes, spec.assetId ?? kind);
+      const name = spec.assetId ?? kind;
+      // An MP3 (Lyria 4) is kept as received beside the candidate; its samples make the master.
+      const mp3 = mp3Signature(made.bytes);
+      const source = mp3 ? await decodeMp3(made.bytes, name) : decodeAudio(made.bytes, name);
+      const received = {
+        file: PROVIDER_SOURCE_ARTIFACT,
+        mediaType: "audio/mpeg",
+        sha256: sha256(made.bytes),
+        sampleRate: source.sampleRate,
+        channels: source.channels.length,
+        durationS: (source.channels[0]?.length ?? 0) / source.sampleRate,
+      };
       const { output, parameters } = await masterOf(spec, profile, source);
+      if (mp3)
+        output.fields = {
+          ...output.fields,
+          audio: { ...(output.fields?.["audio"] as object), source: received },
+        };
       return {
         output,
         qa: { passed: true, reasons: [] },
         prompt,
         parameters: { durationS, ...parameters },
+        ...(mp3 && { artifacts: [{ name: PROVIDER_SOURCE_ARTIFACT, bytes: made.bytes }] }),
       };
     },
   };

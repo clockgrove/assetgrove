@@ -121,7 +121,7 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
 | `eleven_text_to_sound_v3` | Synchronous, 0.5 to 30 s, no seed.                                         | `elevenlabs` | $0.12 a minute requested    |
 
 - **ElevenLabs.** Install its optional peer SDK, `@elevenlabs/elevenlabs-js`. Its tier is read at `doctor`, plan and each call: a free tier is refused, as is a sample rate it lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100); 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan` (`exclusive: false`).
-- **Format.** Every route is asked for WAV; any other result is refused at intake.
+- **Format.** A route returns WAV, or MP3 ([openrouter.md](openrouter.md#music)); anything else is refused at intake.
 - **Training opt-out.** No vendor's opt-out can be read through its API. Declare it on the route or role: `"trainingOptOut": { "optedOut": true, "since": "2026-11-20" }`. Each call records it as declared by the developer.
 - **Refused routes** exit 2 `route_unavailable`, naming the reason:
   - a CC BY-NC model (an `NC` licence, MusicGen, AudioGen);

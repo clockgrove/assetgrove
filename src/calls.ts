@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { requireInsideProject } from "./bible.ts";
 import { checkAudioParameters } from "./audio-parameters.ts";
+import { mp3Signature } from "./audio/mp3.ts";
 import type { AudioParameters } from "./audio-parameters.ts";
 import { checkCallParameters } from "./call-parameters.ts";
 import type { CallParameters, KeyedCallParameters } from "./call-parameters.ts";
@@ -325,9 +326,17 @@ export class Caller {
       try {
         result = await direct(served.provider, sent);
       } catch (error) {
-        // A failed call may still have been billed; count what was reserved so the cap stays safe.
-        // A rate-limit refusal did no work, and is not counted.
-        this.budget.settle(reservation, rateLimited(error) ? 0 : reservation.amountUsd);
+        // A failed call may still have been billed: it settles at the cost the provider reports for
+        // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
+        // safe. A rate-limit refusal did no work, and is not counted.
+        const failedCost =
+          billing.settle === "reported" && error instanceof ProviderError
+            ? error.costUsd
+            : undefined;
+        this.budget.settle(
+          reservation,
+          rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd),
+        );
         throw providerError(operation, error);
       }
     }
@@ -385,6 +394,8 @@ export class Caller {
       costUsd,
       costSource: reported === undefined ? "estimate" : "provider",
       ...(result.tokens !== undefined && { tokens: result.tokens }),
+      ...(result.upstream !== undefined && { upstream: result.upstream }),
+      ...(result.description !== undefined && { description: result.description }),
       ...(overrun !== undefined && { overrun }),
       ...(route.providerTerms !== undefined && { providerTerms: route.providerTerms }),
       ...(route.providerTermsAsOf !== undefined && {
@@ -919,8 +930,10 @@ export class Caller {
    * One audio generation (docs/extensions.md): the closed parameter set (`durationS`, `seed`,
    * `promptInfluence`), any other key refused by name; `seed` sent only on a route that has one,
    * and each other parameter only to an adapter that maps it, refused before any spend otherwise.
-   * The prompt policy covers the prompt. The result must be a WAV: anything else is refused at
-   * intake, after the call settles (the vendor has charged it).
+   * The prompt policy covers the prompt. A route with an audio model's limits (`Route.audioModel`)
+   * refuses a duration outside them before any reservation. The result must be a WAV or an MP3,
+   * each checked by its own bytes: anything else is refused at intake, after the call settles (the
+   * vendor has charged it).
    */
   async audio(
     operation: string,
@@ -946,6 +959,16 @@ export class Caller {
           operation,
           `route unavailable: the ${operation} call passes ${name}, which provider "${served.id}" (${adapter} adapter) does not map; route ${operation} to a provider whose adapter declares it`,
         );
+    const bounds = route.audioModel;
+    const d = given.durationS;
+    if (
+      bounds !== undefined &&
+      d !== undefined &&
+      !(d >= bounds.minDurationS && d <= bounds.maxDurationS)
+    )
+      throw new InputError(
+        `the ${operation} call asks for ${d} s, but route ${served.id}:${operation}:${route.model} makes ${bounds.minDurationS} s to ${bounds.maxDurationS} s`,
+      );
     const sendSeed = route.supportsSeed ? given.seed : undefined;
     const sent: AudioParameters = {
       ...(given.durationS !== undefined && { durationS: given.durationS }),
@@ -981,9 +1004,9 @@ export class Caller {
     );
     const audio = result.audio as ImageInput | undefined;
     if (audio === undefined) throw new ProviderError(`the ${operation} call returned no audio`);
-    if (!isWav(audio))
+    if (!isWav(audio) && !isMp3(audio))
       throw new ProviderError(
-        `refused at intake: the ${operation} call's route ${served.id}:${operation}:${route.model} returned ${audio.mediaType || "an unnamed media type"}, not a WAV; every audio route is asked for WAV and nothing is decoded from another format`,
+        `refused at intake: the ${operation} call's route ${served.id}:${operation}:${route.model} returned ${audio.mediaType || "an unnamed media type"}, not a WAV or an MP3; nothing is decoded from another format`,
       );
     return audio;
   }
@@ -1408,6 +1431,12 @@ function isWav(audio: ImageInput): boolean {
   if (!["audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"].includes(type)) return false;
   const head = new TextDecoder("latin1").decode(audio.bytes.subarray(0, 12));
   return head.startsWith("RIFF") && head.slice(8, 12) === "WAVE";
+}
+
+/** An MP3 by its media type and its own bytes: an ID3 tag or an MPEG audio frame sync first. */
+function isMp3(audio: ImageInput): boolean {
+  const type = audio.mediaType.toLowerCase().split(";")[0]!.trim();
+  return (type === "audio/mpeg" || type === "audio/mp3") && mp3Signature(audio.bytes);
 }
 
 /** How a queued job is polled: the first wait, the longest, and the deadline per call. */

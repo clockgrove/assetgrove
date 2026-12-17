@@ -335,6 +335,11 @@ export interface CredentialClaim {
   title: string;
   /** For an adopted hand edit: the AI-made original, carried as the `parentOf` ingredient. */
   original?: { bytes: Uint8Array; mediaType: string; title: string };
+  /**
+   * For a master decoded from a provider's file (Lyria's MP3, #1115): that file as received. When
+   * it carries the vendor's C2PA manifest, it is the `componentOf` ingredient.
+   */
+  vendor?: { bytes: Uint8Array; mediaType: string; title: string };
 }
 
 const IPTC = "http://cv.iptc.org/newscodes/digitalsourcetype/";
@@ -442,12 +447,12 @@ export async function signManifest(
 
 /**
  * Whether `bytes` carry a C2PA manifest another tool made: a vendor's, not one Assetgrove signed
- * (Assetgrove's own carries `INPUT_ASSERTION`). Only WAV is asked: the other signable types are
- * staged unsigned.
+ * (Assetgrove's own carries `INPUT_ASSERTION`). Only a WAV and a provider's MP3 are asked: the
+ * other signable types are staged unsigned.
  */
 async function vendorManifest(bytes: Uint8Array, mediaType: string): Promise<boolean> {
-  if (mediaType !== "audio/wav" || !hasC2paChunk(bytes)) return false;
-  const read = await readCredentials(bytes, mediaType);
+  if (mediaType === "audio/wav" ? !hasC2paChunk(bytes) : mediaType !== "audio/mpeg") return false;
+  const read = await readCredentials(bytes, mediaType).catch(() => undefined);
   return read !== undefined && read.inputSha256 === undefined;
 }
 
@@ -492,6 +497,16 @@ export async function signCredentials(
       definition: { title: claim.original.title, relationship: "parentOf", label: "original" },
       mediaType: claim.original.mediaType,
       bytes: claim.original.bytes,
+    });
+  } else if (claim.vendor && (await vendorManifest(claim.vendor.bytes, claim.vendor.mediaType))) {
+    ingredients.push({
+      definition: {
+        title: `vendor ${claim.vendor.title}`,
+        relationship: "componentOf",
+        label: "vendor",
+      },
+      mediaType: claim.vendor.mediaType,
+      bytes: claim.vendor.bytes,
     });
   } else if (await vendorManifest(bytes, mediaType)) {
     // A vendor's manifest in the source is replaced by ours; it stays as an ingredient. A
@@ -715,6 +730,10 @@ export async function credentialed(
     if (
       read !== undefined &&
       problem === undefined &&
+      // A master whose vendor file carries a manifest is kept only while it names it.
+      (claim.vendor === undefined ||
+        read.ingredients.some((i) => i.relationship === "componentOf") ||
+        !(await vendorManifest(claim.vendor.bytes, claim.vendor.mediaType))) &&
       read.inputSha256 === sha256(bytes) &&
       read.certificateSha256 === signer.record.certificateSha256
     )

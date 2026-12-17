@@ -12,6 +12,7 @@ import {
   INTERACTIONS_IMAGE_MODELS,
   languageImageSettings,
 } from "./image-model.ts";
+import type { AudioKind } from "./audio/profile.ts";
 import type { ImageModel } from "./image-model.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
 import type { ImagePricing, OutputOption } from "./image-output.ts";
@@ -198,6 +199,14 @@ export interface Route {
    * model, dropped by one that changes either.
    */
   imageModel?: ImageModel;
+  /**
+   * An audio model's limits (#1115), set on an adapter's model route only: the kinds it makes and
+   * the durations it takes, in seconds, inclusive. A kind outside them is refused at plan (exit 2
+   * `route_unavailable`), a duration outside them at plan and at the call (exit 2 `invalid_input`),
+   * both before any reservation. The model takes no seed, so a route setting `supportsSeed` is
+   * refused. Kept by an override of the same provider and model, dropped by one that changes either.
+   */
+  audioModel?: { kinds: readonly AudioKind[]; minDurationS: number; maxDurationS: number };
   /**
    * An images-API model's token prices (#915, src/image-output.ts), set on an adapter's route only:
    * each call reserves its own worst case from what it sends, and the route's plan estimate is the
@@ -1811,6 +1820,11 @@ export function resolveRoute(
       }),
     );
   }
+  if (route.audioModel !== undefined && route.supportsSeed === true)
+    throw new RouteUnavailableError(
+      operation,
+      `route unavailable: route ${provider.id}:${operation}:${route.model} (${what}) sets supportsSeed, but the model takes no seed; remove supportsSeed from the route in the developer settings`,
+    );
   if (route.imagePricing !== undefined)
     // The plan's estimate is the worst case at the route's own size and quality (#915).
     route.estimatedCostUsd = Math.max(
@@ -2075,5 +2089,30 @@ export const OPENROUTER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
     },
     providerTerms: `ByteDance Seed through OpenRouter (as of 2026-12-16): no terms specific to Seed Audio are published; BytePlus claims no ownership of output. Via ${openrouterTerms}`,
     providerTermsAsOf: openrouterTermsAsOf,
+  },
+};
+
+/**
+ * The openrouter adapter's routes by model beyond its defaults (#1115). Google's Lyria 4 makes full
+ * music tracks, 45 s to 307 s, no seed, at $0.10 a song (GET /api/v1/models, `pricing.request`,
+ * 2026-12-17): it serves `music` only. Google's Gemini API Additional Terms (effective 2026-03-23)
+ * claim no ownership of generated content but may make similar content for others, so the grant is
+ * non-exclusive.
+ */
+export const OPENROUTER_MODEL_ROUTES: Readonly<Record<string, Route>> = {
+  "google/lyria-4": {
+    model: "google/lyria-4",
+    estimatedCostUsd: 0.1,
+    supportsSeed: false,
+    audioModel: { kinds: ["music"], minDurationS: 45, maxDurationS: 307 },
+    outputGrant: {
+      license: "LicenseRef-google-api",
+      plan: "api",
+      commercial: true,
+      relabel: true,
+      exclusive: false,
+    },
+    providerTerms: `Google Gemini API Additional Terms of Service (effective 2026-03-23): Google claims no ownership of generated content and may generate similar content for others. Via ${openrouterTerms}`,
+    providerTermsAsOf: "2026-12-17",
   },
 };

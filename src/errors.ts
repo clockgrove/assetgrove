@@ -123,15 +123,27 @@ export class ProviderError extends Error {
   readonly providerCode: string | undefined;
   /** How long the provider asked to wait before trying again (its `Retry-After`), in ms. */
   readonly retryAfterMs: number | undefined;
+  /**
+   * What the provider reports the failed call cost, in USD, when it reports one (a request
+   * OpenRouter answered with no audio): a call that settles at reported cost settles at it, not at
+   * its reservation.
+   */
+  readonly costUsd: number | undefined;
   constructor(
     message: string,
-    options?: ErrorOptions & { status?: number; providerCode?: string; retryAfterMs?: number },
+    options?: ErrorOptions & {
+      status?: number;
+      providerCode?: string;
+      retryAfterMs?: number;
+      costUsd?: number;
+    },
   ) {
     super(redact(message), options);
     this.name = "ProviderError";
     this.status = options?.status;
     this.providerCode = options?.providerCode;
     this.retryAfterMs = options?.retryAfterMs;
+    this.costUsd = options?.costUsd;
   }
 }
 

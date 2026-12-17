@@ -24,6 +24,7 @@ Every PNG, JPEG, WebP, WAV and `.m4a` file a hand-off writes also carries a sign
 - Its `c2pa.actions.v2` assertion records `c2pa.created` with the IPTC source type and the models as `softwareAgent`.
 - The assertion `org.clockgrove.assetgrove.input` names the sha256 of the signed bytes, the certificate's sha256 and whether it is the development certificate.
 - An asset adopted with `library adopt` ([library.md](library.md#review-actions)) records `c2pa.opened` of the AI-made original, as its `parentOf` ingredient, then `c2pa.edited` with source type `compositeWithTrainedAlgorithmicMedia`.
+- A vendor's manifest in the provider's file is named as a `componentOf` ingredient: in a source WAV, or in the MP3 a master was decoded from (Lyria, [openrouter.md](openrouter.md#music)), whose hash pick checks first.
 
 The signer is the certificate and key in the developer settings' `contentCredentials`, else a local development certificate created once in the state directory ([settings.md](settings.md#content-credentials)). The hand-off result and the provenance record which certificate signed; with the development certificate the result carries a `warning`. Re-running a hand-off on an unchanged asset, signed by the same certificate, leaves the file's bytes as they were.
 

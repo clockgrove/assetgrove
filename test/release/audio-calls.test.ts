@@ -134,25 +134,30 @@ test("the prompt policy covers audio calls: a blocklisted prompt is refused befo
   assert.equal(allowing.calls.length, 1);
 });
 
-test("a route that returns anything but WAV is refused at intake", async () => {
-  const mp3 = scripted(() => ({
-    audio: { mediaType: "audio/mpeg", bytes: new Uint8Array([0xff, 0xfb, 0x90, 0x00]) },
+test("a route that returns anything but a WAV or an MP3 is refused at intake", async () => {
+  const ogg = scripted(() => ({
+    audio: { mediaType: "audio/ogg", bytes: new TextEncoder().encode("OggS an ogg file") },
   }));
   await assert.rejects(
-    () => mp3.caller.audio("audio", "wind"),
+    () => ogg.caller.audio("audio", "wind"),
     (error: unknown) => {
       assert.ok(error instanceof ProviderError);
       assert.match(error.message, /refused at intake/);
-      assert.match(error.message, /returned audio\/mpeg, not a WAV/);
+      assert.match(error.message, /returned audio\/ogg, not a WAV or an MP3/);
       return true;
     },
   );
   // The vendor charged the call: it settles and is recorded, but its output never comes back.
-  assert.equal(mp3.caller.records.length, 1);
+  assert.equal(ogg.caller.records.length, 1);
   const named = scripted(() => ({
     audio: { mediaType: "audio/wav", bytes: new TextEncoder().encode("OggS not a wav file") },
   }));
   await assert.rejects(() => named.caller.audio("audio", "wind"), /refused at intake/);
+  const mp3 = new Uint8Array([0xff, 0xfb, 0x90, 0x00]);
+  const fake = scripted(() => ({ audio: { mediaType: "audio/mpeg", bytes: mp3.subarray(1) } }));
+  await assert.rejects(() => fake.caller.audio("audio", "wind"), /refused at intake/);
+  const real = scripted(() => ({ audio: { mediaType: "audio/mpeg", bytes: mp3 } }));
+  assert.deepEqual((await real.caller.audio("audio", "wind")).bytes, mp3);
 });
 
 test("each call records its route's terms, the account's plan and the developer's declared training opt-out", async () => {

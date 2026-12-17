@@ -74,6 +74,13 @@ export interface ProviderResult {
   plan?: string;
   /** The token counts the provider reported for the call, when it reports them. */
   tokens?: TokenCounts;
+  /**
+   * Where a router sent the request (OpenRouter, #1115): the upstream provider it reports serving
+   * it, when it reports one, and the data-collection setting the request carried.
+   */
+  upstream?: { provider?: string; dataCollection: "deny" };
+  /** Text the model returned beside its output, when it returns some (Lyria's account of the piece). */
+  description?: string;
 }
 
 /**
@@ -182,7 +189,7 @@ export interface AudioRequest {
 }
 
 export interface AudioResult extends ProviderResult {
-  /** The audio file, which core accepts only as WAV. */
+  /** The audio file, which core accepts only as a WAV or an MP3. */
   audio: ImageInput;
 }
 
