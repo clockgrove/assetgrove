@@ -32,10 +32,10 @@ export const initCommand = defineCommand<InitArgs>({
   summary: "set up a project and list the steps a person takes next",
   details: `Writes into --directory the target profile (.assetgrove/profile.json), the style bible
 (.assetgrove/art-direction/BIBLE.md, referenceLicense NOASSERTION) and its presets, the prompt
-template (.assetgrove/prompts/default.md), the art-direction skill in .claude/skills and
-.agents/skills, and .gitignore rules for the output folders. Never interactive and idempotent: an
+template (.assetgrove/prompts/default.md), the art-direction skill and this version's assetgrove
+skill in .claude/skills and .agents/skills, and .gitignore rules for the output folders. Never interactive and idempotent: an
 identical file is left alone, and a differing one exits 2 invalid_input, writing nothing, unless
---overwrite. --preview writes nothing and returns the same result: each of files has the status the
+--overwrite; a differing assetgrove skill file is replaced with this version's. --preview writes nothing and returns the same result: each of files has the status the
 same call without it gives, as would-write, would-change (with the lines it adds), would-overwrite,
 unchanged or conflict (the call would refuse); conflicts lists the refused paths, and apply is that
 call as a command line and as MCP arguments. files covers everything init changes: the files above
@@ -54,8 +54,10 @@ harness config.
 --profile-preset defaults to ${DEFAULT_PROFILE_PRESET}, --style-preset to ${DEFAULT_STYLE_PRESET} and --world to the
 target directory's name; defaults lists each option init filled and the value it used.
 
-Returns defaults, steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
-written), files, accounts, the key recipe's steps for --harness (needs-person), for a harness
+Returns defaults, harness {id, source} (source argument, environment for a session marker such as
+CLAUDE_CODE_REMOTE=true, which gives claude-code-cloud, or default), steps [{id, status, detail}]: guard (refused exits 2 key_tracked before anything is
+written), files, accounts, the key recipe's steps for the harness (needs-person; rules, settings
+and projectFile {path, json}, a repository file to write, where the step has them), for a harness
 with a setup unsupported for paid runs paid-runs (refused when this process sees a provider's key in
 its environment, else a notice), settings (needs-person: the
 agent calls settings_change once with the caps and a limit for each provider of the step's
@@ -90,7 +92,7 @@ root, and neither needs animationFamily; the manifest holds source.path, bounds 
 measured counts and, for a character, clips [{name, durationMs, loop}] and any missingClips, the
 names docs/threejs.md reads).
 Style presets: ${Object.keys(BIBLE_PRESETS).join(", ")}.
-Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
+Harnesses: ${HARNESSES.join(", ")} (default: from a session marker in the environment, else claude-code).`,
   input: {
     type: "object",
     properties: {
@@ -116,8 +118,8 @@ Harnesses: ${HARNESSES.join(", ")} (default claude-code).`,
       },
       harness: {
         type: "string",
-        description: `the harness whose key recipe the steps give: ${HARNESSES.join(", ")}`,
-        default: "claude-code",
+        description: `the harness whose key recipe the steps give: ${HARNESSES.join(", ")} (default: from a session marker in the environment, else claude-code)`,
+        placeholder: "<id>",
       },
       providers: {
         type: "string",

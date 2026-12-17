@@ -16,7 +16,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
-import { copyFile, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -38,7 +38,7 @@ import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 import { loadPhotos } from "../../src/turnaround.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
-import { gitTarget } from "../fixtures/git.ts";
+import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const fixture = (name: string) =>
@@ -393,4 +393,52 @@ test("look sample and bible anchor add read a photo with an orientation tag as d
   );
   assert.deepEqual(listed?.length, 1, "the bible lists the copy, not the photo given");
   assert.match(listed![0]!, /^anchors\//);
+});
+
+test("turnaround reads photos committed to the repository from a checkout, as any photo; one left as a Git LFS pointer exits 2 before anything is spent", async () => {
+  const { runs, turnaround } = await world();
+  // The repository a person uploaded the photos to from GitHub (#1121), and a checkout of it.
+  const upstream = bareGitTarget(realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-upload-"))));
+  const folder = join(".assetgrove", "photos", "fern");
+  await mkdir(join(upstream, folder), { recursive: true });
+  await copyFile(ROTATED, join(upstream, folder, "side.heic"));
+  await copyFile(PORTRAIT, join(upstream, folder, "front.jpg"));
+  // A photo the host keeps in LFS reaches a checkout without git-lfs as its pointer file.
+  const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${"0".repeat(64)}\nsize 1234\n`;
+  await writeFile(join(upstream, folder, "back.jpg"), pointer);
+  git(upstream, ["add", "."]);
+  git(upstream, ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "photos"]);
+  const checkout = join(
+    realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-checkout-"))),
+    "game",
+  );
+  git(tmpdir(), ["clone", "-q", upstream, checkout]);
+  const at = (name: string) => join(checkout, folder, name);
+
+  const photos = [at("side.heic"), at("front.jpg")];
+  const r = await turnaround(photos, "--candidates", "1", "--provider-script", SCRIPT);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const run = doc(r.stdout);
+  const record = doc(await readFile(join(run["runDir"], "turnaround.json"), "utf8"));
+  assert.deepEqual(record["photos"], [
+    { label: "photo 1", sha256: sha256(await bytesOf(ROTATED)), mediaType: "image/heic" },
+    { label: "photo 2", sha256: sha256(await bytesOf(PORTRAIT)), mediaType: "image/jpeg" },
+  ]);
+  const sent = await loadPhotos(photos);
+  assert.deepEqual(
+    run["candidates"][0].calls[0].referenceHashes,
+    sent.map((p) => p.sha256),
+  );
+  for (const p of sent) assert.deepEqual(await carried(p.bytes, p.mediaType), [], p.path);
+
+  const before = await readdir(runs);
+  for (const check of [[], ["--check-photos"]]) {
+    const refused = await turnaround([at("back.jpg")], ...check, "--provider-script", SCRIPT);
+    assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+    const error = doc(refused.stdout)["error"];
+    assert.equal(error.code, "invalid_input");
+    assert.ok(error.message.includes(at("back.jpg")), error.message);
+    assert.ok(error.message.includes("git lfs pull"), error.message);
+  }
+  assert.deepEqual(await readdir(runs), before);
 });

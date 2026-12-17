@@ -8,12 +8,12 @@ Assetgrove is a CLI and MCP server that makes game assets (stills, sprite strips
 
 <img src="docs/examples/sample-set/refs/robot-front.png" alt="The sample set's robot: a grey cartoon robot with a blue visor, front view" width="160">
 
-The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. It needs only Node 22:
+The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. It needs Node 22 and a version `<v>` from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove):
 
 ```sh
 git clone https://github.com/clockgrove/assetgrove.git
 cd assetgrove/docs/examples/sample-set
-npx -y -p @clockgrove/assetgrove@latest assetgrove ls asset://assetgrove-sample-set/ --target .
+npx -y -p @clockgrove/assetgrove@<v> assetgrove ls asset://assetgrove-sample-set/ --target .
 ```
 
 ```text
@@ -23,7 +23,7 @@ asset://assetgrove-sample-set/crate/  pending
 asset://assetgrove-sample-set/robot/  pending
 ```
 
-`pending` means picked, not yet approved by a person. Listing reads only text records; to open the media, run `git lfs pull` with [Git LFS](https://git-lfs.com) installed.
+`pending` means picked, not yet approved. Listing reads only text records; to open the media, install [Git LFS](https://git-lfs.com) and run `git lfs pull`.
 
 ## How it works
 
@@ -32,13 +32,13 @@ asset://assetgrove-sample-set/robot/  pending
 - **A run is one request's directory under `.assetgrove/runs/`.** Models propose candidates, post-processing brings each to spec, and deterministic QA drops failures. A model-backed check filters only once measured against labels ([why](docs/decisions.md#model-backed-checks-advisory-at-01)).
 - **Spend is bounded before it happens.** By default a person confirms each paid run. A call that would pass a cap is refused (exit 3). The provider's limit is the hard one ([caps](docs/settings.md#caps-and-ledger)).
 - **A person picks and approves.** `delegation` can let an agent pick or confirm spend, never approve ([delegation](docs/settings.md#delegation)).
-- **Agents drive it through MCP.** After step 1 below, `npx assetgrove mcp` serves every command but `confirm` as a tool; without an install, run `npx -y -p @clockgrove/assetgrove@<v> assetgrove mcp`. `npx skills add clockgrove/assetgrove` installs the agent skill, or copy `skills/assetgrove/` into `.claude/skills/` or `.agents/skills/`. Decide on the [exit code](skills/assetgrove/SKILL.md#exit-codes), never the message. An agent leading someone new follows [first-run.md](skills/assetgrove/references/first-run.md).
+- **Agents drive it through MCP.** After step 1 below, `npx assetgrove mcp` serves every command but `confirm` as a tool; without an install, run `npx -y -p @clockgrove/assetgrove@<v> assetgrove mcp`. `init` installs the agent skill in `.claude/skills/` and `.agents/skills/`; before that, `npx skills add clockgrove/assetgrove`. Decide on the [exit code](skills/assetgrove/SKILL.md#exit-codes), never the message. An agent leading someone new follows [first-run.md](skills/assetgrove/references/first-run.md).
 
 ## Quick start
 
 In a game's Git repository, with Node 22 and Git LFS. Steps 1–5 spend nothing and need no key; step 6 needs one. For Claude Code, see [quick-start.md](docs/quick-start.md).
 
-**1. Install** a pinned version (`<v>` from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove)):
+**1. Install** a pinned version `<v>`:
 
 ```sh
 npm install -D --save-exact @clockgrove/assetgrove@<v>
