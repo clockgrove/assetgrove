@@ -157,7 +157,7 @@ type ProvenanceFields = Pick<
   | "origin"
   | "digitalSourceType"
   | "sourceDeclaration"
->;
+> & { parameters?: Record<string, unknown> };
 
 /**
  * The provenance the current version's records name, and the fields read from it. A version picked
@@ -226,6 +226,7 @@ function findProvenance(value: unknown, depth: number): ProvenanceFields | undef
         typeof declaration?.["declaredBy"] === "string" && {
           sourceDeclaration: { value: declarationType, declaredBy: declaration["declaredBy"] },
         }),
+      ...(isRecord(o["parameters"]) && { parameters: o["parameters"] }),
     };
   }
   for (const child of Object.values(o)) {
@@ -285,6 +286,9 @@ async function expectedFields(
     // A music card's form and requested tempo come from its spec, which only the card keeps.
     ...(data["kind"] === "music" && typeof data["form"] === "string" && { form: data["form"] }),
     ...(data["kind"] === "music" && typeof data["tempo"] === "number" && { tempo: data["tempo"] }),
+    // An edit's parent and a reference (#1116): the provenance's parameters record them; a card
+    // whose provenance cannot be read is their only record, and keeps them.
+    ...(data["kind"] === "music" && musicInputs(current.fields?.parameters, data)),
     assetgrove: byMatch?.[1] ?? assetgroveVersion(),
     ...storageInput(data["storage"], originOf(provenance), () =>
       assetFiles(asset.cardPath, resourceName, currentVersion(review.record)!.sha256),
@@ -299,6 +303,27 @@ async function expectedFields(
   for (const key of ["kind", "subject", "animationFamily", "action", "facing"])
     if (typeof data[key] !== "string") delete fields[key];
   return fields;
+}
+
+/**
+ * A music card's `edit` and `reference` (#1116): from the provenance's parameters when it is read,
+ * else as the card has them, for then the card is their only record.
+ */
+function musicInputs(
+  parameters: Record<string, unknown> | undefined,
+  data: Record<string, unknown>,
+): { edit?: Record<string, unknown>; reference?: { sha256: string } } {
+  const from = parameters ?? data;
+  const { edit, reference } = from;
+  const sha = isRecord(reference) ? reference["sha256"] : undefined;
+  return {
+    ...(isRecord(edit) && { edit }),
+    ...(typeof sha === "string" && { reference: { sha256: sha } }),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

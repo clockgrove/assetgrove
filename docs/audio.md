@@ -119,3 +119,7 @@ An `aac` rendition is made by the developer's FFmpeg, named by absolute path as 
 - The file is copied into scratch as `in`, because an M4A's `moov` box can follow its audio and FFmpeg must seek. The argv names no asset path, so one approval holds for every sound.
 - It is a separate approval from the AAC encode.
 - The candidate's `provenance.parameters` records `decodedBy` (FFmpeg's version) and the approved `tool` run.
+
+## Edits and references
+
+A music spec may carry one `edit` of a picked Lyria master, or a `reference`, not both. `edit` is `{ parent, op, ... }`: `extend`/`intro` with `seconds`; `regenerate` with `from`, `to` (`M:SS`); `remove-stem`/`add-stem`/`swap-stem` with `stem` (`with` for a swap). The parent has a card matching its hash; a `regenerate` window ends within it. `audio:duration` judges an edit against the length it makes (`fields.audio.targetDurationS`). A stem edit is fitted to its parent's frames. The card records the parent's hash and the edit. A `reference` needs `referenceInstrumental: true` (Lyria takes no vocals). The parent or reference is sent as library audio; its bytes are in the plan's digest, a `request-change` round's too. `edit-track` stages such a spec from a picked master and one edit flag, given once. Each edit's call is journaled with the parent's hash and the edit, so a resumed run never pays for it twice.

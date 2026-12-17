@@ -166,6 +166,11 @@ export interface CommandSpec<A = Record<string, unknown>> {
   details: string;
   input: JsonSchemaObject;
   positionals?: { name: string; variadic?: boolean }[];
+  /**
+   * Input properties whose flag a command line may give only once: a repeat is refused rather
+   * than collapsed to its last value (edit-track's edit flags, #1116).
+   */
+  once?: readonly string[];
   effect: Effect;
   confirm?: "spend" | "pick" | "write" | "settings";
   /**

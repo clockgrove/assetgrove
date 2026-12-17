@@ -82,6 +82,7 @@ import {
   mergeJobs,
   paidBy,
   routesOf,
+  specReads,
   styleBibleReads,
 } from "../runs/plan.ts";
 import type { PlanJob } from "../runs/plan.ts";
@@ -453,6 +454,10 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   if (bible !== undefined) Object.assign(reads, styleBibleReads("bible", bible));
   if (biblePath !== undefined && args.bible === undefined) reads["bible"] = biblePath;
   Object.assign(reads, palettes);
+  // An audio round sends its spec's edit parent or reference again (#1116): their bytes are in
+  // the digest, so a master replaced after confirmation is another request.
+  if (kind === "audio")
+    Object.assign(reads, specReads("spec", { value: source.spec, dir: source.specDir }));
   // What the calls send: the version being edited, each region's mask and references, the palette
   // swatches and, for a 3D round, the subject's bible references. The bible's other images stay.
   const editRoutes = routesOf(jobs.filter((j) => j.operation === "edit"));
@@ -829,7 +834,11 @@ version is appended with answers naming the requests. The run that made the asse
       return dryRunOutcome(work, formatWork("request-change", work), ledger, { job });
     if (
       ctx.run !== undefined &&
-      (changeQa !== undefined || ctx.run.plan.inputs["kindChecks"] !== undefined) &&
+      // An audio round's digest holds its edit parent's or reference's bytes (#1116): a master
+      // replaced after confirmation is another request.
+      (changeQa !== undefined ||
+        ctx.run.plan.inputs["kindChecks"] !== undefined ||
+        job === "audio-round") &&
       ctx.run.plan.digest !== work.digest
     )
       return refusal(

@@ -206,7 +206,13 @@ export interface Route {
    * both before any reservation. The model takes no seed, so a route setting `supportsSeed` is
    * refused. Kept by an override of the same provider and model, dropped by one that changes either.
    */
-  audioModel?: { kinds: readonly AudioKind[]; minDurationS: number; maxDurationS: number };
+  audioModel?: {
+    kinds: readonly AudioKind[];
+    minDurationS: number;
+    maxDurationS: number;
+    /** Set where the model takes input audio: the length of file it accepts, in seconds. */
+    inputAudio?: { minDurationS: number; maxDurationS: number };
+  };
   /**
    * An images-API model's token prices (#915, src/image-output.ts), set on an adapter's route only:
    * each call reserves its own worst case from what it sends, and the route's plan estimate is the
@@ -1434,7 +1440,8 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   rig3d: ["generated"],
   clips3d: ["generated"],
   [EMBED_OPERATION]: ["references", "sources", "library", "generated"],
-  [AUDIO_OPERATION]: [],
+  // A music edit's parent and a new track's reference are picked library masters (#1116).
+  [AUDIO_OPERATION]: ["library"],
   [VIDEO_OPERATION]: ["references", "sources"],
 };
 
@@ -2104,7 +2111,12 @@ export const OPENROUTER_MODEL_ROUTES: Readonly<Record<string, Route>> = {
     model: "google/lyria-4",
     estimatedCostUsd: 0.1,
     supportsSeed: false,
-    audioModel: { kinds: ["music"], minDurationS: 45, maxDurationS: 307 },
+    audioModel: {
+      kinds: ["music"],
+      minDurationS: 45,
+      maxDurationS: 307,
+      inputAudio: { minDurationS: 3, maxDurationS: 307 },
+    },
     outputGrant: {
       license: "LicenseRef-google-api",
       plan: "api",
