@@ -10,6 +10,7 @@ import { plannedCallParameters } from "../call-parameters.ts";
 import type { CallParameters, PlannedCallParameters } from "../call-parameters.ts";
 import { bibleReferences, loadBible } from "../bible.ts";
 import type { CapSource } from "../budget.ts";
+import { refuseKeySend } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { localSends, refuseLocal } from "../local-use.ts";
 import type { ImageSend } from "../local-use.ts";
@@ -614,6 +615,8 @@ export async function checkAccounts(
     if (seen.has(key)) continue;
     seen.add(key);
     const provider = providers.get(job.provider)!.provider;
+    // The reading sends the provider's key: a dry run in a refused environment refuses here.
+    refuseKeySend();
     const reading = await provider.checkAccount!({
       operation: job.operation,
       model: job.model,

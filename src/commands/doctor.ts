@@ -12,9 +12,12 @@ import type { RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
 import { delegationLine } from "../confirm/delegation.ts";
 import { checkPrerequisites, readiness } from "../prerequisites.ts";
+import type { Prerequisite } from "../prerequisites.ts";
 import { InputError, NotReadyError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe, markedHarness, paidRunsChecks } from "../keys.ts";
-import { CORE_ADAPTERS } from "../providers/adapter.ts";
+import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
+import { allowStep, bypassesProxy, proxyRoute } from "../env.ts";
+import { contextUses } from "./context.ts";
 import type { Env } from "../env.ts";
 import { providerKeys } from "../dataflows.ts";
 
@@ -42,8 +45,9 @@ blocks init and the first fix. It checks a Git work tree at the target (git-repo
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
-(provider-key:<id>), and whether each origin a loaded pack downloads from answers a HEAD
-(host:<host>), skipped with --offline. A pack that cannot load is reported, not refused.
+(provider-key:<id>), for each provider with keyAttached whether its requests go through the proxy
+that attaches the key, HTTPS_PROXY set and not refused (key-route:<id>, blocks now), and whether each origin a loaded pack downloads from answers a HEAD (host:<host>), skipped
+with --offline. A pack that cannot load is reported, not refused.
 Every result also has server {from, startedAt, version}: the process that ran this check (from "server"
 on an MCP call, "cli" on the command line, where the shell's environment is not the server's), and
 keys, one {provider, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, fix} per provider the
@@ -122,6 +126,7 @@ the vendor's free subscription endpoint.`,
       ...(ctx.env && { env: ctx.env }),
       ...(args.offline && { offline: true }),
     });
+    prerequisites.push(...attachedKeyRoutes(ctx));
     const { ready, later } = readiness(prerequisites);
     const blockedLine = `init blocked by ${ready.blocking.join(", ")}; first fix: ${ready.fixes[0]}`;
     const outcome = ready.now
@@ -195,6 +200,62 @@ the vendor's free subscription endpoint.`,
     };
   },
 });
+
+/**
+ * One prerequisite per provider whose key the platform attaches (`keyAttached`), blocking now:
+ * whether its requests go through the proxy that attaches the key (#1139). They do once
+ * `HTTPS_PROXY` (or `HTTP_PROXY`) is set and not refused: no key is held, or `environment.allow`
+ * allows it (`proxyRoute`, the route every command takes). With it refused, every command that
+ * sends a held key exits 2 `settings_invalid`; with neither set, no proxy sees the request.
+ */
+function attachedKeyRoutes(ctx: RunContext): Prerequisite[] {
+  const providers = (ctx.settings.providers ?? {}) as Settings["providers"];
+  const attached = Object.keys(providers)
+    .filter((id) => providers[id]?.keyAttached === true)
+    .sort();
+  if (attached.length === 0) return [];
+  const allow = ctx.settings.environment?.allow ?? [];
+  const { route, refused } = proxyRoute(allow, ctx.env, contextUses(ctx));
+  const adapters = ctx.extensions?.adapters ?? CORE_ADAPTERS;
+  return attached.map((id): Prerequisite => {
+    const base = { id: `key-route:${id}`, blocks: "now" };
+    const entry = providers[id]!;
+    const host = adapterOf(id, entry, adapters)?.fixedHosts[0];
+    const url = entry.baseURL ?? (host !== undefined ? `https://${host}/` : undefined);
+    if (route !== undefined && url !== undefined && bypassesProxy(route, new URL(url))) {
+      const { host, hostname, protocol } = new URL(url);
+      const noScheme = protocol === "http:" && route.httpProxy === "";
+      return {
+        ...base,
+        status: "missing",
+        detail: `${noScheme ? "HTTP_PROXY is not set" : "NO_PROXY names it"}, so requests to ${id} at ${host} skip the proxy: no key is attached and each gets HTTP 401`,
+        fix: noScheme
+          ? `point providers.${id}.baseURL at an https:// URL`
+          : `remove ${hostname} (or its domain) from NO_PROXY in the environment the server or command runs in`,
+      };
+    }
+    if (route !== undefined)
+      return {
+        ...base,
+        status: "ok",
+        detail: `requests to ${id} go through the proxy in ${route.httpsProxy !== "" ? "HTTPS_PROXY" : "HTTP_PROXY"}, which attaches the key (keyAttached)`,
+        fix: null,
+      };
+    if (refused.length > 0)
+      return {
+        ...base,
+        status: "missing",
+        detail: `${refused.join(", ")} ${refused.length === 1 ? "is" : "are"} not allowed for the value set now, so requests to ${id} would not reach the proxy that attaches the key; every command that sends one exits 2 settings_invalid`,
+        fix: allowStep(refused).command,
+      };
+    return {
+      ...base,
+      status: "missing",
+      detail: `providers.${id} has keyAttached, but neither HTTPS_PROXY nor HTTP_PROXY is set: no proxy sees its requests, so no key is attached and each gets HTTP 401`,
+      fix: `run where the platform's proxy attaches the key and sets HTTPS_PROXY (a Claude cloud session with the key as a network secret), or drop providers.${id}.keyAttached and set its key variable`,
+    };
+  });
+}
 
 type CoreFinding = DoctorFinding & { presets: string[] };
 
@@ -330,14 +391,18 @@ export type DoctorHarness = ReturnType<typeof harnessOf>;
 
 /**
  * The fix for a key this process does not see: the harness's plugin-registered step with its
- * reconnect, and the recipe's key step (user scope, or the cloud's network secret) as the alternative.
+ * reconnect, and the recipe's user-scope step as the alternative. A harness whose key is a network
+ * secret (claude-code-cloud) names that step first, with its reconnect: it is the route, and its
+ * plugin-registered step only points back to it.
  */
 export function keyFix(harness: DoctorHarness, keyEnv: string, from: "server" | "cli"): string {
   const steps = keyRecipe(harness.id).steps;
   const plugin = steps.find((s) => s.id === `${harness.id}.plugin-registered`)!;
-  const alternative = (
-    steps.find((s) => s.id.endsWith(".user-scope") || s.id.endsWith(".network-secret")) ?? steps[0]!
-  ).id;
+  const secret = steps.find((s) => s.id === `${harness.id}.network-secret`);
+  const first = secret ?? plugin;
+  const alternative = secret
+    ? plugin.id
+    : (steps.find((s) => s.id.endsWith(".user-scope")) ?? steps[0]!).id;
   const inferred =
     harness.source === "argument"
       ? ""
@@ -346,5 +411,5 @@ export function keyFix(harness: DoctorHarness, keyEnv: string, from: "server" | 
     from === "cli"
       ? ` This is the CLI's own process, not the server's: call the MCP doctor tool to see the server's.`
       : "";
-  return `${keyEnv} is not in this process's environment. Follow key:${plugin.id}${plugin.reconnect ? ` (${plugin.reconnect})` : ""}, or key:${alternative} instead, then call doctor again.${inferred}${own}`;
+  return `${keyEnv} is not in this process's environment. Follow key:${first.id}${first.reconnect ? ` (${first.reconnect})` : ""}, or key:${alternative} instead, then call doctor again.${inferred}${own}`;
 }

@@ -1,4 +1,5 @@
 import type * as Ai from "ai";
+import { withoutAuthorization } from "./proxy.ts";
 import type { createGateway } from "ai";
 import { ProviderError } from "../errors.ts";
 import { INTERACTIONS_IMAGE_MODELS, MASK_LABEL, sendsMask } from "../image-model.ts";
@@ -91,16 +92,6 @@ function reportedTokens(usage: {
   }).filter((e): e is [string, number] => typeof e[1] === "number");
   return counts.length > 0 ? { tokens: Object.fromEntries(counts) } : {};
 }
-
-/**
- * `fetch` without the `Authorization` header: with `keyAttached` the platform's proxy adds the
- * gateway key to the request after it leaves this process.
- */
-const withoutAuthorization: typeof fetch = (input, init) => {
-  const headers = new Headers(init?.headers);
-  headers.delete("authorization");
-  return fetch(input, { ...init, headers });
-};
 
 /**
  * The Vercel AI Gateway adapter, the only place that touches the `ai` SDK.
