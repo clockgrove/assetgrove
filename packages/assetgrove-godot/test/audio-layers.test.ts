@@ -214,7 +214,7 @@ test("with format ogg the layer set lists each member's Ogg", async (t) => {
   assert.deepEqual(await handOff(dir, context(MEMBERS[1]!, 2), options), want);
 });
 
-const preparedOf = (dir: string, ctx: PresetContext, files: Array<{ path: string }>) =>
+const preparedOf = (dir: string, ctx: PresetContext, files: Array<{ path: string; shared?: "layer-set" }>) =>
   ({
     ...{ write: { spec: ctx.context["spec"], output: { mediaType: "audio/wav", fields: {} } } },
     ...{ guard: { targetDir: dir, realTarget: dir, protectedDirs: [], commandFiles: [] } },
@@ -241,20 +241,26 @@ test("in one batch a member reads the earlier ones' WAVs, and the set's resource
   assert.deepEqual(await preset.check(context(MEMBERS[1]!, 2), options, [], reader(dir)), []);
 });
 
-test("in one batch only members of one layer set share a file, and never a rendition", () => {
+test("in one batch only members of one layer set share a file marked as the set's, never a rendition", () => {
   const dir = target();
-  const of = (assetId: string, root?: string, path = "audio/track.ogg") => {
+  const of = (assetId: string, root?: string, path = "s.tres", shared = true) => {
     const ctx = context({ ...MEMBERS[1]!, assetId }, root === undefined ? 0 : 2);
     if (root !== undefined) Object.assign(ctx.context["output"]!["layerSet" as never], { root });
-    return preparedOf(dir, ctx, [{ path }]);
+    return preparedOf(dir, ctx, [{ path, ...(shared && { shared: "layer-set" as const }) }]);
   };
   for (const pair of [
     [of("a"), of("b")],
-    [of("a", "x", "s.tres"), of("b", "y", "s.tres")],
-    [of("a", "x"), of("b", "x")],
+    [of("a", "x"), of("b", "y")],
+    [of("a", "x", "audio/track.ogg"), of("b", "x", "audio/track.ogg")],
+    // A member's own file at one path (a manifest) is no set resource: both keep it.
+    [of("a", "x", "layout.manifest", false), of("b", "x", "layout.manifest", false)],
+    [of("a", "x", "s.tres", false), of("b", "x")],
   ]) {
     shareLayerFiles(pair, [dir, dir]);
     // Neither drops the file, so the batch's collision check still refuses the second.
     assert.equal(pair.map((p) => p.writes.length).join(), "1,1");
   }
+  const pair = [of("a", "x"), of("b", "x")];
+  shareLayerFiles(pair, [dir, dir]);
+  assert.equal(pair.map((p) => p.writes.length).join(), "0,1");
 });

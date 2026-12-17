@@ -54,6 +54,13 @@ export interface PresetFile {
    * hand-off's alone and carries its mark.
    */
   mark?: { digitalSourceType: DigitalSourceType; models: readonly string[] };
+  /**
+   * `"layer-set"`: a resource every member of the hand-off's layer set writes alike (an engine's
+   * one resource per set, #1168). In one batch the last member of the set that writes it into the
+   * target writes it, once. Absent, the file is this hand-off's own, and two entries writing it
+   * are refused as a collision. Never set on a media file.
+   */
+  shared?: "layer-set";
 }
 
 /**

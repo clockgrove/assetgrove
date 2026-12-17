@@ -362,6 +362,7 @@ async function write(
     files.push({
       path: layers,
       content: savedFile(AUDIO_PRESET, ran, project, layers, layersBefore),
+      shared: "layer-set",
     });
   return files;
 }
