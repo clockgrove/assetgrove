@@ -59,7 +59,8 @@ export interface PresetFile {
 /**
  * Reads a file in the target by its path relative to the target: its bytes, or undefined when it
  * is missing. A path core's target-path rule refuses (outside the target, through a link out of it,
- * in `.git`, in the settings or state, a file the validator names) is refused (exit 2).
+ * in `.git`, in the settings or state, a file the validator names) is refused (exit 2), as is a
+ * file that is there but cannot be read.
  */
 export type TargetRead = (path: string) => Promise<Uint8Array | undefined>;
 

@@ -341,7 +341,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   }
   const preparedWrites = prepared.map((p) => (p.turnaround ? undefined : p.pick.prepared));
   const writer = shareAtlasPages(preparedWrites, targets);
-  shareLayerFiles(preparedWrites, targets, writer);
+  shareLayerFiles(preparedWrites, targets);
   const collision = checkBatchWrites(
     prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
   );

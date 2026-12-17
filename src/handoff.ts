@@ -268,7 +268,8 @@ function targetPath(guard: TargetGuard, rel: string): string {
 
 /**
  * What a preset's `write` reads the target through: a path the target-path rule refuses is refused
- * (exit 2); a file that is missing or cannot be read is undefined.
+ * (exit 2); a missing file is undefined, and one that is there but cannot be read is refused (exit
+ * 2), so no preset takes it for missing and replaces it.
  */
 function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
   return async (rel) => {
@@ -283,7 +284,14 @@ function targetRead(guard: TargetGuard, overlay?: TargetOverlay): TargetRead {
     }
     return readFile(path).then(
       (bytes) => new Uint8Array(bytes),
-      () => undefined,
+      (error: unknown) => {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+        const why = error instanceof Error ? error.message : String(error);
+        throw new InputError(`"${rel}" is in the target but cannot be read: ${why}`, {
+          cause: error,
+        });
+      },
     );
   };
 }
@@ -726,7 +734,7 @@ export async function prepareSharedWrites(
   await runFamilyPresets(prepared);
   const targets = prepared.map((p) => resolve(p.targetDir));
   const writer = shareAtlasPages(prepared, targets);
-  shareLayerFiles(prepared, targets, writer);
+  shareLayerFiles(prepared, targets);
   if (prepared.length > 1) checkPreparedWrites(prepared);
   for (const item of prepared)
     item.ruleFindings = await checkLibraryRules(

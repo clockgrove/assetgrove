@@ -13,7 +13,12 @@ import { after, test } from "node:test";
 import type { PresetContext, ToolResult, ToolRunOptions } from "@clockgrove/assetgrove/extension";
 import { extensionContext, sampleProfile, sampleWav } from "@clockgrove/assetgrove/testing";
 import type { PreparedTargetWrite } from "../../../src/handoff.ts";
-import { SharedPages, shareLayerFiles } from "../../../src/handoff/shared-pages.ts";
+import {
+  SharedPages,
+  shareAtlasPages,
+  shareLayerFiles,
+  writeOrder,
+} from "../../../src/handoff/shared-pages.ts";
 import { AUDIO_PRESET, audioPreset } from "../src/audio.ts";
 import { findGodot } from "./helpers/godot.ts";
 
@@ -251,10 +256,62 @@ test("in one batch a member reads the earlier ones' WAVs, and the set's resource
     const write = { spec: ctx.context["spec"], output: { mediaType: "audio/wav", fields: {} } };
     const p = { write, guard, presetFiles: [files], rels: [], mediaRel: member.path };
     const media = { mediaPath: join(dir, member.path), mediaBytes: ctx.mediaBytes };
-    prepared.push({ ...p, ...media, writes: files.map((f) => [join(dir, f.path)]) } as never);
+    const writes = files.map((f) => [join(dir, f.path)]);
+    prepared.push({ ...p, ...media, presetContext: ctx, writes } as never);
     shared.add(dir, prepared[i]!);
   }
-  const writer = [0, 1, 2];
-  shareLayerFiles(prepared, [dir, dir, dir], writer);
-  assert.equal(`${writer} ${prepared.map((p) => p.writes.length)}`, "0,2,2 0,0,1");
+  const writer = shareAtlasPages(prepared, [dir, dir, dir]);
+  shareLayerFiles(prepared, [dir, dir, dir]);
+  assert.deepEqual(
+    prepared.map((p) => p.presetFiles[0]!.map((f) => f.path)),
+    [[], [], [resource]],
+  );
+  // Every member's stream is written before the resource that references it, and an earlier
+  // member's check, run before the resource is written, leaves the resource to its writer's.
+  assert.deepEqual(writeOrder(writer), [0, 1, 2]);
+  const earlier = context(MEMBERS[1]!, 2);
+  assert.deepEqual(await preset.check(earlier, options, [], reader(dir)), []);
+});
+
+/** A prepared hand-off that writes `files` into `dir`, of `ctx`'s asset. */
+function preparedOf(dir: string, ctx: PresetContext, files: string[]): PreparedTargetWrite {
+  const guard = { targetDir: dir, realTarget: dir, protectedDirs: [], commandFiles: [] };
+  const write = { spec: ctx.context["spec"], output: { mediaType: "audio/wav", fields: {} } };
+  const presetFiles = [files.map((path) => ({ path, content: "" }))];
+  const writes = files.map((f) => [join(dir, f)]);
+  return { write, guard, presetFiles, rels: [...files], presetContext: ctx, writes } as never;
+}
+
+test("in one batch only members of one layer set share a file, and never a rendition", () => {
+  const dir = target();
+  const other = (id: string, root: string): PresetContext => {
+    const ctx = context({ ...MEMBERS[1]!, assetId: id }, 2);
+    const output = ctx.context["output"] as Record<string, unknown>;
+    if (root === "") delete output["layerSet"];
+    else output["layerSet"] = { ...(output["layerSet"] as object), root };
+    return ctx;
+  };
+  const cases: Array<[string, PresetContext, PresetContext, string]> = [
+    ["unrelated music", other("a", ""), other("b", ""), "audio/track.ogg"],
+    ["two sets", other("a", "one"), other("b", "two"), "audio/shared.tres"],
+    ["one set's rendition", other("a", "one"), other("b", "one"), "audio/track.ogg"],
+  ];
+  for (const [name, first, second, path] of cases) {
+    const prepared = [preparedOf(dir, first, [path]), preparedOf(dir, second, [path])];
+    shareLayerFiles(prepared, [dir, dir]);
+    // Neither drops the file, so the batch's collision check still refuses the second.
+    assert.deepEqual(
+      prepared.map((p) => p.writes.length),
+      [1, 1],
+      name,
+    );
+  }
+});
+
+test("two layer set members that resolve to one stream are refused before anything is written", async () => {
+  const dir = target();
+  const options = preset.optionsSchema.parse({ format: "ogg", ogg: "game/audio/track.ogg" });
+  const write = preset.write(context(MEMBERS[1]!, 2), options, reader(dir));
+  await assert.rejects(write, /village and village-bass both resolve to game\/audio\/track\.ogg/);
+  assert.deepEqual(walk(dir), ["game/project.godot"]);
 });

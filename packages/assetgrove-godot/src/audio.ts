@@ -198,7 +198,15 @@ function layoutOf(asset: AudioAsset, options: AudioOptions): Layout {
       assetId: m.assetId,
       stream: m.path === asset.media ? stream : streamOf(m.assetId, m.path, options),
     }));
-    for (const member of members) inProject(project, member.stream, "a layer");
+    for (const [i, member] of members.entries()) {
+      inProject(project, member.stream, "a layer");
+      // One file for two members (a fixed options.ogg, say) would hand off one in place of the other.
+      const other = members.findIndex((m) => m.stream === member.stream);
+      if (other !== i)
+        throw new GodotInputError(
+          `layer set members ${members[other]!.assetId} and ${member.assetId} both resolve to ${member.stream}; give each its own path (options.ogg takes {assetId})`,
+        );
+    }
     // Beside the root's stream, whichever member is handed off: one resource per set.
     const rootStream = members.find((m) => m.assetId === root)?.stream ?? stream;
     const given = options.layers.replaceAll("{root}", root);
@@ -474,7 +482,7 @@ async function check(
   audio: ExtensionContext["audio"],
   ctx: PresetContext,
   options: AudioOptions,
-  _files: PresetFile[],
+  files: PresetFile[],
   read: TargetRead,
 ): Promise<string[]> {
   const asset = audioAsset(ctx);
@@ -509,7 +517,9 @@ async function check(
   }
   if (randomizer !== undefined)
     problems.push(...(await randomizerProblems(randomizer, stream, streamAt, read)));
-  if (layers !== undefined)
+  // The set's resource is checked by the hand-off that writes it: in a batch, the last member's,
+  // written after every member's stream (core's shareLayerFiles).
+  if (layers !== undefined && files.some((f) => f.path === layers))
     problems.push(
       ...(await layersProblems(
         layers,

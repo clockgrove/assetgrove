@@ -2,6 +2,7 @@ import { dropPresetFiles } from "../handoff.ts";
 import type { PreparedTargetWrite } from "../handoff.ts";
 import { preparedLayerCard } from "../audio/handoff.ts";
 import type { LayerCard } from "../audio/layer-set.ts";
+import { markableMediaType } from "./mark-check.ts";
 
 /** The `atlas-pack` preset's files of a prepared hand-off, by the preset's index. */
 export function atlasFiles(p: PreparedTargetWrite): Array<[number, string[]]> {
@@ -58,32 +59,43 @@ function layerCardOf(p: PreparedTargetWrite): LayerCard | undefined {
   });
 }
 
+/** The root of the layer set a prepared hand-off's music master is a member of (`output.layerSet`). */
+function layerRootOf(p: PreparedTargetWrite): string | undefined {
+  const output = p.presetContext?.context["output"] as Record<string, unknown> | undefined;
+  const set = output?.["layerSet"] as { root?: unknown } | undefined;
+  return typeof set?.root === "string" && set.root !== "" ? set.root : undefined;
+}
+
 /**
- * Layer-set members of one target prepared together share the files their presets write for the
- * set (an engine's one resource per set, #1168): each later member was prepared reading the earlier
- * ones' (`SharedPages.add`), so a file an earlier member and a later one both write is written once,
- * by the last. Updates `writer` (from `shareAtlasPages`) to the entry that writes each one's.
+ * Members of one layer set handed off into one target together share the files their presets
+ * write for the set (an engine's one resource per set, #1168): each later member was prepared
+ * reading the earlier ones' (`SharedPages.add`), so such a file is written once, by the last member
+ * that writes it. Its writer is not moved ahead (`writeOrder`): the entries stay in order, so every
+ * member's media is written before the resource that references it. Only members of the same set
+ * share, and never a media file (each member's own rendition): every other file two entries write
+ * is left to the batch's collision check.
  */
 export function shareLayerFiles(
   prepared: ReadonlyArray<PreparedTargetWrite | undefined>,
   targets: readonly string[],
-  writer: number[],
 ): void {
   for (let i = prepared.length - 2; i >= 0; i--) {
     const p = prepared[i];
-    if (p === undefined || layerCardOf(p) === undefined) continue;
+    const root = p === undefined ? undefined : layerRootOf(p);
+    if (p === undefined || root === undefined) continue;
     for (const [preset, files] of p.presetFiles.entries()) {
+      const own = files.map((f) => f.path).filter((path) => markableMediaType(path) === undefined);
       const later = prepared.findIndex(
         (q, j) =>
           j > i &&
           q !== undefined &&
           targets[j] === targets[i] &&
-          q.presetFiles.some((theirs) => theirs.some((f) => files.some((g) => g.path === f.path))),
+          layerRootOf(q) === root &&
+          q.presetFiles.some((theirs) => theirs.some((f) => own.includes(f.path))),
       );
       if (later === -1) continue;
       const theirs = new Set(prepared[later]!.presetFiles.flat().map((f) => f.path));
-      const shared = new Set(files.map((f) => f.path).filter((path) => theirs.has(path)));
-      if (dropPresetFiles(p, preset, shared)) writer[i] = writer[later]!;
+      dropPresetFiles(p, preset, new Set(own.filter((path) => theirs.has(path))));
     }
   }
 }
