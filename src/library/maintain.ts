@@ -58,6 +58,7 @@ import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
+import { InputError } from "../errors.ts";
 import { relationshipGraph } from "./relations.ts";
 import { layerFrames, layerSets, stemEditOf } from "../audio/layer-set.ts";
 import type { LayerCard } from "../audio/layer-set.ts";
@@ -434,7 +435,11 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
   for (const set of layerSets(cards).values()) {
     const members: { assetId: string; frames: number }[] = [];
     for (const card of [set.root, ...set.members]) {
-      const measured = await layerFrames(card);
+      // A resource outside the library root is never read (docs/library.md): the member is not measured.
+      const measured = await layerFrames(card, config.root).catch((error: unknown) => {
+        if (error instanceof InputError) return { unmeasured: error.message };
+        throw error;
+      });
       if ("frames" in measured) members.push({ assetId: card.id, frames: measured.frames });
     }
     if (new Set(members.map((m) => m.frames)).size < 2) continue;

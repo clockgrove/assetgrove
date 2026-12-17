@@ -65,12 +65,12 @@ The hand-off's provenance lists the same entries under `renditions`, whether or 
 - `unmeasured`: the members whose WAV could not be decoded, such as a Git LFS pointer. `pick` warns, with the reason.
 - `file`: `{ path, sha256 }` of `<subject>.variant-set.json` beside the master, rewritten by each member's hand-off to describe the whole set. An earlier member's `members` list the set as of its pick.
 
-`output.layerSet`, on a `music` master in a layer set: a picked music master (the root) and every picked master whose card records a stem edit of a member's current version.
+`output.layerSet`: a picked music master (the root) and every picked master whose card records a stem edit of a member's current version (its signed hash).
 
 - `root`: the root's asset id.
-- `members`: the root, then the edits by asset id, each `{ assetId, path, frames }`, `path` relative to the target. `frames` is `null`, and the id in `unmeasured`, for a WAV that could not be decoded; `pick` warns.
+- `members`: the root, then the edits by asset id, each `{ assetId, path, frames }`, `path` target-relative; `frames` is `null`, and the id in `unmeasured`, for an undecodable WAV. Earlier `pick --batch` entries count; an earlier member lists the set as of its pick.
 
-`pick` warns for a member whose frames differ from the root's; `library check` refuses the set (`layer_set_length`). The root's first pick, before its edits, has no `layerSet`.
+`pick` warns for an unmeasured member or frames unlike the root's; `library check` refuses the set (`layer_set_length`). The root's first pick, before its edits, has no `layerSet`.
 
 ## Padding and loop points
 

@@ -1,12 +1,13 @@
 import "../fixtures/env.ts";
 import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { decodeAudio, frameCount } from "../../src/audio/engine.ts";
-import { shapeAudioHandoff } from "../../src/audio/handoff.ts";
+import { layerSetHandoff } from "../../src/audio/handoff.ts";
+import { InputError } from "../../src/errors.ts";
 import type { LayerCard } from "../../src/audio/layer-set.ts";
 import { layerSetOf, layerSets, stemEditOf } from "../../src/audio/layer-set.ts";
 import { machineFields, newCard, writeCard } from "../../src/library/card.ts";
@@ -96,6 +97,33 @@ test("a layer set is the root plus stem edits of a member's current version, tra
   assert.equal(layerSetOf("stale", cards), undefined);
 });
 
+test("stem edits whose WAVs match another member's join the set from the root, not each other", () => {
+  const cards = [
+    card("theme", "h0"),
+    card("theme-remove-stem-bass", "h0", "remove-stem", "h0"),
+    card("theme-swap-stem-drums", "h0", "swap-stem", "h0"),
+  ];
+  assert.deepEqual(
+    layerSets(cards)
+      .get("theme")
+      ?.members.map((m) => m.id),
+    ["theme-remove-stem-bass", "theme-swap-stem-drums"],
+  );
+});
+
+test("a stem edit whose own parent was replaced roots the set of its current-version edits", () => {
+  const cards = [
+    card("a", "h-new"),
+    card("b", "h1", "remove-stem", "h-old"),
+    card("c", "h2", "swap-stem", "h1"),
+  ];
+  assert.deepEqual([...layerSets(cards).keys()], ["b"]);
+  assert.deepEqual(
+    layerSetOf("c", cards)?.members.map((m) => m.id),
+    ["c"],
+  );
+});
+
 test("library check refuses a layer set whose members differ in length, naming each length", async () => {
   const lib = fixtureLibrary();
   const rootSha = music(lib.root, "town", 4410);
@@ -117,6 +145,28 @@ test("library check refuses a layer set whose members differ in length, naming e
     { assetId: "town", frames: 4410 },
     { assetId: "town-no-drums", frames: 4411 },
   ]);
+});
+
+test("library check refuses the rest of a chain whose first link was replaced", async () => {
+  const lib = fixtureLibrary();
+  const a = music(lib.root, "town", 4400);
+  const b = music(lib.root, "town-no-drums", 4410, "remove-stem", a);
+  music(lib.root, "town-no-drums-congas", 4411, "add-stem", b);
+  music(lib.root, "town", 4399);
+  const result = await run(["library", "check", "--target", lib.dir, "--json"]);
+  const found = (
+    JSON.parse(result.stdout).problems as { code: string; members?: unknown }[]
+  ).filter((p) => p.code === "layer_set_length");
+  assert.notEqual(result.code, 0);
+  assert.deepEqual(
+    found.map((p) => p.members),
+    [
+      [
+        { assetId: "town-no-drums", frames: 4410 },
+        { assetId: "town-no-drums-congas", frames: 4411 },
+      ],
+    ],
+  );
 });
 
 test("a picked stem edit's hand-off names its layer set with each member's path and frames", async () => {
@@ -169,25 +219,41 @@ export default {
   await pick(doc(staged)["runDir"]);
   const track = join(p.target, "assets", "theme.wav");
   const swap = ["--swap-stem", "drums", "--with", "congas"];
-  const edited = await paid(["edit-track", "--track", track, ...swap, ...common, ...provider]);
-  await pick(doc(edited)["runDir"]);
-
-  const manifest = JSON.parse(
-    await readFile(join(p.target, "manifests", "theme-swap-stem-drums.json"), "utf8"),
+  const drums = await paid(["edit-track", "--track", track, ...swap, ...common, ...provider]);
+  const remove = ["--remove-stem", "bass"];
+  const bass = await paid(["edit-track", "--track", track, ...remove, ...common, ...provider]);
+  // Sibling edits picked in one batch: the later one's hand-off names the earlier one too.
+  const batch = join(p.dir, "batch.json");
+  await writeFile(
+    batch,
+    JSON.stringify(
+      [bass, drums].map((r) => ({ run: doc(r)["runDir"], candidate: "c1", target: p.target })),
+    ),
   );
+  const picked = await paid(["pick", "--batch", batch, "--json"], p.target);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+
+  const layerSetOfManifest = async (id: string) =>
+    JSON.parse(await readFile(join(p.target, "manifests", `${id}.json`), "utf8")).output.layerSet;
   const framesOf = async (rel: string) =>
     frameCount(decodeAudio(new Uint8Array(await readFile(join(p.target, rel))), rel));
   const members = [
     { assetId: "theme", path: "assets/theme.wav" },
+    { assetId: "theme-remove-stem-bass", path: "assets/theme-remove-stem-bass.wav" },
     { assetId: "theme-swap-stem-drums", path: "assets/theme-swap-stem-drums.wav" },
   ];
-  assert.deepEqual(manifest.output.layerSet, {
+  const whole = {
     root: "theme",
     members: await Promise.all(
       members.map(async (m) => ({ ...m, frames: await framesOf(m.path) })),
     ),
     unmeasured: [],
-  });
+  };
+  assert.deepEqual(await layerSetOfManifest("theme-swap-stem-drums"), whole);
+
+  // The root picked again, unchanged: its signed WAV is the hash its edits record.
+  await pick(doc(staged)["runDir"]);
+  assert.deepEqual(await layerSetOfManifest("theme"), whole);
 });
 
 test("a member whose WAV is a Git LFS pointer has null frames and is listed unmeasured", async () => {
@@ -198,18 +264,39 @@ test("a member whose WAV is a Git LFS pointer has null frames and is listed unme
     `version https://git-lfs.github.com/spec/v1\noid sha256:${rootSha}\nsize 17664\n`,
   );
   const spec = { kind: "music", assetId: "town-no-bass", subject: "town" } as unknown as AssetSpec;
-  const shaped = await shapeAudioHandoff({
+  const shaped = await layerSetHandoff({
     profile: libraryProfile(),
     spec,
     targetDir: lib.dir,
     bytes: sampleWav({ frames: 4411 }),
     fields: { audio: { edit: { op: "remove-stem", parent: rootSha, stem: "bass" } } },
-    sidecars: [],
+    mediaRel: "assets/town-no-bass.wav",
   });
-  const layerSet = shaped.fields["layerSet"] as { members: { frames: number | null }[] };
+  const layerSet = shaped?.layerSet as { members: { frames: number | null }[] };
   assert.deepEqual(
     layerSet.members.map((m) => m.frames),
     [null, 4411],
   );
   assert.deepEqual((layerSet as { unmeasured?: string[] }).unmeasured, ["town"]);
+});
+
+test("a member whose card's resource resolves outside the library root is refused, not read", async () => {
+  const lib = fixtureLibrary();
+  const rootSha = music(lib.root, "town", 4410);
+  const outside = join(lib.dir, "outside");
+  mkdirSync(outside, { recursive: true });
+  renameSync(join(lib.root, "town.wav"), join(outside, "town.wav"));
+  symlinkSync(join(outside, "town.wav"), join(lib.root, "town.wav"));
+  const spec = { kind: "music", assetId: "town-no-bass", subject: "town" } as unknown as AssetSpec;
+  await assert.rejects(
+    layerSetHandoff({
+      profile: libraryProfile(),
+      spec,
+      targetDir: lib.dir,
+      bytes: sampleWav({ frames: 4410 }),
+      fields: { audio: { edit: { op: "remove-stem", parent: rootSha, stem: "bass" } } },
+      mediaRel: "assets/town-no-bass.wav",
+    }),
+    InputError,
+  );
 });

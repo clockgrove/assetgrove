@@ -1,4 +1,5 @@
-import { shapeAudioHandoff } from "./audio/handoff.ts";
+import { layerSetHandoff, shapeAudioHandoff } from "./audio/handoff.ts";
+import type { LayerCard } from "./audio/layer-set.ts";
 import type { RuleFinding } from "./project-rules.ts";
 import { canCarryMark, markableMediaType, markProblems } from "./handoff/mark-check.ts";
 import {
@@ -137,6 +138,8 @@ export interface PickOptions {
   fields?: Record<string, unknown>;
   /** What the presets read before the target (TargetWrite.overlay). */
   overlay?: TargetOverlay;
+  /** The music masters prepared before this one in its batch (TargetWrite.layerPeers). */
+  layerPeers?: readonly LayerCard[];
 }
 
 export interface PickResult {
@@ -403,6 +406,11 @@ export interface TargetWrite {
   targetDir: string;
   /** What the presets read before the target (TargetOverlay). */
   overlay?: TargetOverlay;
+  /**
+   * The music masters prepared before this one in its batch, whose cards are not written yet: a
+   * layer set's members, in place of the library's (docs/audio.md).
+   */
+  layerPeers?: readonly LayerCard[];
   /** How the profile's validator is approved; the developer settings with no prompt when absent. */
   gate?: ApprovalGate;
   /** The presets the profile's `handoff` list chooses among; core's when absent. */
@@ -521,6 +529,8 @@ export interface PreparedTargetWrite {
   presets: ResolvedPreset[];
   /** Each profile entry the kind once ran that this hand-off left out (`skippedWarnings`). */
   handoffWarnings: string[];
+  /** A music master's layer-set warnings: a member unmeasured, or its frames not the root's. */
+  layerWarnings?: string[];
   presetContext: PresetContext;
   presetFiles: PresetFile[][];
   /**
@@ -698,11 +708,12 @@ export async function prepareSharedWrites(
   for (const write of writes) {
     const key = resolve(write.targetDir);
     const overlay = shared.overlay(key);
-    const p = await prepareOne(
-      overlay.size === 0
-        ? write
-        : { ...write, overlay: new Map([...(write.overlay ?? []), ...overlay]) },
-    );
+    const peers = [...(write.layerPeers ?? []), ...shared.layerPeers(key)];
+    const p = await prepareOne({
+      ...write,
+      ...(overlay.size > 0 && { overlay: new Map([...(write.overlay ?? []), ...overlay]) }),
+      ...(peers.length > 0 && { layerPeers: peers }),
+    });
     shared.add(key, p);
     prepared.push(p);
   }
@@ -1054,16 +1065,21 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     );
   }
   (context["output"] as Record<string, unknown>)["path"] = mediaRel;
-  const layerSet = (context["output"] as Record<string, unknown>)["layerSet"] as
-    | { members: { assetId: string; path: string }[] }
-    | undefined;
-  if (layerSet !== undefined)
-    (context["output"] as Record<string, unknown>)["layerSet"] = {
-      ...layerSet,
-      members: layerSet.members.map((m) =>
-        m.assetId === write.spec.assetId ? { ...m, path: mediaRel.replaceAll("\\", "/") } : m,
-      ),
-    };
+  // A stem edit records its parent by the final hash, so the layer set is read with the final bytes.
+  const layers =
+    output.mediaType === "audio/wav"
+      ? await layerSetHandoff({
+          profile,
+          spec,
+          targetDir,
+          bytes: output.bytes,
+          fields: output.fields,
+          mediaRel,
+          ...(write.layerPeers !== undefined && { peers: write.layerPeers }),
+        })
+      : undefined;
+  if (layers !== undefined)
+    (context["output"] as Record<string, unknown>)["layerSet"] = layers.layerSet;
   const textures = texturesOf(profile);
   if (textures.formats.includes("ktx2") && ["image/png", "image/jpeg"].includes(output.mediaType)) {
     const name = `${basename(mediaRel).replace(/\.[^.]*$/, "")}.ktx2`;
@@ -1327,6 +1343,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     guard,
     presets,
     handoffWarnings: skippedWarnings(resolved, presets, spec.kind),
+    ...(layers !== undefined && layers.warnings.length > 0 && { layerWarnings: layers.warnings }),
     presetContext,
     presetFiles,
     familyContexts: presets.map(() => undefined),
@@ -1840,6 +1857,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     ...(options.replaces !== undefined && { replaces: options.replaces }),
     ...(options.requireLfs && { requireLfs: true }),
     ...(options.overlay && { overlay: options.overlay }),
+    ...(options.layerPeers && { layerPeers: options.layerPeers }),
     ...(record.changeRequest && {
       answers: { version: record.changeRequest.version, answers: record.changeRequest.answers },
     }),
@@ -1851,6 +1869,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     },
     now,
   });
+  const audioWarnings = [...(audio?.warnings ?? []), ...(prepared.layerWarnings ?? [])];
   return {
     prepared,
     async commit() {
@@ -1865,7 +1884,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       return {
         candidate,
         ...rest,
-        ...(audio !== undefined && audio.warnings.length > 0 && { audioWarnings: audio.warnings }),
+        ...(audioWarnings.length > 0 && { audioWarnings }),
       };
     },
   };

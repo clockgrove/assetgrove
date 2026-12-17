@@ -6,7 +6,7 @@
  * asks for, with the encoder padding a decoder must drop. Renditions are written beside the master;
  * the hand-off fills their path, hash and `masterSha256` once the master's bytes are final.
  */
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { defaultGate } from "../approvals.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
@@ -15,7 +15,14 @@ import { libraryConfig, scanCards } from "../library/write.ts";
 import { lfsPullCommand, readMedia } from "../library/lfs.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { audioDelivery, makeRenditions } from "./delivery.ts";
-import { layerFrames, layerSetOf, libraryLayerCards, stemEditOf } from "./layer-set.ts";
+import {
+  layerFrames,
+  layerMediaPath,
+  layerSetOf,
+  libraryLayerCards,
+  stemEditOf,
+} from "./layer-set.ts";
+import type { LayerCard } from "./layer-set.ts";
 import type { AudioItem } from "./engine.ts";
 import { decodeAudio, frameCount, readWavLoop } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
@@ -193,53 +200,87 @@ async function variantSetOf(
   };
 }
 
-/** `layerSet` of a picked music master: the set it belongs to, or undefined when it has none. */
-async function layerSetField(
-  profile: TargetProfile,
-  spec: AssetSpec,
-  targetDir: string,
-  input: { bytes: Uint8Array; fields: Record<string, unknown> },
-  frames: number,
-): Promise<{ layerSet: ContractLayerSet; warnings: string[] } | undefined> {
-  const { root } = libraryConfig(profile, targetDir);
+/**
+ * A music master prepared earlier in the same batch, as a layer-set member of the later ones: its
+ * card is not written yet, so the library does not hold it.
+ */
+export function preparedLayerCard(input: {
+  assetId: string;
+  kind: string;
+  mediaType: string;
+  mediaPath: string;
+  bytes: Uint8Array;
+  fields: Record<string, unknown>;
+}): LayerCard | undefined {
+  if (input.kind !== "music" || input.mediaType !== "audio/wav") return undefined;
   const edit = stemEditOf(input.fields["audio"]);
-  const own = {
-    id: spec.assetId,
-    dir: root,
+  const frames = input.fields["frames"];
+  return {
+    id: input.assetId,
+    dir: dirname(input.mediaPath),
+    media: input.mediaPath,
     sha256: sha256(input.bytes),
+    ...(typeof frames === "number" && { frames }),
     ...(edit !== undefined && { edit }),
   };
-  const cards = [...libraryLayerCards(root).filter((c) => c.id !== spec.assetId), own];
+}
+
+/**
+ * `output.layerSet` of a picked music master, or undefined when it is in no set. Read once the
+ * master's bytes are final (marked and signed), since a stem edit's card records its parent by
+ * that hash; `peers` are the masters prepared before it in the same batch, in place of their cards.
+ * A member's card whose resource resolves outside the library root is refused (InputError).
+ */
+export async function layerSetHandoff(input: {
+  profile: TargetProfile;
+  spec: AssetSpec;
+  targetDir: string;
+  /** The master's final bytes. */
+  bytes: Uint8Array;
+  fields: Record<string, unknown>;
+  /** The master's path relative to the target. */
+  mediaRel: string;
+  peers?: readonly LayerCard[];
+}): Promise<{ layerSet: ContractLayerSet; warnings: string[] } | undefined> {
+  const { spec, targetDir } = input;
+  if (spec.kind !== "music") return undefined;
+  const { root } = libraryConfig(input.profile, targetDir);
+  const own = preparedLayerCard({
+    assetId: spec.assetId,
+    kind: "music",
+    mediaType: "audio/wav",
+    mediaPath: join(targetDir, input.mediaRel),
+    bytes: input.bytes,
+    fields: input.fields,
+  }) as LayerCard;
+  const peers = (input.peers ?? []).filter((c) => c.id !== own.id);
+  const prepared = new Set([own.id, ...peers.map((c) => c.id)]);
+  const cards = [...libraryLayerCards(root).filter((c) => !prepared.has(c.id)), ...peers, own];
   const set = layerSetOf(spec.assetId, cards);
   if (set === undefined) return undefined;
-  const byId = (a: LayerSetMember, b: LayerSetMember): number =>
-    a.assetId < b.assetId ? -1 : a.assetId > b.assetId ? 1 : 0;
   const members: LayerSetMember[] = [];
   const reasons = new Map<string, string>();
   for (const card of [set.root, ...set.members]) {
-    if (card.id === spec.assetId) {
-      members.push({ assetId: card.id, path: "", frames });
-      continue;
-    }
-    const measured = await layerFrames(card);
-    const path =
-      card.resource === undefined
-        ? ""
-        : relative(targetDir, join(card.dir, card.resource)).split("\\").join("/");
+    const media = layerMediaPath(card, root);
+    const path = media === undefined ? "" : relative(targetDir, media).split("\\").join("/");
+    const measured =
+      card === own
+        ? { frames: own.frames ?? frameCount(decodeAudio(input.bytes, own.id)) }
+        : await layerFrames(card, root);
     if ("unmeasured" in measured) {
       reasons.set(card.id, measured.unmeasured);
       members.push({ assetId: card.id, path, frames: null });
     } else members.push({ assetId: card.id, path, frames: measured.frames });
   }
-  const first = members.find((m) => m.assetId === set.root.id) as LayerSetMember;
-  const ordered = [first, ...members.filter((m) => m !== first).sort(byId)];
+  // The root first, then the stem edits by asset id (`layerSets` orders them so).
+  const first = members[0] as LayerSetMember;
   const warnings = [
     ...[...reasons].map(
       ([id, reason]) => `layer set "${set.root.id}": ${id} could not be measured: ${reason}`,
     ),
     ...(first.frames === null
       ? []
-      : ordered
+      : members
           .filter((m) => m.frames !== null && m.frames !== first.frames)
           .map(
             (m) =>
@@ -247,7 +288,7 @@ async function layerSetField(
           )),
   ];
   return {
-    layerSet: { root: set.root.id, members: ordered, unmeasured: [...reasons.keys()] },
+    layerSet: { root: set.root.id, members, unmeasured: [...reasons.keys()] },
     warnings,
   };
 }
@@ -335,10 +376,6 @@ export async function shapeAudioHandoff(input: {
       mediaType: "application/json",
       field: "variantSet.file",
     });
-  const layers =
-    kind === "music"
-      ? await layerSetField(profile, spec, input.targetDir, input, frames)
-      : undefined;
   const fields: Record<string, unknown> = {
     ...input.fields,
     sampleRate: master.sampleRate,
@@ -348,7 +385,6 @@ export async function shapeAudioHandoff(input: {
     loudness,
     ...(loop !== undefined && { loop }),
     ...(variantSet !== undefined && { variantSet: { ...variantSet } }),
-    ...(layers !== undefined && { layerSet: layers.layerSet }),
     masterInSourceOnly: delivery.masterInSourceOnly,
     renditions: [],
   };
@@ -361,6 +397,5 @@ export async function shapeAudioHandoff(input: {
     warnings.push(
       `variant set "${variantSet!.subject}": ${id} could not be measured, so its loudness was not judged: ${reason}`,
     );
-  warnings.push(...(layers?.warnings ?? []));
   return { fields, sidecars: [...input.sidecars, ...sidecars], warnings };
 }
