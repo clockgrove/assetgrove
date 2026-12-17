@@ -12,7 +12,8 @@ import { InputError } from "../errors.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
 import { withNote } from "../request.ts";
-import { AUDIO_OPERATION } from "../routes.ts";
+import { hasC2paChunk } from "../metadata.ts";
+import { AUDIO_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { RecipeStep, TransformStep } from "../transform/types.ts";
 import type { AssetSpec, MediaOutput, TargetProfile } from "../types.ts";
@@ -30,6 +31,13 @@ const MUSIC_CROSSFADE = { ms: 100, curve: "equal-gain" } as const;
 
 /** Seconds added to a loop's requested duration so the overhang survives a resample's rounding. */
 const OVERHANG_MARGIN_S = 0.01;
+
+/**
+ * The provider's own WAV, kept beside a candidate when it carries the vendor's embedded C2PA
+ * manifest, so the picked master's content credentials name that manifest as an ingredient
+ * (src/handoff.ts reads it).
+ */
+export const PROVIDER_SOURCE_ARTIFACT = "provider-source.wav";
 
 const brief = z.string().min(1);
 const positive = z.number().finite().positive();
@@ -250,7 +258,28 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       const settings = audioSettings(profile);
       const route = routes[AUDIO_OPERATION];
       if (!route) throw new InputError(`no model route for operation "${AUDIO_OPERATION}"`);
-      requestedDurationS(spec, settings);
+      const durationS = requestedDurationS(spec, settings);
+      const model = route.audioModel;
+      if (model) {
+        const name = `${route.provider ?? "?"}:${AUDIO_OPERATION}:${route.model}`;
+        if (!model.kinds.includes(spec.kind as AudioKind)) {
+          throw new RouteUnavailableError(
+            AUDIO_OPERATION,
+            `route unavailable: the audio route ${name} makes only ${model.kinds.join(", ")}, and the ${spec.kind} spec asks for ${spec.kind}; route roles.audio (or routes.audio) to a model that makes it`,
+          );
+        }
+        if (settings.sampleRate !== model.format.sampleRate) {
+          throw new RouteUnavailableError(
+            AUDIO_OPERATION,
+            `route unavailable: route ${name} returns ${model.format.sampleRate} Hz audio, and the target profile's audio.sampleRate is ${settings.sampleRate}; set audio.sampleRate to ${model.format.sampleRate} in the target profile or route audio to another model`,
+          );
+        }
+        if (durationS < model.minDurationS || durationS > model.maxDurationS) {
+          throw new InputError(
+            `the ${spec.kind} spec asks for ${durationS} s, but route ${name} makes ${model.minDurationS} s to ${model.maxDurationS} s`,
+          );
+        }
+      }
       return [
         {
           operation: AUDIO_OPERATION,
@@ -275,6 +304,9 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         qa: { passed: true, reasons: [] },
         prompt,
         parameters: { durationS, ...parameters },
+        ...(hasC2paChunk(made.bytes) && {
+          artifacts: [{ name: PROVIDER_SOURCE_ARTIFACT, bytes: made.bytes }],
+        }),
       };
     },
   };
