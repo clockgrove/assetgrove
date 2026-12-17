@@ -6,14 +6,16 @@
  * asks for, with the encoder padding a decoder must drop. Renditions are written beside the master;
  * the hand-off fills their path, hash and `masterSha256` once the master's bytes are final.
  */
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { defaultGate } from "../approvals.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
+import { sha256 } from "../request.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
 import { lfsPullCommand, readMedia } from "../library/lfs.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { audioDelivery, makeRenditions } from "./delivery.ts";
+import { layerFrames, layerSetOf, libraryLayerCards, stemEditOf } from "./layer-set.ts";
 import type { AudioItem } from "./engine.ts";
 import { decodeAudio, frameCount, readWavLoop } from "./engine.ts";
 import { measureLoudness } from "./loudness.ts";
@@ -65,6 +67,25 @@ export interface ContractVariantSet {
   /** The asset ids of the members whose loudness is outside target ± tolerance. */
   outside: string[];
   /** The asset ids of the members whose master could not be read or decoded, so were not judged. */
+  unmeasured: string[];
+}
+
+/** One member of a layer set, as `output.layerSet.members` lists it. */
+export interface LayerSetMember {
+  assetId: string;
+  /** The member's WAV relative to the target directory, with `/`. */
+  path: string;
+  /** The WAV's frame count; null when it could not be measured (then listed in `unmeasured`). */
+  frames: number | null;
+}
+
+/** `output.layerSet`. */
+export interface ContractLayerSet {
+  /** The asset id of the set's root: the music master the stem edits were made from. */
+  root: string;
+  /** The root first, then the stem edits ordered by asset id. */
+  members: LayerSetMember[];
+  /** The asset ids of the members whose WAV could not be read or decoded. */
   unmeasured: string[];
 }
 
@@ -172,6 +193,65 @@ async function variantSetOf(
   };
 }
 
+/** `layerSet` of a picked music master: the set it belongs to, or undefined when it has none. */
+async function layerSetField(
+  profile: TargetProfile,
+  spec: AssetSpec,
+  targetDir: string,
+  input: { bytes: Uint8Array; fields: Record<string, unknown> },
+  frames: number,
+): Promise<{ layerSet: ContractLayerSet; warnings: string[] } | undefined> {
+  const { root } = libraryConfig(profile, targetDir);
+  const edit = stemEditOf(input.fields["audio"]);
+  const own = {
+    id: spec.assetId,
+    dir: root,
+    sha256: sha256(input.bytes),
+    ...(edit !== undefined && { edit }),
+  };
+  const cards = [...libraryLayerCards(root).filter((c) => c.id !== spec.assetId), own];
+  const set = layerSetOf(spec.assetId, cards);
+  if (set === undefined) return undefined;
+  const byId = (a: LayerSetMember, b: LayerSetMember): number =>
+    a.assetId < b.assetId ? -1 : a.assetId > b.assetId ? 1 : 0;
+  const members: LayerSetMember[] = [];
+  const reasons = new Map<string, string>();
+  for (const card of [set.root, ...set.members]) {
+    if (card.id === spec.assetId) {
+      members.push({ assetId: card.id, path: "", frames });
+      continue;
+    }
+    const measured = await layerFrames(card);
+    const path =
+      card.resource === undefined
+        ? ""
+        : relative(targetDir, join(card.dir, card.resource)).split("\\").join("/");
+    if ("unmeasured" in measured) {
+      reasons.set(card.id, measured.unmeasured);
+      members.push({ assetId: card.id, path, frames: null });
+    } else members.push({ assetId: card.id, path, frames: measured.frames });
+  }
+  const first = members.find((m) => m.assetId === set.root.id) as LayerSetMember;
+  const ordered = [first, ...members.filter((m) => m !== first).sort(byId)];
+  const warnings = [
+    ...[...reasons].map(
+      ([id, reason]) => `layer set "${set.root.id}": ${id} could not be measured: ${reason}`,
+    ),
+    ...(first.frames === null
+      ? []
+      : ordered
+          .filter((m) => m.frames !== null && m.frames !== first.frames)
+          .map(
+            (m) =>
+              `layer set "${set.root.id}": ${m.assetId} has ${m.frames} frames, ${set.root.id} has ${first.frames}`,
+          )),
+  ];
+  return {
+    layerSet: { root: set.root.id, members: ordered, unmeasured: [...reasons.keys()] },
+    warnings,
+  };
+}
+
 /** What `pick` hands off for an audio candidate: the contract fields and the rendition files. */
 export interface ShapedAudio {
   fields: Record<string, unknown>;
@@ -255,6 +335,10 @@ export async function shapeAudioHandoff(input: {
       mediaType: "application/json",
       field: "variantSet.file",
     });
+  const layers =
+    kind === "music"
+      ? await layerSetField(profile, spec, input.targetDir, input, frames)
+      : undefined;
   const fields: Record<string, unknown> = {
     ...input.fields,
     sampleRate: master.sampleRate,
@@ -264,6 +348,7 @@ export async function shapeAudioHandoff(input: {
     loudness,
     ...(loop !== undefined && { loop }),
     ...(variantSet !== undefined && { variantSet: { ...variantSet } }),
+    ...(layers !== undefined && { layerSet: layers.layerSet }),
     masterInSourceOnly: delivery.masterInSourceOnly,
     renditions: [],
   };
@@ -276,5 +361,6 @@ export async function shapeAudioHandoff(input: {
     warnings.push(
       `variant set "${variantSet!.subject}": ${id} could not be measured, so its loudness was not judged: ${reason}`,
     );
+  warnings.push(...(layers?.warnings ?? []));
   return { fields, sidecars: [...input.sidecars, ...sidecars], warnings };
 }

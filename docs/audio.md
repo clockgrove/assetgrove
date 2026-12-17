@@ -74,6 +74,14 @@ The hand-off's provenance lists the same entries under `renditions`, whether or 
 - `unmeasured`: the asset ids of the members whose WAV could not be read or decoded, such as a Git LFS pointer. `pick` names each in a warning, with the reason.
 - `file`: `{ path, sha256 }` of `<subject>.variant-set.json` beside the master. Every member's hand-off rewrites it, so it always describes the whole set. An earlier member's own `members` list the set as it was at that member's pick.
 
+`output.layerSet`, on a `music` master that belongs to a layer set: a picked music master (the root) and every picked music master whose card records a stem edit (`remove-stem`, `add-stem`, `swap-stem`) of a member's current version, read from the cards alone.
+
+- `root`: the asset id of the root.
+- `members`: the root first, then the stem edits ordered by asset id, each `{ assetId, path, frames }`: the member's WAV relative to the target directory, with `/`, and its frame count. `frames` is `null` when the WAV could not be read or decoded, such as a Git LFS pointer.
+- `unmeasured`: the asset ids of the members whose `frames` is `null`. `pick` names each in a warning, with the reason.
+
+Members must have equal frames so the layers stay in step: `pick` warns for each member whose frames differ from the root's, and `library check` refuses the set (`layer_set_length`). A root's hand-off names its set only when it is handed off at the version its stem edits were made from, so the root's first pick, which predates any edit, has no `layerSet`.
+
 ## Padding and loop points
 
 A lossy encoder adds samples a decoder must drop to play the sound gaplessly:

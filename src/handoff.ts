@@ -1054,6 +1054,16 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     );
   }
   (context["output"] as Record<string, unknown>)["path"] = mediaRel;
+  const layerSet = (context["output"] as Record<string, unknown>)["layerSet"] as
+    | { members: { assetId: string; path: string }[] }
+    | undefined;
+  if (layerSet !== undefined)
+    (context["output"] as Record<string, unknown>)["layerSet"] = {
+      ...layerSet,
+      members: layerSet.members.map((m) =>
+        m.assetId === write.spec.assetId ? { ...m, path: mediaRel.replaceAll("\\", "/") } : m,
+      ),
+    };
   const textures = texturesOf(profile);
   if (textures.formats.includes("ktx2") && ["image/png", "image/jpeg"].includes(output.mediaType)) {
     const name = `${basename(mediaRel).replace(/\.[^.]*$/, "")}.ktx2`;
