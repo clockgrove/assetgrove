@@ -364,6 +364,7 @@
   { "file": "test/release/turnaround-cli.test.ts", "suite": "release" },
   { "file": "test/release/turnaround.test.ts", "suite": "release" },
   { "file": "test/release/turnaround-video.test.ts", "suite": "release" },
+  { "file": "test/release/release-check.test.ts", "suite": "release" },
   { "file": "test/release/usdz.test.ts", "suite": "release" },
   { "file": "test/release/wav-marks.test.ts", "suite": "release" },
   { "file": "test/release/webp.test.ts", "suite": "release" }
