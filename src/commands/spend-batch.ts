@@ -330,6 +330,18 @@ export async function spendBatchRequest(
     request: {
       kind: "spend",
       id,
+      question: `Spend about ${usd(totalUsd)} on ${runs.length} run${runs.length === 1 ? "" : "s"}?`,
+      points: [
+        ...runs.map(
+          (run, i) =>
+            `Run ${i + 1}: ${run.command}${run.subject !== undefined ? ` ${run.subject}` : ""}, about ${usd(run.forecastUsd)}`,
+        ),
+        ...(short
+          ? [
+              `Only ${usd(short.remainingUsd)} is left under the ${short.limit} limit; a run that does not fit is refused`,
+            ]
+          : []),
+      ],
       summary: `${runs.length} run${runs.length === 1 ? "" : "s"} would spend up to ${usd(totalUsd)} in total, each as listed`,
       details: {
         ...lines,

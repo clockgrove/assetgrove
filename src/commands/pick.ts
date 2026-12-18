@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { exactMatches } from "../library/exact.ts";
@@ -232,6 +232,25 @@ export async function pickRequest(
   return {
     kind: "pick",
     id,
+    question:
+      args.candidate === undefined
+        ? `Pick a candidate for ${current.assetId}?`
+        : `Pick candidate ${args.candidate} as ${current.assetId}?`,
+    points: [
+      `Choices: ${[...ids, "none"].join(", ")}`,
+      ...(current.sha256 !== undefined
+        ? [`Replaces ${current.assetId} version ${current.version}`]
+        : []),
+      ...duplicates.map(
+        (m) => `Candidate ${m.candidate} is the same file as ${m.assetId} version ${m.version}`,
+      ),
+      ...(outsideChange !== undefined
+        ? [`The working file of ${current.assetId} was changed outside Assetgrove`]
+        : []),
+      ...(unchecked.length > 0
+        ? ["The media is marked as model-made by another tool; no licence grant was checked"]
+        : []),
+    ],
     summary:
       // The target is a detail line of its own: the first line stays short.
       (args.candidate === undefined
@@ -307,6 +326,17 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
   return {
     kind: "pick",
     id,
+    question:
+      args.candidate === undefined
+        ? `Pick a turnaround for ${record.subject}?`
+        : `Pick turnaround candidate ${args.candidate} for ${record.subject}?`,
+    points: [
+      `Choices: ${[...ids, "none"].join(", ")}`,
+      `Rewrites the style bible ${basename(record.bible.path)}`,
+      ...(passing.length < record.candidates.length
+        ? [`${record.candidates.length - passing.length} rejected by the checks`]
+        : []),
+    ],
     summary: `pick turnaround ${args.candidate === undefined ? "a candidate" : `candidate ${args.candidate}`} of run ${record.runId} for subject ${record.subject} into ${record.bible.path}`,
     details: {
       run: runDir,
