@@ -10,6 +10,7 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When they come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
+7. A call answering `running: true` is still going: call `runs_result` from `collect` until it returns the result; never repeat it, poll a shell or read files.
 
 ## 1. Hello, and what setup changes
 

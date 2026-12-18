@@ -405,6 +405,7 @@ export async function executeRun(options: {
       attempts: (previous?.attempts ?? 0) + 1,
     };
     await writeState(plan.runDir, state);
+    ctx.runStarted?.({ runId, runDir: plan.runDir });
     // A record left by an earlier attempt of the same request is replaced by this one's.
     await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
