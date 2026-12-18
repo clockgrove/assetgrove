@@ -548,7 +548,8 @@ export function defaultGate(): ApprovalGate {
  * `command_refused`); a path is resolved against the cwd. A `.cmd` or `.bat` result is refused
  * (exit 2 `command_refused`): a shim runs through cmd.exe, a shell. Elsewhere `argv[0]` is
  * returned as is, unless `search`: then a bare `argv[0]` becomes the first file of that name on
- * PATH this process may execute, as the shell finds it, else stays as is.
+ * PATH this process may execute, as the shell finds it (a relative PATH directory resolved against
+ * the cwd), returned as an absolute path, else stays as is.
  */
 export function resolveProgram(
   argv0: string,
@@ -559,7 +560,8 @@ export function resolveProgram(
   if (platform !== "win32") {
     if (options.search !== true || argv0.includes("/")) return argv0;
     const dirs = (searchPath(options.env) ?? "").split(":").filter(Boolean);
-    return dirs.map((dir) => join(dir, argv0)).find(isExecutable) ?? argv0;
+    // A relative PATH directory names one under the cwd the program starts in, as the shell finds it.
+    return dirs.map((dir) => resolve(cwd, dir, argv0)).find(isExecutable) ?? argv0;
   }
   const search = windowsSearchPath(options.env);
   const exts = (search.pathext ?? ".COM;.EXE;.BAT;.CMD")
