@@ -623,6 +623,23 @@ test("a light head the locate call cannot see stops look-dev before any restyle 
   assert.ok(files.some((f) => f.endsWith("lookdev-locate-render.png")));
 });
 
+test("a located eye with no texture texel inside it stops look-dev before any restyle is paid", async () => {
+  const w = await world();
+  const input = await riggedModel(w, { SCRIPT_QUADRUPED_LIGHT: "1" });
+  const tinyEye = JSON.stringify({
+    eyes: [
+      { x: 240, y: 250, r: 45 },
+      { x: 270, y: 250, r: 1 },
+    ],
+    nose: { x: 255, y: 240, r: 12 },
+  });
+  const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: tinyEye });
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"]["code"], "invalid_input");
+  assert.match(doc(r)["error"]["message"], /eye 2: no texel of the \d+ px texture falls inside it/);
+  assert.equal(await restyledViews(w.runs), 0);
+});
+
 test("on a light head the locate call runs first, on a contrasting close-up, and finds the face", async () => {
   const w = await world();
   const input = await riggedModel(w, { SCRIPT_QUADRUPED_LIGHT: "1" });

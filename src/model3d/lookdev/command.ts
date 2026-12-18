@@ -1391,8 +1391,24 @@ export async function lookDev(
     nose: markers.nose.length > 0 ? tooSmall : "the locate call found no nose",
     "paw pads": "no texel faces down under the rig template's feet",
   };
-  if (emptyMasks.length > 0) {
-    const named = emptyMasks.map((n) => `${n}: ${whyEmpty[n]}`).join("; ");
+  // Each located eye on its own, on the texture's texels: the catch-light check later needs a
+  // painted texel inside every eye, and the repaint never moves a texel, so an eye with none here
+  // fails that check whatever is restyled. The combined eye mask can't show it: one usable eye
+  // fills it for both.
+  const unlit =
+    parts.eyes === "required" && !emptyMasks.includes("eyes")
+      ? paintCatchLights(createRaster(textureSize, textureSize), texels, markers.eyes, forward)
+          .map((p, e) => (p.length === 0 ? e + 1 : 0))
+          .filter((e) => e > 0)
+      : [];
+  if (emptyMasks.length > 0 || unlit.length > 0) {
+    const named = [
+      ...emptyMasks.map((n) => `${n}: ${whyEmpty[n]}`),
+      ...unlit.map(
+        (e) =>
+          `eye ${e}: no texel of the ${textureSize} px texture falls inside it, so it can get no catch-light`,
+      ),
+    ].join("; ");
     throw new InputError(
       `look-dev stopped before the repaint: nothing was repainted and no restyle call was paid. ${named}. The locate render is ${locatePath}: look at it, describe the character's eyes and nose (their colour against the fur) in the style bible's description of the subject, which is sent to the locate call, or, if the character has no such part, say so there, then run look-dev again.`,
     );
