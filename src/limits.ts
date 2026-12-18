@@ -92,7 +92,14 @@ export function compareReading(
   if (limit === undefined) return { verified: false, mismatch: false, note: "no limit declared" };
   if (reading.keyLimit !== undefined) return compareKeyLimit(limit, reading.keyLimit);
   if (reading.balanceUsd === undefined)
-    return { verified: false, mismatch: false, note: "the reading has no USD balance" };
+    return {
+      verified: false,
+      mismatch: false,
+      note:
+        reading.balance !== undefined && reading.unit !== undefined
+          ? `the balance is in ${reading.unit} and no usdPerCredit is set to price it`
+          : "the reading has no USD balance",
+    };
   if (limit.kind !== "prepaid" || limit.usd === undefined)
     return {
       verified: false,

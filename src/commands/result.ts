@@ -6,9 +6,10 @@ import { LicenseError } from "../license.ts";
 import { LocalImageRefusedError } from "../local-use.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
+import { creditsOf } from "../loop.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
-import type { SpendLedger, SpendStatus } from "../spend.ts";
+import type { CreditSpend, SpendLedger, SpendStatus } from "../spend.ts";
 import type { Failure, Outcome, WorkPlan } from "./types.ts";
 import { nearMatchLine } from "../search/near-match.ts";
 
@@ -289,7 +290,7 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
         `candidate ${rejection.candidate} also failed, not filtered${undeclared.has(r.check) ? " (undeclared check)" : ""}: ${r.check}: ${r.reason}`,
       );
     if (rejection.costUsd !== undefined)
-      lines.push(`candidate ${rejection.candidate} cost ${usd(rejection.costUsd)}`);
+      lines.push(`candidate ${rejection.candidate} cost ${costText(rejection.costUsd, rejection)}`);
     if (rejection.file !== undefined)
       lines.push(`candidate ${rejection.candidate} kept: ${join(runDir, rejection.file)}`);
     if (rejection.artifacts?.length)
@@ -300,12 +301,25 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
   return lines;
 }
 
+/** A provider's credits with its dollar figure, which is only an estimate with no usdPerCredit. */
+export function creditLine(c: CreditSpend): string {
+  return c.estimated
+    ? `${c.provider}: ${c.credits} credits; ${usd(c.usd)} of the spend is an estimate from list prices (no usdPerCredit set)`
+    : `${c.provider}: ${c.credits} credits (${usd(c.usd)} at the set usdPerCredit)`;
+}
+
+function costText(costUsd: number, c: { credits?: number; costEstimated?: boolean }): string {
+  if (c.credits === undefined) return usd(costUsd);
+  return `${c.credits} credits, ${usd(costUsd)}${c.costEstimated ? " estimate from list prices" : ""}`;
+}
+
 /** A staged run as text: its candidates with their reasons, rejections and identity agreement. */
 export function formatRun(run: RunRecord, runDir: string): string {
   const lines = [
     `run ${run.runId}: ${run.candidates.length} of ${run.requested} candidates passed QA` +
       ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
     `staged in ${runDir}`,
+    ...(run.credits ?? []).map(creditLine),
   ];
   if (run.stopped) lines.push(`stopped early: ${run.stopped}`);
   // A check neither its kind nor core declares is recorded, never filters, and is named here.
@@ -319,7 +333,7 @@ export function formatRun(run: RunRecord, runDir: string): string {
   for (const c of run.candidates) {
     lines.push(
       "",
-      `${c.id}  ${join(runDir, c.file)}  (${c.mediaType}, ${usd(c.provenance.costUsd)})`,
+      `${c.id}  ${join(runDir, c.file)}  (${c.mediaType}, ${costText(c.provenance.costUsd, creditsOf(c.provenance.calls))})`,
     );
     for (const r of c.reasons) {
       // A shadow check is recorded beside QA: its verdict is shown, but it filtered nothing.

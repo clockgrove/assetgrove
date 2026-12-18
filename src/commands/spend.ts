@@ -7,7 +7,7 @@ import { loadScript, spendLedger } from "../providers/index.ts";
 import { expiredLookups, retryPending } from "../reconcile.ts";
 import type { ReconcileEntry } from "../reconcile.ts";
 import { limitLabel, readHolds } from "../spend.ts";
-import { refusal, usd } from "./result.ts";
+import { creditLine, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
 interface SpendArgs {
@@ -24,8 +24,13 @@ function describe(p: LimitCheck): string {
   const limit = p.limit
     ? `declared (${p.limit.kind}${p.limit.usd !== undefined ? ` $${p.limit.usd}` : ""})`
     : "not declared";
+  const r = p.reading;
   const reading =
-    p.reading?.balanceUsd !== undefined ? `, reading $${p.reading.balanceUsd.toFixed(2)}` : "";
+    r?.balance !== undefined && r.unit !== undefined
+      ? `, reading ${r.balance} ${r.unit}${r.balanceUsd !== undefined ? ` ($${r.balanceUsd.toFixed(2)})` : ""}`
+      : r?.balanceUsd !== undefined
+        ? `, reading $${r.balanceUsd.toFixed(2)}`
+        : "";
   const note = p.note !== undefined ? ` (${p.note})` : "";
   return `${p.provider} (${p.adapter}): limit ${limit}, ${p.verified ? "verified" : "not verified"}${reading}${note}`;
 }
@@ -104,6 +109,7 @@ Spends nothing and writes nothing.`,
         `spend ledger ${status.ledger}`,
         `caps: run $${caps.runUsd.toFixed(2)}, daily $${caps.dailyUsd.toFixed(2)}, work item $${caps.workItemUsd.toFixed(2)}`,
         `work item: ${status.workItem ?? "none"}`,
+        ...status.credits.map((c) => `credits (last 24 hours) ${creditLine(c)}`),
         ...(status.target !== null ? [`target: ${status.target}`] : []),
         ...status.limits.map(
           (l) => `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,

@@ -257,18 +257,24 @@ export class TripoProvider implements GenerationProvider {
       ...result,
       ...(request.seed !== undefined && { seed: request.seed }),
       ...this.#cost(credits),
+      ...(credits !== undefined && { credits }),
     };
   }
 
   async #rigResult(task: Json): Promise<ModelResult> {
     const { credits, ...result } = await this.#finish("rig", task);
-    return { ...result, ...this.#cost(credits) };
+    return { ...result, ...this.#cost(credits), ...(credits !== undefined && { credits }) };
   }
 
   async #animateResult(task: Json, request: AnimateRequest): Promise<ModelResult> {
     const { credits, ...result } = await this.#finish("animate", task);
     const tied = request.clips.length === 1 ? tieClip(request.clips[0]!, result.glb) : undefined;
-    return { ...result, ...(tied && { animations: tied }), ...this.#cost(credits) };
+    return {
+      ...result,
+      ...(tied && { animations: tied }),
+      ...this.#cost(credits),
+      ...(credits !== undefined && { credits }),
+    };
   }
 
   #cost(credits: number | undefined): { costUsd?: number } {

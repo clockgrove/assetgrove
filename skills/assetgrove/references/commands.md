@@ -7,8 +7,8 @@ Every command takes `--help` (its rules); all but `mcp` take `--json`.
 A paid command (one `estimate` takes) runs in two steps:
 
 - **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, `digest` and `runDir`. It spends and writes nothing, ledger included; its only provider call is an ElevenLabs account read.
-- **Real run.** A person confirms the spend (several at once: `spend batch`): headless settings, a `<configDir>/confirmations/<hex>.json` record, an MCP form or the TTY prompt. Else it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
-- The run lives in `r-<first 16 digest hex>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
+- **Real run.** A person confirms the spend (several at once: `spend batch`): headless settings, a stored record, an MCP form or the TTY prompt. Else it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
+- The run lives in `r-<first 16 digest hex>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`.
 - A repeated finished request returns its run (`reused: true`), calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
 - A request with prompt text first calls the prompt policy's model check, failing closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
@@ -37,7 +37,7 @@ Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing fil
 
 Returns:
 
-- `defaults`: options init filled; `harness` `{id, source}` (`CLAUDE_CODE_REMOTE=true`: `claude-code-cloud`); `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, its key recipe, `paid-runs`, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
+- `defaults`: options init filled; `harness` `{id, source}` (`CLAUDE_CODE_REMOTE=true`: `claude-code-cloud`); `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, its key recipe, `paid-runs`, `settings` (`settings_change`, limit `provider` from `providerIds`), `spend-check`, notices.
 - `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` (never written), `files`, `delegation`.
 
 MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`, `preview`.
@@ -77,6 +77,7 @@ Changes nothing.
 
 - `path`: the settings file, whether it exists, and the config and state directories.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
+- Run records carry `credits: [{provider, credits, usd, estimated}]`; `check` gives Tripo's balance in credits.
 - `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). A refused environment variable is listed; no provider is read.
 
 MCP tool: `settings`, argument `action`.
@@ -84,18 +85,19 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--rate <provider=id[,usdPerCredit=usd]>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
 ```
 
 Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions` packages.
 
+- `--rate`: `provider=<id>[,usdPerCredit=<usd>]` (tool: `rates`) writes `providers.<id>.usdPerCredit`; blank: `notWritten`, spend stays in credits.
 - `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
-- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
-- An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
+- An MCP form writes what the person submits; otherwise it exits 8 and saves the request for `assetgrove confirm <hex>` (`error.confirmation`: `fields`, `request`). Headless, it writes nothing.
+- An unknown provider, hold id, variable or package exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
 
 ### `extensions`
 
@@ -120,12 +122,12 @@ MCP tool: `extensions_setup`, argument `name`.
 ### `extensions add`
 
 ```text
-extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
+extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--rate...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
 ```
 
 Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
-MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`.
+MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`.
 
 ### `keys`
 
@@ -856,10 +858,10 @@ What it shows is rebuilt from what the id hashes. Without a TTY, a pending reque
 spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile.json>] [--provider-script <module>] [--json]
 ```
 
-- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
-- `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
+- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, `credits` (last 24 hours), each spend hold and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
+- `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`.
 
-Spends and writes nothing.
+Writes nothing.
 
 MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`.
 

@@ -17,7 +17,13 @@ import { ConfirmationError } from "../approvals.ts";
 import { bindingWords } from "../env.ts";
 import { PlanChangedError } from "../planning.ts";
 import { LIMIT_KINDS } from "../settings.ts";
-import { limitField, limitFormField, packLabel } from "../settings-write.ts";
+import {
+  limitField,
+  limitFormField,
+  packLabel,
+  rateField,
+  rateFormField,
+} from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
 import { describeRequest } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
@@ -130,6 +136,9 @@ function pickChoices(request: ConfirmRequest): string[] {
   return [...(typeof named === "string" ? [named] : (request.choices ?? [])), "none"];
 }
 
+/** A rate form field may be left blank, so a form is valid without it. */
+const RATE_FIELD = /^rate\d+UsdPerCredit$/;
+
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
 
 /**
@@ -180,6 +189,14 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: limit.acceptUnlimited === true,
     };
   }
+  for (const [i, { provider, usdPerCredit }] of (change.rates ?? []).entries())
+    properties[rateFormField(i)] = {
+      type: "number",
+      title: `${provider}: USD per credit`,
+      description: `the USD price of one ${provider} credit (${rateField(provider)}); leave blank to leave it unset, and spend is then reported in credits`,
+      minimum: 0.000001,
+      ...(usdPerCredit !== undefined && { default: usdPerCredit }),
+    };
   if (change.allowEnvironment !== undefined)
     properties["allowEnvironment"] = {
       type: "string",
@@ -250,7 +267,11 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
     return {
       mode: "form",
       message,
-      requestedSchema: { type: "object", properties, required: Object.keys(properties) },
+      requestedSchema: {
+        type: "object",
+        properties,
+        required: Object.keys(properties).filter((name) => !RATE_FIELD.test(name)),
+      },
     };
   }
   if (request.kind === "pick") {

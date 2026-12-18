@@ -91,6 +91,17 @@ export interface SpendStatus {
   limits: SpendLimitStatus[];
   /** The target's total against the profile's `spend.projectLimitUsd`; null when it sets none. */
   project: ProjectSpend | null;
+  /** Credits consumed per provider in the daily window, for calls whose settlement records them. */
+  credits: CreditSpend[];
+}
+
+/** What a provider's calls consumed in its own credits, with the USD they settled at. */
+export interface CreditSpend {
+  provider: string;
+  credits: number;
+  usd: number;
+  /** Any of the calls settled at an estimate, not a reported cost. */
+  estimated: boolean;
 }
 
 /**
@@ -173,7 +184,15 @@ type Entry =
       target?: string;
       amountUsd: number;
     } & ReserveMeta)
-  | { op: "settle"; id: string; at: string; costUsd: number; requestId?: string };
+  | {
+      op: "settle";
+      id: string;
+      at: string;
+      costUsd: number;
+      requestId?: string;
+      credits?: number;
+      estimated?: boolean;
+    };
 
 /** What a reservation names beside its route: the provider, the run and the call (design section 3). */
 export interface ReserveMeta {
@@ -224,6 +243,10 @@ export interface LedgerEntry {
   settledAt?: string;
   /** The provider's own request ID for the call, when the settlement records one. */
   requestId?: string;
+  /** The credits the call consumed in its provider's unit, when its settlement records them. */
+  credits?: number;
+  /** Its settlement was an estimate. */
+  estimated?: boolean;
 }
 
 /** A cap as the settings set it, and the profile's lower value when it has one. */
@@ -542,7 +565,34 @@ export class SpendLedger {
       target: this.target ?? null,
       limits,
       project: projectSpend(limits, 0) ?? null,
+      credits: this.creditSpend(),
     };
+  }
+
+  private creditSpend(): CreditSpend[] {
+    const since = this.now().getTime() - DAY_MS;
+    const entries = this.read();
+    const settles = new Map<string, Extract<Entry, { op: "settle" }>>();
+    const credits = new Map<string, number>();
+    for (const e of entries) {
+      if (e.op !== "settle") continue;
+      settles.set(e.id, e);
+      if (e.credits !== undefined) credits.set(e.id, e.credits);
+    }
+    const sums = new Map<string, CreditSpend>();
+    for (const e of entries) {
+      const n = e.op === "reserve" ? credits.get(e.id) : undefined;
+      if (e.op !== "reserve" || n === undefined || !(Date.parse(e.at) > since)) continue;
+      const provider = e.provider ?? "";
+      const sum = sums.get(provider) ?? { provider, credits: 0, usd: 0, estimated: false };
+      sum.credits += n;
+      sum.usd += settles.get(e.id)!.costUsd;
+      sum.estimated ||= settles.get(e.id)!.estimated === true;
+      sums.set(provider, sum);
+    }
+    return [...sums.values()].sort((a, b) =>
+      a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0,
+    );
   }
 
   /**
@@ -628,11 +678,17 @@ export class SpendLedger {
   entries(): LedgerEntry[] {
     const entries = this.read();
     const settles = new Map<string, Extract<Entry, { op: "settle" }>>();
-    for (const e of entries) if (e.op === "settle") settles.set(e.id, e);
+    const creditsOf = new Map<string, number>();
+    for (const e of entries) {
+      if (e.op !== "settle") continue;
+      settles.set(e.id, e);
+      if (e.credits !== undefined) creditsOf.set(e.id, e.credits);
+    }
     const out: LedgerEntry[] = [];
     for (const e of entries) {
       if (e.op !== "reserve") continue;
       const settle = settles.get(e.id);
+      const credits = creditsOf.get(e.id);
       out.push({
         id: e.id,
         at: e.at,
@@ -645,6 +701,8 @@ export class SpendLedger {
         amountUsd: e.amountUsd,
         ...(settle !== undefined && { costUsd: settle.costUsd, settledAt: settle.at }),
         ...(typeof settle?.requestId === "string" && { requestId: settle.requestId }),
+        ...(credits !== undefined && { credits }),
+        ...(settle?.estimated === true && { estimated: true }),
       });
     }
     return out;
@@ -654,13 +712,20 @@ export class SpendLedger {
    * Records what a reserved call actually cost, and the provider's own request ID for the call
    * when it gave one (reconcile looks the call up by it).
    */
-  settle(id: string, costUsd: number, requestId?: string): void {
+  settle(
+    id: string,
+    costUsd: number,
+    requestId?: string,
+    spend?: { credits?: number; estimated?: boolean },
+  ): void {
     this.append({
       op: "settle",
       id,
       at: this.now().toISOString(),
       costUsd,
       ...(requestId !== undefined && { requestId }),
+      ...(spend?.credits !== undefined && { credits: spend.credits }),
+      ...(spend?.estimated === true && { estimated: true }),
     });
   }
 
@@ -778,7 +843,13 @@ function isEntry(value: unknown): value is Entry {
       (e["target"] === undefined || typeof e["target"] === "string") &&
       ["provider", "runId", "callKey"].every((k) => e[k] === undefined || typeof e[k] === "string")
     );
-  return e["op"] === "settle" && typeof e["costUsd"] === "number" && Number.isFinite(e["costUsd"]);
+  return (
+    e["op"] === "settle" &&
+    typeof e["costUsd"] === "number" &&
+    Number.isFinite(e["costUsd"]) &&
+    (e["credits"] === undefined || typeof e["credits"] === "number") &&
+    (e["estimated"] === undefined || typeof e["estimated"] === "boolean")
+  );
 }
 
 /** The project limit among `limits` as `ProjectSpend`, asked `forecastUsd`; undefined without one. */

@@ -440,6 +440,8 @@ export interface CallRecord {
   finishedAt: string;
   costUsd: number;
   costSource: "provider" | "estimate";
+  /** The credits the call consumed in the provider's own unit, when it reports them. */
+  credits?: number;
   /**
    * The input, output and reasoning token counts the provider reported (#869), so a call that
    * settles above its forecast names the term that ran over; absent when it reports none.

@@ -65,6 +65,8 @@ export interface ProviderResult {
    * reconcile settles to the provider's cost once it can be looked up.
    */
   estimateUsd?: number;
+  /** The credits the call consumed, in the provider's own unit, when it reports them. */
+  credits?: number;
   /** The seed the provider used, when it reports one. */
   seed?: number;
   /**

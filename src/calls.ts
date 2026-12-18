@@ -370,6 +370,9 @@ export class Caller {
       costUsd,
       providerId,
       billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+      result.credits !== undefined
+        ? { credits: result.credits, estimated: reported === undefined }
+        : undefined,
     );
     if (hold !== undefined)
       this.log(
@@ -416,6 +419,7 @@ export class Caller {
       finishedAt: this.now().toISOString(),
       costUsd,
       costSource: reported === undefined ? "estimate" : "provider",
+      ...(result.credits !== undefined && { credits: result.credits }),
       ...(result.tokens !== undefined && { tokens: result.tokens }),
       ...(result.upstream !== undefined && { upstream: result.upstream }),
       ...(result.description !== undefined && { description: result.description }),

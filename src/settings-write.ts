@@ -50,6 +50,12 @@ export interface ProposedLimit {
   limit: ProviderLimit;
 }
 
+/** One provider's USD price of a credit as a change proposes it; none leaves it unset. */
+export interface ProposedRate {
+  provider: string;
+  usdPerCredit?: number;
+}
+
 /**
  * What a person is asked to write: caps, a limit for each provider named (one per provider), hold
  * acknowledgements, the extension packages to add to `extensions` and the refused environment
@@ -59,6 +65,7 @@ export interface ProposedLimit {
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
   limits?: ProposedLimit[];
+  rates?: ProposedRate[];
   allowEnvironment?: AllowedVariable[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
@@ -166,17 +173,19 @@ export function checkChange(
   const blobs = change.acknowledgeBlobs ?? [];
   const packs = change.extensions ?? [];
   const limits = change.limits ?? [];
+  const rates = change.rates ?? [];
   const allow = change.allowEnvironment ?? [];
   if (
     caps.length === 0 &&
     limits.length === 0 &&
+    rates.length === 0 &&
     allow.length === 0 &&
     holds.length === 0 &&
     blobs.length === 0 &&
     packs.length === 0
   )
     throw new InputError(
-      "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
+      "settings change proposes nothing: give a cap, a provider limit, a provider's rate, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
   checkAllow(allow, settings, proposedIn);
   for (const pack of packs) {
@@ -197,6 +206,21 @@ export function checkChange(
       throw new InputError(`${of}: kind must be one of ${LIMIT_KINDS.join(", ")}`);
     if (limit.usd !== undefined && !usd(limit.usd))
       throw new InputError(`${of}: usd must be ${USD_RULE}`);
+    if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
+      throw new InputError(
+        `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
+      );
+  }
+  const rated = new Set<string>();
+  for (const { provider, usdPerCredit } of rates) {
+    const of = `the rate of provider "${provider}"`;
+    if (typeof provider !== "string" || provider.trim() === "")
+      throw new InputError("each rate must name a provider id");
+    if (rated.has(provider))
+      throw new InputError(`two rates name provider "${provider}": give one rate per provider`);
+    rated.add(provider);
+    if (usdPerCredit !== undefined && (!usd(usdPerCredit) || usdPerCredit === 0))
+      throw new InputError(`${of}: usdPerCredit must be ${USD_RULE}, and not 0`);
     if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
       throw new InputError(
         `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
@@ -369,14 +393,28 @@ export function normalChange(change: SettingsChange): SettingsChange {
   const limits = (change.limits ?? [])
     .map(normalLimit)
     .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
+  const rates = (change.rates ?? [])
+    .map(
+      ({ provider, usdPerCredit }): ProposedRate => ({
+        provider,
+        ...(usdPerCredit !== undefined && { usdPerCredit }),
+      }),
+    )
+    .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limits.length > 0 && { limits }),
+    ...(rates.length > 0 && { rates }),
     ...(allow.length > 0 && { allowEnvironment: allow }),
     ...(holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs.length > 0 && { extensions: packs }),
   };
+}
+
+/** The field path a rate is written to, which its `confirmedBy` entry is named for. */
+export function rateField(provider: string): string {
+  return `providers.${provider}.usdPerCredit`;
 }
 
 /** A package as a person is shown it: `name@version`, or the name alone with no version. */
@@ -425,6 +463,11 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
     details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
+  for (const { provider, usdPerCredit } of change.rates ?? [])
+    details[rateField(provider)] =
+      usdPerCredit !== undefined
+        ? `${dollars(usdPerCredit)} per credit`
+        : "rate not given: left unset; spend is reported in credits";
   if (change.allowEnvironment !== undefined)
     details["environment.allow"] =
       `allow ${change.allowEnvironment.map(bindingWords).join(", ")}: whoever runs the proxy or certificate they name can read every key sent through it; a different value is refused again`;
@@ -452,6 +495,9 @@ export function changeFields(change: SettingsChange): string[] {
     ...(change.limits ?? [])
       .filter((proposed) => !unaccepted(proposed.limit))
       .map((proposed) => limitField(proposed.provider)),
+    ...(change.rates ?? [])
+      .filter((proposed) => proposed.usdPerCredit !== undefined)
+      .map((proposed) => rateField(proposed.provider)),
     ...(change.allowEnvironment !== undefined ? ["environment.allow"] : []),
     ...(change.acknowledgeHolds !== undefined ? ["spend.acknowledgedHolds"] : []),
     ...(change.acknowledgeBlobs !== undefined ? ["keyGuard.acknowledgedBlobs"] : []),
@@ -512,6 +558,11 @@ export function limitFormField(
   return `limit${index + 1}${part}`;
 }
 
+/** The settings form's field of rate `index` (from 0, in the request's order). */
+export function rateFormField(index: number): string {
+  return `rate${index + 1}UsdPerCredit`;
+}
+
 /**
  * The change a person accepted in the settings form: each proposed field takes the submitted
  * value when the form sent one. A field the form did not offer is never taken: a limit keeps the
@@ -554,6 +605,14 @@ export function editedChange(
         acceptUnlimited: accept === true,
       },
     };
+  });
+  const rates = (proposed.rates ?? []).map(({ provider }, i): ProposedRate => {
+    const field = rateFormField(i);
+    const value = content[field];
+    if (value === undefined || value === null || value === "") return { provider };
+    if (!usd(value) || value === 0)
+      throw new InputError(`the form's ${field} must be ${USD_RULE}, and not 0`);
+    return { provider, usdPerCredit: value };
   });
   let allow = proposed.allowEnvironment;
   const listedAllow = content["allowEnvironment"];
@@ -608,6 +667,7 @@ export function editedChange(
   return normalChange({
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(limits.length > 0 && { limits }),
+    ...(rates.length > 0 && { rates }),
     ...(allow !== undefined && allow.length > 0 && { allowEnvironment: allow }),
     ...(holds !== undefined && holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs !== undefined && blobs.length > 0 && { acknowledgeBlobs: blobs }),
@@ -769,6 +829,23 @@ export async function applySettingsChange(
     if (Object.hasOwn(now.providers, provider)) set(["providers", provider, "limit"], entry);
     else {
       set(["providers", provider], { limit: entry });
+      created.push(provider);
+    }
+    written.push(field);
+  }
+  for (const { provider, usdPerCredit } of change.rates ?? []) {
+    const field = rateField(provider);
+    if (usdPerCredit === undefined) {
+      notWritten.push({
+        field,
+        reason: "no rate was given; it stays unset and Tripo spend is reported in credits",
+      });
+      continue;
+    }
+    if (Object.hasOwn(now.providers, provider) || created.includes(provider))
+      set(["providers", provider, "usdPerCredit"], usdPerCredit);
+    else {
+      set(["providers", provider], { usdPerCredit });
       created.push(provider);
     }
     written.push(field);

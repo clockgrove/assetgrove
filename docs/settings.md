@@ -143,7 +143,7 @@ Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Tripo, 
 
 **The route's estimate is the ceiling.** Each call reserves its route's `estimatedCostUsd` first. An adapter's `estimate(request)` may lower the reservation. An estimate above the ceiling refuses the call (exit 3 `cap_refused`), naming the route and `routes.<operation>.estimatedCostUsd`.
 
-**A settle above the ceiling holds.** A call that costs more than its route's estimate settles at its cost and appends a spend hold with `reason: "settle-above-ceiling"`. Likewise when reconcile finds it later. A failed call keeps its reservation, unless its provider looks up a cost of zero.
+**A settle above the ceiling holds.** A call that costs more than its route's estimate settles at its cost and appends a spend hold with `reason: "settle-above-ceiling"`. Likewise when reconcile finds it later. A failed call keeps its reservation unless its cost is looked up as zero.
 
 ### Default route prices
 
@@ -232,7 +232,7 @@ Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass 
 | `caps.dailyUsd`    | Everything recorded in the last 24 hours.                                                      | $10     |
 | `caps.workItemUsd` | One work item, named by `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies. | $5      |
 
-A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports it as `capUsd` with `capSource` (`settings`, `flag`, `runOptions` or `command`). A target profile's `spend` limits only lower caps ([target-profile.md](target-profile.md#spend)). Only a person raises a cap.
+A run's cap is the lowest of `caps.runUsd`, `--cap`, a run options file's `capUsd` ([generation-knobs.md](generation-knobs.md)) and a command's own lower default (`look-dev`, `fix-frame`). The run reports `capUsd` with `capSource`. A target profile's `spend` limits only lower caps ([target-profile.md](target-profile.md#spend)). Only a person raises a cap.
 
 Spend refusals exit 3:
 
@@ -241,19 +241,19 @@ Spend refusals exit 3:
 - `provider_limit_mismatch`: a limit the provider's reading contradicts (`spend check`).
 - `spend_hold`: a spend hold is not acknowledged.
 
-`assetgrove spend status` shows the ledger, caps, holds and (`--profile`) project total. `assetgrove spend check` reports each provider's limit and reading. A balance (the gateway's; Tripo's and Stability's credits × `usdPerCredit`) verifies a `prepaid` limit with `usd`; OpenRouter's key limit, a `key-budget`. Other limits are declared only.
+`spend status` shows the ledger, caps, holds and (`--profile`) project total; `spend check`, each provider's limit and reading. A balance (the gateway's; Tripo's and Stability's credits × `usdPerCredit`) verifies a `prepaid` limit with `usd`; OpenRouter's key limit, a `key-budget`. Other limits are declared only.
 
 ### Reconcile
 
 When a paid run ends, it compares the ledger with the provider's per-call costs. It writes one `reconcile` entry per paid provider to `run.json`, with `status` `unavailable`, `reconciled`, `held`, `pending` or `failed`.
 
-The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`.
+The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`. Without `usdPerCredit`, Tripo settles at the route's list estimate, marked `estimated` with its `credits`. `settings change` `rates` (`--rate provider=<id>,usdPerCredit=<usd>`) writes it.
 
 Reconcile compares only the calls the run journaled, each by its request ID, never an account balance. Another run on the same key cannot raise a hold. A call that can never be looked up is counted in `unmatched`, on neither side. A call settled at its estimate is settled to the looked-up cost and left out of the comparison.
 
-A gap above max(`marginUsd`, `marginPct`% of the ledger spend) appends a hold to `<stateDir>/holds.jsonl`. Every later paid run then exits 3 `spend_hold` until a person lists the hold's `id` in `spend.acknowledgedHolds` (`settings change --acknowledge-holds <id>`). A run whose journal holds a submitted job first collects it, which spends nothing new.
+A gap above max(`marginUsd`, `marginPct`% of the ledger spend) appends a hold to `<stateDir>/holds.jsonl`. Every later paid run then exits 3 `spend_hold` until a person lists the hold's `id` in `spend.acknowledgedHolds` (`settings change --acknowledge-holds <id>`).
 
-A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. The next paid run retries it at its start; `spend reconcile`, on demand. After `pendingMaxAgeHours` it resolves as `failed`; `spend status` lists it under `expiredLookups`.
+A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. The next paid run retries it at its start; `spend reconcile`, on demand. After `pendingMaxAgeHours` it resolves as `failed`; `spend status` lists it as `expiredLookups`.
 
 ## Tracked keys
 
@@ -296,12 +296,12 @@ The confirmation names each provider's limit kind and amount; its id hashes ever
 A delegated confirmation records method `delegated`, `delegatedBy`, `scope`, `client` (the MCP client's name, or `cli`) and `selfReported: true`.
 
 - `pick`: `pick` and `pick_batch`, including a turnaround pick. The agent must name the candidate, else exit 2 `invalid_input`. Risk: nobody looks at the chosen candidate.
-- `spend`: spend confirmations. Risk: paid runs start without a person. Every cap and limit still applies.
+- `spend`: spend confirmations. Risk: paid runs start without a person. Caps and limits apply.
 - `command`: one gated command's exact hash, for that run only. No approval record is written. Risk: an agent that can change a validator or script gets it run unseen.
 
 Delegation never answers `approve`, `library adopt`, `card accept`, `write_families`, a borderline prompt-policy clearance or `settings change`.
 
-A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, a form, a prompt, [GitHub approval](github-approval.md) or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), a prompt, then GitHub approval or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`, which approves nothing later.
+A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, a form, a prompt, [GitHub approval](github-approval.md) or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), a prompt, then GitHub approval or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`.
 
 With `spend` delegated, the spend tools are not marked `anthropic/requiresUserInteraction`; with `pick`, `pick` and `pick_batch` are not. `approve`, `library adopt` and `card accept` stay marked.
 

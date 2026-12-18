@@ -121,7 +121,7 @@ A `sprite-strip` needs an `edit` route; without one it exits 2 `route_unavailabl
 
 ## 3D routes (Tripo, not the gateway)
 
-3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `consumed_credit` × the entry's `usdPerCredit`; without it, the route estimate.
+3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `consumed_credit` × the entry's `usdPerCredit`; without it, the route estimate, marked `estimated`.
 
 | Operation | Model                                  | Calls                                                                              | Estimate |
 | --------- | -------------------------------------- | ---------------------------------------------------------------------------------- | -------- |
@@ -129,7 +129,7 @@ A `sprite-strip` needs an `edit` route; without one it exits 2 `route_unavailabl
 | `rig3d`   | `tripo/animate-rig`                    | `animate_rig`; rigger `v1.0-20240301` for a biped, `v2.5-20260210` for a quadruped | $0.30    |
 | `clips3d` | `tripo/animate-retarget-v2.5-20260210` | `animate_retarget`, one call per library clip the spec needs                       | $0.20    |
 
-One candidate makes one `model3d`, one `model3d-facing`, one `rig3d`, one `clips3d` per needed clip and one `identity` call. A family that is not exactly a library key counts as a needed clip, and its `clip-map` decision is reserved once per request.
+One candidate makes one `model3d`, one `model3d-facing`, one `rig3d`, one `clips3d` per needed clip and one `identity` call. A family that is no library key counts as a needed clip; its `clip-map` decision is reserved once per request.
 
 The `clips3d` route's `library` maps gait → family → `{ clip, loop }`:
 

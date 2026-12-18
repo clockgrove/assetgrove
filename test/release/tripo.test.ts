@@ -134,7 +134,7 @@ test("a single image falls back to image_to_model; no cost without a rate", asyn
     file: { type: "jpg", file_token: "tok1" },
   });
   assert.equal(result.costUsd, undefined);
-  assert.equal("credits" in result, false);
+  assert.equal(result.credits, 30);
 });
 
 test("front alone uses image_to_model", async () => {
