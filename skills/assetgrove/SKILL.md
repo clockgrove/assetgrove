@@ -69,7 +69,7 @@ Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md)
 
 ### Change the bible or a spec
 
-Change BIBLE.md (a subject's description, moods, content limits, anchors) and specs only with `bible subject --subject <name> --description <text>`, `bible moods --mood`, `bible content-limits --limit`, `bible anchor add|remove` and `spec-edit --spec <file> --field <path> (--value <json> | --remove)` (MCP `bible`, `spec_edit`). `--preview` writes nothing. Otherwise show the person the returned change; they confirm it (exit 8 until `assetgrove confirm <id>`; rerun). Never edit BIBLE.md, the identity lock or a spec by hand, or commit or push such a change before their yes.
+Change BIBLE.md (a subject's description, moods, content limits, anchors) and specs only with `bible subject --subject <name> --description <text>`, `bible moods --mood`, `bible content-limits --limit`, `bible anchor add|remove` and `spec-edit --spec <file> --field <path> (--value <json> | --remove)` (MCP `bible`, `spec_edit`). Except anchors, each returns the change and `--preview` writes nothing; otherwise show the person the change, which they confirm (exit 8 until `assetgrove confirm <id>`; rerun). Never edit BIBLE.md, the identity lock or a spec by hand, or commit or push such a change before their yes.
 
 ### Before a pick
 
