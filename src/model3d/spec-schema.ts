@@ -100,7 +100,8 @@ export const PROP_3D_SPEC_SCHEMA = z
     }),
     tier: optionalString(TIER_ERROR).meta({ description: TIER }),
     tierClass: z.string({ error: TIER_CLASS_ERROR }).optional().meta({
-      description: "`character` or `prop`, as for a character. Defaults to `prop`.",
+      description:
+        '`character` or `prop`, as for a character. Defaults to `prop`, so a tier `"phone": { "character": { ... }, "prop": { ... } }` gives a prop its `prop` budgets.',
     }),
     look: z.string().optional().meta({ description: LOOK }),
     fields: z.record(z.string(), z.unknown()).optional().meta({ description: FIELDS }),
