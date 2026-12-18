@@ -856,7 +856,7 @@ What it shows is rebuilt from what the id hashes. Without a TTY, a pending reque
 spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile.json>] [--provider-script <module>] [--json]
 ```
 
-- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
+- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, with `next` (what clears it), and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
 - `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
 
 Spends and writes nothing.
@@ -902,6 +902,16 @@ runs show <r-16hex> [--runs <dir>] [--json]
 Shows one run: its `request`, `state`, `record` and each journaled call's operation, provider, model and cost. Unknown id exits 2. Read-only.
 
 MCP tool: `runs_show`, arguments `run`, `runs`.
+
+### `status`
+
+```text
+status [--target <dir>] [--json]
+```
+
+Where the project stands, for a new session to pick it up: `subjects` with each one's picked look (its identity lock, `null` until a turnaround is picked), `approved` assets, `openRuns` (running, interrupted, failed, or staged with no pick), `holds` and `today`'s spend as `spend status` gives them, and `lessons`. Each open run and hold has `next`: `resume`, `pick`, `wait`, or the tool a person clears a hold with. A lesson is a candidate its checks rejected (`failed` check ids and reasons) or a person rejected in `review` (text only under `sharedText`). `fixedBy` is the later run of the same kind, subject, asset and animation family whose candidate was picked, with the spec paths that `changed`; other later runs are listed under `laterRuns`. A record that cannot be read is listed under `problems` (the bible's under `bibleProblem`). `--target` defaults to the Git top level. Read-only and free.
+
+MCP tool: `status`, argument `target`.
 
 ## Server
 

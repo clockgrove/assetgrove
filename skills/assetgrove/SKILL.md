@@ -51,6 +51,15 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ## Suggested flow
 
+### Pick up an existing project
+
+When the target already has `.assetgrove/profile.json`, run `status --json` first (the `status` tool). It is free and writes nothing, and it says where the last session stopped, so never ask the person for a hand-off prompt. Continue from what it reports:
+
+- `openRuns`: each has `next`. `resume`: repeat its request, which pays only for calls its journal lacks. `pick`: hand the person the run and its `staged` candidate ids, with previews as [Before a pick](#before-a-pick) says. `wait`: it is still running.
+- `holds`: each open hold's `next` says which tool the person clears it with. Paid runs are refused until then; never acknowledge one yourself.
+- `lessons`: why each candidate was rejected (its failed check ids, or a person's reason under `sharedText`). `fixedBy` names the later picked run and the spec fields it changed; apply that change before restaging. `laterRuns` are only facts, not fixes.
+- `problems`: records that could not be read. Report them to the person.
+
 ### Set up a target
 
 With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask. In a Claude cloud session, set up as [cloud sessions](references/cloud-session.md) says.

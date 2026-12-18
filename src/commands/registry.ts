@@ -58,6 +58,7 @@ import { spendBatchCommand } from "./spend-batch.ts";
 import { findCommand, searchIndexCommand, searchStatusCommand } from "./search.ts";
 import { requestChangeCommand } from "./request-change.ts";
 import { stageCommand } from "./stage.ts";
+import { statusCommand } from "./status.ts";
 import { renderSpriteCommand } from "./render-sprite.ts";
 import { stageSourceCommand } from "./stage-source.ts";
 import type { CommandSpec } from "./types.ts";
@@ -135,6 +136,7 @@ export const commands: readonly CommandSpec[] = [
   spendBatchCommand,
   runsListCommand,
   runsShowCommand,
+  statusCommand,
   lsCommand,
   catCommand,
   findCommand,
