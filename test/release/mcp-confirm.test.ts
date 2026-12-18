@@ -8,7 +8,14 @@
  * completes a stage, and never answering ends the call as exit 8 once the form wait passes.
  */
 import "../fixtures/env.ts";
-import { approvalsDir, approve, confirmationsDir, stateDir, useAttended } from "../fixtures/env.ts";
+import {
+  approvalsDir,
+  approve,
+  confirmationsDir,
+  settingsPath,
+  stateDir,
+  useAttended,
+} from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -372,6 +379,20 @@ test("pick over MCP: a run changed while the form is open exits 2 plan_changed, 
   const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
   assert.equal(doc["exitCode"], 2, JSON.stringify(doc["error"]));
   assert.equal(doc["error"].code, "plan_changed");
+  listsTerms(doc);
+});
+
+test("pick over MCP: settings made invalid while the form is open fail the next turn, and the result still lists the lines its form left out", async () => {
+  const { world, runDir } = await stagedRun();
+  useAttended();
+  await crowdTerms(runDir);
+  const { client } = await connect(freeScript, async () => {
+    await writeFile(settingsPath, "{ not json");
+    return { action: "accept", content: { candidate: "c1" } };
+  });
+  const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
+  assert.equal(doc["ok"], false);
+  assert.notEqual(doc["exitCode"], 0);
   listsTerms(doc);
 });
 

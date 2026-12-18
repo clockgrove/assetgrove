@@ -438,7 +438,10 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
   // The form writes its amounts as every form does, with the one formatter `dollars`.
   assert.equal(shown[0], `Spend about ${dollars(proposed["totalUsd"] as number)} on 2 runs?`);
   assert.ok(shown.slice(1).every((line: string) => line.startsWith("- ")));
-  assert.equal(shown.filter((line: string) => /[\\/]|[0-9a-f]{12,}/i.test(line)).length, 0);
+  // Each run's digest and every path it was given are left out of the form, by field.
+  const message = forms[2]?.["message"] as string;
+  for (const run of proposed["runs"] as Doc[]) assert.ok(!message.includes(run["digest"]));
+  for (const path of [w.dir, w.bible, w.runs, ...w.fernPhotos]) assert.ok(!message.includes(path));
 
   // Proposed through the tool: run 1 through the tool, run 2 on the CLI, the same digests.
   const [fern, moss] = proposed["runs"] as [Doc, Doc];

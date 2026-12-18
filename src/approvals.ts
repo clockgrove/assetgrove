@@ -354,10 +354,10 @@ function pathName(path: string): string {
 }
 
 /**
- * An argument as a person reads it. A typed path is reduced to its last name: the command itself,
- * an absolute or `./`, `../`, `~/` path, a file the identity hashed, or one word with a slash. A
- * link reads "a link". Free text (an argument with a space that names no such path) is shown
- * whole, so no word of it is lost. A `--flag=value` argument keeps its flag and reads its value so.
+ * An argument as a person reads it. Only a path its source types as one is reduced to its last
+ * name: the command itself, an absolute or `./`, `../`, `~/` path, or a file the identity hashed.
+ * A link reads "a link". Any other argument (`idle/walk`, `$5/month`) is shown whole, so no word
+ * of it is lost. A `--flag=value` argument keeps its flag and reads its value so.
  */
 function plainArg(arg: string, identity: CommandIdentity, command = false): string {
   const [, flag = "", value = arg] = /^(--?[^=/\\\s]+=)?(.*)$/s.exec(arg) ?? [];
@@ -366,7 +366,6 @@ function plainArg(arg: string, identity: CommandIdentity, command = false): stri
   if (!/[\\/]/.test(value)) return arg;
   const typed =
     command ||
-    !spaced ||
     isAbsolute(value) ||
     win32.isAbsolute(value) ||
     /^(\.{1,2}|~)[\\/]/.test(value) ||

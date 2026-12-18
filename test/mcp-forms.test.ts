@@ -4,7 +4,7 @@
  * cancelled the form, or that none could be shown.
  */
 import "./fixtures/env.ts";
-import { approve, approveProfile, settingsPath, useAttended } from "./fixtures/env.ts";
+import { approve, approveProfile, settingsPath, useAttended, useHeadless } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -114,6 +114,14 @@ test("a declined, a cancelled or an unshowable form says so in the result's form
     assert.equal(done["error"].code, code, form);
     assert.equal(done["form"], form);
   }
+  // Headless settings refuse before any form: a client that supports forms reads no `form`.
+  useHeadless();
+  const headless = await connect(accept);
+  const refused = await change(headless.client);
+  assert.equal(refused["error"].code, "confirmation_required");
+  assert.equal(refused["form"], undefined);
+  assert.equal(headless.forms.length, 0);
+  assert.equal(formOutcome(undefined, "confirmation_required", true), undefined);
   // A form submitted without confirming (approve false, candidate none) declines.
   assert.equal(formOutcome({ action: "accept" }, "confirmation_declined"), "declined");
   assert.equal(formOutcome(undefined, undefined), undefined);

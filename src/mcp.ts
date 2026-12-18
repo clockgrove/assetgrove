@@ -490,7 +490,7 @@ async function callTool(
   try {
     fresh = await callContext(ctx, full, spec);
   } catch (error) {
-    return errorOutcome(error);
+    return withUnshown(errorOutcome(error), sealed?.unshown);
   }
   called?.(fresh.settings.stateDir);
   // The server's process has no terminal to ask: the form is the only channel.
@@ -504,7 +504,9 @@ async function callTool(
   const asked = port?.asked();
   if (asked === undefined || outcome.error?.code !== "confirmation_required") {
     // The result says how the form this call answered ended, or that none could be shown.
-    const form = formOutcome(answer, outcome.error?.code);
+    // A port that asked nothing (a headless refusal) says nothing of a form; `unavailable` is
+    // only for a call with no form to ask.
+    const form = formOutcome(answer, outcome.error?.code, port !== undefined);
     if (form === undefined) return withUnshown(outcome, sealed?.unshown);
     return withUnshown({ ...outcome, fields: { ...outcome.fields, form } }, sealed?.unshown);
   }
@@ -515,7 +517,7 @@ async function callTool(
       links = await tree.candidateLinks(asked.details["run"], inputs?.candidates);
     }
   } catch (error) {
-    return errorOutcome(error);
+    return withUnshown(errorOutcome(error), sealed?.unshown);
   }
   const resources = links.map(({ name, mimeType, uri }) => ({ name, mimeType, uri }));
   const shown =

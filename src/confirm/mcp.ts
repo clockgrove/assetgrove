@@ -72,14 +72,18 @@ export type FormOutcome = (typeof FORM_OUTCOMES)[number];
 /**
  * The `form` of a call's result: from the answer the call was given, and the error the command
  * ended with (`confirmation_declined` for a submitted form that confirmed nothing,
- * `confirmation_required` with no answer when no form was shown).
+ * `confirmation_required` with no answer when no form could be shown). `formable` is true when
+ * the call could ask a form: one that asked none (a headless refusal) has no `form`, so a client
+ * that supports forms never reads `unavailable`.
  */
 export function formOutcome(
   answer: FormAnswer | undefined,
   errorCode: string | undefined,
+  formable = false,
 ): FormOutcome | undefined {
   if (answer === undefined)
-    return errorCode === "confirmation_required" || errorCode === "github_approval_pending"
+    return !formable &&
+      (errorCode === "confirmation_required" || errorCode === "github_approval_pending")
       ? "unavailable"
       : undefined;
   if (answer.action === "cancel") return "cancelled";

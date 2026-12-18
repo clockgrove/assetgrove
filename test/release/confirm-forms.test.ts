@@ -262,14 +262,17 @@ test("every kind of form shows a value whole: a colon list, a slash pair, a doll
       assert.ok(message.includes(`- ${value}`), kind);
     }
   }
-  // A validator's free-text argument shows whole; only its typed paths shorten to their names.
+  // A validator's free-text argument shows whole, alone or as a flag's value, a single word with a
+  // slash too; only its typed paths (`./`, absolute, the command) shorten to their names.
   const here = realpathSync(".");
-  for (const value of values) {
-    const request = commandRequest(
-      commandIdentity("validator", ["./scripts/check.js", value, "out/sheet.png"], here),
-    );
-    assert.deepEqual(formLines(request).unshown, []);
-    assert.equal(request.points![0], `Runs: check.js ${value} sheet.png`);
+  for (const value of [...values, "idle/walk", "$5/month"]) {
+    for (const arg of [value, `--label=${value}`]) {
+      const request = commandRequest(
+        commandIdentity("validator", ["./scripts/check.js", arg, "./out/sheet.png"], here),
+      );
+      assert.deepEqual(formLines(request).unshown, []);
+      assert.equal(request.points![0], `Runs: check.js ${arg} sheet.png`);
+    }
   }
   // A supplier given as a link is named by its host on the form.
   const shown = { source: "https://example.test/art/fern", license: null, terms: null };
