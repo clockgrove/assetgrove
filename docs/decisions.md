@@ -507,7 +507,7 @@ A process dying mid-job does not lose the job, because it is journaled before it
 - A resumed run adopts a journaled job's open reservation and collects it without a new cap check. A run under a spend hold may still collect its jobs.
 - An intent with no handle is resubmitted with the same key where the adapter dedupes, or looked up with `find`. Otherwise the run stops for a person, naming the call, key and job record.
 - Neither Ctrl-C nor the deadline cancels a job; repeating the request collects it. These stops are a `JobStoppedError` (exit 4 `provider_error`).
-- A failed job keeps its reservation unless its provider looks up its cost: $0 releases it, and a charge settles it where the adapter settles at reported cost (a Tripo task: its consumed credits times `usdPerCredit`, #1195). It is retried with the next attempt's key, up to three attempts. A rate-limited submit (429) waits its `Retry-After` and resubmits, up to 5 minutes; refused still, it settles at $0.
+- A failed job settles at its looked-up cost (Tripo: credits × `usdPerCredit`), else keeps its reservation, and is retried with the next attempt's key, up to three attempts. A rate-limited submit (429) waits its `Retry-After` and resubmits, up to 5 minutes; refused still, it settles at $0.
 
 One window remains: a crash after a provider accepted a job and before its handle is journaled, on a provider with neither `dedupesByKey` nor `find`. The resumed run then stops for a person instead of paying twice. Tripo is such a provider.
 
