@@ -1,10 +1,11 @@
 /**
  * Calls that answered before they ended (#1184). A call still going after ANSWER_WITHIN_MS
- * answers with one id; `runs status` says where it stands and `runs result` returns exactly what
+ * answers with one id of its own (`t-<16 hex>`, never a run's id: the same request under another
+ * runs directory has the same run id); `runs status` says where it stands and `runs result` returns exactly what
  * the finished call returned, the shape of the MCP tasks extension's taskId, tasks/get and
  * tasks/result. Collecting reads what the call kept and never runs the command again, so it never
- * pays. The outcome is kept in this process and under `<stateDir>/tasks/`, so a restarted server
- * or the CLI reads it too.
+ * pays. The outcome is kept in this process and, unless the server is read-only, under
+ * `<stateDir>/tasks/<taskId>.json`, so a restarted server or the CLI reads it too.
  */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -46,7 +47,7 @@ interface Live {
 }
 
 const live = new Map<string, Live>();
-const TASK_ID = /^[rt]-[0-9a-f]{16}$/;
+const TASK_ID = /^t-[0-9a-f]{16}$/;
 
 /** Resolves with the promise's value, or `undefined` once `ms` pass first. */
 export async function within<T>(
@@ -99,26 +100,27 @@ function recordOf(task: Live): TaskRecord {
 }
 
 /**
- * Registers a call that answers before it ends and returns its id: its first run's id, else a new
- * one. `runs` is the call's own list, which grows as it starts runs; each run's id finds the task.
+ * Registers a call that answers before it ends and returns its new id. `runs` is the call's own
+ * list, which grows as it starts runs. `persist: false` (a read-only server) keeps the outcome in
+ * this process only.
  */
 export function startTask(
   stateDir: string,
   tool: string,
   runs: StartedRun[],
   settled: Promise<Outcome>,
+  persist = true,
 ): string {
-  const taskId = runs[0]?.runId ?? `t-${randomBytes(8).toString("hex")}`;
+  const taskId = `t-${randomBytes(8).toString("hex")}`;
   const task: Live = { taskId, tool, runs, settled };
   live.set(taskId, task);
   void settled.then((outcome) => {
     task.outcome = outcome;
+    if (!persist) return;
     const dir = join(stateDir, "tasks");
-    const text = JSON.stringify(recordOf(task));
     try {
       mkdirSync(dir, { recursive: true });
-      for (const id of new Set([taskId, ...runs.map((r) => r.runId)]))
-        writeFileSync(join(dir, `${id}.json`), text);
+      writeFileSync(join(dir, `${taskId}.json`), JSON.stringify(recordOf(task)));
     } catch {
       // This process still answers from memory; only a restarted server loses the outcome.
     }
@@ -126,12 +128,8 @@ export function startTask(
   return taskId;
 }
 
-function find(id: string): Live | undefined {
-  return live.get(id) ?? [...live.values()].find((t) => t.runs.some((r) => r.runId === id));
-}
-
 function stored(stateDir: string, id: string): TaskRecord {
-  if (!TASK_ID.test(id)) throw new InputError(`invalid task id "${id}": expected r- or t-<16 hex>`);
+  if (!TASK_ID.test(id)) throw new InputError(`invalid task id "${id}": expected t-<16 hex>`);
   try {
     return JSON.parse(readFileSync(join(stateDir, "tasks", `${id}.json`), "utf8")) as TaskRecord;
   } catch {
@@ -141,9 +139,9 @@ function stored(stateDir: string, id: string): TaskRecord {
   }
 }
 
-/** Where the call named by a task or run id stands. */
+/** Where the call named by a task id stands. */
 export function taskStatus(stateDir: string, id: string): TaskRecord {
-  const task = find(id);
+  const task = live.get(id);
   return task ? recordOf(task) : stored(stateDir, id);
 }
 
@@ -152,7 +150,7 @@ export function taskStatus(stateDir: string, id: string): TaskRecord {
  * process; a record whose status is still `working` came back before it ended.
  */
 export async function taskResult(stateDir: string, id: string): Promise<TaskRecord> {
-  const task = find(id);
+  const task = live.get(id);
   if (!task) return stored(stateDir, id);
   await within(task.settled, COLLECT_WAIT_MS);
   return recordOf(task);

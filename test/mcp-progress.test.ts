@@ -2,7 +2,8 @@ import "./fixtures/env.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { pidAlive } from "../src/runs/lock.ts";
-import { ANSWER_WITHIN_MS } from "../src/runs/tasks.ts";
+import { ANSWER_WITHIN_MS, startTask, taskResult } from "../src/runs/tasks.ts";
 import { cli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
@@ -216,13 +217,15 @@ export default {
     const early = await first;
     assert.equal(early.isError, false);
     const runId = basename(plan.runDir);
+    const { taskId } = early.structuredContent as { taskId: string };
+    assert.match(taskId, /^t-[0-9a-f]{16}$/);
     const running = {
       running: true,
-      taskId: runId,
+      taskId,
       status: "working",
       runId,
       runs: [{ runId, runDir: plan.runDir }],
-      collect: { tool: "runs_result", arguments: { id: runId } },
+      collect: { tool: "runs_result", arguments: { id: taskId } },
       ok: true,
       exitCode: 0,
     };
@@ -230,11 +233,11 @@ export default {
 
     // The provider stays held past the client's 60 s wait: the run is still outstanding.
     t.mock.timers.tick(60_000 - ANSWER_WITHIN_MS + 1);
-    const status = await client.callTool({ name: "runs_status", arguments: { id: runId } });
+    const status = await client.callTool({ name: "runs_status", arguments: { id: taskId } });
     assert.equal((status.structuredContent as { status: string }).status, "working");
     assert.equal(await calls(), 0);
     release();
-    const later = await client.callTool({ name: "runs_result", arguments: { id: runId } });
+    const later = await client.callTool({ name: "runs_result", arguments: { id: taskId } });
     assert.equal(later.isError, false, JSON.stringify(later.structuredContent));
     const document = later.structuredContent as { reused: boolean; runDir: string };
     assert.equal(document.runDir, plan.runDir);
@@ -243,7 +246,7 @@ export default {
     const paid = await calls();
 
     t.mock.timers.reset();
-    const cliResult = await cli(["runs", "result", runId, "--json"], {
+    const cliResult = await cli(["runs", "result", taskId, "--json"], {
       cwd: root,
       env: childEnv(),
     });
@@ -263,5 +266,22 @@ export default {
     t.mock.timers.reset();
     delete g["heldGate"];
     delete g["heldReached"];
+  }
+});
+
+test("each early-answered call gets its own task id; a read-only server keeps its outcome in memory only", async () => {
+  const stateDir = await mkdtemp(join(tmpdir(), "assetgrove-tasks-"));
+  try {
+    // The same request under two runs directories has the same run id.
+    const run = (runDir: string) => [{ runId: "r-0000000000000001", runDir }];
+    const outcome = (dir: string) => ({ exitCode: 0, fields: { runDir: dir }, human: dir });
+    const a = startTask(stateDir, "stage", run("/a"), Promise.resolve(outcome("/a")));
+    const b = startTask(stateDir, "stage", run("/b"), Promise.resolve(outcome("/b")), false);
+    assert.notEqual(a, b);
+    assert.deepEqual((await taskResult(stateDir, a)).outcome, outcome("/a"));
+    assert.deepEqual((await taskResult(stateDir, b)).outcome, outcome("/b"));
+    assert.deepEqual(await readdir(join(stateDir, "tasks")), [`${a}.json`]);
+  } finally {
+    await rm(stateDir, { recursive: true, force: true });
   }
 });

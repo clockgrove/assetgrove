@@ -381,6 +381,21 @@ function withTreeProgress(ctx: RunContext, check: () => void): RunContext {
   };
 }
 
+/** A confirmation form a request asked after its running answer, kept until its state expires. */
+interface LateForm {
+  form: Awaited<ReturnType<typeof inputRequired>>;
+  until: number;
+}
+
+const lateFormsByCodec = new WeakMap<object, Map<string, LateForm>>();
+
+/** The late forms minted with `codec`, by tool and arguments digest. */
+function lateForms(codec: object): Map<string, LateForm> {
+  let forms = lateFormsByCodec.get(codec);
+  if (!forms) lateFormsByCodec.set(codec, (forms = new Map()));
+  return forms;
+}
+
 /** The key of the inputRequired form a confirmation is asked under. */
 const FORM_KEY = "confirm";
 
@@ -600,101 +615,116 @@ function createServer(
         ...(marked && { _meta: { "anthropic/requiresUserInteraction": true } }),
       },
       async (args, request) => {
+        const respond = async (outcome: Outcome | Awaited<ReturnType<typeof inputRequired>>) => {
+          if (isInputRequiredResult(outcome)) return outcome;
+          const document = resultDocument(spec.name, outcome);
+          if (spec.tool === "cat") return catResult(document);
+          // The run's contact sheet goes with the result as image content (design section 10).
+          const sheet = await contactImage(document);
+          const links =
+            document["ok"] === true && typeof document["runDir"] === "string"
+              ? await tree.candidateLinks(document["runDir"])
+              : [];
+          const previews =
+            document["ok"] === true && typeof document["runDir"] === "string"
+              ? await tree.candidatePreviews(document["runDir"])
+              : [];
+          return {
+            content: [
+              { type: "text" as const, text: JSON.stringify(document) },
+              ...sheet,
+              ...links,
+              ...previews,
+            ],
+            structuredContent: document,
+            isError: document["ok"] !== true,
+          };
+        };
         const checked = await input["~standard"].validate(args ?? {});
-        let outcome: Outcome | Awaited<ReturnType<typeof inputRequired>>;
         if (checked.issues) {
-          outcome = errorOutcome(
-            new InputError(
-              `invalid ${spec.tool} input: ${checked.issues.map((i) => i.message).join("; ")}`,
+          return respond(
+            errorOutcome(
+              new InputError(
+                `invalid ${spec.tool} input: ${checked.issues.map((i) => i.message).join("; ")}`,
+              ),
             ),
           );
-        } else {
-          const runs: StartedRun[] = [];
-          // The whole request is bounded, reconciliation and planning included. The clock stops
-          // only while a form waits on the person, whose own wait (FORM_WAIT_MS) still holds.
-          const deadline = pausableDeadline(ANSWER_WITHIN_MS);
-          const work = tree.around(
-            spec.tool!,
-            async (progress) => {
-              const run = (turn: Turn) =>
-                callTool(
-                  spec,
-                  browseArgs(spec, args ?? {}, tree),
-                  ctx,
-                  request,
-                  server,
-                  turn,
-                  marked,
-                  tree,
-                  progress,
-                  (started) => runs.push(started),
-                );
-              if (era === "legacy") return callLegacy(run, request, server, deadline);
-              const sealed = request.mcpReq.requestState<SealedRequest>();
-              const answer = formAnswer(request);
-              const result = await run({
-                form: true,
-                ...(sealed && { sealed }),
-                ...(answer && { answer }),
-              });
-              if (!isAsked(result)) return result;
-              return inputRequired({
-                inputRequests: { [FORM_KEY]: inputRequired.elicit(result.form) },
-                requestState: await codec.mint(result.sealed),
-              });
-            },
-            (result) => !isInputRequiredResult(result) && result.exitCode === 0,
-          );
-          const early = await Promise.race([work.then((value) => ({ value })), deadline.late]);
-          deadline.stop();
-          if (!early) {
-            const settled = work.then(
-              (done): Outcome =>
-                isInputRequiredResult(done)
-                  ? refusal(
-                      "confirmation_required",
-                      `${spec.tool} asked for a confirmation after it answered running; call it again to answer`,
-                      {},
-                      `call ${spec.tool} again to confirm`,
-                    )
-                  : { ...done, command: done.command ?? spec.name },
-              (error): Outcome => ({ ...errorOutcome(error), command: spec.name }),
-            );
-            const taskId = startTask(ctx.settings.stateDir, spec.tool!, runs, settled);
-            const document = resultDocument(
-              spec.name,
-              runningOutcome({ taskId, tool: spec.tool!, status: "working", runs }),
-            );
-            return {
-              content: [{ type: "text", text: JSON.stringify(document) }],
-              structuredContent: document,
-              isError: false,
-            };
-          }
-          outcome = early.value;
         }
-        if (isInputRequiredResult(outcome)) return outcome;
-        const document = resultDocument(spec.name, outcome);
-        if (spec.tool === "cat") return catResult(document);
-        // The run's contact sheet goes with the result as image content (design section 10).
-        const sheet = await contactImage(document);
-        const links =
-          document["ok"] === true && typeof document["runDir"] === "string"
-            ? await tree.candidateLinks(document["runDir"])
-            : [];
-        const previews =
-          document["ok"] === true && typeof document["runDir"] === "string"
-            ? await tree.candidatePreviews(document["runDir"])
-            : [];
+        const callArgs = browseArgs(spec, args ?? {}, tree);
+        const formKey = `${spec.tool}\n${digestOf(callArgs)}`;
+        const sealed = era === "legacy" ? undefined : request.mcpReq.requestState<SealedRequest>();
+        const answer = era === "legacy" ? undefined : formAnswer(request);
+        // A form that came after this request's running answer: repeating the request shows it.
+        if (era !== "legacy" && !sealed && !answer) {
+          const kept = lateForms(codec).get(formKey);
+          lateForms(codec).delete(formKey);
+          if (kept && kept.until > Date.now()) return kept.form;
+        }
+        const runs: StartedRun[] = [];
+        // The whole request is bounded, reconciliation, planning and the response included. The
+        // clock stops only while a form waits on the person, whose own wait (FORM_WAIT_MS) holds.
+        const deadline = pausableDeadline(ANSWER_WITHIN_MS);
+        const work = tree.around(
+          spec.tool!,
+          async (progress) => {
+            const run = (turn: Turn) =>
+              callTool(
+                spec,
+                callArgs,
+                ctx,
+                request,
+                server,
+                turn,
+                marked,
+                tree,
+                progress,
+                (started) => runs.push(started),
+              );
+            if (era === "legacy") return callLegacy(run, request, server, deadline);
+            const result = await run({
+              form: true,
+              ...(sealed && { sealed }),
+              ...(answer && { answer }),
+            });
+            if (!isAsked(result)) return result;
+            return inputRequired({
+              inputRequests: { [FORM_KEY]: inputRequired.elicit(result.form) },
+              requestState: await codec.mint(result.sealed),
+            });
+          },
+          (result) => !isInputRequiredResult(result) && result.exitCode === 0,
+        );
+        const answered = work.then(async (value) => ({ value: await respond(value) }));
+        void answered.catch(() => {});
+        const early = await Promise.race([answered, deadline.late]);
+        deadline.stop();
+        if (early) return early.value;
+        const settled = work.then(
+          (done): Outcome => {
+            if (!isInputRequiredResult(done))
+              return { ...done, command: done.command ?? spec.name };
+            lateForms(codec).set(formKey, {
+              form: done,
+              until: Date.now() + FORM_TTL_SECONDS * 1000,
+            });
+            return refusal(
+              "confirmation_required",
+              `${spec.tool} asked for a confirmation after it answered running; call ${spec.tool} again with the same arguments and it shows the form at once`,
+              {},
+              `call ${spec.tool} again with the same arguments to confirm`,
+            );
+          },
+          (error): Outcome => ({ ...errorOutcome(error), command: spec.name }),
+        );
+        const taskId = startTask(ctx.settings.stateDir, spec.tool!, runs, settled, !readOnly);
+        const document = resultDocument(
+          spec.name,
+          runningOutcome({ taskId, tool: spec.tool!, status: "working", runs }),
+        );
         return {
-          content: [
-            { type: "text", text: JSON.stringify(document) },
-            ...sheet,
-            ...links,
-            ...previews,
-          ],
+          content: [{ type: "text", text: JSON.stringify(document) }],
           structuredContent: document,
-          isError: document["ok"] !== true,
+          isError: false,
         };
       },
     );

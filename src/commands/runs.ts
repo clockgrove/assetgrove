@@ -198,8 +198,8 @@ nothing.`,
 const TASK_ID_PROPERTY = {
   id: {
     type: "string",
-    description: "the taskId a running answer named, or one of its runs' ids",
-    placeholder: "<r-16hex>",
+    description: "the taskId a running answer named",
+    placeholder: "<t-16hex>",
   },
 } as const;
 
@@ -211,9 +211,9 @@ export const runsStatusCommand = defineCommand<TaskArgs>({
   name: "runs status",
   tool: "runs_status",
   summary: "say where a call that answered running stands: working, completed or failed",
-  details: `Reads the call a running answer (running: true) named by its taskId, or by one of its
-runs' ids: its status (working, completed or failed), its tool and the runs it started. Spends
-nothing and writes nothing.`,
+  details: `Reads the call a running answer (running: true) named by its taskId: its status
+(working, completed or failed), its tool and the runs it started. Spends nothing and writes
+nothing.`,
   input: {
     type: "object",
     properties: TASK_ID_PROPERTY,
@@ -232,10 +232,10 @@ export const runsResultCommand = defineCommand<TaskArgs>({
   name: "runs result",
   tool: "runs_result",
   summary: "return what a call that answered running returned once it ended",
-  details: `Returns exactly the result document the call named by the taskId (or one of its runs'
-ids) returned when it ended, its exit code included. While that call is still going in this
-server it waits up to 40 s, then answers running: true again. It runs nothing again, so it never
-pays. Spends nothing and writes nothing.`,
+  details: `Returns exactly the result document the call named by the taskId returned when it
+ended, its exit code included. While that call is still going in this server it waits up to
+40 s, then answers running: true again. It runs nothing again, so it never pays. Spends nothing
+and writes nothing.`,
   input: {
     type: "object",
     properties: TASK_ID_PROPERTY,
