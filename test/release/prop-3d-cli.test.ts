@@ -356,6 +356,7 @@ test("stage makes props with no rig or animate call, checked against the prop cl
     "side.png",
     "back.png",
     "turntable-preview.mp4",
+    "turntable-frames.png",
   ]) {
     assert.ok(renders.includes(name), name);
   }

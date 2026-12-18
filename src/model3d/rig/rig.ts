@@ -12,7 +12,7 @@ import type { Reason } from "../../types.ts";
 import { noGaitOrMotion } from "../clip-map.ts";
 import { parseGlb, writeGlb } from "../glb.ts";
 import type { Glb } from "../glb.ts";
-import { clipPreview, loopFile, loops, renderView } from "../render.ts";
+import { clipFrames, loopFiles, renderView } from "../render.ts";
 import { boundsOf, posedPrimitives, samplePose } from "../scene.ts";
 import { buildRiggedGlb } from "./build.ts";
 import type { Skeleton } from "./fit.ts";
@@ -142,21 +142,19 @@ export async function rigCharacter(options: {
         frames.push(raster);
       }
       artifacts.push({ name: `${clip.family}-side.png`, bytes: encodePng(row(frames)) });
-      if (!loopsSkipped) {
-        const loop = await loops(async () => [
-          {
-            name: loopFile(clip.family),
-            bytes: await clipPreview(glb, index, clip.durationS, {
-              sizePx: Math.max(64, Math.round(options.sizePx / 2)),
-              yawDeg: (options.yaw * 180) / Math.PI + 45,
-              framing,
-            }),
-          },
-        ]);
-        if (loop.skipped) reasons.push(loop.skipped);
-        loopsSkipped = loop.skipped !== undefined;
-        artifacts.push(...loop.files);
-      }
+      const loop = await loopFiles([
+        {
+          name: clip.family,
+          frames: clipFrames(glb, index, clip.durationS, {
+            sizePx: Math.max(64, Math.round(options.sizePx / 2)),
+            yawDeg: (options.yaw * 180) / Math.PI + 45,
+            framing,
+          }),
+        },
+      ]);
+      if (loop.skipped && !loopsSkipped) reasons.push(loop.skipped);
+      loopsSkipped ||= loop.skipped !== undefined;
+      artifacts.push(...loop.files);
       const referenceDir = rig.gaits[clip.family]?.reference;
       if (referenceDir !== undefined) {
         const references = await referenceFrames(resolve(rig.baseDir, referenceDir));

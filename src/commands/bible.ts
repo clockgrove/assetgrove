@@ -61,7 +61,8 @@ export const bibleCommand = defineCommand<BibleArgs>({
                  init. Prints the BIBLE.md that init --look would write, which fields the look
                  set (fromLook) and which the preset did (fromPreset), and realism {field,
                  value, from}. Writes nothing.
-  swatch         needs --bible and --out: the palette swatch stage sends, as a PNG
+  swatch         needs --bible and --out: the palette swatch stage sends, as a PNG; also writes
+                 <out stem>.preview.png, phone-sized, listed in previews
   anchor add     needs --bible, --image (<file>[#xywh=...]) and --role positive|negative;
                  takes --subject, --look, --view, --license (the tool's action: anchor-add)
   anchor remove  needs --bible and --path; the file stays (the tool's action: anchor-remove)
@@ -182,7 +183,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         return {
           exitCode: 0,
           fields: result,
-          human: `Wrote the palette swatch (${result.palette.join(", ")}) to ${result.out}.`,
+          human: `Wrote the palette swatch (${result.palette.join(", ")}) to ${result.out} and a phone preview to ${result.previews[0]?.path}.`,
         };
       }
       const result =

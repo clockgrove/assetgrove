@@ -6,12 +6,14 @@ import { mp4Frames } from "./fixtures/mp4.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { pickRequest } from "../src/commands/pick.ts";
 import type { CliCallResult } from "../src/testing/cli.ts";
+import { assertPhoneSized } from "./fixtures/previews.ts";
+import { runPreviews, type PickPreview } from "../src/previews.ts";
 import { loadStyleBible } from "../src/inputs.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
@@ -330,6 +332,43 @@ test("enforce never filters a 3D character on identity: it scores in shadow and 
     low.provenance.calls.map((c: { operation: string }) => c.operation),
     ["model3d", "model3d-facing", "rig3d", "clips3d", "identity"],
   );
+  // The side-by-side picture shows both candidates; once c1's staged bytes change it shows what is
+  // no longer there, so the run lists it no more (#1197).
+  const runDir = join(w.runs, run["runId"]);
+  const shared = async () => {
+    const found = await runPreviews(runDir);
+    assert.ok("previews" in found);
+    return found.previews.filter((p) => p.shows === "candidates");
+  };
+  assert.equal((await shared()).length, 1);
+  const c1 = run["candidates"].find((c: { id: string }) => c.id === "c1");
+  await writeFile(
+    join(runDir, c1.file),
+    Buffer.concat([await readFile(join(runDir, c1.file)), Buffer.from(" ")]),
+  );
+  assert.deepEqual(await shared(), []);
+  // The same request again is the finished run reused, its previews listed from the files as they
+  // are now: neither the shared picture nor c1's.
+  const again = await cli([
+    "stage",
+    ...w.base,
+    "--runs",
+    w.runs,
+    "--provider-script",
+    SCRIPT,
+    "--candidates",
+    "2",
+    "--json",
+  ]);
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  const replayed = doc(again);
+  assert.equal(replayed["reused"], true);
+  const listed = (replayed["previews"] ?? []) as PickPreview[];
+  assert.deepEqual(
+    listed.filter((p) => p.shows === "candidates" || p.candidate === "c1"),
+    [],
+  );
+  assert.ok(listed.some((p) => p.candidate === "c2"));
 });
 
 test("a run reserves the whole forecast before any call and refuses over the cap", async () => {
@@ -467,6 +506,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
       ["comparison", undefined, "../compare-c1.png", "image/png"],
       ["model", undefined, "fern-c1.usdz", "model/vnd.usdz+zip"],
       ["clip", "idle", "idle-preview.mp4", "video/mp4"],
+      ["frames", "idle", "idle-frames.png", "image/png"],
     ].map(([shows, clip, name, mediaType]) => ({
       shows,
       clip,
@@ -483,6 +523,12 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     (run["previews"] as Array<Record<string, string>>).filter((p) => p["candidate"] === "c1"),
     previews,
   );
+  const first = (run["previews"] as Array<Record<string, string>>)[0]!;
+  assert.deepEqual(
+    [first["shows"], first["candidate"], basename(first["path"]!)],
+    ["candidates", undefined, "compare-views.png"],
+  );
+  assertPhoneSized(run["previews"] as PickPreview[]);
   // The staged file is the rigged, animated glb with a single root and the family's clip name.
   const staged = new Uint8Array(await readFile(join(w.runs, run["runId"], c1.file)));
   const glb = parseGlb(staged);

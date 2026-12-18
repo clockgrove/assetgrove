@@ -71,7 +71,7 @@ Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md)
 
 ### Before a pick
 
-Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
+Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. `stage`, `look_dev` and `bible swatch` results list them: never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg), and if one is missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
