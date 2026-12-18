@@ -249,8 +249,7 @@ export async function pickBatchRequest(
           ...(p.facts ?? [])
             .filter((fact) => !fact.startsWith("Choices: "))
             .filter(
-              (fact) =>
-                picks.some((q) => q.final === "offered") || fact !== notFinalLine(p.final),
+              (fact) => picks.some((q) => q.final === "offered") || fact !== notFinalLine(p.final),
             )
             .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
         ].join("; "),
