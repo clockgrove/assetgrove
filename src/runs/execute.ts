@@ -26,6 +26,7 @@ import { createProviders } from "../providers/adapter.ts";
 import { loadScript } from "../providers/script.ts";
 import {
   finishRunReconcile,
+  isHeld,
   recordReconcile,
   runReconcileOf,
   startRunReconcile,
@@ -322,11 +323,17 @@ export async function executeRun(options: {
   let spendHold: SpendHoldError | undefined;
   if (plan.paid) {
     reconcileCtx = await reconcileContext(ctx, options.providerScript);
+    let caps: RunCaps;
+    try {
+      caps = await runCaps(ctx, options, plan);
+    } catch (error) {
+      return options.toOutcome(error);
+    }
     const run = {
       runId: runIdOfDir(plan.runDir),
       runDir: plan.runDir,
       providers: plan.jobs.map((j) => j.provider),
-      caps: await runCaps(ctx, options, plan),
+      caps,
     };
     try {
       reconcile = await startRunReconcile(reconcileCtx, run);
@@ -466,9 +473,9 @@ export async function executeRun(options: {
       const entries = await reconciled(reconcileCtx, reconcile);
       await recordReconcile(plan.runDir, entries);
       for (const e of entries)
-        if (e.status === "held")
+        if (isHeld(e))
           ctx.log(
-            `spend hold ${e.holdId}: ${e.why ?? `provider "${e.provider}" reports $${e.providerUsd?.toFixed(4)} against $${e.ledgerUsd?.toFixed(4)} in the ledger`}; paid runs are refused until it is acknowledged`,
+            `spend hold ${e.holdId}: ${e.why}; paid runs are refused until it is acknowledged`,
           );
     }
     if (confirmation) await recordConfirmation(plan.runDir, confirmation);
@@ -532,23 +539,19 @@ async function promptPolicyCheck(
 /**
  * The caps the run confirmed, for its reconcile to judge a looked-up cost against: the plan's cap
  * (a `--cap` included) and the ledger's limits as the work item and target profile lower them.
- * A profile that cannot be read leaves the settings' limits; the run itself reports that error.
+ * A profile that cannot be read throws: the caps are unknown, so the run stops before paid work.
  */
 async function runCaps(
   ctx: RunContext,
   options: { workItem?: string; profile?: string },
   plan: WorkPlan,
 ): Promise<RunCaps> {
-  try {
-    const profile =
-      options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
-    return {
-      runUsd: plan.capUsd,
-      limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),
-    };
-  } catch {
-    return { runUsd: plan.capUsd };
-  }
+  const profile =
+    options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
+  return {
+    runUsd: plan.capUsd,
+    limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),
+  };
 }
 
 /** The settings and the providers they make, for reconciling; makes no call. */
