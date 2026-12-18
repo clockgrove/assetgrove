@@ -12,6 +12,7 @@ import { dirname } from "node:path";
 import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from "jsonc-parser";
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
+import { dollars } from "./confirm/prompt.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
 import {
   REFUSED_VARIABLES,
@@ -101,7 +102,7 @@ const usd = (value: unknown): value is number =>
 const USD_RULE = "a number of USD from 0 to under 1e21, and 0.000001 or more when not 0";
 
 /** An amount as a person reads it: the digits that are written, the whole part grouped in threes. */
-function dollars(value: number): string {
+function amountWords(value: number): string {
   const [whole, fraction] = String(value).split(".");
   const grouped = whole!.replace(/\B(?=(\d{3})+$)/g, ",");
   return `$${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
@@ -385,7 +386,7 @@ export function packLabel(pack: ProposedPack): string {
 }
 
 /** Each cap as a person reads it. */
-const CAP_WORDS: Record<CapField, string> = {
+export const CAP_WORDS: Record<CapField, string> = {
   runUsd: "run cap",
   dailyUsd: "daily cap",
   workItemUsd: "work-item cap",
@@ -403,7 +404,7 @@ export function limitField(provider: string): string {
  */
 function limitWords(limit: ProviderLimit): string {
   const amount =
-    limit.usd !== undefined ? `limit of ${dollars(limit.usd)}` : "limit with no amount stated";
+    limit.usd !== undefined ? `limit of ${amountWords(limit.usd)}` : "limit with no amount stated";
   const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
   const unlimited =
     limit.kind !== "unlimited"
@@ -422,7 +423,7 @@ function limitWords(limit: ProviderLimit): string {
 function changeDetails(change: SettingsChange): Record<string, unknown> {
   const details: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(change.caps ?? {}))
-    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
+    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${amountWords(value)}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
   if (change.allowEnvironment !== undefined)
@@ -459,6 +460,36 @@ export function changeFields(change: SettingsChange): string[] {
   ];
 }
 
+/** One plain line per change, for a form: no path, digest or value. */
+function changePoints(change: SettingsChange): string[] {
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const points: string[] = [];
+  for (const [field, value] of Object.entries(change.caps ?? {})) {
+    const words = CAP_WORDS[field as CapField];
+    points.push(`${words.charAt(0).toUpperCase()}${words.slice(1)}: ${dollars(value)}`);
+  }
+  for (const { provider, limit } of change.limits ?? []) {
+    const amount = limit.usd !== undefined ? `${dollars(limit.usd)}, kind` : "kind";
+    const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
+    points.push(`${provider} limit: ${amount} ${limit.kind}${period}`);
+  }
+  if (change.allowEnvironment !== undefined)
+    points.push(
+      `Allow ${change.allowEnvironment.map((entry) => entry.name).join(", ")} for the value shown`,
+    );
+  if (change.acknowledgeHolds !== undefined)
+    points.push(
+      `Acknowledge ${plural(change.acknowledgeHolds.length, "spend hold", "spend holds")}`,
+    );
+  if (change.acknowledgeBlobs !== undefined)
+    points.push(
+      `Mark ${plural(change.acknowledgeBlobs.length, "tracked file", "tracked files")} as checked for keys`,
+    );
+  if (change.extensions !== undefined)
+    points.push(`Add extensions ${change.extensions.map(packLabel).join(", ")}`);
+  return points;
+}
+
 /**
  * The request of a change to the settings file at `settingsPath`. Its id is the digest of its
  * body, which holds the whole canonical change: every cap, and every provider with its kind,
@@ -480,6 +511,8 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
     kind: "settings",
     id,
     summary: `change ${count} developer setting${count === 1 ? "" : "s"}`,
+    question: `Change ${count} developer setting${count === 1 ? "" : "s"}?`,
+    points: changePoints(normal),
     details,
     body,
   };
@@ -502,6 +535,12 @@ export function rebuiltSettingsRequest(request: ConfirmRequest): SettingsRequest
   } catch {
     return undefined;
   }
+}
+
+/** True when a submitted id is `id`, or a prefix of it of at least 7 characters (the form shows 7). */
+function keptById(id: string, submitted: readonly string[]): boolean {
+  const lower = id.toLowerCase();
+  return submitted.some((s) => s === lower || (s.length >= 7 && lower.startsWith(s)));
 }
 
 /** The settings form's field of limit `index` (from 0, in the request's order): `limit<N><Part>`. */
@@ -575,26 +614,22 @@ export function editedChange(
   if (holds !== undefined && listed !== undefined) {
     if (typeof listed !== "string")
       throw new InputError("the form's acknowledgeHolds must be text: hold ids, comma-separated");
-    const kept = new Set(
-      listed
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map((id) => id.toLowerCase()),
-    );
-    holds = holds.filter((id) => kept.has(id.toLowerCase()));
+    const kept = listed
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map((id) => id.toLowerCase());
+    holds = holds.filter((id) => keptById(id, kept));
   }
   let blobs = proposed.acknowledgeBlobs;
   const listedBlobs = content["acknowledgeBlobs"];
   if (blobs !== undefined && listedBlobs !== undefined) {
     if (typeof listedBlobs !== "string")
       throw new InputError("the form's acknowledgeBlobs must be text: blob ids, comma-separated");
-    const kept = new Set(
-      listedBlobs
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map((id) => id.toLowerCase()),
-    );
-    blobs = blobs.filter((id) => kept.has(id.toLowerCase()));
+    const kept = listedBlobs
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map((id) => id.toLowerCase());
+    blobs = blobs.filter((id) => keptById(id, kept));
   }
   let packs = proposed.extensions;
   const listedPacks = content["extensions"];

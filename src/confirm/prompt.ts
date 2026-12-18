@@ -15,6 +15,16 @@ export interface ConfirmRequest {
   id: string;
   /** One line naming what is asked. */
   summary: string;
+  /**
+   * The decision in one plain sentence, a question ("Spend about $1.07 on Vercel?"): the first line
+   * of every form and of the terminal prompt. No hash, path, URI, run id or digest.
+   */
+  question?: string;
+  /**
+   * The few short plain lines a form shows under the question: what each choice is, the price,
+   * what it replaces ("replaces crate version 1"). No hash, path, URI, run id or digest.
+   */
+  points?: string[];
   /** The flat fields of the request, in order; a person is shown each unless `lines` is set. */
   details: Record<string, unknown>;
   /**
@@ -155,12 +165,99 @@ function previewLines(value: unknown): string[] | undefined {
   ];
 }
 
+/** A form message's line budget: about one phone screen. */
+export const FORM_MAX_LINES = 6;
+/** A form message's character budget: about one phone screen. */
+export const FORM_MAX_CHARS = 480;
+
+/** An amount of USD as a person reads it: two decimals, four when it is under a cent. */
+export function dollars(usd: number): string {
+  return `$${usd > 0 && usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
+}
+
 /**
- * The request as a person reads it, in a terminal or in a narrow plain-text card (a phone's form,
- * which may drop line breaks): the summary on the first line, then one line per item, each led by
- * `- ` so the items stay apart when line breaks are dropped. The items are the request's `lines`
- * when it has them, else each detail but an empty one and the id; last, the id shortened (a
- * command's hash, any other request's digest).
+ * Text safe for a form: no URI, no hex run of 12 or more characters (a hash, a digest, a run id), a
+ * path reduced to its file name, control characters escaped.
+ */
+export function plainText(text: string): string {
+  const plain = text
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, "")
+    .replace(/\S*[\\/]\S*/g, (token) => token.split(/[\\/]/).filter(Boolean).pop() ?? "")
+    .replace(/\b[0-9a-f]{12,}\b/gi, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+  return scalarText(plain);
+}
+
+/** The decision in one plain sentence: the request's `question`, else a default for its kind. */
+export function questionOf(request: ConfirmRequest): string {
+  if (request.question !== undefined && request.question.trim() !== "")
+    return plainText(request.question);
+  switch (request.kind) {
+    case "spend": {
+      const forecast = request.body?.["forecastUsd"];
+      return typeof forecast === "number" ? `Spend about ${dollars(forecast)}?` : "Spend this?";
+    }
+    case "pick":
+      return request.entries !== undefined ? "Pick these entries?" : "Pick a candidate?";
+    case "write":
+      return "Write these files?";
+    case "policy":
+      return "Go on with this request?";
+    case "command":
+      return "Run this command?";
+    case "settings":
+      return "Change these settings?";
+  }
+}
+
+/** The one line saying previews of what this picks were sent above, with caption and file name. */
+function previewSentence(value: unknown): string | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const items = value as Array<{ caption?: unknown; path?: unknown }>;
+  if (!items.every((p) => typeof p?.caption === "string" && typeof p.path === "string"))
+    return undefined;
+  const each = items.map((p) => {
+    const name = (p.path as string).split(/[\\/]/).pop() ?? "";
+    return `${plainText(p.caption as string)} (${plainText(name)})`;
+  });
+  return `${items.length} preview${items.length === 1 ? "" : "s"} of what this picks sent to you above: ${each.join(", ")}`;
+}
+
+/**
+ * The request as a phone's form shows it: the question, then the request's `points` (each led by
+ * `- `), then one line on the previews sent above. At most `FORM_MAX_LINES` lines (extra points
+ * become "- and N more") and `FORM_MAX_CHARS` characters (the longest lines are cut with "…").
+ * Never the id, and every line passes `plainText`.
+ */
+export function formMessage(request: ConfirmRequest): string {
+  const points = (request.points ?? []).map((point) => `- ${plainText(point)}`);
+  const sent = previewSentence(request.details["previews"]);
+  const room = FORM_MAX_LINES - 1 - (sent !== undefined ? 1 : 0);
+  let shown = points;
+  if (points.length > room) {
+    const keep = Math.max(room - 1, 0);
+    shown = [...points.slice(0, keep), `- and ${points.length - keep} more`].slice(0, room);
+  }
+  const lines = [questionOf(request), ...shown, ...(sent !== undefined ? [sent] : [])];
+  const total = () => lines.reduce((n, line) => n + line.length, 0) + lines.length - 1;
+  while (total() > FORM_MAX_CHARS) {
+    let at = 0;
+    for (const [i, line] of lines.entries()) if (line.length > lines[at]!.length) at = i;
+    const line = lines[at]!;
+    if (line.length <= 10) break;
+    const keep = Math.max(10, line.length - (total() - FORM_MAX_CHARS) - 1);
+    lines[at] = `${line.slice(0, keep).trimEnd()}…`;
+  }
+  return lines.join("\n");
+}
+
+/**
+ * The request as a person reads it in a terminal (and in the GitHub request file): the question on
+ * the first line, then one line per item, each led by `- ` so the items stay apart when line breaks
+ * are dropped. The items are the summary, then the request's `lines` when it has them, else each
+ * detail but an empty one and the id; last, the id shortened (a command's hash, any other
+ * request's digest).
  */
 export function describeRequest(request: ConfirmRequest): string {
   const items =
@@ -173,9 +270,9 @@ export function describeRequest(request: ConfirmRequest): string {
           : detailLines(name, value),
       );
   const id = `${request.kind === "command" ? "hash" : "digest"}: ${shownId(request.id)}`;
-  return [request.summary, ...items, id]
-    .map((line, i) => (i === 0 ? line : `- ${line}`))
-    .join("\n");
+  return [questionOf(request), ...[request.summary, ...items, id].map((line) => `- ${line}`)].join(
+    "\n",
+  );
 }
 
 /**
