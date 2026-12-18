@@ -18,7 +18,7 @@ import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest } from "@modelcontextprotocol/client";
 import { pickRequest } from "../../src/commands/pick.ts";
 import { pickBatchRequest } from "../../src/commands/pick-batch.ts";
-import { formLines } from "../../src/confirm/prompt.ts";
+import { formLines, notFinalLine } from "../../src/confirm/prompt.ts";
 import { COMPARE_CELL_PX, comparisonLayout, fit } from "../../src/contact.ts";
 import type { ContactCellBox } from "../../src/contact.ts";
 import { encodeMp4 } from "../../src/image/mp4.ts";
@@ -228,11 +228,40 @@ test("review of #1190: a batch of turnaround picks shows each entry's style-bibl
     { run: moss.runDir, candidate: "c1" },
   ]);
   const { lines, unshown } = formLines(request);
-  assert.deepEqual(unshown, []);
+  // What folds is a rejection count or the previews sentence, each listed under formUnshown.
+  assert.deepEqual(
+    unshown.filter((l) => l.includes("rewrites the style bible") || l.endsWith("identity lock")),
+    [],
+  );
   const rewrites = lines.filter((l) => l.includes("rewrites the style bible"));
   assert.equal(rewrites.length, 2, lines.join("\n"));
   assert.ok(rewrites[0]!.startsWith("- Entry 1: ") && rewrites[0]!.includes("fern"));
   assert.ok(rewrites[1]!.startsWith("- Entry 2: ") && rewrites[1]!.includes("moss"));
+});
+
+test("review of #1219: a turnaround batch with no final field says once, in the form or its formUnshown, that its entries set an identity lock", async () => {
+  const w = await world();
+  const fern = await turnaround(w, "fern");
+  const moss = await turnaround(w, "moss");
+  const reason = notFinalLine("turnaround")!;
+  for (const [entries, at] of [
+    [[{ run: fern.runDir, candidate: "c1" }], "Entry 1"],
+    [
+      [
+        { run: fern.runDir, candidate: "c1" },
+        { run: moss.runDir, candidate: "c1" },
+      ],
+      "Entries 1, 2",
+    ],
+  ] as const) {
+    const { request } = await pickBatchRequest(entries);
+    assert.equal(request.final, undefined);
+    const fact = `${at}: f${reason.slice(1)}`;
+    assert.equal(request.facts?.filter((f) => f.endsWith(reason.slice(1))).length, 1);
+    assert.ok(request.facts?.includes(fact), JSON.stringify(request.facts));
+    const { lines, unshown } = formLines(request);
+    assert.equal([...lines.map((l) => l.slice(2)), ...unshown].filter((l) => l === fact).length, 1);
+  }
 });
 
 test("a loop preview is an index-first H.264 MP4; with no encoder installed it is skipped with a reason that says how to install it", async () => {
