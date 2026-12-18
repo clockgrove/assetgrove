@@ -564,7 +564,7 @@ MCP tool: `approve`, arguments `address`, `version`.
 library adopt (<address> | --asset <id>) --original <file> [--target <dir>] [--profile <profile.json>] [--bible <BIBLE.md>] [--json]
 ```
 
-Hands off a person's edit of a picked asset's file as its next version. `--original` is the version the card locks (its sha256 must equal `lock.sha256`).
+Hands off a person's edit of a picked asset's file as its next version. `--original` is the version the card locks (its sha256 must equal `lock.sha256`). Only a person runs it.
 
 - Runs the free QA checks on the edit (exit 5 on failure). An audio edit must be a WAV; `notRun` names the recipe checks it skips.
 - A person confirms it as a pick; headless settings exit 8.
@@ -841,7 +841,7 @@ MCP tool: `estimate`, arguments `command`, `args`, `workItem`.
 confirm <hex> [--json]
 ```
 
-Confirms a pending spend, pick, write, policy, command or settings request at a terminal.
+Confirms a pending spend, pick, write, policy, command or settings request at a terminal. Only a person runs it.
 
 - Spend, pick, write and policy requests write `<configDir>/confirmations/<hex>.json`. A pick with no candidate asks which one.
 - A policy request is a borderline prompt-policy answer, which only a person clears.

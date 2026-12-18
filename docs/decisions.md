@@ -1508,3 +1508,11 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 - **Format from the frames.** mpg123 gives two channels at the last frame's rate, and `music-metadata` reads only the first frame, so every frame header is read here; frames that disagree are refused. mpg123's console errors go into that refusal. Samples are copied to the engine's 64-bit planes: about 0.5 GB at peak for 307 s of stereo.
 - **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) is a 2020 demo with a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port, a month old; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
 - **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here under the #1151 entry: `@ai-sdk/openai-compatible` reads no `delta.audio`.
+
+## Docs are held per section (#1209, 2026-12-18)
+
+Docs were held to a word budget per file. Every PR that added a line to a full file had to trim lines elsewhere in it. A review of open PRs on 2026-12-18 found 40 to 340 reworded lines per PR, and dropped rules such as "Only a person runs it".
+
+**Each `##` or `###` section has its own limit** in `test/doc-budgets.test.ts`: 300 words by default. A larger section has its own, higher limit. A doc has no total. A PR edits only the sections its issue concerns. A section that would go over is split into `###` sections, or its limit is raised with the owner's decision.
+
+**Not taken:** raising the whole-file budgets. The next PR that adds a line hits them again, and trims again.
