@@ -1,15 +1,24 @@
 {
   "name": "@clockgrove/assetgrove-icons",
   "version": "1.0.0-rc.4",
-  "description": "UI icon families for Assetgrove: one icon per asset at one size, with a boundary contrast check against each background.",
+  "description": "Makes one UI icon per asset at one size, and checks its contrast against each background.",
   "keywords": [
     "assetgrove",
     "icons",
     "ui",
     "contrast",
-    "gamedev"
+    "gamedev",
+    "game-assets"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-icons#readme",
+  "bugs": {
+    "url": "https://github.com/clockgrove/assetgrove/issues"
+  },
+  "author": {
+    "name": "Clockgrove",
+    "url": "https://github.com/clockgrove"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/clockgrove/assetgrove.git",
@@ -38,13 +47,13 @@
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json",
     "check": "biome check . && tsc --noEmit",
     "format": "biome format --write .",
-    "prepack": "pnpm build",
+    "prepack": "pnpm build && node ../../scripts/release-check.ts",
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
@@ -53,7 +62,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@clockgrove/assetgrove": "link:../..",
-    "@types/node": "24.19.4",
+    "@types/node": "22.20.8",
     "typescript": "7.0.2"
   }
 }

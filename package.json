@@ -16,6 +16,10 @@
   "bugs": {
     "url": "https://github.com/clockgrove/assetgrove/issues"
   },
+  "author": {
+    "name": "Clockgrove",
+    "url": "https://github.com/clockgrove"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/clockgrove/assetgrove.git"
@@ -48,14 +52,14 @@
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "assetgrove": "node src/cli.ts",
     "build": "tsc -p tsconfig.build.json",
     "check": "biome check . && tsc --noEmit && node scripts/lfs-budget.ts",
     "format": "biome format --write .",
-    "prepack": "pnpm build",
+    "prepack": "pnpm build && node scripts/release-check.ts",
     "test": "node scripts/test.ts",
     "test:release": "node scripts/test.ts --release",
     "test:all": "node scripts/test.ts --all",
@@ -143,6 +147,7 @@
     "exiftool-vendored": "39.5.0",
     "h264-mp4-encoder": "1.0.12",
     "opus-decoder": "0.7.12",
+    "publint": "0.3.25",
     "three": "0.187.0",
     "typescript": "7.0.2"
   }
