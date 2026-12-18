@@ -51,7 +51,7 @@ import { deliverCommand } from "./deliver.ts";
 import { renditionCommand } from "./rendition.ts";
 import { recipeCommand } from "./recipe.ts";
 import { rigCommand } from "./rig.ts";
-import { runsListCommand, runsShowCommand } from "./runs.ts";
+import { runsListCommand, runsResultCommand, runsShowCommand, runsStatusCommand } from "./runs.ts";
 import { settingsChangeCommand, settingsCommand } from "./settings.ts";
 import { spendCommand, spendReconcileCommand } from "./spend.ts";
 import { spendBatchCommand } from "./spend-batch.ts";
@@ -136,6 +136,8 @@ export const commands: readonly CommandSpec[] = [
   spendBatchCommand,
   runsListCommand,
   runsShowCommand,
+  runsStatusCommand,
+  runsResultCommand,
   statusCommand,
   lsCommand,
   catCommand,

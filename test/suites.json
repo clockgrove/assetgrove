@@ -310,6 +310,7 @@
   { "file": "test/release/route-options.test.ts", "suite": "release" },
   { "file": "test/release/route-prices.test.ts", "suite": "release" },
   { "file": "test/release/routes.test.ts", "suite": "release" },
+  { "file": "test/release/runs-tasks.test.ts", "suite": "release" },
   { "file": "test/release/scripted-decide.test.ts", "suite": "release" },
   { "file": "test/release/search-reader.test.ts", "suite": "release" },
   { "file": "test/release/settings-cli.test.ts", "suite": "release" },

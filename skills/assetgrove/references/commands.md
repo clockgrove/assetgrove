@@ -914,6 +914,26 @@ Where the project stands, for a new session to pick it up: `subjects` with each 
 
 MCP tool: `status`, argument `target`.
 
+### `runs status`
+
+```text
+runs status <id> [--json]
+```
+
+Where a `running: true` call stands: `status` (`working`, `completed`, `failed`), `runs`, and `notKept` (`path`, `message`) when its result could not be kept on disk. Read-only.
+
+MCP tool: `runs_status`, argument `id`.
+
+### `runs result`
+
+```text
+runs result <id> [--json]
+```
+
+Returns that call's result, or `running: true` after 40 s. Never pays.
+
+MCP tool: `runs_result`, argument `id`.
+
 ## Server
 
 ### `mcp`
@@ -925,6 +945,7 @@ mcp [--read-only] [--target <dir>] [--work-item <label>] [--provider-script <mod
 Serves one MCP tool per command but `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok and `form` when it asked a person (`accepted`, `declined`, `cancelled`, `unavailable`). File paths are local to the server.
 
 - A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run survives a dropped client; repeating the request resumes it.
+- A call still going after 45 s answers `running: true`: `taskId`, `runs`, `collect` (`runs_result`).
 - Serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
 - `--read-only` serves only tools that never write, pick or spend.
 - A refused TLS or proxy variable never stops the server; key-sending tools exit 2 with `error.fix`.

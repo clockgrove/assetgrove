@@ -18,7 +18,12 @@ import { Client } from "@modelcontextprotocol/client";
 import { loadExtensions } from "../src/extensions/registry.ts";
 import { keyFix } from "../src/commands/doctor.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
-import { checkPrerequisites, platformName, readiness } from "../src/prerequisites.ts";
+import {
+  checkPrerequisites,
+  nodePrerequisite,
+  platformName,
+  readiness,
+} from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { installLfsHooks } from "../src/gitlfs.ts";
 import { loadSettings } from "../src/settings.ts";
@@ -49,6 +54,16 @@ async function packProject(name: string, entry?: string): Promise<string> {
   if (entry !== undefined) await writeFile(join(pkg, "index.js"), entry);
   return dir;
 }
+
+test("a Node older than the engines minimum is unsupported with the install fix; the minimum itself is ok", () => {
+  const old = nodePrerequisite("23.11.0", ">=24");
+  assert.equal(old.status, "unsupported");
+  assert.equal(old.blocks, "now");
+  assert.equal(old.fix, "install Node 24 or later");
+  const current = nodePrerequisite("24.0.0", ">=24");
+  assert.equal(current.status, "ok");
+  assert.equal(current.fix, null);
+});
 
 test("readiness: an unsupported now prerequisite blocks, and a shared multi-step fix is listed once in order", () => {
   const lfsFix =
