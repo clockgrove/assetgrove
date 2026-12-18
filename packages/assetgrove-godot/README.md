@@ -1,6 +1,10 @@
+<img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/icon.png" alt="Assetgrove logo" width="96">
+
 # @clockgrove/assetgrove-godot
 
-The Godot pack for Assetgrove. It hands assets off to a Godot project as Godot resources:
+Hand generated assets to a Godot 4 project as real Godot resources: SpriteFrames, TileSets, imported `.glb` models and sound settings, built by a pinned headless Godot.
+
+This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetgrove). It hands off:
 
 - a SpriteFrames of a character's animations;
 - a TileSet of a tile sheet;
@@ -9,15 +13,24 @@ The Godot pack for Assetgrove. It hands assets off to a Godot project as Godot r
 
 The pack writes no Godot resource by hand. A pinned, headless Godot 4.7.2 builds each one through its own API, saves it with `ResourceSaver` and loads it back with `ResourceLoader`. So the UIDs in a resource match the project's `.import` files.
 
-The [launch guide](../../docs/launch-guide.md) walks a whole Godot workflow on a synthetic game. The pack is an independent project, not affiliated with or endorsed by the Godot Engine project or the Godot Foundation.
+**Pre-1.0.** This is a release candidate (`1.0.0-rc.N`, published on the `next` tag). Names and options may change before 1.0.
 
-## Install
+## Requirements
+
+- Node 22 or later.
+- `@clockgrove/assetgrove`, installed beside it (a peer dependency).
+- A Godot 4 project (`project.godot`). Godot 4.7.2-stable runs every hand-off: the pack downloads it, or you name your own 4.7.2 binary.
+
+## Quick start
+
+In your game's repository:
 
 ```sh
-npm install -D @clockgrove/assetgrove-godot@<v>
+npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-godot@next
+npx assetgrove extensions add godot
 ```
 
-`<v>` is the version of `@clockgrove/assetgrove` you use. List the package under `extensions` in the developer settings and name the Godot it runs:
+`extensions add` lists the pack under `extensions` in the developer settings after one confirmation, then runs setup. Setup writes no settings: put the path it returns under `godot` yourself if you want to name the binary. By hand, list the pack and name the Godot it runs:
 
 ```json
 {
@@ -28,15 +41,38 @@ npm install -D @clockgrove/assetgrove-godot@<v>
 }
 ```
 
-Run `npx assetgrove extensions setup godot` once.
+Then run `npx assetgrove extensions setup godot` once.
 
 - With `godot` set, setup uses that binary without running it. Every hand-off then fails (`this is Godot …, not the pinned 4.7.2-stable`) unless it is 4.7.2-stable.
-- Without it, setup downloads Godot 4.7.2 for this system from Godot's GitHub release: Linux x64 and arm64, macOS (universal), Windows x64 and arm64. It checks the SHA512 in `src/godot-release.json` and unpacks under `<stateDir>/models/godot/4.7.2-stable/<platform>-<arch>/`.
-- Setup writes no settings. Put the path it returns under `godot` yourself.
+- Without it, setup downloads Godot 4.7.2 for this system from Godot's GitHub release: Linux x64 and arm64, macOS (universal), Windows x64 and arm64. It checks the SHA512 and unpacks under `<stateDir>/models/godot/4.7.2-stable/<platform>-<arch>/`.
+
+### Claude Code and the MCP server
+
+Register Assetgrove's MCP server in Claude Code. The command asks for your provider key without echo and writes the server's registration:
+
+```sh
+npx assetgrove keys --harness claude-code --providers vercel-ai-gateway
+```
+
+Quit and start Claude Code again. The server is `npx assetgrove mcp`; the pack's presets and the `assetgrove-godot` skill then work through it. Other harnesses and key rules are in the [keys guide](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md).
+
+The [launch guide](https://github.com/clockgrove/assetgrove/blob/main/docs/launch-guide.md) walks a whole Godot workflow on a synthetic game. The pack is an independent project, not affiliated with or endorsed by the Godot Engine project or the Godot Foundation.
+
+## What's in the box
+
+| Part | What |
+| --- | --- |
+| `godot:sprite-frames` | SpriteFrames for strips (`sprite-strip`). |
+| `godot:tile-set` | A TileSet for kinds named `tiles:*`. |
+| `godot:gltf` | Imports `.glb` models (`prop-3d`, `character-3d`). |
+| `godot:audio` | Imports `sfx`, `ambience` and `music`. |
+| `godot:engine` tool | The Godot executable at the setting `godot`. |
+| Usage and doctor | A usage list before a replacement, and `npx assetgrove doctor` findings. |
+| `assetgrove-godot` skill | Guidance for the agent, shipped with the pack. |
 
 ## One profile for a whole game
 
-Each preset supports its own kinds ([Extension API](#extension-api)), so one target profile can list all four. Each asset goes through the presets for its kind only. An entry may name its own `kinds` ([target-profile.md](../../docs/target-profile.md#one-profile-for-a-whole-game)); here `atlas-pack` packs strips and stills but not tile sheets:
+Each preset supports its own kinds (see the extension parts below), so one target profile can list all four. Each asset goes through the presets for its kind only. An entry may name its own `kinds` ([target-profile.md](https://github.com/clockgrove/assetgrove/blob/main/docs/target-profile.md#one-profile-for-a-whole-game)); here `atlas-pack` packs strips and stills but not tile sheets:
 
 ```json
 {
@@ -65,7 +101,7 @@ Every preset takes `project`: the Godot project's folder (where `project.godot` 
 
 One SpriteFrames per asset, holding every animation family handed off so far. Handing off `attack` after `idle` and `walk` gives one resource with all three.
 
-- An animation is named after its family, or `<action>_<facing>` (`walk_north`) when the family has both ([facing](../../docs/animation.md#facing)). Two families that give one name exit 2.
+- An animation is named after its family, or `<action>_<facing>` (`walk_north`) when the family has both ([facing](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#facing)). Two families that give one name exit 2.
 - Each frame is an `AtlasTexture` region of the family's strip.
 - Frame size and frame time are the spec's `frames` when it states them, else the profile's. Speed is `1000 / durationMs` frames per second, 10 without a duration.
 
@@ -74,12 +110,12 @@ One SpriteFrames per asset, holding every animation family handed off so far. Ha
 | `project`  | `""`             | The Godot project's folder, relative to the target.                                         |
 | `resource` | `{assetId}.tres` | The SpriteFrames, relative to the target, `{assetId}` replaced; ends in `.tres`.            |
 | `loop`     | `true`           | Whether each animation loops.                                                               |
-| `import`   | `{}`             | Texture import options for new strips ([Import options](#import-options-for-new-2d-files)). |
+| `import`   | `{}`             | Texture import options for new strips. |
 
 ### What a hand-off runs
 
 1. The preset lays out a scratch Godot project outside the game. It holds the pack's own `project.godot` and its build script as the one editor plugin. It also holds the media, their existing `.import` files and an input file. An existing resource comes along with every file it references.
-2. Core runs `godot --headless --editor -- project.godot addons/assetgrove_godot/plugin.cfg addons/assetgrove_godot/build.gd` there as the `godot:engine` [tool](../../docs/extensions.md#tools). The names after `--` are the files whose bytes the approval hashes. One approval holds for every asset until Godot or the script changes. Headless settings need the run in `commands.approved`; attended, a person approves it once.
+2. Core runs `godot --headless --editor -- project.godot addons/assetgrove_godot/plugin.cfg addons/assetgrove_godot/build.gd` there as the `godot:engine` [tool](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md#tools). The names after `--` are the files whose bytes the approval hashes. One approval holds for every asset until Godot or the script changes. Headless settings need the run in `commands.approved`; attended, a person approves it once.
 3. Godot imports the media, builds the resource, saves it keeping any earlier UID, and reloads it.
 4. The hand-off exits 6 `handoff_check_failed` and writes nothing when:
    - Godot prints any `ERROR` line (`ERROR:`, `SCRIPT ERROR:` and the rest);
@@ -108,13 +144,13 @@ An existing resource that carries or references a script, a native library, or a
 
 ## The `godot:tile-set` preset
 
-One Godot `TileSet` per tile sheet, imported or generated: any asset whose record has `output.fields.layout` and `output.fields.grid`, the [tiles pack](../assetgrove-tiles/README.md)'s sheet model. The TileSet comes from the record's data, so any layout name works.
+One Godot `TileSet` per tile sheet, imported or generated: any asset whose record has `output.fields.layout` and `output.fields.grid`, the [tiles pack](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-tiles/README.md)'s sheet model. The TileSet comes from the record's data, so any layout name works.
 
 | Option     | Default          | What                                                                                         |
 | ---------- | ---------------- | -------------------------------------------------------------------------------------------- |
 | `project`  | `""`             | The Godot project's folder, relative to the target.                                          |
 | `resource` | `{assetId}.tres` | The TileSet, relative to the target, `{assetId}` replaced; ends in `.tres`.                  |
-| `import`   | `{}`             | Texture import options for a new atlas ([Import options](#import-options-for-new-2d-files)). |
+| `import`   | `{}`             | Texture import options for a new atlas. |
 
 - **Grid.** One atlas source with a tile per cell. Its region size is the cell size, its margins the grid's margin, its separation the spacing. The atlas must be exactly the size the grid gives.
 - **Terrain.** A record with `output.fields.autotile` gets one terrain set between the spec's two `fields.terrains`: terrain 0 the lower, 1 the upper. A record without it gets plain tiles.
@@ -131,7 +167,7 @@ One Godot `TileSet` per tile sheet, imported or generated: any asset whose recor
   - A plain tile on a new animation's later frame cell: delete it in Godot's TileSet editor.
   - An animated tile the sheet now declares plain: set its frame count to 1.
 
-Godot reloads the TileSet and checks the grid, every tile, its frames and its terrain bits against the input. One wrong bit fails the run, naming the tile and the neighbour. The [`assetgrove-godot` skill](skills/assetgrove-godot/SKILL.md) holds the full merge, label and conflict rules.
+Godot reloads the TileSet and checks the grid, every tile, its frames and its terrain bits against the input. One wrong bit fails the run, naming the tile and the neighbour. The [`assetgrove-godot` skill](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) holds the full merge, label and conflict rules.
 
 ## Import options for new 2D files
 
@@ -240,39 +276,3 @@ game/scenes/main.tscn:3  orphan-uid
 ```
 
 The doctor needs no Godot and writes nothing. The corrections are yours to make.
-
-## The review dock (prototype)
-
-`addons/assetgrove_review/` in the repository is an optional Godot editor dock. It lists a project's staged candidates with their provenance, QA reasons and review state ([review records](../../docs/library.md#review-records)). No release ships it.
-
-To install, copy the folder into the project as `res://addons/assetgrove_review/` and enable _Assetgrove Review_ under Project Settings > Plugins.
-
-| Setting                                    | Default          | What                                                                                                                     |
-| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Editor setting `assetgrove/review/command` | `["assetgrove"]` | The argv prefix that runs the CLI; `["npx", "assetgrove"]` for an npm install.                                           |
-| Project setting `assetgrove/review/target` | `res://`         | The Assetgrove target, whose `.assetgrove/runs/` holds the runs; `res://..` when the Godot project is a folder below it. |
-
-| Button     | Runs                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------ |
-| Accept     | `<command> pick --run <run> --candidate <c> --target <target> --json`                |
-| Reject     | `<command> review <run> --candidate <c> --reject <reason> --json`                    |
-| Regenerate | `<command> vary --run <run> --candidate <c> --runs <target>/.assetgrove/runs --json` |
-
-Each button asks first. The dock never confirms anything: a command that needs a confirmation exits 8 and the dock shows its `assetgrove confirm <id>` command for a person to run at a terminal.
-
-## Extension API
-
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares extension `godot` with:
-
-| Part                  | Supports                                                   |
-| --------------------- | ---------------------------------------------------------- |
-| `godot:sprite-frames` | Strip kinds (`sprite-strip`); scope `families`.            |
-| `godot:tile-set`      | Kinds named `tiles:*`.                                     |
-| `godot:gltf`          | Kinds whose media is `model` (`prop-3d`, `character-3d`).  |
-| `godot:audio`         | Kinds whose media is `audio` (`sfx`, `ambience`, `music`). |
-| tool `godot:engine`   | The Godot executable at the setting `godot`.               |
-| setup                 | `npx assetgrove extensions setup godot`.                   |
-
-Another kind is handed off by naming it in the entry's `kinds`. Each preset also has the read-only `usage` and `doctor` hooks.
-
-Tests import core's pack test kit, `@clockgrove/assetgrove/testing`, and run with `node --conditions=assetgrove-source`.
