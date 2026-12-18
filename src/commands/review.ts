@@ -413,6 +413,8 @@ export function approveRequest(asset: LoadedAsset, version: Version): KindReques
   return {
     kind: "pick",
     id,
+    question: `Approve ${asset.assetId} version ${number}?`,
+    points: [`It is ${versionStatus(asset.record, version.sha256)} now`],
     // The sha256 is a detail line of its own: the first line stays short.
     summary: `approve version ${number} of ${asset.assetId}`,
     details: {

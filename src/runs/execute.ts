@@ -121,6 +121,10 @@ export function needsSpendConfirmation(plan: WorkPlan): boolean {
   return plan.paid || plan.forecastUsd > 0;
 }
 
+function usdWords(usd: number): string {
+  return `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`;
+}
+
 /**
  * What a person is shown for a spend request: its summary, flat fields and lines (one per kind of
  * call, with its count and the estimate of each), from the digest body's own fields (so
@@ -138,8 +142,25 @@ export function spendShown(
   },
   candidates?: number,
   nearMatches?: WorkPlan["nearMatches"],
-): { summary: string; details: Record<string, unknown>; lines: string[] } {
+): {
+  summary: string;
+  question: string;
+  points: string[];
+  details: Record<string, unknown>;
+  lines: string[];
+} {
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
+  const names = providers.map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+  const question = `Spend about ${usdWords(body.forecastUsd)}${names.length > 0 ? ` on ${names.join(" and ")}` : ""}?`;
+  const points = [
+    `For ${body.command}`,
+    ...body.jobs.map(
+      (j) =>
+        `${j.count} ${j.operation} call${j.count === 1 ? "" : "s"}, about ${usdWords(j.estimatedCostUsd)} each`,
+    ),
+    `Cap ${usdWords(body.capUsd)} for this run`,
+    ...(candidates !== undefined ? [`${candidates} candidate${candidates === 1 ? "" : "s"}`] : []),
+  ];
   const region = body.options?.["region"];
   const regions =
     Array.isArray(region) && region.every((r) => typeof r === "string")
@@ -147,6 +168,8 @@ export function spendShown(
       : undefined;
   const summary = `${body.command} would spend up to $${body.forecastUsd.toFixed(4)} (cap $${body.capUsd.toFixed(2)})`;
   return {
+    question,
+    points,
     summary:
       (regions
         ? `${summary}; regions: ${regions.map((r, i) => `${i + 1}) ${r}`).join("; ")}`
@@ -214,6 +237,11 @@ export function policyRequest(
   return {
     kind: "policy",
     id: digestOf(body),
+    question: `Go on with this ${command} request the policy check calls borderline?`,
+    points: [
+      "Confirm it asks for no copy of a protected style, work, character or person.",
+      `The check gives it ${body.probability.toFixed(2)}.`,
+    ],
     summary: `the ${command} request reads as borderline to the prompt-policy check (model ${body.model} gives ${body.probability.toFixed(2)}): confirm it asks for no copy of a protected style, work, character or person`,
     details: { ...body },
     body,
