@@ -379,6 +379,51 @@ function withTreeProgress(ctx: RunContext, check: () => void): RunContext {
   };
 }
 
+/**
+ * How long a call may run before the server answers that its run is still going. Under the 60 s
+ * wait a request had in a Claude cloud session (#1184), with margin; that client sends no
+ * progressToken, so nothing else keeps the call alive.
+ */
+export const ANSWER_WITHIN_MS = 45_000;
+
+type Reply = Outcome | Awaited<ReturnType<typeof inputRequired>>;
+type StartedRun = { runId: string; runDir: string };
+
+/** A call that answered early: its eventual outcome and the runs it started. */
+interface Going {
+  outcome: Promise<Reply>;
+  runs: StartedRun[];
+}
+
+/** Resolves with the promise's value, or `undefined` once `ms` pass first. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((done) => {
+    timer = setTimeout(() => done(undefined), ms);
+  });
+  try {
+    return await Promise.race([promise.then((value) => ({ value })), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The answer for a run still going: its name, and the call that collects its result. */
+function runningOutcome(spec: CommandSpec, args: Arguments, runs: StartedRun[]): Outcome {
+  const first = runs[0]!;
+  return {
+    exitCode: 0,
+    fields: {
+      running: true,
+      runId: first.runId,
+      runDir: first.runDir,
+      runs,
+      collect: { tool: spec.tool, arguments: args },
+    },
+    human: `run ${first.runId} is still going; call ${spec.tool} again with the same arguments to collect it`,
+  };
+}
+
 /** The key of the inputRequired form a confirmation is asked under. */
 const FORM_KEY = "confirm";
 
@@ -426,6 +471,7 @@ async function callTool(
   marked: boolean,
   tree: TreeServer,
   progress: () => void = () => {},
+  runStarted?: RunContext["runStarted"],
 ): Promise<Outcome | Asked> {
   const tool = spec.tool!;
   const argsDigest = digestOf(args);
@@ -467,6 +513,7 @@ async function callTool(
   if (port) callCtx.prompt = port;
   if (client.name !== undefined) callCtx.client = client.name;
   callCtx.via = "mcp";
+  if (runStarted) callCtx.runStarted = runStarted;
   const outcome = await runCommand(spec, full, callCtx);
   const asked = port?.asked();
   if (asked === undefined || outcome.error?.code !== "confirmation_required") {
@@ -550,6 +597,7 @@ function createServer(
   tree: TreeServer,
   era: "legacy" | "modern",
   readOnly = false,
+  going = new Map<string, Going>(),
 ): McpServer {
   const { name, version } = packageInfo();
   const headless = ctx.settings.mode === "headless";
@@ -593,43 +641,93 @@ function createServer(
       },
       async (args, request) => {
         const checked = await input["~standard"].validate(args ?? {});
-        const outcome = checked.issues
-          ? errorOutcome(
-              new InputError(
-                `invalid ${spec.tool} input: ${checked.issues.map((i) => i.message).join("; ")}`,
-              ),
-            )
-          : await tree.around(
-              spec.tool!,
-              async (progress) => {
-                const run = (turn: Turn) =>
-                  callTool(
-                    spec,
-                    browseArgs(spec, args ?? {}, tree),
-                    ctx,
-                    request,
-                    server,
-                    turn,
-                    marked,
-                    tree,
-                    progress,
-                  );
-                if (era === "legacy") return callLegacy(run, request, server);
-                const sealed = request.mcpReq.requestState<SealedRequest>();
-                const answer = formAnswer(request);
-                const result = await run({
-                  form: true,
-                  ...(sealed && { sealed }),
-                  ...(answer && { answer }),
-                });
-                if (!isAsked(result)) return result;
-                return inputRequired({
-                  inputRequests: { [FORM_KEY]: inputRequired.elicit(result.form) },
-                  requestState: await codec.mint(result.sealed),
-                });
-              },
-              (result) => !isInputRequiredResult(result) && result.exitCode === 0,
-            );
+        const key = `${spec.tool}:${digestOf(args ?? {})}`;
+        const plain = (document: Record<string, unknown>) => ({
+          content: [{ type: "text" as const, text: JSON.stringify(document) }],
+          structuredContent: document,
+          isError: false,
+        });
+        let outcome: Reply | undefined;
+        const earlier = checked.issues ? undefined : going.get(key);
+        if (earlier) {
+          const collected = await within(earlier.outcome, ANSWER_WITHIN_MS);
+          if (!collected) {
+            return plain(resultDocument(spec.name, runningOutcome(spec, args ?? {}, earlier.runs)));
+          }
+          going.delete(key);
+          // A failed run comes back as it ended: collecting it never starts a paid retry.
+          if (isInputRequiredResult(collected.value) || collected.value.exitCode !== 0) {
+            outcome = collected.value;
+          }
+        }
+        if (outcome === undefined && checked.issues) {
+          outcome = errorOutcome(
+            new InputError(
+              `invalid ${spec.tool} input: ${checked.issues.map((i) => i.message).join("; ")}`,
+            ),
+          );
+        }
+        if (outcome === undefined) {
+          const runs: StartedRun[] = [];
+          let started!: () => void;
+          const firstRun = new Promise<void>((done) => {
+            started = done;
+          });
+          const work = tree.around(
+            spec.tool!,
+            async (progress) => {
+              const run = (turn: Turn) =>
+                callTool(
+                  spec,
+                  browseArgs(spec, args ?? {}, tree),
+                  ctx,
+                  request,
+                  server,
+                  turn,
+                  marked,
+                  tree,
+                  progress,
+                  (run) => {
+                    runs.push(run);
+                    started();
+                  },
+                );
+              if (era === "legacy") return callLegacy(run, request, server);
+              const sealed = request.mcpReq.requestState<SealedRequest>();
+              const answer = formAnswer(request);
+              const result = await run({
+                form: true,
+                ...(sealed && { sealed }),
+                ...(answer && { answer }),
+              });
+              if (!isAsked(result)) return result;
+              return inputRequired({
+                inputRequests: { [FORM_KEY]: inputRequired.elicit(result.form) },
+                requestState: await codec.mint(result.sealed),
+              });
+            },
+            (result) => !isInputRequiredResult(result) && result.exitCode === 0,
+          );
+          // After an early answer nothing awaits work, so its failure must not go unhandled.
+          const settled = work.catch((error): Reply => errorOutcome(error));
+          const early = await within(work, ANSWER_WITHIN_MS);
+          if (early) {
+            outcome = early.value;
+          } else {
+            const next = await Promise.race([work.then((value) => ({ value })), firstRun]);
+            if (next === undefined) {
+              const entry: Going = { outcome: settled, runs };
+              going.set(key, entry);
+              // A finished run is replayed by the next call; a failed one waits to be collected.
+              void settled.then((done) => {
+                const ok = !isInputRequiredResult(done) && done.exitCode === 0;
+                if (ok && going.get(key) === entry) going.delete(key);
+              });
+              return plain(resultDocument(spec.name, runningOutcome(spec, args ?? {}, runs)));
+            }
+            outcome = next.value;
+          }
+        }
         if (isInputRequiredResult(outcome)) return outcome;
         const document = resultDocument(spec.name, outcome);
         if (spec.tool === "cat") return catResult(document);
@@ -681,6 +779,8 @@ export async function serveMcp(
   });
   // A per-process key: stdio serves every round of a confirmation form in this one process.
   const codec = formStateCodec();
+  // Calls that answered early live as long as the process: serveStdio may build more than one server.
+  const going = new Map<string, Going>();
   const dir = projectDir(options.target);
   const handle = serveStdio(
     ({ era }) =>
@@ -695,6 +795,7 @@ export async function serveMcp(
         ),
         era,
         options.readOnly,
+        going,
       ),
     {
       transport: new StdioServerTransport(input, output),
