@@ -13,7 +13,7 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 
 ## 1. Hello, and what setup changes
 
-1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else what `npm view @clockgrove/assetgrove version` prints; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D, or `openrouter,tripo`). Look at the game yourself.
+1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else this skill's `metadata.version`, never npm's `latest`; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --lfs-hooks --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D, or `openrouter,tripo`). Look at the game yourself.
 2. Send the opening as one short paragraph: no list, no file, folder, branch or tool names.
    - What happens: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
    - The cost line (rule 6). Name a total only from `init`'s `prices`.

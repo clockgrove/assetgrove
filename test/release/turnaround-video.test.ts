@@ -13,10 +13,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
+import { videoDecodeToolIdentity, videoTool } from "../../src/animation/video-decode.ts";
+import { InputError } from "../../src/errors.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/index.ts";
@@ -107,21 +108,15 @@ test("each view takes its sharpest candidate judged to show it, and a cut-off fr
   );
 });
 
-test("a video without FFmpeg set exits 2 naming the setting, before anything is read or spent", async () => {
-  const w = await world();
-  writeSettings({});
-  const r = await cli([
-    "turnaround",
-    "--subject",
-    "fern",
-    "--video",
-    w.video,
-    ...w.base,
-    "--dry-run",
-    "--json",
-  ]);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.match(JSON.parse(r.stdout).error.message, /audio\.ffmpeg/);
+test("with no FFmpeg set or on PATH, the video decode is bad input naming the setting", () => {
+  assert.throws(
+    () => videoTool({}, ""),
+    (e: Error) => e instanceof InputError && /audio\.ffmpeg/.test(e.message),
+  );
+  // Found on PATH, its real path runs; a set audio.ffmpeg wins.
+  if (found !== undefined)
+    assert.equal(videoTool({}, dirname(found)).settings["ffmpeg"], executable);
+  assert.equal(videoTool({ audio: { ffmpeg: "/set" } }, "").settings["ffmpeg"], "/set");
 });
 
 /**
@@ -168,7 +163,7 @@ test("a phone video is sampled as displayed, and its chosen frames are sent and 
 }, async () => {
   const w = await world();
   const video = makeVideo(w.dir);
-  writeSettings({ audio: { ffmpeg: executable } });
+  writeSettings({});
   const { hash, kind, argv } = videoDecodeToolIdentity(
     executable as string,
     process.cwd(),

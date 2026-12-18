@@ -275,3 +275,12 @@ test("core's skill describes no search-only command, and the check refuses one t
     problems.join("; "),
   );
 });
+
+test("the skill's metadata.version is the package version", async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const text = await readFile(join(root, "skills/assetgrove/SKILL.md"), "utf8");
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(text)![1]!;
+  const data = parseDocument(front).toJS() as { metadata?: { version?: unknown } };
+  const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as { version: string };
+  assert.equal(data.metadata?.version, pkg.version);
+});

@@ -19,7 +19,7 @@ Every path read from a card, a review record, or an index or log row must resolv
 
 A media file that is a Git LFS pointer counts as present, and its oid is the media's sha256. Its bytes come from the local LFS object store when that object matches the pointer; otherwise the read reports a pointer with no bytes. A file that starts like a pointer but fails the strict parse exits 2 `invalid_input`. Reading media never runs `git lfs` or fetches, and never returns pointer text as media.
 
-**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS or LFS hooks is a step for the person; `init` never runs `git lfs install`, commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
+**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS or LFS hooks is a step for the person; `init --lfs-hooks` installs hooks; `init` never commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
 
 - `filter=lfs diff=lfs merge=lfs -text` for `*.png`, `*.jpg`, `*.jpeg`, `*.webp`, `*.gif`, `*.glb`, `*.ktx2`, `*.wav`, `*.ogg`, `*.opus`, `*.m4a`;
 - `text eol=lf` for `*.md`, `*.review.json`, `*.provenance.json`;

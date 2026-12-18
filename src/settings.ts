@@ -279,7 +279,7 @@ const settingsSchema = z.strictObject({
   storage: storageSettingsSchema.optional(),
   /**
    * A headless setup's `audio.loudness`, used where the target profile has none; and `audio.ffmpeg`,
-   * the absolute path of the FFmpeg executable an `aac` rendition runs.
+   * the absolute path of the FFmpeg executable an `aac` rendition runs (a video decode uses `ffmpeg` on PATH when unset).
    */
   audio: z
     .strictObject({ loudness: audioLoudnessSchema.optional(), ffmpeg: z.string().optional() })

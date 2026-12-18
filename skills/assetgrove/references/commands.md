@@ -24,7 +24,7 @@ A paid command (one `estimate` takes) runs in two steps:
 ### `init`
 
 ```text
-init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--lfs-hooks] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
 ```
 
 Non-interactive, no model. `--world` defaults to the folder name. Writes:
@@ -33,14 +33,14 @@ Non-interactive, no model. `--world` defaults to the folder name. Writes:
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real subjects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
 - The prompt template, `art-direction` and (this version's) `assetgrove` skills, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
 
-Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files`; never commits or runs `git lfs install`. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
+Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files`; never commits; `--lfs-hooks` runs `git lfs install`. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
 
 Returns:
 
 - `defaults`: options init filled; `harness` `{id, source}` (`CLAUDE_CODE_REMOTE=true`: `claude-code-cloud`); `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, its key recipe, `paid-runs`, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
 - `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` (never written), `files`, `delegation`.
 
-MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `harness`, `providers`, `overwrite`, `preview`.
+MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `lfsHooks`, `harness`, `providers`, `overwrite`, `preview`.
 
 ### `bible`
 
@@ -84,18 +84,18 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--extension <package>...] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--ffmpeg <path>] [--extension <package>...] [--json]
 ```
 
-Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions` packages.
+Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions`.
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
-- `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
-- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
-- An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
+- `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
+- An MCP form writes what the person submits; otherwise exit 8 saves the request for `assetgrove confirm <hex>` (`error.confirmation`: `fields` paths, `request` lines shown). Headless: exit 8, nothing written.
+- An unknown provider, hold id, variable or package (unresolved, or an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
+MCP tool: `settings_change` (marked person-only), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`.
 
 ### `extensions`
 
@@ -120,12 +120,12 @@ MCP tool: `extensions_setup`, argument `name`.
 ### `extensions add`
 
 ```text
-extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--json]
+extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--ffmpeg] [--json]
 ```
 
 Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
-MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`.
+MCP tool: `extensions_add` (marked person-only), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`.
 
 ### `keys`
 
@@ -141,7 +141,7 @@ CLI only, at a terminal (else exit 2): asks for each key `doctor` lists, hidden,
 doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--providers <adapterId,...>] [--json]
 ```
 
-Run before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
+Run before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `push` (`git-lfs-hooks`: init's `lfsHooks`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
 
 Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, signUpUrl, keyUrl, fix}` (`--providers` adds unlisted adapters), never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
@@ -254,7 +254,7 @@ turnaround --subject <id> [--photo <file>...] [--video <file>...] --bible <BIBLE
 
 Turns a subject's photos or walk-around video into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
 
-- `--video` (`audio.ffmpeg`): each view's sharpest frame judged whole goes as a photo.
+- `--video` (`audio.ffmpeg`, else PATH's `ffmpeg`): each view's sharpest frame judged whole goes as a photo.
 - `--check-photos`: no sheet; one `reference-view` decision per photo; returns `coverage`, `missing`, `spentUsd`. `--dry-run`: `plan.shots`, `plan.photoCheck`.
 - Rejected: an empty cell, a figure on its cell's edge, a background edge (`--max-halo`), more than the subject (`turnaround:not-subject`).
 - Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.

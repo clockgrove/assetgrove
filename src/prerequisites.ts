@@ -108,7 +108,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
   add({
     id: "git-lfs-hooks",
     status: hooks ? "ok" : "missing",
-    blocks: "now",
+    blocks: "push",
     detail: hooks
       ? "the repository's pre-push hook runs Git LFS"
       : inRepo
@@ -118,7 +118,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
       lfsVersion === undefined
         ? `install Git LFS (https://git-lfs.com)${FIX_STEP_SEPARATOR}run git lfs install in the repository`
         : inRepo
-          ? "git lfs install"
+          ? "assetgrove init --lfs-hooks"
           : `git init${FIX_STEP_SEPARATOR}git lfs install`,
   });
 

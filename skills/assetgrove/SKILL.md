@@ -1,11 +1,13 @@
 ---
 name: assetgrove
 description: Load when you need the Assetgrove CLI or its MCP server to plan, generate, import, check or transform game assets within a cost cap and stage the results, with QA and provenance, for a human to pick, including setting it up for a developer new to it, whether 2D art, sound (sfx, ambience, music) or 3D models (characters, props), or files the developer already has (stage-source, import, render-sprite); and for library work on picked assets (review, approval, storage levels, the credits report, delivery, disclosure, atlas checks). Lists every command with its options, what it spends and whether it writes into the target, plus the exit codes, environment, network hosts, the steps only a person takes and what a delegation lets an agent confirm.
+metadata:
+  version: "1.0.0-rc.4"
 ---
 
 # Assetgrove
 
-Assetgrove generates game assets through generation models and stages the ones that pass QA, with provenance, for a person to pick. It also imports sheets and files, checks animation and identity, and transforms media locally.
+Assetgrove generates game assets and stages the ones that pass QA, with provenance, for a person to pick. It also imports sheets and files, checks animation and identity, and transforms media locally.
 
 Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (`pnpm exec assetgrove`) when the game pins it as a dev dependency.
 

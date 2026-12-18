@@ -1,13 +1,13 @@
 /**
- * Decoding a generated video into frames. The decode is the developer's FFmpeg (`audio.ffmpeg`:
+ * Decoding a generated video into frames. The decode is the developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH:
  * one FFmpeg serves audio and video), run as the core tool `video:ffmpeg` with a fixed argv under
  * approval, as the audio decode is (src/audio/ffmpeg-decode.ts). The video is written into scratch
  * as `in` and named `file:in`, so one approval holds for every video. FFmpeg leaves numbered PNG
  * frames, 512 px tall, in scratch, which core's PNG decoder reads.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { projectOf, requireApproval } from "../approvals.ts";
 import type { ApprovalGate, CommandIdentity } from "../approvals.ts";
 import { InputError } from "../errors.ts";
@@ -29,12 +29,34 @@ export const VIDEO_DECODE_ARGS: readonly string[] = [
   ...["-fflags", "+bitexact", "-f", "image2", "-start_number", "0", "f%05d.png"],
 ];
 
-/** The tool `video:ffmpeg` on the executable `audio.ffmpeg` names; unset, bad input naming the fix. */
-export function videoTool(settings: Pick<Settings, "audio">): RegisteredTool {
-  const ffmpeg = settings.audio?.ffmpeg;
+/** The real path of the first `ffmpeg` file on `path`, or undefined. */
+function ffmpegOnPath(path: string | undefined): string | undefined {
+  const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  for (const dir of (path ?? "").split(delimiter)) {
+    if (dir === "") continue;
+    const candidate = join(dir, name);
+    try {
+      if (statSync(candidate).isFile()) return realpathSync.native(candidate);
+    } catch {
+      // not here
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The tool `video:ffmpeg` on the executable `audio.ffmpeg` names, else the `ffmpeg` found on PATH;
+ * neither, bad input naming the fix.
+ */
+export function videoTool(
+  settings: Pick<Settings, "audio">,
+  path: string | undefined = process.env["PATH"],
+): RegisteredTool {
+  const set = settings.audio?.ffmpeg;
+  const ffmpeg = set ?? ffmpegOnPath(path);
   if (ffmpeg === undefined)
     throw new InputError(
-      "a video is decoded by FFmpeg, which Assetgrove does not ship; install FFmpeg (https://ffmpeg.org/download.html) and set audio.ffmpeg in the developer settings to the absolute path of its executable",
+      "a video is decoded by FFmpeg, which Assetgrove does not ship; install FFmpeg (https://ffmpeg.org/download.html) so `ffmpeg` is on PATH, or set audio.ffmpeg (settings_change's ffmpeg) to the absolute path of its executable",
     );
   return {
     id: VIDEO_DECODE_TOOL,
@@ -42,7 +64,10 @@ export function videoTool(settings: Pick<Settings, "audio">): RegisteredTool {
     package: "@clockgrove/assetgrove",
     setting: "ffmpeg",
     settings: { ffmpeg },
-    where: "audio.ffmpeg in the developer settings",
+    where:
+      set === undefined
+        ? "ffmpeg on PATH (audio.ffmpeg unset)"
+        : "audio.ffmpeg in the developer settings",
   };
 }
 

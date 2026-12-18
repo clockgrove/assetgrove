@@ -1,7 +1,7 @@
 /**
  * Git and Git LFS for the library (design section 5): the marked `.gitattributes` block init
  * writes inside the library root, and the checks pick makes by asking Git. Nothing here parses
- * `.gitattributes`, runs `git add`, `git commit` or `git lfs install`.
+ * `.gitattributes`, runs `git add` or `git commit`; `git lfs install` only through `installLfsHooks`.
  */
 import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";
@@ -232,6 +232,15 @@ export function lfsHooksInstalled(dir: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Runs `git lfs install --local` in the repository holding `dir`; the failure's text, or undefined when it worked. */
+export function installLfsHooks(dir: string): string | undefined {
+  const result = git(gitCwd(dir), ["lfs", "install", "--local"]);
+  if (result.error) return result.error.message;
+  return result.status === 0
+    ? undefined
+    : (result.stderr || result.stdout).trim() || `exit ${result.status}`;
 }
 
 /** A pointer file's most bytes (the Git LFS specification): a larger blob is never read. */

@@ -450,6 +450,19 @@ test("headless settings exit 8 and write nothing; attended without elicitation s
   assert.equal(after["confirmedBy"]["caps.runUsd"].method, "terminal");
 });
 
+test("settings_change writes audio.ffmpeg once accepted, and a relative path exits 2 before anything is asked", async () => {
+  useAttended();
+  const { client, forms } = await connect(acceptUnchanged);
+  const bad = await call(client, "settings_change", { ffmpeg: "bin/ffmpeg" });
+  assert.equal(bad["exitCode"], 2);
+  assert.equal(forms.length, 0);
+  const doc = await call(client, "settings_change", { ffmpeg: process.execPath });
+  assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
+  assert.equal(properties(forms[0]!)["ffmpeg"]!["default"], process.execPath);
+  assert.equal(readDoc()["audio"].ffmpeg, process.execPath);
+  assert.equal(readDoc()["confirmedBy"]["audio.ffmpeg"].method, "elicitation");
+});
+
 test("a form accepted for one settings_change call writes nothing for a call with other arguments", async () => {
   useAttended();
   const bytes = read();

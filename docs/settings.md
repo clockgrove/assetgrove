@@ -40,7 +40,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `extensionSettings`: each listed pack's settings, by package name. See [Pack settings](#pack-settings).
 - `environment.allow`: refused variables allowed for their values. See [Environment](#environment).
 - `audio.loudness`: `target`, `tolerance`, `truePeakCeiling`, `encoderHeadroom`, used where the target profile has no `audio.loudness` ([target-profile.md](target-profile.md#audio)).
-- `audio.ffmpeg`: absolute path of FFmpeg, run under approval: as `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)), and as `video:ffmpeg` for a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)) or [turnaround video](turnaround.md#from-a-walk-around-video).
+- `audio.ffmpeg`: FFmpeg's absolute path (else video uses PATH's `ffmpeg`), run under approval as `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)), `video:ffmpeg` for a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)) or [turnaround video](turnaround.md#from-a-walk-around-video).
 - `reconcile`: `marginUsd`, `marginPct`, `pendingMaxAgeHours`. See [Reconcile](#reconcile). Default: 0 / 0 / 24.
 - `spend.acknowledgedHolds`: ids of spend holds a person has looked at.
 - `keyGuard.acknowledgedBlobs`: Git blob ids a person has checked hold no live key. See [Tracked keys](#tracked-keys).
@@ -285,7 +285,7 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
 
 The confirmation names each provider's limit kind and amount; its id hashes every value. All or none is written: only those fields, their `confirmedBy.<field path>`, and a missing file or core-adapter entry. A package must resolve from the project with an `api` core accepts, else exit 2 unasked; each shows its version, listed ones `unchanged`.
 

@@ -244,7 +244,7 @@ The prompt states the family's motion template (its beats, a held pose, the loop
 the author's brief (purpose, setting, what happens), checked as plan checks it.
 --technique video asks an image-to-video model (the video route) for the cycle instead, starting from
 the spec's keyPose (else --first-frame, else the subject's identity lock), optionally ending on
---last-frame; the approved FFmpeg (audio.ffmpeg) decodes the clip, one loop of frames.count frames
+--last-frame; the approved FFmpeg (audio.ffmpeg, else on PATH) decodes the clip, one loop of frames.count frames
 is chosen and imported as a generated sheet is. The plan prices the video call.
 --note adds the author's note to the sheet prompt (policy-checked, part of the request's digest); with
 --round it asks for another round.`,
