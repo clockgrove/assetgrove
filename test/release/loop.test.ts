@@ -23,7 +23,7 @@ import type { WorkPlan } from "../../src/runs/plan.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { withRunScope } from "../../src/runs/journal.ts";
 import type { Clearance } from "../../src/runs/journal.ts";
-import { HOLDS_FILE, SpendHoldError, SpendLedger, appendHold } from "../../src/spend.ts";
+import { HOLDS_FILE, SpendHoldError, SpendLedger, appendHold, holdOf } from "../../src/spend.ts";
 import type { Generator } from "../../src/generators/generator.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { pick } from "../../src/handoff.ts";
@@ -677,13 +677,17 @@ test("stage held by a spend hold collects its submitted job, then exits 3 spend_
   assert.equal(first.error?.code, "provider_error", JSON.stringify(first.error));
   assert.equal(submitted.length, 1, "the unknown job stopped the first attempt");
 
-  appendHold(stateDir, {
-    provider: "scripted",
-    runId: "r-00000000000000ff",
-    ledgerUsd: 1,
-    providerUsd: 2,
-    gapUsd: 1,
-  });
+  appendHold(
+    stateDir,
+    holdOf({
+      reason: "reconcile-gap",
+      provider: "scripted",
+      runId: "r-00000000000000ff",
+      ledgerUsd: 1,
+      providerUsd: 2,
+      marginUsd: 0.01,
+    }),
+  );
   try {
     status = "done";
     const held = await execute();

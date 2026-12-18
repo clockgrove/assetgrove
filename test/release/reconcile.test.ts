@@ -43,6 +43,7 @@ interface ReconcileEntry {
 
 interface Hold {
   id: string;
+  reason?: string;
   provider: string;
   runId: string;
   ledgerUsd: number;
@@ -159,6 +160,7 @@ test("a gap above the margin writes a hold; paid runs exit 3 spend_hold until se
   const hold = holds[0]!;
   assert.match(hold.id, /^[0-9a-f]{16}$/);
   assert.equal(entry?.holdId, hold.id);
+  assert.equal(hold.reason, "reconcile-gap");
   assert.equal(hold.provider, "scripted");
   assert.ok(hold.ledgerUsd > 0);
   assert.ok(hold.providerUsd > hold.ledgerUsd);
