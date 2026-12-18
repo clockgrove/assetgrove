@@ -178,6 +178,7 @@ export class Budget {
       how: "settled",
       calls: [{ route: ceiling.route, estimateUsd: ceiling.ceilingUsd, costUsd: actualUsd }],
       broken,
+      caps: { runUsd: this.capUsd, limits: this.ledger.limitsOf() },
     });
   }
 

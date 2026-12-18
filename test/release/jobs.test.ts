@@ -503,6 +503,7 @@ test("a run held by a spend hold still collects a submitted job, and spends noth
         ledgerUsd: 1,
         providerUsd: 2,
         marginUsd: 0.01,
+        caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
       }),
     );
     const held = await execute();
@@ -624,6 +625,7 @@ test("a job record left beside its journaled answer is no open job, and the jour
       ledgerUsd: 1,
       providerUsd: 2,
       marginUsd: 0.01,
+      caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
     }),
   );
   try {

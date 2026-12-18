@@ -686,6 +686,7 @@ test("stage held by a spend hold collects its submitted job, then exits 3 spend_
       ledgerUsd: 1,
       providerUsd: 2,
       marginUsd: 0.01,
+      caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
     }),
   );
   try {

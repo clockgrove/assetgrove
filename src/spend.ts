@@ -924,6 +924,8 @@ interface HoldFields {
   gapUsd: number;
   /** The call's route (`<providerId>:<operation>:<model>`), when the hold is for one route. */
   route?: string;
+  /** The caps the run confirmed when the hold was raised. */
+  caps: RunCaps;
   /** Why the hold was raised, in plain words. */
   why: string;
 }
@@ -941,6 +943,7 @@ export type HoldFinding =
       ledgerUsd: number;
       providerUsd: number;
       marginUsd: number;
+      caps: RunCaps;
     }
   | {
       reason: "cap-broken";
@@ -951,12 +954,13 @@ export type HoldFinding =
       /** The calls whose cost passed what the ledger counted: each one's estimate and cost. */
       calls: { route?: string; estimateUsd: number; costUsd: number }[];
       broken: BrokenCap;
+      caps: RunCaps;
     };
 
 /** The one builder of a hold and its `why`. */
 export function holdOf(finding: HoldFinding): NewHold {
   const usd = (n: number) => `$${n.toFixed(4)}`;
-  const { provider, runId } = finding;
+  const { provider, runId, caps } = finding;
   if (finding.reason === "reconcile-gap") {
     const { ledgerUsd, providerUsd, marginUsd } = finding;
     const gapUsd = Math.abs(providerUsd - ledgerUsd);
@@ -967,6 +971,7 @@ export function holdOf(finding: HoldFinding): NewHold {
       ledgerUsd,
       providerUsd,
       gapUsd,
+      caps,
       why: `the provider's usage is ${usd(providerUsd)} and the ledger's ${usd(ledgerUsd)}, a gap of ${usd(gapUsd)}, above the ${usd(marginUsd)} reconcile margin`,
     };
   }
@@ -998,6 +1003,7 @@ export function holdOf(finding: HoldFinding): NewHold {
     cap: broken.cap,
     capUsd: broken.capUsd,
     spentUsd: broken.spentUsd,
+    caps,
     why: `${what}, and ${broken.says}`,
   };
 }
@@ -1009,6 +1015,12 @@ export interface LedgerLimits {
   workItem?: string;
   projectUsd?: number;
   target?: string;
+}
+
+/** The caps a run confirmed: its own and the spend ledger's limits, as the run applied them. */
+export interface RunCaps {
+  runUsd: number;
+  limits: LedgerLimits;
 }
 
 /** A cap a person confirmed that the spend has passed, with how to say so. */

@@ -27,6 +27,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runConcurrently } from "./concurrent.ts";
+import { InputError } from "./errors.ts";
 import type { Billing } from "./gateway/provider.ts";
 import type { ConfiguredProvider } from "./providers/adapter.ts";
 import { CALLS_DIR } from "./runs/journal.ts";
@@ -35,6 +36,7 @@ import type { Settings } from "./settings.ts";
 import {
   SpendLedger,
   type LedgerLimits,
+  type RunCaps,
   appendHold,
   holdOf,
   appendJsonLine,
@@ -98,11 +100,7 @@ export interface CorrectedCall {
   costUsd: number;
 }
 
-/** The caps a run confirmed: its own and the spend ledger's limits, as the run applied them. */
-export interface RunCaps {
-  runUsd: number;
-  limits: LedgerLimits;
-}
+export type { RunCaps };
 
 /** What reconciling reads: the settings and the providers they make. */
 export interface ReconcileContext {
@@ -208,6 +206,7 @@ function compare(
   },
   ledgerUsd: number,
   providerUsd: number,
+  caps: RunCaps,
 ): ReconcileEntry {
   const gapUsd = Math.abs(providerUsd - ledgerUsd);
   const marginUsd = marginFor(ctx.settings, ledgerUsd);
@@ -229,6 +228,7 @@ function compare(
       ledgerUsd,
       providerUsd,
       marginUsd,
+      caps,
     }),
     nowOf(ctx),
   );
@@ -506,6 +506,7 @@ async function perCall(
     },
     ledgerUsd,
     providerUsd,
+    caps,
   );
   if (capHold === undefined) return entry;
   if (entry.status === "held")
@@ -549,6 +550,7 @@ function capBroken(
         costUsd: c.costUsd,
       })),
       broken,
+      caps,
     }),
     nowOf(ctx),
   );
@@ -565,17 +567,43 @@ export function pendingLookups(stateDir: string): PendingRecord[] {
   >;
   const resolved = new Set(values.filter((v) => v.op === "resolved").map((v) => v.id));
   const latest = new Map<string, PendingRecord>();
-  for (const v of values)
-    if (
-      v.op === "pending" &&
-      typeof v.id === "string" &&
-      typeof v.provider === "string" &&
-      typeof v.runId === "string" &&
-      Array.isArray(v.calls) &&
-      !resolved.has(v.id)
-    )
-      latest.set(v.id, v);
+  for (const v of values) {
+    if (v.op !== "pending" || resolved.has(v.id)) continue;
+    // A lookup whose caps are unknown cannot judge a correction against them: it stops reconcile,
+    // and the paid run with it, rather than settle corrections with no cap to hold them to.
+    if (!isPendingRecord(v))
+      throw new InputError(
+        `pending reconcile lookup ${typeof v.id === "string" ? v.id : "(no id)"} in ${reconcilePath(stateDir)} lacks its provider, run, calls or confirmed caps; nothing was settled`,
+      );
+    latest.set(v.id, v);
+  }
   return [...latest.values()];
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+/** A pending record of the current shape, its confirmed caps included. */
+function isPendingRecord(v: PendingRecord): boolean {
+  const caps = v.caps as Partial<RunCaps> | undefined;
+  const limits = caps?.limits as Partial<LedgerLimits> | undefined;
+  return (
+    typeof v.id === "string" &&
+    typeof v.at === "string" &&
+    typeof v.provider === "string" &&
+    typeof v.runId === "string" &&
+    Array.isArray(v.calls) &&
+    isFiniteNumber(v.unmatched) &&
+    typeof caps === "object" &&
+    caps !== null &&
+    isFiniteNumber(caps.runUsd) &&
+    typeof limits === "object" &&
+    limits !== null &&
+    isFiniteNumber(limits.dailyUsd) &&
+    isFiniteNumber(limits.workItemUsd) &&
+    (limits.projectUsd === undefined || isFiniteNumber(limits.projectUsd))
+  );
 }
 
 /** An expired lookup: the provider never reported its calls in time, so nothing was compared. */
@@ -631,7 +659,7 @@ export async function retryPending(ctx: ReconcileContext): Promise<ReconcileEntr
         pending.runId,
         billing,
         pending.calls,
-        typeof pending.unmatched === "number" ? pending.unmatched : 0,
+        pending.unmatched,
         pending.caps,
         pending,
       );
