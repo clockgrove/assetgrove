@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { formOutcome, offersFinal } from "../src/confirm/mcp.ts";
+import { formOutcome } from "../src/confirm/mcp.ts";
 import { shownId } from "../src/confirm/prompt.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import type { McpServerOptions } from "../src/testing/mcp.ts";
@@ -110,16 +110,13 @@ test("a declined, a cancelled or an unshowable form says so in the result's form
   // A form submitted without confirming (approve false, candidate none) declines.
   assert.equal(formOutcome({ action: "accept" }, "confirmation_declined"), "declined");
   assert.equal(formOutcome(undefined, undefined), undefined);
-  // Selecting an existing version writes nothing, so its form offers no final (#1193).
-  const pick = (body: Doc) => ({ kind: "pick", id: "x", summary: "", details: {}, body }) as never;
-  assert.equal(offersFinal(pick({ command: "pick", target: "t" })), true);
-  assert.equal(offersFinal(pick({ command: "pick", target: "t", existingVersion: "a@1" })), false);
 });
 
 const script = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
 approve(script);
 
-test("one pick form keeps a candidate and approves it: the record binds the candidate and the approval; final off leaves review pending", async () => {
+/** Stages one run over MCP; the form answers c1 with the current `final`. */
+async function pickSetup() {
   const world = await syntheticWorld();
   after(() => rm(world.dir, { recursive: true, force: true }));
   gitTarget(world.targetDir);
@@ -130,83 +127,86 @@ test("one pick form keeps a candidate and approves it: the record binds the cand
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
-  let final = true;
+  const answer = { final: true };
   const { client, forms } = await connect(
-    () => ({ action: "accept", content: { candidate: "c1", final } }),
+    () => ({ action: "accept", content: { candidate: "c1", final: answer.final } }),
     { target: world.targetDir, providerScript: script },
   );
-  const runDirs: string[] = [];
-  for (const round of [1, 2]) {
-    const staged = await client.callTool({
+  const staged = (
+    await client.callTool({
       name: "stage",
-      arguments: { spec, bible, profile, runs: world.runsDir, candidates: 2, round },
-    });
-    const doc = staged.structuredContent as Doc;
-    assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
-    runDirs.push(doc["runDir"] as string);
-  }
+      arguments: { spec, bible, profile, runs: world.runsDir, candidates: 2, round: 1 },
+    })
+  ).structuredContent as Doc;
+  assert.equal(staged["exitCode"], 0, JSON.stringify(staged["error"]));
+  const runDir = staged["runDir"] as string;
   useAttended();
-  for (const keep of [true, false]) {
-    final = keep;
-    forms.length = 0;
-    const runDir = runDirs[keep ? 0 : 1]!;
-    const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
-    const picked = await client.callTool({
-      name: "pick",
-      arguments: { run: runDir, target: world.targetDir, candidate: "c1" },
-    });
-    const done = picked.structuredContent as Doc;
+  const pick = async () => {
+    const done = (
+      await client.callTool({
+        name: "pick",
+        arguments: { run: runDir, target: world.targetDir, candidate: "c1" },
+      })
+    ).structuredContent as Doc;
     assert.equal(done["exitCode"], 0, JSON.stringify(done["error"]));
-    assert.equal(forms.length, 1, "one form records the pick and the approval");
-    assert.ok("final" in (forms[0] as Doc)["requestedSchema"].properties);
-    const record = done["confirmation"] as Doc;
-    assert.equal(record["choice"], "c1");
-    assert.equal(record["method"], "elicitation");
-    assert.equal(record["approved"], keep);
-    if (!keep) {
-      assert.equal(done["approval"], undefined);
-      assert.notEqual(done["library"].state, "approved");
-      continue;
-    }
-    const approval = done["approval"] as Doc;
-    assert.equal(approval["state"], "approved");
-    const staged1 = run.candidates.find((c: Doc) => c.id === "c1").sha256;
-    assert.equal(done["candidate"].sha256, staged1);
-    assert.equal(approval["sha256"], done["library"].sha256);
-    assert.equal(approval["annotation"]["action"], "approve");
-    const file = (approval["files"] as string[]).find((f) => f.endsWith(".review.json"))!;
-    const review = JSON.parse(await readFile(file, "utf8")) as { first: { items: Doc[] } };
-    const approved = review.first.items.find((a) => a["ag:action"] === "approve")!;
-    assert.deepEqual(approved["ag:confirmation"], {
-      method: "elicitation",
-      digest: record["digest"],
-    });
-    // A rejection after the approval stands. Picking the current candidate again approves it in
-    // a new form; after a reject, that same pick reuses its stored confirmation, asks no form and
-    // appends no approval over the reject.
-    const repick = async () =>
-      (
-        await client.callTool({
-          name: "pick",
-          arguments: { run: runDir, target: world.targetDir, candidate: "c1" },
-        })
-      ).structuredContent as Doc;
-    forms.length = 0;
-    const second = await repick();
-    assert.equal(second["exitCode"], 0, JSON.stringify(second["error"]));
-    assert.equal(forms.length, 1);
-    assert.equal(second["approval"]?.state, "approved");
-    const card = (approval["files"] as string[]).find((f) => f.endsWith(".card.json")) ?? file;
-    const rejected = await client.callTool({
-      name: "review",
-      arguments: { address: card, reject: "not this one" },
-    });
-    assert.equal((rejected.structuredContent as Doc)["exitCode"], 0);
-    forms.length = 0;
-    const redo = await repick();
-    assert.equal(forms.length, 0);
-    assert.equal(redo["error"]?.code, "plan_changed", JSON.stringify(redo));
-    const after2 = JSON.parse(await readFile(file, "utf8")) as { first: { items: Doc[] } };
-    assert.equal(after2.first.items.at(-1)!["ag:action"], "reject");
-  }
+    return done;
+  };
+  const review = async (done: Doc) => {
+    const files = done["approval"]["files"] as string[];
+    const file = files.find((f) => f.endsWith(".review.json"))!;
+    const { first } = JSON.parse(await readFile(file, "utf8")) as { first: { items: Doc[] } };
+    return { files, items: first.items };
+  };
+  return { client, forms, answer, runDir, pick, review };
+}
+
+test("one pick form keeps a candidate and approves it", async () => {
+  const { forms, runDir, pick, review } = await pickSetup();
+  const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+  const done = await pick();
+  assert.equal(forms.length, 1);
+  assert.ok("final" in (forms[0] as Doc)["requestedSchema"].properties);
+  const record = done["confirmation"] as Doc;
+  assert.equal(record["choice"], "c1");
+  assert.equal(record["method"], "elicitation");
+  assert.equal(record["approved"], true);
+  assert.equal(done["approval"]["state"], "approved");
+  assert.equal(done["candidate"].sha256, run.candidates.find((c: Doc) => c.id === "c1").sha256);
+  const approved = (await review(done)).items.find((a) => a["ag:action"] === "approve")!;
+  assert.deepEqual(approved["ag:confirmation"], {
+    method: "elicitation",
+    digest: record["digest"],
+  });
+});
+
+test("final off keeps the pick pending", async () => {
+  const { answer, pick } = await pickSetup();
+  answer.final = false;
+  const done = await pick();
+  assert.equal(done["confirmation"].approved, false);
+  assert.equal(done["approval"], undefined);
+  assert.notEqual(done["library"].state, "approved");
+});
+
+test("after a review action the same pick asks a new form and never reuses its confirmation", async () => {
+  const { client, forms, pick, review } = await pickSetup();
+  const first = await pick();
+  const { files } = await review(first);
+  const card =
+    files.find((f) => f.endsWith(".card.json")) ?? files.find((f) => f.endsWith(".review.json"))!;
+  const rejected = await client.callTool({
+    name: "review",
+    arguments: { address: card, reject: "not this one" },
+  });
+  assert.equal((rejected.structuredContent as Doc)["exitCode"], 0);
+  forms.length = 0;
+  const second = await pick();
+  assert.equal(forms.length, 1);
+  assert.notEqual(second["confirmation"].digest, first["confirmation"].digest);
+  const { items } = await review(second);
+  assert.ok(items.some((a) => a["ag:action"] === "reject"));
+  assert.deepEqual(items.at(-1)!["ag:confirmation"], {
+    method: "elicitation",
+    digest: second["confirmation"].digest,
+  });
 });

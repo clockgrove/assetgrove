@@ -213,8 +213,10 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);
-  // Each turnaround entry says in the form that it is not final (#1193).
-  assert.equal(message!.split("Final: no: the views set the identity lock").length, 3);
+  assert.deepEqual(
+    request.entries?.map((e) => e.final),
+    ["turnaround", "turnaround"],
+  );
 });
 
 test("review of #1190: a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
