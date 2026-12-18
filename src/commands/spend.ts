@@ -111,7 +111,7 @@ Spends nothing and writes nothing.`,
         `holds: ${holds.length === 0 ? "none" : ""}`,
         ...holds.map(
           (h) =>
-            `  ${h.id} ${h.provider} run ${h.runId}: gap ${usd(h.gapUsd)} (ledger ${usd(h.ledgerUsd)}, provider ${usd(h.providerUsd)})${h.acknowledged ? ", acknowledged" : ", open: paid runs are refused"}`,
+            `  ${h.id} ${h.provider} run ${h.runId}: ${h.why}${h.acknowledged ? ", acknowledged" : ", open: paid runs are refused"}`,
         ),
         ...expired.map(
           (e) =>

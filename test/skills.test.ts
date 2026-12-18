@@ -275,3 +275,45 @@ test("core's skill describes no search-only command, and the check refuses one t
     problems.join("; "),
   );
 });
+
+// The issue asks for these prose checks, so matching doc text is intended here.
+const root = fileURLToPath(new URL("../skills/", import.meta.url));
+const commandsDoc = () => readFile(join(root, "assetgrove/references/commands.md"), "utf8");
+
+function entryOf(doc: string, name: string): string | undefined {
+  const start = doc.indexOf(`### \`${name}\`\n`);
+  if (start < 0) return undefined;
+  const rest = doc.slice(start + 1);
+  return rest.slice(0, rest.search(/\n##+ /) < 0 ? undefined : rest.search(/\n##+ /));
+}
+
+test("each command only a person runs says so in its commands.md entry", async () => {
+  const skill = await readFile(join(root, "assetgrove/SKILL.md"), "utf8");
+  const list = /^Only a person:\n\n((?:- .*\n)+)/m.exec(skill)?.[1] ?? "";
+  const names = [...list.matchAll(/runs ([^;]*)/g)].flatMap((m) =>
+    [...m[1]!.matchAll(/`([^`]+)`/g)].map((n) => n[1]!.replace(/^assetgrove /, "")),
+  );
+  assert.ok(names.length > 0, "no commands found in SKILL.md's Only a person list");
+  const doc = await commandsDoc();
+  const missing = names.filter(
+    (n) => !entryOf(doc, n)?.toLowerCase().includes("only a person runs it"),
+  );
+  assert.deepEqual(missing, [], `entries not saying only a person runs it: ${missing.join(", ")}`);
+});
+
+test("commands recorded as spending nothing still say so", async () => {
+  const SPENDS_NOTHING = [
+    "lod",
+    "render-sprite",
+    "rig",
+    "spend",
+    "spend batch",
+    "spend reconcile",
+    "write-families",
+  ];
+  const doc = await commandsDoc();
+  const saying = [...doc.matchAll(/^### `([^`]+)`\n/gm)]
+    .map((m) => m[1]!)
+    .filter((n) => /\bspends (?:and writes )?nothing\b/i.test(entryOf(doc, n) ?? ""));
+  assert.deepEqual(saying.sort(), [...SPENDS_NOTHING].sort());
+});

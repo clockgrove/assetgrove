@@ -43,11 +43,13 @@ interface ReconcileEntry {
 
 interface Hold {
   id: string;
+  reason?: string;
   provider: string;
   runId: string;
   ledgerUsd: number;
   providerUsd: number;
   gapUsd: number;
+  caps: { runUsd: number; limits: { dailyUsd: number; workItemUsd: number } };
 }
 
 /**
@@ -159,10 +161,15 @@ test("a gap above the margin writes a hold; paid runs exit 3 spend_hold until se
   const hold = holds[0]!;
   assert.match(hold.id, /^[0-9a-f]{16}$/);
   assert.equal(entry?.holdId, hold.id);
+  assert.equal(hold.reason, "reconcile-gap");
   assert.equal(hold.provider, "scripted");
   assert.ok(hold.ledgerUsd > 0);
   assert.ok(hold.providerUsd > hold.ledgerUsd);
   assert.ok(Math.abs(hold.gapUsd - (hold.providerUsd - hold.ledgerUsd)) < 1e-9);
+  // The hold carries the caps the run confirmed, whichever reason raised it.
+  assert.equal(typeof hold.caps.runUsd, "number");
+  assert.equal(typeof hold.caps.limits.dailyUsd, "number");
+  assert.equal(typeof hold.caps.limits.workItemUsd, "number");
 
   // Every paid run is refused while the hold is open, before anything is spent.
   const ledger = await readFile(join(stateDir, "spend.jsonl"), "utf8");
@@ -296,10 +303,8 @@ test("a provider without usage records reconcile unavailable, and settings check
   assert.equal(providers.find((p) => p.provider === "scripted")?.reconcile, "unavailable");
 });
 
-test("a paid call settled above its route's estimate holds every later paid run", async () => {
-  const stateDir = await freshState();
-  settings(stateDir);
-  const { args, dir } = await stageArgs();
+/** A paid script whose image calls cost $0.75, far above the $0.05 edit route estimate. */
+async function dearScript(dir: string): Promise<string> {
   const path = join(dir, "dear-script.mjs");
   await writeFile(
     path,
@@ -311,20 +316,41 @@ export default {
 };`,
   );
   approve(path);
+  return path;
+}
+
+test("a paid call settled above its estimate within the caps holds nothing", async () => {
+  const stateDir = await freshState();
+  settings(stateDir);
+  const { args, dir } = await stageArgs();
+  const path = await dearScript(dir);
   const r = await cli([...args, "--provider-script", path]);
   assert.equal(r.code, 0, r.stderr);
-  const holds = await readLines<Hold & { reason?: string; route?: string }>(
+  assert.deepEqual(await readLines(join(stateDir, "holds.jsonl")), []);
+  const next = await cli([...(await stageArgs(2)).args, "--provider-script", path]);
+  assert.equal(next.code, 0, next.stderr);
+});
+
+test("a paid call settled above its estimate past the run cap holds every later paid run", async () => {
+  const stateDir = await freshState();
+  settings(stateDir, { caps: { runUsd: 0.5 } });
+  const { args, dir } = await stageArgs();
+  const path = await dearScript(dir);
+  const r = await cli([...args, "--provider-script", path]);
+  const holds = await readLines<Hold & { reason?: string; route?: string; cap?: string }>(
     join(stateDir, "holds.jsonl"),
   );
-  // One hold per image call (the strip's edit route, $0.05 each); the vision calls stay at theirs.
-  assert.ok(holds.length > 0);
+  // One hold, from the image call (the strip's edit route, $0.05 each) that took the run past its cap.
+  assert.equal(holds.length, 1, r.stderr);
   for (const hold of holds) {
-    assert.equal(hold.reason, "settle-above-ceiling");
+    assert.equal(hold.reason, "cap-broken");
+    assert.equal(hold.cap, "run");
     assert.equal(hold.route, "scripted:edit:bfl/flux-kontext-pro");
     assert.equal(hold.ledgerUsd, 0.05);
     assert.equal(hold.providerUsd, 0.75);
   }
 
+  settings(stateDir);
   const other = await stageArgs(2);
   const held = await cli([...other.args, "--provider-script", path]);
   assert.equal(held.code, 3, held.stderr);
@@ -335,6 +361,31 @@ export default {
     JSON.parse(check.stdout) as { providers: Array<{ provider: string; settle: string }> }
   ).providers;
   assert.equal(providers.find((p) => p.provider === "scripted")?.settle, "reported");
+});
+
+test("a looked-up cost past the cap the run confirmed holds, and the run says why", async () => {
+  const stateDir = await freshState();
+  // The settings allow $5; the person confirmed $0.50 for this run.
+  settings(stateDir, { caps: { runUsd: 5 } });
+  const { args, dir } = await stageArgs();
+  const r = await cli([
+    ...args,
+    "--cap",
+    "0.5",
+    "--provider-script",
+    await estimateScript(dir, 0.75),
+  ]);
+  assert.equal(r.code, 0, r.stderr);
+  const [entry] = (await runReconcile(r)) as Array<
+    ReconcileEntry & { why?: string; corrected?: Array<{ estimateUsd: number; costUsd: number }> }
+  >;
+  assert.equal(entry?.status, "held", JSON.stringify(entry));
+  assert.match(entry?.why ?? "", /of its \$0\.50 cap/);
+  assert.ok(
+    entry?.corrected?.some((c) => c.estimateUsd === 0.05 && c.costUsd === 0.75),
+    "run.json reports the estimate and the cost",
+  );
+  assert.ok(r.stderr.includes(`spend hold ${entry?.holdId}: ${entry?.why}`), r.stderr);
 });
 
 test("a pending lookup is retried at the next paid run's start", async () => {
@@ -368,6 +419,36 @@ test("a pending lookup is retried at the next paid run's start", async () => {
       ["pending", entry.pendingId],
       ["resolved", entry.pendingId],
     ],
+  );
+});
+
+test("a pending lookup without its confirmed caps stops the next paid run and settles nothing", async () => {
+  const stateDir = await freshState();
+  settings(stateDir, { reconcile: { marginUsd: 0.01 } });
+  const { args, dir } = await stageArgs();
+  const flag = join(dir, "reported-cost.txt");
+  const script = await paidScript(dir, { flag });
+
+  const first = await cli([...args, "--provider-script", script]);
+  assert.equal(first.code, 0, first.stderr);
+  const [entry] = await runReconcile(first);
+  assert.equal(entry?.status, "pending");
+
+  // The record loses its caps; the provider now reports costs above the ledger.
+  const path = join(stateDir, "reconcile.jsonl");
+  const records = await readLines<Record<string, unknown>>(path);
+  await writeFile(path, records.map(({ caps: _caps, ...r }) => `${JSON.stringify(r)}\n`).join(""));
+  await writeFile(flag, "2");
+  const ledger = await readFile(join(stateDir, "spend.jsonl"), "utf8");
+  const other = await stageArgs(2);
+  const next = await cli([...other.args, "--provider-script", script]);
+  assert.notEqual(next.code, 0, next.stdout);
+  assert.match(next.stdout + next.stderr, /confirmed caps/);
+  assert.equal(await readFile(join(stateDir, "spend.jsonl"), "utf8"), ledger, "nothing settled");
+  // It stays pending: every retry stops the same way until a person looks.
+  assert.deepEqual(
+    (await readLines<{ op: string }>(path)).map((r) => r.op),
+    ["pending"],
   );
 });
 

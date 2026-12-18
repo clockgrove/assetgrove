@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { encodePng } from "../../src/image/raster.ts";
+import { decodeImage, encodePng } from "../../src/image/raster.ts";
 import { loadProfile, loadStyleBible, readJson, readModel } from "../../src/inputs.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { lookDev } from "../../src/model3d/lookdev/command.ts";
@@ -614,28 +614,68 @@ test("without declared seasons the maps are keyed by name and there is no tint",
   assert.ok(existsSync(join(doc(r)["runDir"], "c1.glb")));
 });
 
-test("an empty bare mask fails the groom check and is named", async () => {
+test("a light head the locate call cannot see stops look-dev before any restyle is paid", async () => {
   const w = await world();
-  const input = await riggedModel(w);
-  const r = await cli(lookDevArgs(w, input), {
-    SCRIPT_LOOKDEV_EYES: JSON.stringify({
-      eyes: [
-        { x: 240, y: 250, r: 45 },
-        { x: 270, y: 250, r: 45 },
-      ],
-      nose: null,
-    }),
+  const input = await riggedModel(w, { SCRIPT_QUADRUPED_LIGHT: "1" });
+  const eyesOnly = JSON.stringify({
+    eyes: [
+      { x: 240, y: 250, r: 45 },
+      { x: 270, y: 250, r: 45 },
+    ],
+    nose: null,
   });
+  const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: eyesOnly });
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"]["code"], "invalid_input");
+  assert.equal(await restyledViews(w.runs), 0);
+  const files = (await readdir(w.runs, { recursive: true })).map(String);
+  assert.ok(files.some((f) => f.endsWith("lookdev-locate-render.png")));
+});
+
+test("a located eye with no texture texel inside it stops look-dev before any restyle is paid", async () => {
+  const w = await world();
+  const input = await riggedModel(w, { SCRIPT_QUADRUPED_LIGHT: "1" });
+  const tinyEye = JSON.stringify({
+    eyes: [
+      { x: 240, y: 250, r: 45 },
+      { x: 270, y: 250, r: 1 },
+    ],
+    nose: { x: 255, y: 240, r: 12 },
+  });
+  const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: tinyEye });
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"]["code"], "invalid_input");
+  assert.match(doc(r)["error"]["message"], /eye 2: no texel of the \d+ px texture falls inside it/);
+  assert.equal(await restyledViews(w.runs), 0);
+});
+
+test("on a light head the locate call runs first, on a contrasting close-up, and finds the face", async () => {
+  const w = await world();
+  const input = await riggedModel(w, { SCRIPT_QUADRUPED_LIGHT: "1" });
+  const r = await cli(lookDevArgs(w, input));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
   const run = doc(r);
-  assert.equal(run["candidates"].length, 0, r.stdout + r.stderr);
-  const reasons: Array<{ check: string; passed: boolean; reason: string }> =
-    run["rejections"][0].reasons;
-  for (const season of ["summer", "winter"]) {
-    const check = reasons.find((x) => x.check === `groom-${season}-masks`)!;
-    assert.equal(check.passed, false);
-    assert.match(check.reason, /nose 0/);
-    assert.match(check.reason, /the nose mask is empty \(the locate call found no nose\)/);
+  assert.equal(run["candidates"].length, 1, JSON.stringify(run["rejections"]));
+  const c = run["candidates"][0];
+  const checks = checksOf(c);
+  for (const check of ["groom-summer-masks", "groom-winter-masks"]) {
+    assert.equal(checks[check]?.passed, true, `${check}: ${checks[check]?.reason}`);
   }
+  const parts = c.provenance.parameters.lookdev.parts;
+  assert.equal(parts.eyes, "required");
+  assert.equal(parts.nose, "required");
+  const added: Array<{ operation: string }> = c.provenance.calls.slice(input.source.calls.length);
+  const ops = added.map((x) => x.operation);
+  assert.ok(ops.indexOf("lookdev-locate") >= 0);
+  assert.ok(ops.indexOf("lookdev-locate") < ops.indexOf("lookdev"));
+  const files = (await readdir(w.runs, { recursive: true })).map(String);
+  const render = decodeImage(
+    new Uint8Array(
+      await readFile(join(w.runs, files.find((f) => f.endsWith("lookdev-locate-render.png"))!)),
+    ),
+  );
+  const mid = ((render.height >> 1) * render.width + (render.width >> 1)) * 4;
+  assert.ok([0, 1, 2].some((i) => Math.abs(render.data[i]! - render.data[mid + i]!) >= 32));
 });
 
 test("a character with no nose: the locate call says so, and the groom check asks for none", async () => {

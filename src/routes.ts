@@ -2038,7 +2038,7 @@ const OPENROUTER_ROLES = new Set(["image", "edit", "vision", "planning", "decisi
  * carried: Google's options do not reach a model through OpenRouter's images API, which takes no
  * output format, thinking cap or mask, so a Gemini image route asks only its ratio and size tier,
  * stage removes a cut-out's background itself. The forecast is the gateway's: a call that thinks past
- * it settles at its reported cost, and the overrun holds paid runs (`Caller`).
+ * it settles at its reported cost, and the overrun holds paid runs only when it breaks a confirmed cap (`Caller`).
  */
 function viaOpenRouter(route: Route): Route {
   const {
