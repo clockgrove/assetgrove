@@ -13,7 +13,7 @@ import { cli as runCli } from "../src/testing/cli.ts";
 import { pickRequest } from "../src/commands/pick.ts";
 import type { CliCallResult } from "../src/testing/cli.ts";
 import { assertPhoneSized } from "./fixtures/previews.ts";
-import type { PickPreview } from "../src/previews.ts";
+import { runPreviews, type PickPreview } from "../src/previews.ts";
 import { loadStyleBible } from "../src/inputs.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
@@ -332,6 +332,21 @@ test("enforce never filters a 3D character on identity: it scores in shadow and 
     low.provenance.calls.map((c: { operation: string }) => c.operation),
     ["model3d", "model3d-facing", "rig3d", "clips3d", "identity"],
   );
+  // The side-by-side picture shows both candidates; once c1's staged bytes change it shows what is
+  // no longer there, so the run lists it no more (#1197).
+  const runDir = join(w.runs, run["runId"]);
+  const shared = async () => {
+    const found = await runPreviews(runDir);
+    assert.ok("previews" in found);
+    return found.previews.filter((p) => p.shows === "candidates");
+  };
+  assert.equal((await shared()).length, 1);
+  const c1 = run["candidates"].find((c: { id: string }) => c.id === "c1");
+  await writeFile(
+    join(runDir, c1.file),
+    Buffer.concat([await readFile(join(runDir, c1.file)), Buffer.from(" ")]),
+  );
+  assert.deepEqual(await shared(), []);
 });
 
 test("a run reserves the whole forecast before any call and refuses over the cap", async () => {

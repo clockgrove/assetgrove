@@ -235,9 +235,11 @@ export async function runPreviews(
     const run = await readRun(runDir);
     const verified = await verifiedCandidates(runDir, run.candidates);
     const views = join(runDir, VIEWS_COMPARISON_FILE);
-    const named = run.candidates.filter((c) => verified.has(c.id)).map((c) => c.id);
+    const named = run.candidates.map((c) => c.id);
+    // The shared picture shows every candidate: when any one's staged bytes no longer match the
+    // record, it shows what is no longer there, so it is not listed at all.
     const side =
-      named.length > 0 && existsSync(views)
+      named.length > 0 && named.every((id) => verified.has(id)) && existsSync(views)
         ? [
             imagePreview(
               views,

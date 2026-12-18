@@ -133,17 +133,28 @@ function renderPaletteSwatch(palette: string[]) {
 
 /**
  * Writes the palette swatch `stage` sends with its calls, byte for byte, to `out`, and beside it
- * `<out without its extension>.preview.png`, a phone-sized picture of the same palette. No model call.
+ * `<out without its extension>.preview-<hash>.png`, a phone-sized picture of the same palette, named
+ * by its contents' hash so it never replaces another file. No model call.
  */
 export async function writeBibleSwatch(options: { biblePath: string; out: string }) {
   const document = await load(options.biblePath);
   const palette = biblePalette(document.data);
   const swatch = paletteSwatch(palette);
   const out = resolve(options.out);
+  // The preview's name carries its contents' hash, so it never replaces a different file: a file
+  // already there with other bytes is refused before either file is written.
+  const preview = renderPaletteSwatch(palette);
+  const previewPath = `${out.slice(0, out.length - extname(out).length)}.preview-${sha256(preview).slice(0, 12)}.png`;
+  if (existsSync(previewPath)) {
+    const existing = new Uint8Array(await readFile(previewPath));
+    if (sha256(existing) !== sha256(preview))
+      throw new InputError(
+        `${previewPath} already exists with other contents; move it or choose another --out`,
+      );
+  }
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, swatch.bytes);
-  const previewPath = `${out.slice(0, out.length - extname(out).length)}.preview.png`;
-  await writeFile(previewPath, renderPaletteSwatch(palette));
+  await writeFile(previewPath, preview);
   const colours = palette.map((hex) => hex.replace(/^#/, "").toLowerCase()).join(", ");
   const caption = `palette of ${basename(document.path)} v${document.data.version}: ${colours || "no colours"}, left to right, top to bottom`;
   return {

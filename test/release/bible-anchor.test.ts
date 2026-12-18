@@ -36,10 +36,27 @@ test("bible swatch writes the swatch stage sends, byte for byte, through the CLI
   assert.equal(doc(r.stdout).out, out);
   const { previews } = JSON.parse(r.stdout);
   assert.deepEqual(
-    previews.map((p: { shows: string; path: string }) => [p.shows, p.path]),
-    [["palette", join(w.dir, "out", "swatch.preview.png")]],
+    previews.map((p: { shows: string }) => p.shows),
+    ["palette"],
   );
+  assert.match(previews[0].path, /\/out\/swatch\.preview-[0-9a-f]{12}\.png$/);
   assertPhoneSized(previews);
+  // Again: the same preview, rewritten in place.
+  const again = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  assert.equal(JSON.parse(again.stdout).previews[0].path, previews[0].path);
+  // A file of the person's beside the swatch is never replaced: `<stem>.preview.png` stays as it
+  // was, and a different file at the preview's own name is refused before anything is written.
+  const theirs = join(w.dir, "out", "swatch.preview.png");
+  await writeFile(theirs, "mine");
+  await writeFile(previews[0].path, "also mine");
+  await writeFile(out, "old swatch");
+  const refused = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
+  assert.notEqual(refused.code, 0, refused.stdout);
+  assert.match(refused.stdout + refused.stderr, /already exists with other contents/);
+  assert.equal(await readFile(theirs, "utf8"), "mine");
+  assert.equal(await readFile(previews[0].path, "utf8"), "also mine");
+  assert.equal(await readFile(out, "utf8"), "old swatch");
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
   const viaMcp = join(w.dir, "mcp.png");
