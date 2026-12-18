@@ -92,6 +92,11 @@ export interface RunContext {
    */
   progress?: (update: { progress: number; total: number; message: string }) => void;
   /**
+   * Called once a run is on disk and running. The MCP server uses it to name a run that is still
+   * going when it answers early; the CLI sets none.
+   */
+  runStarted?: (run: { runId: string; runDir: string }) => void;
+  /**
    * Where a command's machine-readable events go while it runs (the CLI's `--json` writes each as
    * one JSON line on stderr, stdout keeping its one result document); absent when no one reads them.
    */

@@ -88,7 +88,7 @@ export function linkTemp(
   }
 }
 
-// Not `import.meta.main`: Node added it in 24.2.0 and package.json allows Node 22, where it would
+// Not `import.meta.main`: Node added it in 24.2.0 and package.json allows Node 24.0, where it would
 // be undefined and `pnpm test` would run nothing and exit 0.
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const link = linkTemp(process.env);

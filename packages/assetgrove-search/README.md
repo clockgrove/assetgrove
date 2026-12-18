@@ -10,7 +10,7 @@ This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetg
 
 ## Requirements
 
-- Node 22.12 or later.
+- Node 24 or later (26 recommended).
 - `@clockgrove/assetgrove`, installed beside it (a peer dependency).
 - Not on Intel Macs (exit 2 `extension_unavailable`): LanceDB and onnxruntime-node do not build for darwin-x64.
 - A one-time model download: the pinned SigLIP2 files, 689,657,771 bytes (about 690 MB) in all, saved to `<stateDir>/models` and checked against pinned hashes.

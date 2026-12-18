@@ -24,3 +24,7 @@ Then: "Start one new session on this branch." Go on there from the first run's s
 - **Forms.** In the new session the MCP tools show forms the person answers in the app: `settings_change`, `spend`, picks. Use them for every yes.
 - **The setup script.** What it writes holds every session without a form. A `delegation` there (`{by, scopes}`, scopes `spend` and `pick`) lets your own call answer those confirmations. Offer it only when a form cannot reach them, say what each scope lets you do, and add it to the draft only if they ask.
 - Never confirm for them: never run `confirm`, answer a form or change their settings yourself. Only the script they save writes them.
+
+## Long calls
+
+A call still going after 45 s answers `running: true` with `taskId` and `collect`. Call `runs_result` from `collect` until it returns the call's result; `runs_status` says where it stands. Nothing is paid again. Never repeat the call, poll a shell, read files or call `runs_list`.
