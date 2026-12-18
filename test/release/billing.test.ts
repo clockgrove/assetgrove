@@ -343,9 +343,9 @@ test("concurrent calls hold on whichever settle takes the spend past the run cap
   const ceiling = { ceilingUsd: CEILING, provider: "scripted", route: ROUTE };
   const first = budget.reserve(CEILING, "the first call", ROUTE);
   const second = budget.reserve(CEILING, "the second call", ROUTE);
-  assert.equal(budget.settle(first, 0.06, undefined, ceiling), undefined, "$0.06 of $0.10");
+  assert.equal(budget.settle(first, 0.06, { ceiling }), undefined, "$0.06 of $0.10");
   // The second meets its estimate, yet it is the settle that breaks the cap.
-  const hold = budget.settle(second, 0.05, undefined, ceiling);
+  const hold = budget.settle(second, 0.05, { ceiling });
   assert.equal(capped(hold)?.cap, "run");
   assert.ok(Math.abs((capped(hold)?.spentUsd ?? 0) - 0.11) < 1e-9);
   assert.match(hold?.why ?? "", /within its \$0\.0500 estimate/);
@@ -366,8 +366,8 @@ test("a ledger limit is judged on settled spend, not on reservations still open"
     const first = budget.reserve(CEILING, "the first call", ROUTE);
     const second = budget.reserve(CEILING, "the second call", ROUTE);
     // $0.06 settled and $0.05 still reserved: $0.11 against the $0.10 daily limit, but not spent.
-    assert.equal(budget.settle(first, 0.06, undefined, ceiling), undefined, what);
-    const hold = budget.settle(second, secondUsd, undefined, ceiling);
+    assert.equal(budget.settle(first, 0.06, { ceiling }), undefined, what);
+    const hold = budget.settle(second, secondUsd, { ceiling });
     assert.equal(capped(hold)?.cap, held ? "daily" : undefined, what);
     assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), held, what);
   }

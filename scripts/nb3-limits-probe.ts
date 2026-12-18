@@ -254,7 +254,7 @@ for (const { tier, variant, repeat } of plan) {
     const costUsd = reported ?? reservationUsd;
     const requestId =
       typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
-    budget.settle(reservation, costUsd, requestId);
+    budget.settle(reservation, costUsd, { requestId });
     const u = result.usage;
     record = {
       tier: tier.tier,

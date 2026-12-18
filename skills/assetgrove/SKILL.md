@@ -64,7 +64,7 @@ When the target already has `.assetgrove/profile.json`, run `status --json` firs
 
 With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask. In a Claude cloud session, set up as [cloud sessions](references/cloud-session.md) says.
 
-1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change and writes nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. A limit's `provider` is one of the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file). A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
+1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change and writes nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps, all provider `limits` and the settings step's `rates` (one confirmation), and `spend check`. A limit's `provider` is one of the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file). A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
@@ -180,6 +180,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 - Keys come only from the server's environment, never the agent's shell; `docs/keys.md` in the repository has each harness's recipe.
 - `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls are free and unrecorded; `--cap` still applies.
 - Caps come from the developer settings: `caps.runUsd`, `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`. `--cap`, a run options file's `capUsd` and a command's own lower default may only lower the run cap; `capSource` names which applied. A profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the other two.
+- Quote spend and balances in the units Assetgrove reports: credits as credits, an `estimated` dollar figure only as a list-price estimate; never convert credits yourself.
 - Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would cross a cap exits 3. `--dry-run` shows the spend left under each.
 - A paid call to a provider whose settings entry declares no `limit` exits 3 `provider_limit_undeclared`. `spend check` compares declared limits with the provider's balance; `settings check` validates the settings.
 - Name the work item with `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies.

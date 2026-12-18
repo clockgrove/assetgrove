@@ -6,9 +6,11 @@ import { LicenseError } from "../license.ts";
 import { LocalImageRefusedError } from "../local-use.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
+import { candidateCredits } from "../loop.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
-import type { SpendLedger, SpendStatus } from "../spend.ts";
+import type { CreditSpend, SpendLedger, SpendStatus } from "../spend.ts";
+import { estimateClause } from "../spend.ts";
 import type { Failure, Outcome, WorkPlan } from "./types.ts";
 import { nearMatchLine } from "../search/near-match.ts";
 
@@ -125,7 +127,7 @@ function formatSpend(spend: SpendStatus, counted: boolean): string[] {
     `spend ledger ${spend.ledger}` + (counted ? "" : " (free provider: not counted)"),
     ...spend.limits.map(
       (l) =>
-        `  ${limitLabel(l)} (${l.source}): ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
+        `  ${limitLabel(l)} (${l.source}): ${usd(l.spentUsd)} spent${estimateClause(l.credits)}, ${usd(l.remainingUsd)} left`,
     ),
     ...(spend.workItem === null
       ? [`  no work item named (--work-item or ${WORK_ITEM_ENV}); the daily limit applies`]
@@ -289,7 +291,7 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
         `candidate ${rejection.candidate} also failed, not filtered${undeclared.has(r.check) ? " (undeclared check)" : ""}: ${r.check}: ${r.reason}`,
       );
     if (rejection.costUsd !== undefined)
-      lines.push(`candidate ${rejection.candidate} cost ${usd(rejection.costUsd)}`);
+      lines.push(`candidate ${rejection.candidate} cost ${costText(rejection.costUsd, rejection)}`);
     if (rejection.file !== undefined)
       lines.push(`candidate ${rejection.candidate} kept: ${join(runDir, rejection.file)}`);
     if (rejection.artifacts?.length)
@@ -300,12 +302,48 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
   return lines;
 }
 
+/** The credits text, saying when some calls reported no count and so the total is incomplete. */
+function creditCount(credits: number, uncounted: number | undefined): string {
+  if (uncounted === undefined || uncounted === 0) return `${credits} credits`;
+  const calls = `${uncounted} call${uncounted === 1 ? "" : "s"}`;
+  return credits === 0
+    ? `credits unavailable (${calls} reported no credit count)`
+    : `${credits} credits, plus ${calls} that reported no credit count`;
+}
+
+/**
+ * A provider's credits with the dollar figure of the same calls: priced at the set usdPerCredit,
+ * or an estimate from list prices. Each `CreditSpend` has one basis, so the figure has one too.
+ */
+export function creditLine(c: CreditSpend): string {
+  const count = creditCount(c.credits, c.uncounted);
+  return c.estimated
+    ? `${c.provider}: ${count}; ${usd(c.usd)} is an estimate from list prices, not a charge`
+    : `${c.provider}: ${count} (${usd(c.usd)} at the set usdPerCredit)`;
+}
+
+/** `estimateClause` set off before the words that follow a run's total. */
+function spentClause(credits: readonly CreditSpend[] | undefined): string {
+  const clause = estimateClause(credits);
+  return clause === "" ? "" : `${clause},`;
+}
+
+/** A call's or candidate's dollars, with its credits and its estimate mark when it is metered. */
+export function costText(
+  costUsd: number,
+  c: { credits?: number; costEstimated?: boolean; creditsUncounted?: number },
+): string {
+  if (c.credits === undefined) return usd(costUsd);
+  return `${creditCount(c.credits, c.creditsUncounted)}, ${usd(costUsd)}${c.costEstimated ? " estimate from list prices" : ""}`;
+}
+
 /** A staged run as text: its candidates with their reasons, rejections and identity agreement. */
 export function formatRun(run: RunRecord, runDir: string): string {
   const lines = [
     `run ${run.runId}: ${run.candidates.length} of ${run.requested} candidates passed QA` +
-      ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
+      ` ($${run.spentUsd.toFixed(4)} spent${spentClause(run.credits)} of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
     `staged in ${runDir}`,
+    ...(run.credits ?? []).map(creditLine),
   ];
   if (run.stopped) lines.push(`stopped early: ${run.stopped}`);
   // A check neither its kind nor core declares is recorded, never filters, and is named here.
@@ -319,7 +357,7 @@ export function formatRun(run: RunRecord, runDir: string): string {
   for (const c of run.candidates) {
     lines.push(
       "",
-      `${c.id}  ${join(runDir, c.file)}  (${c.mediaType}, ${usd(c.provenance.costUsd)})`,
+      `${c.id}  ${join(runDir, c.file)}  (${c.mediaType}, ${costText(c.provenance.costUsd, candidateCredits(c.provenance.calls))})`,
     );
     for (const r of c.reasons) {
       // A shadow check is recorded beside QA: its verdict is shown, but it filtered nothing.

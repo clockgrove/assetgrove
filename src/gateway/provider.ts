@@ -65,6 +65,11 @@ export interface ProviderResult {
    * reconcile settles to the provider's cost once it can be looked up.
    */
   estimateUsd?: number;
+  /**
+   * The credits the call consumed, in the provider's own unit, for a provider that meters in
+   * credits; null when it reported no count for the call.
+   */
+  credits?: number | null;
   /** The seed the provider used, when it reports one. */
   seed?: number;
   /**
@@ -314,6 +319,11 @@ export interface Billing {
    * the provider can never look up. Present only where `reconcile` is `lookup`.
    */
   callCost?: (requestId: string) => Promise<number | null | undefined>;
+  /**
+   * The credits one call consumed, by its request ID, for a provider that meters in credits;
+   * spends nothing. Undefined while the provider has not reported them yet; null when it never will.
+   */
+  callCredits?: (requestId: string) => Promise<number | null | undefined>;
 }
 
 /** A queued job's state as its provider reports it. */

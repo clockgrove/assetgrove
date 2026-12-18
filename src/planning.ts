@@ -80,7 +80,7 @@ import { fullFrameOf } from "./full-frame.ts";
 import { mediaOf } from "./media.ts";
 import type { KindTraits } from "./frames.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
-import { writeRun } from "./loop.ts";
+import { recordSpend, writeRun } from "./loop.ts";
 import { canonicalJson, jobOf } from "./runs/plan.ts";
 import type { PlanJob } from "./runs/plan.ts";
 import {
@@ -1918,7 +1918,7 @@ export async function applyPlan(
         ...(unscored > 0 && { unscored }),
         ...(recordCheck && { recordCheck }),
       };
-    run.spentUsd = budget.spentUsd;
+    recordSpend(run, budget);
     const contact = await writeContact(
       runDir,
       prepared.spec,

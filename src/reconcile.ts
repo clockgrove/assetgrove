@@ -415,7 +415,7 @@ async function perCall(
     }
     if (call.costSource === "estimate" && call.id !== undefined) {
       if (Math.abs(call.ledgerUsd - cost) > EPSILON) {
-        ledger.settle(call.id, cost, call.requestId);
+        ledger.settle(call.id, cost, { requestId: call.requestId });
         corrected.push({
           requestId: call.requestId,
           ...(call.route !== undefined && { route: call.route }),

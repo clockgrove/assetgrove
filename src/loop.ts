@@ -20,7 +20,7 @@ import { pixelHash } from "./transform/run.ts";
 import { Budget, BudgetExceededError } from "./budget.ts";
 import type { CapSource } from "./budget.ts";
 import { SpendHoldError, ledgerFor, markTarget, targetOf } from "./spend.ts";
-import type { SpendLedger } from "./spend.ts";
+import type { CreditSpend, SpendLedger } from "./spend.ts";
 import { Caller, RefusingCaller, concurrentCalls } from "./calls.ts";
 import { collectOutputMismatches, outputSettingsReason } from "./image-output.ts";
 import { AskOrder } from "./concurrent.ts";
@@ -274,6 +274,8 @@ export interface RunRecord {
   capSource?: CapSource;
   estimateUsd: number;
   spentUsd: number;
+  /** What the run spent in a provider's own credits where its calls report them. */
+  credits?: CreditSpend[];
   requested: number;
   /**
    * Only candidates that passed QA. A filtered candidate is never staged: `stage` keeps its media
@@ -290,6 +292,11 @@ export interface RunRecord {
     reasons: Reason[];
     /** What the candidate cost (staged runs). */
     costUsd?: number;
+    /** The credits its calls consumed, and whether any call's cost is a list-price estimate. */
+    credits?: number;
+    costEstimated?: boolean;
+    /** Its metered calls whose provider reported no credit count: their credits are unavailable. */
+    creditsUncounted?: number;
     /** Files written for the person (turntable renders), relative to the run. */
     artifacts?: string[];
     /**
@@ -507,7 +514,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     run.filtered++;
     run.errors.push(`candidate ${index + 1}: ${message}`);
     run.stopped = /^(refused|stopped):/.test(message) ? message : `refused: ${message}`;
-    run.spentUsd = budget.spentUsd;
+    recordSpend(run, budget);
     await writeRun(runDir, run);
     throw error;
   };
@@ -740,6 +747,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           candidate: index + 1,
           reasons: qa.reasons,
           costUsd: call.records.reduce((sum, r) => sum + r.costUsd, 0),
+          ...candidateCredits(call.records),
           artifacts,
           ...(artifactNames.length > 0 && { artifactNames }),
           id,
@@ -795,7 +803,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       run.errors.push(`candidate ${index + 1}: ${message}`);
       log(`candidate ${index + 1}/${requested}: failed: ${message}`);
     } finally {
-      run.spentUsd = budget.spentUsd;
+      recordSpend(run, budget);
     }
   }
   if (fatal !== undefined) await refuse(fatal.index, fatal.error);
@@ -817,6 +825,31 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   if (contact !== undefined) run.contactSheet = contact;
   await writeRun(runDir, run);
   return { run, runDir };
+}
+
+export function recordSpend(run: RunRecord, budget: Budget): void {
+  run.spentUsd = budget.spentUsd;
+  const credits = budget.credits();
+  if (credits.length > 0) run.credits = credits;
+}
+
+/**
+ * The credits a candidate's calls consumed, whether any of them settled at a list estimate, and
+ * how many metered calls reported no credit count.
+ */
+export function candidateCredits(calls: Array<{ credits?: number | null; costSource: string }>): {
+  credits?: number;
+  costEstimated?: boolean;
+  creditsUncounted?: number;
+} {
+  const metered = calls.filter((c) => c.credits !== undefined);
+  if (metered.length === 0) return {};
+  const uncounted = metered.filter((c) => c.credits === null).length;
+  return {
+    credits: metered.reduce((sum, c) => sum + (c.credits ?? 0), 0),
+    costEstimated: metered.some((c) => c.costSource === "estimate"),
+    ...(uncounted > 0 && { creditsUncounted: uncounted }),
+  };
 }
 
 export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
