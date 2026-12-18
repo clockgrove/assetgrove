@@ -79,8 +79,9 @@ test("status names two runs of one subject and the rejection the second fixed", 
   try {
     await connectMcp(client);
     const tool = await client.callTool({ name: "status", arguments: { target } });
-    assert.deepEqual(tool.structuredContent?.["lessons"], fields.lessons);
-    assert.deepEqual(tool.structuredContent?.["openRuns"], fields.openRuns);
+    const content = tool.structuredContent as Record<string, unknown>;
+    assert.deepEqual(content["lessons"], fields.lessons);
+    assert.deepEqual(content["openRuns"], fields.openRuns);
   } finally {
     await client.close();
   }

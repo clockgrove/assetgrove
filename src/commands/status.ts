@@ -150,7 +150,16 @@ Spends nothing and writes nothing.`,
     const project = await openProject(projectDir(args.target), ctx.settings.stateDir);
 
     const biblePath = join(project.dir, BIBLE_PATH);
-    const bible = existsSync(biblePath) ? (await loadBible(biblePath)).data : undefined;
+    // A bible that cannot be read leaves the rest of the summary standing: its problem is reported.
+    let bible: Awaited<ReturnType<typeof loadBible>>["data"] | undefined;
+    let bibleProblem: string | undefined;
+    if (existsSync(biblePath)) {
+      try {
+        bible = (await loadBible(biblePath)).data;
+      } catch (error) {
+        bibleProblem = (error as Error).message;
+      }
+    }
     const names = bible
       ? [
           ...new Set([
@@ -245,6 +254,7 @@ Spends nothing and writes nothing.`,
     const fields = {
       project: project.dir,
       bible: bible ? biblePath : null,
+      ...(bibleProblem !== undefined && { bibleProblem }),
       subjects,
       approved,
       openRuns,
@@ -254,7 +264,7 @@ Spends nothing and writes nothing.`,
     };
     const human = [
       `project ${project.dir}`,
-      ...(bible ? [] : ["no bible"]),
+      ...(bible ? [] : [bibleProblem ?? "no bible"]),
       ...subjects.map(
         (s) =>
           `subject ${s.subject}: ${s.look ? `look v${s.look.version} (turnaround ${s.look.turnaround})` : "no look picked"}`,
