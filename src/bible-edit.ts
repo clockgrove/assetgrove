@@ -18,6 +18,10 @@ import {
   splitFrontMatter,
   type BibleDocument,
 } from "./bible.ts";
+import { fill, PREVIEW_MIN_PX } from "./contact.ts";
+import { drawText, textWidth } from "./image/digits.ts";
+import { createRaster, encodePng, parseHex } from "./image/raster.ts";
+import { imagePreview } from "./previews.ts";
 import { InputError } from "./errors.ts";
 import { decodeAs } from "./image/decode.ts";
 import { exifOrientation } from "./image/file-metadata.ts";
@@ -90,7 +94,47 @@ function lookNotice(document: BibleDocument, changed: boolean) {
   };
 }
 
-/** Writes the palette swatch `stage` sends with its calls, byte for byte, to `out`. No model call. */
+const PREVIEW_CELL = 192;
+const PREVIEW_PAD = 16;
+const PREVIEW_COLUMNS = 4;
+const PREVIEW_LABEL_SCALE = 4;
+const PREVIEW_LABEL_ROW = 5 * PREVIEW_LABEL_SCALE + PREVIEW_PAD;
+
+/** A phone-sized picture of the palette: large squares in a grid, each with its hex below it. */
+function renderPaletteSwatch(palette: string[]) {
+  const hexes = palette.length === 0 ? [undefined] : palette;
+  const columns = Math.min(PREVIEW_COLUMNS, hexes.length);
+  const rows = Math.ceil(hexes.length / columns);
+  const pitchX = PREVIEW_CELL + PREVIEW_PAD;
+  const pitchY = PREVIEW_CELL + PREVIEW_LABEL_ROW;
+  const raster = createRaster(
+    Math.max(PREVIEW_MIN_PX, PREVIEW_PAD + columns * pitchX),
+    Math.max(PREVIEW_MIN_PX, PREVIEW_PAD + rows * pitchY),
+  );
+  fill(raster, 0, 0, raster.width, raster.height, [245, 245, 240, 255]);
+  hexes.forEach((hex, i) => {
+    const x = PREVIEW_PAD + (i % columns) * pitchX;
+    const y = PREVIEW_PAD + Math.floor(i / columns) * pitchY;
+    fill(
+      raster,
+      x,
+      y,
+      PREVIEW_CELL,
+      PREVIEW_CELL,
+      hex ? [...parseHex(hex), 255] : [255, 255, 255, 255],
+    );
+    if (!hex) return;
+    const label = hex.replace(/^#/, "").toLowerCase();
+    const labelX = x + Math.floor((PREVIEW_CELL - textWidth(label, PREVIEW_LABEL_SCALE)) / 2);
+    drawText(raster, label, labelX, y + PREVIEW_CELL + 8, PREVIEW_LABEL_SCALE, [30, 30, 30, 255]);
+  });
+  return encodePng(raster);
+}
+
+/**
+ * Writes the palette swatch `stage` sends with its calls, byte for byte, to `out`, and beside it
+ * `<out without its extension>.preview.png`, a phone-sized picture of the same palette. No model call.
+ */
 export async function writeBibleSwatch(options: { biblePath: string; out: string }) {
   const document = await load(options.biblePath);
   const palette = biblePalette(document.data);
@@ -98,7 +142,12 @@ export async function writeBibleSwatch(options: { biblePath: string; out: string
   const out = resolve(options.out);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, swatch.bytes);
+  const previewPath = `${out.slice(0, out.length - extname(out).length)}.preview.png`;
+  await writeFile(previewPath, renderPaletteSwatch(palette));
+  const colours = palette.map((hex) => hex.replace(/^#/, "").toLowerCase()).join(", ");
+  const caption = `palette of ${basename(document.path)} v${document.data.version}: ${colours || "no colours"}, left to right, top to bottom`;
   return {
+    previews: [imagePreview(previewPath, "palette", caption)],
     bible: document.path,
     out,
     palette,

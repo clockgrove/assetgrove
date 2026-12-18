@@ -53,7 +53,7 @@ bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|ne
 bible anchor remove --bible <BIBLE.md> --path <path>
 ```
 
-`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends, and a phone-sized `<out stem>.preview.png` in `previews`. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one, returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
 
@@ -190,13 +190,13 @@ MCP tool: `apply`, arguments `plan`, `out`, `note`, `workItem`, `round`.
 stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--candidates 4] [--note <text>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Generates candidates within the cap and stages those passing QA, with reasons and provenance. Image kinds call the gateway.
+Generates candidates within the cap, staging those passing QA, with reasons and provenance. Image kinds call the gateway. 3D `previews`: `compare-views.png`, then each `compare-c<n>.png`.
 
 - Filtered candidates stay in the run (`run.json`'s `rejections`), listed under `filtered`, tinted in `contact.png`. None passing exits 5.
 - A `sprite-strip` spec needs an approved `keyPose`.
 - `fullFrame` (`still`, default with `composition`): opaque, uncut.
 - `character-3d` makes rigged, animated `.glb` candidates through Tripo (`TRIPO_API_KEY`); `prop-3d`, static props sized by `heightM` or `bounds`. With no possible `front` reference, both exit 2 before spend, `--dry-run` included: run `turnaround`.
-- Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
+- Every `.glb` candidate (also from `rig`, `lod`, `look-dev`) gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
 
 MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `cap`, `runs`, `workItem`, `round`.
 
@@ -206,7 +206,7 @@ MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `
 edit-track --track <master.wav> --bible <BIBLE.md> --profile <profile.json> [--extend <s>] [--intro <s>] [--regenerate <M:SS-M:SS>] [--remove-stem <stem>] [--add-stem <stem>] [--swap-stem <stem> --with <stem>] [--candidates 1] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Stages one edit of a picked Lyria master as `stage` does; `pick` its candidates.
+Stages one edit of a picked Lyria master as `stage` does.
 
 MCP tool: `edit_track`, arguments `track`, `bible`, `profile`, `extend`, `intro`, `regenerate`, `removeStem`, `addStem`, `swapStem`, `with`, `candidates`, `cap`, `runs`, `workItem`, `round`.
 
@@ -216,7 +216,7 @@ MCP tool: `edit_track`, arguments `track`, `bible`, `profile`, `extend`, `intro`
 stage-source --source <file> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--origin <origin.json>] [--json]
 ```
 
-Stages a file the developer has as candidate `c1`: no model call, key or spend. The spec's kind decides what the file is:
+Stages the developer's file as candidate `c1`: no model call, key or spend. The spec's kind decides what the file is:
 
 - A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
 - A single-frame kind (`still`): a PNG, JPEG, WebP or HEIC. Stages the pixels as drawn, or the [region](#image-regions)'s, as a PNG.
@@ -393,7 +393,7 @@ MCP tool: `fix_frame`, arguments `strip`, `family`, `profile`, `frame`, `from`, 
 rig --model <model.glb> --provenance <provenance.json> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--json]
 ```
 
-Re-rigs a 3D character on the target's shared skeleton (`model3d.rig`) and generates the clips its gait profiles and motions declare. Checks each clip and the model; stages one candidate to pick. Spends nothing; exits 5 when QA fails.
+Re-rigs a 3D character on the target's shared skeleton (`model3d.rig`) and generates the clips its gait profiles and motions declare. Checks each clip and the model; stages one candidate. Spends nothing; exits 5 when QA fails.
 
 MCP tool: `rig`, arguments `model`, `provenance`, `spec`, `profile`, `runs`.
 
@@ -404,7 +404,7 @@ lod --run <run dir> --candidate <id> [--profile <profile.json>] [--runs .assetgr
 lod --model <model.glb> --provenance <provenance.json> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--json]
 ```
 
-Makes the profile's detail-level chain (`model3d.lods`) and a rendition per quality tier (`model3d.tiers`). Each level keeps the skeleton, skin weights, clips and UVs; one failing its check is left out with a reason. Stages one candidate. Spends nothing; exits 5 when QA fails.
+Makes the profile's detail-level chain (`model3d.lods`) and a rendition per quality tier (`model3d.tiers`). Each level keeps the skeleton, skin weights, clips and UVs; one failing its check is left out with a reason. Stages one candidate. Free; exits 5 when QA fails.
 
 MCP tool: `lod`, arguments `run`, `candidate`, `model`, `provenance`, `spec`, `profile`, `runs`.
 
@@ -414,7 +414,7 @@ MCP tool: `lod`, arguments `run`, `candidate`, `model`, `provenance`, `spec`, `p
 look-dev --model <model.glb> --provenance <provenance.json> --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Repaints a picked 3D character's base colour in the bible's look, glosses the eyes, writes fur groom maps and seasonal tints (`model3d.groom`), and stages one candidate with before-and-after renders. Cap: the profile's `model3d.lookdev.capUsd`, else $3. Exits 5 on a failed check. See [look-dev](https://github.com/clockgrove/assetgrove/blob/main/docs/look-dev.md).
+Repaints a picked 3D character's base colour in the bible's look, glosses the eyes, writes fur groom maps and seasonal tints (`model3d.groom`), and stages one candidate; `previews` list `compare-<view>.png`. Cap: the profile's `model3d.lookdev.capUsd`, else $3. Exits 5 on a failed check. See [look-dev](https://github.com/clockgrove/assetgrove/blob/main/docs/look-dev.md).
 
 MCP tool: `look_dev`, arguments `model`, `provenance`, `spec`, `bible`, `profile`, `cap`, `runs`, `workItem`, `round`.
 

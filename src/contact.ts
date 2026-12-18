@@ -22,6 +22,7 @@ import { createRaster, decodeImage, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
 import { resampleTo } from "./image/resample.ts";
 import { blit } from "./sheet/import.ts";
+import { TURNTABLE_VIEWS } from "./model3d/render.ts";
 import { resolveStyle } from "./style.ts";
 import type { AssetSpec, TargetProfile } from "./types.ts";
 
@@ -29,6 +30,12 @@ export const CONTACT_SHEET_FILE = "contact.png";
 
 /** The edge of the square each image fits in on a candidate's comparison picture. */
 export const COMPARE_CELL_PX = 256;
+
+/** The least edge, in pixels, of every image preview a result lists: phone-sized (#1197). */
+export const PREVIEW_MIN_PX = 256;
+
+/** A staged 3D run's picture of its candidates side by side, one row per turntable angle. */
+export const VIEWS_COMPARISON_FILE = "compare-views.png";
 const COMPARE_DIGIT_SCALE = 8;
 
 /**
@@ -249,6 +256,60 @@ export function renderComparison(row: ContactRow, references: Raster[]): Raster 
 }
 
 /**
+ * The picture of candidates side by side from the same angles: a column per candidate, headed by
+ * its number, a row per turntable view labelled at its left; a candidate without a view leaves its
+ * cell empty.
+ */
+export function renderViewsComparison(
+  columns: Array<{ number: number; views: Array<Raster | undefined> }>,
+): Raster {
+  const labelW = Math.max(...TURNTABLE_VIEWS.map((v) => textWidth(v.name, DIGIT_SCALE)));
+  const imageX = PAD + labelW + PAD;
+  const headerH = 5 * COMPARE_DIGIT_SCALE + PAD;
+  const rowH = COMPARE_CELL_PX + PAD;
+  const out = createRaster(
+    Math.max(imageX + columns.length * (COMPARE_CELL_PX + PAD), PREVIEW_MIN_PX),
+    Math.max(PAD + headerH + TURNTABLE_VIEWS.length * rowH, PREVIEW_MIN_PX),
+  );
+  for (let i = 0; i < out.data.length; i += 4) out.data.set(BACKDROP, i);
+  TURNTABLE_VIEWS.forEach((view, row) => {
+    const y = PAD + headerH + row * rowH;
+    drawText(
+      out,
+      view.name,
+      PAD,
+      y + Math.floor((COMPARE_CELL_PX - 5 * DIGIT_SCALE) / 2),
+      DIGIT_SCALE,
+      INK,
+    );
+    columns.forEach((column, col) => {
+      const x = imageX + col * (COMPARE_CELL_PX + PAD);
+      fill(out, x, y, COMPARE_CELL_PX, COMPARE_CELL_PX, CELL);
+      const image = column.views[row];
+      if (!image) return;
+      const scaled = fit(image, COMPARE_CELL_PX, true);
+      blit(
+        out,
+        scaled,
+        x + Math.floor((COMPARE_CELL_PX - scaled.width) / 2),
+        y + Math.floor((COMPARE_CELL_PX - scaled.height) / 2),
+      );
+    });
+  });
+  columns.forEach((column, col) =>
+    drawDigits(
+      out,
+      String(column.number),
+      imageX + col * (COMPARE_CELL_PX + PAD),
+      PAD,
+      COMPARE_DIGIT_SCALE,
+      INK,
+    ),
+  );
+  return out;
+}
+
+/**
  * The indexes of the key frames shown for `length` items: every `flagged` index (the frames a
  * check flagged, which the person must see to judge the strip), then the rest of `count` spread
  * evenly over the frames not flagged, first and last included. Sorted; more than `count` only when
@@ -417,6 +478,29 @@ export async function writeContactRows(
   return { file: CONTACT_SHEET_FILE, cells: sheet.cells, comparisons };
 }
 
+/** Writes `VIEWS_COMPARISON_FILE` for the unfiltered candidates that have a view image. */
+async function writeViewsComparison(runDir: string, candidates: ContactCandidate[]): Promise<void> {
+  const columns = await Promise.all(
+    candidates
+      .filter((c) => c.filteredBy === undefined)
+      .map(async (c, index) => {
+        const views = await Promise.all(
+          TURNTABLE_VIEWS.map(async (view) => {
+            const artifact = (c.artifacts ?? []).find(
+              (a) => a.split("/").pop() === `${view.name}.png`,
+            );
+            return artifact
+              ? tryDecode(new Uint8Array(await readFile(join(runDir, artifact))))
+              : undefined;
+          }),
+        );
+        return { number: candidateNumber(c.id, index + 1), views };
+      }),
+  );
+  if (columns.some((c) => c.views.some((v) => v)))
+    await writeFile(join(runDir, VIEWS_COMPARISON_FILE), encodePng(renderViewsComparison(columns)));
+}
+
 /**
  * Writes the contact sheet of a run's staged candidates: stills beside `references` (image
  * bytes), a row of key frames per strip, turntable frames per 3D character; and with references,
@@ -444,6 +528,7 @@ export async function writeContact(
       });
   }
   const refs = references.map(tryDecode).filter((r): r is Raster => r !== undefined);
+  if (mediaOf(spec.kind, traits) === "model") await writeViewsComparison(runDir, candidates);
   // A waveform beside pictures compares nothing: an audio candidate's preview is its master.
   return (
     await writeContactRows(runDir, rows, refs, {

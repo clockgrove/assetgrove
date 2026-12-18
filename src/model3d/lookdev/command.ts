@@ -11,6 +11,7 @@ import { Budget, BudgetExceededError } from "../../budget.ts";
 import { Caller, concurrentCalls, HeldCalls } from "../../calls.ts";
 import { runConcurrently } from "../../concurrent.ts";
 import { InputError, ProviderError } from "../../errors.ts";
+import { PREVIEW_MIN_PX } from "../../contact.ts";
 import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
 import { identityReason, identitySettings3d, scoreIdentity } from "../../identity.ts";
@@ -2032,7 +2033,9 @@ export async function lookDev(
     const height = before.height;
     artifacts.push({
       name: `compare-${name}.png`,
-      bytes: encodePng(sideBySide([...(ref ? [ref] : []), before, ...afters], height)),
+      bytes: encodePng(
+        sideBySide([...(ref ? [ref] : []), before, ...afters], Math.max(height, PREVIEW_MIN_PX)),
+      ),
     });
     artifacts.push({ name: `before-${name}.png`, bytes: encodePng(before) });
     plan.seasons.forEach((s, k) =>

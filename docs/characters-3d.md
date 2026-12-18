@@ -103,7 +103,7 @@ A candidate that fails a filtering check is not staged. The run's `rejections` l
 
 ### Phone preview
 
-The render folder also holds `<subject>-c<n>.usdz`, listed with the clip loops in [`previews`](library.md#facets-and-staged-candidate-links): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in the chat; saved to Files and opened there, it can be placed in the room.
+The render folder also holds `<subject>-c<n>.usdz`, listed with the clip loops in [`previews`](library.md#facets-and-staged-candidate-links): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in chat; opened from Files, it stands in the room. `compare-views.png` shows candidates per angle.
 
 ## Core's model checks
 

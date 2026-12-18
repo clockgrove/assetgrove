@@ -20,6 +20,8 @@ import script from "../fixtures/lookdev-script.ts";
 import { OVERLAP_TIMEOUT, assertSerialOrder, overlapCalls } from "../fixtures/overlap.ts";
 import { parseGlb } from "../../src/model3d/glb.ts";
 import { sha256 } from "../../src/request.ts";
+import type { PickPreview } from "../../src/previews.ts";
+import { assertPhoneSized } from "../fixtures/previews.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 import {
@@ -395,6 +397,13 @@ test("look-dev gives a rigged model its look, maps and eyes; pick hands it all o
   // Core's checks read the painted model with its side maps, and hold its skin to the template.
   assert.match(checks["rig-template"]!.reason, /match the rig template .*quadruped\.json/);
   assert.equal(run["profileDir"], w.dir);
+  const shown = run["previews"].filter((p: PickPreview) => p.shows === "before-after");
+  assert.deepEqual(
+    shown.map((p: PickPreview) => [p.candidate, /compare-([a-z-]+)\.png$/.exec(p.path)?.[1]]),
+    ["front", "three-quarter", "side", "back", "close-up"].map((view) => [c.id, view]),
+  );
+  assert.ok(shown.every((p: PickPreview) => p.caption.length > 0));
+  assertPhoneSized(run["previews"]);
 
   const fields = c.sidecars.map((s: { field: string }) => s.field);
   for (const season of ["summer", "winter"]) {

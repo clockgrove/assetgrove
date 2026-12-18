@@ -6,12 +6,14 @@ import { mp4Frames } from "./fixtures/mp4.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { pickRequest } from "../src/commands/pick.ts";
 import type { CliCallResult } from "../src/testing/cli.ts";
+import { assertPhoneSized } from "./fixtures/previews.ts";
+import type { PickPreview } from "../src/previews.ts";
 import { loadStyleBible } from "../src/inputs.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
@@ -483,6 +485,12 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     (run["previews"] as Array<Record<string, string>>).filter((p) => p["candidate"] === "c1"),
     previews,
   );
+  const first = (run["previews"] as Array<Record<string, string>>)[0]!;
+  assert.deepEqual(
+    [first["shows"], first["candidate"], basename(first["path"]!)],
+    ["candidates", undefined, "compare-views.png"],
+  );
+  assertPhoneSized(run["previews"] as PickPreview[]);
   // The staged file is the rigged, animated glb with a single root and the family's clip name.
   const staged = new Uint8Array(await readFile(join(w.runs, run["runId"], c1.file)));
   const glb = parseGlb(staged);

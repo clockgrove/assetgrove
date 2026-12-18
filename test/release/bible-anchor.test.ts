@@ -12,6 +12,7 @@ import { paletteSwatch, sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { gitTarget } from "../fixtures/git.ts";
+import { assertPhoneSized } from "../fixtures/previews.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a parsed result document
@@ -33,6 +34,12 @@ test("bible swatch writes the swatch stage sends, byte for byte, through the CLI
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.deepEqual(new Uint8Array(await readFile(out)), sent);
   assert.equal(doc(r.stdout).out, out);
+  const { previews } = JSON.parse(r.stdout);
+  assert.deepEqual(
+    previews.map((p: { shows: string; path: string }) => [p.shows, p.path]),
+    [["palette", join(w.dir, "out", "swatch.preview.png")]],
+  );
+  assertPhoneSized(previews);
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
   const viaMcp = join(w.dir, "mcp.png");
