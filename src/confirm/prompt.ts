@@ -221,7 +221,7 @@ function previewSentence(value: unknown): string | undefined {
     const name = (p.path as string).split(/[\\/]/).pop() ?? "";
     return `${plainText(p.caption as string)} (${plainText(name)})`;
   });
-  return `${items.length} preview${items.length === 1 ? "" : "s"} of what this picks sent to you above: ${each.join(", ")}`;
+  return `- ${items.length} preview${items.length === 1 ? "" : "s"} of what this picks sent to you above: ${each.join(", ")}`;
 }
 
 /**

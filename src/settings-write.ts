@@ -20,6 +20,7 @@ import {
   bindingWords,
   currentBinding,
   envUses,
+  loopbackProxy,
   refusedVariables,
   withConfigOverride,
 } from "./env.ts";
@@ -460,7 +461,22 @@ export function changeFields(change: SettingsChange): string[] {
   ];
 }
 
-/** One plain line per change, for a form: no path, digest or value. */
+/**
+ * An allowed variable as a form shows it: a proxy by its host (no scheme, no credentials), a file
+ * by its name; never a path, URI or sha256, which the terminal prompt and the record still carry.
+ */
+function plainBinding(entry: AllowedVariable): string {
+  if (entry.value === undefined) return entry.name;
+  let value: string;
+  try {
+    value = new URL(entry.value).host;
+  } catch {
+    value = entry.value.split(/[\\/]/).pop() ?? "";
+  }
+  return `${entry.name} = ${value}${loopbackProxy(entry) ? " (any port)" : ""}`;
+}
+
+/** One plain line per change, for a form: no path, digest or URI. */
 function changePoints(change: SettingsChange): string[] {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const points: string[] = [];
@@ -475,7 +491,7 @@ function changePoints(change: SettingsChange): string[] {
   }
   if (change.allowEnvironment !== undefined)
     points.push(
-      `Allow ${change.allowEnvironment.map((entry) => entry.name).join(", ")} for the value shown`,
+      `Allow ${change.allowEnvironment.map(plainBinding).join(", ")}; whoever runs that proxy or certificate can read every key sent through it`,
     );
   if (change.acknowledgeHolds !== undefined)
     points.push(
