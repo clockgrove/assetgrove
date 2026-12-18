@@ -4,14 +4,20 @@
  * cancelled the form, or that none could be shown.
  */
 import "./fixtures/env.ts";
-import { settingsPath, useAttended } from "./fixtures/env.ts";
+import { approve, approveProfile, settingsPath, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
 import { formOutcome } from "../src/confirm/mcp.ts";
 import { shownId } from "../src/confirm/prompt.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
+import type { McpServerOptions } from "../src/testing/mcp.ts";
+import { gitTarget } from "./fixtures/git.ts";
+import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
@@ -24,7 +30,10 @@ after(async () => {
 });
 
 /** The in-process server; with `answer` the client declares form elicitation and answers so. */
-async function connect(answer?: Answer): Promise<{ client: Client; forms: Form[] }> {
+async function connect(
+  answer?: Answer,
+  server?: McpServerOptions,
+): Promise<{ client: Client; forms: Form[] }> {
   const forms: Form[] = [];
   const client = new Client(
     { name: "forms-test", version: "0" },
@@ -38,7 +47,7 @@ async function connect(answer?: Answer): Promise<{ client: Client; forms: Form[]
       forms.push(request.params);
       return answer(request.params);
     });
-  await connectMcp(client);
+  await connectMcp(client, server);
   clients.push(client);
   return { client, forms };
 }
@@ -104,4 +113,72 @@ test("a declined, a cancelled or an unshowable form says so in the result's form
   // A form submitted without confirming (approve false, candidate none) declines.
   assert.equal(formOutcome({ action: "accept" }, "confirmation_declined"), "declined");
   assert.equal(formOutcome(undefined, undefined), undefined);
+});
+
+const script = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
+approve(script);
+
+test("one pick form keeps a candidate and approves it: the record binds the candidate and the approval; final off leaves review pending", async () => {
+  const world = await syntheticWorld();
+  after(() => rm(world.dir, { recursive: true, force: true }));
+  gitTarget(world.targetDir);
+  approveProfile(world.profile, { targetDir: world.targetDir, profileDir: world.dir });
+  const [spec, bible, profile] = ["spec.json", "BIBLE.md", "profile.json"].map((f) =>
+    join(f === "BIBLE.md" ? world.bibleDir : world.dir, f),
+  ) as [string, string, string];
+  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeStyleBible(bible, world.bible);
+  await writeFile(profile, JSON.stringify(world.profile));
+  let final = true;
+  const { client, forms } = await connect(
+    () => ({ action: "accept", content: { candidate: "c1", final } }),
+    { target: world.targetDir, providerScript: script },
+  );
+  const runDirs: string[] = [];
+  for (const round of [1, 2]) {
+    const staged = await client.callTool({
+      name: "stage",
+      arguments: { spec, bible, profile, runs: world.runsDir, candidates: 2, round },
+    });
+    const doc = staged.structuredContent as Doc;
+    assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
+    runDirs.push(doc["runDir"] as string);
+  }
+  useAttended();
+  for (const keep of [true, false]) {
+    final = keep;
+    forms.length = 0;
+    const runDir = runDirs[keep ? 0 : 1]!;
+    const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
+    const picked = await client.callTool({
+      name: "pick",
+      arguments: { run: runDir, target: world.targetDir, candidate: "c1" },
+    });
+    const done = picked.structuredContent as Doc;
+    assert.equal(done["exitCode"], 0, JSON.stringify(done["error"]));
+    assert.equal(forms.length, 1, "one form records the pick and the approval");
+    assert.ok("final" in (forms[0]!.requestedSchema as Doc)["properties"]);
+    const record = done["confirmation"] as Doc;
+    assert.equal(record["choice"], "c1");
+    assert.equal(record["method"], "elicitation");
+    assert.equal(record["approved"], keep);
+    if (!keep) {
+      assert.equal(done["approval"], undefined);
+      assert.notEqual(done["library"].state, "approved");
+      continue;
+    }
+    const approval = done["approval"] as Doc;
+    assert.equal(approval["state"], "approved");
+    const staged1 = run.candidates.find((c: Doc) => c.id === "c1").sha256;
+    assert.equal(done["candidate"].sha256, staged1);
+    assert.equal(approval["sha256"], done["library"].sha256);
+    assert.equal(approval["annotation"]["action"], "approve");
+    const file = (approval["files"] as string[]).find((f) => f.endsWith(".review.json"))!;
+    const review = JSON.parse(await readFile(file, "utf8")) as { first: { items: Doc[] } };
+    const approved = review.first.items.find((a) => a["ag:action"] === "approve")!;
+    assert.deepEqual(approved["ag:confirmation"], {
+      method: "elicitation",
+      digest: record["digest"],
+    });
+  }
 });
