@@ -217,6 +217,8 @@ export interface SettingsChangeArgs {
   runUsd?: number;
   dailyUsd?: number;
   workItemUsd?: number;
+  /** The absolute path of the FFmpeg executable (audio.ffmpeg). */
+  ffmpeg?: string;
   /** The CLI's `--limit`, one per provider: `provider=<id>,kind=<kind>[,usd=...][,period=...]`. */
   limit?: string[];
   /** The tool's limits, one per provider. */
@@ -338,6 +340,7 @@ export function proposedChange(
   );
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(args.ffmpeg !== undefined && { ffmpeg: args.ffmpeg }),
     ...(limits.length > 0 && { limits }),
     ...(rates.length > 0 && { rates }),
     // Each name is bound to its value here, never to one the caller gives.
@@ -492,9 +495,10 @@ export const settingsChangeCommand = defineCommand<SettingsChangeArgs>({
   name: "settings change",
   tool: "settings_change",
   summary:
-    "propose caps, provider limits and rates, allowed environment variables, hold or file acknowledgements or extension packs for a person to confirm once",
+    "propose caps, the FFmpeg path, provider limits and rates, allowed environment variables, hold or file acknowledgements or extension packs for a person to confirm once",
   details: `Proposes a change to the developer settings that only a person's confirmation writes,
-all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), a limit for
+all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), the FFmpeg executable (--ffmpeg <absolute path>, written to
+audio.ffmpeg), a limit for
 each provider named (--limit ${LIMIT_FLAG_FORMAT},
 repeatable, one per provider; the tool's limits argument, a list of {provider, kind, usd?,
 period?, acceptUnlimited?}), a USD price per credit for each provider named (--rate ${RATE_FLAG_FORMAT},
@@ -526,14 +530,14 @@ terminal); error.confirmation holds that command (confirmCommand), the field pat
 confirmation_required and write nothing. Declining exits 8 confirmation_declined.
 
 One confirmation writes every field in one write of the file, or none when any is refused. It
-writes only those fields and a confirmedBy entry per field path (caps.<field> per cap,
+writes only those fields and a confirmedBy entry per field path (caps.<field> per cap, audio.ffmpeg,
 providers.<id>.limit per provider, environment.allow, extensions.<package> per package added); every other byte of
 the file stays as it was. A limit for a core adapter id with no provider entry creates the entry
 with only limit. Kind unlimited is written only with acceptUnlimited true; without it that limit
 is listed under notWritten, as the confirmation said. With no settings file, a write creates one;
 the result names its path.
 
-Exits 2, before anything is asked, for a --limit not written as above, two limits naming one
+Exits 2, before anything is asked, for an --ffmpeg that is not the absolute path of an existing file, a --limit not written as above, two limits naming one
 provider, an amount that would print with an exponent (1e21 and over, or under 0.000001), a
 period that is not one word of 1 to 40 letters, digits, hyphens or underscores starting with a
 letter or digit (any other is a hand edit of the file), a shown value holding a control character,
@@ -557,6 +561,12 @@ not 40 or 64 hex digits, a variable to allow that is not a refused one, or a pac
         type: "number",
         description: "the proposed work-item cap (caps.workItemUsd), USD",
         minimum: 0,
+      },
+      ffmpeg: {
+        type: "string",
+        description:
+          "the proposed absolute path of the FFmpeg executable (audio.ffmpeg); it must be an existing file",
+        placeholder: "<path>",
       },
       limit: {
         type: "array",

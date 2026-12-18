@@ -19,7 +19,7 @@ Every path read from a card, a review record, or an index or log row must resolv
 
 A media file that is a Git LFS pointer counts as present, and its oid is the media's sha256. Its bytes come from the local LFS object store when that object matches the pointer; otherwise the read reports a pointer with no bytes. A file that starts like a pointer but fails the strict parse exits 2 `invalid_input`. Reading media never runs `git lfs` or fetches, and never returns pointer text as media.
 
-**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS or LFS hooks is a step for the person; `init` never runs `git lfs install`, commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
+**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS is a step for the person. Missing LFS hooks are installed by `init --lfs-hooks` (`git lfs install --local`), which setup passes; `init` never commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
 
 - `filter=lfs diff=lfs merge=lfs -text` for `*.png`, `*.jpg`, `*.jpeg`, `*.webp`, `*.gif`, `*.glb`, `*.ktx2`, `*.wav`, `*.ogg`, `*.opus`, `*.m4a`;
 - `text eol=lf` for `*.md`, `*.review.json`, `*.provenance.json`;
@@ -261,6 +261,10 @@ Every library write rewrites the report: a pick, `write-families`, `library adop
 - **Card.** The first hand-off sets `title` (else the asset id), `description` and `tags` from the spec's `fields`.
 - **Recovery.** Re-running the pick completes a half-finished hand-off without appending the version twice.
 
+### Final picks
+
+The MCP form has a Boolean `final`, on by default: it records the pick and approves the written version in the same form, with the same `assessing` annotation `approve` writes. Off, the pick is not final and review stays pending until `approve`. A turnaround pick is never final, and a `--duplicate existing-version` selection writes nothing and offers no `final`. A target pick's digest also covers the target asset's review-record head, so a record that changes after the form makes the pick ask again. Only the MCP form approves along with a pick.
+
 ### Batch picks
 
 `pick --batch <file.json>` (tool `pick_batch`, argument `entries`) picks one candidate from each of several runs with one confirmation. The form lists each entry's subject, run, candidate and whether it approves an identity lock. Changed bytes or a changed list exit 2 `plan_changed`. Headless settings answer a batch only where they would answer every entry alone.
@@ -342,7 +346,7 @@ asset://<game>/                          views, counts and the root index.md
 
 Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates; reading one returns the full bytes, checked against the recorded sha256. A link never approves anything.
 
-Forms hold no pictures: a run's result `previews` lists what to send first, captioned by asset and candidate: `compare-c<n>.png`, the audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and MP4 loops. The pick form names its pick's by caption and file. `previewsSkipped` says why loops are missing; `previewsError`, why all are.
+Forms hold no pictures: a run's result `previews` lists what to send first, captioned by asset and candidate: `compare-c<n>.png`, the audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and MP4 loops. The 3D `compare-views.png` shows candidates side by side from the same angles, look-dev lists `compare-<view>.png`, each loop has a `<loop>-frames.png` of its numbered frames, and `bible swatch` lists `<out stem>.preview.png`. Image previews carry `width` and `height`, at least 256 px. The pick form names its pick's by caption and file. `previewsSkipped` says why loops are missing; `previewsError`, why all are.
 
 ## Read-only MCP mounting
 
@@ -354,7 +358,7 @@ Forms hold no pictures: a run's result `previews` lists what to send first, capt
 
 - **`review`** appends one annotation and needs no confirmation: `--comment <text>`, `--reply <id> --comment <text>`, `--resolve <id>`, `--reject <reason>` or `--placeholder`. A comment on a version may carry [anchors](#anchors): `--frames <from>-<to>`, `--cell <column>,<row>` or `--time <start>,<end>`. `--placeholder` marks that exact version, and a release `deliver` refuses it ([transform.md](transform.md)).
 - **`library worklist`** (read-only) lists every `editing` or `commenting` note of `--target`'s library, sorted by asset, then time. Each note has its `state` (`open` or `resolved`), anchor, and `source` version with an `asset://` link. A `resolution`, when recorded, names the answering version or the `resolve` annotation. `--open` lists only open notes.
-- **`approve`** needs a person's pick confirmation; headless settings get exit 8 `confirmation_required`. The digest covers the record's last line, so a record that changes first exits 2 `plan_changed`. It appends an `assessing` annotation and rewrites the card's `state`, `verified` and `lock`.
+- **`approve`** is for a pick left not final or an older version. It needs a person's pick confirmation; headless settings get exit 8 `confirmation_required`. The digest covers the record's last line, so a record that changes first exits 2 `plan_changed`. It appends an `assessing` annotation and rewrites the card's `state`, `verified` and `lock`.
 - **`library adopt`** makes a person's hand edit the asset's next version: `library adopt <address> --original <file>`, or `--asset <id>`. `--original` is the AI-made version the card locks.
   - The free QA checks run on the edit with the spec and profile of the run that made the asset. Partial alpha fails only under a `binary` alpha style. An audio edit must be a WAV. A failure exits 5 `qa_found_nothing`.
   - A person confirms it, never headless settings. The digest covers the run and its profile, so a changed run asks again.

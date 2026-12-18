@@ -240,6 +240,8 @@ export interface StagedCandidate {
 
 export interface RunRecord {
   runId: string;
+  /** The kind of run when it is not a stage run; absent on a stage run (old records have none). */
+  kind?: "look-dev";
   /** The run directory this record is in (`<runs>/r-<16 hex>/` for a planned request). */
   runDir?: string;
   /** The prompt policy's check of the request's prompt text (planned runs). */

@@ -167,7 +167,7 @@ pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible BI
 ```
 
 1. **The clip.** One `video` call asks for 5 s from the spec's `keyPose`, else `--first-frame`, else the subject's first lock reference. `--last-frame` sets the end frame. Transparency is flattened onto `#e8e8e8`. The job handle is journalled, so a resumed run collects the same clip.
-2. **Frames.** The developer's FFmpeg (`audio.ffmpeg`) decodes the clip as the tool `video:ffmpeg`, approved once before the clip is paid for ([settings.md](settings.md)). Frames come out 512 px tall.
+2. **Frames.** The developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH) decodes the clip as the tool `video:ffmpeg`, approved once before the clip is paid for ([settings.md](settings.md)). Frames come out 512 px tall.
 3. **The loop.** One loop is the shortest stretch of at least `frames.count` frames that leaves the first pose and returns. With `--last-frame`, it is the whole clip less that frame. `frames.count` frames are taken evenly over it. A template with `loop: false` takes them over the whole clip, both ends included.
 4. **Import.** The frames are laid out as a grid sheet and imported as a generated sheet.
 

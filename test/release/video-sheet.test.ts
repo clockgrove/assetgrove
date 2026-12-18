@@ -9,9 +9,9 @@ import { approve, approveCommand, approveProfile, writeSettings } from "../fixtu
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { delimiter, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
 import type { ArtBible } from "../../src/bible.ts";
@@ -29,12 +29,9 @@ import {
 import type { AssetSpec } from "../../src/types.ts";
 import { cli } from "../../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
-const found = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const executable = found === undefined ? undefined : realpathSync(found);
+const executable = ffmpegExecutable;
 
 async function files(assetSpec: AssetSpec = shelterSpec, edit?: (bible: ArtBible) => void) {
   const world = await syntheticWorld();

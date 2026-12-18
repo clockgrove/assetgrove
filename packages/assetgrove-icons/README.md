@@ -1,20 +1,40 @@
+<img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/icon.png" alt="Assetgrove logo" width="96">
+
 # @clockgrove/assetgrove-icons
 
-The icons pack for Assetgrove: one icon per asset, at one size, checked for contrast against the backgrounds it will sit on.
+One icon per asset, at one size, checked for contrast against the backgrounds it will sit on.
 
-## Install
+> Pre-1.0: this is a release candidate (1.0.0-rc.N on the `next` dist-tag). It may change before 1.0.
+
+## Quick start
+
+Requirements: Node 22.12 or later, a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
 
 ```sh
-npm install -D @clockgrove/assetgrove-icons@<v>
+npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-icons@next
 ```
 
-`<v>` is the version of `@clockgrove/assetgrove` you use. List the pack under `extensions` in the developer settings:
+List the pack under `extensions` in the developer settings:
 
 ```json
 { "extensions": ["@clockgrove/assetgrove-icons"] }
 ```
 
-## The `icons:family` kind
+Or let core install and list it in one step: `npx assetgrove extensions add icons`.
+
+Set up Claude Code and the MCP server. This registers `npx assetgrove mcp` (which serves every command, and this pack's kinds, as MCP tools) at user scope with your key in its `env`:
+
+```sh
+npx assetgrove keys --harness claude-code --providers vercel-ai-gateway
+```
+
+Restart Claude Code, then ask it to plan an asset of the kind below. The pack's `assetgrove-icons` skill ([SKILL.md](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-icons/skills/assetgrove-icons/SKILL.md)) tells the agent how. More in the [quick start](https://github.com/clockgrove/assetgrove/blob/main/docs/quick-start.md) and [keys](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md).
+
+## What is in the box
+
+The `icons:family` kind, two checks, two operations and the `assetgrove-icons` skill.
+
+### The `icons:family` kind
 
 An icon family is the assets that share a `subject`. Each asset is one icon:
 
@@ -44,9 +64,9 @@ The target profile needs a `kinds["icons:family"]` block, or plan exits 2 `inval
 
 Generate it as any asset, with `stage`. One `icons:still` call (role `image`) draws the icon. The pack scales it to fit `size` square, centred, and applies the profile's alpha and colour rule. It sets no typed call parameters, so any image route works.
 
-## Checks
+### Checks
 
-### `icons:boundary-contrast`
+#### `icons:boundary-contrast`
 
 Exact, free, and it filters. For each background, the icon is composited over it and its boundary is found at the profile's `style.alpha.threshold`:
 
@@ -64,42 +84,30 @@ The check fails when the lowest WCAG 2.2 contrast ratio between those pairs is b
 
 The check uses WCAG's formula but does not prove WCAG conformance, which depends on what the icon conveys and its real surroundings.
 
-### `icons:identifiable`
+#### `icons:identifiable`
 
-A model check, advisory. For each background it asks one boolean decision (operation `icons:identify`, role `decisions`): is the icon recognisable as its subject? The pack ships no stability entry, so its reasons never filter ([QA checks](../../docs/extensions.md#qa-checks)).
+A model check, advisory. For each background it asks one boolean decision (operation `icons:identify`, role `decisions`): is the icon recognisable as its subject? The pack ships no stability entry, so its reasons never filter ([QA checks](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md#qa-checks)).
 
-## Family consistency
+### Family consistency
 
-Audit the family's folder; there is no family check:
+Audit the family's folder (here the `potion` family of the game `my-game`); there is no family check:
 
 ```sh
-npx assetgrove audit asset://<game>/by-subject/<family>/ --dry-run
-npx assetgrove audit asset://<game>/by-subject/<family>/
+npx assetgrove audit asset://my-game/by-subject/potion/ --dry-run
+npx assetgrove audit asset://my-game/by-subject/potion/
 ```
 
 The audit scores each member's style against the bible and the other members, and reports the spread. `--dry-run` prints the forecast.
 
-## Routing
+### Routing
 
 | Operation        | Setting                    | Role without it |
 | ---------------- | -------------------------- | --------------- |
 | `icons:still`    | `routes["icons:still"]`    | `image`         |
 | `icons:identify` | `routes["icons:identify"]` | `decisions`     |
 
-## Limits
+### Limits
 
 One icon size per profile. To pack icons onto shared atlas pages, list core's `atlas-pack` hand-off preset in the target profile.
 
-## Extension API
-
-The package declares `"assetgrove": { "api": 3 }` and a peer range on `@clockgrove/assetgrove`. It declares extension `icons` with the kind `icons:family`, its operations `icons:still` and `icons:identify`, and its two checks.
-
-## Development
-
-```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm check
-pnpm test
-```
-
-The tests use the scripted provider and never call a model.
+See the [extension docs](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md) for how packs plug into Assetgrove.

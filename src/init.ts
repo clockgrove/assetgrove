@@ -16,7 +16,14 @@ import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
 import { libraryConfig } from "./library/write.ts";
-import { lfsHooksInstalled, lfsSize, lfsVersion, requireWorkTree, withBlock } from "./gitlfs.ts";
+import {
+  installLfsHooks,
+  lfsHooksInstalled,
+  lfsSize,
+  lfsVersion,
+  requireWorkTree,
+  withBlock,
+} from "./gitlfs.ts";
 import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
 import {
   adapterKeyEnv,
@@ -224,6 +231,8 @@ export interface InitOptions {
   look?: string;
   /** The subjects are real: the bible and its presets get {@link REAL_SUBJECTS_REALISM}. */
   realSubjects?: boolean;
+  /** Run `git lfs install --local` in the repository when its Git LFS hooks are not set. */
+  lfsHooks?: boolean;
   /** Write nothing: report each file with the status the same call without it would give. */
   preview?: boolean;
 }
@@ -677,7 +686,7 @@ export async function writeProjectFiles(given: InitOptions): Promise<InitFile[]>
 const mib = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
 
 /** The Git LFS steps: the install, the hooks, and the metering notice with the library's size. */
-function gitSteps(root: string): InitStep[] {
+function gitSteps(root: string, lfsHooks: boolean, preview: boolean): InitStep[] {
   const version = lfsVersion(root);
   if (version === undefined) {
     return [
@@ -698,13 +707,32 @@ function gitSteps(root: string): InitStep[] {
   }
   const steps: InitStep[] = [{ id: "git-lfs", status: "done", detail: `${version} is installed.` }];
   if (!lfsHooksInstalled(root)) {
-    steps.push({
-      id: "git-lfs-install",
-      status: "needs-person",
-      command: "git lfs install",
-      detail:
-        "Git LFS hooks are not installed in this repository. Run git lfs install yourself; init never does.",
-    });
+    const manual = "Git LFS hooks are not installed in this repository.";
+    const failure = lfsHooks && !preview ? installLfsHooks(root) : undefined;
+    if (lfsHooks && preview)
+      steps.push({
+        id: "git-lfs-install",
+        status: "to-run",
+        command: "git lfs install --local",
+        detail: `${manual} The same call without preview installs them.`,
+      });
+    else if (lfsHooks && failure === undefined)
+      steps.push({
+        id: "git-lfs-install",
+        status: "done",
+        command: "git lfs install --local",
+        detail: "Git LFS hooks installed in this repository.",
+      });
+    else
+      steps.push({
+        id: "git-lfs-install",
+        status: "needs-person",
+        command: "git lfs install",
+        detail:
+          failure !== undefined
+            ? `${manual} git lfs install --local failed (${failure.code}): ${failure.message}`
+            : `${manual} Run git lfs install yourself; init does only with --lfs-hooks.`,
+      });
   }
   steps.push({
     id: "notice.lfs-metering",
@@ -751,12 +779,13 @@ function filesStep(
 
 /** The call that writes what a preview listed: the same options without `preview`. */
 function applyCall(given: InitOptions): NonNullable<InitResult["apply"]> {
-  const { directory, providers, overwrite, realSubjects, preview: _, ...text } = given;
+  const { directory, providers, overwrite, realSubjects, lfsHooks, preview: _, ...text } = given;
   const args: Record<string, unknown> = {
     directory: resolve(directory),
     ...text,
     ...(providers !== undefined && { providers: providers.join(",") }),
     ...(realSubjects && { realSubjects: true }),
+    ...(lfsHooks && { lfsHooks: true }),
     ...(overwrite && { overwrite: true }),
   };
   const flag = (name: string) => `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
@@ -1022,7 +1051,7 @@ export async function initProject(
       suggestedRoutes: suggested.routes,
       promptPolicyRoute: policy,
     },
-    ...gitSteps(root),
+    ...gitSteps(root, options.lfsHooks === true, options.preview === true),
     {
       id: "spend-check",
       status: "to-run",

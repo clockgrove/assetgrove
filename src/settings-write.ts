@@ -6,9 +6,9 @@
  * those fields and one `confirmedBy` entry per field path, so every other byte stays as it was. A
  * limit for a core adapter id with no provider entry creates the entry with only `limit`.
  */
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from "jsonc-parser";
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
@@ -66,6 +66,8 @@ export interface ProposedRate {
  */
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
+  /** The absolute path of the FFmpeg executable, written to `audio.ffmpeg`. */
+  ffmpeg?: string;
   limits?: ProposedLimit[];
   rates?: ProposedRate[];
   allowEnvironment?: AllowedVariable[];
@@ -179,6 +181,7 @@ export function checkChange(
   const allow = change.allowEnvironment ?? [];
   if (
     caps.length === 0 &&
+    change.ffmpeg === undefined &&
     limits.length === 0 &&
     rates.length === 0 &&
     allow.length === 0 &&
@@ -187,7 +190,7 @@ export function checkChange(
     packs.length === 0
   )
     throw new InputError(
-      "settings change proposes nothing: give a cap, a provider limit, a provider's rate, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
+      "settings change proposes nothing: give a cap, an FFmpeg path, a provider limit, a provider's rate, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
   checkAllow(allow, settings, proposedIn);
   for (const pack of packs) {
@@ -200,6 +203,18 @@ export function checkChange(
   for (const [field, value] of caps) {
     if (!(CAP_FIELDS as readonly string[]).includes(field) || !usd(value))
       throw new InputError(`caps.${field} must be ${USD_RULE}`);
+  }
+  if (change.ffmpeg !== undefined) {
+    const file = change.ffmpeg;
+    if (
+      typeof file !== "string" ||
+      UNSHOWABLE.test(file) ||
+      !isAbsolute(file) ||
+      !statSync(file, { throwIfNoEntry: false })?.isFile()
+    )
+      throw new InputError(
+        "audio.ffmpeg must be the absolute path of an existing file, with no control characters",
+      );
   }
   checkShownLimits(limits);
   for (const { provider, limit } of limits) {
@@ -409,6 +424,7 @@ export function normalChange(change: SettingsChange): SettingsChange {
     .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(change.ffmpeg !== undefined && { ffmpeg: change.ffmpeg }),
     ...(limits.length > 0 && { limits }),
     ...(rates.length > 0 && { rates }),
     ...(allow.length > 0 && { allowEnvironment: allow }),
@@ -467,6 +483,8 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
   const details: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(change.caps ?? {}))
     details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${amountWords(value)}`;
+  if (change.ffmpeg !== undefined)
+    details["audio.ffmpeg"] = `FFmpeg executable at ${change.ffmpeg}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
   for (const { provider, usdPerCredit } of change.rates ?? [])
@@ -498,6 +516,7 @@ function unaccepted(limit: ProviderLimit): boolean {
 export function changeFields(change: SettingsChange): string[] {
   return [
     ...Object.keys(change.caps ?? {}).map((field) => `caps.${field}`),
+    ...(change.ffmpeg !== undefined ? ["audio.ffmpeg"] : []),
     ...(change.limits ?? [])
       .filter((proposed) => !unaccepted(proposed.limit))
       .map((proposed) => limitField(proposed.provider)),
@@ -680,6 +699,12 @@ export function editedChange(
   const caps: Partial<Record<CapField, number>> = {};
   for (const [field, value] of Object.entries(proposed.caps ?? {}))
     caps[field as CapField] = number(field, value)!;
+  let ffmpeg = proposed.ffmpeg;
+  const listedFfmpeg = content["ffmpeg"];
+  if (ffmpeg !== undefined && listedFfmpeg !== undefined) {
+    if (typeof listedFfmpeg !== "string") throw new InputError("the form's ffmpeg must be text");
+    ffmpeg = listedFfmpeg;
+  }
   const limits = (proposed.limits ?? []).map(({ provider, limit: was }, i): ProposedLimit => {
     const field = (part: Parameters<typeof limitFormField>[1]) => limitFormField(i, part);
     const kind = content[field("Kind")] ?? was.kind;
@@ -759,6 +784,7 @@ export function editedChange(
   }
   return normalChange({
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(ffmpeg !== undefined && { ffmpeg }),
     ...(limits.length > 0 && { limits }),
     ...(rates.length > 0 && { rates }),
     ...(allow !== undefined && allow.length > 0 && { allowEnvironment: allow }),
@@ -903,6 +929,10 @@ export async function applySettingsChange(
     if (value === undefined) continue;
     set(["caps", field], value);
     written.push(`caps.${field}`);
+  }
+  if (change.ffmpeg !== undefined) {
+    set(["audio", "ffmpeg"], change.ffmpeg);
+    written.push("audio.ffmpeg");
   }
   for (const { provider, limit } of change.limits ?? []) {
     const field = limitField(provider);

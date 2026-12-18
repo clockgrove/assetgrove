@@ -339,12 +339,18 @@ test("the guide disclaims Godot endorsement and uses no endorsement wording else
 });
 
 test("the README, the Godot skill and the Godot pack's README link the guide", async () => {
-  assert.match(await read(join(repo, "README.md")), /\]\(docs\/launch-guide\.md[)#]/);
+  assert.match(
+    await read(join(repo, "README.md")),
+    /\]\(https:\/\/github\.com\/clockgrove\/assetgrove\/blob\/main\/docs\/launch-guide\.md[)#]/,
+  );
   const pack = join(repo, "packages", "assetgrove-godot");
   assert.ok(
     (await read(join(pack, "skills", "assetgrove-godot", "SKILL.md"))).includes(
       "docs/launch-guide.md",
     ),
   );
-  assert.match(await read(join(pack, "README.md")), /\]\(\.\.\/\.\.\/docs\/launch-guide\.md[)#]/);
+  assert.match(
+    await read(join(pack, "README.md")),
+    /\]\(https:\/\/github\.com\/clockgrove\/assetgrove\/blob\/main\/docs\/launch-guide\.md[)#]/,
+  );
 });

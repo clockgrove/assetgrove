@@ -181,6 +181,20 @@ const enumOf = (offered: Offer[]) => ({
   enumNames: offered.map((o) => o.label),
 });
 
+/** The `final` field of a pick form: approving the picked version in the same confirmation. */
+const FINAL_FIELD = {
+  type: "boolean",
+  title: "Final: approve it",
+  description:
+    "approve the picked version as kept, in this form; turn off when the pick is not final, so review stays pending",
+  default: true,
+} as const;
+
+/** Whether a pick's form offers `final`: the request says it writes a version into a target. */
+export function offersFinal(request: ConfirmRequest): boolean {
+  return request.kind === "pick" && request.final === "offered";
+}
+
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
 
 /**
@@ -203,6 +217,13 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: value,
     };
   }
+  if (change.ffmpeg !== undefined)
+    properties["ffmpeg"] = {
+      type: "string",
+      title: "audio.ffmpeg",
+      description: "the absolute path of the FFmpeg executable",
+      default: change.ffmpeg,
+    };
   for (const [i, { provider, limit }] of (change.limits ?? []).entries()) {
     const name = plainText(provider);
     properties[limitFormField(i, "Kind")] = {
@@ -288,11 +309,12 @@ const APPROVE_WORDS: Record<ConfirmKind, string> = {
 
 /**
  * The flat form of a request. The message is `formMessage`: the question, a few plain lines and
- * the previews sent above. A pick asks `{candidate: enum(plain tokens + "none"), note?}`; a batch
- * pick `{approve, entry<N>?}`, an `entry<N>` enum for each entry that names no candidate; a
- * settings change shows its proposed values filled in; spend, write and command ask a Boolean
- * `approve`. A choice that is not plain (a hash, a path) is offered as a token and read back as the
- * real id.
+ * the previews sent above. A pick asks `{candidate: enum(plain tokens + "none"), note?, final?}`;
+ * a batch pick `{approve, entry<N>?, final?}`, an `entry<N>` enum for each entry that names no
+ * candidate; `final` (default true) approves the picked version in the same confirmation, and is
+ * offered when the pick writes into a target (not a turnaround pick, not an approve); a settings
+ * change shows its proposed values filled in; spend, write and command ask a Boolean `approve`. A
+ * choice that is not plain (a hash, a path) is offered as a token and read back as the real id.
  */
 export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
   const message = formMessage(request);
@@ -321,13 +343,14 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
           description: `which candidate to pick for entry ${i + 1}`,
           ...enumOf(offers(entry.choices, false)),
         };
+    if (offersFinal(request)) properties["final"] = FINAL_FIELD;
     return {
       mode: "form",
       message,
       requestedSchema: {
         type: "object",
         properties,
-        required: Object.keys(properties),
+        required: Object.keys(properties).filter((k) => k !== "final"),
       },
     };
   }
@@ -349,6 +372,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
             title: "Note",
             description: "a note for your own reference; it is not saved",
           },
+          ...(offersFinal(request) && { final: FINAL_FIELD }),
         },
         required: ["candidate"],
       },
@@ -382,6 +406,7 @@ export function elicitationPort(options: {
 }): ElicitationPort {
   let pending = options.sealed;
   let asked: ConfirmRequest | undefined;
+  let approved: { id: string; final: boolean } | undefined;
   const answerFor = (request: ConfirmRequest): FormAnswer => {
     if (pending !== undefined && pending.kind === request.kind) {
       if (pending.id !== request.id) {
@@ -391,6 +416,11 @@ export function elicitationPort(options: {
       }
       pending = undefined;
       if (options.answer !== undefined) {
+        if (offersFinal(request))
+          approved = {
+            id: request.id,
+            final: options.answer.action === "accept" && options.answer.content?.["final"] === true,
+          };
         return options.answer;
       }
     }
@@ -435,6 +465,9 @@ export function elicitationPort(options: {
       const answer = answerFor(request);
       return answer.action === "accept" ? (answer.content ?? {}) : undefined;
     },
-    recordFields: () => options.fields,
+    recordFields: (request) => ({
+      ...options.fields,
+      ...(approved?.id === request.id && { approved: approved.final }),
+    }),
   };
 }

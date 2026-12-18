@@ -119,6 +119,7 @@ export function recordOf(
     ...(choices !== undefined && { choices }),
     ...(extra.channel?.client !== undefined && { client: extra.channel.client }),
     ...(extra.delegated !== undefined && { client: extra.delegated.client }),
+    ...(extra.channel?.approved !== undefined && { approved: extra.channel.approved }),
     ...(extra.channel?.protocolVersion !== undefined && {
       protocolVersion: extra.channel.protocolVersion,
     }),

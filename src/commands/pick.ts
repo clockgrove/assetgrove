@@ -19,6 +19,9 @@ import { replacementUsage } from "../handoff/usage.ts";
 import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
 import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
+import type { RecordHead } from "../library/review.ts";
+import { notFinalLine } from "../confirm/prompt.ts";
+import type { PickFinal } from "../confirm/prompt.ts";
 import { readRun } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
@@ -30,6 +33,7 @@ import {
   turnaroundPreviews,
   verifiedCandidates,
 } from "../previews.ts";
+import { approvedLine, pickApproval } from "./review.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -81,6 +85,13 @@ async function readLabels(path: string): Promise<{ file: string; labels: unknown
   } catch {
     throw new InputError(`--labels ${path} is not JSON`);
   }
+}
+
+const finalFacts = (final: PickFinal) => [notFinalLine(final)].filter((l) => l !== undefined);
+
+/** The review-record head a pick request bound (`head`); null when the asset had no record. */
+export function confirmedHead(body: Record<string, unknown>): RecordHead | null {
+  return (body["head"] as RecordHead | null | undefined) ?? null;
 }
 
 /**
@@ -146,7 +157,7 @@ export async function pickRequest(
   // by pick at write time, and a changed run shows as a new request digest (plan_changed).
   const verified = await verifiedCandidates(runDir, candidates);
   // A form holds no image, audio or model: it names what the agent sent the person before it.
-  const previews = stagedPreviews(runDir, run.spec.assetId, candidates, verified);
+  const previews = stagedPreviews(runDir, run.spec.assetId, candidates, verified, run.kind);
   const previewsSkipped = skippedPreviews(candidates, verified);
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
   const matches = (await exactMatches(profile, resolve(target), hashes)).filter(
@@ -200,6 +211,8 @@ export async function pickRequest(
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
+    // The record's head, so a review action after the confirmation is a new request.
+    ...(selected === undefined && { head: current.head ?? null }),
     // The profile named or used, so confirm rebuilds the same request from the body.
     ...(currentProfile !== undefined &&
       (chosen.record !== undefined || args.profile !== undefined) && {
@@ -242,9 +255,11 @@ export async function pickRequest(
         "the media is marked as model-made by another tool, and Assetgrove checked no licence grant for it";
   const warning =
     [outsideChange, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
+  const final: PickFinal = selected === undefined ? "offered" : "existing-version";
   return {
     kind: "pick",
     id,
+    final,
     question:
       selected !== undefined
         ? `Use ${selected.assetId} version ${selected.version} for candidate ${args.candidate}, writing nothing?`
@@ -269,6 +284,7 @@ export async function pickRequest(
         ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
         : []),
       ...(labels !== undefined ? [`Labels: ${labelsText(labels.labels)}`] : []),
+      ...finalFacts(final),
     ],
     terms: termsLines(terms.map((t) => ({ candidate: t.candidate, shown: t }))),
     points: [
@@ -314,7 +330,9 @@ export async function pickRequest(
         outcome: args.duplicate ?? "decision-required",
         outcomes: ["existing-version", "keep-separate", "exit"],
       }),
-      ...(selected !== undefined && { existingVersion: selected }),
+      ...(selected !== undefined && {
+        existingVersion: selected,
+      }),
       ...(chosen.record !== undefined && { currentProfile: chosen.record }),
       digest: id,
     },
@@ -354,6 +372,7 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
   return {
     kind: "pick",
     id,
+    final: "turnaround",
     question:
       args.candidate === undefined
         ? `Pick a turnaround for ${record.subject}?`
@@ -363,6 +382,7 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
       // The choices the form offers: the named candidate or every passing one, then none.
       `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       `Rewrites the style bible ${basename(record.bible.path)}`,
+      ...finalFacts("turnaround"),
     ],
     // The rejection count folds first.
     points: [
@@ -457,6 +477,8 @@ when it is inside it. Any other difference exits 2 plan_changed naming every dif
 (fields). The QA verdict stays the staged one. A template value that is undefined and not marked
 optional exits 2 invalid_input before any write, naming the template, the field and its
 "{{field?}}" form (error.template).
+In an MCP form, final (on by default) approves the written version in the same confirmation, as
+approve would, appending its annotation with the pick's confirmation; off leaves review pending.
 A human runs pick; agents never do.`,
   input: {
     type: "object",
@@ -585,6 +607,11 @@ A human runs pick; agents never do.`,
         },
         human: `selected existing version ${args.existingVersion}; library unchanged`,
       };
+    // Final on: the approval is appended under the pick's own write lock, on the asset it wrote.
+    const approving =
+      confirmation.approved === true && request.final === "offered"
+        ? pickApproval(confirmation, confirmedHead(request.body))
+        : undefined;
     const result = await pick({
       runDir: args.run,
       candidateId: confirmation.choice ?? args.candidate ?? "",
@@ -600,11 +627,17 @@ A human runs pick; agents never do.`,
       requireLfs: true,
       replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
       ...(labelled !== undefined && { fields: labelled }),
+      ...(approving !== undefined && { underLock: approving.underLock }),
     });
     const picked = targetPicked(result, confirmation);
-    const human = picked.lines.join("\n");
+    const approval = approving?.approval();
+    const human = [
+      ...picked.lines,
+      ...(approval === undefined ? [] : [approvedLine(approval, confirmation)]),
+    ].join("\n");
     const fields = {
       ...picked.fields,
+      ...(approval !== undefined && { approval }),
       ...((duplicates !== undefined || args.duplicate === "keep-separate") && {
         outcome: "keep-separate",
         ...(duplicates !== undefined && { duplicates }),
