@@ -2252,6 +2252,7 @@ export async function lookDev(
 
   const passed = qaPassed(reasons);
   const run: RunRecord = {
+    kind: "look-dev",
     runId,
     runDir,
     ...(options.promptPolicy && { promptPolicy: options.promptPolicy }),

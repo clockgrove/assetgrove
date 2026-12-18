@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -399,7 +399,10 @@ test("look-dev gives a rigged model its look, maps and eyes; pick hands it all o
   assert.equal(run["profileDir"], w.dir);
   const shown = run["previews"].filter((p: PickPreview) => p.shows === "before-after");
   assert.deepEqual(
-    shown.map((p: PickPreview) => [p.candidate, /compare-([a-z-]+)\.png$/.exec(p.path)?.[1]]),
+    shown.map((p: PickPreview) => [
+      p.candidate,
+      /^compare-([a-z-]+)\.png$/.exec(basename(p.path))?.[1],
+    ]),
     ["front", "three-quarter", "side", "back", "close-up"].map((view) => [c.id, view]),
   );
   assert.ok(shown.every((p: PickPreview) => p.caption.length > 0));

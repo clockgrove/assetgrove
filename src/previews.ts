@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import { VIEWS_COMPARISON_FILE, candidateNumber, comparisonFile } from "./contact.ts";
 import { readMedia } from "./library/lfs.ts";
 import { RUN_FILE, readRun } from "./loop.ts";
-import type { StagedCandidate } from "./loop.ts";
+import type { RunRecord, StagedCandidate } from "./loop.ts";
 import { MP4_MEDIA_TYPE } from "./image/mp4.ts";
 import { LOOP_PREVIEW_CHECK } from "./model3d/render.ts";
 import { imageSize } from "./model3d/scene.ts";
@@ -114,13 +114,15 @@ function comparison(
  * The previews of a staged run's `candidates` of `asset`, in order, but those `verified` does not
  * hold (their staged bytes changed, so a picture of them may be stale), each one's: its comparison
  * picture, its audio master, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
- * or a prop's turn, and each loop's frames sheet (`<loop>-frames.png`).
+ * or a prop's turn, and each loop's frames sheet (`<loop>-frames.png`); a look-dev run's
+ * (`runKind` is `look-dev`) also each `compare-<view>.png` before/after picture.
  */
 export function stagedPreviews(
   runDir: string,
   asset: string,
   candidates: readonly StagedCandidate[],
   verified: ReadonlySet<string>,
+  runKind?: RunRecord["kind"],
 ): PickPreview[] {
   return candidates.flatMap((c, i) => {
     if (!verified.has(c.id)) return [];
@@ -155,7 +157,7 @@ export function stagedPreviews(
         );
     }
     for (const { name: file, path } of artifacts) {
-      const view = /^compare-(.+)\.png$/.exec(file)?.[1];
+      const view = runKind === "look-dev" ? /^compare-(.+)\.png$/.exec(file)?.[1] : undefined;
       if (view === undefined || !existsSync(path)) continue;
       out.push(
         imagePreview(
@@ -264,7 +266,10 @@ export async function runPreviews(
           ]
         : [];
     return {
-      previews: [...side, ...stagedPreviews(runDir, run.spec.assetId, run.candidates, verified)],
+      previews: [
+        ...side,
+        ...stagedPreviews(runDir, run.spec.assetId, run.candidates, verified, run.kind),
+      ],
       skipped: skippedPreviews(run.candidates, verified),
     };
   } catch (error) {

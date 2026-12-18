@@ -429,7 +429,10 @@ async function candidateImages(
   if (media === "model") {
     // Turntable frames are the view renders; the clip frames are not part of the turntable.
     const views = (candidate.artifacts ?? []).filter(
-      (a) => a.endsWith(".png") && !(a.split("/").pop() ?? "").startsWith("clip-"),
+      (a) =>
+        a.endsWith(".png") &&
+        !basename(a).startsWith("clip-") &&
+        !basename(a).endsWith("-frames.png"),
     );
     const images = await Promise.all(
       views.map(async (a) => tryDecode(new Uint8Array(await readFile(join(runDir, a))))),
