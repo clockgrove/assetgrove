@@ -101,7 +101,7 @@ import type {
   Size,
   TargetProfile,
 } from "../types.ts";
-import { dryRunOutcome, formatRejections, formatWork, refusal } from "./result.ts";
+import { creditLine, dryRunOutcome, formatRejections, formatWork, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 
@@ -1341,6 +1341,7 @@ version is appended with answers naming the requests. The run that made the asse
           a.target["ag:view"] !== undefined && { view: a.target["ag:view"] }),
       })),
       spentUsd: run.spentUsd,
+      ...(run.credits !== undefined && { credits: run.credits }),
       candidates: run.candidates.map((c) => ({
         id: c.id,
         file: c.file,
@@ -1357,6 +1358,7 @@ version is appended with answers naming the requests. The run that made the asse
     };
     const human = [
       `${run.candidates.length} of ${candidates} candidate(s) for ${asset.assetId} (${job}), $${run.spentUsd.toFixed(4)} spent`,
+      ...(run.credits ?? []).map(creditLine),
       `requests ${answers.join(", ")} on version ${asset.record.versions.length} (${recorded.state})`,
       ...fields.candidates.map(
         (c) =>

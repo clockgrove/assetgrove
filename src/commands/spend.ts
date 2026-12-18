@@ -109,11 +109,11 @@ Spends nothing and writes nothing.`,
         `spend ledger ${status.ledger}`,
         `caps: run $${caps.runUsd.toFixed(2)}, daily $${caps.dailyUsd.toFixed(2)}, work item $${caps.workItemUsd.toFixed(2)}`,
         `work item: ${status.workItem ?? "none"}`,
-        ...status.credits.map((c) => `credits (last 24 hours) ${creditLine(c)}`),
         ...(status.target !== null ? [`target: ${status.target}`] : []),
-        ...status.limits.map(
-          (l) => `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
-        ),
+        ...status.limits.flatMap((l) => [
+          `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
+          ...(l.credits ?? []).map((c) => `    credits ${creditLine(c)}`),
+        ]),
         `holds: ${holds.length === 0 ? "none" : ""}`,
         ...holds.map(
           (h) =>

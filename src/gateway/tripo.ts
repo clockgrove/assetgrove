@@ -257,13 +257,13 @@ export class TripoProvider implements GenerationProvider {
       ...result,
       ...(request.seed !== undefined && { seed: request.seed }),
       ...this.#cost(credits),
-      ...(credits !== undefined && { credits }),
+      credits,
     };
   }
 
   async #rigResult(task: Json): Promise<ModelResult> {
     const { credits, ...result } = await this.#finish("rig", task);
-    return { ...result, ...this.#cost(credits), ...(credits !== undefined && { credits }) };
+    return { ...result, ...this.#cost(credits), credits };
   }
 
   async #animateResult(task: Json, request: AnimateRequest): Promise<ModelResult> {
@@ -273,13 +273,13 @@ export class TripoProvider implements GenerationProvider {
       ...result,
       ...(tied && { animations: tied }),
       ...this.#cost(credits),
-      ...(credits !== undefined && { credits }),
+      credits,
     };
   }
 
-  #cost(credits: number | undefined): { costUsd?: number } {
+  #cost(credits: number | null): { costUsd?: number } {
     const rate = this.#usdPerCredit;
-    return credits !== undefined && rate !== undefined ? { costUsd: credits * rate } : {};
+    return credits !== null && rate !== undefined ? { costUsd: credits * rate } : {};
   }
 
   async #file(image: ImageInput): Promise<Json> {
@@ -397,7 +397,8 @@ export class TripoProvider implements GenerationProvider {
     }
   }
 
-  async #finish(type: string, task: Json): Promise<ModelResult & { credits?: number }> {
+  /** The task's model, with its consumed credits: null when Tripo reported no count for it. */
+  async #finish(type: string, task: Json): Promise<ModelResult & { credits: number | null }> {
     const taskId = String(task["task_id"]);
     const output = isRecord(task["output"]) ? task["output"] : {};
     const url = ["model", "pbr_model", "base_model"]
@@ -436,7 +437,7 @@ export class TripoProvider implements GenerationProvider {
       glb,
       requestId: taskId,
       requestIdSource: "provider",
-      ...(typeof credits === "number" && { credits }),
+      credits: typeof credits === "number" ? credits : null,
     };
   }
 }

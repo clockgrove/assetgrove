@@ -148,6 +148,15 @@ export class Caller {
     return route;
   }
 
+  /** A journaled metered call's credits, counted in the run's credits as its USD is in `addPrior`. */
+  private priorCredits(provider: string, record: CallRecord): void {
+    if (record.credits === undefined) return;
+    this.budget.addPriorCredits(provider, record.costUsd, {
+      credits: record.credits,
+      estimated: record.costSource === "estimate",
+    });
+  }
+
   /** The provider that serves a route, and the id its call is recorded under. */
   private serve(route: Route, operation: string): { provider: GenerationProvider; id: string } {
     if (this.provider instanceof ProviderSet) return this.provider.serve(route, operation);
@@ -239,11 +248,13 @@ export class Caller {
       // The ledger's per-key reconciliation subtracts the journal's recorded cost, so the refused
       // answer's spend would otherwise go uncounted in this run.
       this.budget.addPrior(journaled.record.costUsd, `the refused journaled ${operation} call`);
+      this.priorCredits(served.id, journaled.record);
     } else if (journaled !== undefined) {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
       this.budget.addPrior(journaled.record.costUsd, `the journaled ${operation} call`);
+      this.priorCredits(served.id, journaled.record);
       this.keep(journaled.record);
       scope?.onCall?.({ operation, reused: true });
       return { result: journaled.result as Result, record: journaled.record };

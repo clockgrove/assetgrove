@@ -301,16 +301,32 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
   return lines;
 }
 
-/** A provider's credits with its dollar figure, which is only an estimate with no usdPerCredit. */
-export function creditLine(c: CreditSpend): string {
-  return c.estimated
-    ? `${c.provider}: ${c.credits} credits; ${usd(c.usd)} of the spend is an estimate from list prices (no usdPerCredit set)`
-    : `${c.provider}: ${c.credits} credits (${usd(c.usd)} at the set usdPerCredit)`;
+/** The credits text, saying when some calls reported no count and so the total is incomplete. */
+function creditCount(credits: number, uncounted: number | undefined): string {
+  if (uncounted === undefined || uncounted === 0) return `${credits} credits`;
+  const calls = `${uncounted} call${uncounted === 1 ? "" : "s"}`;
+  return credits === 0
+    ? `credits unavailable (${calls} reported no credit count)`
+    : `${credits} credits, plus ${calls} that reported no credit count`;
 }
 
-function costText(costUsd: number, c: { credits?: number; costEstimated?: boolean }): string {
+/**
+ * A provider's credits with the dollar figure of the same calls: priced at the set usdPerCredit,
+ * or an estimate from list prices. Each `CreditSpend` has one basis, so the figure has one too.
+ */
+export function creditLine(c: CreditSpend): string {
+  const count = creditCount(c.credits, c.uncounted);
+  return c.estimated
+    ? `${c.provider}: ${count}; ${usd(c.usd)} is an estimate from list prices, not a charge`
+    : `${c.provider}: ${count} (${usd(c.usd)} at the set usdPerCredit)`;
+}
+
+function costText(
+  costUsd: number,
+  c: { credits?: number; costEstimated?: boolean; creditsUncounted?: number },
+): string {
   if (c.credits === undefined) return usd(costUsd);
-  return `${c.credits} credits, ${usd(costUsd)}${c.costEstimated ? " estimate from list prices" : ""}`;
+  return `${creditCount(c.credits, c.creditsUncounted)}, ${usd(costUsd)}${c.costEstimated ? " estimate from list prices" : ""}`;
 }
 
 /** A staged run as text: its candidates with their reasons, rejections and identity agreement. */

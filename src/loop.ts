@@ -293,6 +293,8 @@ export interface RunRecord {
     /** The credits its calls consumed, and whether any call's cost is a list-price estimate. */
     credits?: number;
     costEstimated?: boolean;
+    /** Its metered calls whose provider reported no credit count: their credits are unavailable. */
+    creditsUncounted?: number;
     /** Files written for the person (turntable renders), relative to the run. */
     artifacts?: string[];
     /**
@@ -829,16 +831,22 @@ export function recordSpend(run: RunRecord, budget: Budget): void {
   if (credits.length > 0) run.credits = credits;
 }
 
-/** The credits a candidate's calls consumed, and whether any of them settled at a list estimate. */
-export function creditsOf(calls: Array<{ credits?: number; costSource: string }>): {
+/**
+ * The credits a candidate's calls consumed, whether any of them settled at a list estimate, and
+ * how many metered calls reported no credit count.
+ */
+export function creditsOf(calls: Array<{ credits?: number | null; costSource: string }>): {
   credits?: number;
   costEstimated?: boolean;
+  creditsUncounted?: number;
 } {
   const metered = calls.filter((c) => c.credits !== undefined);
   if (metered.length === 0) return {};
+  const uncounted = metered.filter((c) => c.credits === null).length;
   return {
-    credits: metered.reduce((sum, c) => sum + c.credits!, 0),
+    credits: metered.reduce((sum, c) => sum + (c.credits ?? 0), 0),
     costEstimated: metered.some((c) => c.costSource === "estimate"),
+    ...(uncounted > 0 && { creditsUncounted: uncounted }),
   };
 }
 
