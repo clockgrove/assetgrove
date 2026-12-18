@@ -6,7 +6,7 @@ import { createProviders, providerOfAdapter } from "../providers/adapter.ts";
 import { loadScript, spendLedger } from "../providers/index.ts";
 import { expiredLookups, retryPending } from "../reconcile.ts";
 import type { ReconcileEntry } from "../reconcile.ts";
-import { limitLabel, readHolds } from "../spend.ts";
+import { estimateClause, limitLabel, readHolds } from "../spend.ts";
 import { creditLine, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -111,7 +111,7 @@ Spends nothing and writes nothing.`,
         `work item: ${status.workItem ?? "none"}`,
         ...(status.target !== null ? [`target: ${status.target}`] : []),
         ...status.limits.flatMap((l) => [
-          `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
+          `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent${estimateClause(l.credits)}, ${usd(l.remainingUsd)} left`,
           ...(l.credits ?? []).map((c) => `    credits ${creditLine(c)}`),
         ]),
         `holds: ${holds.length === 0 ? "none" : ""}`,

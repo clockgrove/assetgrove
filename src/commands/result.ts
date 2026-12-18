@@ -10,6 +10,7 @@ import { candidateCredits } from "../loop.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
 import type { CreditSpend, SpendLedger, SpendStatus } from "../spend.ts";
+import { estimateClause } from "../spend.ts";
 import type { Failure, Outcome, WorkPlan } from "./types.ts";
 import { nearMatchLine } from "../search/near-match.ts";
 
@@ -126,7 +127,7 @@ function formatSpend(spend: SpendStatus, counted: boolean): string[] {
     `spend ledger ${spend.ledger}` + (counted ? "" : " (free provider: not counted)"),
     ...spend.limits.map(
       (l) =>
-        `  ${limitLabel(l)} (${l.source}): ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
+        `  ${limitLabel(l)} (${l.source}): ${usd(l.spentUsd)} spent${estimateClause(l.credits)}, ${usd(l.remainingUsd)} left`,
     ),
     ...(spend.workItem === null
       ? [`  no work item named (--work-item or ${WORK_ITEM_ENV}); the daily limit applies`]
@@ -321,7 +322,14 @@ export function creditLine(c: CreditSpend): string {
     : `${c.provider}: ${count} (${usd(c.usd)} at the set usdPerCredit)`;
 }
 
-function costText(
+/** `estimateClause` set off before the words that follow a run's total. */
+function spentClause(credits: readonly CreditSpend[] | undefined): string {
+  const clause = estimateClause(credits);
+  return clause === "" ? "" : `${clause},`;
+}
+
+/** A call's or candidate's dollars, with its credits and its estimate mark when it is metered. */
+export function costText(
   costUsd: number,
   c: { credits?: number; costEstimated?: boolean; creditsUncounted?: number },
 ): string {
@@ -333,7 +341,7 @@ function costText(
 export function formatRun(run: RunRecord, runDir: string): string {
   const lines = [
     `run ${run.runId}: ${run.candidates.length} of ${run.requested} candidates passed QA` +
-      ` ($${run.spentUsd.toFixed(4)} spent of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
+      ` ($${run.spentUsd.toFixed(4)} spent${spentClause(run.credits)} of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
     `staged in ${runDir}`,
     ...(run.credits ?? []).map(creditLine),
   ];

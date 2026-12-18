@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitResult } from "@modelcontextprotocol/client";
 import { cli } from "../../src/testing/cli.ts";
+import { settingsRequest } from "../../src/settings-write.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -103,4 +104,11 @@ test("a rate for a provider whose adapter does not meter in credits is refused",
   });
   assert.equal((result.structuredContent as Doc)["exitCode"], 2);
   assert.equal(stored()["providers"]?.["openai"], undefined);
+});
+
+test("the confirmation shows the exact rate the person authorizes", () => {
+  const request = settingsRequest(settingsPath, {
+    rates: [{ provider: "tripo", usdPerCredit: 0.014 }],
+  });
+  assert.equal(request.details["providers.tripo.usdPerCredit"], "$0.014 per credit");
 });

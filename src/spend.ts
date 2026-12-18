@@ -84,6 +84,8 @@ export interface SpendLimitStatus {
    * metered call is among them.
    */
   credits?: CreditSpend[];
+  /** The part of `spentUsd` that is an estimate from list prices; set only when some is. */
+  spentEstimatedUsd?: number;
 }
 
 export interface SpendStatus {
@@ -112,6 +114,20 @@ export interface CreditSpend {
   estimated: boolean;
   /** Calls whose provider reported no credit count: their credits are unavailable, not 0. */
   uncounted?: number;
+}
+
+/** The part of a dollar total that is an estimate from list prices: the estimated credit spend's USD. */
+export function estimatedUsd(credits: readonly CreditSpend[] | undefined): number {
+  return (credits ?? []).reduce((sum, c) => sum + (c.estimated ? c.usd : 0), 0);
+}
+
+/**
+ * The words a dollar total carries when part of it is an estimate from list prices: empty when
+ * none is, so a total that mixes charges and estimates is never read as all charges.
+ */
+export function estimateClause(credits: readonly CreditSpend[] | undefined): string {
+  const part = estimatedUsd(credits);
+  return part > 0 ? `, $${part.toFixed(4)} of it an estimate from list prices` : "";
 }
 
 /** One metered call: its credits, null when the provider reported none, and its USD's basis. */
@@ -176,9 +192,11 @@ export class SpendLimitError extends BudgetExceededError {
     this.limitUsd = status.limitUsd;
     this.spentUsd = status.spentUsd;
     this.ledger = ledger;
+    const estimate = estimateClause(status.credits);
     this.message =
       `refused: ${what} needs $${requestedUsd.toFixed(4)} but the ${limitLabel(status)} has ` +
-      `$${status.spentUsd.toFixed(4)} spent and $${status.remainingUsd.toFixed(4)} left ` +
+      `$${status.spentUsd.toFixed(4)} spent${estimate === "" ? "" : `${estimate},`} and ` +
+      `$${status.remainingUsd.toFixed(4)} left ` +
       `(spend ledger ${ledger})`;
   }
 }
@@ -638,9 +656,15 @@ export class SpendLedger {
       caps: { ...this.options.caps },
       workItem: this.workItem ?? null,
       target: this.target ?? null,
-      limits: limits.map((l) =>
-        credits[l.limit].length > 0 ? { ...l, credits: credits[l.limit] } : l,
-      ),
+      limits: limits.map((l) => {
+        if (credits[l.limit].length === 0) return l;
+        const estimated = estimatedUsd(credits[l.limit]);
+        return {
+          ...l,
+          credits: credits[l.limit],
+          ...(estimated > 0 && { spentEstimatedUsd: estimated }),
+        };
+      }),
       project: projectSpend(limits, 0) ?? null,
     };
   }

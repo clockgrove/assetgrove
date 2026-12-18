@@ -17,6 +17,8 @@ import { compareReading } from "../../src/limits.ts";
 import { candidateCredits, recordSpend } from "../../src/loop.ts";
 import type { RunRecord } from "../../src/loop.ts";
 import { fake } from "../fixtures/tripo.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { estimatedUsd } from "../../src/spend.ts";
 
 const CREDITS = [150, 130, 110];
 const view = {
@@ -31,6 +33,7 @@ const view = {
 interface Setup {
   usdPerCredit?: number;
   credits?: Array<number | undefined>;
+  statuses?: string[];
   ledger?: SpendLedger;
 }
 
@@ -50,7 +53,10 @@ function setup(options: Setup = {}) {
       limit: { kind: "prepaid", usd: 100 },
     },
     ...(options.usdPerCredit !== undefined && { usdPerCredit: options.usdPerCredit }),
-    fetch: fake({ credits: options.credits ?? CREDITS }).fetch,
+    fetch: fake({
+      credits: options.credits ?? CREDITS,
+      ...(options.statuses !== undefined && { statuses: options.statuses }),
+    }).fetch,
     sleep: async () => {},
     polling: { firstMs: 1, maxMs: 1 },
   });
@@ -139,6 +145,65 @@ test("with usdPerCredit each task books its credits times the rate", async () =>
   assert.equal(tripo?.credits, 390);
   assert.ok(Math.abs(tripo!.usd - 3.9) < 1e-9);
   assert.equal(tripo?.estimated, false);
+});
+
+/** Task 1 fails having consumed 150 credits (its poll, cost and credit lookups); task 2 succeeds with 130. */
+const FAILED_THEN_RETRIED = {
+  credits: [150, 130],
+  statuses: ["failed", "failed", "failed", "success"],
+};
+
+test("a failed Tripo task settles at its looked-up credits times the rate, its retry at its own", async () => {
+  const { ledger, budget, caller } = setup({ usdPerCredit: 0.01, ...FAILED_THEN_RETRIED });
+  await call(caller, runDir(), "r-00000000000000f0", "lantern");
+  const settles = settlesOf(ledger);
+  assert.deepEqual(
+    settles.map((s) => [s.credits, Math.round(s.costUsd * 100) / 100, s.estimated]),
+    [
+      [150, 1.5, undefined],
+      [130, 1.3, undefined],
+    ],
+  );
+  const [tripo] = budget.credits();
+  assert.equal(tripo?.credits, 280);
+  assert.ok(Math.abs(tripo!.usd - 2.8) < 1e-9);
+  assert.equal(tripo?.estimated, false);
+});
+
+test("without a rate a failed Tripo task keeps its reservation, marked estimated, with its credits", async () => {
+  const { ledger, caller } = setup(FAILED_THEN_RETRIED);
+  await call(caller, runDir(), "r-00000000000000f1", "lantern");
+  assert.deepEqual(
+    settlesOf(ledger).map((s) => [s.credits, s.costUsd, s.estimated]),
+    [
+      [150, 2, true],
+      [130, 2, true],
+    ],
+  );
+});
+
+test("runs show gives a journaled Tripo call's credits beside its estimated dollars", async () => {
+  const runs = mkdtempSync(join(tmpdir(), "assetgrove-tripo-runs-"));
+  const runId = "r-00000000000000a1";
+  const { caller } = setup();
+  await call(caller, join(runs, runId), runId, "lantern");
+  const shown = await cli(["runs", "show", runId, "--runs", runs, "--json"]);
+  const journal = (JSON.parse(shown.stdout) as { journal: Array<Record<string, unknown>> }).journal;
+  assert.deepEqual(
+    journal.map((c) => [c["provider"], c["credits"], c["costUsd"], c["costSource"]]),
+    [["tripo", 150, 2, "estimate"]],
+  );
+});
+
+test("spend totals mark the part that is an estimate from list prices", async () => {
+  const unpriced = await replay();
+  const limit = (ledger: SpendLedger) =>
+    ledger.status().limits.find((l) => l.limit === "daily")!.spentEstimatedUsd;
+  assert.equal(limit(unpriced.ledger), 6);
+  assert.equal(estimatedUsd(unpriced.budget.credits()), 6);
+  const priced = await replay(0.01);
+  assert.equal(limit(priced.ledger), undefined);
+  assert.equal(estimatedUsd(priced.budget.credits()), 0);
 });
 
 test("a run record, the candidate and a credit balance reading give Tripo in credits, dollars marked an estimate", async () => {

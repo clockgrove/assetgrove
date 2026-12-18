@@ -87,7 +87,7 @@ import {
 } from "../runs/plan.ts";
 import type { PlanJob } from "../runs/plan.ts";
 import { roleOf } from "../routes.ts";
-import { ledgerFor } from "../spend.ts";
+import { estimateClause, estimatedUsd, ledgerFor } from "../spend.ts";
 import { projectDir } from "../tree/project.ts";
 import { registrationPin, templatesFor, thresholdsFor } from "../animation/templates.ts";
 import { planTemplateDecisions, TemplateChooser } from "../animation/template-choice.ts";
@@ -1342,6 +1342,7 @@ version is appended with answers naming the requests. The run that made the asse
       })),
       spentUsd: run.spentUsd,
       ...(run.credits !== undefined && { credits: run.credits }),
+      ...(estimatedUsd(run.credits) > 0 && { spentEstimatedUsd: estimatedUsd(run.credits) }),
       candidates: run.candidates.map((c) => ({
         id: c.id,
         file: c.file,
@@ -1357,7 +1358,7 @@ version is appended with answers naming the requests. The run that made the asse
       ...(compareSheet && { compareSheet: "compare.png" }),
     };
     const human = [
-      `${run.candidates.length} of ${candidates} candidate(s) for ${asset.assetId} (${job}), $${run.spentUsd.toFixed(4)} spent`,
+      `${run.candidates.length} of ${candidates} candidate(s) for ${asset.assetId} (${job}), $${run.spentUsd.toFixed(4)} spent${estimateClause(run.credits)}`,
       ...(run.credits ?? []).map(creditLine),
       `requests ${answers.join(", ")} on version ${asset.record.versions.length} (${recorded.state})`,
       ...fields.candidates.map(

@@ -319,6 +319,11 @@ export interface Billing {
    * the provider can never look up. Present only where `reconcile` is `lookup`.
    */
   callCost?: (requestId: string) => Promise<number | null | undefined>;
+  /**
+   * The credits one call consumed, by its request ID, for a provider that meters in credits;
+   * spends nothing. Undefined while the provider has not reported them yet; null when it never will.
+   */
+  callCredits?: (requestId: string) => Promise<number | null | undefined>;
 }
 
 /** A queued job's state as its provider reports it. */

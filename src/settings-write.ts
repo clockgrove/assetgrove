@@ -472,7 +472,7 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
   for (const { provider, usdPerCredit } of change.rates ?? [])
     details[rateField(provider)] =
       usdPerCredit !== undefined
-        ? `${dollars(usdPerCredit)} per credit`
+        ? `${amountWords(usdPerCredit)} per credit`
         : "rate not given: left unset; spend is reported in credits";
   if (change.allowEnvironment !== undefined)
     details["environment.allow"] =
