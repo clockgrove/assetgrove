@@ -741,9 +741,9 @@ export class SpendLedger {
     });
   }
 
-  /** Appends a spend hold beside this ledger (`<stateDir>/holds.jsonl`) and returns it. */
-  hold(hold: Omit<Hold, "id" | "at">): Hold {
-    return appendHold(dirname(this.path), hold, this.now());
+  /** Appends the spend hold `holdOf` builds for a finding, beside this ledger (`<stateDir>/holds.jsonl`), and returns it. */
+  hold(finding: HoldFinding): Hold {
+    return appendHold(dirname(this.path), holdOf(finding), this.now());
   }
 
   private assertFits(limits: SpendLimitStatus[], amountUsd: number, what: string): void {
@@ -891,12 +891,29 @@ function profileLimit(value: unknown, field: string): number | undefined {
 }
 
 /**
- * A spend hold (design section 3): reconciling a run found the provider's own usage further from
- * the ledger than the margin, or a call settled above its estimate and the spend broke a cap a
- * person confirmed (#1192). Holds are appended to `<stateDir>/holds.jsonl`; every paid run is
- * refused (exit 3 `spend_hold`) while one is not listed in the settings' `spend.acknowledgedHolds`.
+ * A spend hold (design section 3). Holds are appended to `<stateDir>/holds.jsonl`; every paid run
+ * is refused (exit 3 `spend_hold`) while one is not listed in the settings' `spend.acknowledgedHolds`.
+ * Every hold names its reason and says why in plain words; `holdOf` builds them all.
  */
-export interface Hold {
+export type Hold = HoldFields &
+  (
+    | { reason: "reconcile-gap" }
+    | {
+        /**
+         * A cost settled or found above its estimate took the spend past a confirmed cap it was
+         * within before (`ledgerUsd` the estimate, `providerUsd` the cost).
+         */
+        reason: "cap-broken";
+        /** The cap the spend broke: the run's, or a ledger limit (`daily`, `work-item`, `project`). */
+        cap: "run" | SpendLimitName;
+        /** That cap's limit, in USD. */
+        capUsd: number;
+        /** The spend against that cap after the settle, in USD. */
+        spentUsd: number;
+      }
+  );
+
+interface HoldFields {
   /** 16 hex digits; a person lists it in `spend.acknowledgedHolds` to clear the hold. */
   id: string;
   at: string;
@@ -905,22 +922,90 @@ export interface Hold {
   ledgerUsd: number;
   providerUsd: number;
   gapUsd: number;
-  /**
-   * `cap-broken` for a call that settled above its route's estimate and left the spend past a
-   * confirmed cap (`ledgerUsd` the estimate, `providerUsd` the settled cost); `settle-above-ceiling`
-   * on holds recorded before #1192, which still block; absent for a reconcile mismatch.
-   */
-  reason?: "settle-above-ceiling" | "cap-broken";
-  /** The call's route (`<providerId>:<operation>:<model>`), for a settle above the ceiling. */
+  /** The call's route (`<providerId>:<operation>:<model>`), when the hold is for one route. */
   route?: string;
-  /** The cap the spend broke: the run's, or a ledger limit (`daily`, `work-item`, `project`). */
-  cap?: "run" | SpendLimitName;
-  /** That cap's limit, in USD. */
-  capUsd?: number;
-  /** The spend against that cap after the settle, in USD. */
-  spentUsd?: number;
+  /** The caps the run confirmed when the hold was raised. */
+  caps: RunCaps;
   /** Why the hold was raised, in plain words. */
-  why?: string;
+  why: string;
+}
+
+/** A hold before it is recorded with its id and time. */
+export type NewHold = WithoutIdentity<Hold>;
+type WithoutIdentity<H> = H extends unknown ? Omit<H, "id" | "at"> : never;
+
+/** What a hold is raised for: a gap above the reconcile margin, or a cap the costs broke. */
+export type HoldFinding =
+  | {
+      reason: "reconcile-gap";
+      provider: string;
+      runId: string;
+      ledgerUsd: number;
+      providerUsd: number;
+      marginUsd: number;
+      caps: RunCaps;
+    }
+  | {
+      reason: "cap-broken";
+      provider: string;
+      runId: string;
+      /** `settled`: a call settled at its cost; `found`: reconcile looked its cost up. */
+      how: "settled" | "found";
+      /** The calls whose cost passed what the ledger counted: each one's estimate and cost. */
+      calls: { route?: string; estimateUsd: number; costUsd: number }[];
+      broken: BrokenCap;
+      caps: RunCaps;
+    };
+
+/** The one builder of a hold and its `why`. */
+export function holdOf(finding: HoldFinding): NewHold {
+  const usd = (n: number) => `$${n.toFixed(4)}`;
+  const { provider, runId, caps } = finding;
+  if (finding.reason === "reconcile-gap") {
+    const { ledgerUsd, providerUsd, marginUsd } = finding;
+    const gapUsd = Math.abs(providerUsd - ledgerUsd);
+    return {
+      reason: "reconcile-gap",
+      provider,
+      runId,
+      ledgerUsd,
+      providerUsd,
+      gapUsd,
+      caps,
+      why: `the provider's usage is ${usd(providerUsd)} and the ledger's ${usd(ledgerUsd)}, a gap of ${usd(gapUsd)}, above the ${usd(marginUsd)} reconcile margin`,
+    };
+  }
+  const { calls, broken, how } = finding;
+  const estimateUsd = calls.reduce((sum, c) => sum + c.estimateUsd, 0);
+  const costUsd = calls.reduce((sum, c) => sum + c.costUsd, 0);
+  const one = calls.length === 1 ? calls[0] : undefined;
+  let what: string;
+  if (one === undefined) {
+    what = `${calls.length} calls were found to cost ${usd(costUsd)} together, against ${usd(estimateUsd)} estimated`;
+  } else {
+    const call = one.route === undefined ? "a call" : `a call on route ${one.route}`;
+    const versus =
+      one.costUsd > one.estimateUsd + EPSILON
+        ? `above its ${usd(one.estimateUsd)} estimate`
+        : `within its ${usd(one.estimateUsd)} estimate${how === "settled" ? " after other calls cost more than theirs" : ""}`;
+    what = `${call} ${how === "settled" ? "settled at" : "was found to cost"} ${usd(one.costUsd)}, ${versus}`;
+  }
+  const routes = [...new Set(calls.map((c) => c.route))];
+  const route = routes.length === 1 ? routes[0] : undefined;
+  return {
+    reason: "cap-broken",
+    provider,
+    runId,
+    ledgerUsd: estimateUsd,
+    providerUsd: costUsd,
+    gapUsd: costUsd - estimateUsd,
+    ...(route !== undefined && { route }),
+    cap: broken.cap,
+    capUsd: broken.capUsd,
+    spentUsd: broken.spentUsd,
+    caps,
+    why: `${what}, and ${broken.says}`,
+  };
 }
 
 /** The limits a ledger applies, as numbers: what a run's reconcile rebuilds its ledger with. */
@@ -930,6 +1015,12 @@ export interface LedgerLimits {
   workItem?: string;
   projectUsd?: number;
   target?: string;
+}
+
+/** The caps a run confirmed: its own and the spend ledger's limits, as the run applied them. */
+export interface RunCaps {
+  runUsd: number;
+  limits: LedgerLimits;
 }
 
 /** A cap a person confirmed that the spend has passed, with how to say so. */
@@ -972,14 +1063,6 @@ export function brokenCap(
   };
 }
 
-/** What a hold says is wrong, in plain words. */
-export function holdWhy(hold: Hold): string {
-  if (hold.why !== undefined) return hold.why;
-  if (hold.reason === "settle-above-ceiling")
-    return `a call settled at $${hold.providerUsd.toFixed(4)}, above its $${hold.ledgerUsd.toFixed(4)} estimate`;
-  return "the provider's own usage differs from the spend ledger by more than the reconcile margin";
-}
-
 export const HOLDS_FILE = "holds.jsonl";
 
 /** `<stateDir>/holds.jsonl`. */
@@ -1005,11 +1088,7 @@ export function readHolds(stateDir: string): Hold[] {
 }
 
 /** Appends a hold with a new id and returns it. */
-export function appendHold(
-  stateDir: string,
-  hold: Omit<Hold, "id" | "at">,
-  now: Date = new Date(),
-): Hold {
+export function appendHold(stateDir: string, hold: NewHold, now: Date = new Date()): Hold {
   const recorded: Hold = { id: randomBytes(8).toString("hex"), at: now.toISOString(), ...hold };
   appendJsonLine(holdsPath(stateDir), recorded, "spend holds");
   return recorded;
@@ -1027,7 +1106,7 @@ export class SpendHoldError extends Error {
   readonly holds: Hold[];
   constructor(holds: Hold[]) {
     const ids = holds.map((h) => h.id).join(", ");
-    const why = holds.map((h) => `${h.id}: ${holdWhy(h)}`).join("; ");
+    const why = holds.map((h) => `${h.id}: ${h.why}`).join("; ");
     super(
       `refused: spend hold ${ids}: ${why}; after a person has looked, list the id in the developer settings' spend.acknowledgedHolds`,
     );

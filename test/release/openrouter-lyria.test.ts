@@ -221,7 +221,12 @@ test("a failed Lyria call settles under its generation ID, holding paid runs whe
     assert.doesNotMatch(log.join("\n"), /spend hold/);
     await finishRunReconcile(
       { settings, providers: set.configured },
-      { runId, runDir, providers: ["openrouter"] },
+      {
+        runId,
+        runDir,
+        providers: ["openrouter"],
+        caps: { runUsd: settings.caps.runUsd, limits: ledger.limitsOf() },
+      },
     );
     assert.deepEqual(
       settled().map((row) => row[1]),
