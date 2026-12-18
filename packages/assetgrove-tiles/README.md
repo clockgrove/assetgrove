@@ -42,7 +42,7 @@ What is in the box: three kinds, seven checks, four operations and the `assetgro
 
 Any sheet can carry cell labels (kind, walkable, draw order) that a model proposes and a person confirms.
 
-### The `tiles:terrain` kind
+## The `tiles:terrain` kind
 
 The spec names the two terrains:
 
@@ -75,7 +75,7 @@ The target profile needs a `kinds["tiles:terrain"]` block. `tileSize` is the sid
 
 The sheet is the layout's grid of `tileSize` cells, with no margin or spacing. A missing profile block or an invalid spec exits 2 `invalid_input` at plan. `output.fields` are `{ layout, grid, terrains, autotile }`.
 
-### The `tiles:objects` kind
+## The `tiles:objects` kind
 
 Nine object tiles (a crate, a pot, a bush) for a top-down or isometric game, drawn in one call. The spec names exactly nine objects, top left first, row by row:
 
@@ -107,7 +107,7 @@ The profile needs `{ "kinds": { "tiles:objects": { "tileSize": 16 } } }`. Anothe
 
 This shape is qualified to hold its grid on `openai/gpt-image-2` and `bfl/flux-2-pro` ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not-691)). On another model it runs, and the exact checks filter sheets that miss the grid.
 
-### The `tiles:sheet` kind: a bought or hand-drawn sheet
+## The `tiles:sheet` kind: a bought or hand-drawn sheet
 
 `npx assetgrove import --spec <spec.json>` takes a sheet in by cell, with its bytes as given. It stages candidate `c1` of a run for `pick`. It makes no model call unless `--propose-labels` asks for cell labels (below).
 
@@ -143,7 +143,7 @@ npx assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile prof
 - **Animations** are refused on a layout with an autotile table, on a frame off the grid or used twice, and on a loop whose last frame jumps from the first beyond core's `qa.loopSeam` bound.
 - `output.fields` are `{ layout, grid, emptyCells }`, plus `terrains`, `autotile` and `animations` when present. `stage` of a `tiles:sheet` spec exits 2.
 
-#### Cell labels
+### Cell labels
 
 A cell can carry a kind, whether it is walkable, and whether it draws above or below characters. A person confirms them by stating them in the spec as `fields.cellLabels`:
 
@@ -164,7 +164,7 @@ A cell can carry a kind, whether it is walkable, and whether it draws above or b
 
 The [Godot pack](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-godot/README.md)'s `godot:tile-set` writes labels as custom data and whole-cell collision.
 
-### The sheet
+## The sheet
 
 A sheet is one image cut into a grid of cells. `output.fields.grid` is `{ cellWidth, cellHeight, columns, rows, margin, spacing }` in whole pixels: `margin` on every side, `spacing` between neighbouring cells.
 
@@ -172,7 +172,7 @@ A sheet is one image cut into a grid of cells. `output.fields.grid` is `{ cellWi
 - The sheet is `2 * margin + columns * cellWidth + (columns - 1) * spacing` wide, likewise tall.
 - A cell's address is `r<row>c<column>`, zero-based from the top left. Labels, review notes and exports use it.
 
-### Autotile layouts
+## Autotile layouts
 
 | Layout          | Grid   | Mode                | Peering bits, in order |
 | --------------- | ------ | ------------------- | ---------------------- |
@@ -188,7 +188,7 @@ A sheet is one image cut into a grid of cells. `output.fields.grid` is `{ cellWi
 
 In `corner-16`, tile `i` sits at column `i % 4`, row `floor(i / 4)`. Its corner bits are NW 1, NE 2, SW 4, SE 8, set where the corner is the upper terrain. The [`assetgrove-tiles` skill](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md) holds the full table.
 
-### Generation
+## Generation
 
 No model draws a terrain sheet whole; none keeps a corner-16 sheet in table order ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions.md#a-corner-16-sheet-is-held-to-its-table-787)). The model paints textures and the pack composes the tiles ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions.md#terrain-sets-are-composed-from-two-generated-textures-798)):
 
@@ -198,7 +198,7 @@ No model draws a terrain sheet whole; none keeps a corner-16 sheet in table orde
 
 Tiles that share a side's labels share that edge exactly, except in `side-16`, whose edges differ at concave corners. The candidate's provenance holds both texture calls and a `tiles:compose` step. The textures are written beside it as `c<n>-tiles-terrain/lower.png` and `upper.png`, so composing them again gives the sheet byte for byte.
 
-### Checks
+## Checks
 
 | Check                    | Mode  | Runs on                          | Judges                                                                          |
 | ------------------------ | ----- | -------------------------------- | ------------------------------------------------------------------------------- |
@@ -212,7 +212,7 @@ Tiles that share a side's labels share that edge exactly, except in `side-16`, w
 
 Exact checks are free and filter. A check that does not apply passes with a reason starting `skipped:`. `tiles:seam-quality` is advisory and never filters, as the pack ships no stability entry ([QA checks](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md#qa-checks)). The skill gives each check's rule and reasons.
 
-### Changing one tile
+## Changing one tile
 
 Mark the tile's cell with `request-change` on the tile set's address (here `asset://my-game/meadow-terrain`) and its box, from `cellBox(grid, cell)`. Tile 5 is cell `r1c1`; at `tileSize` 16 its box is `16,16,16,16`:
 
@@ -222,7 +222,7 @@ npx assetgrove request-change asset://my-game/meadow-terrain --region "16,16,16,
 
 The edit runs the kind's exact checks, and a failing edit is filtered.
 
-### Routing
+## Routing
 
 | Operation       | Setting                   | Role without it |
 | --------------- | ------------------------- | --------------- |
@@ -233,7 +233,7 @@ The edit runs the kind's exact checks, and a failing edit is filtered.
 
 Stage of a generated sheet exits 2 when an operation it plans has no route.
 
-### Limits
+## Limits
 
 - Terrain sets have two terrains and square tiles.
 - `tiles:corners` and `tiles:class-uniformity` judge only `corner-16`.
