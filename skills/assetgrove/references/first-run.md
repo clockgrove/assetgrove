@@ -6,7 +6,7 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 
 1. One ask per message, a few short sentences. No tables, no file paths, no command output.
 2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
-3. A form is the yes. Before a tool that shows a form (spend, limits, a keep), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
+3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. A pick's form also approves the keep: one form per keep. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When they come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
@@ -20,7 +20,7 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
    - What you need: photos of each subject, a picture of the look if they have one, an account at each AI service when its turn comes, and their choices.
    - What setup changes, in one sentence: "I'll add Assetgrove and its settings to your game on a separate branch, so nothing changes until you approve it." Give `files` and `ready.fixes` only if asked.
    - One ask: "OK to set it up?"
-3. On their yes, which also answers committing: make the branch, run `ready.fixes`, install that version as a pinned dev dependency (the README's step 1), and call `init` as the preview's `apply` names it. A `conflicts` entry stops you: say which file and ask. Commit. In a cloud session (`claude-code-cloud`), follow [cloud sessions](cloud-session.md) before step 2.
+3. On their yes, which also answers committing: make the branch, run `ready.fixes`, install that version as a pinned dev dependency (the README's step 1), and call `init` as the preview's `apply` names it. A `conflicts` entry stops you: say which file and ask. Commit. In a cloud session (`claude-code-cloud`), follow [cloud sessions](cloud-session.md) now, before step 2.
 
 ## 2. Photos of each subject
 
@@ -65,6 +65,6 @@ Do this per provider, only when the next step first calls it: usually `vercel-ai
 
 ## 8. Approved, and in the game
 
-1. The pick's form, with Final on, put it in your game. For a pick left not final, call `approve`.
+1. "Picking chose an option. Approving puts it in your game." A pick's form with Final on does both; for a pick left not final, call `approve`.
 2. Place it with [the Three.js guide](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md). Ask before adding a file or a dependency.
 3. Close with the day's spend from `spend` (`status`), all at their providers, none to Assetgrove, and what comes next.
