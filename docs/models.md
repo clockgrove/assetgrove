@@ -121,7 +121,7 @@ A `sprite-strip` needs an `edit` route; without one it exits 2 `route_unavailabl
 
 ## 3D routes (Tripo, not the gateway)
 
-3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `consumed_credit` × the entry's `usdPerCredit`; without it, the route estimate.
+3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `consumed_credit` × the entry's `usdPerCredit`; without it, the route estimate, marked `estimated`.
 
 | Operation | Model                                  | Calls                                                                              | Estimate |
 | --------- | -------------------------------------- | ---------------------------------------------------------------------------------- | -------- |

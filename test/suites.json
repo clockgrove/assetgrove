@@ -364,6 +364,8 @@
   { "file": "test/release/tree-mcp.test.ts", "suite": "release" },
   { "file": "test/release/tree.test.ts", "suite": "release" },
   { "file": "test/release/tripo.test.ts", "suite": "release" },
+  { "file": "test/release/tripo-credits.test.ts", "suite": "release" },
+  { "file": "test/release/tripo-rate.test.ts", "suite": "release" },
   { "file": "test/release/turnaround-cli.test.ts", "suite": "release" },
   { "file": "test/release/turnaround.test.ts", "suite": "release" },
   { "file": "test/release/turnaround-video.test.ts", "suite": "release" },

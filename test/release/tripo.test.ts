@@ -5,66 +5,7 @@ import type { ProviderSettings } from "../../src/settings.ts";
 import { TripoProvider } from "../../src/gateway/tripo.ts";
 import { createProvider } from "../../src/providers/adapter.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
-
-const KEY = "tsk_secret_key_123";
-const GLB = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0]);
-
-interface Call {
-  url: string;
-  method: string;
-  auth: string | null;
-  body: unknown;
-}
-
-function reply(json: unknown, status = 200): Response {
-  return new Response(JSON.stringify(json), { status });
-}
-
-function fake(options: {
-  statuses?: string[];
-  output?: Record<string, unknown>;
-  credit?: number;
-  createReply?: unknown;
-  errorCode?: number;
-  glb?: Uint8Array;
-}) {
-  const calls: Call[] = [];
-  const statuses = [...(options.statuses ?? ["success"])];
-  let uploads = 0;
-  const impl = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const url = String(input);
-    const headers = new Headers(init?.headers);
-    const body =
-      init?.body instanceof FormData
-        ? init.body
-        : init?.body
-          ? JSON.parse(String(init.body))
-          : undefined;
-    calls.push({ url, method: init?.method ?? "GET", auth: headers.get("authorization"), body });
-    if (url.endsWith("/upload/sts"))
-      return reply({ code: 0, data: { image_token: `tok${++uploads}` } });
-    if (url.endsWith("/user/balance")) return reply({ code: 0, data: { balance: 12.5 } });
-    if (url.endsWith("/task")) {
-      return reply(options.createReply ?? { code: 0, data: { task_id: "task-1" } });
-    }
-    if (url.includes("/task/task-1")) {
-      const status = statuses.length > 1 ? statuses.shift() : statuses[0];
-      return reply({
-        code: 0,
-        data: {
-          task_id: "task-1",
-          status,
-          consumed_credit: options.credit ?? 30,
-          ...(options.errorCode !== undefined && { error_code: options.errorCode }),
-          output: options.output ?? { pbr_model: "https://cdn.example/m.glb?sig=1" },
-        },
-      });
-    }
-    if (url.startsWith("https://cdn.example/")) return new Response(options.glb ?? GLB);
-    return reply({ code: 1, message: "unexpected" }, 404);
-  };
-  return { calls, fetch: impl as typeof fetch };
-}
+import { GLB, KEY, fake, reply } from "../fixtures/tripo.ts";
 
 function provider(
   f: { fetch: typeof fetch },
@@ -134,7 +75,7 @@ test("a single image falls back to image_to_model; no cost without a rate", asyn
     file: { type: "jpg", file_token: "tok1" },
   });
   assert.equal(result.costUsd, undefined);
-  assert.equal("credits" in result, false);
+  assert.equal(result.credits, 30);
 });
 
 test("front alone uses image_to_model", async () => {

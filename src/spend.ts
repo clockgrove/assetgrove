@@ -9,7 +9,7 @@ import {
   readSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { BudgetExceededError } from "./budget.ts";
+import { BudgetExceededError, addCredits } from "./budget.ts";
 import { WORK_ITEM_ENV, workItemEnv, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
@@ -78,6 +78,14 @@ export interface SpendLimitStatus {
   source: LimitSource;
   spentUsd: number;
   remainingUsd: number;
+  /**
+   * The credits behind `spentUsd`, per provider and basis, for calls whose provider meters in
+   * credits: counted over the same reservations as `spentUsd`. Set by `status()` when any
+   * metered call is among them.
+   */
+  credits?: CreditSpend[];
+  /** The part of `spentUsd` that is an estimate from list prices; set only when some is. */
+  spentEstimatedUsd?: number;
 }
 
 export interface SpendStatus {
@@ -91,6 +99,41 @@ export interface SpendStatus {
   limits: SpendLimitStatus[];
   /** The target's total against the profile's `spend.projectLimitUsd`; null when it sets none. */
   project: ProjectSpend | null;
+}
+
+/**
+ * What a provider's calls consumed in its own credits, with the USD they settled at. Calls priced
+ * at the set rate and calls settled at a list estimate are never summed together: each basis is
+ * its own entry, so each dollar figure has one basis.
+ */
+export interface CreditSpend {
+  provider: string;
+  credits: number;
+  usd: number;
+  /** These calls settled at an estimate from list prices, not at a reported cost. */
+  estimated: boolean;
+  /** Calls whose provider reported no credit count: their credits are unavailable, not 0. */
+  uncounted?: number;
+}
+
+/** The part of a dollar total that is an estimate from list prices: the estimated credit spend's USD. */
+export function estimatedUsd(credits: readonly CreditSpend[] | undefined): number {
+  return (credits ?? []).reduce((sum, c) => sum + (c.estimated ? c.usd : 0), 0);
+}
+
+/**
+ * The words a dollar total carries when part of it is an estimate from list prices: empty when
+ * none is, so a total that mixes charges and estimates is never read as all charges.
+ */
+export function estimateClause(credits: readonly CreditSpend[] | undefined): string {
+  const part = estimatedUsd(credits);
+  return part > 0 ? `, $${part.toFixed(4)} of it an estimate from list prices` : "";
+}
+
+/** One metered call: its credits, null when the provider reported none, and its USD's basis. */
+export interface CreditUse {
+  credits: number | null;
+  estimated: boolean;
 }
 
 /**
@@ -149,9 +192,11 @@ export class SpendLimitError extends BudgetExceededError {
     this.limitUsd = status.limitUsd;
     this.spentUsd = status.spentUsd;
     this.ledger = ledger;
+    const estimate = estimateClause(status.credits);
     this.message =
       `refused: ${what} needs $${requestedUsd.toFixed(4)} but the ${limitLabel(status)} has ` +
-      `$${status.spentUsd.toFixed(4)} spent and $${status.remainingUsd.toFixed(4)} left ` +
+      `$${status.spentUsd.toFixed(4)} spent${estimate === "" ? "" : `${estimate},`} and ` +
+      `$${status.remainingUsd.toFixed(4)} left ` +
       `(spend ledger ${ledger})`;
   }
 }
@@ -173,7 +218,16 @@ type Entry =
       target?: string;
       amountUsd: number;
     } & ReserveMeta)
-  | { op: "settle"; id: string; at: string; costUsd: number; requestId?: string };
+  | {
+      op: "settle";
+      id: string;
+      at: string;
+      costUsd: number;
+      requestId?: string;
+      /** Set on a metered call's settlement: null when its provider reported no count. */
+      credits?: number | null;
+      estimated?: boolean;
+    };
 
 /** What a reservation names beside its route: the provider, the run and the call (design section 3). */
 export interface ReserveMeta {
@@ -226,6 +280,13 @@ export interface LedgerEntry {
   settledAt?: string;
   /** The provider's own request ID for the call, when the settlement records one. */
   requestId?: string;
+  /**
+   * The credits the call consumed in its provider's unit, when its settlement records them; null
+   * for a metered call whose provider reported no count.
+   */
+  credits?: number | null;
+  /** Its settlement was an estimate. */
+  estimated?: boolean;
 }
 
 /** A cap as the settings set it, and the profile's lower value when it has one. */
@@ -258,6 +319,9 @@ interface Rec {
   live: boolean;
   /** Its place in the ledger among the reservations read. */
   seq: number;
+  provider: string;
+  /** What its settlement reports in credits, when its provider meters them. */
+  metered?: CreditUse;
 }
 
 /** The spend inside the daily window, on the work item, and on the target. */
@@ -270,6 +334,7 @@ class LedgerCache {
   private ino = 0;
   private recs = new Map<string, Rec>();
   private settled = new Map<string, number>();
+  private meters = new Map<string, CreditUse>();
   /** Dated reservations by time; those before `head` are outside the window. */
   private sorted: Rec[] = [];
   private head = 0;
@@ -292,6 +357,7 @@ class LedgerCache {
     this.offset = 0;
     this.recs.clear();
     this.settled.clear();
+    this.meters.clear();
     this.sorted = [];
     this.head = 0;
     this.since = Number.NEGATIVE_INFINITY;
@@ -322,7 +388,18 @@ class LedgerCache {
     for (const entry of entries) {
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
+        // A later settle with no credits (reconcile's, at the looked-up cost) keeps the credits
+        // and is no longer an estimate, as `entries()` reads it.
+        const prior = this.meters.get(entry.id);
+        const use =
+          entry.credits !== undefined
+            ? { credits: entry.credits, estimated: entry.estimated === true }
+            : prior !== undefined
+              ? { credits: prior.credits, estimated: entry.estimated === true }
+              : undefined;
+        if (use !== undefined) this.meters.set(entry.id, use);
         const rec = this.recs.get(entry.id);
+        if (rec !== undefined && use !== undefined) rec.metered = use;
         if (rec === undefined) continue;
         const delta = entry.costUsd - rec.cost;
         // As the whole-file check did, a reservation counts each earlier one at its last settlement,
@@ -344,6 +421,10 @@ class LedgerCache {
         target: entry.target,
         live: at > this.since,
         seq: this.seq++,
+        provider: entry.provider ?? "",
+        ...(this.meters.has(entry.id) && {
+          metered: this.meters.get(entry.id)!,
+        }),
       };
       this.recs.set(entry.id, rec);
       added.push({ id: entry.id, rec, before: [this.daily, this.item, this.project(target)] });
@@ -386,6 +467,24 @@ class LedgerCache {
       if (target !== undefined && rec.target === target) project += rec.cost;
     }
     return [daily, item, project];
+  }
+
+  /** The metered calls' credits over each limit's scope, the reservations its `spentUsd` counts. */
+  credits(target: string | undefined): Record<SpendLimitName, CreditSpend[]> {
+    const out: Record<SpendLimitName, CreditSpend[]> = {
+      daily: [],
+      "work-item": [],
+      project: [],
+    };
+    for (const rec of this.recs.values()) {
+      const use = rec.metered;
+      if (use === undefined) continue;
+      if (rec.live) addCredits(out.daily, rec.provider, rec.cost, use);
+      if (this.counts(rec)) addCredits(out["work-item"], rec.provider, rec.cost, use);
+      if (target !== undefined && rec.target === target)
+        addCredits(out.project, rec.provider, rec.cost, use);
+    }
+    return out;
   }
 
   private recost(rec: Rec, cost: number): void {
@@ -551,12 +650,21 @@ export class SpendLedger {
   status(): SpendStatus {
     this.cache.sync(this.path, this.now().getTime() - DAY_MS);
     const limits = this.limits(...this.cache.sums(this.target));
+    const credits = this.cache.credits(this.target);
     return {
       ledger: this.path,
       caps: { ...this.options.caps },
       workItem: this.workItem ?? null,
       target: this.target ?? null,
-      limits,
+      limits: limits.map((l) => {
+        if (credits[l.limit].length === 0) return l;
+        const estimated = estimatedUsd(credits[l.limit]);
+        return {
+          ...l,
+          credits: credits[l.limit],
+          ...(estimated > 0 && { spentEstimatedUsd: estimated }),
+        };
+      }),
       project: projectSpend(limits, 0) ?? null,
     };
   }
@@ -705,11 +813,17 @@ export class SpendLedger {
   entries(): LedgerEntry[] {
     const entries = this.read();
     const settles = new Map<string, Extract<Entry, { op: "settle" }>>();
-    for (const e of entries) if (e.op === "settle") settles.set(e.id, e);
+    const settledCredits = new Map<string, number | null>();
+    for (const e of entries) {
+      if (e.op !== "settle") continue;
+      settles.set(e.id, e);
+      if (e.credits !== undefined) settledCredits.set(e.id, e.credits);
+    }
     const out: LedgerEntry[] = [];
     for (const e of entries) {
       if (e.op !== "reserve") continue;
       const settle = settles.get(e.id);
+      const credits = settledCredits.get(e.id);
       out.push({
         id: e.id,
         at: e.at,
@@ -722,6 +836,8 @@ export class SpendLedger {
         amountUsd: e.amountUsd,
         ...(settle !== undefined && { costUsd: settle.costUsd, settledAt: settle.at }),
         ...(typeof settle?.requestId === "string" && { requestId: settle.requestId }),
+        ...(credits !== undefined && { credits }),
+        ...(settle?.estimated === true && { estimated: true }),
       });
     }
     return out;
@@ -731,13 +847,23 @@ export class SpendLedger {
    * Records what a reserved call actually cost, and the provider's own request ID for the call
    * when it gave one (reconcile looks the call up by it).
    */
-  settle(id: string, costUsd: number, requestId?: string): void {
+  settle(
+    id: string,
+    costUsd: number,
+    options: {
+      requestId?: string | undefined;
+      credits?: CreditUse | undefined;
+    } = {},
+  ): void {
+    const { requestId, credits } = options;
     this.append({
       op: "settle",
       id,
       at: this.now().toISOString(),
       costUsd,
       ...(requestId !== undefined && { requestId }),
+      ...(credits !== undefined && { credits: credits.credits }),
+      ...(credits?.estimated === true && { estimated: true }),
     });
   }
 
@@ -855,7 +981,13 @@ function isEntry(value: unknown): value is Entry {
       (e["target"] === undefined || typeof e["target"] === "string") &&
       ["provider", "runId", "callKey"].every((k) => e[k] === undefined || typeof e[k] === "string")
     );
-  return e["op"] === "settle" && typeof e["costUsd"] === "number" && Number.isFinite(e["costUsd"]);
+  return (
+    e["op"] === "settle" &&
+    typeof e["costUsd"] === "number" &&
+    Number.isFinite(e["costUsd"]) &&
+    (e["credits"] === undefined || e["credits"] === null || typeof e["credits"] === "number") &&
+    (e["estimated"] === undefined || typeof e["estimated"] === "boolean")
+  );
 }
 
 /** The project limit among `limits` as `ProjectSpend`, asked `forecastUsd`; undefined without one. */

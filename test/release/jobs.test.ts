@@ -399,14 +399,14 @@ test("a failed job the provider did not charge releases its reservation", async 
   assert.equal(reservations(dir)[0]?.costUsd, 0);
 });
 
-test("a failed job whose cost lookup answers anything but 0 keeps its estimate", async () => {
-  const answers: Array<[string, () => Promise<number | null>]> = [
-    ["a charge", async () => 0.05],
-    ["null", async () => null],
-    ["undefined", async () => undefined as unknown as null],
-    ["a rejection", async () => Promise.reject(new Error("lookup down"))],
+test("a failed job settles at a looked-up charge, else keeps its estimate", async () => {
+  const answers: Array<[string, () => Promise<number | null>, number]> = [
+    ["a charge", async () => 0.05, 0.05],
+    ["null", async () => null, ESTIMATE],
+    ["undefined", async () => undefined as unknown as null, ESTIMATE],
+    ["a rejection", async () => Promise.reject(new Error("lookup down")), ESTIMATE],
   ];
-  for (const [label, answer] of answers) {
+  for (const [label, answer, settled] of answers) {
     const dir = await runDir();
     const provider = new JobScript();
     (provider as { billing: Billing }).billing = {
@@ -422,7 +422,7 @@ test("a failed job whose cost lookup answers anything but 0 keeps its estimate",
       return handle;
     };
     await call(dir, provider).result;
-    assert.equal(reservations(dir)[0]?.costUsd, ESTIMATE, `a lookup answering ${label}`);
+    assert.equal(reservations(dir)[0]?.costUsd, settled, `a lookup answering ${label}`);
   }
 });
 

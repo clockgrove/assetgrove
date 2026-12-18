@@ -14,10 +14,25 @@ import { CALLS_DIR, journalCount } from "../runs/journal.ts";
 import { runLockLive } from "../runs/lock.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
 import { runningOutcome, taskResult, taskStatus } from "../runs/tasks.ts";
-import { usd } from "./result.ts";
+import { costText, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
 const RUN_ID = /^r-[0-9a-f]{16}$/;
+
+/**
+ * A journaled call's cost: its dollars, and for a metered call its credits with its dollars marked
+ * an estimate from list prices when they are one.
+ */
+function journalCost(c: { costUsd: unknown; costSource: unknown; credits?: unknown }): string {
+  if (typeof c.costUsd !== "number") return String(c.costUsd);
+  const credits = c.credits;
+  if (credits !== null && typeof credits !== "number") return String(c.costUsd);
+  return costText(c.costUsd, {
+    credits: credits ?? 0,
+    costEstimated: c.costSource === "estimate",
+    ...(credits === null && { creditsUncounted: 1 }),
+  });
+}
 
 const RUNS_DIR_PROPERTY = {
   type: "string",
@@ -173,6 +188,7 @@ nothing.`,
           model: entry["model"],
           costUsd: record?.["costUsd"] ?? null,
           costSource: record?.["costSource"] ?? null,
+          ...(record !== undefined && "credits" in record && { credits: record["credits"] }),
           requestId: record?.["requestId"] ?? null,
         },
       ];
@@ -188,7 +204,7 @@ nothing.`,
       line(fields),
       ...calls.map(
         (c) =>
-          `  ${String(c.operation)}  ${String(c.provider)}  ${String(c.model)}  ${String(c.costUsd)}`,
+          `  ${String(c.operation)}  ${String(c.provider)}  ${String(c.model)}  ${journalCost(c)}`,
       ),
     ].join("\n");
     return { exitCode: 0, fields, human };

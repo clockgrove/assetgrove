@@ -247,7 +247,7 @@ Spend refusals exit 3:
 
 When a paid run ends, it compares the ledger with the provider's per-call costs. It writes one `reconcile` entry per paid provider to `run.json`, with `status` `unavailable`, `reconciled`, `held`, `pending` or `failed`.
 
-The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`.
+The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`. Without `usdPerCredit`, Tripo settles at the route's list estimate, marked `estimated` with its `credits`. `settings change` `rates` (`--rate provider=<id>,usdPerCredit=<usd>`) writes it.
 
 Reconcile compares only the calls the run journaled, each by its request ID, never an account balance. Another run on the same key cannot raise a hold. A call that can never be looked up is counted in `unmatched`, on neither side. A call settled at its estimate is settled to the looked-up cost and left out of the comparison.
 

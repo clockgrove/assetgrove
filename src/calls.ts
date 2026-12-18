@@ -10,7 +10,7 @@ import type { AudioParameters } from "./audio-parameters.ts";
 import { checkCallParameters } from "./call-parameters.ts";
 import type { CallParameters, KeyedCallParameters } from "./call-parameters.ts";
 import { Budget } from "./budget.ts";
-import type { Reservation } from "./budget.ts";
+import type { Reservation, SettleCeiling } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
@@ -148,6 +148,15 @@ export class Caller {
     return route;
   }
 
+  /** A journaled metered call's credits, counted in the run's credits as its USD is in `addPrior`. */
+  private priorCredits(provider: string, record: CallRecord): void {
+    if (record.credits === undefined) return;
+    this.budget.addPriorCredits(provider, record.costUsd, {
+      credits: record.credits,
+      estimated: record.costSource === "estimate",
+    });
+  }
+
   /** The provider that serves a route, and the id its call is recorded under. */
   private serve(route: Route, operation: string): { provider: GenerationProvider; id: string } {
     if (this.provider instanceof ProviderSet) return this.provider.serve(route, operation);
@@ -239,11 +248,13 @@ export class Caller {
       // The ledger's per-key reconciliation subtracts the journal's recorded cost, so the refused
       // answer's spend would otherwise go uncounted in this run.
       this.budget.addPrior(journaled.record.costUsd, `the refused journaled ${operation} call`);
+      this.priorCredits(served.id, journaled.record);
     } else if (journaled !== undefined) {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
       this.budget.addPrior(journaled.record.costUsd, `the journaled ${operation} call`);
+      this.priorCredits(served.id, journaled.record);
       this.keep(journaled.record);
       scope?.onCall?.({ operation, reused: true });
       return { result: journaled.result as Result, record: journaled.record };
@@ -327,6 +338,9 @@ export class Caller {
         ...(scope?.spendHold !== undefined && billing.paid && { spendHold: scope.spendHold }),
         ...(billing.reconcile === "lookup" &&
           billing.callCost !== undefined && { failedCost: billing.callCost }),
+        ...(billing.callCredits !== undefined && { failedCredits: billing.callCredits }),
+        settlesReported: billing.settle === "reported",
+        ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
       }));
     } else {
       reservation = await reserve();
@@ -341,12 +355,10 @@ export class Caller {
         const failed = error instanceof ProviderError ? error : undefined;
         const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
         const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-        const hold = this.budget.settle(
-          reservation,
-          spent,
-          failed?.requestId,
-          billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-        );
+        const hold = this.budget.settle(reservation, spent, {
+          requestId: failed?.requestId,
+          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+        });
         if (hold !== undefined)
           this.log(
             `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
@@ -365,12 +377,14 @@ export class Caller {
     // The provider's own request ID ties the ledger entry to the provider's usage (reconcile).
     const providerId = result.requestIdSource === "local" ? undefined : result.requestId;
     // A paid call settled above its estimate holds later paid runs only when it breaks a confirmed cap.
-    const hold = this.budget.settle(
-      reservation,
-      costUsd,
-      providerId,
-      billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-    );
+    const hold = this.budget.settle(reservation, costUsd, {
+      requestId: providerId,
+      ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+      credits:
+        result.credits !== undefined
+          ? { credits: result.credits, estimated: reported === undefined }
+          : undefined,
+    });
     if (hold !== undefined)
       this.log(
         `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
@@ -416,6 +430,7 @@ export class Caller {
       finishedAt: this.now().toISOString(),
       costUsd,
       costSource: reported === undefined ? "estimate" : "provider",
+      ...(result.credits !== undefined && { credits: result.credits }),
       ...(result.tokens !== undefined && { tokens: result.tokens }),
       ...(result.upstream !== undefined && { upstream: result.upstream }),
       ...(result.description !== undefined && { description: result.description }),
@@ -487,6 +502,12 @@ export class Caller {
       spendHold?: Error;
       /** What the provider charged a failed job, when it looks that up (`reconcile: "lookup"`). */
       failedCost?: (handle: string) => Promise<number | null | undefined>;
+      /** The credits a failed job consumed, for a provider that meters in credits. */
+      failedCredits?: (handle: string) => Promise<number | null | undefined>;
+      /** The paid route's ceiling: a failed job's settle is checked against the caps as any is. */
+      ceiling?: SettleCeiling | undefined;
+      /** The adapter settles at reported cost: a looked-up charge above $0 is then the cost. */
+      settlesReported?: boolean;
     },
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
@@ -580,14 +601,27 @@ export class Caller {
           throw collectStop(operation, handle, where, error);
         }
       }
-      // A failed job may still have been billed: it keeps what was reserved, unless the provider
-      // looks up its cost and says it charged nothing.
+      // A failed job may still have been billed: it settles at $0 when the provider looks up its
+      // cost as $0, at the looked-up cost where the adapter settles at reported cost, else at what
+      // was reserved, so the cap stays safe. A metered job keeps the credits it consumed, its
+      // dollars an estimate when no lookup priced them.
       const charged = await call.failedCost?.(handle).catch(() => undefined);
-      this.budget.settle(
-        reservation,
-        charged === 0 ? 0 : reservation.amountUsd,
-        charged === 0 ? handle : undefined,
-      );
+      const priced =
+        charged === 0 ||
+        (call.settlesReported === true &&
+          typeof charged === "number" &&
+          Number.isFinite(charged) &&
+          charged > 0);
+      const credits = await call.failedCredits?.(handle).catch(() => undefined);
+      const hold = this.budget.settle(reservation, priced ? charged : reservation.amountUsd, {
+        requestId: priced ? handle : undefined,
+        ceiling: call.ceiling,
+        credits: credits !== undefined ? { credits, estimated: !priced } : undefined,
+      });
+      if (hold !== undefined)
+        this.log(
+          `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
+        );
       entry = save({ ...entry, failed: true });
       if (entry.attempt >= JOB_ATTEMPTS)
         throw new ProviderError(

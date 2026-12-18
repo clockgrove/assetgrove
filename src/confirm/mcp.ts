@@ -22,6 +22,8 @@ import {
   limitFormField,
   packLabel,
   plainBinding,
+  rateField,
+  rateFormField,
   shortIds,
 } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
@@ -255,6 +257,14 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: limit.acceptUnlimited === true,
     };
   }
+  for (const [i, { provider, usdPerCredit }] of (change.rates ?? []).entries())
+    properties[rateFormField(i)] = {
+      type: "number",
+      title: `${provider}: USD per credit`,
+      description: `the USD price of one ${provider} credit (${rateField(provider)}); leave blank to leave it unset, and spend is then reported in credits`,
+      minimum: 0.000001,
+      ...(usdPerCredit !== undefined && { default: usdPerCredit }),
+    };
   if (change.allowEnvironment !== undefined)
     properties["allowEnvironment"] = {
       type: "string",
