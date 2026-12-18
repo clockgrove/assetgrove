@@ -171,23 +171,14 @@ export class Budget {
     // after an overshoot elsewhere can be the one that takes the spend past a cap (#1192).
     const broken = this.ledger.brokenCap(this.spent, this.capUsd, actualUsd);
     if (broken === undefined) return undefined;
-    const usd = (n: number) => `$${n.toFixed(4)}`;
-    const versus =
-      actualUsd > ceiling.ceilingUsd + 1e-9
-        ? `above its ${usd(ceiling.ceilingUsd)} estimate`
-        : `within its ${usd(ceiling.ceilingUsd)} estimate after other calls cost more than theirs`;
     return this.ledger.hold({
+      reason: "cap-broken",
       provider: ceiling.provider,
       runId: currentRunScope()?.journal?.runId ?? "",
-      ledgerUsd: ceiling.ceilingUsd,
-      providerUsd: actualUsd,
-      gapUsd: actualUsd - ceiling.ceilingUsd,
-      reason: "cap-broken",
-      route: ceiling.route,
-      cap: broken.cap,
-      capUsd: broken.capUsd,
-      spentUsd: broken.spentUsd,
-      why: `a call on route ${ceiling.route} settled at ${usd(actualUsd)}, ${versus}, and ${broken.says}`,
+      how: "settled",
+      calls: [{ route: ceiling.route, estimateUsd: ceiling.ceilingUsd, costUsd: actualUsd }],
+      broken,
+      caps: { runUsd: this.capUsd, limits: this.ledger.limitsOf() },
     });
   }
 

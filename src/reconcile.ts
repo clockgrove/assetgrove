@@ -27,6 +27,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runConcurrently } from "./concurrent.ts";
+import { InputError } from "./errors.ts";
 import type { Billing } from "./gateway/provider.ts";
 import type { ConfiguredProvider } from "./providers/adapter.ts";
 import { CALLS_DIR } from "./runs/journal.ts";
@@ -35,7 +36,9 @@ import type { Settings } from "./settings.ts";
 import {
   SpendLedger,
   type LedgerLimits,
+  type RunCaps,
   appendHold,
+  holdOf,
   appendJsonLine,
   assertNoOpenHold,
   readJsonLines,
@@ -78,6 +81,13 @@ export interface ReconcileEntry {
   note?: string;
 }
 
+/** A held entry: it always names its hold and says why. */
+export type HeldEntry = ReconcileEntry & { status: "held"; holdId: string; why: string };
+
+export function isHeld(entry: ReconcileEntry): entry is HeldEntry {
+  return entry.status === "held";
+}
+
 /** An estimate-sourced call reconcile settled to the provider's cost (`ReconcileEntry.corrected`). */
 export interface CorrectedCall {
   requestId: string;
@@ -90,11 +100,7 @@ export interface CorrectedCall {
   costUsd: number;
 }
 
-/** The caps a run confirmed: its own and the spend ledger's limits, as the run applied them. */
-export interface RunCaps {
-  runUsd: number;
-  limits?: LedgerLimits;
-}
+export type { RunCaps };
 
 /** What reconciling reads: the settings and the providers they make. */
 export interface ReconcileContext {
@@ -126,8 +132,8 @@ interface PendingRecord {
   runId: string;
   calls: PendingCall[];
   unmatched: number;
-  /** The caps the run confirmed; absent in older records, which take the settings' caps. */
-  caps?: RunCaps;
+  /** The caps the run confirmed. */
+  caps: RunCaps;
 }
 
 interface ResolvedRecord {
@@ -146,8 +152,8 @@ export interface RunReconcile {
   runDir: string;
   /** The paid providers the plan names, by settings id. */
   providers: string[];
-  /** The caps the run confirmed; without them, the settings' caps. */
-  caps?: RunCaps;
+  /** The caps the run confirmed. */
+  caps: RunCaps;
 }
 
 interface RunReconcileState {
@@ -200,6 +206,7 @@ function compare(
   },
   ledgerUsd: number,
   providerUsd: number,
+  caps: RunCaps,
 ): ReconcileEntry {
   const gapUsd = Math.abs(providerUsd - ledgerUsd);
   const marginUsd = marginFor(ctx.settings, ledgerUsd);
@@ -214,21 +221,22 @@ function compare(
   if (gapUsd <= marginUsd + EPSILON) return entry;
   const hold = appendHold(
     ctx.settings.stateDir,
-    {
+    holdOf({
+      reason: "reconcile-gap",
       provider: base.provider,
       runId: base.runId,
       ledgerUsd,
       providerUsd,
-      gapUsd,
-      why: `the provider's usage is $${providerUsd.toFixed(4)} and the ledger's $${ledgerUsd.toFixed(4)}, a gap of $${gapUsd.toFixed(4)}, above the $${marginUsd.toFixed(4)} reconcile margin`,
-    },
+      marginUsd,
+      caps,
+    }),
     nowOf(ctx),
   );
   return {
     ...entry,
     status: "held",
     holdId: hold.id,
-    ...(hold.why !== undefined && { why: hold.why }),
+    why: hold.why,
   };
 }
 
@@ -238,7 +246,7 @@ function compare(
  */
 export async function startRunReconcile(
   ctx: ReconcileContext,
-  run: { runId: string; runDir: string; providers: readonly string[]; caps?: RunCaps },
+  run: { runId: string; runDir: string; providers: readonly string[]; caps: RunCaps },
 ): Promise<RunReconcile> {
   await retryPending(ctx);
   assertNoOpenHold(ctx.settings);
@@ -251,7 +259,7 @@ export async function startRunReconcile(
  */
 export function runReconcileOf(
   ctx: ReconcileContext,
-  run: { runId: string; runDir: string; providers: readonly string[]; caps?: RunCaps },
+  run: { runId: string; runDir: string; providers: readonly string[]; caps: RunCaps },
 ): RunReconcile {
   const providers = [...new Set(run.providers)].filter(
     (id) => id !== "" && billingOfId(ctx, id)?.paid === true,
@@ -260,7 +268,7 @@ export function runReconcileOf(
     runId: run.runId,
     runDir: run.runDir,
     providers,
-    ...(run.caps !== undefined && { caps: run.caps }),
+    caps: run.caps,
   };
 }
 
@@ -342,7 +350,7 @@ export async function finishRunReconcile(
           }
         }
         entries.push(
-          await perCall(ctx, provider, run.runId, billing, lookups, unmatched, undefined, run.caps),
+          await perCall(ctx, provider, run.runId, billing, lookups, unmatched, run.caps),
         );
       }
     } catch (error) {
@@ -374,10 +382,9 @@ async function perCall(
   billing: Billing,
   lookups: PendingCall[],
   unmatchedBefore: number,
+  caps: RunCaps,
   pending?: PendingRecord,
-  runCaps?: RunCaps,
 ): Promise<ReconcileEntry> {
-  const caps = pending?.caps ?? runCaps;
   const pendingId = pending?.id;
   const retry = pendingId !== undefined;
   let unmatched = unmatchedBefore;
@@ -391,7 +398,6 @@ async function perCall(
   const settledNow = new Map<PendingCall, PendingCall>();
   // The estimate-sourced calls this pass settled to a different cost.
   const corrected: CorrectedCall[] = [];
-  const correctedWorkItems: (string | undefined)[] = [];
   const firstPass = retry
     ? undefined
     : await runConcurrently(lookups.map((call) => () => billing.callCost!(call.requestId)));
@@ -417,7 +423,6 @@ async function perCall(
           ledgerUsd: call.ledgerUsd,
           costUsd: cost,
         });
-        correctedWorkItems.push(call.workItem);
       }
       settled++;
       // The pending record keeps the settled cost, so a retry finds nothing left to settle.
@@ -432,7 +437,7 @@ async function perCall(
   }
   // Every correction this pass could make is in the ledger before any cap is judged, so the order
   // the provider answered in cannot raise a hold the run's actual spend does not call for (#1192).
-  const capHold = capBroken(ctx, provider, runId, ledger, corrected, correctedWorkItems, caps);
+  const capHold = capBroken(ctx, provider, runId, ledger, corrected, caps);
   const base = {
     provider,
     method: "per-call-cost" as const,
@@ -454,7 +459,7 @@ async function perCall(
         runId,
         calls: looked,
         unmatched,
-        ...(caps !== undefined && { caps }),
+        caps,
       };
       appendJsonLine(reconcilePath(ctx.settings.stateDir), record, "reconcile record");
     } else if (settledNow.size > 0 && pending !== undefined) {
@@ -501,20 +506,21 @@ async function perCall(
     },
     ledgerUsd,
     providerUsd,
+    caps,
   );
   if (capHold === undefined) return entry;
   if (entry.status === "held")
     return {
       ...entry,
-      why: [capHold.why, entry.why].filter((w) => w !== undefined).join("; and "),
+      why: [capHold.why, entry.why].join("; and "),
     };
   return { ...entry, status: "held", holdId: capHold.id, why: capHold.why };
 }
 
 /**
  * The hold for corrections that took the run's settled spend past a confirmed cap it was within
- * before them: the run's cap, else a ledger limit, as the run confirmed them (`caps`; the
- * settings' caps for a record made without them). Undefined when no cap is newly broken.
+ * before them: the run's cap, else a ledger limit, as the run confirmed them (`caps`). Undefined
+ * when no cap is newly broken.
  */
 function capBroken(
   ctx: ReconcileContext,
@@ -522,52 +528,33 @@ function capBroken(
   runId: string,
   ledger: SpendLedger,
   corrected: CorrectedCall[],
-  workItems: (string | undefined)[],
-  caps: RunCaps | undefined,
+  caps: RunCaps,
 ): { id: string; why: string } | undefined {
   const addedUsd = corrected.reduce((sum, c) => sum + c.costUsd - c.ledgerUsd, 0);
   if (addedUsd <= EPSILON) return undefined;
-  const workItem = workItems.find((w) => w !== undefined);
-  const limits =
-    caps?.limits !== undefined
-      ? SpendLedger.withLimits(ctx.settings, caps.limits)
-      : SpendLedger.fromSettings(ctx.settings, {
-          env: {},
-          ...(workItem !== undefined && { workItem }),
-        });
+  const limits = SpendLedger.withLimits(ctx.settings, caps.limits);
   const runSpentUsd = ledger.runCalls(runId).reduce((sum, c) => sum + c.costUsd, 0);
-  const broken = limits.brokenCap(runSpentUsd, caps?.runUsd ?? ctx.settings.caps.runUsd, addedUsd);
+  const broken = limits.brokenCap(runSpentUsd, caps.runUsd, addedUsd);
   if (broken === undefined) return undefined;
-  const usd = (n: number) => `$${n.toFixed(4)}`;
   const raised = corrected.filter((c) => c.costUsd > c.ledgerUsd + EPSILON);
-  const estimateUsd = raised.reduce((sum, c) => sum + c.estimateUsd, 0);
-  const costUsd = raised.reduce((sum, c) => sum + c.costUsd, 0);
-  const one = raised.length === 1 ? raised[0] : undefined;
-  const what =
-    one === undefined
-      ? `${raised.length} calls were found to cost ${usd(costUsd)} together, against ${usd(estimateUsd)} estimated`
-      : `${one.route === undefined ? "a call" : `a call on route ${one.route}`} was found to cost ${usd(one.costUsd)}, ${one.costUsd > one.estimateUsd + EPSILON ? "above" : "within"} its ${usd(one.estimateUsd)} estimate`;
-  const why = `${what}, and ${broken.says}`;
-  const routes = [...new Set(raised.map((c) => c.route))];
-  const route = routes.length === 1 ? routes[0] : undefined;
   const hold = appendHold(
     ctx.settings.stateDir,
-    {
+    holdOf({
+      reason: "cap-broken",
       provider,
       runId,
-      ledgerUsd: estimateUsd,
-      providerUsd: costUsd,
-      gapUsd: costUsd - estimateUsd,
-      reason: "cap-broken",
-      ...(route !== undefined && { route }),
-      cap: broken.cap,
-      capUsd: broken.capUsd,
-      spentUsd: broken.spentUsd,
-      why,
-    },
+      how: "found",
+      calls: raised.map((c) => ({
+        ...(c.route !== undefined && { route: c.route }),
+        estimateUsd: c.estimateUsd,
+        costUsd: c.costUsd,
+      })),
+      broken,
+      caps,
+    }),
     nowOf(ctx),
   );
-  return { id: hold.id, why };
+  return { id: hold.id, why: hold.why };
 }
 
 /**
@@ -580,17 +567,43 @@ export function pendingLookups(stateDir: string): PendingRecord[] {
   >;
   const resolved = new Set(values.filter((v) => v.op === "resolved").map((v) => v.id));
   const latest = new Map<string, PendingRecord>();
-  for (const v of values)
-    if (
-      v.op === "pending" &&
-      typeof v.id === "string" &&
-      typeof v.provider === "string" &&
-      typeof v.runId === "string" &&
-      Array.isArray(v.calls) &&
-      !resolved.has(v.id)
-    )
-      latest.set(v.id, v);
+  for (const v of values) {
+    if (v.op !== "pending" || resolved.has(v.id)) continue;
+    // A lookup whose caps are unknown cannot judge a correction against them: it stops reconcile,
+    // and the paid run with it, rather than settle corrections with no cap to hold them to.
+    if (!isPendingRecord(v))
+      throw new InputError(
+        `pending reconcile lookup ${typeof v.id === "string" ? v.id : "(no id)"} in ${reconcilePath(stateDir)} lacks its provider, run, calls or confirmed caps; nothing was settled`,
+      );
+    latest.set(v.id, v);
+  }
   return [...latest.values()];
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+/** A pending record of the current shape, its confirmed caps included. */
+function isPendingRecord(v: PendingRecord): boolean {
+  const caps = v.caps as Partial<RunCaps> | undefined;
+  const limits = caps?.limits as Partial<LedgerLimits> | undefined;
+  return (
+    typeof v.id === "string" &&
+    typeof v.at === "string" &&
+    typeof v.provider === "string" &&
+    typeof v.runId === "string" &&
+    Array.isArray(v.calls) &&
+    isFiniteNumber(v.unmatched) &&
+    typeof caps === "object" &&
+    caps !== null &&
+    isFiniteNumber(caps.runUsd) &&
+    typeof limits === "object" &&
+    limits !== null &&
+    isFiniteNumber(limits.dailyUsd) &&
+    isFiniteNumber(limits.workItemUsd) &&
+    (limits.projectUsd === undefined || isFiniteNumber(limits.projectUsd))
+  );
 }
 
 /** An expired lookup: the provider never reported its calls in time, so nothing was compared. */
@@ -646,7 +659,8 @@ export async function retryPending(ctx: ReconcileContext): Promise<ReconcileEntr
         pending.runId,
         billing,
         pending.calls,
-        typeof pending.unmatched === "number" ? pending.unmatched : 0,
+        pending.unmatched,
+        pending.caps,
         pending,
       );
     } catch (error) {
