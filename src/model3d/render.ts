@@ -9,6 +9,7 @@ import type { Bounds, Pose, PosedPrimitive } from "./scene.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { encodeMp4 } from "../image/mp4.ts";
+import { renderFrameSheet } from "../image/frame-sheet.ts";
 import { NotReadyError } from "../errors.ts";
 import type { Reason } from "../types.ts";
 import { flattenFrame } from "../animation/preview.ts";
@@ -956,6 +957,21 @@ export function speckle(raster: Raster, figure: Uint8Array, threshold = 24): num
   return pixels === 0 ? 0 : speckled / pixels;
 }
 
+/**
+ * Each of `names` as its `clipSlug`, made unique (`run-fast`, `run-fast-2`) so two clips whose names
+ * slug alike, `Run Fast` and `run--fast`, still get files of their own, each listed as a preview.
+ */
+function clipSlugs(names: readonly string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    const slug = clipSlug(name);
+    let unique = slug;
+    for (let n = 2; used.has(unique); n++) unique = `${slug}-${n}`;
+    used.add(unique);
+    return unique;
+  });
+}
+
 /** A clip's name as a file name part: lowercase letters, digits and dashes. */
 function clipSlug(name: string): string {
   return (
@@ -994,8 +1010,10 @@ export function renderTurntable(
     });
     out.push({ name: `${view.name}.png`, png: encodePng(raster), view: view.name });
   }
-  for (const clip of clips(glb)) {
-    const slug = clipSlug(clip.name);
+  const all = clips(glb);
+  const slugs = clipSlugs(all.map((c) => c.name));
+  for (const [k, clip] of all.entries()) {
+    const slug = slugs[k]!;
     for (let i = 0; i < options.framesPerClip; i++) {
       const timeS = (i * clip.durationS) / options.framesPerClip;
       const raster = renderView(glb, {
@@ -1021,6 +1039,9 @@ export const PREVIEW_FPS = 10;
 
 /** A loop preview's file name: an H.264 MP4, what the Claude iPhone app plays (#1079). */
 export const loopFile = (name: string): string => `${name}-preview.mp4`;
+
+/** A loop's frames sheet: a PNG of its frames in order, numbered, which any phone shows. */
+export const framesFile = (name: string): string => `${name}-frames.png`;
 
 /**
  * The check a candidate's reasons carry when its loop previews were not made, their encoder not
@@ -1056,15 +1077,40 @@ export async function loops(
 }
 
 /**
- * A clip's looping preview for the person: an MP4 from `view`'s camera, over the clip's whole
- * length at PREVIEW_FPS. A one-shot starts and ends on its idle's pose, so it loops too.
+ * Each item's loop for the person: `loopFile(name)`, an H.264 MP4 of its frames at PREVIEW_FPS, and
+ * `framesFile(name)`, a numbered contact sheet of them. The sheet is written even when the MP4
+ * encoder is not installed (`skipped` then says why and `files` holds only the sheets), since a
+ * phone shows an MP4 still and the sheet is what lets a person judge the motion.
  */
-export function clipPreview(
+export async function loopFiles(
+  items: Array<{ name: string; frames: Raster[] }>,
+  load?: Parameters<typeof encodeMp4>[2],
+): Promise<Loops> {
+  const sheets = items.map((item) => ({
+    name: framesFile(item.name),
+    bytes: encodePng(renderFrameSheet(item.frames)),
+  }));
+  const videos = await loops(async () =>
+    Promise.all(
+      items.map(async (item) => ({
+        name: loopFile(item.name),
+        bytes: await encodeMp4(item.frames, PREVIEW_FPS, load),
+      })),
+    ),
+  );
+  return { ...videos, files: [...videos.files, ...sheets] };
+}
+
+/**
+ * A clip's frames for the person: from `view`'s camera, over the clip's whole length at
+ * PREVIEW_FPS. A one-shot starts and ends on its idle's pose, so it loops too.
+ */
+export function clipFrames(
   glb: Glb,
   index: number,
   durationS: number,
   view: { sizePx: number; yawDeg: number; framing: Bounds },
-): Promise<Uint8Array> {
+): Raster[] {
   const count = Math.max(2, Math.round(durationS * PREVIEW_FPS));
   const frames: Raster[] = [];
   for (let i = 0; i < count; i++) {
@@ -1074,31 +1120,31 @@ export function clipPreview(
       ),
     );
   }
-  return encodeMp4(frames, PREVIEW_FPS);
+  return frames;
 }
 
 /**
- * `<clip>-preview.mp4` for each of the model's clips, from the three-quarter camera at half the
- * turntable's size: what a person plays before picking a candidate whose provider made its clips
- * (#1079). The shared rig writes its own beside each generated clip (src/model3d/rig/rig.ts).
+ * `<clip>-preview.mp4` and `<clip>-frames.png` for each of the model's clips, from the
+ * three-quarter camera at half the turntable's size: what a person plays before picking a
+ * candidate whose provider made its clips (#1079). The shared rig writes its own beside each
+ * generated clip (src/model3d/rig/rig.ts).
  */
 export function clipPreviews(
   glb: Glb,
   options: { sizePx: number; forwardYawDeg: number },
 ): Promise<Loops> {
   const framing = boundsOf(posedPrimitives(glb));
-  return loops(async () => {
-    if (!framing) return [];
-    const out: Array<{ name: string; bytes: Uint8Array }> = [];
-    for (const clip of clips(glb).filter((c) => c.durationS > 0))
-      out.push({
-        name: loopFile(clipSlug(clip.name)),
-        bytes: await clipPreview(glb, clip.index, clip.durationS, {
-          sizePx: Math.max(64, Math.round(options.sizePx / 2)),
-          yawDeg: options.forwardYawDeg + 45,
-          framing,
-        }),
-      });
-    return out;
-  });
+  if (!framing) return loopFiles([]);
+  const looped = clips(glb).filter((c) => c.durationS > 0);
+  const slugs = clipSlugs(looped.map((c) => c.name));
+  return loopFiles(
+    looped.map((clip, k) => ({
+      name: slugs[k]!,
+      frames: clipFrames(glb, clip.index, clip.durationS, {
+        sizePx: Math.max(64, Math.round(options.sizePx / 2)),
+        yawDeg: options.forwardYawDeg + 45,
+        framing,
+      }),
+    })),
+  );
 }

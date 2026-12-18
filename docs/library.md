@@ -19,7 +19,7 @@ Every path read from a card, a review record, or an index or log row must resolv
 
 A media file that is a Git LFS pointer counts as present, and its oid is the media's sha256. Its bytes come from the local LFS object store when that object matches the pointer; otherwise the read reports a pointer with no bytes. A file that starts like a pointer but fails the strict parse exits 2 `invalid_input`. Reading media never runs `git lfs` or fetches, and never returns pointer text as media.
 
-**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS or LFS hooks is a step for the person; `init` never runs `git lfs install`, commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
+**`init`** needs a Git work tree (else exit 2 `git_required`). Missing Git LFS is a step for the person. Missing LFS hooks are installed by `init --lfs-hooks` (`git lfs install --local`), which setup passes; `init` never commits or migrates history. It writes one marked block (`# BEGIN assetgrove` … `# END assetgrove`) in `<library.root>/.gitattributes`, keeping lines outside it:
 
 - `filter=lfs diff=lfs merge=lfs -text` for `*.png`, `*.jpg`, `*.jpeg`, `*.webp`, `*.gif`, `*.glb`, `*.ktx2`, `*.wav`, `*.ogg`, `*.opus`, `*.m4a`;
 - `text eol=lf` for `*.md`, `*.review.json`, `*.provenance.json`;
@@ -342,7 +342,7 @@ asset://<game>/                          views, counts and the root index.md
 
 Staging results and the pick form carry `assetgrove-candidate://` links to staged candidates; reading one returns the full bytes, checked against the recorded sha256. A link never approves anything.
 
-Forms hold no pictures: a run's result `previews` lists what to send first, captioned by asset and candidate: `compare-c<n>.png`, the audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and MP4 loops. The pick form names its pick's by caption and file. `previewsSkipped` says why loops are missing; `previewsError`, why all are.
+Forms hold no pictures: a run's result `previews` lists what to send first, captioned by asset and candidate: `compare-c<n>.png`, the audio master (over MCP also `audio` content under 64 KB, else a `file://` link), 3D [`.usdz`](characters-3d.md#phone-preview) and MP4 loops. The 3D `compare-views.png` shows candidates side by side from the same angles, look-dev lists `compare-<view>.png`, each loop has a `<loop>-frames.png` of its numbered frames, and `bible swatch` lists `<out stem>.preview.png`. Image previews carry `width` and `height`, at least 256 px. The pick form names its pick's by caption and file. `previewsSkipped` says why loops are missing; `previewsError`, why all are.
 
 ## Read-only MCP mounting
 

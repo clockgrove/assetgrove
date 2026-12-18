@@ -28,7 +28,7 @@ A pack is a directory under `packages/` whose `package.json` has an `assetgrove`
 
 ### A 0.x release
 
-1. On `main`, raise `version` in every `package.json`, and each pack's peer range on core to `^<version>`. When the minor version changes, raise the example pack's (`examples/assetgrove-local-style`) range too.
+1. On `main`, raise `version` in every `package.json` and `metadata.version` in `skills/assetgrove/SKILL.md`, and each pack's peer range on core to `^<version>`. When the minor version changes, raise the example pack's (`examples/assetgrove-local-style`) range too.
 2. `gh workflow run release.yml -f publish=true`. Approve the publish in the `npm-release` environment.
 3. When the run succeeds: `gh workflow run github-release.yml -f run_id=<its run id>`.
 

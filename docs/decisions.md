@@ -891,7 +891,7 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 
 An engine pack runs the engine headless, and a pack such as search needs files it does not ship. Both go through core, under the rules a profile's validator follows.
 
-- **Declared, from settings.** A pack lists its tools (`tools: [{ id: "<name>:<id>", setting }]`). The executable's path is in its `extensionSettings` block, so the developer names the program. A preset runs one only through its context's `run`.
+- **Declared, from settings.** A pack lists its tools (`tools: [{ id: "<name>:<id>", setting }]`). The executable's path is in its `extensionSettings` block, so the developer names the program. Except core's FFmpeg: unset `audio.ffmpeg`, PATH's `ffmpeg` (#1191). A preset runs one only through its context's `run`.
 - **Approved by bytes** (kind `tool`). The hash covers the tool id, the argv relative to scratch and the executable's sha256. It also covers every file the argv names, including files under a named directory. Identity is read from bytes, never by running the program. Per-asset data no argument names is not hashed, so one approval holds across assets.
 - **Scratch, never the project.** A game resource can embed a script, so no target file reaches scratch unread. The tool runs key-free in a temp directory outside the project, and its output comes back under core's usual path checks and confirmation.
 - **The record.** A tool run in `write` is a provenance `commands` step; every run is listed in `handoff[i].tools`.
@@ -1006,7 +1006,7 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **Opus: `@audio/encode-opus`** (MIT; libopus, BSD-3-Clause). A master is resampled to 48 kHz by libsamplerate first. `src/audio/opus.ts` sets the stream serial from the sample hash, and reads pre-skip and end padding back from the bytes (RFC 7845). Decoders that depend on the LGPL `codec-parser` were not taken.
 - **OpusTags.** `src/audio/vorbis-comments.ts` also rewrites the `OpusTags` packet, so Opus carries the AI mark.
 - **AAC has no JavaScript encoder this package can take.** The FDK AAC WebAssembly build grants no patent licence, FFmpeg's encoder in WebAssembly is LGPL, and `@ffmpeg/core` is GPL.
-- **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** Core runs the executable `audio.ffmpeg` names through the #421 runner (`src/extension/tools.ts`), tying the approval to its sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
+- **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** Core runs the executable `audio.ffmpeg` names (unset: `ffmpeg` on PATH, #1191) through the #421 runner (`src/extension/tools.ts`), tying the approval to its sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
 - The master reaches FFmpeg on stdin, so one approval holds for every sound. `-fflags +bitexact`, `-map_metadata -1` and `-movie_timescale 48000` make the bytes repeatable.
 - **AAC padding** is read with `mp4box` from the edit list.
 - **AAC mark.** The XMP packet goes in a top-level `uuid` box appended after the audio. An earlier packet becomes a `free` box of the same size, so chunk offsets hold. `@contentauth/c2pa-wasm` embeds the C2PA manifest.
@@ -1064,7 +1064,7 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 `stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`).
 
 - The JavaScript Vorbis decoders depend on the LGPL `codec-parser`, and the AAC decoders are GPL.
-- So Ogg and M4A are decoded by the developer's FFmpeg (`audio.ffmpeg`) through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`). The file sits in scratch as `file:in`, seekable, outside the hashed paths: one approval holds for every sound. FFmpeg writes a 32-bit float WAV that core reads.
+- So Ogg and M4A are decoded by the developer's FFmpeg (`audio.ffmpeg`, unset: `ffmpeg` on PATH, #1191) through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`). The file sits in scratch as `file:in`, seekable, outside the hashed paths: one approval holds for every sound. FFmpeg writes a 32-bit float WAV that core reads.
 - The decoded sound then goes through the kind's default recipe and exact checks (`masterOf`, `src/audio/kinds.ts`), as a generated master does.
 
 ## WebP stills are decoded by libwebp through `@jsquash/webp` (#755)
@@ -1160,7 +1160,7 @@ Image models ignore a pixel art size asked in words (#873: 4 and 7 of 20 near th
 
 Image-to-video models hold identity across motion better. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
 
-- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall, on the executable `audio.ffmpeg` names, approved before the clip is paid for.
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall, on the executable `audio.ffmpeg` names (unset: `ffmpeg` on PATH, #1191), approved before the clip is paid for.
 - **Default model `klingai/kling-v2.6-i2v`**, a 5 s clip without audio in the pinned `pro` mode, so the $0.35 estimate bounds the request sent.
 - **Served as a job** (`jobs.video`): a resumed run collects it after a kill or the poll deadline.
 - **The loop is chosen, not drawn** (`src/animation/video-cycle.ts`): the earliest shortest frame pair at least `frames.count` apart where the clip moves alike, with real motion between. Frames are taken evenly over it; nothing is interpolated.
@@ -1172,7 +1172,7 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 
 `turnaround --video` takes frames from a walk-around video, for animals that will not hold four poses.
 
-- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`**, as chosen above for clips (#821): nothing in JavaScript decodes HEVC or H.264 without a native binary or WebCodecs, and `@ffmpeg/core` is GPL. Its own fixed argv (`VIDEO_SAMPLE_ARGS`, `src/turnaround-video.ts`) samples 6 frames a second as displayed (the recorded rotation applied), at most 1536 px long, as JPEGs. It is approved before any spend; `--dry-run` runs it too. Unset, exit 2 naming `audio.ffmpeg`.
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`**, as chosen above for clips (#821): nothing in JavaScript decodes HEVC or H.264 without a native binary or WebCodecs, and `@ffmpeg/core` is GPL. Its own fixed argv (`VIDEO_SAMPLE_ARGS`, `src/turnaround-video.ts`) samples 6 frames a second as displayed (the recorded rotation applied), at most 1536 px long, as JPEGs. It is approved before any spend; `--dry-run` runs it too. Unset: PATH's `ffmpeg`, else `invalid_input`.
 - **Views are judged, not assumed from time.** A walk-around need not start at the front, and an animal turns while filmed. So the sharpest frame of each of 16 equal stretches is a candidate, and one `reference-view` decision per candidate says its view: 16 forecast calls per video. Each view takes its sharpest candidate showing it, both profiles when filmed.
 - **A whole subject.** In the trial, a sharp side frame cut off the head. The judge's `detail` option covers a subject cut off by the frame, so such a frame is never chosen.
 - **Sharpness** is the variance of the Laplacian of luma, compared within one video.

@@ -40,7 +40,7 @@ import type { Glb } from "./glb.ts";
 import { PROP_3D_KIND, model3dSettings } from "./profile.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "./qa.ts";
 import { PROP_FACING_CHECK, filteringState } from "../qa/stability.ts";
-import { LOOP_PREVIEW_CHECK, loopFile, loops, renderTurntable, renderView } from "./render.ts";
+import { LOOP_PREVIEW_CHECK, loopFile, loopFiles, renderTurntable, renderView } from "./render.ts";
 import { boundsOf, keepClips, measure, normalize, posedPrimitives, yawBetween } from "./scene.ts";
 import type { Axis } from "./scene.ts";
 import { PROP_3D_SPEC_SCHEMA } from "./spec-schema.ts";
@@ -122,14 +122,10 @@ function sideBySide(images: Raster[]): Raster {
 }
 
 /**
- * The prop's turning preview for the person: an MP4 of one full turn from the turntable camera,
+ * The prop's turning preview frames for the person: one full turn from the turntable camera,
  * starting at its three-quarter view.
  */
-export function turntablePreview(
-  glb: Glb,
-  sizePx: number,
-  forwardYawDeg: number,
-): Promise<Uint8Array> {
+export function turntableFrames(glb: Glb, sizePx: number, forwardYawDeg: number): Raster[] {
   const framing = boundsOf(posedPrimitives(glb));
   if (!framing) throw new InputError("the model has no triangle geometry");
   const frames: Raster[] = [];
@@ -144,7 +140,7 @@ export function turntablePreview(
       ),
     );
   }
-  return encodeMp4(frames, PREVIEW_FPS);
+  return frames;
 }
 
 /** The yaw in degrees, in (-180, 180], that turns a model facing `from` to face `to`. */
@@ -320,10 +316,10 @@ export const prop3dGenerator: Generator = {
       framesPerClip: 0,
       forwardYawDeg,
     });
-    const preview = await loops(async () => [
+    const preview = await loopFiles([
       {
-        name: PREVIEW_FILE,
-        bytes: await turntablePreview(
+        name: "turntable",
+        frames: turntableFrames(
           written,
           Math.max(64, Math.round(settings.turntablePx / 2)),
           forwardYawDeg,

@@ -9,10 +9,10 @@ import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
@@ -27,14 +27,11 @@ import {
 } from "../fixtures/audio-project.ts";
 import type { Doc } from "../fixtures/audio-project.ts";
 import { decodeOpus } from "../fixtures/opus-decode.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
 after(cleanAudioProjects);
 
-const found = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const ffmpeg = found === undefined ? undefined : realpathSync(found);
+const ffmpeg = ffmpegExecutable;
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 

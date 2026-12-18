@@ -31,7 +31,7 @@ One photo per view the sheet holds; a flat subject needs no `side`:
 
 ## From a walk-around video
 
-Film a slow circle round an animal and pass it with `--video` (needs `audio.ffmpeg`). Each view takes the sharpest frame judged whole ([decisions.md](decisions.md#turnaround-frames-from-a-walk-around-video-1081)).
+Film a slow circle round an animal and pass it with `--video` (needs FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH). Each view takes the sharpest frame judged whole ([decisions.md](decisions.md#turnaround-frames-from-a-walk-around-video-1081)).
 
 ## What is sent
 

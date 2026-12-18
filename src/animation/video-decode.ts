@@ -1,5 +1,5 @@
 /**
- * Decoding a generated video into frames. The decode is the developer's FFmpeg (`audio.ffmpeg`:
+ * Decoding a generated video into frames. The decode is the developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH:
  * one FFmpeg serves audio and video), run as the core tool `video:ffmpeg` with a fixed argv under
  * approval, as the audio decode is (src/audio/ffmpeg-decode.ts). The video is written into scratch
  * as `in` and named `file:in`, so one approval holds for every video. FFmpeg leaves numbered PNG
@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectOf, requireApproval } from "../approvals.ts";
 import type { ApprovalGate, CommandIdentity } from "../approvals.ts";
+import { ffmpegTool } from "../audio/ffmpeg.ts";
+import type { Env } from "../env.ts";
 import { InputError } from "../errors.ts";
 import type { RegisteredTool } from "../extensions/registry.ts";
 import { runTool, toolExecutable, toolIdentity } from "../extension/tools.ts";
@@ -29,21 +31,16 @@ export const VIDEO_DECODE_ARGS: readonly string[] = [
   ...["-fflags", "+bitexact", "-f", "image2", "-start_number", "0", "f%05d.png"],
 ];
 
-/** The tool `video:ffmpeg` on the executable `audio.ffmpeg` names; unset, bad input naming the fix. */
-export function videoTool(settings: Pick<Settings, "audio">): RegisteredTool {
-  const ffmpeg = settings.audio?.ffmpeg;
-  if (ffmpeg === undefined)
-    throw new InputError(
-      "a video is decoded by FFmpeg, which Assetgrove does not ship; install FFmpeg (https://ffmpeg.org/download.html) and set audio.ffmpeg in the developer settings to the absolute path of its executable",
-    );
-  return {
-    id: VIDEO_DECODE_TOOL,
-    pack: "video",
-    package: "@clockgrove/assetgrove",
-    setting: "ffmpeg",
-    settings: { ffmpeg },
-    where: "audio.ffmpeg in the developer settings",
-  };
+/**
+ * The tool `video:ffmpeg` on the developer's FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH
+ * (src/audio/ffmpeg.ts); neither, bad input naming both.
+ */
+export function videoTool(settings: Pick<Settings, "audio">, env?: Env): RegisteredTool {
+  return ffmpegTool(
+    { id: VIDEO_DECODE_TOOL, pack: "video", needs: "a video is decoded by" },
+    settings,
+    env,
+  );
 }
 
 /**
