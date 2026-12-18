@@ -219,7 +219,7 @@ test("one accepted form writes the cap, two providers' new limits and their conf
     assert.ok(shown[`limit${n}Usd`]!["title"].includes(provider));
     const line = (forms[0] as { message: string }).message
       .split("\n")
-      .find((l) => l.includes(`providers.${provider}.limit`));
+      .find((l) => l.includes(`${provider} limit`));
     assert.ok(line?.includes(kind) && line.includes(amount), line);
   }
 

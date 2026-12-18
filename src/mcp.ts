@@ -35,6 +35,7 @@ import {
   formOutcome,
 } from "./confirm/mcp.ts";
 import type { FormAnswer, SealedRequest } from "./confirm/mcp.ts";
+import { formLines } from "./confirm/prompt.ts";
 import { digestOf } from "./confirm/records.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import { checkTrackedKeys } from "./guard.ts";
@@ -473,6 +474,10 @@ async function callTool(
     const form = formOutcome(answer, outcome.error?.code);
     return form === undefined ? outcome : { ...outcome, fields: { ...outcome.fields, form } };
   }
+  // A form that cannot show every fact and term whole is never asked: the call ends as for a
+  // client without forms, the request saved pending and the result carrying all of it.
+  if (!formLines(asked).fits)
+    return callTool(spec, args, ctx, request, server, { form: false }, marked, tree, progress);
   let links: Awaited<ReturnType<TreeServer["candidateLinks"]>> = [];
   try {
     if (asked.kind === "pick" && typeof asked.details["run"] === "string") {

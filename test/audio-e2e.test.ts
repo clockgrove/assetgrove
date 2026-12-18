@@ -334,9 +334,10 @@ test("the same five go through MCP staging, preview, a person's pick in the form
     assert.equal(picked["candidate"].sha256, candidate["sha256"]);
     const pickForm = forms.find((f) => formFields(f).includes("candidate"));
     assert.ok(pickForm, "the person was asked to pick");
-    // Its preview line names the staged file and the sha256 the digest covers (#1079).
+    // Its preview line names the staged file and carries no hash; the sha256 stays in the result.
     const line = pickForm.message.split("\n").find((l) => l.includes(basename(file)));
-    assert.ok(line?.includes(candidate["sha256"] as string), pickForm.message);
+    assert.ok(line, pickForm.message);
+    assert.ok(!pickForm.message.includes(candidate["sha256"] as string));
   }
   // The short sfx is played inline; the loops, track and cue are linked.
   assert.deepEqual(previewed, ["audio", "link", "link", "link", "link"]);

@@ -201,6 +201,8 @@ export interface LedgerCall {
   ceilingUsd: number;
   /** The provider's request ID its settlement records, when it records one. */
   requestId?: string;
+  /** The work item the reservation counted against, when it named one. */
+  workItem?: string;
 }
 
 /** One reservation of the ledger with its settlement, as `entries()` lists it. */
@@ -356,6 +358,20 @@ class LedgerCache {
   /** Counted in the work-item sum. */
   private counts(rec: Rec): boolean {
     return this.workItem !== undefined && rec.workItem === this.workItem;
+  }
+
+  /** What the reservations not yet settled count in each sum: reserved, not yet spent. */
+  openSums(target: string | undefined): Sums {
+    let daily = 0;
+    let item = 0;
+    let project = 0;
+    for (const [id, rec] of this.recs) {
+      if (this.settled.has(id)) continue;
+      if (rec.live) daily += rec.cost;
+      if (this.counts(rec)) item += rec.cost;
+      if (target !== undefined && rec.target === target) project += rec.cost;
+    }
+    return [daily, item, project];
   }
 
   /** The sums, added up afresh in ledger order when adjusting may have left them off in the last digits. */
@@ -546,6 +562,66 @@ export class SpendLedger {
   }
 
   /**
+   * The confirmed cap a settle has just broken, the run's (`runSpentUsd` of `runCapUsd`) first,
+   * else a limit here; `addedUsd` is what the settle added, so a cap already broken before it is
+   * not broken again. Spend counts only what has settled: an open reservation is not spent.
+   */
+  brokenCap(runSpentUsd: number, runCapUsd: number, addedUsd?: number): BrokenCap | undefined {
+    return brokenCap(runSpentUsd, runCapUsd, this, addedUsd);
+  }
+
+  /**
+   * The limit the ledger's settled spend has passed, the one most over; undefined when none is
+   * passed. With `addedUsd`, only a limit the spend was within before those dollars settled.
+   */
+  brokenLimit(addedUsd?: number): SpendLimitStatus | undefined {
+    const limits = this.status().limits;
+    // Reservations count at least what settled: no limit over with them, none over without them.
+    if (!limits.some((l) => l.spentUsd > l.limitUsd + EPSILON)) return undefined;
+    const [daily, item, project] = this.cache.openSums(this.target);
+    const open = { daily, "work-item": item, project };
+    let broken: SpendLimitStatus | undefined;
+    for (const status of limits) {
+      const spentUsd = status.spentUsd - open[status.limit];
+      const over = spentUsd - status.limitUsd;
+      if (over <= EPSILON) continue;
+      if (addedUsd !== undefined && spentUsd - addedUsd > status.limitUsd + EPSILON) continue;
+      if (broken === undefined || over > broken.spentUsd - broken.limitUsd)
+        broken = { ...status, spentUsd, remainingUsd: 0 };
+    }
+    return broken;
+  }
+
+  /** The limits this ledger applies, as numbers a later reconcile rebuilds it with (`withLimits`). */
+  limitsOf(): LedgerLimits {
+    return {
+      dailyUsd: effective(this.options.daily).usd,
+      workItemUsd: effective(this.options.workItemLimit).usd,
+      ...(this.workItem !== undefined && { workItem: this.workItem }),
+      ...(this.target !== undefined && { target: this.target }),
+      ...(this.options.projectLimit !== undefined && { projectUsd: this.options.projectLimit }),
+    };
+  }
+
+  /** The ledger of these settings with the limits a run applied (`limitsOf`). */
+  static withLimits(
+    settings: Pick<Settings, "stateDir" | "caps">,
+    limits: LedgerLimits,
+    now?: () => Date,
+  ): SpendLedger {
+    return new SpendLedger({
+      path: join(settings.stateDir, "spend.jsonl"),
+      ...(limits.workItem !== undefined && { workItem: limits.workItem }),
+      ...(limits.target !== undefined && { target: limits.target }),
+      ...(limits.projectUsd !== undefined && { projectLimit: limits.projectUsd }),
+      caps: { ...settings.caps },
+      daily: { settings: limits.dailyUsd },
+      workItemLimit: { settings: limits.workItemUsd },
+      ...(now !== undefined && { now }),
+    });
+  }
+
+  /**
    * The target's total against the profile's `spend.projectLimitUsd`, with `forecastUsd` the
    * amount asked for; undefined when no project limit applies.
    */
@@ -616,6 +692,7 @@ export class SpendLedger {
         route: e.route,
         ceilingUsd: e.ceilingUsd ?? e.amountUsd,
         ...(typeof settle?.requestId === "string" && { requestId: settle.requestId }),
+        ...(e.workItem !== undefined && { workItem: e.workItem }),
       });
     }
     return calls;
@@ -815,7 +892,8 @@ function profileLimit(value: unknown, field: string): number | undefined {
 
 /**
  * A spend hold (design section 3): reconciling a run found the provider's own usage further from
- * the ledger than the margin. Holds are appended to `<stateDir>/holds.jsonl`; every paid run is
+ * the ledger than the margin, or a call settled above its estimate and the spend broke a cap a
+ * person confirmed (#1192). Holds are appended to `<stateDir>/holds.jsonl`; every paid run is
  * refused (exit 3 `spend_hold`) while one is not listed in the settings' `spend.acknowledgedHolds`.
  */
 export interface Hold {
@@ -828,12 +906,78 @@ export interface Hold {
   providerUsd: number;
   gapUsd: number;
   /**
-   * `settle-above-ceiling` for a call that settled above its route's estimate (`ledgerUsd` the
-   * estimate, `providerUsd` the settled cost); absent for a reconcile mismatch.
+   * `cap-broken` for a call that settled above its route's estimate and left the spend past a
+   * confirmed cap (`ledgerUsd` the estimate, `providerUsd` the settled cost); `settle-above-ceiling`
+   * on holds recorded before #1192, which still block; absent for a reconcile mismatch.
    */
-  reason?: "settle-above-ceiling";
+  reason?: "settle-above-ceiling" | "cap-broken";
   /** The call's route (`<providerId>:<operation>:<model>`), for a settle above the ceiling. */
   route?: string;
+  /** The cap the spend broke: the run's, or a ledger limit (`daily`, `work-item`, `project`). */
+  cap?: "run" | SpendLimitName;
+  /** That cap's limit, in USD. */
+  capUsd?: number;
+  /** The spend against that cap after the settle, in USD. */
+  spentUsd?: number;
+  /** Why the hold was raised, in plain words. */
+  why?: string;
+}
+
+/** The limits a ledger applies, as numbers: what a run's reconcile rebuilds its ledger with. */
+export interface LedgerLimits {
+  dailyUsd: number;
+  workItemUsd: number;
+  workItem?: string;
+  projectUsd?: number;
+  target?: string;
+}
+
+/** A cap a person confirmed that the spend has passed, with how to say so. */
+export interface BrokenCap {
+  cap: "run" | SpendLimitName;
+  capUsd: number;
+  spentUsd: number;
+  /** Plain words, e.g. "the run has now spent $1.0300 of its $1.00 cap". */
+  says: string;
+}
+
+/**
+ * The confirmed cap the spend has passed, if any: the run's cap first, else the ledger limit the
+ * settled spend is most over. `runSpentUsd` is what the run has spent, the settle included; with
+ * `addedUsd`, what the settle added, only a cap the spend was within before it counts.
+ */
+export function brokenCap(
+  runSpentUsd: number,
+  runCapUsd: number,
+  ledger: SpendLedger | undefined,
+  addedUsd?: number,
+): BrokenCap | undefined {
+  if (
+    runSpentUsd > runCapUsd + EPSILON &&
+    (addedUsd === undefined || runSpentUsd - addedUsd <= runCapUsd + EPSILON)
+  )
+    return {
+      cap: "run",
+      capUsd: runCapUsd,
+      spentUsd: runSpentUsd,
+      says: `the run has now spent $${runSpentUsd.toFixed(4)} of its $${runCapUsd.toFixed(2)} cap`,
+    };
+  const limit = ledger?.brokenLimit(addedUsd);
+  if (limit === undefined) return undefined;
+  return {
+    cap: limit.limit,
+    capUsd: limit.limitUsd,
+    spentUsd: limit.spentUsd,
+    says: `the ${limitLabel(limit)} has now spent $${limit.spentUsd.toFixed(4)}`,
+  };
+}
+
+/** What a hold says is wrong, in plain words. */
+export function holdWhy(hold: Hold): string {
+  if (hold.why !== undefined) return hold.why;
+  if (hold.reason === "settle-above-ceiling")
+    return `a call settled at $${hold.providerUsd.toFixed(4)}, above its $${hold.ledgerUsd.toFixed(4)} estimate`;
+  return "the provider's own usage differs from the spend ledger by more than the reconcile margin";
 }
 
 export const HOLDS_FILE = "holds.jsonl";
@@ -883,8 +1027,9 @@ export class SpendHoldError extends Error {
   readonly holds: Hold[];
   constructor(holds: Hold[]) {
     const ids = holds.map((h) => h.id).join(", ");
+    const why = holds.map((h) => `${h.id}: ${holdWhy(h)}`).join("; ");
     super(
-      `refused: spend hold ${ids}: the provider's own usage differs from the spend ledger by more than the reconcile margin; after a person has looked, list the id in the developer settings' spend.acknowledgedHolds`,
+      `refused: spend hold ${ids}: ${why}; after a person has looked, list the id in the developer settings' spend.acknowledgedHolds`,
     );
     this.name = "SpendHoldError";
     this.holds = holds;

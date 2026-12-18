@@ -36,6 +36,8 @@ export interface QuadrupedOptions {
    * instead of every part covering the whole 0-1 square.
    */
   atlasUvs?: boolean;
+  /** Near-white and light-grey checker cells, a pale-furred animal's colours. */
+  light?: boolean;
 }
 
 const PLANTIGRADE_JOINTS: Record<string, Vec> = {
@@ -453,7 +455,18 @@ export function syntheticQuadruped(options: QuadrupedOptions = {}): Uint8Array {
   for (let y = 0; y < texturePx; y++) {
     for (let x = 0; x < texturePx; x++) {
       const odd = (Math.floor(x / square) + Math.floor(y / square)) % 2;
-      setPixel(texture, x, y, odd === 0 ? [150, 150, 150, 255] : [70, 70, 80, 255]);
+      setPixel(
+        texture,
+        x,
+        y,
+        odd === 0
+          ? options.light
+            ? [250, 250, 250, 255]
+            : [150, 150, 150, 255]
+          : options.light
+            ? [170, 170, 175, 255]
+            : [70, 70, 80, 255],
+      );
     }
   }
   const image = buffer.view(encodePng(texture));
