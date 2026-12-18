@@ -3,12 +3,13 @@ import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { ANSWER_WITHIN_MS } from "../src/mcp.ts";
 import { pidAlive } from "../src/runs/lock.ts";
 import { cli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -168,4 +169,86 @@ test("after the client closes mid-run, repeating the request in a new server com
   assert.equal(document.runDir, plan.runDir);
   assert.equal(await provider.count(), before + (n - k), `only the ${n - k} missing calls`);
   assert.equal(await journaled(plan.runDir), n);
+});
+
+test("a client without a progressToken that stops waiting at 60 s gets an answer in time, and the later answer equals the CLI's", async (t) => {
+  const { world, args } = await stageArgs();
+  const script = join(world.dir, "held.mjs");
+  const events = join(world.dir, "held.events");
+  await writeFile(
+    script,
+    `import { appendFileSync } from "node:fs";
+import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
+const held = (kind, run) => async (r, i) => {
+  globalThis.heldReached?.();
+  await globalThis.heldGate;
+  appendFileSync(${JSON.stringify(events)}, kind + "\\n");
+  return run(r, i);
+};
+export default {
+  paid: true,
+  image: held("image", base.image),
+  vision: held("vision", base.vision),
+  cutout: () => (appendFileSync(${JSON.stringify(events)}, "cutout\\n"), { answer: { type: "boolean", probability: 0 } }),
+};`,
+  );
+  approve(script);
+  const calls = async () =>
+    existsSync(events) ? (await readFile(events, "utf8")).split("\n").length - 1 : 0;
+  const plan = await dryRun(args);
+  const total = plan.jobs.reduce((sum, j) => sum + j.count, 0);
+  const g = globalThis as Record<string, unknown>;
+  let release!: () => void;
+  let reached!: () => void;
+  g["heldGate"] = new Promise<void>((done) => (release = done));
+  const started = new Promise<void>((done) => (reached = done));
+  g["heldReached"] = reached;
+
+  const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
+  await connectMcp(client, { providerScript: script, env: childEnv() });
+  clients.push(client);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    assert.ok(ANSWER_WITHIN_MS < 60_000);
+    const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    await started;
+    t.mock.timers.tick(ANSWER_WITHIN_MS);
+    const early = await first;
+    assert.equal(early.isError, false);
+    assert.deepEqual(early.structuredContent, {
+      running: true,
+      runId: basename(plan.runDir),
+      runDir: plan.runDir,
+      runs: [{ runId: basename(plan.runDir), runDir: plan.runDir }],
+      collect: { tool: "stage", arguments: args },
+      ok: true,
+      exitCode: 0,
+      command: "stage",
+    });
+    assert.equal(await calls(), 0);
+
+    release();
+    const later = await client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    assert.equal(later.isError, false, JSON.stringify(later.structuredContent));
+    const document = later.structuredContent as { reused: boolean; runDir: string };
+    assert.equal(document.runDir, plan.runDir);
+    assert.equal(document.reused, true);
+    assert.equal(await journaled(plan.runDir), total);
+    const paid = await calls();
+
+    t.mock.timers.reset();
+    const flags = Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)]);
+    const cliRun = await cli(["stage", ...flags, "--provider-script", script, "--json"], {
+      cwd: root,
+      env: childEnv(),
+    });
+    assert.equal(cliRun.code, 0, cliRun.stderr);
+    assert.deepEqual(later.structuredContent, JSON.parse(cliRun.stdout));
+    assert.equal(await calls(), paid);
+    assert.equal(await journaled(plan.runDir), total);
+  } finally {
+    t.mock.timers.reset();
+    delete g["heldGate"];
+    delete g["heldReached"];
+  }
 });
