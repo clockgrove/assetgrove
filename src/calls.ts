@@ -536,7 +536,7 @@ export class Caller {
       });
       let handle: string;
       try {
-        handle = await this.submitPaced(jobs, request, key);
+        handle = await this.submitPaced(jobs, request, key, call.signal);
       } catch (error) {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
@@ -582,6 +582,8 @@ export class Caller {
         }
         if (handle === undefined) {
           if (call.spendHold !== undefined) throw call.spendHold;
+          // A cancelled run submits nothing more: the intent stays journaled with its reservation.
+          throwIfCancelled(call.signal, operation);
           // Never accepted (find names none), or accepted and deduplicated by its key.
           try {
             handle = await jobs.submit(request, { key });
@@ -645,6 +647,7 @@ export class Caller {
     jobs: JobProvider<Request, Result>,
     request: Request,
     key: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     let waited = 0;
     let backoff = SUBMIT_PACING.firstMs;
@@ -664,6 +667,9 @@ export class Caller {
           // Stopped by another task's failure: the refusal stands, with nothing submitted.
           throw error;
         }
+        // Cancelled while it waited (a stopped task): the refusal stands, its reservation settles
+        // at $0, and nothing is submitted after the cancel.
+        if (signal?.aborted) throw error;
       }
     }
   }
