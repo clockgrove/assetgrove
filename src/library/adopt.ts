@@ -17,7 +17,7 @@ import type { ApprovalGate } from "../approvals.ts";
 import { digestOf } from "../confirm/records.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
-import { libraryOriginSchema, shownTerms, shownTermsText } from "../origin.ts";
+import { formTermsText, libraryOriginSchema, shownTerms, shownTermsText } from "../origin.ts";
 import {
   commitTargetWrite,
   prepareTargetWrite,
@@ -184,7 +184,7 @@ export function adoptRequest(
     question: `Adopt the hand-edited ${basename(asset.resource)} as ${asset.assetId} version ${number + 1}?`,
     facts: [`Replaces ${asset.assetId} version ${number}`],
     // The supplier's terms never fold on a form.
-    ...(terms !== undefined && { terms: [shownTermsText(terms)] }),
+    ...(terms !== undefined && { terms: [formTermsText(terms)] }),
     points: [`Profile ${source.profile.name}`],
     summary:
       // Each hash and path is a detail line of its own: the first line stays short.

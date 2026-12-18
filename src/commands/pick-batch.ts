@@ -232,23 +232,31 @@ export async function pickBatchRequest(
     entries: picks.map((p, i) => ({ ...p.body, staged: staged[i] })),
   };
   const id = digestOf(body);
+  const offersFinal = picks.some((p) => p.final === "offered");
   return {
     picks,
     request: {
       kind: "pick",
       id,
-      ...(picks.some((p) => p.final === "offered") && { final: "offered" as const }),
+      ...(offersFinal && { final: "offered" as const }),
       question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
       // Each entry's question with what it replaces and its labels: all but its choices. They
-      // tell the entries apart, so they never fold; the warnings fold first.
-      facts: picks.map((p, i) =>
-        [
-          `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
-          ...(p.facts ?? [])
-            .filter((fact) => !fact.startsWith("Choices: "))
-            .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
-        ].join("; "),
-      ),
+      // tell the entries apart, so they never fold; the warnings fold first. An entry's "Final: no"
+      // line is kept only when the form offers `final`, to say which entries it does not cover;
+      // without the field each reason is one batch fact naming its entries, so it is said once,
+      // and the form or its formUnshown holds it.
+      facts: [
+        ...picks.map((p, i) =>
+          [
+            `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
+            ...(p.facts ?? [])
+              .filter((fact) => !fact.startsWith("Choices: "))
+              .filter((fact) => offersFinal || fact !== notFinalLine(p.final))
+              .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
+          ].join("; "),
+        ),
+        ...(offersFinal ? [] : notFinalFacts(picks)),
+      ],
       // Every entry's supplier terms, one line per supplier's terms.
       terms: termsLines(
         picks.flatMap((p, i) =>
@@ -278,6 +286,22 @@ export async function pickBatchRequest(
       })),
     },
   };
+}
+
+/**
+ * Each reason a batch's entries are not final, once, with the entries it holds for: "Entry 1:
+ * final: no, ..." or "Entries 1, 2: final: no, ...". Used when the form offers no `final`.
+ */
+function notFinalFacts(picks: readonly KindRequest[]): string[] {
+  const byLine = new Map<string, number[]>();
+  for (const [i, p] of picks.entries()) {
+    const line = notFinalLine(p.final);
+    if (line !== undefined) byLine.set(line, [...(byLine.get(line) ?? []), i + 1]);
+  }
+  return [...byLine].map(
+    ([line, at]) =>
+      `${at.length === 1 ? "Entry" : "Entries"} ${at.join(", ")}: ${line.charAt(0).toLowerCase()}${line.slice(1)}`,
+  );
 }
 
 /** An entry checked and rendered, ready to write. */
