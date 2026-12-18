@@ -141,6 +141,8 @@ const outputSchema = {
     command: { type: ["string", "null"] },
     /** How the call's confirmation form ended (src/confirm/mcp.ts); absent when it asked no one. */
     form: { type: "string", enum: [...FORM_OUTCOMES] },
+    /** The lines of the answered form that did not fit its phone budget, in full (formLines). */
+    formUnshown: { type: "array", items: { type: "string" } },
     error: {
       type: "object",
       properties: { code: { type: "string" }, message: { type: "string" } },
@@ -472,12 +474,14 @@ async function callTool(
   if (asked === undefined || outcome.error?.code !== "confirmation_required") {
     // The result says how the form this call answered ended, or that none could be shown.
     const form = formOutcome(answer, outcome.error?.code);
-    return form === undefined ? outcome : { ...outcome, fields: { ...outcome.fields, form } };
+    if (form === undefined) return outcome;
+    const answered = port?.answered();
+    const unshown = answered === undefined ? [] : formLines(answered).unshown;
+    return {
+      ...outcome,
+      fields: { ...outcome.fields, form, ...(unshown.length > 0 && { formUnshown: unshown }) },
+    };
   }
-  // A form that cannot show every fact and term whole is never asked: the call ends as for a
-  // client without forms, the request saved pending and the result carrying all of it.
-  if (!formLines(asked).fits)
-    return callTool(spec, args, ctx, request, server, { form: false }, marked, tree, progress);
   let links: Awaited<ReturnType<TreeServer["candidateLinks"]>> = [];
   try {
     if (asked.kind === "pick" && typeof asked.details["run"] === "string") {

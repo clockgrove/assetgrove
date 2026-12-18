@@ -41,6 +41,7 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { SpendHoldError, ledgerFor } from "../spend.ts";
 import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
+import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
 import type { WorkPlan } from "./plan.ts";
@@ -122,10 +123,6 @@ export function needsSpendConfirmation(plan: WorkPlan): boolean {
   return plan.paid || plan.forecastUsd > 0;
 }
 
-function usdWords(usd: number): string {
-  return `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`;
-}
-
 /**
  * What a person is shown for a spend request: its summary, flat fields and lines (one per kind of
  * call, with its count and the estimate of each), from the digest body's own fields (so
@@ -152,14 +149,14 @@ export function spendShown(
 } {
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
   const names = providers.map((p) => p.charAt(0).toUpperCase() + p.slice(1));
-  const question = `Spend about ${usdWords(body.forecastUsd)}${names.length > 0 ? ` on ${names.join(" and ")}` : ""}?`;
+  const question = `Spend about ${dollars(body.forecastUsd)}${names.length > 0 ? ` on ${names.join(" and ")}` : ""}?`;
   const points = [
     `For ${body.command}`,
     ...body.jobs.map(
       (j) =>
-        `${j.count} ${j.operation} call${j.count === 1 ? "" : "s"}, about ${usdWords(j.estimatedCostUsd)} each`,
+        `${j.count} ${j.operation} call${j.count === 1 ? "" : "s"}, about ${dollars(j.estimatedCostUsd)} each`,
     ),
-    `Cap ${usdWords(body.capUsd)} for this run`,
+    `Cap ${dollars(body.capUsd)} for this run`,
     ...(candidates !== undefined ? [`${candidates} candidate${candidates === 1 ? "" : "s"}`] : []),
   ];
   const region = body.options?.["region"];

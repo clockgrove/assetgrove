@@ -861,6 +861,15 @@ The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequir
 - With no answer in time, the call runs again with no form channel and exits 8 `confirmation_required`. An unanswered form is never recorded.
 - Five minutes lets a person read a contact sheet without a client that never shows the form (#647) stalling. The SDK's legacy shim would end a timed-out call with untyped error text, not exit 8.
 
+### What the form shows
+
+The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, so ids, hashes, paths and URIs are left out by construction. Text is only control-character-escaped, never cut or filtered; filtering free text deleted real words ("Labels: pose:idle, facing left" lost "pose:idle").
+
+- `formLines` shows whole lines only, in the order question, facts, terms, points, previews, within `FORM_MAX_LINES` (6) and `FORM_MAX_CHARS` (480) so it reads on a phone. The question is never cut.
+- Lines that do not fit are neither folded nor truncated. The form's last line says how many more there are and that the tool's result lists them, and the result carries `formUnshown: string[]` with those lines.
+- A form too big for the budget is still asked. `form: "unavailable"` now means only a client without form elicitation, or a form left unanswered past the wait.
+- Choices use MCP's titled single-select schema (`oneOf` of `{ const, title }`), not `enumNames`. One formatter, `dollars`, writes every USD amount.
+
 ## Hosted search embeddings
 
 `search.embedder: "route"` embeds through the `embeddings` role. The gateway adapter uses the AI SDK's `embed`, which takes text only; an image goes to `google/gemini-embedding-2` as the Google provider's documented `content` provider option.

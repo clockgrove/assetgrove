@@ -25,7 +25,7 @@ import {
   shortIds,
 } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
-import { HEX_RUN, URI, formMessage, plainText } from "./prompt.ts";
+import { formMessage, formText } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
 
 /** What a tool call's `requestState` seals: the call, and the request its form asks. */
@@ -86,6 +86,8 @@ export interface ElicitationPort extends ConfirmPort {
   method: "elicitation";
   /** The request to ask the person in a form, once a call reached one no answer covers. */
   asked(): ConfirmRequest | undefined;
+  /** The request whose sealed answer this port returned, once a call used the person's answer. */
+  answered(): ConfirmRequest | undefined;
 }
 
 /**
@@ -140,8 +142,8 @@ interface Offer {
 /** True when an id can be shown as it is: no hex run of 12 or more characters, path or URI. */
 function isPlainId(id: string): boolean {
   return (
-    !new RegExp(HEX_RUN.source, "i").test(id) &&
-    !new RegExp(URI.source, "i").test(id) &&
+    !/[0-9a-f]{12,}/i.test(id) &&
+    !/^[a-z][a-z0-9+.-]*:/i.test(id) &&
     !/[\\/]/.test(id) &&
     !/[\p{Cc}\p{Cf}]/u.test(id)
   );
@@ -174,9 +176,9 @@ function idOf(offered: Offer[], answer: unknown): string | undefined {
   return offered.find((o) => o.token === answer || o.id === answer)?.id;
 }
 
-const enumOf = (offered: Offer[]) => ({
-  enum: offered.map((o) => o.token),
-  enumNames: offered.map((o) => o.label),
+/** The titled options of a choice field: the current schema's `oneOf` of `{const, title}`. */
+const oneOfOffers = (offered: Offer[]) => ({
+  oneOf: offered.map((o) => ({ const: o.token, title: o.label })),
 });
 
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
@@ -202,7 +204,7 @@ function settingsFields(change: SettingsChange): FormProperties {
     };
   }
   for (const [i, { provider, limit }] of (change.limits ?? []).entries()) {
-    const name = plainText(provider);
+    const name = formText(provider);
     properties[limitFormField(i, "Kind")] = {
       type: "string",
       title: `${name} limit kind`,
@@ -223,9 +225,9 @@ function settingsFields(change: SettingsChange): FormProperties {
         type: "string",
         title: `${name} limit period`,
         description: `how often the ${name} limit resets, one word such as monthly`,
-        // A period that is not plain (a hash-like word) is not shown; left empty, the form keeps
-        // the proposed period (editedChange).
-        ...(plainText(limit.period) === limit.period && { default: limit.period }),
+        // A period with a control character is not shown; left empty, the form keeps the proposed
+        // period (editedChange).
+        ...(formText(limit.period) === limit.period && { default: limit.period }),
       };
     properties[limitFormField(i, "AcceptUnlimited")] = {
       type: "boolean",
@@ -238,7 +240,7 @@ function settingsFields(change: SettingsChange): FormProperties {
     properties["allowEnvironment"] = {
       type: "string",
       title: "Variables to allow",
-      description: `the variables to allow, comma-separated: ${plainText(change.allowEnvironment.map(plainBinding).join(", "))}; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it`,
+      description: `the variables to allow, comma-separated: ${formText(change.allowEnvironment.map(plainBinding).join(", "))}; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it`,
       default: change.allowEnvironment.map((entry) => entry.name).join(", "),
     };
   if (change.acknowledgeHolds !== undefined)
@@ -278,8 +280,8 @@ const APPROVE_WORDS: Record<ConfirmKind, string> = {
 
 /**
  * The flat form of a request. The message is `formMessage`: the question, a few plain lines and
- * the previews sent above. A pick asks `{candidate: enum(plain tokens + "none"), note?}`; a batch
- * pick `{approve, entry<N>?}`, an `entry<N>` enum for each entry that names no candidate; a
+ * the previews sent above. A pick asks `{candidate: titled choice of plain tokens + "none", note?}`; a
+ * batch pick `{approve, entry<N>?}`, an `entry<N>` titled choice for each entry that names no candidate; a
  * settings change shows its proposed values filled in; spend, write and command ask a Boolean
  * `approve`. A choice that is not plain (a hash, a path) is offered as a token and read back as the
  * real id.
@@ -309,7 +311,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
           type: "string",
           title: `Entry ${i + 1}`,
           description: `which candidate to pick for entry ${i + 1}`,
-          ...enumOf(offers(entry.choices, false)),
+          ...oneOfOffers(offers(entry.choices, false)),
         };
     return {
       mode: "form",
@@ -328,7 +330,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
             type: "string",
             title: "Your choice",
             description: "the candidate to pick, or none to decline",
-            ...enumOf(pickOffers(request)),
+            ...oneOfOffers(pickOffers(request)),
           },
           note: {
             type: "string",
@@ -368,6 +370,7 @@ export function elicitationPort(options: {
 }): ElicitationPort {
   let pending = options.sealed;
   let asked: ConfirmRequest | undefined;
+  let answered: ConfirmRequest | undefined;
   const answerFor = (request: ConfirmRequest): FormAnswer => {
     if (pending !== undefined && pending.kind === request.kind) {
       if (pending.id !== request.id) {
@@ -377,6 +380,7 @@ export function elicitationPort(options: {
       }
       pending = undefined;
       if (options.answer !== undefined) {
+        answered = request;
         return options.answer;
       }
     }
@@ -389,6 +393,7 @@ export function elicitationPort(options: {
   return {
     method: "elicitation",
     asked: () => asked,
+    answered: () => answered,
     async confirm(request) {
       const answer = answerFor(request);
       if (answer.action !== "accept") return false;
