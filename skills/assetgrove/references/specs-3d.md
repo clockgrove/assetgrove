@@ -10,10 +10,11 @@ A spec is the JSON file `stage --spec` reads. A malformed or refused field exits
 | `assetId` | yes | The asset's id. It names the candidates and the handed-off files. |
 | `subject` | no | The bible subject whose approved references are sent. Defaults to `assetId`. A subject with no possible `front` reference exits 2: run `turnaround`. |
 | `gait` | yes | `biped` or `quadruped`. It chooses the rig. |
-| `clips` | no | Distinct lower-case animation family names, such as `idle` and `walk`. Default none. Read `plan.clips` of `stage --dry-run`. |
+| `clips` | no | Distinct lower-case animation families, such as `idle`. Default none. Read `plan.clips` of `stage --dry-run`. |
 | `heightM` | no | Positive metres the model is scaled to and checked against. Unset keeps the provider's units as metres. |
+| `bounds` | no | A box in metres, as for a prop. Sizes only the phone preview (`.usdz`) when `heightM` is unset, never the model. |
 | `tier` | no | A tier of the profile's `model3d.tiers`. Its budgets replace the keys it declares. |
-| `tierClass` | no | `character` or `prop`: the class that class-nested budgets and tiers are read under. Class-nested budgets default to `character`. A class-nested tier needs it set. |
+| `tierClass` | no | `character` or `prop`: the class class-nested budgets and tiers are read under. Defaults to `character`; a class-nested tier needs it set. |
 | `look` | no | The bible look whose references and notes apply. |
 | `fields` | no | Values the profile's manifest template reads as `spec.fields.*`. |
 

@@ -201,7 +201,11 @@ test("the skill's 3D spec guide names every field the 3D generators read, and it
     try {
       const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
       assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-      const run = await cli([
+      // In this process, not a child: a provider script with an env of its own spawns one the probe cannot see.
+      const keys = ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"];
+      const saved = keys.map((k) => [k, process.env[k]] as const);
+      for (const k of keys) delete process.env[k];
+      const run = await runCli([
         "stage",
         ...w.base,
         "--runs",
@@ -211,7 +215,9 @@ test("the skill's 3D spec guide names every field the 3D generators read, and it
         "--candidates",
         "1",
         "--json",
-      ]);
+      ]).finally(() => {
+        for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+      });
       assert.equal(run.code, 0, run.stdout + run.stderr);
       assert.equal(doc(run)["candidates"].length, 1);
       assert.notEqual(read.size, 0);
