@@ -1508,3 +1508,12 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 - **Format from the frames.** mpg123 gives two channels at the last frame's rate, and `music-metadata` reads only the first frame, so every frame header is read here; frames that disagree are refused. mpg123's console errors go into that refusal. Samples are copied to the engine's 64-bit planes: about 0.5 GB at peak for 307 s of stereo.
 - **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) is a 2020 demo with a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port, a month old; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
 - **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here under the #1151 entry: `@ai-sdk/openai-compatible` reads no `delta.audio`.
+
+## Bible and spec edits keep the file's bytes (#1194, 2026-12-17)
+
+Every change to `BIBLE.md` and an asset spec goes through an Assetgrove command, so its formatting has to stay byte-stable: an agent's next exact-text edit must still match. Re-serialising the front matter did not keep it.
+
+- **Parsing and writing: `yaml`**, already a dependency, parses a YAML document and writes any new node. **JSON: `jsonc-parser`'s `modify`**, already a dependency, returns range edits that keep the rest of the file.
+- **Written here:** `src/text-edit.ts` compares the document before and after a change and splices only the differing ranges into the source. A scalar keeps its quoting, a block map or sequence keeps its indentation, and comments, blank lines and line endings stay.
+- **Why not the library:** no library guarantees a byte-stable YAML round trip. `Document.toString()` re-indents sequences, re-flows flow collections, drops blank-line layout and re-wraps long scalars, so `parseDocument` then `toString()` rewrites lines nobody touched.
+- **Limits:** a changed flow collection is replaced whole; reordering keys is not an edit. The node ranges `yaml` reports are used only to find a node's lines.
