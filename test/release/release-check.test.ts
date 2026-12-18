@@ -109,6 +109,21 @@ test("comment delimiters inside code spans hide no link, and backticks inside a 
   );
 });
 
+test("an escaped backtick opens no span, and no span reaches past a blank line", () => {
+  const md = [
+    "Press Ctrl+\\` to open the terminal. [Setup](./setup.md)",
+    "",
+    "<!-- TODO: refresh `setup` examples -->",
+    "A `tick alone. [Next](next.md)",
+    "",
+    "Then \\\\`[span](hidden.md)`.",
+  ].join("\n");
+  assert.deepEqual(
+    readmeProblems(md).map((p) => p.detail),
+    ["./setup.md", "next.md"],
+  );
+});
+
 test("a test, fixture, map or source file in a tarball listing is a problem", () => {
   const bad = ["dist/a.js.map", "test/a.js", "dist/fixtures/a.json", "dist/a.test.js", "src/a.ts"];
   assert.deepEqual(codes(tarballProblems(bad)), Array(5).fill("tarball-file"));

@@ -102,18 +102,25 @@ function renderedText(markdown: string): string {
 /**
  * Text with its code spans and HTML comments left out, read once from left to right as Markdown
  * does: whichever opens first wins, so a `<!--` inside a code span starts no comment and a
- * backtick inside a comment starts no span. An opener with no closer is literal text.
+ * backtick inside a comment starts no span. A backslash-escaped character is literal text, and a
+ * code span ends in its paragraph: an opener with no closer before a blank line is literal text.
  */
 function withoutSpansAndComments(text: string): string {
   let out = "";
   let i = 0;
   while (i < text.length) {
-    if (text[i] === "`") {
+    if (text[i] === "\\" && /[!-/:-@[-`{-~]/.test(text[i + 1] ?? "")) {
+      out += text.slice(i, i + 2);
+      i += 2;
+    } else if (text[i] === "`") {
       let run = i;
       while (text[run] === "`") run++;
       const ticks = run - i;
       let close = -1;
-      for (let j = run; j < text.length; ) {
+      const blank = /\n[ \t]*\n/g;
+      blank.lastIndex = run;
+      const paragraphEnd = blank.exec(text)?.index ?? text.length;
+      for (let j = run; j < paragraphEnd; ) {
         if (text[j] !== "`") {
           j++;
           continue;
