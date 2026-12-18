@@ -25,6 +25,10 @@ These rules apply to every contributor, human or agent.
 
 When a file format, flag, command or code path is replaced, remove the old one in the change that moves its last user over. Ship no deprecation notice with the removal left for later. A known user in another repository moves first, in its own pull request.
 
+## Docs
+
+Docs are held to a word limit per `##` or `###` section (`test/doc-budgets.test.ts`). A new section gets the default limit; a doc's total is not capped. A PR edits only the sections its issue concerns, and never trims, rewords or drops a line in another section to fit a limit. A section that would go over its limit is split into `###` sections, or its limit is raised with the owner's decision.
+
 ## Dependencies
 
 - Use an existing SDK or library before writing your own. For a protocol, file format, codec or provider API, look first for the official SDK, then for a maintained library with a compatible licence.
