@@ -72,7 +72,12 @@ async function world() {
 }
 
 /** One paid `still` call on the scripted adapter inside a confirmed run. */
-async function still(script: Script, w: Awaited<ReturnType<typeof world>>, log?: string[]) {
+async function still(
+  script: Script,
+  w: Awaited<ReturnType<typeof world>>,
+  log?: string[],
+  capUsd = 5,
+) {
   const configured = createProvider(
     "scripted",
     { limit: { kind: "prepaid", usd: 100 } },
@@ -84,7 +89,7 @@ async function still(script: Script, w: Awaited<ReturnType<typeof world>>, log?:
   const caller = new Caller({
     provider: configured.provider,
     providerName: "scripted",
-    budget: new Budget(5, w.ledger),
+    budget: new Budget(capUsd, w.ledger),
     routes,
     ...(log !== undefined && { log: (line: string) => log.push(line) }),
   });
@@ -161,7 +166,7 @@ test("each settle and reconcile pairing settles and reconciles as declared", asy
   }
 });
 
-test("a looked-up cost above the route's estimate holds; under it, none", async () => {
+test("a looked-up cost above the route's estimate holds only when it breaks the run cap", async () => {
   const cases = [
     // `declared`: the looked-up cost is the first the ledger sees of the real cost.
     { settle: "declared", reported: 0.02 },
@@ -169,9 +174,14 @@ test("a looked-up cost above the route's estimate holds; under it, none", async 
     { settle: "reported", reported: undefined },
   ] as const;
   for (const c of cases) {
-    for (const looked of [0.75, 0.02]) {
-      const what = `${c.settle}/lookup at $${looked}`;
+    for (const [looked, runUsd] of [
+      [0.75, 0.5],
+      [0.75, 10],
+      [0.02, 0.5],
+    ] as const) {
+      const what = `${c.settle}/lookup at $${looked} under a $${runUsd} run cap`;
       const w = await world();
+      w.settings.caps.runUsd = runUsd;
       const script = paidScript({
         settle: c.settle,
         reconcile: "lookup",
@@ -186,11 +196,12 @@ test("a looked-up cost above the route's estimate holds; under it, none", async 
       );
       assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, looked, `${what}: settled`);
       const holds = existsSync(join(w.stateDir, HOLDS_FILE)) ? readHolds(w.stateDir) : [];
-      if (looked > CEILING) {
+      if (looked > runUsd) {
         assert.equal(entry?.status, "held", what);
         assert.equal(holds.length, 1, what);
         assert.equal(entry?.holdId, holds[0]?.id, what);
-        assert.equal(holds[0]?.reason, "settle-above-ceiling", what);
+        assert.equal(holds[0]?.reason, "cap-broken", what);
+        assert.equal(holds[0]?.cap, "run", what);
         assert.equal(holds[0]?.route, ROUTE, what);
         assert.equal(holds[0]?.ledgerUsd, CEILING, what);
         assert.equal(holds[0]?.providerUsd, looked, what);
@@ -329,34 +340,53 @@ test("a pack that claims free is paid unless settings say free on a loopback end
   assert.equal(corePaid({ free: true }), true, "free with no endpoint is paid");
 });
 
-test("a settle above the route's estimate appends a spend hold; at or under it, none", async () => {
+test("a settle above the route's estimate within the caps is counted and holds nothing", async () => {
   for (const cost of [0.01, CEILING]) {
     const w = await world();
     const { record } = await still(paidScript({ costUsd: cost }), w);
     assert.equal(record.costUsd, cost);
     assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false, `$${cost} settles normally`);
   }
+  const w = await world();
+  const { record } = await still(paidScript({ costUsd: 0.08 }), w);
+  assert.equal(record.costUsd, 0.08);
+  assert.ok(record.overrun, "the overshoot is reported on the call record");
+  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, 0.08, "and counted in the ledger");
+  assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false);
+  assertNoOpenHold(w.settings);
+});
 
+test("a settle above the route's estimate that breaks the run cap appends a spend hold", async () => {
   const w = await world();
   const log: string[] = [];
-  const { record } = await still(paidScript({ costUsd: 0.08 }), w, log);
+  const { record } = await still(paidScript({ costUsd: 0.08 }), w, log, 0.06);
   assert.equal(record.costUsd, 0.08, "the call settles at what it cost");
   assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, 0.08);
-  const holds = readHolds(w.stateDir);
-  assert.equal(holds.length, 1);
-  const [hold] = holds;
-  assert.equal(hold?.reason, "settle-above-ceiling");
+  const [hold, ...more] = readHolds(w.stateDir);
+  assert.equal(more.length, 0);
+  assert.equal(hold?.reason, "cap-broken");
+  assert.equal(hold?.cap, "run");
+  assert.equal(hold?.capUsd, 0.06);
+  assert.equal(hold?.spentUsd, 0.08);
   assert.equal(hold?.route, ROUTE);
   assert.equal(hold?.provider, "scripted");
   assert.equal(hold?.runId, RUN_ID);
   assert.equal(hold?.ledgerUsd, CEILING);
   assert.equal(hold?.providerUsd, 0.08);
   assert.ok(Math.abs((hold?.gapUsd ?? 0) - 0.03) < 1e-9);
-  assert.match(log.join("\n"), new RegExp(`spend hold ${hold?.id}`));
-  // As a reconcile mismatch does: every later paid run is refused until a person acknowledges it.
+  assert.ok(hold?.why);
+  assert.ok(log.join("\n").startsWith(`spend hold ${hold?.id}`));
   assert.throws(() => assertNoOpenHold(w.settings), /spend hold/);
   assertNoOpenHold({ ...w.settings, spend: { acknowledgedHolds: [hold!.id] } });
-  assert.ok(readFileSync(join(w.stateDir, HOLDS_FILE), "utf8").includes(ROUTE));
+});
+
+test("a settle above the route's estimate that breaks the daily limit holds with cap daily", async () => {
+  const w = await world();
+  w.settings.caps.dailyUsd = 0.06;
+  const ledger = SpendLedger.fromSettings(w.settings, { env: {} });
+  await still(paidScript({ costUsd: 0.08 }), { ...w, ledger });
+  const [hold] = readHolds(w.stateDir);
+  assert.deepEqual([hold?.reason, hold?.cap], ["cap-broken", "daily"]);
 });
 
 test("a free call above its route's estimate holds nothing", async () => {
@@ -497,13 +527,14 @@ test("a grouping proposal is capped and forecast from what it sends, so its meas
 
 test("a vision QA call keeps its route's flat estimate and sends no output cap", async () => {
   const w = await world();
-  const { request } = await visionCall(0.022587, w, (caller) =>
+  const { request } = await visionCall(0.0319, w, (caller) =>
     caller.vision("vision", "is it good?", [contact]),
   );
+  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, 0.0319);
   assert.equal(request.maxOutputTokens, undefined);
-  const [hold] = readHolds(w.stateDir);
-  assert.equal(hold?.reason, "settle-above-ceiling");
-  assert.equal(hold?.ledgerUsd, defaultRoutes.vision.estimatedCostUsd);
+  // The replay: a look-dev locate call booked at its $0.02 estimate settled at $0.0319.
+  assert.equal(defaultRoutes.vision.estimatedCostUsd, 0.02);
+  assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false, "within the caps it holds nothing");
 });
 
 test("a grouping proposal on a vision route without token prices sends no cap and is forecast at the route's estimate", async () => {

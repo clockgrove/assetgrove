@@ -296,10 +296,8 @@ test("a provider without usage records reconcile unavailable, and settings check
   assert.equal(providers.find((p) => p.provider === "scripted")?.reconcile, "unavailable");
 });
 
-test("a paid call settled above its route's estimate holds every later paid run", async () => {
-  const stateDir = await freshState();
-  settings(stateDir);
-  const { args, dir } = await stageArgs();
+/** A paid script whose image calls cost $0.75, far above the $0.05 edit route estimate. */
+async function dearScript(dir: string): Promise<string> {
   const path = join(dir, "dear-script.mjs");
   await writeFile(
     path,
@@ -311,20 +309,41 @@ export default {
 };`,
   );
   approve(path);
+  return path;
+}
+
+test("a paid call settled above its estimate within the caps holds nothing", async () => {
+  const stateDir = await freshState();
+  settings(stateDir);
+  const { args, dir } = await stageArgs();
+  const path = await dearScript(dir);
   const r = await cli([...args, "--provider-script", path]);
   assert.equal(r.code, 0, r.stderr);
-  const holds = await readLines<Hold & { reason?: string; route?: string }>(
+  assert.deepEqual(await readLines(join(stateDir, "holds.jsonl")), []);
+  const next = await cli([...(await stageArgs(2)).args, "--provider-script", path]);
+  assert.equal(next.code, 0, next.stderr);
+});
+
+test("a paid call settled above its estimate past the run cap holds every later paid run", async () => {
+  const stateDir = await freshState();
+  settings(stateDir, { caps: { runUsd: 0.5 } });
+  const { args, dir } = await stageArgs();
+  const path = await dearScript(dir);
+  const r = await cli([...args, "--provider-script", path]);
+  const holds = await readLines<Hold & { reason?: string; route?: string; cap?: string }>(
     join(stateDir, "holds.jsonl"),
   );
-  // One hold per image call (the strip's edit route, $0.05 each); the vision calls stay at theirs.
-  assert.ok(holds.length > 0);
+  // One hold per image call (the strip's edit route, $0.05 each) once the run passes its cap.
+  assert.ok(holds.length > 0, r.stderr);
   for (const hold of holds) {
-    assert.equal(hold.reason, "settle-above-ceiling");
+    assert.equal(hold.reason, "cap-broken");
+    assert.equal(hold.cap, "run");
     assert.equal(hold.route, "scripted:edit:bfl/flux-kontext-pro");
     assert.equal(hold.ledgerUsd, 0.05);
     assert.equal(hold.providerUsd, 0.75);
   }
 
+  settings(stateDir);
   const other = await stageArgs(2);
   const held = await cli([...other.args, "--provider-script", path]);
   assert.equal(held.code, 3, held.stderr);
