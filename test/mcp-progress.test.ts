@@ -1,5 +1,5 @@
 import "./fixtures/env.ts";
-import { approve, approveProfile } from "./fixtures/env.ts";
+import { approve, approveProfile, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -266,6 +266,81 @@ export default {
     t.mock.timers.reset();
     delete g["heldGate"];
     delete g["heldReached"];
+  }
+});
+
+test("a modern client whose spend form comes after the running answer reaches it by repeating the request, and the run completes once", async (t) => {
+  useAttended();
+  const { world, args } = await stageArgs();
+  const plan = await dryRun(args);
+  // Planning imports the script: its top-level wait holds planning, so the form comes late.
+  const script = join(world.dir, "slow-plan.mjs");
+  await writeFile(
+    script,
+    `import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
+globalThis.planReached?.();
+await globalThis.planGate;
+export default { ...base, paid: true };`,
+  );
+  approve(script);
+  const g = globalThis as Record<string, unknown>;
+  let release!: () => void;
+  let reached!: () => void;
+  g["planGate"] = new Promise<void>((done) => (release = done));
+  const started = new Promise<void>((done) => (reached = done));
+  g["planReached"] = reached;
+
+  const forms: unknown[] = [];
+  const client = new Client(
+    { name: "assetgrove-progress-test", version: "0.0.0" },
+    {
+      capabilities: { elicitation: { form: {} } },
+      versionNegotiation: { mode: { pin: "2026-07-28" } },
+    },
+  );
+  client.setRequestHandler("elicitation/create", async (request) => {
+    forms.push(request.params);
+    return { action: "accept", content: { approve: true } };
+  });
+  await connectMcp(client, { providerScript: script, env: childEnv() });
+  clients.push(client);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    await started;
+    t.mock.timers.tick(ANSWER_WITHIN_MS);
+    const early = (await first).structuredContent as { running: boolean; taskId: string };
+    assert.equal(early.running, true);
+    assert.equal(forms.length, 0);
+    release();
+    const collected = await client.callTool({
+      name: "runs_result",
+      arguments: { id: early.taskId },
+    });
+    const refusal = collected.structuredContent as {
+      exitCode: number;
+      error: { code: string; message: string };
+    };
+    assert.equal(refusal.exitCode, 8);
+    assert.equal(refusal.error.code, "confirmation_required");
+    assert.match(refusal.error.message, /call stage again with the same arguments/);
+    assert.equal(forms.length, 0);
+
+    // The repeat returns the kept form at once; accepting it runs the stage.
+    const repeated = await client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    const done = repeated.structuredContent as { exitCode: number; form: string; runDir: string };
+    assert.equal(done.exitCode, 0, JSON.stringify(repeated.structuredContent));
+    assert.equal(forms.length, 1);
+    assert.equal(done.form, "accepted");
+    assert.equal(done.runDir, plan.runDir);
+    assert.equal(
+      await journaled(plan.runDir),
+      plan.jobs.reduce((sum, j) => sum + j.count, 0),
+    );
+  } finally {
+    t.mock.timers.reset();
+    delete g["planGate"];
+    delete g["planReached"];
   }
 });
 
