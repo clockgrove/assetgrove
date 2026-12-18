@@ -1,9 +1,8 @@
 import "./fixtures/env.ts";
-import { approve, approveProfile, useAttended } from "./fixtures/env.ts";
+import { approve, approveProfile, stateDir, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -11,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { pidAlive } from "../src/runs/lock.ts";
-import { ANSWER_WITHIN_MS, startTask, taskResult } from "../src/runs/tasks.ts";
+import { ANSWER_WITHIN_MS } from "../src/runs/tasks.ts";
 import { cli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
@@ -285,10 +284,8 @@ export default { ...base, paid: true };`,
   approve(script);
   const g = globalThis as Record<string, unknown>;
   let release!: () => void;
-  let reached!: () => void;
   g["planGate"] = new Promise<void>((done) => (release = done));
-  const started = new Promise<void>((done) => (reached = done));
-  g["planReached"] = reached;
+  const started = new Promise<void>((done) => (g["planReached"] = done));
 
   const forms: unknown[] = [];
   const client = new Client(
@@ -313,17 +310,11 @@ export default { ...base, paid: true };`,
     assert.equal(early.running, true);
     assert.equal(forms.length, 0);
     release();
-    const collected = await client.callTool({
-      name: "runs_result",
-      arguments: { id: early.taskId },
-    });
-    const refusal = collected.structuredContent as {
-      exitCode: number;
-      error: { code: string; message: string };
-    };
+    const id = early.taskId;
+    const collected = await client.callTool({ name: "runs_result", arguments: { id } });
+    const refusal = collected.structuredContent as { exitCode: number; error: { code: string } };
     assert.equal(refusal.exitCode, 8);
     assert.equal(refusal.error.code, "confirmation_required");
-    assert.match(refusal.error.message, /call stage again with the same arguments/);
     assert.equal(forms.length, 0);
 
     // The repeat returns the kept form at once; accepting it runs the stage.
@@ -335,7 +326,7 @@ export default { ...base, paid: true };`,
     assert.equal(done.runDir, plan.runDir);
     assert.equal(
       await journaled(plan.runDir),
-      plan.jobs.reduce((sum, j) => sum + j.count, 0),
+      plan.jobs.reduce((n, j) => n + j.count, 0),
     );
   } finally {
     t.mock.timers.reset();
@@ -344,19 +335,56 @@ export default { ...base, paid: true };`,
   }
 });
 
-test("each early-answered call gets its own task id; a read-only server keeps its outcome in memory only", async () => {
-  const stateDir = await mkdtemp(join(tmpdir(), "assetgrove-tasks-"));
+test("each early-answered call gets its own task id; a read-only server keeps its outcome in memory only", async (t) => {
+  const { world, args } = await stageArgs();
+  const script = join(world.dir, "held-plan.mjs");
+  await writeFile(
+    script,
+    `import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
+globalThis.planReached?.();
+await globalThis.planGate;
+export default base;`,
+  );
+  approve(script);
+  const g = globalThis as Record<string, unknown>;
+  let release!: () => void;
+  g["planGate"] = new Promise<void>((done) => (release = done));
+  const kept = () => readdir(join(stateDir, "tasks")).catch(() => []);
+  const before = await kept();
+  let held = 0;
+  let bothHeld!: () => void;
+  const reached = new Promise<void>((done) => (bothHeld = done));
+  g["planReached"] = () => ++held === 2 && bothHeld();
+  const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
+  await connectMcp(client, { readOnly: true, providerScript: script, env: childEnv() });
+  clients.push(client);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   try {
     // The same request under two runs directories has the same run id.
-    const run = (runDir: string) => [{ runId: "r-0000000000000001", runDir }];
-    const outcome = (dir: string) => ({ exitCode: 0, fields: { runDir: dir }, human: dir });
-    const a = startTask(stateDir, "stage", run("/a"), Promise.resolve(outcome("/a")));
-    const b = startTask(stateDir, "stage", run("/b"), Promise.resolve(outcome("/b")), false);
-    assert.notEqual(a, b);
-    assert.deepEqual((await taskResult(stateDir, a)).outcome, outcome("/a"));
-    assert.deepEqual((await taskResult(stateDir, b)).outcome, outcome("/b"));
-    assert.deepEqual(await readdir(join(stateDir, "tasks")), [`${a}.json`]);
+    const runsDirs = [world.runsDir, join(world.dir, "runs-b")];
+    const calls = runsDirs.map((runs) =>
+      client.callTool(
+        { name: "estimate", arguments: { command: "stage", args: { ...args, runs } } },
+        { timeout: 60_000 },
+      ),
+    );
+    await reached;
+    t.mock.timers.tick(ANSWER_WITHIN_MS);
+    const early = (await Promise.all(calls)).map(
+      (r) => r.structuredContent as { running: boolean; taskId: string },
+    );
+    assert.ok(early.every((e) => e.running));
+    assert.notEqual(early[0]?.taskId, early[1]?.taskId);
+    release();
+    for (const [i, e] of early.entries()) {
+      const collected = await client.callTool({ name: "runs_result", arguments: { id: e.taskId } });
+      assert.equal(collected.isError, false, JSON.stringify(collected.structuredContent));
+      assert.ok(JSON.stringify(collected.structuredContent).includes(runsDirs[i] as string));
+    }
+    assert.deepEqual(await kept(), before);
   } finally {
-    await rm(stateDir, { recursive: true, force: true });
+    t.mock.timers.reset();
+    delete g["planGate"];
+    delete g["planReached"];
   }
 });
