@@ -1,7 +1,8 @@
 /**
  * A `stage` call on a synthetic world that answers running through the real early-answer path
- * (#1184): its scripted provider is held past ANSWER_WITHIN_MS under a mocked clock. `beforeEnd`
- * runs before the provider is released; `runs_result` then collects the call.
+ * (#1184): its scripted provider is held past ANSWER_WITHIN_MS under a mocked clock. `beforeStart`
+ * runs once the server is up, before the call; `beforeEnd` runs before the provider is released;
+ * `runs_result` then collects the call.
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import { shelterSpec, syntheticWorld, writeStyleBible } from "./synthetic.ts";
 
 const base = pathToFileURL(fileURLToPath(new URL("./script.ts", import.meta.url))).href;
 
-export async function answeredRunning(beforeEnd = async () => {}) {
+export async function answeredRunning(beforeEnd = async () => {}, beforeStart = async () => {}) {
   const world = await syntheticWorld();
   const [spec, bible, profile] = ["spec.json", "bible/BIBLE.md", "profile.json"].map((f) =>
     join(world.dir, f),
@@ -39,6 +40,7 @@ export default { ...base, image: hold(base.image), vision: hold(base.vision) };`
   g["heldGate"] = new Promise<void>((done) => (release = done));
   const client = new Client({ name: "held-call", version: "0.0.0" });
   await connectMcp(client, { providerScript: script });
+  await beforeStart();
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });

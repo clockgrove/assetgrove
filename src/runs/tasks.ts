@@ -113,11 +113,12 @@ function recordOf(task: Live): TaskRecord {
 
 /**
  * Registers a call that answers before it ends and returns its new id. `runs` is the call's own
- * list, which grows as it starts runs. `persist: false` (a read-only server) keeps the outcome in
- * this process only.
+ * list, which grows as it starts runs. `stateDir` is read once the call ends: the state directory
+ * of the settings that call read. `persist: false` (a read-only server) keeps the outcome in this
+ * process only.
  */
 export function startTask(
-  stateDir: string,
+  stateDir: () => string,
   tool: string,
   runs: StartedRun[],
   settled: Promise<Outcome>,
@@ -129,7 +130,7 @@ export function startTask(
   void settled.then((outcome) => {
     task.outcome = outcome;
     if (!persist) return;
-    const dir = join(stateDir, "tasks");
+    const dir = join(stateDir(), "tasks");
     const path = join(dir, `${taskId}.json`);
     try {
       mkdirSync(dir, { recursive: true });
@@ -156,11 +157,50 @@ function stored(stateDir: string, id: string): TaskRecord {
     }
     throw new InputError(`the task record ${path} is unreadable: ${(error as Error).message}`);
   }
+  let record: unknown;
   try {
-    return JSON.parse(text) as TaskRecord;
+    record = JSON.parse(text);
   } catch (error) {
     throw new InputError(`the task record ${path} is corrupt: ${(error as Error).message}`);
   }
+  const fault = faultOf(record, id);
+  if (fault) throw new InputError(`the task record ${path} is corrupt: ${fault}`);
+  return record as TaskRecord;
+}
+
+/**
+ * What makes a kept record unusable, else undefined. A record is written only once its call
+ * ended, so it holds that call's id, tool and runs, a finished status and the outcome it names.
+ */
+function faultOf(record: unknown, id: string): string | undefined {
+  if (typeof record !== "object" || record === null || Array.isArray(record))
+    return "not a JSON object";
+  const r = record as Record<string, unknown>;
+  if (r["taskId"] !== id) return `its taskId is ${JSON.stringify(r["taskId"])}, not "${id}"`;
+  if (typeof r["tool"] !== "string") return "it names no tool";
+  const runs = r["runs"];
+  if (
+    !Array.isArray(runs) ||
+    !runs.every(
+      (run) =>
+        typeof run === "object" &&
+        run !== null &&
+        typeof (run as Record<string, unknown>)["runId"] === "string" &&
+        typeof (run as Record<string, unknown>)["runDir"] === "string",
+    )
+  )
+    return "its runs are not a list of { runId, runDir }";
+  const outcome = r["outcome"] as Record<string, unknown> | undefined;
+  if (typeof outcome !== "object" || outcome === null || Array.isArray(outcome))
+    return "it keeps no outcome";
+  if (typeof outcome["exitCode"] !== "number") return "its outcome has no exit code";
+  if (typeof outcome["fields"] !== "object" || outcome["fields"] === null)
+    return "its outcome has no fields";
+  if (typeof outcome["human"] !== "string") return "its outcome has no human summary";
+  const status = outcome["exitCode"] === 0 ? "completed" : "failed";
+  if (r["status"] !== status)
+    return `its status is ${JSON.stringify(r["status"])}, but its outcome's exit code makes it ${status}`;
+  return undefined;
 }
 
 /** Where the call named by a task id stands. */

@@ -444,6 +444,7 @@ async function callTool(
   tree: TreeServer,
   progress: () => void = () => {},
   runStarted?: RunContext["runStarted"],
+  called?: (stateDir: string) => void,
 ): Promise<Outcome | Asked> {
   const tool = spec.tool!;
   const argsDigest = digestOf(args);
@@ -479,6 +480,7 @@ async function callTool(
   } catch (error) {
     return errorOutcome(error);
   }
+  called?.(fresh.settings.stateDir);
   // The server's process has no terminal to ask: the form is the only channel.
   const callCtx: RunContext = withTreeProgress(withProgress(fresh, request), progress);
   delete callCtx.prompt;
@@ -496,7 +498,19 @@ async function callTool(
   // A form that cannot show every fact and term whole is never asked: the call ends as for a
   // client without forms, the request saved pending and the result carrying all of it.
   if (!formLines(asked).fits)
-    return callTool(spec, args, ctx, request, server, { form: false }, marked, tree, progress);
+    return callTool(
+      spec,
+      args,
+      ctx,
+      request,
+      server,
+      { form: false },
+      marked,
+      tree,
+      progress,
+      undefined,
+      called,
+    );
   let links: Awaited<ReturnType<TreeServer["candidateLinks"]>> = [];
   try {
     if (asked.kind === "pick" && typeof asked.details["run"] === "string") {
@@ -615,27 +629,33 @@ function createServer(
         ...(marked && { _meta: { "anthropic/requiresUserInteraction": true } }),
       },
       async (args, request) => {
-        const respond = async (outcome: Outcome | Awaited<ReturnType<typeof inputRequired>>) => {
+        // `late` bounds the content beside the document: once it fires the document goes alone,
+        // so a call whose command ended in time answers with its result, never running (#1184).
+        const respond = async (
+          outcome: Outcome | Awaited<ReturnType<typeof inputRequired>>,
+          late?: Promise<undefined>,
+        ) => {
           if (isInputRequiredResult(outcome)) return outcome;
           const document = resultDocument(spec.name, outcome);
           if (spec.tool === "cat") return catResult(document);
-          // The run's contact sheet goes with the result as image content (design section 10).
-          const sheet = await contactImage(document);
-          const links =
-            document["ok"] === true && typeof document["runDir"] === "string"
-              ? await tree.candidateLinks(document["runDir"])
-              : [];
-          const previews =
-            document["ok"] === true && typeof document["runDir"] === "string"
-              ? await tree.candidatePreviews(document["runDir"])
-              : [];
+          const extras = async () => {
+            // The run's contact sheet goes with the result as image content (design section 10).
+            const sheet = await contactImage(document);
+            const links =
+              document["ok"] === true && typeof document["runDir"] === "string"
+                ? await tree.candidateLinks(document["runDir"])
+                : [];
+            const previews =
+              document["ok"] === true && typeof document["runDir"] === "string"
+                ? await tree.candidatePreviews(document["runDir"])
+                : [];
+            return [...sheet, ...links, ...previews];
+          };
+          const preparing = extras();
+          void preparing.catch(() => {});
+          const extra = late ? ((await Promise.race([preparing, late])) ?? []) : await preparing;
           return {
-            content: [
-              { type: "text" as const, text: JSON.stringify(document) },
-              ...sheet,
-              ...links,
-              ...previews,
-            ],
+            content: [{ type: "text" as const, text: JSON.stringify(document) }, ...extra],
             structuredContent: document,
             isError: document["ok"] !== true,
           };
@@ -661,8 +681,11 @@ function createServer(
           if (kept && kept.until > Date.now()) return kept.form;
         }
         const runs: StartedRun[] = [];
-        // The whole request is bounded, reconciliation, planning and the response included. The
-        // clock stops only while a form waits on the person, whose own wait (FORM_WAIT_MS) holds.
+        // The whole request is bounded, reconciliation and planning included; past the deadline a
+        // finished command's result goes without its images. The clock stops only while a form
+        // waits on the person, whose own wait (FORM_WAIT_MS) holds.
+        // The task is kept under the state directory of the settings the call read.
+        let stateDir = ctx.settings.stateDir;
         const deadline = pausableDeadline(ANSWER_WITHIN_MS);
         const work = tree.around(
           spec.tool!,
@@ -679,6 +702,7 @@ function createServer(
                 tree,
                 progress,
                 (started) => runs.push(started),
+                (dir) => (stateDir = dir),
               );
             if (era === "legacy") return callLegacy(run, request, server, deadline);
             const result = await run({
@@ -694,11 +718,17 @@ function createServer(
           },
           (result) => !isInputRequiredResult(result) && result.exitCode === 0,
         );
-        const answered = work.then(async (value) => ({ value: await respond(value) }));
-        void answered.catch(() => {});
-        const early = await Promise.race([answered, deadline.late]);
+        const ended = work.then((value) => ({ value }));
+        void ended.catch(() => {});
+        const early = await Promise.race([ended, deadline.late]);
+        if (early) {
+          try {
+            return await respond(early.value, deadline.late);
+          } finally {
+            deadline.stop();
+          }
+        }
         deadline.stop();
-        if (early) return early.value;
         const settled = work.then(
           (done): Outcome => {
             if (!isInputRequiredResult(done))
@@ -716,7 +746,7 @@ function createServer(
           },
           (error): Outcome => ({ ...errorOutcome(error), command: spec.name }),
         );
-        const taskId = startTask(ctx.settings.stateDir, spec.tool!, runs, settled, !readOnly);
+        const taskId = startTask(() => stateDir, spec.tool!, runs, settled, !readOnly);
         const document = resultDocument(
           spec.name,
           runningOutcome({ taskId, tool: spec.tool!, status: "working", runs }),
