@@ -43,7 +43,7 @@ Codex cloud tasks confirm through [GitHub approval](references/github-approval.m
 
 ## Packs
 
-`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list omit them and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` installs the version core loads, proposes the settings change listing it (one confirmation, with caps and provider limits) and runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup; `assetgrove extensions` shows each download's size first.
+`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list omit them and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` installs the version core loads, proposes the settings change listing it (one confirmation, with caps and provider limits) and runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup, such as the search model download; `assetgrove extensions` shows each download's size first.
 
 The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio`, built by a pinned headless Godot. Its [assetgrove-godot](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) skill describes them.
 
@@ -57,7 +57,7 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
-`--bible` is the target's `.assetgrove/art-direction/BIBLE.md`. `stage`, `generate-sheet`, `import` and `look-dev` also need reference images of the subject and, for 2D, a `perspective` sample. A fresh bible has neither: use `plan` and `apply` until the person adds them. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md).
+`--bible` is the target's `.assetgrove/art-direction/BIBLE.md`. `stage`, `generate-sheet`, `import` and `look-dev` also need reference images of the subject and, for 2D, a `perspective` sample. A bible fresh from `init` has neither: use `plan` and `apply` until the person adds them. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md).
 
 ### Stage candidates
 
@@ -69,14 +69,14 @@ Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md)
 
 ### Before a pick
 
-Forms hold no pictures, so just before `pick` or `pick_batch`, send the `previews` of `stage`, `look_dev` and `bible swatch` results in order, with captions. Never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg); if missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
+Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. `stage`, `look_dev` and `bible swatch` results list them: never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg), and if one is missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
 ### Make a subject's references from photos
 
 1. Ask for photos as [the first run](references/first-run.md#2-photos-of-each-subject) does. `turnaround --check-photos --json`, `--dry-run` first, reports each `missing` view; more are optional.
-2. `turnaround --json`. They `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
+2. Likewise `turnaround --json`. They `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
 3. Several subjects: confirm every check and sheet once with `spend_batch`, starting each before any pick, which rewrites the bible. After the picks, batch the 3D `stage` runs.
 
 Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
@@ -85,7 +85,7 @@ Photos reach only the `turnaround` and `reference-view` providers. No policy jud
 
 When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model, free.
 
-Once they confirm the spend, run one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
+Once they confirm the spend, run it: one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
 
 Then check the set: `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
 
@@ -97,7 +97,7 @@ Then check the set: `animation-qa --action <action> --subject <subject> --target
 
 ### A four-legged 3D character
 
-When the provider's rig or clips fail a four-legged `character-3d` candidate, use the package's shared rig. In the target profile's `model3d`, set `rig` to `{ "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" }` and `gaits.walk` to `"assetgrove:quadruped-plantigrade-walk"`. For a toe-walker, name `assetgrove:quadruped-digitigrade` and `assetgrove:quadruped-digitigrade-walk` instead. No file is copied. `stage` then makes no provider rig or clip call, and `rig` re-rigs an existing model, free. See [the shipped rigs](https://github.com/clockgrove/assetgrove/blob/main/rig/README.md).
+When the provider's rig or clips fail a four-legged `character-3d` candidate, use the shared rig the package ships. In the target profile's `model3d`, set `rig` to `{ "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" }` and `gaits.walk` to `"assetgrove:quadruped-plantigrade-walk"`. For an animal that walks on its toes, name `assetgrove:quadruped-digitigrade` and `assetgrove:quadruped-digitigrade-walk` instead. No file is copied. `stage` then makes no provider rig or clip call, and `rig` re-rigs an existing model, free. See [the shipped rigs](https://github.com/clockgrove/assetgrove/blob/main/rig/README.md).
 
 ### After a pick
 
@@ -158,7 +158,7 @@ Decide on the exit and `error.code`, not the message.
 - 7: the provider's output grant, or a third-party origin's terms, do not allow the output. Nothing is written.
 - 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). A blocklist refusal spends nothing; a model-check refusal, only that check. Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
 
-A model-backed QA check (a vision verdict, identity flicker, holes, look-dev markings) filters only where it is measured stable on the run's model. Otherwise its reasons are advisory: marked `shadow`, never filtering or exiting 5. The run's `filtering: [{check, state, cause?}]` says which: `state` is `filtering` or `advisory`, and `cause` is `no-entry` or `model-differs`.
+A model-backed QA check (a vision verdict, identity flicker, holes, look-dev markings) filters only where it is measured stable on the run's model. Otherwise its reasons are advisory: marked `shadow`, never filtering a candidate or causing an exit 5. The run's `filtering: [{check, state, cause?}]` says which: `state` is `filtering` or `advisory`, and `cause` is `no-entry` or `model-differs`.
 
 ## Environment
 
