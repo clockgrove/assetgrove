@@ -15,7 +15,7 @@ import {
 } from "../../scripts/release-check.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const NODE = ">=22.12";
+const NODE = ">=24";
 const good = {
   name: "@clockgrove/x",
   version: "0.1.0",
