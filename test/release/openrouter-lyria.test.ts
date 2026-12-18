@@ -217,12 +217,16 @@ test("a failed Lyria call settles under its generation ID, holding paid runs whe
     await assert.rejects(call("c"), ProviderError);
     const settled = () => ledger.runCalls(runId).map((c) => [c.requestId, c.costUsd]);
     assert.deepEqual(settled().flat(), ["gen-a", 0, "gen-b", 0.1, "gen-c", 0.4]);
-    const [hold] = readHolds(stateDir);
-    assert.deepEqual([hold?.reason, hold?.providerUsd], ["settle-above-ceiling", 0.4]);
-    assert.match(log.join("\n"), /spend hold .*the failed audio call settled at \$0\.4000/);
+    assert.deepEqual(readHolds(stateDir), [], "within the caps the overshoot holds nothing");
+    assert.doesNotMatch(log.join("\n"), /spend hold/);
     await finishRunReconcile(
       { settings, providers: set.configured },
-      { runId, runDir, providers: ["openrouter"] },
+      {
+        runId,
+        runDir,
+        providers: ["openrouter"],
+        caps: { runUsd: settings.caps.runUsd, limits: ledger.limitsOf() },
+      },
     );
     assert.deepEqual(
       settled().map((row) => row[1]),

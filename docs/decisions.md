@@ -883,7 +883,7 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 
 - **`declared` settles at the route's estimate, the ceiling**, or at the adapter's lower estimate. `reported` settles at the reported cost.
 - **`paid` is computed by core.** A provider is paid unless its settings entry says `free` and its `baseURL` passes `isLoopback` (`src/settings.ts`). `createProvider` overwrites every billing's `paid`, so a pack cannot call itself free.
-- **Holds above the ceiling.** A paid call that settles above its route's estimate appends a spend hold (`reason: "settle-above-ceiling"`). Every later paid run exits 3 `spend_hold` until a person acknowledges it.
+- **Holds above the ceiling.** A paid settle above its route's estimate appends a hold (`reason: "cap-broken"`) only when settled spend passes a confirmed cap (run, work item or daily); each is checked. After all lookups, reconcile judges the confirmed caps and reports corrections and any hold in `run.json`; within the caps it reports an overrun. Every hold records its reason (`cap-broken`, or `reconcile-gap` for a gap above the margin) and why; a `cap-broken` hold also records the cap it broke. Every later paid run exits 3 `spend_hold`, saying why, until a person acknowledges it.
 - **`estimate` only lowers.** Core reserves the lower of a provider's `estimate(request, kind)` and the ceiling. An estimate above the ceiling exits 3 `cap_refused`, naming `routes.<operation>.estimatedCostUsd`.
 - A billing missing either field, or naming another value, is refused when the provider is made.
 
@@ -1508,3 +1508,11 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 - **Format from the frames.** mpg123 gives two channels at the last frame's rate, and `music-metadata` reads only the first frame, so every frame header is read here; frames that disagree are refused. mpg123's console errors go into that refusal. Samples are copied to the engine's 64-bit planes: about 0.5 GB at peak for 307 s of stereo.
 - **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) is a 2020 demo with a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port, a month old; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
 - **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here under the #1151 entry: `@ai-sdk/openai-compatible` reads no `delta.audio`.
+
+## Docs are held per section (#1209, 2026-12-18)
+
+Docs were held to a word budget per file. Every PR that added a line to a full file had to trim lines elsewhere in it. A review of open PRs on 2026-12-18 found 40 to 340 reworded lines per PR, and dropped rules such as "Only a person runs it".
+
+**Each `##` or `###` section has its own limit** in `test/doc-budgets.test.ts`: 300 words by default. A larger section has its own, higher limit. A doc has no total. A PR edits only the sections its issue concerns. A section that would go over is split into `###` sections, or its limit is raised with the owner's decision.
+
+**Not taken:** raising the whole-file budgets. The next PR that adds a line hits them again, and trims again.

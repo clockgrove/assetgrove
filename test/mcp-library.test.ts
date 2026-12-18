@@ -137,7 +137,7 @@ test("facets resource counts fixture cards by every supported kind and canonical
   );
 });
 
-test("pick form links resolve the staged bytes covered by its sealed confirmation and unsupported clients keep terminal fallback", async () => {
+test("stage links resolve the staged bytes a pick confirms, the pick form shows no link or digest, and unsupported clients keep terminal fallback", async () => {
   const world = await syntheticWorld();
   dirs.push(world.dir);
   gitTarget(world.targetDir);
@@ -185,13 +185,10 @@ test("pick form links resolve the staged bytes covered by its sealed confirmatio
   assert.match(JSON.stringify(error), /assetgrove confirm/);
   let inspected = false;
   const formClient = await connect(world.targetDir, false, async (form) => {
-    assert.ok(form.message.includes(shownId(request.id)));
-    const line = form.message.split("\n").find((l) => l.startsWith("- candidateResources 1:"))!;
-    const uri = line.slice(line.indexOf(" uri ") + " uri ".length);
-    const content = (await formClient.readResource({ uri })).contents[0] as {
-      blob: string;
-    };
-    assert.equal(sha256(Buffer.from(content.blob, "base64")), run.candidates[0].sha256);
+    // The form reads as one plain decision: no digest and no link; the stage result's links
+    // (checked above) are how the person sees the staged bytes.
+    assert.ok(!form.message.includes(shownId(request.id).slice(0, -1)), form.message);
+    assert.doesNotMatch(form.message, /:\/\//);
     inspected = true;
     return { action: "accept", content: { candidate: "none" } };
   });

@@ -14,18 +14,20 @@ import {
 } from "@modelcontextprotocol/server";
 import type { ClientCapabilities, ElicitRequestFormParams } from "@modelcontextprotocol/server";
 import { ConfirmationError } from "../approvals.ts";
-import { bindingWords } from "../env.ts";
 import { PlanChangedError } from "../planning.ts";
 import { LIMIT_KINDS } from "../settings.ts";
 import {
-  limitField,
+  CAP_FIELDS,
+  CAP_WORDS,
   limitFormField,
   packLabel,
+  plainBinding,
   rateField,
   rateFormField,
+  shortIds,
 } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
-import { describeRequest } from "./prompt.ts";
+import { HEX_RUN, URI, formMessage, plainText } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
 
 /** What a tool call's `requestState` seals: the call, and the request its form asks. */
@@ -130,14 +132,57 @@ function batchField(i: number): string {
   return `entry${i + 1}`;
 }
 
-/** The candidates a pick form offers: the named one, or every passing one; and `none`. */
-function pickChoices(request: ConfirmRequest): string[] {
-  const named = request.body?.["candidate"];
-  return [...(typeof named === "string" ? [named] : (request.choices ?? [])), "none"];
+/** One choice a form offers: the real id, the plain token shown and answered, and its label. */
+interface Offer {
+  id: string;
+  token: string;
+  label: string;
 }
 
 /** A rate form field may be left blank, so a form is valid without it. */
 const RATE_FIELD = /^rate\d+UsdPerCredit$/;
+
+/** True when an id can be shown as it is: no hex run of 12 or more characters, path or URI. */
+function isPlainId(id: string): boolean {
+  return (
+    !new RegExp(HEX_RUN.source, "i").test(id) &&
+    !new RegExp(URI.source, "i").test(id) &&
+    !/[\\/]/.test(id) &&
+    !/[\p{Cc}\p{Cf}]/u.test(id)
+  );
+}
+
+/**
+ * The choices a form offers for `ids`, then `none`. An id that is not plain is offered as
+ * `this-version` when it is the one named candidate, else `choice-<n>` (from 1). The form and the
+ * port both read this, so a token always maps back to the real id.
+ */
+function offers(ids: string[], named: boolean): Offer[] {
+  const list = ids.map((id, i): Offer => {
+    if (isPlainId(id)) return { id, token: id, label: `Candidate ${id}` };
+    return named
+      ? { id, token: "this-version", label: "This version" }
+      : { id, token: `choice-${i + 1}`, label: `Candidate ${i + 1}` };
+  });
+  return [...list, { id: "none", token: "none", label: "None of these" }];
+}
+
+/** The offers of a single pick: the named candidate, or every passing one. */
+function pickOffers(request: ConfirmRequest): Offer[] {
+  const named = request.body?.["candidate"];
+  return typeof named === "string" ? offers([named], true) : offers(request.choices ?? [], false);
+}
+
+/** The real id an answer names among `offered`, by token or by the plain id; else undefined. */
+function idOf(offered: Offer[], answer: unknown): string | undefined {
+  if (typeof answer !== "string") return undefined;
+  return offered.find((o) => o.token === answer || o.id === answer)?.id;
+}
+
+const enumOf = (offered: Offer[]) => ({
+  enum: offered.map((o) => o.token),
+  enumNames: offered.map((o) => o.label),
+});
 
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
 
@@ -149,43 +194,48 @@ type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
  */
 function settingsFields(change: SettingsChange): FormProperties {
   const properties: FormProperties = {};
-  for (const [field, value] of Object.entries(change.caps ?? {})) {
+  for (const field of CAP_FIELDS) {
+    const value = change.caps?.[field];
+    if (value === undefined) continue;
+    const words = CAP_WORDS[field];
     properties[field] = {
       type: "number",
-      title: `caps.${field}`,
-      description: `the ${field} cap in USD`,
+      title: `${words.charAt(0).toUpperCase()}${words.slice(1)} (USD)`,
+      description: `the most the ${words} allows, in USD`,
       minimum: 0,
       default: value,
     };
   }
   for (const [i, { provider, limit }] of (change.limits ?? []).entries()) {
-    const path = limitField(provider);
+    const name = plainText(provider);
     properties[limitFormField(i, "Kind")] = {
       type: "string",
-      title: `${provider}: limit kind`,
-      description: `the kind of limit the ${provider} key carries (${path}.kind)`,
+      title: `${name} limit kind`,
+      description: `the kind of limit the ${name} key carries`,
       enum: [...LIMIT_KINDS],
       default: limit.kind,
     };
     if (limit.usd !== undefined)
       properties[limitFormField(i, "Usd")] = {
         type: "number",
-        title: `${provider}: limit amount in USD`,
-        description: `the ${provider} limit in USD (${path}.usd)`,
+        title: `${name} limit amount (USD)`,
+        description: `the ${name} limit, in USD`,
         minimum: 0,
         default: limit.usd,
       };
     if (limit.period !== undefined)
       properties[limitFormField(i, "Period")] = {
         type: "string",
-        title: `${provider}: limit period`,
-        description: `the period the ${provider} limit resets on, one word such as monthly (${path}.period)`,
-        default: limit.period,
+        title: `${name} limit period`,
+        description: `how often the ${name} limit resets, one word such as monthly`,
+        // A period that is not plain (a hash-like word) is not shown; left empty, the form keeps
+        // the proposed period (editedChange).
+        ...(plainText(limit.period) === limit.period && { default: limit.period }),
       };
     properties[limitFormField(i, "AcceptUnlimited")] = {
       type: "boolean",
-      title: `${provider}: accept a key with no limit`,
-      description: `kind "unlimited" is written for ${provider} only when true (${path}.acceptUnlimited)`,
+      title: `${name} accept a key with no limit`,
+      description: `a limit of kind unlimited is saved for ${name} only when this is on`,
       default: limit.acceptUnlimited === true,
     };
   }
@@ -200,45 +250,55 @@ function settingsFields(change: SettingsChange): FormProperties {
   if (change.allowEnvironment !== undefined)
     properties["allowEnvironment"] = {
       type: "string",
-      title: "environment.allow",
-      description:
-        "the variables to allow, each for the value shown (a proxy without credentials, a file's path and sha256), comma-separated; whoever runs the proxy or certificate they name can read every key sent through it; a different value is refused again; remove one to keep refusing it",
-      default: change.allowEnvironment.map(bindingWords).join(", "),
+      title: "Variables to allow",
+      description: `the variables to allow, comma-separated: ${plainText(change.allowEnvironment.map(plainBinding).join(", "))}; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it`,
+      default: change.allowEnvironment.map((entry) => entry.name).join(", "),
     };
   if (change.acknowledgeHolds !== undefined)
     properties["acknowledgeHolds"] = {
       type: "string",
-      title: "spend.acknowledgedHolds",
+      title: "Spend holds to acknowledge",
       description: "the spend holds to acknowledge, comma-separated; remove one to leave it open",
-      default: change.acknowledgeHolds.join(", "),
+      default: shortIds(change.acknowledgeHolds).join(", "),
     };
   if (change.acknowledgeBlobs !== undefined)
     properties["acknowledgeBlobs"] = {
       type: "string",
-      title: "keyGuard.acknowledgedBlobs",
+      title: "Tracked files checked for keys",
       description:
-        "the tracked file contents (blob ids) a person has checked hold no live key, comma-separated",
-      default: change.acknowledgeBlobs.join(", "),
+        "the tracked files a person has checked hold no live key, comma-separated; remove one to leave it unchecked",
+      default: shortIds(change.acknowledgeBlobs).join(", "),
     };
   if (change.extensions !== undefined)
     properties["extensions"] = {
       type: "string",
-      title: "extensions",
-      description:
-        "the extension packages to add, each with the version that resolves from the project, comma-separated; remove one to leave it out",
+      title: "Extensions to add",
+      description: "the extension packages to add, comma-separated; remove one to leave it out",
       default: change.extensions.map(packLabel).join(", "),
     };
   return properties;
 }
 
+/** What approving each kind of request does, in words for the form. */
+const APPROVE_WORDS: Record<ConfirmKind, string> = {
+  spend: "spend this money",
+  pick: "pick as listed",
+  write: "write these files",
+  policy: "go on with this request",
+  command: "run this command",
+  settings: "save these settings",
+};
+
 /**
- * The flat form of a request. The message shows the request's fields, one per line. A pick asks
- * `{candidate: enum(ids + "none"), note?}`; a batch pick `{approve, entry<N>?}`, an `entry<N>`
- * enum for each entry that names no candidate; a settings change shows its proposed values filled in;
- * spend, write and command ask a Boolean `approve`.
+ * The flat form of a request. The message is `formMessage`: the question, a few plain lines and
+ * the previews sent above. A pick asks `{candidate: enum(plain tokens + "none"), note?}`; a batch
+ * pick `{approve, entry<N>?}`, an `entry<N>` enum for each entry that names no candidate; a
+ * settings change shows its proposed values filled in; spend, write and command ask a Boolean
+ * `approve`. A choice that is not plain (a hash, a path) is offered as a token and read back as the
+ * real id.
  */
 export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
-  const message = describeRequest(request);
+  const message = formMessage(request);
   if (request.kind === "settings") {
     const change = (request.body?.["change"] ?? {}) as SettingsChange;
     return {
@@ -261,8 +321,8 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
         properties[batchField(i)] = {
           type: "string",
           title: `Entry ${i + 1}`,
-          description: `the candidate to pick for entry ${i + 1}`,
-          enum: entry.choices,
+          description: `which candidate to pick for entry ${i + 1}`,
+          ...enumOf(offers(entry.choices, false)),
         };
     return {
       mode: "form",
@@ -283,14 +343,14 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
         properties: {
           candidate: {
             type: "string",
-            title: "Candidate",
-            description: "the candidate to pick; none declines",
-            enum: pickChoices(request),
+            title: "Your choice",
+            description: "the candidate to pick, or none to decline",
+            ...enumOf(pickOffers(request)),
           },
           note: {
             type: "string",
             title: "Note",
-            description: "a note for the person's own reference; the record does not store it",
+            description: "a note for your own reference; it is not saved",
           },
         },
         required: ["candidate"],
@@ -306,7 +366,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
         approve: {
           type: "boolean",
           title: "Approve",
-          description: `approve this ${request.kind} request`,
+          description: APPROVE_WORDS[request.kind],
         },
       },
       required: ["approve"],
@@ -352,23 +412,23 @@ export function elicitationPort(options: {
       if (request.kind === "pick" && request.entries !== undefined)
         return answer.content?.["approve"] === true;
       if (request.kind === "pick")
-        return answer.content?.["candidate"] === request.body?.["candidate"];
+        return (
+          idOf(pickOffers(request), answer.content?.["candidate"]) === request.body?.["candidate"]
+        );
       return answer.content?.["approve"] === true;
     },
     async choose(request) {
       const answer = answerFor(request);
-      const candidate = answer.content?.["candidate"];
-      if (answer.action !== "accept" || typeof candidate !== "string") return undefined;
-      return candidate === "none" || (request.choices ?? []).includes(candidate)
-        ? candidate
-        : undefined;
+      if (answer.action !== "accept") return undefined;
+      return idOf(pickOffers(request), answer.content?.["candidate"]);
     },
     async chooseBatch(request) {
       const answer = answerFor(request);
       if (answer.action !== "accept" || answer.content?.["approve"] !== true) return undefined;
       const chosen: string[] = [];
       for (const [i, entry] of (request.entries ?? []).entries()) {
-        const candidate = entry.candidate ?? answer.content[batchField(i)];
+        const candidate =
+          entry.candidate ?? idOf(offers(entry.choices, false), answer.content[batchField(i)]);
         if (typeof candidate !== "string" || !entry.choices.includes(candidate)) return undefined;
         chosen.push(candidate);
       }

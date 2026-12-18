@@ -54,7 +54,7 @@ OpenRouter's terms (updated 2026-08-31) claim no ownership of output; each model
 
 ## Spend
 
-- **Forecast.** An image is forecast as on the gateway, at 8,192 thinking and text tokens. OpenRouter's images API takes no thinking cap, so a call can go past that: it settles at its reported cost, and the overrun puts a spend hold on paid runs until acknowledged.
+- **Forecast.** An image is forecast as on the gateway, at 8,192 thinking and text tokens. OpenRouter's images API takes no thinking cap, so a call can go past that: it settles at its reported cost, and the overrun is counted and reported; it puts a spend hold on paid runs, until acknowledged, only when it breaks a confirmed cap.
 - **Settle.** Images, vision and decisions settle at the `usage.cost` OpenRouter reports. Sound reports none: it settles at the generation's recorded `total_cost` (`GET /generation`); while that is not recorded yet, at the listed $0.0025 a second of returned audio, as an estimate. The sound route reserves $0.30, 120 s.
 - **BYOK.** On a call served with your own provider key, OpenRouter's cost is only its fee: it settles at the fee plus `upstream_inference_cost`.
 - **Reconcile.** Each call's generation id is looked up the same way when a paid run ends; an estimate settles to the recorded cost.

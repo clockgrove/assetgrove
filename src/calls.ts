@@ -360,7 +360,7 @@ export class Caller {
         );
         if (hold !== undefined)
           this.log(
-            `spend hold ${hold.id}: the failed ${operation} call settled at $${spent.toFixed(4)}, above route ${name}'s $${ceilingUsd.toFixed(4)} ceiling; paid runs are refused until it is acknowledged`,
+            `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
           );
         throw providerError(operation, error);
       }
@@ -375,7 +375,7 @@ export class Caller {
     const costUsd = reported ?? ownEstimate;
     // The provider's own request ID ties the ledger entry to the provider's usage (reconcile).
     const providerId = result.requestIdSource === "local" ? undefined : result.requestId;
-    // A paid call settled above its route's estimate holds every later paid run for a person.
+    // A paid call settled above its estimate holds later paid runs only when it breaks a confirmed cap.
     const hold = this.budget.settle(
       reservation,
       costUsd,
@@ -387,7 +387,7 @@ export class Caller {
     );
     if (hold !== undefined)
       this.log(
-        `spend hold ${hold.id}: the ${operation} call settled at $${costUsd.toFixed(4)}, above ${forecastUsd === undefined ? `route ${name}'s $${ceilingUsd.toFixed(4)} estimate` : `its $${ceilingUsd.toFixed(4)} forecast on route ${name}`}; paid runs are refused until it is acknowledged`,
+        `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
       );
     // Settled above its reservation: the route's forecast is wrong (docs/decisions.md, #878).
     const overrun =

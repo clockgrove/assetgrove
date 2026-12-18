@@ -26,7 +26,7 @@ import { Journal, jobKey, withRunScope } from "../../src/runs/journal.ts";
 import type { Clearance, RunScope } from "../../src/runs/journal.ts";
 import type { WorkPlan } from "../../src/runs/plan.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { HOLDS_FILE, SpendLedger, appendHold } from "../../src/spend.ts";
+import { HOLDS_FILE, SpendLedger, appendHold, holdOf } from "../../src/spend.ts";
 import type { LoadedReference } from "../../src/types.ts";
 
 const temporary: string[] = [];
@@ -494,13 +494,18 @@ test("a run held by a spend hold still collects a submitted job, and spends noth
     rmSync(join(dir, "lock"), { force: true });
     calls.length = 0;
 
-    appendHold(stateDir, {
-      provider: "jobs",
-      runId: "r-00000000000000ff",
-      ledgerUsd: 1,
-      providerUsd: 2,
-      gapUsd: 1,
-    });
+    appendHold(
+      stateDir,
+      holdOf({
+        reason: "reconcile-gap",
+        provider: "jobs",
+        runId: "r-00000000000000ff",
+        ledgerUsd: 1,
+        providerUsd: 2,
+        marginUsd: 0.01,
+        caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
+      }),
+    );
     const held = await execute();
     assert.equal(held.error?.code, "spend_hold", JSON.stringify(held));
     assert.equal(held.exitCode, 3);
@@ -611,13 +616,18 @@ test("a job record left beside its journaled answer is no open job, and the jour
     assert.throws(() => new Budget(5, daily).check(COST + 0.5, "the run"), BudgetExceededError);
   });
   // A spend hold refuses the run before it starts: the leftover record is no job to collect.
-  appendHold(stateDir, {
-    provider: "jobs",
-    runId: "r-00000000000000ff",
-    ledgerUsd: 1,
-    providerUsd: 2,
-    gapUsd: 1,
-  });
+  appendHold(
+    stateDir,
+    holdOf({
+      reason: "reconcile-gap",
+      provider: "jobs",
+      runId: "r-00000000000000ff",
+      ledgerUsd: 1,
+      providerUsd: 2,
+      marginUsd: 0.01,
+      caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
+    }),
+  );
   try {
     let ran = false;
     const held = await executeRun({
@@ -660,6 +670,45 @@ test("a job record left beside its journaled answer is no open job, and the jour
   assert.equal(model.handle, "job-1");
   assert.equal(provider.submitted.length, 1);
   assert.deepEqual(await jobRecords(dir), [], "the journal hit removed the leftover record");
+});
+
+test("a paid run whose profile cannot be read reports that error and starts no paid work (#1211)", async () => {
+  const dir = await runDir();
+  let ran = false;
+  const outcome = await executeRun({
+    command: "jobs-test",
+    plan: {
+      jobs: [
+        {
+          operation: "model3d",
+          provider: "jobs",
+          model: "m",
+          count: 1,
+          estimatedCostUsd: ESTIMATE,
+        },
+      ],
+      candidates: 1,
+      forecastUsd: ESTIMATE,
+      capUsd: 5,
+      paid: true,
+      inputs: {},
+      options: {},
+      policyTextSha256: "",
+      digest: "f".repeat(64),
+      runDir: dir,
+    },
+    ctx: { settings: loadSettings(), log: () => {} },
+    profile: join(dir, "missing-profile.json"),
+    toOutcome: errorOutcome,
+    run: () => {
+      ran = true;
+      return Promise.resolve({ exitCode: 0, fields: {}, human: "" });
+    },
+  });
+  assert.equal(outcome.error?.code, "invalid_input", JSON.stringify(outcome));
+  assert.equal(outcome.exitCode, 2);
+  assert.equal(ran, false);
+  assert.deepEqual(reservations(dir), [], "no reservation was written");
 });
 
 test("a job finished at 47 s is collected within 3 s on the default schedule, the first check after 1 s", async () => {

@@ -12,6 +12,7 @@ import { dirname } from "node:path";
 import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from "jsonc-parser";
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
+import { dollars } from "./confirm/prompt.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
 import {
   REFUSED_VARIABLES,
@@ -19,6 +20,7 @@ import {
   bindingWords,
   currentBinding,
   envUses,
+  loopbackProxy,
   refusedVariables,
   withConfigOverride,
 } from "./env.ts";
@@ -108,7 +110,7 @@ const usd = (value: unknown): value is number =>
 const USD_RULE = "a number of USD from 0 to under 1e21, and 0.000001 or more when not 0";
 
 /** An amount as a person reads it: the digits that are written, the whole part grouped in threes. */
-function dollars(value: number): string {
+function amountWords(value: number): string {
   const [whole, fraction] = String(value).split(".");
   const grouped = whole!.replace(/\B(?=(\d{3})+$)/g, ",");
   return `$${grouped}${fraction !== undefined ? `.${fraction}` : ""}`;
@@ -423,7 +425,7 @@ export function packLabel(pack: ProposedPack): string {
 }
 
 /** Each cap as a person reads it. */
-const CAP_WORDS: Record<CapField, string> = {
+export const CAP_WORDS: Record<CapField, string> = {
   runUsd: "run cap",
   dailyUsd: "daily cap",
   workItemUsd: "work-item cap",
@@ -441,7 +443,7 @@ export function limitField(provider: string): string {
  */
 function limitWords(limit: ProviderLimit): string {
   const amount =
-    limit.usd !== undefined ? `limit of ${dollars(limit.usd)}` : "limit with no amount stated";
+    limit.usd !== undefined ? `limit of ${amountWords(limit.usd)}` : "limit with no amount stated";
   const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
   const unlimited =
     limit.kind !== "unlimited"
@@ -460,7 +462,7 @@ function limitWords(limit: ProviderLimit): string {
 function changeDetails(change: SettingsChange): Record<string, unknown> {
   const details: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(change.caps ?? {}))
-    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${dollars(value)}`;
+    details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${amountWords(value)}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
   for (const { provider, usdPerCredit } of change.rates ?? [])
@@ -506,6 +508,59 @@ export function changeFields(change: SettingsChange): string[] {
 }
 
 /**
+ * An allowed variable as a form shows it: a proxy by its host (no scheme, no credentials), a file
+ * by its name; never a path, URI or sha256, which the terminal prompt and the record still carry.
+ */
+export function plainBinding(entry: AllowedVariable): string {
+  if (entry.value === undefined) return entry.name;
+  const name = () => entry.value!.split(/[\\/]/).pop() ?? "";
+  // A drive path (`C:\certs\a.pem`) or a UNC path (`\\host\share\a.pem`) is a file, not a URL.
+  let value: string;
+  if (/^[a-z]:[\\/]|^[\\/]{2}/i.test(entry.value)) value = name();
+  else
+    try {
+      value = new URL(entry.value).host;
+    } catch {
+      value = name();
+    }
+  return `${entry.name} = ${value}${loopbackProxy(entry) ? " (any port)" : ""}`;
+}
+
+/**
+ * One plain line per change, for a form: no path, digest or URI. The proxy or certificate a key
+ * would be sent through is a fact, which a form never folds.
+ */
+function changePoints(change: SettingsChange): { facts: string[]; points: string[] } {
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const facts: string[] = [];
+  const points: string[] = [];
+  if (change.allowEnvironment !== undefined)
+    facts.push(
+      `Allow ${change.allowEnvironment.map(plainBinding).join(", ")}; whoever runs that proxy or certificate can read every key sent through it`,
+    );
+  for (const [field, value] of Object.entries(change.caps ?? {})) {
+    const words = CAP_WORDS[field as CapField];
+    points.push(`${words.charAt(0).toUpperCase()}${words.slice(1)}: ${dollars(value)}`);
+  }
+  for (const { provider, limit } of change.limits ?? []) {
+    const amount = limit.usd !== undefined ? `${dollars(limit.usd)}, kind` : "kind";
+    const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
+    points.push(`${provider} limit: ${amount} ${limit.kind}${period}`);
+  }
+  if (change.acknowledgeHolds !== undefined)
+    points.push(
+      `Acknowledge ${plural(change.acknowledgeHolds.length, "spend hold", "spend holds")}`,
+    );
+  if (change.acknowledgeBlobs !== undefined)
+    points.push(
+      `Mark ${plural(change.acknowledgeBlobs.length, "tracked file", "tracked files")} as checked for keys`,
+    );
+  if (change.extensions !== undefined)
+    points.push(`Add extensions ${change.extensions.map(packLabel).join(", ")}`);
+  return { facts, points };
+}
+
+/**
  * The request of a change to the settings file at `settingsPath`. Its id is the digest of its
  * body, which holds the whole canonical change: every cap, and every provider with its kind,
  * amount, period and `acceptUnlimited`. A request with a field added, removed or changed is
@@ -526,6 +581,8 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
     kind: "settings",
     id,
     summary: `change ${count} developer setting${count === 1 ? "" : "s"}`,
+    question: `Change ${count} developer setting${count === 1 ? "" : "s"}?`,
+    ...changePoints(normal),
     details,
     body,
   };
@@ -548,6 +605,42 @@ export function rebuiltSettingsRequest(request: ConfirmRequest): SettingsRequest
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The token a form shows for each of `ids`: its shortest prefix of 7 to 11 characters that no other
+ * id shares, else `item-<n>` (from 1) when two ids agree that far. A form shows no run of 12 hex
+ * characters, and no two ids ever show the same token.
+ */
+export function shortIds(ids: readonly string[]): string[] {
+  const lower = ids.map((id) => id.toLowerCase());
+  return lower.map((id, i) => {
+    for (let n = 7; n < 12; n++) {
+      const prefix = id.slice(0, n);
+      if (lower.every((other, j) => j === i || !other.startsWith(prefix))) return prefix;
+    }
+    return `item-${i + 1}`;
+  });
+}
+
+/**
+ * The ids among `ids` a person kept: each named by its whole id, by the token `shortIds` showed for
+ * it, or by a prefix of at least 7 characters that no other proposed id shares. An ambiguous
+ * prefix keeps nothing, so removing one of two look-alike ids never acknowledges it.
+ */
+function keptIds(ids: readonly string[], submitted: readonly string[]): string[] {
+  const lower = ids.map((id) => id.toLowerCase());
+  const tokens = shortIds(ids);
+  return ids.filter((_, i) =>
+    submitted.some(
+      (s) =>
+        s === lower[i] ||
+        s === tokens[i] ||
+        (s.length >= 7 &&
+          lower[i]!.startsWith(s) &&
+          lower.every((other, j) => j === i || !other.startsWith(s))),
+    ),
+  );
 }
 
 /** The settings form's field of limit `index` (from 0, in the request's order): `limit<N><Part>`. */
@@ -634,26 +727,22 @@ export function editedChange(
   if (holds !== undefined && listed !== undefined) {
     if (typeof listed !== "string")
       throw new InputError("the form's acknowledgeHolds must be text: hold ids, comma-separated");
-    const kept = new Set(
-      listed
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map((id) => id.toLowerCase()),
-    );
-    holds = holds.filter((id) => kept.has(id.toLowerCase()));
+    const kept = listed
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map((id) => id.toLowerCase());
+    holds = keptIds(holds, kept);
   }
   let blobs = proposed.acknowledgeBlobs;
   const listedBlobs = content["acknowledgeBlobs"];
   if (blobs !== undefined && listedBlobs !== undefined) {
     if (typeof listedBlobs !== "string")
       throw new InputError("the form's acknowledgeBlobs must be text: blob ids, comma-separated");
-    const kept = new Set(
-      listedBlobs
-        .split(/[\s,]+/)
-        .filter(Boolean)
-        .map((id) => id.toLowerCase()),
-    );
-    blobs = blobs.filter((id) => kept.has(id.toLowerCase()));
+    const kept = listedBlobs
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map((id) => id.toLowerCase());
+    blobs = keptIds(blobs, kept);
   }
   let packs = proposed.extensions;
   const listedPacks = content["extensions"];

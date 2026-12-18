@@ -181,8 +181,10 @@ export class Budget {
   /**
    * Releases the reservation and records what was actually spent, with the provider's request ID
    * for the call when it gave one. With a `ceiling`, a ledger reservation that settles above the
-   * route's estimate appends a spend hold, as a reconcile mismatch does, and returns it; a cost at
-   * or under the estimate settles with no hold.
+   * route's estimate is recorded and counted against the caps. With a `ceiling` (a paid call), the
+   * settle appends a spend hold, and returns it, when it takes the settled spend past a confirmed
+   * cap the spend was within before it (the run's, or a ledger limit, #1192); open reservations
+   * are not spend. An overshoot within the caps settles with no hold.
    */
   settle(
     reservation: Reservation,
@@ -199,15 +201,19 @@ export class Budget {
       addCredits(this.creditSpend, ceiling.provider, actualUsd, spend);
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
     this.ledger.settle(reservation.ledgerId, actualUsd, requestId, spend);
-    if (ceiling === undefined || actualUsd <= ceiling.ceilingUsd + 1e-9) return undefined;
+    if (ceiling === undefined) return undefined;
+    // Every paid settle is checked, one at or under its estimate too: calls settling in any order
+    // after an overshoot elsewhere can be the one that takes the spend past a cap (#1192).
+    const broken = this.ledger.brokenCap(this.spent, this.capUsd, actualUsd);
+    if (broken === undefined) return undefined;
     return this.ledger.hold({
+      reason: "cap-broken",
       provider: ceiling.provider,
       runId: currentRunScope()?.journal?.runId ?? "",
-      ledgerUsd: ceiling.ceilingUsd,
-      providerUsd: actualUsd,
-      gapUsd: actualUsd - ceiling.ceilingUsd,
-      reason: "settle-above-ceiling",
-      route: ceiling.route,
+      how: "settled",
+      calls: [{ route: ceiling.route, estimateUsd: ceiling.ceilingUsd, costUsd: actualUsd }],
+      broken,
+      caps: { runUsd: this.capUsd, limits: this.ledger.limitsOf() },
     });
   }
 
