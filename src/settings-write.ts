@@ -467,22 +467,29 @@ export function changeFields(change: SettingsChange): string[] {
  */
 export function plainBinding(entry: AllowedVariable): string {
   if (entry.value === undefined) return entry.name;
+  const name = () => entry.value!.split(/[\\/]/).pop() ?? "";
+  // A drive path (`C:\certs\a.pem`) or a UNC path (`\\host\share\a.pem`) is a file, not a URL.
   let value: string;
-  try {
-    value = new URL(entry.value).host;
-  } catch {
-    value = entry.value.split(/[\\/]/).pop() ?? "";
-  }
+  if (/^[a-z]:[\\/]|^[\\/]{2}/i.test(entry.value)) value = name();
+  else
+    try {
+      value = new URL(entry.value).host;
+    } catch {
+      value = name();
+    }
   return `${entry.name} = ${value}${loopbackProxy(entry) ? " (any port)" : ""}`;
 }
 
-/** One plain line per change, for a form: no path, digest or URI. */
-function changePoints(change: SettingsChange): string[] {
+/**
+ * One plain line per change, for a form: no path, digest or URI. The proxy or certificate a key
+ * would be sent through is a fact, which a form never folds.
+ */
+function changePoints(change: SettingsChange): { facts: string[]; points: string[] } {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const facts: string[] = [];
   const points: string[] = [];
-  // The proxy or certificate a key would be sent through comes first: folding never hides it.
   if (change.allowEnvironment !== undefined)
-    points.push(
+    facts.push(
       `Allow ${change.allowEnvironment.map(plainBinding).join(", ")}; whoever runs that proxy or certificate can read every key sent through it`,
     );
   for (const [field, value] of Object.entries(change.caps ?? {})) {
@@ -504,7 +511,7 @@ function changePoints(change: SettingsChange): string[] {
     );
   if (change.extensions !== undefined)
     points.push(`Add extensions ${change.extensions.map(packLabel).join(", ")}`);
-  return points;
+  return { facts, points };
 }
 
 /**
@@ -529,7 +536,7 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
     id,
     summary: `change ${count} developer setting${count === 1 ? "" : "s"}`,
     question: `Change ${count} developer setting${count === 1 ? "" : "s"}?`,
-    points: changePoints(normal),
+    ...changePoints(normal),
     details,
     body,
   };

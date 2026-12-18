@@ -25,6 +25,7 @@ import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
 import { pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
+import { type ShownTerms, termsLines } from "../origin.ts";
 import type { UsageInput } from "./pick.ts";
 import { classify, refusal } from "./result.ts";
 import type { Outcome, RunContext } from "./types.ts";
@@ -233,14 +234,29 @@ export async function pickBatchRequest(
       kind: "pick",
       id,
       question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
-      // Each entry's question with what it replaces, its warnings and terms: all but its choices.
-      points: picks.map((p, i) =>
+      // Each entry's question with what it replaces and its labels: all but its choices. They
+      // tell the entries apart, so they never fold; the warnings fold first.
+      facts: picks.map((p, i) =>
         [
           `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
-          ...(p.points ?? [])
-            .filter((point) => !point.startsWith("Choices: "))
-            .map((point) => `${point.charAt(0).toLowerCase()}${point.slice(1)}`),
+          ...(p.facts ?? [])
+            .filter((fact) => !fact.startsWith("Choices: "))
+            .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
         ].join("; "),
+      ),
+      // Every entry's supplier terms, one line per supplier's terms.
+      terms: termsLines(
+        picks.flatMap((p, i) =>
+          ((p.body?.["terms"] ?? []) as Array<{ candidate: string } & ShownTerms>).map((t) => ({
+            candidate: `${t.candidate} of entry ${i + 1}`,
+            shown: t,
+          })),
+        ),
+      ),
+      points: picks.flatMap((p, i) =>
+        (p.points ?? [])
+          .filter((point) => !point.startsWith("Choices: "))
+          .map((point) => `Entry ${i + 1}: ${point}`),
       ),
       summary: `pick ${entries.length} entries, each as listed`,
       details: {

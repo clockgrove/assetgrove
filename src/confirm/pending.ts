@@ -25,7 +25,13 @@ export async function savePending(stateDir: string, request: ConfirmRequest): Pr
   await mkdir(join(stateDir, "pending"), { recursive: true });
   // The question and points are what a form shows, not part of the request as recorded: the
   // pending file keeps what it held before them, and a reader rebuilds them from the body.
-  const { question: _question, points: _points, ...recorded } = request;
+  const {
+    question: _question,
+    points: _points,
+    facts: _facts,
+    terms: _terms,
+    ...recorded
+  } = request;
   const saved: PendingRequest = { ...recorded, at: new Date().toISOString() };
   await writeFile(path, `${JSON.stringify(saved, null, 2)}\n`);
   return path;

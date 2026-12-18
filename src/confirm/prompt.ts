@@ -25,6 +25,16 @@ export interface ConfirmRequest {
    * what it replaces ("replaces crate version 1"). No hash, path, URI, run id or digest.
    */
   points?: string[];
+  /**
+   * The lines that tell the choices apart (the candidate, what it replaces, the labels, a proxy's
+   * host): a form shows them after the question and never folds them. Plain words, as `points`.
+   */
+  facts?: string[];
+  /**
+   * The supplier terms the person agrees to, one line per supplier: a form never folds them; when
+   * they do not fit, it says so in one line and the tool's result has them in full.
+   */
+  terms?: string[];
   /** The flat fields of the request, in order; a person is shown each unless `lines` is set. */
   details: Record<string, unknown>;
   /**
@@ -241,35 +251,85 @@ function previewSentence(value: unknown): string | undefined {
   return `- ${items.length} preview${items.length === 1 ? "" : "s"} of what this picks sent to you above: ${each.join(", ")}`;
 }
 
-/**
- * The request as a phone's form shows it: the question, then the request's `points` (each led by
- * `- `), then one line on the previews sent above. At most `FORM_MAX_LINES` lines (extra points
- * become "- and N more") and `FORM_MAX_CHARS` characters (the longest lines but the question are
- * cut with "…").
- * Never the id, and every line passes `plainText`.
- */
-export function formMessage(request: ConfirmRequest): string {
-  const points = (request.points ?? []).map((point) => `- ${plainText(point)}`);
+/** The one line a form shows in place of supplier terms too long for it; the result has them all. */
+export const TERMS_FOLDED =
+  "- The supplier terms you agree to are too long for this form: the tool's result lists them in full";
+
+/** A form's lines and whether its supplier terms were too long to show (see `formMessage`). */
+export function formLines(request: ConfirmRequest): { lines: string[]; termsFolded: boolean } {
+  const led = (items: string[] | undefined) => (items ?? []).map((p) => `- ${plainText(p)}`);
+  let facts = led(request.facts);
+  const terms = led(request.terms);
+  const points = led(request.points);
   const sent = previewSentence(request.details["previews"]);
   const room = FORM_MAX_LINES - 1 - (sent !== undefined ? 1 : 0);
-  let shown = points;
-  if (points.length > room) {
-    const keep = Math.max(room - 1, 0);
-    shown = [...points.slice(0, keep), `- and ${points.length - keep} more`].slice(0, room);
+  let termsFolded = terms.length > 0 && facts.length + terms.length > room;
+  const termLines = () => (termsFolded ? [TERMS_FOLDED] : terms);
+  // Facts never fold: past the room they share one line, so the line budget still holds.
+  const factRoom = Math.max(room - termLines().length, 1);
+  if (facts.length > factRoom)
+    facts = [
+      ...facts.slice(0, factRoom - 1),
+      `- ${facts
+        .slice(factRoom - 1)
+        .map((f) => f.slice(2))
+        .join("; ")}`,
+    ];
+  // Points fold first, last first, into "- and N more".
+  const free = () => Math.max(room - facts.length - termLines().length, 0);
+  let shownPoints = points.length <= free() ? points.length : Math.max(free() - 1, 0);
+  const build = () => {
+    const folded = points.length - shownPoints;
+    return [
+      questionOf(request),
+      ...facts,
+      ...termLines(),
+      ...points.slice(0, shownPoints),
+      ...(folded > 0 && free() > shownPoints ? [`- and ${folded} more`] : []),
+      ...(sent !== undefined ? [sent] : []),
+    ];
+  };
+  const size = (lines: string[]) =>
+    lines.reduce((n, line) => n + line.length, 0) + lines.length - 1;
+  let lines = build();
+  // Over the character budget: fold points, cut the previews line, show the terms' one line, then
+  // cut the longest lines.
+  while (size(lines) > FORM_MAX_CHARS && shownPoints > 0) {
+    shownPoints -= 1;
+    lines = build();
   }
-  const lines = [questionOf(request), ...shown, ...(sent !== undefined ? [sent] : [])];
-  const total = () => lines.reduce((n, line) => n + line.length, 0) + lines.length - 1;
+  // The previews line is cut next, down to its count: the terms it would crowd out never fold.
+  const last = lines.length - 1;
+  if (size(lines) > FORM_MAX_CHARS && sent !== undefined) {
+    const keep = Math.max(sent.indexOf(":") + 1, sent.length - (size(lines) - FORM_MAX_CHARS) - 1);
+    if (keep < sent.length) lines[last] = `${sent.slice(0, keep).trimEnd()}…`;
+  }
+  if (size(lines) > FORM_MAX_CHARS && terms.length > 0 && !termsFolded) {
+    termsFolded = true;
+    lines = build();
+  }
   // The question (line 0) is bounded once by questionOf and never cut here, so the form opens
   // with the same sentence as the terminal prompt.
-  while (total() > FORM_MAX_CHARS && lines.length > 1) {
+  while (size(lines) > FORM_MAX_CHARS && lines.length > 1) {
     let at = 1;
     for (const [i, line] of lines.entries()) if (i > 0 && line.length > lines[at]!.length) at = i;
     const line = lines[at]!;
     if (line.length <= 10) break;
-    const keep = Math.max(10, line.length - (total() - FORM_MAX_CHARS) - 1);
+    const keep = Math.max(10, line.length - (size(lines) - FORM_MAX_CHARS) - 1);
     lines[at] = `${line.slice(0, keep).trimEnd()}…`;
   }
-  return lines.join("\n");
+  return { lines, termsFolded };
+}
+
+/**
+ * The request as a phone's form shows it: the question; the request's `facts`, which never fold;
+ * its `terms`, which never fold either (when they do not fit, one line says so and the tool's
+ * result has them); its `points`, which fold first into "- and N more"; then one line on the
+ * previews sent above. At most `FORM_MAX_LINES` lines and `FORM_MAX_CHARS` characters.
+ * Never the id, and every line passes `plainText`.
+ */
+export function formMessage(request: ConfirmRequest): string {
+  return formLines(request).lines.join("\n");
 }
 
 /**

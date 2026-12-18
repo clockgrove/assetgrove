@@ -6,79 +6,95 @@
 import "../fixtures/env.ts";
 import { approve, settingsPath, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
-import { confirmForm } from "../../src/confirm/mcp.ts";
+import { confirmForm, elicitationPort } from "../../src/confirm/mcp.ts";
 import { requestFileText } from "../../src/confirm/github.ts";
 import { savePending } from "../../src/confirm/pending.ts";
 import {
   FORM_MAX_CHARS,
   FORM_MAX_LINES,
+  TERMS_FOLDED,
   describeRequest,
+  formMessage,
   plainText,
 } from "../../src/confirm/prompt.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { editedChange, settingsRequest, shortIds } from "../../src/settings-write.ts";
+import { pickRequest } from "../../src/commands/pick.ts";
+import { editedChange, plainBinding, settingsRequest, shortIds } from "../../src/settings-write.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const free = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 
-test("every kind of confirmation form opens with one plain question and shows no hash, path or URI", async () => {
-  writeSettings({ headless: undefined });
-  const paid = join(realpathSync(process.env["TMPDIR"] ?? "."), `paid-${process.pid}.mjs`);
-  await writeFile(
-    paid,
-    `import base from ${JSON.stringify(pathToFileURL(free).href)};\nexport default { ...base, paid: true };\n`,
-  );
-  approve(free, paid);
-
-  const asked: ConfirmRequest[] = [];
-  const port: ConfirmPort = {
+/** A port that answers yes and the first choice, keeping each request it is asked. */
+function recordingPort(asked: ConfirmRequest[]): ConfirmPort {
+  return {
     method: "tty",
     confirm: async (r) => (asked.push(r), true),
     choose: async (r) => (asked.push(r), r.choices?.[0]),
     chooseBatch: async (r) => (asked.push(r), r.entries?.map((e) => e.choices[0] as string)),
   };
-  async function cli(argv: string[]) {
-    const two = commands.find((c) => c.name === argv.slice(0, 2).join(" "));
-    const command = two ?? commands.find((c) => c.name === argv[0]);
-    assert.ok(command, argv[0]);
-    const { args } = parseCommandLine(command, argv.slice(two ? 2 : 1));
-    return runCommand(command, args, { settings: loadSettings(), log: () => {}, prompt: port });
-  }
-  async function stage(round: number) {
-    const world = await syntheticWorld();
-    gitTarget(world.targetDir);
-    const [spec, bible, profile] = ["spec.json", "BIBLE.md", "profile.json"].map((n) =>
-      join(n === "BIBLE.md" ? world.bibleDir : world.dir, n),
-    ) as [string, string, string];
-    await writeFile(spec, JSON.stringify(shelterSpec));
-    await writeStyleBible(bible, world.bible);
-    await writeFile(profile, JSON.stringify(world.profile));
-    const staged = await cli(
-      ["stage", ...["--spec", spec, "--bible", bible, "--profile", profile]]
-        .concat(["--runs", world.runsDir, "--candidates", "1", "--round", String(round)])
-        .concat(["--provider-script", paid]),
-    );
-    assert.equal(staged.exitCode, 0, staged.error?.message);
-    return { run: staged.fields["runDir"] as string, target: world.targetDir };
-  }
+}
+async function cli(argv: string[], port: ConfirmPort) {
+  const two = commands.find((c) => c.name === argv.slice(0, 2).join(" "));
+  const command = two ?? commands.find((c) => c.name === argv[0]);
+  assert.ok(command, argv[0]);
+  const { args } = parseCommandLine(command, argv.slice(two ? 2 : 1));
+  return runCommand(command, args, { settings: loadSettings(), log: () => {}, prompt: port });
+}
+/** A paid run staged for real into a new synthetic world: its run directory and target. */
+async function stage(round: number, port: ConfirmPort, candidates = 1) {
+  const world = await syntheticWorld();
+  gitTarget(world.targetDir);
+  const [spec, bible, profile] = ["spec.json", "BIBLE.md", "profile.json"].map((n) =>
+    join(n === "BIBLE.md" ? world.bibleDir : world.dir, n),
+  ) as [string, string, string];
+  await writeFile(spec, JSON.stringify(shelterSpec));
+  await writeStyleBible(bible, world.bible);
+  await writeFile(profile, JSON.stringify(world.profile));
+  const staged = await cli(
+    ["stage", ...["--spec", spec, "--bible", bible, "--profile", profile]]
+      .concat(["--runs", world.runsDir, "--candidates", String(candidates)])
+      .concat(["--round", String(round), "--provider-script", paidScript()]),
+    port,
+  );
+  assert.equal(staged.exitCode, 0, staged.error?.message);
+  return { run: staged.fields["runDir"] as string, target: world.targetDir };
+}
+/** The paid validator script, written and approved once. */
+let paid: string | undefined;
+function paidScript(): string {
+  if (paid !== undefined) return paid;
+  paid = join(realpathSync(process.env["TMPDIR"] ?? "."), `paid-${process.pid}.mjs`);
+  writeFileSync(
+    paid,
+    `import base from ${JSON.stringify(pathToFileURL(free).href)};\nexport default { ...base, paid: true };\n`,
+  );
+  approve(free, paid);
+  return paid;
+}
 
-  const [one, two, three] = [await stage(1), await stage(2), await stage(3)] as [
+test("every kind of confirmation form opens with one plain question and shows no hash, path or URI", async () => {
+  writeSettings({ headless: undefined });
+  const asked: ConfirmRequest[] = [];
+  const port = recordingPort(asked);
+  const cliOf = (argv: string[]) => cli(argv, port);
+
+  const [one, two, three] = [await stage(1, port), await stage(2, port), await stage(3, port)] as [
     Awaited<ReturnType<typeof stage>>,
     Awaited<ReturnType<typeof stage>>,
     Awaited<ReturnType<typeof stage>>,
   ];
-  const picked = await cli(["pick", "--run", one.run, "--target", one.target]);
+  const picked = await cliOf(["pick", "--run", one.run, "--target", one.target]);
   assert.equal(picked.exitCode, 0, picked.error?.message);
-  const approved = await cli(["approve", join(one.target, "assets/source/fern/fern-shelter.md")]);
+  const approved = await cliOf(["approve", join(one.target, "assets/source/fern/fern-shelter.md")]);
   assert.equal(approved.exitCode, 0, approved.error?.message);
   const list = join(one.target, "..", `batch-${process.pid}.json`);
   await writeFile(
@@ -88,7 +104,7 @@ test("every kind of confirmation form opens with one plain question and shows no
       { run: three.run, target: three.target },
     ]),
   );
-  const batch = await cli(["pick", "--batch", list]);
+  const batch = await cliOf(["pick", "--batch", list]);
   assert.equal(batch.exitCode, 0, batch.error?.message);
   // A settings change is asked only of a form, so its real request is built with the real builder.
   asked.push(
@@ -181,4 +197,59 @@ test("review of #1186: hidden hex and bare URIs, the question kept whole, record
   const schema = JSON.stringify(confirmForm(settings).requestedSchema);
   assert.doesNotMatch(schema, /[0-9a-f]{12,}/i, schema);
   assert.equal(editedChange({ limits }, {}).limits?.[0]?.limit.period, "abcdef1234567890");
+});
+
+test("review of #1190: labels and supplier terms never fold away; a Windows certificate shows its file name", async () => {
+  writeSettings({ headless: undefined });
+  const asked: ConfirmRequest[] = [];
+  const port = recordingPort(asked);
+  const { run, target } = await stage(4, port, 4);
+  // Four candidates from one third-party supplier: the terms show once, on one line.
+  const runFile = join(run, "run.json");
+  const record = JSON.parse(await readFile(runFile, "utf8")) as {
+    candidates: Array<{ provenance: Record<string, unknown> }>;
+  };
+  for (const c of record.candidates)
+    c.provenance["origin"] = {
+      kind: "third-party",
+      source: "Fernworks",
+      license: "Fernworks licence",
+      terms: { commercial: "yes", modification: "yes", redistribution: "no", reference: "yes" },
+    };
+  await writeFile(runFile, JSON.stringify(record));
+  const all = await pickRequest({ run, target });
+  const message = confirmForm(all).message;
+  assert.ok(message.split("\n").length <= FORM_MAX_LINES, message);
+  assert.ok(message.length <= FORM_MAX_CHARS, message);
+  assert.equal(message.match(/supplier terms of Fernworks/g)?.length, 1, message);
+  assert.match(message, /Candidates c1, c2, c3, c4: supplier terms of Fernworks/, message);
+  assert.match(message, /preview/, message);
+
+  // Two picks with different labels give different forms, the labels shown in each.
+  const labelled = async (pose: string) => {
+    const file = join(target, "..", `labels-${pose}.json`);
+    await writeFile(file, JSON.stringify({ pose, facing: "left" }));
+    return confirmForm(await pickRequest({ run, target, candidate: "c2", labels: file })).message;
+  };
+  const [idle, walk] = [await labelled("idle"), await labelled("walk")];
+  assert.notEqual(idle, walk);
+  assert.match(idle, /Labels: pose idle, facing left/, idle);
+  assert.match(walk, /Labels: pose walk, facing left/, walk);
+
+  // Terms that still do not fit say so in one line, and the tool's result has them in full.
+  const crowded: ConfirmRequest = {
+    ...all,
+    facts: Array.from({ length: 5 }, (_, i) => `Fact ${i}`),
+  };
+  assert.ok(formMessage(crowded).includes(TERMS_FOLDED), formMessage(crowded));
+  await assert.rejects(elicitationPort({ fields: {} as never }).confirm(crowded), (error: Error) =>
+    error.message.includes("supplier terms of Fernworks"),
+  );
+
+  // A drive path or a UNC path is a file: its name shows, never a URL's empty host.
+  for (const value of ["C:\\certs\\company.pem", "\\\\files\\certs\\company.pem"])
+    assert.equal(
+      plainBinding({ name: "NODE_EXTRA_CA_CERTS", value }),
+      "NODE_EXTRA_CA_CERTS = company.pem",
+    );
 });

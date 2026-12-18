@@ -5,7 +5,7 @@ import type { KindRequest } from "../confirm/index.ts";
 import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
 import { InputError } from "../errors.ts";
-import { shownTerms, shownTermsText } from "../origin.ts";
+import { shownTerms, shownTermsText, termsLines } from "../origin.ts";
 import { pick } from "../handoff.ts";
 import {
   ProfileChangedError,
@@ -251,8 +251,9 @@ export async function pickRequest(
         : args.candidate === undefined
           ? `Pick a candidate for ${current.assetId}?`
           : `Pick candidate ${args.candidate} as ${current.assetId}?`,
-    points: [
-      // The choices the form offers: the named candidate or every one, then none.
+    // What tells the choices apart never folds on a form: the choices, what the pick replaces and
+    // the labels it confirms.
+    facts: [
       `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       ...(selected !== undefined
         ? [`Leaves the library unchanged: ${current.assetId} is not replaced`]
@@ -267,8 +268,10 @@ export async function pickRequest(
       ...(outsideChange !== undefined && selected === undefined
         ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
         : []),
-      ...terms.map((t) => `Candidate ${t.candidate}: ${shownTermsText(t)}`),
       ...(labels !== undefined ? [`Labels: ${labelsText(labels.labels)}`] : []),
+    ],
+    terms: termsLines(terms.map((t) => ({ candidate: t.candidate, shown: t }))),
+    points: [
       ...(unchecked.length > 0
         ? ["The media is marked as model-made by another tool; no licence grant was checked"]
         : []),
