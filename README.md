@@ -42,7 +42,7 @@ echo "node_modules/" >> .gitignore
 npx assetgrove settings change --limit provider=vercel-ai-gateway,kind=key-budget,usd=20,period=monthly
 ```
 
-`settings change` exits 8 and prints a `npx assetgrove confirm` line with the change's id. Run that line as printed: it writes your developer settings ([who writes them](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#who-writes-the-file)).
+`settings change` exits 8 and ends with `run: assetgrove confirm` and the change's id. Assetgrove is installed in this project, so run that command with `npx` in front (`npx assetgrove confirm` and the id): it writes your developer settings ([who writes them](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#who-writes-the-file)).
 
 **3. Check your setup.** `doctor` spends nothing. If `ready.now` is false, `ready.fixes` lists the steps:
 

@@ -96,10 +96,58 @@ function renderedText(markdown: string): string {
     }
     lines.push(line);
   }
-  return lines
-    .join("\n")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/(`+)[\s\S]*?\1/g, "");
+  return withoutSpansAndComments(lines.join("\n"));
+}
+
+/**
+ * Text with its code spans and HTML comments left out, read once from left to right as Markdown
+ * does: whichever opens first wins, so a `<!--` inside a code span starts no comment and a
+ * backtick inside a comment starts no span. An opener with no closer is literal text.
+ */
+function withoutSpansAndComments(text: string): string {
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "`") {
+      let run = i;
+      while (text[run] === "`") run++;
+      const ticks = run - i;
+      let close = -1;
+      for (let j = run; j < text.length; ) {
+        if (text[j] !== "`") {
+          j++;
+          continue;
+        }
+        let end = j;
+        while (text[end] === "`") end++;
+        if (end - j === ticks) {
+          close = end;
+          break;
+        }
+        j = end;
+      }
+      if (close < 0) {
+        out += text.slice(i, run);
+        i = run;
+      } else {
+        out += " ";
+        i = close;
+      }
+    } else if (text.startsWith("<!--", i)) {
+      const end = text.indexOf("-->", i + 4);
+      if (end < 0) {
+        out += "<";
+        i++;
+      } else {
+        out += " ";
+        i = end + 3;
+      }
+    } else {
+      out += text[i];
+      i++;
+    }
+  }
+  return out;
 }
 
 /** Every URL of an HTML `src`, `href` or `srcset` attribute, quoted or not. */

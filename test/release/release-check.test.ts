@@ -97,6 +97,18 @@ test("links in block quotes and list items count, code fenced inside them does n
   );
 });
 
+test("comment delimiters inside code spans hide no link, and backticks inside a comment open no span", () => {
+  const md = [
+    "Use `<!--` and [read this](docs.md) before `-->`.",
+    "<!-- a ` tick --> [y](./y.md)",
+    "``a ` b`` [z](z.md) `<!--`",
+  ].join("\n");
+  assert.deepEqual(
+    readmeProblems(md).map((p) => p.detail),
+    ["docs.md", "./y.md", "z.md"],
+  );
+});
+
 test("a test, fixture, map or source file in a tarball listing is a problem", () => {
   const bad = ["dist/a.js.map", "test/a.js", "dist/fixtures/a.json", "dist/a.test.js", "src/a.ts"];
   assert.deepEqual(codes(tarballProblems(bad)), Array(5).fill("tarball-file"));

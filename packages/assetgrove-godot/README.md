@@ -30,7 +30,7 @@ npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-g
 npx assetgrove extensions add godot
 ```
 
-`extensions add` lists the pack under `extensions` in the developer settings after one confirmation, then runs setup. Setup writes no settings: put the path it returns under `godot` yourself if you want to name the binary. By hand, list the pack and name the Godot it runs:
+`extensions add` lists the pack under `extensions` in the developer settings after one confirmation, then runs setup. Setup returns the Godot binary's path (`godot` in its result) but writes no settings. Every hand-off refuses (exit 2 `command_refused`) until `extensionSettings["@clockgrove/assetgrove-godot"].godot` in the developer settings holds the absolute path to that binary. So before your first hand-off, save the path there: the Godot setup downloaded, or your own 4.7.2-stable binary. By hand, list the pack and name the Godot it runs:
 
 ```json
 {
