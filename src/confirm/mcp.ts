@@ -37,6 +37,8 @@ export interface SealedRequest {
   kind: ConfirmKind;
   /** The request's digest, or a command's hash. */
   id: string;
+  /** Lines left out of forms this call already answered in earlier rounds. */
+  unshown?: string[];
 }
 
 /** The person's response to a form. */

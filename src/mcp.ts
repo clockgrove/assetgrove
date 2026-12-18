@@ -476,7 +476,10 @@ async function callTool(
     const form = formOutcome(answer, outcome.error?.code);
     if (form === undefined) return outcome;
     const answered = port?.answered();
-    const unshown = answered === undefined ? [] : formLines(answered).unshown;
+    const unshown = [
+      ...(sealed?.unshown ?? []),
+      ...(answered === undefined ? [] : formLines(answered).unshown),
+    ];
     return {
       ...outcome,
       fields: { ...outcome.fields, form, ...(unshown.length > 0 && { formUnshown: unshown }) },
@@ -496,9 +499,20 @@ async function callTool(
     links.length === 0
       ? asked
       : { ...asked, details: { ...asked.details, candidateResources: resources } };
+  const earlier = port?.answered();
+  const unshown = [
+    ...(sealed?.unshown ?? []),
+    ...(earlier === undefined ? [] : formLines(earlier).unshown),
+  ];
   return {
     form: confirmForm(shown),
-    sealed: { tool, args: argsDigest, kind: asked.kind, id: asked.id },
+    sealed: {
+      tool,
+      args: argsDigest,
+      kind: asked.kind,
+      id: asked.id,
+      ...(unshown.length > 0 && { unshown }),
+    },
   };
 }
 
