@@ -11,6 +11,8 @@ import { Budget, BudgetExceededError } from "../../budget.ts";
 import { Caller, concurrentCalls, HeldCalls } from "../../calls.ts";
 import { runConcurrently } from "../../concurrent.ts";
 import { InputError, ProviderError } from "../../errors.ts";
+import { LookDevStopError } from "./stop.ts";
+import type { LookDevStopPart } from "./stop.ts";
 import { PREVIEW_MIN_PX } from "../../contact.ts";
 import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
@@ -1349,8 +1351,9 @@ export async function lookDev(
   try {
     markers = parseMarkers(locateText, locateCamera, depthMap(glb, locateCamera));
   } catch {
-    throw new InputError(
+    throw new LookDevStopError(
       `look-dev stopped before the repaint: nothing was repainted and no restyle call was paid. The locate reply was unreadable: it is saved in ${locateReplyPath}, and the render it answered is ${locatePath}. Look at both, then run look-dev again.`,
+      { cause: "locate-unreadable", reply: locateReplyPath, render: locatePath },
     );
   }
 
@@ -1424,8 +1427,19 @@ export async function lookDev(
           `eye ${e}: no texel of the ${textureSize} px texture falls inside it, so it can get no catch-light`,
       ),
     ].join("; ");
-    throw new InputError(
+    const stopParts: LookDevStopPart[] = [
+      ...emptyMasks.map((n) => ({
+        part: n as LookDevStopPart["part"],
+        why:
+          n !== "paw pads" && markers[n === "eyes" ? "eyes" : "nose"].length === 0
+            ? ("not-located" as const)
+            : ("no-texel" as const),
+      })),
+      ...unlit.map((e) => ({ part: "eyes" as const, eye: e, why: "no-texel" as const })),
+    ];
+    throw new LookDevStopError(
       `look-dev stopped before the repaint: nothing was repainted and no restyle call was paid. ${named}. The locate render is ${locatePath}: look at it, describe the character's eyes and nose (their colour against the fur) in the style bible's description of the subject, which is sent to the locate call, or, if the character has no such part, say so there, then run look-dev again.`,
+      { cause: "parts-unmasked", render: locatePath, parts: stopParts },
     );
   }
 

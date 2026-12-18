@@ -46,6 +46,11 @@ The close-up (`lookdev-locate-render.png`) is drawn on the default turntable bac
 
 The locate reply is saved as `lookdev-locate-reply.txt` beside the render. A reply with no JSON stops look-dev with exit 2 before the first restyle, reported as unreadable rather than as a missing eye. Read the saved reply and run again.
 
+Each stop before the first restyle carries its cause in `error.lookdevStop`, so a caller decides on it rather than on the message:
+
+- `{ cause: "locate-unreadable", reply, render }`: the locate reply held no JSON; `reply` and `render` are the saved files.
+- `{ cause: "parts-unmasked", render, parts }`: each entry of `parts` is `{ part, why }`, with `part` `eyes`, `nose` or `paw pads` and `why` `not-located` (the locate call named none) or `no-texel` (no texel falls inside it); a single eye with no texture texel for its catch-light adds `eye`, its 1-based number.
+
 ## Checks
 
 A failing check filters the candidate, except those marked shadow below. Shadow reasons show as "not filtered" in the run summary.

@@ -4,6 +4,7 @@ import { EXIT, InputError, ProviderError } from "../errors.ts";
 import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
 import { LocalImageRefusedError } from "../local-use.ts";
+import { LookDevStopError } from "../model3d/lookdev/stop.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
 import { candidateCredits } from "../loop.ts";
@@ -75,6 +76,8 @@ export function classify(error: unknown): Failure {
   }
   if (error instanceof LocalImageRefusedError)
     return { code: "invalid_input", message, localImages: error.localImages };
+  if (error instanceof LookDevStopError)
+    return { code: "invalid_input", message, lookdevStop: error.lookdevStop };
   if (error instanceof InputError) return { code: "invalid_input", message };
   if (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS")) {
     return { code: "invalid_input", message };

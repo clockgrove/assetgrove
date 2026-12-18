@@ -634,6 +634,9 @@ test("a light head the locate call cannot see stops look-dev before any restyle 
   const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: eyesOnly });
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.equal(doc(r)["error"]["code"], "invalid_input");
+  const stop = doc(r)["error"]["lookdevStop"];
+  assert.equal(stop.cause, "parts-unmasked");
+  assert.deepEqual(stop.parts, [{ part: "nose", why: "not-located" }]);
   assert.equal(await restyledViews(w.runs), 0);
   const files = (await readdir(w.runs, { recursive: true })).map(String);
   assert.ok(files.some((f) => f.endsWith("lookdev-locate-render.png")));
@@ -646,8 +649,9 @@ test("an unreadable locate reply stops look-dev before any restyle and keeps the
   const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: reply });
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.equal(doc(r)["error"]["code"], "invalid_input");
-  assert.match(doc(r)["error"]["message"], /unreadable/);
-  assert.doesNotMatch(doc(r)["error"]["message"], /found no eye/);
+  const stop = doc(r)["error"]["lookdevStop"];
+  assert.equal(stop.cause, "locate-unreadable");
+  assert.equal(await readFile(stop.reply, "utf8"), reply);
   assert.equal(await restyledViews(w.runs), 0);
   const files = (await readdir(w.runs, { recursive: true })).map(String);
   const saved = files.find((f) => f.endsWith("lookdev-locate-reply.txt"));
@@ -667,7 +671,9 @@ test("a located eye with no texture texel inside it stops look-dev before any re
   const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: tinyEye });
   assert.equal(r.code, 2, r.stdout + r.stderr);
   assert.equal(doc(r)["error"]["code"], "invalid_input");
-  assert.match(doc(r)["error"]["message"], /eye 2: no texel of the \d+ px texture falls inside it/);
+  assert.deepEqual(doc(r)["error"]["lookdevStop"].parts, [
+    { part: "eyes", eye: 2, why: "no-texel" },
+  ]);
   assert.equal(await restyledViews(w.runs), 0);
 });
 

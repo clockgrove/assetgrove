@@ -114,6 +114,8 @@ export interface Failure {
   message: string;
   /** For `invalid_input` from a request that would send an image marked `use: local` (#939): each such image, with its sha256, source, command and route. */
   localImages?: import("../local-use.ts").RefusedLocalImage[];
+  /** For `invalid_input` from look-dev's stop before the repaint (#1213): its cause and the files to look at. */
+  lookdevStop?: import("../model3d/lookdev/stop.ts").LookDevStop;
   /** For `format_unsupported`: why the format line was refused (`missing`, `too_old`, `too_new`, `unknown`). */
   reason?: string;
   /**
