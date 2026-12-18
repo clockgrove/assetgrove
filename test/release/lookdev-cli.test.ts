@@ -12,7 +12,7 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
 import { loadProfile, loadStyleBible, readJson, readModel } from "../../src/inputs.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { lookDev } from "../../src/model3d/lookdev/command.ts";
+import { LOCATE_DARK_BACKGROUND, lookDev } from "../../src/model3d/lookdev/command.ts";
 import { readProvenance } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
@@ -635,6 +635,21 @@ test("a light head the locate call cannot see stops look-dev before any restyle 
   assert.ok(files.some((f) => f.endsWith("lookdev-locate-render.png")));
 });
 
+test("an unreadable locate reply stops look-dev before any restyle and keeps the reply", async () => {
+  const w = await world();
+  const input = await riggedModel(w);
+  const reply = "I could not make out a face in this picture.";
+  const r = await cli(lookDevArgs(w, input), { SCRIPT_LOOKDEV_EYES: reply });
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"]["code"], "invalid_input");
+  assert.match(doc(r)["error"]["message"], /unreadable/);
+  assert.doesNotMatch(doc(r)["error"]["message"], /found no eye/);
+  assert.equal(await restyledViews(w.runs), 0);
+  const files = (await readdir(w.runs, { recursive: true })).map(String);
+  const saved = files.find((f) => f.endsWith("lookdev-locate-reply.txt"));
+  assert.equal(await readFile(join(w.runs, saved!), "utf8"), reply);
+});
+
 test("a located eye with no texture texel inside it stops look-dev before any restyle is paid", async () => {
   const w = await world();
   const input = await riggedModel(w, { SCRIPT_QUADRUPED_LIGHT: "1" });
@@ -679,6 +694,7 @@ test("on a light head the locate call runs first, on a contrasting close-up, and
   );
   const mid = ((render.height >> 1) * render.width + (render.width >> 1)) * 4;
   assert.ok([0, 1, 2].some((i) => Math.abs(render.data[i]! - render.data[mid + i]!) >= 32));
+  assert.deepEqual([...render.data.slice(0, 3)], LOCATE_DARK_BACKGROUND);
 });
 
 test("a character with no nose: the locate call says so, and the groom check asks for none", async () => {
@@ -702,6 +718,13 @@ test("a character with no nose: the locate call says so, and the groom check ask
     assert.match(check.reason, /nose: absent \(the locate call says the character has none\)/);
     assert.doesNotMatch(check.reason, /mask is empty/);
   }
+  const files = (await readdir(w.runs, { recursive: true })).map(String);
+  const locate = decodeImage(
+    new Uint8Array(
+      await readFile(join(w.runs, files.find((f) => f.endsWith("lookdev-locate-render.png"))!)),
+    ),
+  );
+  assert.notDeepEqual([...locate.data.slice(0, 3)], LOCATE_DARK_BACKGROUND);
   assert.deepEqual(c.provenance.parameters.lookdev.parts, {
     eyes: "required",
     nose: "absent",
