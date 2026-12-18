@@ -51,11 +51,14 @@ bible preview --look <file.json> --style-preset <id> [--world <name>] [--real-su
 bible swatch --bible <BIBLE.md> --out <file.png>
 bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license]
 bible anchor remove --bible <BIBLE.md> --path <path>
+bible subject --bible <BIBLE.md> --subject <id> --description <text> [--preview]
+bible moods --bible <BIBLE.md> --mood <mood>... [--preview]
+bible content-limits --bible <BIBLE.md> --limit <limit>... [--preview]
 ```
 
-`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. `subject` sets a subject's description (and its identity lock's first signature feature), `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`: each returns `changes` and `diff`, changes only the lines it edits, and writes only after a person confirms it (exit 8 `confirmation_required`, then `assetgrove confirm <id>`; headless settings and delegations do not answer); `--preview` writes nothing and asks no one. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
-MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
+MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`, `description`, `mood` and `limit` (string arrays), `preview`.
 
 ### `migrate`
 

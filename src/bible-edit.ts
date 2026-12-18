@@ -7,7 +7,11 @@ import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import parseLicense from "spdx-expression-parse";
-import { isMap, isSeq, parseDocument } from "yaml";
+import { type Document, isMap, isSeq, parseDocument } from "yaml";
+import { digestOf } from "./confirm/records.ts";
+import type { KindRequest } from "./confirm/index.ts";
+import { applyTextEdits, changedLines, frontMatterEdits } from "./text-edit.ts";
+import type { ChangedLines, TextEdit } from "./text-edit.ts";
 import {
   biblePalette,
   bibleReferences,
@@ -127,17 +131,22 @@ function insideDir(file: string, dir: string): string | undefined {
     : rel.split(sep).join("/");
 }
 
-/** The edited bible's text, checked as `loadBible` checks a bible; a refusal names `field`. */
-function edit(
+/** The edits that make the bible's text, checked as `loadBible` checks a bible; a refusal names `field`. */
+function editsOf(
   document: BibleDocument,
   source: string,
   field: string,
-  change: (doc: ReturnType<typeof parseDocument>) => void,
-): string {
-  const { front, prose } = splitFrontMatter(source);
-  const doc = parseDocument(front);
-  change(doc);
-  const text = `---\n${doc.toString({ lineWidth: 0 })}---\n${prose}`;
+  change: (doc: Document.Parsed) => void,
+): { text: string; edits: TextEdit[] } {
+  let edits: TextEdit[];
+  try {
+    edits = frontMatterEdits(source, change);
+  } catch (error) {
+    if (error instanceof BibleFieldError) throw error;
+    if (error instanceof InputError) throw new BibleFieldError(field, error.message);
+    throw error;
+  }
+  const text = applyTextEdits(source, edits);
   try {
     const parsed = parseBible(text, "style-bible", document.path);
     requireInsideProject(
@@ -149,11 +158,19 @@ function edit(
     if (error instanceof InputError) throw new BibleFieldError(field, error.message);
     throw error;
   }
-  return text;
+  return { text, edits };
 }
 
+/** The edited bible's text; only the lines the change touches differ from `source`. */
+const edit = (
+  document: BibleDocument,
+  source: string,
+  field: string,
+  change: (doc: Document.Parsed) => void,
+): string => editsOf(document, source, field, change).text;
+
 /** Removes every anchor entry whose path `matches`, from both lists. */
-function dropAnchors(doc: ReturnType<typeof parseDocument>, matches: (path: unknown) => boolean) {
+function dropAnchors(doc: Document.Parsed, matches: (path: unknown) => boolean) {
   for (const role of ROLES) {
     const list = doc.getIn(["anchors", role]);
     if (isSeq(list))
@@ -359,4 +376,176 @@ export async function removeBibleAnchor(options: {
     kept,
     ...lookNotice(document, true),
   };
+}
+
+/** A change to a bible's subject description, moods or content limits (`bible subject|moods|content-limits`). */
+export type BibleChange =
+  | { action: "subject"; subject: string; description: string }
+  | { action: "moods"; moods: string[] }
+  | { action: "content-limits"; limits: string[] };
+
+/** One value a bible edit changes: its dotted `path`, and the value before and after (null when absent). */
+export interface BibleValueChange {
+  path: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface BibleEditPlan {
+  bible: string;
+  changed: boolean;
+  text: string;
+  before: string;
+  after: string;
+  changes: BibleValueChange[];
+  diff: ChangedLines[];
+}
+
+const textHash = (text: string) => sha256(Buffer.from(text, "utf8"));
+
+/** The sha256 of a bible file's text, as a plan's `before` holds it. */
+export const bibleTextHash = textHash;
+
+function nonEmptyList(field: string, label: string, values: unknown): string[] {
+  if (
+    !Array.isArray(values) ||
+    values.length === 0 ||
+    values.some((v) => typeof v !== "string" || v.trim() === "")
+  )
+    throw new BibleFieldError(field, `${label} needs at least one nonempty value`);
+  return values as string[];
+}
+
+/** The front matter's raw values, as the YAML says them (not `loadBible`'s annotated data). */
+function rawFront(text: string): unknown {
+  return parseDocument(splitFrontMatter(text).front).toJS();
+}
+
+function rawAt(root: unknown, path: readonly (string | number)[]): unknown {
+  let at = root;
+  for (const key of path) {
+    if (at === null || typeof at !== "object" || !Object.hasOwn(at, key)) return null;
+    at = (at as Record<string | number, unknown>)[key];
+  }
+  return at ?? null;
+}
+
+/** The change a person asks for, with its refusals, as a field and a function over the YAML document. */
+function changeOf(document: BibleDocument, change: BibleChange) {
+  const doc0 = document.data;
+  if (change.action === "subject") {
+    const { subject } = change;
+    if (change.description.trim() === "")
+      throw new BibleFieldError("description", "a subject's description cannot be empty");
+    const known = [...Object.keys(doc0.subjects ?? {}), ...Object.keys(doc0.identities)];
+    if (!known.includes(subject))
+      throw new BibleFieldError(
+        "subject",
+        `subject "${subject}" is not defined in the bible's subjects or identities`,
+        { allowed: [...new Set(known)] },
+      );
+    const locked = Object.hasOwn(doc0.identities, subject);
+    return {
+      field: "description",
+      paths: [
+        ["subjects", subject, "description"],
+        ...(locked ? [["identities", subject, "signatureFeatures", 0]] : []),
+      ] as (string | number)[][],
+      apply: (doc: Document.Parsed) => {
+        doc.setIn(["subjects", subject, "description"], change.description);
+        if (locked) doc.setIn(["identities", subject, "signatureFeatures", 0], change.description);
+      },
+    };
+  }
+  if (change.action === "moods") {
+    const moods = nonEmptyList("mood", "moods", change.moods);
+    return {
+      field: "mood",
+      paths: [
+        ["tone", "moodRange"],
+        ["adjustable", "mood"],
+      ] as (string | number)[][],
+      apply: (doc: Document.Parsed) => {
+        doc.setIn(["tone", "moodRange"], doc.createNode(moods));
+        const kept = doc0.adjustable.mood.filter((m) => moods.includes(m));
+        if (kept.length !== doc0.adjustable.mood.length)
+          doc.setIn(["adjustable", "mood"], doc.createNode(kept));
+      },
+    };
+  }
+  const limits = nonEmptyList("limit", "content limits", change.limits);
+  return {
+    field: "limit",
+    paths: [["tone", "contentLimits"]] as (string | number)[][],
+    apply: (doc: Document.Parsed) => doc.setIn(["tone", "contentLimits"], doc.createNode(limits)),
+  };
+}
+
+/** What `change` does to the bible at `biblePath`, with nothing written. */
+export async function planBibleEdit(
+  biblePath: string,
+  change: BibleChange,
+): Promise<BibleEditPlan> {
+  const document = await load(biblePath);
+  const source = await readFile(document.path, "utf8");
+  const { field, paths, apply } = changeOf(document, change);
+  const { text, edits } = editsOf(document, source, field, apply);
+  const was = rawFront(source);
+  const now = rawFront(text);
+  const changes = paths
+    .map((path) => ({
+      path: path.join("."),
+      before: rawAt(was, path),
+      after: rawAt(now, path),
+    }))
+    .filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after));
+  return {
+    bible: document.path,
+    changed: text !== source,
+    text,
+    before: textHash(source),
+    after: textHash(text),
+    changes,
+    diff: changedLines(source, edits),
+  };
+}
+
+const shown = (value: unknown) => (value === null ? "(none)" : JSON.stringify(value));
+
+/** The write request that asks a person to confirm `plan`: each changed line, before and after. */
+export function bibleEditRequest(plan: BibleEditPlan, change: BibleChange): KindRequest {
+  const body = {
+    command: "bible edit",
+    bible: plan.bible,
+    change,
+    before: plan.before,
+    after: plan.after,
+  };
+  const id = digestOf(body);
+  const paths = plan.changes.map((c) => c.path).join(", ");
+  return {
+    kind: "write",
+    id,
+    summary: `edit ${plan.bible}: change ${paths}`,
+    details: { bible: plan.bible, changes: plan.changes, digest: id },
+    lines: [
+      ...plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
+      ...plan.diff.flatMap((d) => [
+        ...d.before.map((l, i) => `line ${d.line + i} before: ${l}`),
+        ...d.after.map((l, i) => `line ${d.line + i} after: ${l}`),
+      ]),
+    ],
+    body,
+  };
+}
+
+/** The request again from a saved body, for `assetgrove confirm`; undefined when it no longer holds. */
+export async function rebuildBibleEditRequest(
+  body: Record<string, unknown>,
+): Promise<KindRequest | undefined> {
+  const { bible, change, before } = body;
+  if (typeof bible !== "string" || typeof change !== "object" || change === null) return undefined;
+  const plan = await planBibleEdit(bible, change as BibleChange);
+  if (!plan.changed || plan.before !== before) return undefined;
+  return bibleEditRequest(plan, change as BibleChange);
 }

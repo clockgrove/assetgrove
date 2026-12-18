@@ -1,11 +1,17 @@
 import { BIBLE_PRESETS } from "../bible.ts";
+import { readFile, writeFile } from "node:fs/promises";
 import {
   addBibleAnchor,
   BibleFieldError,
+  bibleEditRequest,
+  bibleTextHash,
+  planBibleEdit,
   ROLES,
   removeBibleAnchor,
   writeBibleSwatch,
 } from "../bible-edit.ts";
+import type { BibleChange } from "../bible-edit.ts";
+import { gateOf, requireConfirmation } from "../confirm/index.ts";
 import { LookError } from "../bible-look.ts";
 import { InputError } from "../errors.ts";
 import { previewBible } from "../init.ts";
@@ -28,9 +34,23 @@ interface BibleArgs {
   view?: string;
   license?: string;
   path?: string;
+  description?: string;
+  mood?: string[];
+  limit?: string[];
+  preview?: boolean;
 }
 
-const ACTIONS = ["describe", "preset", "preview", "swatch", "anchor-add", "anchor-remove"];
+const ACTIONS = [
+  "describe",
+  "preset",
+  "preview",
+  "swatch",
+  "anchor-add",
+  "anchor-remove",
+  "subject",
+  "moods",
+  "content-limits",
+];
 
 function need(args: BibleArgs, key: keyof BibleArgs, allowed?: readonly string[]): string {
   const value = args[key];
@@ -66,6 +86,16 @@ export const bibleCommand = defineCommand<BibleArgs>({
                  takes --subject, --look, --view, --license (the tool's action: anchor-add)
   anchor remove  needs --bible and --path; the file stays (the tool's action: anchor-remove)
 
+  subject        needs --bible, --subject and --description: sets subjects.<subject>.description (and
+                 the first signature feature of the subject's identity lock, when it has one)
+  moods          needs --bible and --mood (repeat it): sets tone.moodRange; moods it drops leave
+                 adjustable.mood too
+  content-limits needs --bible and --limit (repeat it): sets tone.contentLimits
+  subject, moods and content-limits change only the lines they edit, keeping comments and quoting.
+  They return the exact change (changes, diff) and write it only after a person confirms it (exit 8
+  confirmation_required, then assetgrove confirm <id>; settings and delegations never answer it).
+  --preview returns the change and writes nothing, asking no one.
+
 Presets: cozy-storybook, flat-cartoon-kids, dark-gritty-isometric.
 No action calls a model. anchor add and remove leave version alone: bump it when the look changed.
 init writes the bible, its presets, the Agent Skill and the prompt template.`,
@@ -75,8 +105,8 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       action: {
         type: "string",
         description:
-          "describe, preset, preview, swatch, anchor-add or anchor-remove (on the command line: anchor add|remove)",
-        placeholder: "<describe|preset|preview|swatch|anchor>",
+          "describe, preset, preview, swatch, anchor-add, anchor-remove, subject, moods or content-limits (on the command line: anchor add|remove)",
+        placeholder: "<describe|preset|preview|swatch|anchor|subject|moods|content-limits>",
       },
       step: {
         type: "string",
@@ -113,7 +143,25 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         description: "anchor add: positive or negative",
         placeholder: "<positive|negative>",
       },
-      subject: { type: "string", description: "anchor add: the bible subject the image shows" },
+      subject: {
+        type: "string",
+        description: "anchor add: the bible subject the image shows; subject: the subject to edit",
+      },
+      description: { type: "string", description: "subject: the subject's new description" },
+      mood: {
+        type: "array",
+        items: { type: "string" },
+        description: "moods: each mood of tone.moodRange (repeat the option)",
+      },
+      limit: {
+        type: "array",
+        items: { type: "string" },
+        description: "content-limits: each content limit of tone.contentLimits (repeat the option)",
+      },
+      preview: {
+        type: "boolean",
+        description: "subject, moods, content-limits: return the change and write nothing",
+      },
       view: {
         type: "string",
         description: "anchor add: front, left, right, back, three-quarter, sheet or detail",
@@ -132,14 +180,15 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
   },
   positionals: [{ name: "action" }, { name: "step" }],
   effect: { readOnly: false, spends: "never", writes: "target" },
-  async run(args) {
+  confirm: "write",
+  async run(args, ctx) {
     const action =
       args.action === "anchor" && args.step !== undefined ? `anchor-${args.step}` : args.action;
     if (args.step !== undefined && args.action !== "anchor")
       throw new InputError(`unexpected argument "${args.step}"`);
     if (!action || !ACTIONS.includes(action))
       throw new InputError(
-        "bible requires describe, preset, preview, swatch, anchor add or anchor remove; init sets up a project",
+        "bible requires describe, preset, preview, swatch, anchor add, anchor remove, subject, moods or content-limits; init sets up a project",
       );
     if (action === "preview") {
       if (!args.look) throw new InputError("bible preview requires --look");
@@ -183,6 +232,47 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
           exitCode: 0,
           fields: result,
           human: `Wrote the palette swatch (${result.palette.join(", ")}) to ${result.out}.`,
+        };
+      }
+      if (action === "subject" || action === "moods" || action === "content-limits") {
+        const biblePath = need(args, "bible");
+        const change: BibleChange =
+          action === "subject"
+            ? {
+                action,
+                subject: need(args, "subject"),
+                description: need(args, "description"),
+              }
+            : action === "moods"
+              ? { action, moods: args.mood ?? [] }
+              : { action, limits: args.limit ?? [] };
+        const plan = await planBibleEdit(biblePath, change);
+        const { changed, changes, diff } = plan;
+        const lines = diff.flatMap((d) => [
+          ...d.before.map((l, i) => `${d.line + i} - ${l}`),
+          ...d.after.map((l, i) => `${d.line + i} + ${l}`),
+        ]);
+        const human = changed ? lines.join("\n") : "Nothing changed.";
+        if (args.preview === true)
+          return { exitCode: 0, fields: { changed, changes, diff, written: false }, human };
+        if (!changed) return { exitCode: 0, fields: { changed, written: false }, human };
+        const confirmation = await requireConfirmation(
+          bibleEditRequest(plan, change),
+          gateOf(ctx),
+          { person: true, undelegated: true },
+        );
+        if (bibleTextHash(await readFile(plan.bible, "utf8")) !== plan.before)
+          return refusal(
+            "plan_changed",
+            `${plan.bible} changed since the edit was confirmed; nothing was written`,
+            { bible: plan.bible },
+            "",
+          );
+        await writeFile(plan.bible, plan.text);
+        return {
+          exitCode: 0,
+          fields: { changed, written: true, bible: plan.bible, changes, diff, confirmation },
+          human: `Wrote ${plan.bible}:\n${human}`,
         };
       }
       const result =
