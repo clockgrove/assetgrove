@@ -26,7 +26,7 @@ import { parseCommandLine, runCommand, toolInputSchema } from "../../src/command
 import { spendBatchCommand } from "../../src/commands/spend-batch.ts";
 import { digestOf } from "../../src/confirm/records.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
-import { FORM_MAX_LINES, describeRequest, shownId } from "../../src/confirm/prompt.ts";
+import { FORM_MAX_LINES, describeRequest, dollars, shownId } from "../../src/confirm/prompt.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -167,7 +167,7 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
   const run = (i: number, what: string) =>
     `- run ${i + 1}: up to ${usd(runs[i].forecastUsd)} (cap $${runs[i].capUsd.toFixed(2)}) for ${what}`;
   assert.deepEqual(describeRequest(asked[0] as ConfirmRequest).split("\n"), [
-    `Spend about ${usd(totalUsd)} on 3 runs?`,
+    `Spend about ${dollars(totalUsd)} on 3 runs?`,
     `- 3 runs would spend up to ${usd(totalUsd)} in total, each as listed`,
     run(0, "turnaround fern --check-photos; candidates 1; photo photo-0.png, photo-1.png"),
     run(1, "turnaround fern; candidates 1; photo photo-0.png, photo-1.png"),
@@ -435,9 +435,13 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
   const shown = forms[2]?.["message"].split("\n");
   // The form is the question and a few plain points: no path, digest or URI.
   assert.ok(shown.length <= FORM_MAX_LINES, forms[2]?.["message"]);
-  assert.ok(shown[0].endsWith("?"));
+  // The form writes its amounts as every form does, with the one formatter `dollars`.
+  assert.equal(shown[0], `Spend about ${dollars(proposed["totalUsd"] as number)} on 2 runs?`);
   assert.ok(shown.slice(1).every((line: string) => line.startsWith("- ")));
-  assert.equal(shown.filter((line: string) => /[\\/]|[0-9a-f]{12,}/i.test(line)).length, 0);
+  // Each run's digest and every path it was given are left out of the form, by field.
+  const message = forms[2]?.["message"] as string;
+  for (const run of proposed["runs"] as Doc[]) assert.ok(!message.includes(run["digest"]));
+  for (const path of [w.dir, w.bible, w.runs, ...w.fernPhotos]) assert.ok(!message.includes(path));
 
   // Proposed through the tool: run 1 through the tool, run 2 on the CLI, the same digests.
   const [fern, moss] = proposed["runs"] as [Doc, Doc];

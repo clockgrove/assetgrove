@@ -24,6 +24,7 @@ import {
   writeConfirmation,
 } from "../confirm/index.ts";
 import { delegationFor } from "../confirm/delegation.ts";
+import { dollars } from "../confirm/prompt.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { readJson } from "../inputs.ts";
@@ -330,15 +331,15 @@ export async function spendBatchRequest(
     request: {
       kind: "spend",
       id,
-      question: `Spend about ${usd(totalUsd)} on ${runs.length} run${runs.length === 1 ? "" : "s"}?`,
+      question: `Spend about ${dollars(totalUsd)} on ${runs.length} run${runs.length === 1 ? "" : "s"}?`,
       points: [
         ...runs.map(
           (run, i) =>
-            `Run ${i + 1}: ${run.command}${run.subject !== undefined ? ` ${run.subject}` : ""}, about ${usd(run.forecastUsd)}`,
+            `Run ${i + 1}: ${run.command}${run.subject !== undefined ? ` ${run.subject}` : ""}, about ${dollars(run.forecastUsd)}`,
         ),
         ...(short
           ? [
-              `Only ${usd(short.remainingUsd)} is left under the ${short.limit} limit; a run that does not fit is refused`,
+              `Only ${dollars(short.remainingUsd)} is left under the ${short.limit} limit; a run that does not fit is refused`,
             ]
           : []),
       ],

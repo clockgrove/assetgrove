@@ -27,7 +27,7 @@ import {
   shortIds,
 } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
-import { HEX_RUN, URI, formMessage, plainText } from "./prompt.ts";
+import { formMessage, formText } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
 
 /** What a tool call's `requestState` seals: the call, and the request its form asks. */
@@ -39,6 +39,11 @@ export interface SealedRequest {
   kind: ConfirmKind;
   /** The request's digest, or a command's hash. */
   id: string;
+  /**
+   * Lines left out of every form this call has sent, this one's included: sealed when the form is
+   * sent, so the result lists them however the call ends.
+   */
+  unshown?: string[];
 }
 
 /** The person's response to a form. */
@@ -50,24 +55,35 @@ export interface FormAnswer {
 /**
  * How a call's confirmation form ended, as its tool result's `form` says: `accepted` when the
  * person submitted it and confirmed; `declined` when they declined it, or submitted it without
- * confirming (`approve` false, candidate `none`); `cancelled` when they dismissed it; `unavailable`
- * when a person had to confirm and no form could be shown (a client without form elicitation, or a
- * form left unanswered past the wait). Absent when the call asked no one.
+ * confirming (`approve` false, candidate `none`); `cancelled` when they dismissed it; `unanswered`
+ * when the client shows forms and the person did not answer one in time (or the call asked more
+ * forms than it may); `unavailable` when a person had to confirm and the client has no form
+ * elicitation. Absent when the call asked no one.
  */
-export const FORM_OUTCOMES = ["accepted", "declined", "cancelled", "unavailable"] as const;
+export const FORM_OUTCOMES = [
+  "accepted",
+  "declined",
+  "cancelled",
+  "unanswered",
+  "unavailable",
+] as const;
 export type FormOutcome = (typeof FORM_OUTCOMES)[number];
 
 /**
  * The `form` of a call's result: from the answer the call was given, and the error the command
  * ended with (`confirmation_declined` for a submitted form that confirmed nothing,
- * `confirmation_required` with no answer when no form was shown).
+ * `confirmation_required` with no answer when no form could be shown). `formable` is true when
+ * the call could ask a form: one that asked none (a headless refusal) has no `form`, so a client
+ * that supports forms never reads `unavailable`.
  */
 export function formOutcome(
   answer: FormAnswer | undefined,
   errorCode: string | undefined,
+  formable = false,
 ): FormOutcome | undefined {
   if (answer === undefined)
-    return errorCode === "confirmation_required" || errorCode === "github_approval_pending"
+    return !formable &&
+      (errorCode === "confirmation_required" || errorCode === "github_approval_pending")
       ? "unavailable"
       : undefined;
   if (answer.action === "cancel") return "cancelled";
@@ -142,8 +158,8 @@ interface Offer {
 /** True when an id can be shown as it is: no hex run of 12 or more characters, path or URI. */
 function isPlainId(id: string): boolean {
   return (
-    !new RegExp(HEX_RUN.source, "i").test(id) &&
-    !new RegExp(URI.source, "i").test(id) &&
+    !/[0-9a-f]{12,}/i.test(id) &&
+    !/^[a-z][a-z0-9+.-]*:/i.test(id) &&
     !/[\\/]/.test(id) &&
     !/[\p{Cc}\p{Cf}]/u.test(id)
   );
@@ -176,9 +192,9 @@ function idOf(offered: Offer[], answer: unknown): string | undefined {
   return offered.find((o) => o.token === answer || o.id === answer)?.id;
 }
 
-const enumOf = (offered: Offer[]) => ({
-  enum: offered.map((o) => o.token),
-  enumNames: offered.map((o) => o.label),
+/** The titled options of a choice field: the current schema's `oneOf` of `{const, title}`. */
+const oneOfOffers = (offered: Offer[]) => ({
+  oneOf: offered.map((o) => ({ const: o.token, title: o.label })),
 });
 
 /** The `final` field of a pick form: approving the picked version in the same confirmation. */
@@ -225,7 +241,7 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: change.ffmpeg,
     };
   for (const [i, { provider, limit }] of (change.limits ?? []).entries()) {
-    const name = plainText(provider);
+    const name = formText(provider);
     properties[limitFormField(i, "Kind")] = {
       type: "string",
       title: `${name} limit kind`,
@@ -246,9 +262,9 @@ function settingsFields(change: SettingsChange): FormProperties {
         type: "string",
         title: `${name} limit period`,
         description: `how often the ${name} limit resets, one word such as monthly`,
-        // A period that is not plain (a hash-like word) is not shown; left empty, the form keeps
-        // the proposed period (editedChange).
-        ...(plainText(limit.period) === limit.period && { default: limit.period }),
+        // A period with a control character is not shown; left empty, the form keeps the proposed
+        // period (editedChange).
+        ...(formText(limit.period) === limit.period && { default: limit.period }),
       };
     properties[limitFormField(i, "AcceptUnlimited")] = {
       type: "boolean",
@@ -269,7 +285,7 @@ function settingsFields(change: SettingsChange): FormProperties {
     properties["allowEnvironment"] = {
       type: "string",
       title: "Variables to allow",
-      description: `the variables to allow, comma-separated: ${plainText(change.allowEnvironment.map(plainBinding).join(", "))}; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it`,
+      description: `the variables to allow, comma-separated: ${formText(change.allowEnvironment.map(plainBinding).join(", "))}; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it`,
       default: change.allowEnvironment.map((entry) => entry.name).join(", "),
     };
   if (change.acknowledgeHolds !== undefined)
@@ -309,12 +325,13 @@ const APPROVE_WORDS: Record<ConfirmKind, string> = {
 
 /**
  * The flat form of a request. The message is `formMessage`: the question, a few plain lines and
- * the previews sent above. A pick asks `{candidate: enum(plain tokens + "none"), note?, final?}`;
- * a batch pick `{approve, entry<N>?, final?}`, an `entry<N>` enum for each entry that names no
- * candidate; `final` (default true) approves the picked version in the same confirmation, and is
- * offered when the pick writes into a target (not a turnaround pick, not an approve); a settings
- * change shows its proposed values filled in; spend, write and command ask a Boolean `approve`. A
- * choice that is not plain (a hash, a path) is offered as a token and read back as the real id.
+ * the previews sent above. A pick asks `{candidate: titled choice of plain tokens + "none", note?,
+ * final?}`; a batch pick `{approve, entry<N>?, final?}`, an `entry<N>` titled choice for each entry
+ * that names no candidate; `final` (default true) approves the picked version in the same
+ * confirmation, and is offered when the pick writes into a target (not a turnaround pick, not an
+ * approve); a settings change shows its proposed values filled in; spend, write and command ask a
+ * Boolean `approve`. A choice that is not plain (a hash, a path) is offered as a token and read back
+ * as the real id.
  */
 export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
   const message = formMessage(request);
@@ -341,7 +358,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
           type: "string",
           title: `Entry ${i + 1}`,
           description: `which candidate to pick for entry ${i + 1}`,
-          ...enumOf(offers(entry.choices, false)),
+          ...oneOfOffers(offers(entry.choices, false)),
         };
     if (offersFinal(request)) properties["final"] = FINAL_FIELD;
     return {
@@ -365,7 +382,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
             type: "string",
             title: "Your choice",
             description: "the candidate to pick, or none to decline",
-            ...enumOf(pickOffers(request)),
+            ...oneOfOffers(pickOffers(request)),
           },
           note: {
             type: "string",

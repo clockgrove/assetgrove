@@ -13,7 +13,7 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 ## Contract
 
-- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled` or `unavailable`.
+- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled`, `unanswered` (the person did not answer in time; ask again) or `unavailable` (no forms). If the form could not show every fact, the result carries `formUnshown`: tell the person those lines.
 - Logs go to stderr. A command prompts only when stdin and stderr are a terminal, never in an agent's shell: a command that needs a person exits 8.
 - `assetgrove --help` lists the commands. `assetgrove <command> --help` prints one command's usage and rules; with `--json`, its `usage` field holds the text. `--version` prints the version.
 
