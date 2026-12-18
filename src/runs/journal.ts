@@ -313,6 +313,8 @@ export interface RunScope {
   /** The run's journal; absent for a confirmed spend outside a run directory. */
   journal?: Journal;
   onCall?: (progress: CallProgress) => void;
+  /** Aborted to stop the run in-process; it starts no new paid call after it and ends as a stop does. */
+  signal?: AbortSignal;
   /** The run's clearance to spend; absent when the request needed no confirmation. */
   clearance?: Clearance;
   /**

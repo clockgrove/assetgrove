@@ -58,6 +58,11 @@ export interface JsonSchemaObject {
 
 /** What a run of a command is given besides its arguments. */
 export interface RunContext {
+  /**
+   * Aborted to stop the run in-process (an MCP task's cancellation); the run starts no new paid
+   * call after it and ends exit 4 as a stop does.
+   */
+  signal?: AbortSignal;
   /** The developer settings, loaded for each CLI command and MCP tool call (src/commands/context.ts). */
   settings: Settings;
   /**
