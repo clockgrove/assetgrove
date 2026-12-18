@@ -21,7 +21,6 @@ import { HARNESSES, keyRecipe } from "../src/keys.ts";
 import { checkPrerequisites, platformName, readiness } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { installLfsHooks } from "../src/gitlfs.ts";
-import { initProject } from "../src/init.ts";
 import { loadSettings } from "../src/settings.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -84,12 +83,13 @@ test("readiness: an unsupported now prerequisite blocks, and a shared multi-step
   );
 });
 
-test("doctor without a profile lists every prerequisite; a fresh repository's missing LFS blocks now", async () => {
+test("doctor without a profile lists every prerequisite; a fresh repository's missing LFS hooks block only a push", async () => {
   const dir = bareGitTarget(await temp("assetgrove-doctor-fresh-"));
   const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
   const doc = JSON.parse(r.stdout);
   assert.equal(doc.findings, undefined);
-  assert.ok(!doc.ready.blocking.includes("git-lfs-hooks"));
+  assert.deepEqual(doc.ready, { now: true, blocking: [], fixes: [] });
   const list = doc.prerequisites as Prerequisite[];
   assertShape(list);
   assert.deepEqual(
@@ -116,7 +116,7 @@ test("doctor without a profile lists every prerequisite; a fresh repository's mi
   assert.ok(first.includes("git init"), first);
 });
 
-test("missing Git LFS hooks block only a push, and init --lfs-hooks sets them", async (t) => {
+test("missing Git LFS hooks block only a push, and doctor's printed fix sets them", async (t) => {
   const dir = bareGitTarget(await temp("assetgrove-doctor-hooks-"));
   const settings = loadSettings();
   const check = () => checkPrerequisites({ targetDir: dir, settings, offline: true });
@@ -128,9 +128,15 @@ test("missing Git LFS hooks block only a push, and init --lfs-hooks sets them", 
   );
   const { ready, later } = readiness(before);
   assert.equal(ready.now, true);
-  assert.deepEqual(later.find((l) => l.id === "git-lfs-hooks")?.fix, "assetgrove init --lfs-hooks");
-  const result = await initProject({ directory: dir, lfsHooks: true }, { settings });
-  assert.equal(result.steps.find((s) => s.id === "git-lfs-install")!.status, "done");
+  const fix = later.find((l) => l.id === "git-lfs-hooks")!.fix!;
+  assert.equal(fix, `assetgrove init --directory ${dir} --lfs-hooks`);
+  // Run as printed, from another directory: the fix names its target.
+  const [program, ...argv] = fix.split(" ");
+  assert.equal(program, "assetgrove");
+  const r = await cli([...argv, "--json"], { cwd: await temp("assetgrove-doctor-elsewhere-") });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const step = JSON.parse(r.stdout).steps.find((s: { id: string }) => s.id === "git-lfs-install");
+  assert.equal(step.status, "done");
   assert.equal(byId(await check(), "git-lfs-hooks")!.status, "ok");
 });
 
@@ -376,6 +382,7 @@ test("a provider whose adapter a left-out pack supplies does not stop doctor fro
   });
   const dir = bareGitTarget(await temp("assetgrove-doctor-absent-adapter-"));
   const r = await cli(["doctor", "--target", dir, "--offline", "--json"]);
+  assert.equal(r.code, 0, r.stderr);
   const list = JSON.parse(r.stdout).prerequisites as Prerequisite[];
   assertShape(list);
   assert.equal(byId(list, "pack:assetgrove-fixture-absent")!.status, "missing");
@@ -393,14 +400,17 @@ test("Git LFS installed does not depend on the target directory existing", async
   assert.deepEqual(byId(absent, "git-lfs"), byId(present, "git-lfs"));
 });
 
-test("init's LFS hook install leaves a core.hooksPath outside the repository alone, and the failure names it", () => {
+test("init's LFS hook install leaves a core.hooksPath outside the repository alone, failing hooks-path-shared", () => {
   const root = mkdtempSync(join(tmpdir(), "lfs-hooks-"));
   const shared = join(root, "shared-hooks");
   mkdirSync(shared);
   const repo = bareGitTarget(join(root, "repo"));
   git(repo, ["config", "--local", "core.hooksPath", shared]);
   const failure = installLfsHooks(repo);
-  assert.match(failure ?? "", /core\.hooksPath/);
-  assert.match(failure ?? "", /shared-hooks/);
+  assert.equal(failure?.code, "hooks-path-shared");
+  assert.equal(
+    failure.code === "hooks-path-shared" && realpathSync(failure.hooksDir),
+    realpathSync(shared),
+  );
   assert.deepEqual(readdirSync(shared), []);
 });

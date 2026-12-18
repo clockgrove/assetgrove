@@ -11,13 +11,14 @@ import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { videoDecodeToolIdentity, videoTool } from "../../src/animation/video-decode.ts";
+import { aacTool } from "../../src/audio/aac.ts";
 import { InputError } from "../../src/errors.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -33,13 +34,10 @@ import type { ReferenceView } from "../../src/model3d/views.ts";
 import type { LoadedReference } from "../../src/types.ts";
 import { TURNAROUND_VIEWS } from "../../src/turnaround.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const found = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const executable = found === undefined ? undefined : realpathSync(found);
+const executable = ffmpegExecutable;
 const skip = executable === undefined && "no ffmpeg on PATH, which samples a video";
 
 /** A 64x48 frame whose checker pattern has contrast `amplitude`: a higher one is sharper. */
@@ -109,15 +107,17 @@ test("each view takes its sharpest candidate judged to show it, and a cut-off fr
   );
 });
 
-test("with no FFmpeg set or on PATH, the video decode is bad input naming the setting", () => {
-  assert.throws(
-    () => videoTool({}, ""),
-    (e: Error) => e instanceof InputError && /audio\.ffmpeg/.test(e.message),
-  );
-  // Found on PATH, its real path runs; a set audio.ffmpeg wins.
-  if (found !== undefined)
-    assert.equal(videoTool({}, dirname(found)).settings["ffmpeg"], executable);
-  assert.equal(videoTool({ audio: { ffmpeg: "/set" } }, "").settings["ffmpeg"], "/set");
+test("every FFmpeg run takes audio.ffmpeg, else the ffmpeg on PATH; with neither, each names the setting", () => {
+  const none = { PATH: "" };
+  for (const tool of [videoTool, aacTool]) {
+    assert.throws(
+      () => tool({}, none),
+      (e: Error) =>
+        e instanceof InputError && /ffmpeg is on PATH, or set audio\.ffmpeg/.test(e.message),
+    );
+    assert.equal(tool({ audio: { ffmpeg: "/set" } }, none).settings["ffmpeg"], "/set");
+    if (executable !== undefined) assert.equal(tool({}).settings["ffmpeg"], executable);
+  }
 });
 
 test("an ffmpeg file on PATH that cannot execute is passed over for the next one", {
@@ -130,7 +130,7 @@ test("an ffmpeg file on PATH that cannot execute is passed over for the next one
   await writeFile(join(blocked, "ffmpeg"), "", { mode: 0o644 });
   await writeFile(join(runs, "ffmpeg"), "#!/bin/sh\n", { mode: 0o755 });
   assert.equal(
-    videoTool({}, [blocked, runs].join(delimiter)).settings["ffmpeg"],
+    videoTool({}, { PATH: [blocked, runs].join(delimiter) }).settings["ffmpeg"],
     realpathSync(join(runs, "ffmpeg")),
   );
 });

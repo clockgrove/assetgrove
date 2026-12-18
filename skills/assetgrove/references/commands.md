@@ -33,7 +33,7 @@ Non-interactive, no model. `--world` defaults to the folder name. Writes:
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real subjects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
 - The prompt template, `art-direction` and (this version's) `assetgrove` skills, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
 
-Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files`; never commits; `--lfs-hooks` runs `git lfs install`. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
+Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files` and, with `--lfs-hooks`, the repository's own Git LFS hooks; never commits. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
 
 Returns:
 
@@ -87,15 +87,15 @@ MCP tool: `settings`, argument `action`.
 settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--ffmpeg <path>] [--extension <package>...] [--json]
 ```
 
-Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions`.
+Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions` packages.
 
 - `--extension`: shows each package's version; listed ones are `unchanged`.
-- `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
-- An MCP form writes what the person submits; otherwise exit 8 saves the request for `assetgrove confirm <hex>` (`error.confirmation`: `fields` paths, `request` lines shown). Headless: exit 8, nothing written.
-- An unknown provider, hold id, variable or package (unresolved, or an `api` core does not load) exits 2 before asking.
+- `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
+- An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
+- An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked person-only), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`.
 
 ### `extensions`
 
@@ -125,7 +125,7 @@ extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [
 
 Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
-MCP tool: `extensions_add` (marked person-only), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`.
+MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`.
 
 ### `keys`
 
@@ -220,7 +220,7 @@ Stages a file the developer has as candidate `c1`: no model call, key or spend. 
 
 - A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
 - A single-frame kind (`still`): a PNG, JPEG, WebP or HEIC. Stages the pixels as drawn, or the [region](#image-regions)'s, as a PNG.
-- An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need `audio.ffmpeg`.
+- An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH).
 
 An image's canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.
 
@@ -254,7 +254,7 @@ turnaround --subject <id> [--photo <file>...] [--video <file>...] --bible <BIBLE
 
 Turns a subject's photos or walk-around video into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
 
-- `--video` (`audio.ffmpeg`, else PATH's `ffmpeg`): each view's sharpest frame judged whole goes as a photo.
+- `--video` (FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH): each view's sharpest frame judged whole goes as a photo.
 - `--check-photos`: no sheet; one `reference-view` decision per photo; returns `coverage`, `missing`, `spentUsd`. `--dry-run`: `plan.shots`, `plan.photoCheck`.
 - Rejected: an empty cell, a figure on its cell's edge, a background edge (`--max-halo`), more than the subject (`turnaround:not-subject`).
 - Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.
@@ -323,7 +323,7 @@ generate-sheet --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [-
 Has the model draw a whole animation cycle as one sheet, then imports it as `import` does. A sheet not slicing into `frames.count` figures exits 5 and is kept.
 
 - `--brief` adds the author's brief. `--lock-bible`, `--identity-mode` and `--max-halo` work as for `import`.
-- `--technique video` animates from the spec's `keyPose` (else `--first-frame`, else the identity lock) to `--last-frame`; the approved FFmpeg (`audio.ffmpeg`) decodes one loop of `frames.count` frames. An undecodable or short clip exits 5. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+- `--technique video` animates from the spec's `keyPose` (else `--first-frame`, else the identity lock) to `--last-frame`; the approved FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH) decodes one loop of `frames.count` frames. An undecodable or short clip exits 5. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 MCP tool: `generate_sheet`, arguments `spec`, `bible`, `profile`, `technique`, `firstFrame`, `lastFrame`, `brief`, `note`, `maxHalo`, `cap`, `imports`, `lockBible`, `identityMode`, `workItem`, `runs`, `round`.
 

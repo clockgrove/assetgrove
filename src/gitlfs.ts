@@ -258,22 +258,34 @@ function foreignHooksDir(cwd: string): string | undefined {
   return inside === "" || inside.startsWith("..") || isAbsolute(inside) ? hooks : undefined;
 }
 
+/** Why `installLfsHooks` set no hooks: a code to branch on, and the words for the person. */
+export type LfsHooksFailure =
+  | { code: "hooks-path-shared"; hooksDir: string; message: string }
+  | { code: "install-failed"; message: string };
+
 /**
- * Runs `git lfs install --local` in the repository holding `dir`; the failure's text, or undefined
- * when it worked. When git's hooks directory lies outside the repository's git directory (a
- * `core.hooksPath`), it writes nothing there and returns why: those hooks can serve other
- * repositories, and init writes nothing outside the target.
+ * Runs `git lfs install --local` in the repository holding `dir`; the failure, or undefined when
+ * it worked. When git's hooks directory lies outside the repository's git directory (a
+ * `core.hooksPath`), it writes nothing there and fails `hooks-path-shared`: those hooks can serve
+ * other repositories, and init writes nothing outside the target. A failed run is `install-failed`.
  */
-export function installLfsHooks(dir: string): string | undefined {
+export function installLfsHooks(dir: string): LfsHooksFailure | undefined {
   const cwd = gitCwd(dir);
   const shared = foreignHooksDir(cwd);
   if (shared !== undefined)
-    return `git's hooks directory is ${shared} (core.hooksPath), outside this repository's git directory, and other repositories may use it; Assetgrove does not write there. Add the Git LFS hooks there yourself (git lfs install), or unset core.hooksPath`;
+    return {
+      code: "hooks-path-shared",
+      hooksDir: shared,
+      message: `git's hooks directory is ${shared} (core.hooksPath), outside this repository's git directory, and other repositories may use it; Assetgrove does not write there. Add the Git LFS hooks there yourself (git lfs install), or unset core.hooksPath`,
+    };
   const result = git(cwd, ["lfs", "install", "--local"]);
-  if (result.error) return result.error.message;
+  if (result.error) return { code: "install-failed", message: result.error.message };
   return result.status === 0
     ? undefined
-    : (result.stderr || result.stdout).trim() || `exit ${result.status}`;
+    : {
+        code: "install-failed",
+        message: (result.stderr || result.stdout).trim() || `exit ${result.status}`,
+      };
 }
 
 /** A pointer file's most bytes (the Git LFS specification): a larger blob is never read. */

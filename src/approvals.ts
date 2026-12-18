@@ -10,10 +10,10 @@
  */
 import { isGitMarker } from "./git-marker.ts";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
-import { windowsSearchPath, type Env } from "./env.ts";
+import { searchPath, windowsSearchPath, type Env } from "./env.ts";
 import { savePending } from "./confirm/pending.ts";
 import type { ConfirmPort, ConfirmRequest } from "./confirm/prompt.ts";
 import type { RequestConfirmation } from "./confirm/index.ts";
@@ -202,6 +202,15 @@ const toPosix = (path: string) => path.split(sep).join("/");
 function isFile(path: string): boolean {
   try {
     return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function isExecutable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return isFile(path);
   } catch {
     return false;
   }
@@ -538,15 +547,20 @@ export function defaultGate(): ApprovalGate {
  * only, never the cwd, whose program no hash covers: one found only in the cwd is refused (exit 2
  * `command_refused`); a path is resolved against the cwd. A `.cmd` or `.bat` result is refused
  * (exit 2 `command_refused`): a shim runs through cmd.exe, a shell. Elsewhere `argv[0]` is
- * returned as is.
+ * returned as is, unless `search`: then a bare `argv[0]` becomes the first file of that name on
+ * PATH this process may execute, as the shell finds it, else stays as is.
  */
 export function resolveProgram(
   argv0: string,
   cwd: string,
-  options: { platform?: string; env?: Env } = {},
+  options: { platform?: string; env?: Env; search?: boolean } = {},
 ): string {
   const platform = options.platform ?? process.platform;
-  if (platform !== "win32") return argv0;
+  if (platform !== "win32") {
+    if (options.search !== true || argv0.includes("/")) return argv0;
+    const dirs = (searchPath(options.env) ?? "").split(":").filter(Boolean);
+    return dirs.map((dir) => join(dir, argv0)).find(isExecutable) ?? argv0;
+  }
   const search = windowsSearchPath(options.env);
   const exts = (search.pathext ?? ".COM;.EXE;.BAT;.CMD")
     .split(";")

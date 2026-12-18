@@ -36,7 +36,7 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
   kind's master by the kind's default recipe (resample, mono, trim, fade, loop, gain), as a
   generated sound is, and must pass the kind's exact checks (loudness, true peak, loop points where
   the spec declares a loop); a sound that fails one exits 2. An Ogg or M4A is decoded by the FFmpeg
-  named in the developer settings' audio.ffmpeg, a run the developer approves once. The provenance
+  named in the developer settings' audio.ffmpeg (else ffmpeg on PATH), a run the developer approves once. The provenance
   records the file as sourceFile.
 
 An image's canvas must be the spec's frames width and height when it states them, else the

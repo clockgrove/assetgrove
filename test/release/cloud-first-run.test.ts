@@ -8,20 +8,17 @@ import { approveCommand, approveProfile, writeSettings } from "../fixtures/env.t
 import { bareGitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
 import { cli } from "../../src/testing/index.ts";
 import { VIDEO_SAMPLE_ARGS } from "../../src/turnaround-video.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
-const found = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const ffmpeg = found === undefined ? undefined : realpathSync(found);
+const ffmpeg = ffmpegExecutable;
 
 function hasLfs(): boolean {
   try {

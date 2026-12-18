@@ -7,7 +7,7 @@ metadata:
 
 # Assetgrove
 
-Assetgrove generates game assets and stages the ones that pass QA, with provenance, for a person to pick. It also imports sheets and files, checks animation and identity, and transforms media locally.
+Assetgrove generates game assets through generation models and stages the ones that pass QA, with provenance, for a person to pick. It also imports sheets and files, checks animation and identity, and transforms media locally.
 
 Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (`pnpm exec assetgrove`) when the game pins it as a dev dependency.
 
@@ -93,7 +93,7 @@ Then check the set: `animation-qa --action <action> --subject <subject> --target
 
 ### Animation cycles
 
-`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets drift between frames, or for motion with many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH). Choose video when a character's sheets drift between frames, or for motion with many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 `render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 

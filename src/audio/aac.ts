@@ -16,7 +16,9 @@ import type { ApprovalGate, CommandIdentity } from "../approvals.ts";
 import { InputError } from "../errors.ts";
 import type { RegisteredTool } from "../extensions/registry.ts";
 import { runTool, toolExecutable, toolIdentity } from "../extension/tools.ts";
+import { ffmpegTool } from "./ffmpeg.ts";
 import type { ToolStep } from "../extension/tools.ts";
+import type { Env } from "../env.ts";
 import type { Settings } from "../settings.ts";
 import type { AudioItem } from "./engine.ts";
 import { encodeWav, frameCount } from "./engine.ts";
@@ -40,21 +42,17 @@ export const AAC_ARGS: readonly string[] = [
   ...["-movie_timescale", String(AAC_RATE), "-f", "mp4", OUTPUT],
 ];
 
-/** The tool the developer settings' `audio.ffmpeg` names. */
-export function aacTool(settings: Pick<Settings, "audio">): RegisteredTool {
-  const ffmpeg = settings.audio?.ffmpeg;
-  if (ffmpeg === undefined)
-    throw new InputError(
-      "the target profile's audio.delivery lists aac, which runs FFmpeg; set audio.ffmpeg in the developer settings to the absolute path of the FFmpeg executable",
-    );
-  return {
-    id: AAC_TOOL,
-    pack: "audio",
-    package: "@clockgrove/assetgrove",
-    setting: "ffmpeg",
-    settings: { ffmpeg },
-    where: "audio.ffmpeg in the developer settings",
-  };
+/** The tool `audio:ffmpeg` on the developer's FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH. */
+export function aacTool(settings: Pick<Settings, "audio">, env?: Env): RegisteredTool {
+  return ffmpegTool(
+    {
+      id: AAC_TOOL,
+      pack: "audio",
+      needs: "the target profile's audio.delivery lists aac, which runs",
+    },
+    settings,
+    env,
+  );
 }
 
 /** The identity of the AAC run with `executable`, which a developer approves (docs/audio.md). */

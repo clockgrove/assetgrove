@@ -728,7 +728,7 @@ function gitSteps(root: string, lfsHooks: boolean, preview: boolean): InitStep[]
         command: "git lfs install",
         detail:
           failure !== undefined
-            ? `${manual} git lfs install --local failed: ${failure}`
+            ? `${manual} git lfs install --local failed (${failure.code}): ${failure.message}`
             : `${manual} Run git lfs install yourself; init does only with --lfs-hooks.`,
       });
   }
