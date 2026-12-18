@@ -909,7 +909,7 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 status [--target <dir>] [--json]
 ```
 
-Where the project stands: `subjects` (picked looks), `approved`, `openRuns`, `holds`, `today`'s spend, run `lessons` (failed checks, fixing run). Read-only.
+Where the project stands: `subjects` (picked looks), `approved`, `openRuns`, `holds`, `today`'s spend, run `lessons` (each rejection, its fix). Read-only.
 
 MCP tool: `status`, argument `target`.
 
