@@ -157,7 +157,7 @@ test("one pick form keeps a candidate and approves it: the record binds the cand
     const done = picked.structuredContent as Doc;
     assert.equal(done["exitCode"], 0, JSON.stringify(done["error"]));
     assert.equal(forms.length, 1, "one form records the pick and the approval");
-    assert.ok("final" in (forms[0]!.requestedSchema as Doc)["properties"]);
+    assert.ok("final" in (forms[0] as Doc)["requestedSchema"].properties);
     const record = done["confirmation"] as Doc;
     assert.equal(record["choice"], "c1");
     assert.equal(record["method"], "elicitation");
