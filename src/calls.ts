@@ -306,6 +306,7 @@ export class Caller {
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
       // estimate is awaited, right before the synchronous reservation.
       throwIfStopped();
+      throwIfCancelled(scope?.signal, operation);
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
       return this.budget.reserve(
@@ -335,6 +336,7 @@ export class Caller {
         reserve,
         ...(callKey !== undefined && { callKey }),
         ...(journal !== undefined && { journal }),
+        ...(scope?.signal !== undefined && { signal: scope.signal }),
         ...(scope?.spendHold !== undefined && billing.paid && { spendHold: scope.spendHold }),
         ...(billing.reconcile === "lookup" &&
           billing.callCost !== undefined && { failedCost: billing.callCost }),
@@ -499,6 +501,7 @@ export class Caller {
       reserve: () => Promise<Reservation>;
       callKey?: string;
       journal?: Journal;
+      signal?: AbortSignal;
       spendHold?: Error;
       /** What the provider charged a failed job, when it looks that up (`reconcile: "lookup"`). */
       failedCost?: (handle: string) => Promise<number | null | undefined>;
@@ -533,7 +536,7 @@ export class Caller {
       });
       let handle: string;
       try {
-        handle = await this.submitPaced(jobs, request, key);
+        handle = await this.submitPaced(jobs, request, key, call.signal);
       } catch (error) {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
@@ -579,6 +582,8 @@ export class Caller {
         }
         if (handle === undefined) {
           if (call.spendHold !== undefined) throw call.spendHold;
+          // A cancelled run submits nothing more: the intent stays journaled with its reservation.
+          throwIfCancelled(call.signal, operation);
           // Never accepted (find names none), or accepted and deduplicated by its key.
           try {
             handle = await jobs.submit(request, { key });
@@ -593,7 +598,7 @@ export class Caller {
     }
     for (;;) {
       const handle = entry.handle as string;
-      const status = await this.poll(jobs, handle, operation, where);
+      const status = await this.poll(jobs, handle, operation, where, call.signal);
       if (status === "done") {
         try {
           return { result: await jobs.result(handle, request), reservation };
@@ -642,6 +647,7 @@ export class Caller {
     jobs: JobProvider<Request, Result>,
     request: Request,
     key: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     let waited = 0;
     let backoff = SUBMIT_PACING.firstMs;
@@ -661,6 +667,9 @@ export class Caller {
           // Stopped by another task's failure: the refusal stands, with nothing submitted.
           throw error;
         }
+        // Cancelled while it waited (a stopped task): the refusal stands, its reservation settles
+        // at $0, and nothing is submitted after the cancel.
+        if (signal?.aborted) throw error;
       }
     }
   }
@@ -674,6 +683,7 @@ export class Caller {
     handle: string,
     operation: string,
     where: string,
+    signal?: AbortSignal,
   ): Promise<"done" | "failed"> {
     const { firstMs, maxMs, deadlineMs, sleep } = this.polling;
     let waited = 0;
@@ -697,6 +707,10 @@ export class Caller {
       if (waited >= deadlineMs)
         throw new JobStoppedError(
           `the ${operation} call's job ${handle} is still ${status} after ${Math.round(waited / 1000)} s; it stays journaled with its reservation: repeat the request to collect it without paying again`,
+        );
+      if (signal?.aborted)
+        throw new JobStoppedError(
+          `stopped: the run was cancelled with the ${operation} call's job ${handle} still ${status}; it stays journaled with its reservation: repeat the request to collect it without paying again`,
         );
       const wait = Math.min(delay, deadlineMs - waited);
       await sleep(wait);
@@ -1666,4 +1680,12 @@ export class RefusingCaller extends Caller {
     this.attempts.push(operation);
     throw new CallRefusedError(operation, this.why);
   }
+}
+
+/** Throws a stop when the run was cancelled: no new paid call starts after it. */
+function throwIfCancelled(signal: AbortSignal | undefined, operation: string): void {
+  if (signal?.aborted)
+    throw new JobStoppedError(
+      `stopped: the ${operation} call was not sent: the run was cancelled; repeating the request resumes it, and the journal answers every call already paid`,
+    );
 }

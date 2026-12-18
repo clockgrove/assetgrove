@@ -328,6 +328,18 @@ test("a kill between submit and journal: a provider with neither stops for a per
   assert.equal(new Journal(dir, RUN_ID).openJobs().length, 1, "the intent stays for the person");
 });
 
+test("a kill between submit and journal: a cancelled run submits nothing again, and the intent stays", async () => {
+  const dir = await runDir();
+  const provider = new JobScript({ dedupesByKey: true });
+  await killed(dir, provider, "submit");
+  const cancelled = new AbortController();
+  cancelled.abort();
+  const resumed = call(dir, provider, { cap: ESTIMATE, scope: { signal: cancelled.signal } });
+  await assert.rejects(resumed.result, (error: Error) => error instanceof JobStoppedError);
+  assert.equal(provider.submitted.length, 1, "no submit after the cancel");
+  assert.equal(new Journal(dir, RUN_ID).openJobs().length, 1, "the intent stays to resume");
+});
+
 test("unknown stops for a person and keeps the job journaled", async () => {
   const dir = await runDir();
   const provider = new JobScript();
@@ -843,4 +855,28 @@ test("a submit refused for a rate limit waits its Retry-After and is submitted a
   assert.deepEqual(keys, [keys[0], keys[0]], "the same key: the refusal made no job");
   assert.equal(reservations(dir).length, 1, "nothing reserved for the wait");
   assert.equal(reservations(dir)[0]?.costUsd, COST);
+});
+
+test("a run cancelled while a rate-limited submit waits submits nothing more, and the refusal settles at $0", async () => {
+  const dir = await runDir();
+  const provider = new JobScript();
+  const model = provider.jobs!.model!;
+  const keys: string[] = [];
+  model.submit = (_request, options) => {
+    keys.push(options.key);
+    return Promise.reject(
+      new ProviderError("tripo model: limit (HTTP 429)", { status: 429, retryAfterMs: 2000 }),
+    );
+  };
+  const cancelled = new AbortController();
+  // The task is cancelled during the Retry-After wait.
+  const sleep = async () => cancelled.abort();
+  const made = call(dir, provider, {
+    jobPolling: { firstMs: 1, maxMs: 1, deadlineMs: 60_000, sleep },
+    scope: { signal: cancelled.signal },
+  }).result;
+  await assert.rejects(made, (error: Error) => error instanceof ProviderError);
+  assert.equal(keys.length, 1, "nothing submitted after the cancel");
+  assert.equal(reservations(dir).length, 1);
+  assert.equal(reservations(dir)[0]?.costUsd, 0, "the refusal did no work");
 });

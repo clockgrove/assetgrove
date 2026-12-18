@@ -8,6 +8,12 @@ import {
   inputResponse,
   isInputRequiredResult,
 } from "@modelcontextprotocol/server";
+import {
+  InMemoryTaskStore,
+  TasksExtension,
+  declaresTasksExtension,
+} from "@modelcontextprotocol/server/ext/tasks";
+import type { TaskHandle } from "@modelcontextprotocol/server/ext/tasks";
 import type {
   CallToolResult,
   ElicitRequestFormParams,
@@ -44,7 +50,14 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { PlanChangedError, applyPlan, createPlan, savePlan } from "./planning.ts";
 import type { SpendLedger } from "./spend.ts";
 import { projectDir } from "./tree/project.ts";
-import { ANSWER_WITHIN_MS, pausableDeadline, runningOutcome, startTask } from "./runs/tasks.ts";
+import {
+  ANSWER_WITHIN_MS,
+  newTaskId,
+  pausableDeadline,
+  runningOutcome,
+  startTask,
+  within,
+} from "./runs/tasks.ts";
 import type { StartedRun } from "./runs/tasks.ts";
 import { runFind } from "./commands/search.ts";
 import { TreeServer } from "./tree/serve.ts";
@@ -251,11 +264,26 @@ function commandArgs(spec: CommandSpec, args: Arguments, ctx: RunContext): Argum
 }
 
 /**
+ * What a call running as an MCP task is given: the task's cancel signal, and where its progress
+ * goes, the task's status message, the request having been answered already.
+ */
+interface TaskWork {
+  signal: AbortSignal;
+  status: (message: string) => void;
+}
+
+/**
  * The context of one tool call: a request that carries a progressToken gets the run's progress
  * as `notifications/progress` while its client is connected. A notification the client can no
  * longer receive is dropped; the run goes on (design section 9).
  */
-function withProgress(ctx: RunContext, request: ServerContext): RunContext {
+function withProgress(ctx: RunContext, request: ServerContext, task?: TaskWork): RunContext {
+  if (task)
+    return {
+      ...ctx,
+      signal: task.signal,
+      progress: (update) => task.status(update.message),
+    };
   const progressToken = request.mcpReq._meta?.progressToken;
   if (progressToken === undefined) return ctx;
   return {
@@ -345,6 +373,20 @@ async function callContext(
     ...(server.workItem !== undefined && { workItem: server.workItem }),
     ...settingsScope(args),
   });
+}
+
+/**
+ * Whether a call can spend under the settings it reads at the call (as `callTool` does), not the
+ * server's settings at startup. Settings that fail to load leave the call to report that itself.
+ */
+async function paidNow(spec: CommandSpec, ctx: RunContext, args: Arguments): Promise<boolean> {
+  if (!isPaid(spec)) return false;
+  if (spec.spendsWith === undefined) return true;
+  try {
+    return canSpend(spec, await callContext(ctx, commandArgs(spec, args, ctx), spec));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -454,6 +496,7 @@ async function callTool(
   progress: () => void = () => {},
   runStarted?: RunContext["runStarted"],
   called?: (stateDir: string) => void,
+  task?: TaskWork,
 ): Promise<Outcome | Asked> {
   const tool = spec.tool!;
   const argsDigest = digestOf(args);
@@ -494,7 +537,7 @@ async function callTool(
   }
   called?.(fresh.settings.stateDir);
   // The server's process has no terminal to ask: the form is the only channel.
-  const callCtx: RunContext = withTreeProgress(withProgress(fresh, request), progress);
+  const callCtx: RunContext = withTreeProgress(withProgress(fresh, request, task), progress);
   delete callCtx.prompt;
   if (port) callCtx.prompt = port;
   if (client.name !== undefined) callCtx.client = client.name;
@@ -539,44 +582,33 @@ async function callTool(
 }
 
 /**
- * Runs a tool call on a 2025-era connection: each form is sent as `elicitation/create` and waited
- * for at most `FORM_WAIT_MS`. A form the client does not answer in time, or more forms than
+ * Runs a tool call asking each form through `ask`, which resolves `undefined` for a form not
+ * answered within `FORM_WAIT_MS`. A form the client does not answer in time, or more forms than
  * `LEGACY_FORM_ROUNDS`, end the call with one more run with no form: it saves the request pending
  * and exits 8 `confirmation_required`. The client shows forms, so its result says `form`
  * `unanswered`, never `unavailable`, and `formUnshown` keeps the lines every sent form left out. A
  * form request the client fails, or a call its client cancelled, throws.
  */
-async function callLegacy(
+async function callForms(
   run: (turn: Turn) => Promise<Outcome | Asked>,
-  request: ServerContext,
-  server: McpServer,
+  ask: (form: ElicitRequestFormParams) => Promise<FormAnswer | undefined>,
   formOpen: { pause: () => void; resume: () => void },
+  first: Turn = { form: true },
 ): Promise<Outcome> {
-  let turn: Turn = { form: true };
+  let turn: Turn = first;
   let sent: SealedRequest | undefined;
   for (let round = 0; round < LEGACY_FORM_ROUNDS; round++) {
     const result = await run(turn);
     if (!isAsked(result)) return result;
     sent = result.sealed;
-    let answer: FormAnswer;
+    let answer: FormAnswer | undefined;
     formOpen.pause();
     try {
-      const reply = await server.server.request(
-        { method: "elicitation/create", params: result.form },
-        {
-          timeout: FORM_WAIT_MS,
-          relatedRequestId: request.mcpReq.id,
-          signal: request.mcpReq.signal,
-        },
-      );
-      answer = { action: reply.action, ...(reply.content && { content: reply.content }) };
-    } catch (error) {
-      // Only an unanswered form becomes pending; a client's error reply stays the call's error.
-      if (!(error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout)) throw error;
-      break;
+      answer = await ask(result.form);
     } finally {
       formOpen.resume();
     }
+    if (answer === undefined) break;
     turn = { form: true, sealed: result.sealed, answer };
   }
   const ended = await run({ form: false });
@@ -586,6 +618,55 @@ async function callLegacy(
       ? { ...ended, fields: { ...ended.fields, form: "unanswered" } }
       : ended;
   return withUnshown(unanswered, sent?.unshown);
+}
+
+/** Asks a form of a 2025-era client as `elicitation/create`. */
+function askLegacy(
+  request: ServerContext,
+  server: McpServer,
+): (form: ElicitRequestFormParams) => Promise<FormAnswer | undefined> {
+  return async (form) => {
+    try {
+      const reply = await server.server.request(
+        { method: "elicitation/create", params: form },
+        {
+          timeout: FORM_WAIT_MS,
+          relatedRequestId: request.mcpReq.id,
+          signal: request.mcpReq.signal,
+        },
+      );
+      return { action: reply.action, ...(reply.content && { content: reply.content }) };
+    } catch (error) {
+      // Only an unanswered form becomes pending; a client's error reply stays the call's error.
+      if (error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout) return undefined;
+      throw error;
+    }
+  };
+}
+
+/**
+ * Asks a form of the task's client as an input request; a cancelled task asks no more. Input keys
+ * are unique within a task, so each form after the first is asked under a key of its own.
+ */
+export function askTask(
+  handle: TaskHandle,
+): (form: ElicitRequestFormParams) => Promise<FormAnswer | undefined> {
+  let round = 0;
+  return async (form) => {
+    round += 1;
+    const key = round === 1 ? FORM_KEY : `${FORM_KEY}-${round}`;
+    const asked = handle.requireInput({ [key]: inputRequired.elicit(form) });
+    asked.catch(() => {});
+    try {
+      const replied = await within(asked, FORM_WAIT_MS);
+      if (!replied) return undefined;
+      const view = inputResponse(replied.value, key);
+      if (view.kind !== "elicit") return undefined;
+      return { action: view.action, ...(view.content && { content: view.content }) };
+    } catch {
+      return undefined;
+    }
+  };
 }
 
 /**
@@ -600,8 +681,10 @@ function createServer(
   codec: RequestStateCodec<SealedRequest>,
   tree: TreeServer,
   era: "legacy" | "modern",
+  store: InMemoryTaskStore,
   readOnly = false,
 ): McpServer {
+  const tasksExt = new TasksExtension(store);
   const { name, version } = packageInfo();
   const headless = ctx.settings.mode === "headless";
   // The tool list is fixed; the resource list follows the library.
@@ -613,6 +696,7 @@ function createServer(
         resources: { subscribe: true, listChanged: true },
       },
       requestState: { verify: codec.verify },
+      extensions: [tasksExt],
     },
   );
   // A search-only command is listed only when a loaded extension fills the search slot.
@@ -688,18 +772,75 @@ function createServer(
         const formKey = `${spec.tool}\n${digestOf(callArgs)}`;
         const sealed = era === "legacy" ? undefined : request.mcpReq.requestState<SealedRequest>();
         const answer = era === "legacy" ? undefined : formAnswer(request);
+        const runs: StartedRun[] = [];
+        // The task is kept under the state directory of the settings the call read.
+        let stateDir = ctx.settings.stateDir;
+        // Whether the call can spend is read from the settings the call itself reads (a hosted
+        // embedder makes search_index paid); a task-capable client gets a task for it.
+        if (
+          era === "modern" &&
+          declaresTasksExtension(request) &&
+          (await paidNow(spec, ctx, callArgs))
+        ) {
+          // The task asks any form itself: a form kept for a repeat of a running answer is spent.
+          lateForms(codec).delete(formKey);
+          const created = await tasksExt.create(request);
+          const handle = store.handle(created.taskId);
+          const task: TaskWork = {
+            signal: handle.signal,
+            status: (message) => void handle.status(message).catch(() => {}),
+          };
+          const work = tree.around(
+            spec.tool!,
+            (progress) =>
+              callForms(
+                (turn) =>
+                  callTool(
+                    spec,
+                    callArgs,
+                    ctx,
+                    request,
+                    server,
+                    turn,
+                    marked,
+                    tree,
+                    progress,
+                    (started) => runs.push(started),
+                    (dir) => (stateDir = dir),
+                    task,
+                  ),
+                askTask(handle),
+                { pause: () => {}, resume: () => {} },
+                { form: true, ...(sealed && { sealed }), ...(answer && { answer }) },
+              ),
+            (result) => result.exitCode === 0,
+          );
+          const settled = work.then(
+            (done): Outcome => ({ ...done, command: done.command ?? spec.name }),
+            (error): Outcome => ({ ...errorOutcome(error), command: spec.name }),
+          );
+          startTask(() => stateDir, spec.tool!, runs, settled, !readOnly, created.taskId);
+          void settled
+            .then(async (outcome) => handle.complete((await respond(outcome)) as CallToolResult))
+            .catch((error) =>
+              handle
+                .fail({
+                  code: -32603,
+                  message: redact(error instanceof Error ? error.message : String(error)),
+                })
+                .catch(() => {}),
+            );
+          return created;
+        }
         // A form that came after this request's running answer: repeating the request shows it.
         if (era !== "legacy" && !sealed && !answer) {
           const kept = lateForms(codec).get(formKey);
           lateForms(codec).delete(formKey);
           if (kept && kept.until > Date.now()) return kept.form;
         }
-        const runs: StartedRun[] = [];
         // The whole request is bounded, reconciliation and planning included; past the deadline a
         // finished command's result goes without its images. The clock stops only while a form
         // waits on the person, whose own wait (FORM_WAIT_MS) holds.
-        // The task is kept under the state directory of the settings the call read.
-        let stateDir = ctx.settings.stateDir;
         const deadline = pausableDeadline(ANSWER_WITHIN_MS);
         const work = tree.around(
           spec.tool!,
@@ -718,7 +859,7 @@ function createServer(
                 (started) => runs.push(started),
                 (dir) => (stateDir = dir),
               );
-            if (era === "legacy") return callLegacy(run, request, server, deadline);
+            if (era === "legacy") return callForms(run, askLegacy(request, server), deadline);
             const result = await run({
               form: true,
               ...(sealed && { sealed }),
@@ -798,6 +939,8 @@ export async function serveMcp(
   });
   // A per-process key: stdio serves every round of a confirmation form in this one process.
   const codec = formStateCodec();
+  // One store per process: a run outlives the connection that started it, as a running answer does.
+  const store = new InMemoryTaskStore({ createTaskId: newTaskId });
   const dir = projectDir(options.target);
   const handle = serveStdio(
     ({ era }) =>
@@ -811,6 +954,7 @@ export async function serveMcp(
           ctx.extensions,
         ),
         era,
+        store,
         options.readOnly,
       ),
     {

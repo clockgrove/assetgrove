@@ -248,6 +248,7 @@
   { "file": "test/release/material-recipe.test.ts", "suite": "release" },
   { "file": "test/release/mcp-confirm.test.ts", "suite": "release" },
   { "file": "test/release/mcp-script-reload.test.ts", "suite": "release" },
+  { "file": "test/release/mcp-tasks.test.ts", "suite": "release" },
   { "file": "test/release/mcp.test.ts", "suite": "release" },
   { "file": "test/release/media-metadata.test.ts", "suite": "release" },
   { "file": "test/release/media-trait.test.ts", "suite": "release" },

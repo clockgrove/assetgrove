@@ -412,6 +412,7 @@ export async function executeRun(options: {
     const scope: RunScope = {
       journal,
       onCall: progress.onCall,
+      ...(ctx.signal !== undefined && { signal: ctx.signal }),
       ...(confirmation && { clearance: { digest: plan.digest, record: confirmation } }),
       ...(spendHold && { spendHold }),
     };
