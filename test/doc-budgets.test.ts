@@ -1,7 +1,8 @@
-// Word budgets for the docs: words split on whitespace, as `wc -w` counts them. A doc over its budget
-// fails, naming the file, its count and its budget. docs/decisions.md is held per entry instead: each
-// `## ` section, heading through to the next `## `, within DECISION_ENTRY_BUDGET, so a new decision
-// never has to cut another. Raise a budget only with the owner's decision.
+// Word limits for the docs: words split on whitespace, as `wc -w` counts them. Docs are held per
+// `##` or `###` section (the text before the first one is "(intro)"), never per file: a new section
+// gets SECTION_DEFAULT, a doc's total is not capped, and a PR edits only the sections its issue
+// concerns and never trims another to fit. Raise a limit in OVERRIDES only with the owner's decision
+// (owner decision 2026-12-18, #1209). docs/decisions.md is also held per `## ` entry.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,75 +10,181 @@ import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..");
 const DECISION_ENTRY_BUDGET = 250;
+const SECTION_DEFAULT = 300;
 
 const words = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
-const BUDGETS: Record<string, number> = {
-  "README.md": 800,
-  "docs/README.md": 320,
-  "skills/assetgrove/SKILL.md": 2750,
-  "skills/assetgrove/references/commands.md": 7113,
-  "skills/assetgrove/references/first-run.md": 1400,
-  "skills/assetgrove/references/specs-3d.md": 475,
-  "skills/assetgrove/references/cloud-session.md": 450,
-  "skills/assetgrove/references/photos-through-github.md": 325,
-  "skills/assetgrove/references/github-approval.md": 200,
-  "skills/art-direction/SKILL.md": 200,
-  "skills/art-direction/references/bible-format.md": 1000,
-  "docs/library.md": 5423,
-  "docs/storage.md": 750,
-  "docs/disclosure.md": 1100,
-  "docs/characters-3d.md": 4039,
-  "docs/props-3d.md": 1050,
-  "docs/look-dev.md": 1950,
-  "docs/materials.md": 1450,
-  "rig/README.md": 750,
-  "docs/extensions.md": 3956,
-  "docs/release.md": 1900,
-  "CONTRIBUTING.md": 500,
-  "SECURITY.md": 200,
-  "AGENTS.md": 1300,
-  "docs/testing-hosts.md": 1250,
-  "docs/settings.md": 3920,
-  "docs/github-approval.md": 700,
-  "docs/keys.md": 750,
-  "docs/cloud-sessions.md": 925,
-  "docs/models.md": 1650,
-  "docs/local-style.md": 350,
-  "docs/prompt-policy.md": 1400,
-  "docs/sheet-import.md": 2902,
-  "docs/animation.md": 2809,
-  "docs/turnaround.md": 1300,
-  "docs/rendered-sprites.md": 850,
-  "docs/style-references.md": 850,
-  "docs/target-profile.md": 2802,
-  "docs/generation-knobs.md": 2669,
-  "docs/handoff.md": 2650,
-  "docs/threejs.md": 950,
-  "docs/transform.md": 2500,
-  "packages/assetgrove-godot/README.md": 2827,
-  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md": 2650,
-  "packages/assetgrove-tiles/README.md": 2200,
-  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md": 2500,
-  "packages/assetgrove-icons/README.md": 700,
-  "packages/assetgrove-icons/skills/assetgrove-icons/SKILL.md": 550,
-  "packages/assetgrove-search/README.md": 800,
-  "packages/assetgrove-search/skills/assetgrove-search/SKILL.md": 750,
-  "packages/assetgrove-search/skills/assetgrove-search/references/commands.md": 1150,
-  "docs/audio.md": 1500,
-  "docs/quick-start.md": 950,
-  "docs/launch-guide.md": 2550,
-  "docs/examples/launch/README.md": 200,
-  "docs/examples/sample-set/README.md": 400,
-  "assets/brand/assetgrove/README.md": 200,
+const DOCS: string[] = [
+  "README.md",
+  "docs/README.md",
+  "skills/assetgrove/SKILL.md",
+  "skills/assetgrove/references/commands.md",
+  "skills/assetgrove/references/first-run.md",
+  "skills/assetgrove/references/specs-3d.md",
+  "skills/assetgrove/references/cloud-session.md",
+  "skills/assetgrove/references/photos-through-github.md",
+  "skills/assetgrove/references/github-approval.md",
+  "skills/art-direction/SKILL.md",
+  "skills/art-direction/references/bible-format.md",
+  "docs/library.md",
+  "docs/storage.md",
+  "docs/disclosure.md",
+  "docs/characters-3d.md",
+  "docs/props-3d.md",
+  "docs/look-dev.md",
+  "docs/materials.md",
+  "rig/README.md",
+  "docs/extensions.md",
+  "docs/release.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "AGENTS.md",
+  "docs/testing-hosts.md",
+  "docs/settings.md",
+  "docs/github-approval.md",
+  "docs/keys.md",
+  "docs/cloud-sessions.md",
+  "docs/models.md",
+  "docs/local-style.md",
+  "docs/prompt-policy.md",
+  "docs/sheet-import.md",
+  "docs/animation.md",
+  "docs/turnaround.md",
+  "docs/rendered-sprites.md",
+  "docs/style-references.md",
+  "docs/target-profile.md",
+  "docs/generation-knobs.md",
+  "docs/handoff.md",
+  "docs/threejs.md",
+  "docs/transform.md",
+  "packages/assetgrove-godot/README.md",
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md",
+  "packages/assetgrove-tiles/README.md",
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md",
+  "packages/assetgrove-icons/README.md",
+  "packages/assetgrove-icons/skills/assetgrove-icons/SKILL.md",
+  "packages/assetgrove-search/README.md",
+  "packages/assetgrove-search/skills/assetgrove-search/SKILL.md",
+  "packages/assetgrove-search/skills/assetgrove-search/references/commands.md",
+  "docs/audio.md",
+  "docs/quick-start.md",
+  "docs/launch-guide.md",
+  "docs/examples/launch/README.md",
+  "docs/examples/sample-set/README.md",
+  "assets/brand/assetgrove/README.md",
+];
+
+// Keyed "<file> § <heading>"; each value is the section's count when set, rounded up to 25.
+const OVERRIDES: Record<string, number> = {
+  "README.md § Quick start": 375,
+  "skills/assetgrove/SKILL.md § Exit codes": 400,
+  "skills/assetgrove/references/photos-through-github.md § (intro)": 325,
+  "skills/art-direction/references/bible-format.md § Fields": 525,
+  "docs/library.md § Cards": 475,
+  "docs/library.md § Summaries": 325,
+  "docs/library.md § Review records": 425,
+  "docs/library.md § Writes": 350,
+  "docs/library.md § Commands": 425,
+  "docs/library.md § The asset tree": 375,
+  "docs/library.md § Review actions": 425,
+  "docs/disclosure.md § `disclosure`": 400,
+  "docs/characters-3d.md § Contract": 375,
+  "docs/characters-3d.md § What a candidate is": 625,
+  "docs/characters-3d.md § Rig contract": 450,
+  "docs/characters-3d.md § What the rig does": 325,
+  "docs/props-3d.md § What a candidate is": 550,
+  "docs/look-dev.md § How it works": 675,
+  "docs/look-dev.md § Checks": 325,
+  "docs/look-dev.md § Contract": 525,
+  "docs/materials.md § World profile": 425,
+  "docs/extensions.md § Engine presets": 400,
+  "docs/extensions.md § Tools": 400,
+  "AGENTS.md § Tests": 600,
+  "docs/settings.md § Schema": 425,
+  "docs/settings.md § Roles and routes": 350,
+  "docs/settings.md § A route entry": 375,
+  "docs/cloud-sessions.md § Setup": 450,
+  "docs/models.md § Default routes": 675,
+  "docs/prompt-policy.md § The model check": 325,
+  "docs/sheet-import.md § What each step does": 900,
+  "docs/sheet-import.md § The video route": 350,
+  "docs/animation.md § Motion templates": 425,
+  "docs/animation.md § Filling a direction set": 650,
+  "docs/animation.md § The checks": 550,
+  "docs/target-profile.md § Target profile": 850,
+  "docs/generation-knobs.md § Four layers": 425,
+  "docs/generation-knobs.md § Decisions a provider script answers": 800,
+  "docs/generation-knobs.md § Identity lock scoring": 475,
+  "docs/handoff.md § Packed atlas pages": 450,
+  "docs/handoff.md § Checking committed atlases in CI": 325,
+  "docs/handoff.md § Unity": 375,
+  "docs/handoff.md § Tiled": 325,
+  "docs/handoff.md § KTX2 textures": 350,
+  "docs/transform.md § Operations": 450,
+  "docs/transform.md § Audio": 475,
+  "packages/assetgrove-godot/README.md § The `godot:tile-set` preset": 425,
+  "packages/assetgrove-godot/README.md § The `godot:audio` preset": 425,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § Hand off animation strips": 350,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § Hand off a tile set": 750,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § Hand off audio": 400,
+  "packages/assetgrove-tiles/README.md § The `tiles:sheet` kind: a bought or hand-drawn sheet": 400,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § Make a terrain set": 400,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § Import a bought or hand-drawn sheet": 425,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § Read the checks": 425,
+  "packages/assetgrove-search/skills/assetgrove-search/references/commands.md § `find`": 575,
+  "docs/audio.md § Contract": 750,
+  "docs/launch-guide.md § 1. Versioned source: everything lives in the game's repository": 450,
+  "docs/launch-guide.md § 7. Routes and where your data goes": 375,
+  "docs/examples/sample-set/README.md § (intro)": 350,
 };
 
-test("each doc stays within its word budget", () => {
-  const over = Object.entries(BUDGETS).flatMap(([file, budget]) => {
-    const count = words(readFileSync(join(ROOT, file), "utf8"));
-    return count > budget ? [`${file}: ${count} words, budget ${budget}`] : [];
-  });
-  assert.deepEqual(over, []);
+/** A doc's sections, each with its words and its limit: its override, else the default. */
+function sections(text: string, file: string, overrides = OVERRIDES, fallback = SECTION_DEFAULT) {
+  const parts = [{ key: "(intro)", text: "" }];
+  let fence = "";
+  for (const line of text.split(/\r?\n/)) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1]?.[0];
+    if (marker) fence = fence === "" ? marker : fence === marker ? "" : fence;
+    const heading = fence || marker ? null : /^#{2,3}\s+(.*)$/.exec(line);
+    if (heading) parts.push({ key: heading[1]!.trim(), text: "" });
+    parts[parts.length - 1]!.text += `${line}\n`;
+  }
+  const limit = (key: string) => overrides[`${file} § ${key}`] ?? fallback;
+  return parts.map(({ key, text }) => ({ key, count: words(text), limit: limit(key) }));
+}
+
+test("each doc section stays within its word limit", () => {
+  const present = new Set<string>();
+  const over = DOCS.flatMap((file) =>
+    sections(readFileSync(join(ROOT, file), "utf8"), file).flatMap((s) => {
+      present.add(`${file} § ${s.key}`);
+      return s.count > s.limit ? [`${file} § ${s.key}: ${s.count} words, limit ${s.limit}`] : [];
+    }),
+  );
+  const stale = Object.keys(OVERRIDES).filter((key) => !present.has(key));
+  assert.deepEqual({ over, stale }, { over: [], stale: [] });
+});
+
+test("a section's limit holds whatever the other sections and the doc's total do", () => {
+  const w = (n: number) => "w ".repeat(n);
+  const doc = (a: number) =>
+    `x\n## A\n${w(a)}\n\`\`\`\n## fenced\n\`\`\`\n#### deep\n## B\n${w(50)}\n`;
+  const check = (text: string) => sections(text, "d.md", { "d.md § A": 400 }, 100);
+  const base = check(doc(350));
+  assert.deepEqual(
+    base.map((s) => [s.key, s.count, s.limit]),
+    [
+      ["(intro)", 1, 100],
+      ["A", 358, 400],
+      ["B", 52, 100],
+    ],
+  );
+  const others = (list: typeof base) => list.filter((s) => s.key !== "A");
+  assert.deepEqual(others(check(doc(390))), others(base));
+  const added = check(`${doc(350)}### C\n${w(98)}\n`);
+  assert.deepEqual(added.slice(0, 3), base);
+  assert.deepEqual(added[3], { key: "C", count: 100, limit: 100 });
+  assert.equal(check(doc(393))[1]!.count, 401);
 });
 
 test("each docs/decisions.md entry stays within its word budget", () => {
