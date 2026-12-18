@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { projectOf, requireApproval } from "../approvals.ts";
 import type { ApprovalGate, CommandIdentity } from "../approvals.ts";
+import { searchPath } from "../env.ts";
 import { InputError } from "../errors.ts";
 import type { RegisteredTool } from "../extensions/registry.ts";
 import { runTool, toolExecutable, toolIdentity } from "../extension/tools.ts";
@@ -50,7 +51,7 @@ function ffmpegOnPath(path: string | undefined): string | undefined {
  */
 export function videoTool(
   settings: Pick<Settings, "audio">,
-  path: string | undefined = process.env["PATH"],
+  path: string | undefined = searchPath(),
 ): RegisteredTool {
   const set = settings.audio?.ffmpeg;
   const ffmpeg = set ?? ffmpegOnPath(path);
