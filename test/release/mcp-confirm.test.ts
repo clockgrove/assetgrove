@@ -316,14 +316,14 @@ test("pick over MCP: a client without form elicitation gets exit 8 confirmation_
   assert.equal(doc["error"].confirmation.kind, "pick");
 });
 
-test("pick over MCP: supplier terms too long for the form are still asked, and the result lists the lines left out", async () => {
-  const { world, runDir } = await stagedRun();
-  useAttended();
+const licence = `Fernworks licence, ${Array.from({ length: 50 }, (_, i) => `clause ${i} applies`).join(", ")}`;
+
+/** Gives every candidate of the run supplier terms too long for a form. */
+async function crowdTerms(runDir: string): Promise<void> {
   const runFile = join(runDir, "run.json");
   const run = JSON.parse(await readFile(runFile, "utf8")) as {
     candidates: Array<{ provenance: Record<string, unknown> }>;
   };
-  const licence = `Fernworks licence, ${Array.from({ length: 50 }, (_, i) => `clause ${i} applies`).join(", ")}`;
   for (const c of run.candidates)
     c.provenance["origin"] = {
       kind: "third-party",
@@ -332,23 +332,36 @@ test("pick over MCP: supplier terms too long for the form are still asked, and t
       terms: { commercial: "yes", modification: "yes", redistribution: "no", reference: "yes" },
     };
   await writeFile(runFile, JSON.stringify(run));
+}
+
+/** The result lists the crowded supplier terms line among the lines its form left out. */
+function listsTerms(doc: Doc): void {
+  const unshown = (doc["formUnshown"] ?? []) as string[];
+  assert.ok(
+    unshown.some(
+      (l) => l.startsWith("Candidate c1: supplier terms of Fernworks") && l.includes(licence),
+    ),
+    JSON.stringify(doc),
+  );
+}
+
+test("pick over MCP: supplier terms too long for the form are still asked, and the result lists the lines left out", async () => {
+  const { world, runDir } = await stagedRun();
+  useAttended();
+  await crowdTerms(runDir);
   const { client, forms } = await connect(freeScript, acceptAll("c1"));
   const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.deepEqual(forms.map(fields), [["candidate", "note"], ["approve"]]);
   assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
   assert.equal(doc["form"], "accepted");
-  const unshown = doc["formUnshown"] as string[];
-  assert.ok(
-    unshown.some(
-      (l) => l.startsWith("Candidate c1: supplier terms of Fernworks") && l.includes(licence),
-    ),
-  );
+  listsTerms(doc);
 });
 
-test("pick over MCP: a run changed while the form is open exits 2 plan_changed", async () => {
+test("pick over MCP: a run changed while the form is open exits 2 plan_changed, and the result still lists the lines its form left out", async () => {
   const { world, runDir } = await stagedRun();
   useAttended();
+  await crowdTerms(runDir);
   const runFile = join(runDir, "run.json");
   const { client } = await connect(freeScript, async () => {
     const run = JSON.parse(await readFile(runFile, "utf8")) as Doc;
@@ -359,6 +372,7 @@ test("pick over MCP: a run changed while the form is open exits 2 plan_changed",
   const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
   assert.equal(doc["exitCode"], 2, JSON.stringify(doc["error"]));
   assert.equal(doc["error"].code, "plan_changed");
+  listsTerms(doc);
 });
 
 test("pick_batch over MCP: one form lists both entries, accepting it writes both picks, and each record names the batch's confirmation", async () => {
@@ -514,9 +528,10 @@ test("stage over MCP: a 2025-era client that fails the form request gets that fa
   assert.equal(existsSync(pending) ? (await readdir(pending)).length : 0, before);
 });
 
-test("pick over MCP: a 2025-era client that declares form elicitation and never answers gets exit 8 confirmation_required once the form wait passes, with the request pending", async () => {
+test("pick over MCP: a 2025-era client that declares form elicitation and never answers gets exit 8 confirmation_required, form unanswered, once the form wait passes, with the request pending and the lines its form left out listed", async () => {
   const { runDir, world } = await stagedRun();
   useAttended();
+  await crowdTerms(runDir);
   const client = new Client(
     { name: CLIENT, version: "0.0.0" },
     { capabilities: { elicitation: { form: {} } } },
@@ -550,6 +565,8 @@ test("pick over MCP: a 2025-era client that declares form elicitation and never 
     const doc = (await called).structuredContent as Doc;
     assert.equal(doc["exitCode"], 8);
     assert.equal(doc["error"].code, "confirmation_required");
+    assert.equal(doc["form"], "unanswered");
+    listsTerms(doc);
     const { id, kind, confirmCommand: command } = doc["error"].confirmation;
     assert.equal(kind, "pick");
     assert.equal(command, `assetgrove confirm ${id}`);

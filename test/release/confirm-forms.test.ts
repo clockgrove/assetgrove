@@ -26,6 +26,8 @@ import {
 import type { ConfirmKind, ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { pickRequest } from "../../src/commands/pick.ts";
+import { commandIdentity, commandRequest } from "../../src/approvals.ts";
+import { termsLines } from "../../src/origin.ts";
 import { editedChange, plainBinding, settingsRequest, shortIds } from "../../src/settings-write.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
@@ -260,4 +262,18 @@ test("every kind of form shows a value whole: a colon list, a slash pair, a doll
       assert.ok(message.includes(`- ${value}`), kind);
     }
   }
+  // A validator's free-text argument shows whole; only its typed paths shorten to their names.
+  const here = realpathSync(".");
+  for (const value of values) {
+    const request = commandRequest(
+      commandIdentity("validator", ["./scripts/check.js", value, "out/sheet.png"], here),
+    );
+    assert.deepEqual(formLines(request).unshown, []);
+    assert.equal(request.points![0], `Runs: check.js ${value} sheet.png`);
+  }
+  // A supplier given as a link is named by its host on the form.
+  const shown = { source: "https://example.test/art/fern", license: null, terms: null };
+  assert.deepEqual(termsLines([{ candidate: "c1", shown }]), [
+    "Candidate c1: supplier terms of example.test: none recorded",
+  ]);
 });

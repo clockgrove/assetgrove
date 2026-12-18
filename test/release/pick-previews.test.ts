@@ -129,15 +129,15 @@ async function formMessages(tool: string, args: Record<string, unknown>): Promis
 }
 
 /**
- * The message's one previews line says how many are of what it picks, then names each by exactly
- * the caption and file name it was sent with, and claims no position among those sent.
+ * The message's one previews line is exactly the count of what it picks, then each preview by the
+ * caption and file name it was sent with, in the order sent; no other line names a preview.
  */
 function namesPreviews(message: string, previews: PickPreview[]): void {
-  const line = message.split("\n").find((l) => l.includes(previews[0]!.caption));
-  assert.ok(line?.startsWith(`- ${previews.length} preview`), message);
+  const n = previews.length;
   const named = previews.map((p) => `${p.caption} (${basename(p.path)})`).join(", ");
-  assert.ok(line?.endsWith(`sent to you above: ${named}`), message);
-  assert.doesNotMatch(message, /preview \d|in this order|entry \d+,/);
+  const expected = `- ${n} preview${n === 1 ? "" : "s"} of what this picks sent to you above: ${named}`;
+  const lines = message.split("\n").filter((l) => previews.some((p) => l.includes(p.caption)));
+  assert.deepEqual(lines, [expected]);
 }
 
 test("a turnaround pick's previews are each passing candidate's views above the photos it was made from, named in the form", async () => {

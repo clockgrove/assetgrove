@@ -37,7 +37,10 @@ export interface SealedRequest {
   kind: ConfirmKind;
   /** The request's digest, or a command's hash. */
   id: string;
-  /** Lines left out of forms this call already answered in earlier rounds. */
+  /**
+   * Lines left out of every form this call has sent, this one's included: sealed when the form is
+   * sent, so the result lists them however the call ends.
+   */
   unshown?: string[];
 }
 
@@ -50,11 +53,18 @@ export interface FormAnswer {
 /**
  * How a call's confirmation form ended, as its tool result's `form` says: `accepted` when the
  * person submitted it and confirmed; `declined` when they declined it, or submitted it without
- * confirming (`approve` false, candidate `none`); `cancelled` when they dismissed it; `unavailable`
- * when a person had to confirm and no form could be shown (a client without form elicitation, or a
- * form left unanswered past the wait). Absent when the call asked no one.
+ * confirming (`approve` false, candidate `none`); `cancelled` when they dismissed it; `unanswered`
+ * when the client shows forms and the person did not answer one in time (or the call asked more
+ * forms than it may); `unavailable` when a person had to confirm and the client has no form
+ * elicitation. Absent when the call asked no one.
  */
-export const FORM_OUTCOMES = ["accepted", "declined", "cancelled", "unavailable"] as const;
+export const FORM_OUTCOMES = [
+  "accepted",
+  "declined",
+  "cancelled",
+  "unanswered",
+  "unavailable",
+] as const;
 export type FormOutcome = (typeof FORM_OUTCOMES)[number];
 
 /**
@@ -88,8 +98,6 @@ export interface ElicitationPort extends ConfirmPort {
   method: "elicitation";
   /** The request to ask the person in a form, once a call reached one no answer covers. */
   asked(): ConfirmRequest | undefined;
-  /** The request whose sealed answer this port returned, once a call used the person's answer. */
-  answered(): ConfirmRequest | undefined;
 }
 
 /**
@@ -372,7 +380,6 @@ export function elicitationPort(options: {
 }): ElicitationPort {
   let pending = options.sealed;
   let asked: ConfirmRequest | undefined;
-  let answered: ConfirmRequest | undefined;
   const answerFor = (request: ConfirmRequest): FormAnswer => {
     if (pending !== undefined && pending.kind === request.kind) {
       if (pending.id !== request.id) {
@@ -382,7 +389,6 @@ export function elicitationPort(options: {
       }
       pending = undefined;
       if (options.answer !== undefined) {
-        answered = request;
         return options.answer;
       }
     }
@@ -395,7 +401,6 @@ export function elicitationPort(options: {
   return {
     method: "elicitation",
     asked: () => asked,
-    answered: () => answered,
     async confirm(request) {
       const answer = answerFor(request);
       if (answer.action !== "accept") return false;

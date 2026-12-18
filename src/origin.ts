@@ -129,13 +129,33 @@ export function shownTermsText(shown: ShownTerms): string {
   return `supplier terms of ${shown.source}${shown.license === null ? "" : ` (${shown.license})`}: ${answers}`;
 }
 /**
+ * The supplier as a form names it, from the typed `source`: a link reads as its host (the source
+ * `https://example.test/art/fern` reads `example.test`), any other source as written. The digest
+ * and the summary keep the source whole.
+ */
+export function supplierName(source: string): string {
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(source) || /\s/.test(source)) return source;
+  try {
+    const host = new URL(source).hostname;
+    return host === "" ? "a linked supplier" : host;
+  } catch {
+    return "a linked supplier";
+  }
+}
+
+/** The shown terms as a form's line: as `shownTermsText`, the supplier named by `supplierName`. */
+export function formTermsText(shown: ShownTerms): string {
+  return shownTermsText({ ...shown, source: supplierName(shown.source) });
+}
+
+/**
  * Supplier terms for a form, one line per supplier's terms: the candidates sharing the same terms
  * (four from one supplier, say) are named on one line, so the terms show once.
  */
 export function termsLines(items: Array<{ candidate: string; shown: ShownTerms }>): string[] {
   const groups = new Map<string, string[]>();
   for (const { candidate, shown } of items) {
-    const text = shownTermsText(shown);
+    const text = formTermsText(shown);
     groups.set(text, [...(groups.get(text) ?? []), candidate]);
   }
   return [...groups].map(

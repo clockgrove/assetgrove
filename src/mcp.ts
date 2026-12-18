@@ -411,6 +411,13 @@ function isAsked(result: Outcome | Asked): result is Asked {
   return "form" in result && "sealed" in result;
 }
 
+/** The outcome with `formUnshown` listing `unshown`, when any line was left out of a form. */
+function withUnshown(outcome: Outcome, unshown: string[] | undefined): Outcome {
+  return unshown === undefined || unshown.length === 0
+    ? outcome
+    : { ...outcome, fields: { ...outcome.fields, formUnshown: unshown } };
+}
+
 /**
  * Runs one tool call for one turn. With `turn.form` the command gets a port answering the request
  * `turn.sealed` names (src/confirm/mcp.ts) from `turn.answer`; when it reaches a request no answer
@@ -433,8 +440,11 @@ async function callTool(
   const argsDigest = digestOf(args);
   const { sealed, answer } = turn;
   if (sealed !== undefined && (sealed.tool !== tool || sealed.args !== argsDigest)) {
-    return errorOutcome(
-      new PlanChangedError(`the ${tool} call changed since its confirmation form was sent`),
+    return withUnshown(
+      errorOutcome(
+        new PlanChangedError(`the ${tool} call changed since its confirmation form was sent`),
+      ),
+      sealed.unshown,
     );
   }
   const client = clientOf(request.mcpReq.envelope as Record<string, unknown> | undefined, {
@@ -474,16 +484,8 @@ async function callTool(
   if (asked === undefined || outcome.error?.code !== "confirmation_required") {
     // The result says how the form this call answered ended, or that none could be shown.
     const form = formOutcome(answer, outcome.error?.code);
-    if (form === undefined) return outcome;
-    const answered = port?.answered();
-    const unshown = [
-      ...(sealed?.unshown ?? []),
-      ...(answered === undefined ? [] : formLines(answered).unshown),
-    ];
-    return {
-      ...outcome,
-      fields: { ...outcome.fields, form, ...(unshown.length > 0 && { formUnshown: unshown }) },
-    };
+    if (form === undefined) return withUnshown(outcome, sealed?.unshown);
+    return withUnshown({ ...outcome, fields: { ...outcome.fields, form } }, sealed?.unshown);
   }
   let links: Awaited<ReturnType<TreeServer["candidateLinks"]>> = [];
   try {
@@ -499,11 +501,8 @@ async function callTool(
     links.length === 0
       ? asked
       : { ...asked, details: { ...asked.details, candidateResources: resources } };
-  const earlier = port?.answered();
-  const unshown = [
-    ...(sealed?.unshown ?? []),
-    ...(earlier === undefined ? [] : formLines(earlier).unshown),
-  ];
+  // The lines this form leaves out are sealed with it, beside those of the forms before it.
+  const unshown = [...(sealed?.unshown ?? []), ...formLines(shown).unshown];
   return {
     form: confirmForm(shown),
     sealed: {
@@ -519,9 +518,10 @@ async function callTool(
 /**
  * Runs a tool call on a 2025-era connection: each form is sent as `elicitation/create` and waited
  * for at most `FORM_WAIT_MS`. A form the client does not answer in time, or more forms than
- * `LEGACY_FORM_ROUNDS`, end the call as for a client without forms: one more run with no form
- * saves the request pending and exits 8 `confirmation_required`. A form request the client fails,
- * or a call its client cancelled, throws.
+ * `LEGACY_FORM_ROUNDS`, end the call with one more run with no form: it saves the request pending
+ * and exits 8 `confirmation_required`. The client shows forms, so its result says `form`
+ * `unanswered`, never `unavailable`, and `formUnshown` keeps the lines every sent form left out. A
+ * form request the client fails, or a call its client cancelled, throws.
  */
 async function callLegacy(
   run: (turn: Turn) => Promise<Outcome | Asked>,
@@ -529,9 +529,11 @@ async function callLegacy(
   server: McpServer,
 ): Promise<Outcome> {
   let turn: Turn = { form: true };
+  let sent: SealedRequest | undefined;
   for (let round = 0; round < LEGACY_FORM_ROUNDS; round++) {
     const result = await run(turn);
     if (!isAsked(result)) return result;
+    sent = result.sealed;
     let answer: FormAnswer;
     try {
       const reply = await server.server.request(
@@ -552,7 +554,11 @@ async function callLegacy(
   }
   const ended = await run({ form: false });
   if (isAsked(ended)) throw new Error("a call without forms asked a form");
-  return ended;
+  const unanswered: Outcome =
+    sent !== undefined && ended.fields["form"] === "unavailable"
+      ? { ...ended, fields: { ...ended.fields, form: "unanswered" } }
+      : ended;
+  return withUnshown(unanswered, sent?.unshown);
 }
 
 /**

@@ -334,21 +334,35 @@ function confirmation(identity: CommandIdentity): CommandConfirmation {
   };
 }
 
-/** An argument as a person reads it: a path or a link reduced to its last name. */
-function plainArg(arg: string): string {
-  const [, flag = "", value = arg] = /^(--?[^=/\\]+=)?(.*)$/s.exec(arg) ?? [];
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return `${flag}a link`;
-  if (!/[\\/]/.test(value)) return arg;
-  return `${flag}${
-    value
+/** A typed path as a person reads it: its last name. */
+function pathName(path: string): string {
+  return (
+    path
       .split(/[\\/]+/)
       .filter(Boolean)
       .at(-1) ?? "."
-  }`;
+  );
 }
 
-function truncated(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+/**
+ * An argument as a person reads it. A typed path is reduced to its last name: the command itself,
+ * an absolute or `./`, `../`, `~/` path, a file the identity hashed, or one word with a slash. A
+ * link reads "a link". Free text (an argument with a space that names no such path) is shown
+ * whole, so no word of it is lost. A `--flag=value` argument keeps its flag and reads its value so.
+ */
+function plainArg(arg: string, identity: CommandIdentity, command = false): string {
+  const [, flag = "", value = arg] = /^(--?[^=/\\\s]+=)?(.*)$/s.exec(arg) ?? [];
+  const spaced = /\s/.test(value);
+  if (!spaced && /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return `${flag}a link`;
+  if (!/[\\/]/.test(value)) return arg;
+  const typed =
+    command ||
+    !spaced ||
+    isAbsolute(value) ||
+    win32.isAbsolute(value) ||
+    /^(\.{1,2}|~)[\\/]/.test(value) ||
+    Object.hasOwn(identity.files, value.replaceAll("\\", "/"));
+  return typed ? `${flag}${pathName(value)}` : arg;
 }
 
 /** The confirmation request of a command, as a form or a prompt shows it. */
@@ -359,10 +373,10 @@ export function commandRequest(identity: CommandIdentity): ConfirmRequest {
     question:
       identity.kind === "tool"
         ? `Run the tool ${identity.tool}?`
-        : `Run the ${identity.kind} command ${plainArg(identity.argv[0] ?? "")}?`,
+        : `Run the ${identity.kind} command ${plainArg(identity.argv[0] ?? "", identity, true)}?`,
     points: [
-      `Runs: ${truncated(identity.argv.map(plainArg).join(" "), 80)}`,
-      `In the folder ${identity.cwd === "." ? "of the project" : plainArg(identity.cwd)}`,
+      `Runs: ${identity.argv.map((arg, i) => plainArg(arg, identity, i === 0)).join(" ")}`,
+      `In the folder ${identity.cwd === "." ? "of the project" : pathName(identity.cwd)}`,
     ],
     summary:
       identity.kind === "tool"
