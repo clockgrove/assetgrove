@@ -240,12 +240,18 @@ export async function pickBatchRequest(
       ...(picks.some((p) => p.final === "offered") && { final: "offered" as const }),
       question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
       // Each entry's question with what it replaces and its labels: all but its choices. They
-      // tell the entries apart, so they never fold; the warnings fold first.
+      // tell the entries apart, so they never fold; the warnings fold first. An entry's "Final: no"
+      // line is kept only when the form offers `final`, to say which entries it does not cover;
+      // without the field it would only repeat on every entry (the request's lines still say it).
       facts: picks.map((p, i) =>
         [
           `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
           ...(p.facts ?? [])
             .filter((fact) => !fact.startsWith("Choices: "))
+            .filter(
+              (fact) =>
+                picks.some((q) => q.final === "offered") || fact !== notFinalLine(p.final),
+            )
             .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
         ].join("; "),
       ),

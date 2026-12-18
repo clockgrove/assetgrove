@@ -352,7 +352,7 @@ test("pick over MCP: supplier terms too long for the form are still asked, and t
   const { client, forms } = await connect(freeScript, acceptAll("c1"));
   const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
-  assert.deepEqual(forms.map(fields), [["candidate", "note"], ["approve"]]);
+  assert.deepEqual(forms.map(fields), [["candidate", "note", "final"], ["approve"]]);
   assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
   assert.equal(doc["form"], "accepted");
   listsTerms(doc);
