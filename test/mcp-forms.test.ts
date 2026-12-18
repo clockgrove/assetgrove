@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
-import { formOutcome } from "../src/confirm/mcp.ts";
+import { formOutcome, offersFinal } from "../src/confirm/mcp.ts";
 import { shownId } from "../src/confirm/prompt.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import type { McpServerOptions } from "../src/testing/mcp.ts";
@@ -113,6 +113,10 @@ test("a declined, a cancelled or an unshowable form says so in the result's form
   // A form submitted without confirming (approve false, candidate none) declines.
   assert.equal(formOutcome({ action: "accept" }, "confirmation_declined"), "declined");
   assert.equal(formOutcome(undefined, undefined), undefined);
+  // Selecting an existing version writes nothing, so its form offers no final (#1193).
+  const pick = (body: Doc) => ({ kind: "pick", id: "x", summary: "", details: {}, body }) as never;
+  assert.equal(offersFinal(pick({ command: "pick", target: "t" })), true);
+  assert.equal(offersFinal(pick({ command: "pick", target: "t", existingVersion: "a@1" })), false);
 });
 
 const script = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
@@ -180,5 +184,32 @@ test("one pick form keeps a candidate and approves it: the record binds the cand
       method: "elicitation",
       digest: record["digest"],
     });
+    // A rejection after the approval stands. Picking the current candidate again approves it in
+    // a new form; after a reject, that same pick reuses its stored confirmation, asks no form and
+    // appends no approval over the reject.
+    const repick = async () =>
+      (
+        await client.callTool({
+          name: "pick",
+          arguments: { run: runDir, target: world.targetDir, candidate: "c1" },
+        })
+      ).structuredContent as Doc;
+    forms.length = 0;
+    const second = await repick();
+    assert.equal(second["exitCode"], 0, JSON.stringify(second["error"]));
+    assert.equal(forms.length, 1);
+    assert.equal(second["approval"]?.state, "approved");
+    const card = (approval["files"] as string[]).find((f) => f.endsWith(".card.json")) ?? file;
+    const rejected = await client.callTool({
+      name: "review",
+      arguments: { address: card, reject: "not this one" },
+    });
+    assert.equal((rejected.structuredContent as Doc)["exitCode"], 0);
+    forms.length = 0;
+    const redo = await repick();
+    assert.equal(forms.length, 0);
+    assert.equal(redo["error"]?.code, "plan_changed", JSON.stringify(redo));
+    const after2 = JSON.parse(await readFile(file, "utf8")) as { first: { items: Doc[] } };
+    assert.equal(after2.first.items.at(-1)!["ag:action"], "reject");
   }
 });

@@ -492,7 +492,10 @@ export interface Approval {
  * Appends the assessing annotation `ag:action approve` for the version with `sha256`, naming the
  * confirmation's method and digest, under the library lock. `check` sees the asset and version as
  * loaded under the lock. With `once`, a version whose latest assessment already approves under
- * this confirmation's digest (an interrupted pick run again) is left as it is.
+ * this confirmation's digest (an interrupted pick run again) is left as it is, and a confirmation
+ * the version's review has moved past (an assessment after it, or a later one over its own
+ * approval: a stored pick confirmation reused after a reject) exits 2 plan_changed and writes
+ * nothing, so approve asks the person again.
  */
 export async function approveVersion(
   location: AssetLocation,
@@ -507,14 +510,13 @@ export async function approveVersion(
     const version = selectVersion(asset.record, sha256);
     check?.(asset, version);
     const number = versionNumber(asset.record, version.sha256)!;
-    const latest = asset.record.annotations
-      .filter((a) => a.motivation === "assessing" && targetVersion(a) === version.sha256)
-      .at(-1);
-    if (
-      once &&
-      latest?.["ag:action"] === "approve" &&
-      latest["ag:confirmation"]?.digest === confirmation.digest
-    ) {
+    const assessments = asset.record.annotations.filter(
+      (a) => a.motivation === "assessing" && targetVersion(a) === version.sha256,
+    );
+    const latest = assessments.at(-1);
+    const ours = (a: (typeof assessments)[number]) =>
+      a["ag:confirmation"]?.digest === confirmation.digest;
+    if (once && latest !== undefined && latest["ag:action"] === "approve" && ours(latest)) {
       return {
         asset: asset.assetId,
         version: number,
@@ -524,6 +526,14 @@ export async function approveVersion(
         annotation: annotationFields(latest),
         files: [],
       };
+    }
+    if (
+      once &&
+      assessments.some((a) => ours(a) || Date.parse(a.created) > Date.parse(confirmation.at))
+    ) {
+      throw new PlanChangedError(
+        `version ${number} of ${asset.assetId} was reviewed after this pick's confirmation (${confirmation.digest}); approve asks again`,
+      );
     }
     const input: AnnotationInput = {
       type: "Annotation",

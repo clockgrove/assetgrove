@@ -214,6 +214,8 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);
+  // Each turnaround entry says in the form that it is not final (#1193).
+  assert.equal(message!.split("Final: no: the views set the identity lock").length, 3);
 });
 
 test("a loop preview is an index-first H.264 MP4; with no encoder installed it is skipped with a reason that says how to install it", async () => {

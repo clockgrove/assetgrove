@@ -158,7 +158,9 @@ async function entryLine(entry: BatchEntry, request: KindRequest): Promise<strin
     (replaces === undefined
       ? ""
       : `, replacing version ${replaces.version} of ${replaces.assetId}`) +
-    (typeof details["warning"] === "string" ? `. Warning: ${details["warning"]}` : "")
+    (typeof details["warning"] === "string" ? `. Warning: ${details["warning"]}` : "") +
+    // A turnaround entry is never final, even when the form's Final approves the other entries.
+    (typeof details["final"] === "string" ? `. Final: ${details["final"]}` : "")
   );
 }
 

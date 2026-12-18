@@ -139,7 +139,10 @@ const FINAL_FIELD = {
   default: true,
 } as const;
 
-/** Whether a pick's form offers `final`: it writes a version into a target. */
+/**
+ * Whether a pick's form offers `final`: it writes a version into a target. Selecting an existing
+ * version writes nothing, so its form offers no `final`.
+ */
 export function offersFinal(request: ConfirmRequest): boolean {
   if (request.kind !== "pick") return false;
   const body = request.body;
@@ -150,7 +153,11 @@ export function offersFinal(request: ConfirmRequest): boolean {
       entries.some((e) => (e as { target?: unknown })?.target !== undefined)
     );
   }
-  return body?.["command"] === "pick" && body["target"] !== undefined;
+  return (
+    body?.["command"] === "pick" &&
+    body["target"] !== undefined &&
+    body["existingVersion"] === undefined
+  );
 }
 
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];

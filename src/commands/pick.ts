@@ -268,7 +268,10 @@ export async function pickRequest(
         outcome: args.duplicate ?? "decision-required",
         outcomes: ["existing-version", "keep-separate", "exit"],
       }),
-      ...(selected !== undefined && { existingVersion: selected }),
+      ...(selected !== undefined && {
+        existingVersion: selected,
+        final: "no: the existing version is selected as it is; its review stays unchanged",
+      }),
       ...(chosen.record !== undefined && { currentProfile: chosen.record }),
       digest: id,
     },
