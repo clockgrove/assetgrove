@@ -9,7 +9,7 @@
  * `compare-c<n>.png`: its images larger, the references on the row below, to read on a phone (#1079).
  */
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { animationQa } from "./animation/qa.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
@@ -486,9 +486,7 @@ async function writeViewsComparison(runDir: string, candidates: ContactCandidate
       .map(async (c, index) => {
         const views = await Promise.all(
           TURNTABLE_VIEWS.map(async (view) => {
-            const artifact = (c.artifacts ?? []).find(
-              (a) => a.split("/").pop() === `${view.name}.png`,
-            );
+            const artifact = (c.artifacts ?? []).find((a) => basename(a) === `${view.name}.png`);
             return artifact
               ? tryDecode(new Uint8Array(await readFile(join(runDir, artifact))))
               : undefined;

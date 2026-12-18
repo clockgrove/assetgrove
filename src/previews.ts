@@ -22,12 +22,15 @@ import { isTurnaroundRun, readTurnaround } from "./turnaround.ts";
 
 /**
  * What a preview shows: `candidates` is several candidates side by side, `before-after` look-dev's
- * before and after a repaint, `palette` a bible's palette swatch.
+ * before and after a repaint, `palette` a bible's palette swatch, and `frames` a loop's frames in
+ * order on one numbered sheet (a clip's, or a prop's turn), the picture of a loop that a phone shows
+ * whole where it shows an MP4 still.
  */
 export type PreviewShows =
   | "comparison"
   | "model"
   | "clip"
+  | "frames"
   | "turntable"
   | "audio"
   | "candidates"
@@ -89,9 +92,9 @@ export function imagePreview(
   path: string,
   shows: PreviewShows,
   caption: string,
-  extra: { candidate?: string } = {},
+  extra: { candidate?: string; clip?: string } = {},
 ): PickPreview {
-  return preview(extra.candidate, shows, path, "image/png", caption);
+  return preview(extra.candidate, shows, path, "image/png", caption, { clip: extra.clip });
 }
 
 /** A candidate's comparison picture, when its run wrote one; `name` is `<asset> <candidate>`. */
@@ -110,8 +113,8 @@ function comparison(
 /**
  * The previews of a staged run's `candidates` of `asset`, in order, but those `verified` does not
  * hold (their staged bytes changed, so a picture of them may be stale), each one's: its comparison
- * picture, its audio master, its USDZ and its looping MP4s, each a clip (`<clip>-preview.mp4`)
- * or a prop's turn.
+ * picture, its audio master, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
+ * or a prop's turn, and each loop's frames sheet (`<loop>-frames.png`).
  */
 export function stagedPreviews(
   runDir: string,
@@ -173,6 +176,18 @@ export function stagedPreviews(
           : preview(c.id, "clip", path, MP4_MEDIA_TYPE, `${name} ${clip} loop (tap to play)`, {
               clip,
             }),
+      );
+    }
+    for (const { name: file, path } of artifacts) {
+      const loop = /^(.+)-frames\.png$/.exec(file)?.[1];
+      if (loop === undefined || !existsSync(path)) continue;
+      out.push(
+        imagePreview(
+          path,
+          "frames",
+          `${name} ${loop === "turntable" ? "turning" : loop} loop: its frames in order, numbered, left to right, top to bottom`,
+          { candidate: c.id, clip: loop },
+        ),
       );
     }
     return out;

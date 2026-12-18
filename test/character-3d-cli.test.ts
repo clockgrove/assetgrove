@@ -484,6 +484,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
       ["comparison", undefined, "../compare-c1.png", "image/png"],
       ["model", undefined, "fern-c1.usdz", "model/vnd.usdz+zip"],
       ["clip", "idle", "idle-preview.mp4", "video/mp4"],
+      ["frames", "idle", "idle-frames.png", "image/png"],
     ].map(([shows, clip, name, mediaType]) => ({
       shows,
       clip,
