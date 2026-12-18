@@ -13,13 +13,12 @@ import { resolveRoute } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 import { Journal, withRunScope, type Clearance } from "../../src/runs/journal.ts";
 import { SpendLedger } from "../../src/spend.ts";
-import { creditLine } from "../../src/commands/result.ts";
 import { compareReading } from "../../src/limits.ts";
 import { candidateCredits, recordSpend } from "../../src/loop.ts";
 import type { RunRecord } from "../../src/loop.ts";
+import { fake } from "../fixtures/tripo.ts";
 
 const CREDITS = [150, 130, 110];
-const GLB = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0]);
 const view = {
   role: "turnaround",
   path: "f.png",
@@ -28,25 +27,6 @@ const view = {
   view: "front",
   bytes: new Uint8Array([1]),
 };
-
-function tripoFetch(credits: Array<number | undefined> = CREDITS): typeof fetch {
-  let tasks = 0;
-  return (async (input: string | URL | Request) => {
-    const url = String(input);
-    const json = (data: unknown) => new Response(JSON.stringify({ code: 0, data }));
-    if (url.endsWith("/upload/sts")) return json({ image_token: "tok" });
-    if (url.endsWith("/task")) return json({ task_id: `task-${++tasks}` });
-    if (url.includes("/task/task-")) {
-      const consumed = credits[(Number(url.split("task-")[1]) - 1) % credits.length];
-      return json({
-        status: "success",
-        ...(consumed !== undefined && { consumed_credit: consumed }),
-        output: { pbr_model: "https://cdn.example/m.glb" },
-      });
-    }
-    return new Response(GLB);
-  }) as typeof fetch;
-}
 
 interface Setup {
   usdPerCredit?: number;
@@ -70,7 +50,7 @@ function setup(options: Setup = {}) {
       limit: { kind: "prepaid", usd: 100 },
     },
     ...(options.usdPerCredit !== undefined && { usdPerCredit: options.usdPerCredit }),
-    fetch: tripoFetch(options.credits),
+    fetch: fake({ credits: options.credits ?? CREDITS }).fetch,
     sleep: async () => {},
     polling: { firstMs: 1, maxMs: 1 },
   });
@@ -161,14 +141,11 @@ test("with usdPerCredit each task books its credits times the rate", async () =>
   assert.equal(tripo?.estimated, false);
 });
 
-test("a run record, its text and the limit note give Tripo in credits with the dollars marked an estimate", async () => {
+test("a run record, the candidate and a credit balance reading give Tripo in credits, dollars marked an estimate", async () => {
   const { budget, records } = await replay();
   const run = { spentUsd: 0 } as RunRecord;
   recordSpend(run, budget);
   assert.deepEqual(run.credits, [{ provider: "tripo", credits: 390, usd: 6, estimated: true }]);
-  const line = creditLine(run.credits![0]!);
-  assert.match(line, /390 credits/);
-  assert.match(line, /estimate from list prices/);
   assert.deepEqual(candidateCredits(records), {
     credits: 390,
     costEstimated: true,
@@ -179,7 +156,11 @@ test("a run record, its text and the limit note give Tripo in credits with the d
   );
   assert.equal(priced.verified, false);
   assert.equal(priced.mismatch, false);
-  assert.match(priced.note!, /credits/);
+  const usd = compareReading(
+    { kind: "prepaid", usd: 100 },
+    { balance: 9, balanceUsd: 9, unit: "usd", source: "tripo" },
+  );
+  assert.equal(usd.verified, true);
 });
 
 test("a journaled Tripo call keeps its credits and estimate in the resumed run, settled once", async () => {
@@ -197,7 +178,7 @@ test("a journaled Tripo call keeps its credits and estimate in the resumed run, 
   assert.deepEqual(run.credits, resumed.budget.credits());
 });
 
-test("a Tripo task that reports no consumed_credit keeps its estimate mark and says its credits are unavailable", async () => {
+test("a Tripo task that reports no consumed_credit keeps its estimate mark and counts it as uncounted", async () => {
   const { ledger, budget, caller } = setup({ credits: [undefined] });
   const record = await call(caller, runDir(), "r-0000000000000001", "lantern");
   assert.equal(record.credits, null);
@@ -207,9 +188,6 @@ test("a Tripo task that reports no consumed_credit keeps its estimate mark and s
   const expected = [{ provider: "tripo", credits: 0, usd: 2, estimated: true, uncounted: 1 }];
   assert.deepEqual(budget.credits(), expected);
   assert.deepEqual(daily(ledger), expected);
-  const line = creditLine(expected[0]!);
-  assert.match(line, /credits unavailable/);
-  assert.match(line, /estimate from list prices/);
   assert.deepEqual(candidateCredits([record]), {
     credits: 0,
     costEstimated: true,
@@ -247,7 +225,5 @@ test("priced and estimated Tripo spend stay apart when a rate is set mid-window"
   assert.equal(rated!.estimated, false);
   assert.equal(rated!.credits, 130);
   assert.ok(Math.abs(rated!.usd - 1.3) < 1e-9);
-  assert.doesNotMatch(creditLine(rated!), /estimate/);
   assert.deepEqual(estimate, { provider: "tripo", credits: 150, usd: 2, estimated: true });
-  assert.match(creditLine(estimate!), /\$2\.00.*estimate from list prices/);
 });

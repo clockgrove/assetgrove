@@ -69,7 +69,7 @@ test("a rate left blank in the form is not written and stays unset", async () =>
   assert.equal(stored()["providers"]["tripo"], undefined);
 });
 
-test("init's settings step lists a Tripo entry with no rate and not one that has it", async () => {
+test("init's settings step lists a Tripo entry with no rate, and not one that has it or one with a default rate", async () => {
   const step = async (providers: Doc) => {
     writeSettings({
       providers: { scripted: { limit: { kind: "prepaid", usd: 100 } }, ...providers },
@@ -85,4 +85,22 @@ test("init's settings step lists a Tripo entry with no rate and not one that has
   };
   assert.deepEqual(await step({ tripo: {} }), ["tripo"]);
   assert.equal(await step({ tripo: { usdPerCredit: 0.01 } }), undefined);
+  assert.equal(await step({ stability: {} }), undefined);
+});
+
+test("a rate for a provider whose adapter does not meter in credits is refused", async () => {
+  resetSettings();
+  useAttended();
+  const client = new Client(
+    { name: "rate-test", version: "0" },
+    { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+  );
+  await connectMcp(client);
+  clients.push(client);
+  const result = await client.callTool({
+    name: "settings_change",
+    arguments: { rates: [{ provider: "openai", usdPerCredit: 0.01 }] },
+  });
+  assert.equal((result.structuredContent as Doc)["exitCode"], 2);
+  assert.equal(stored()["providers"]?.["openai"], undefined);
 });
