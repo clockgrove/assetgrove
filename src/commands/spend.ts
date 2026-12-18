@@ -6,8 +6,11 @@ import { createProviders, providerOfAdapter } from "../providers/adapter.ts";
 import { loadScript, spendLedger } from "../providers/index.ts";
 import { expiredLookups, retryPending } from "../reconcile.ts";
 import type { ReconcileEntry } from "../reconcile.ts";
-import { limitLabel, readHolds } from "../spend.ts";
-import { refusal, usd } from "./result.ts";
+import { estimateClause, limitLabel, readHolds } from "../spend.ts";
+import type { Hold } from "../spend.ts";
+import type { ProviderContext } from "../providers/index.ts";
+import type { TargetProfile } from "../types.ts";
+import { creditLine, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
 interface SpendArgs {
@@ -24,10 +27,42 @@ function describe(p: LimitCheck): string {
   const limit = p.limit
     ? `declared (${p.limit.kind}${p.limit.usd !== undefined ? ` $${p.limit.usd}` : ""})`
     : "not declared";
+  const r = p.reading;
   const reading =
-    p.reading?.balanceUsd !== undefined ? `, reading $${p.reading.balanceUsd.toFixed(2)}` : "";
+    r?.balance !== undefined && r.unit !== undefined
+      ? `, reading ${r.balance} ${r.unit}${r.balanceUsd !== undefined ? ` ($${r.balanceUsd.toFixed(2)})` : ""}`
+      : r?.balanceUsd !== undefined
+        ? `, reading $${r.balanceUsd.toFixed(2)}`
+        : "";
   const note = p.note !== undefined ? ` (${p.note})` : "";
   return `${p.provider} (${p.adapter}): limit ${limit}, ${p.verified ? "verified" : "not verified"}${reading}${note}`;
+}
+
+/** A spend hold with whether the settings acknowledge it and, while open, what clears it. */
+export type HoldStanding = Hold & {
+  acknowledged: boolean;
+  /** What happens next, in the words `spend status` and `status` both show; null once acknowledged. */
+  next: string | null;
+};
+
+/** What clears an open hold: a person, through the one tool that writes the acknowledgement. */
+export function holdNext(id: string): string {
+  return `paid runs are refused until a person has looked and lists it with settings change --acknowledge-holds ${id} (MCP tool settings_change)`;
+}
+
+/**
+ * The ledger's status, today's spend (the last 24 hours) and every spend hold with whether it is
+ * acknowledged and what clears it: one reading shared by `spend status` and `status`.
+ */
+export function spendStanding(ctx: ProviderContext, workItem?: string, profile?: TargetProfile) {
+  const status = spendLedger(ctx, workItem).forProfile(profile).status();
+  const daily = status.limits.find((l) => l.limit === "daily");
+  const acknowledged = new Set(ctx.settings.spend.acknowledgedHolds.map((id) => id.toLowerCase()));
+  const holds: HoldStanding[] = readHolds(ctx.settings.stateDir).map((h) => {
+    const done = acknowledged.has(h.id.toLowerCase());
+    return { ...h, acknowledged: done, next: done ? null : holdNext(h.id) };
+  });
+  return { status, today: { spentUsd: daily?.spentUsd ?? 0 }, holds };
 }
 
 export const spendCommand = defineCommand<SpendArgs>({
@@ -81,37 +116,27 @@ Spends nothing and writes nothing.`,
       throw new InputError(`spend requires ${ACTIONS.join(" or ")}`);
     if (action === "status") {
       const profile = args.profile === undefined ? undefined : await loadProfile(args.profile);
-      const status = spendLedger(ctx, args.workItem ?? ctx.workItem)
-        .forProfile(profile?.value)
-        .status();
-      const daily = status.limits.find((l) => l.limit === "daily");
-      const acknowledged = new Set(
-        ctx.settings.spend.acknowledgedHolds.map((id) => id.toLowerCase()),
+      const { status, today, holds } = spendStanding(
+        ctx,
+        args.workItem ?? ctx.workItem,
+        profile?.value,
       );
-      const holds = readHolds(ctx.settings.stateDir).map((h) => ({
-        ...h,
-        acknowledged: acknowledged.has(h.id.toLowerCase()),
-      }));
       const expired = expiredLookups(ctx.settings.stateDir);
-      const fields = {
-        ...status,
-        today: { spentUsd: daily?.spentUsd ?? 0 },
-        holds,
-        expiredLookups: expired,
-      };
+      const fields = { ...status, today, holds, expiredLookups: expired };
       const { caps } = status;
       const human = [
         `spend ledger ${status.ledger}`,
         `caps: run $${caps.runUsd.toFixed(2)}, daily $${caps.dailyUsd.toFixed(2)}, work item $${caps.workItemUsd.toFixed(2)}`,
         `work item: ${status.workItem ?? "none"}`,
         ...(status.target !== null ? [`target: ${status.target}`] : []),
-        ...status.limits.map(
-          (l) => `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent, ${usd(l.remainingUsd)} left`,
-        ),
+        ...status.limits.flatMap((l) => [
+          `  ${limitLabel(l)}: ${usd(l.spentUsd)} spent${estimateClause(l.credits)}, ${usd(l.remainingUsd)} left`,
+          ...(l.credits ?? []).map((c) => `    credits ${creditLine(c)}`),
+        ]),
         `holds: ${holds.length === 0 ? "none" : ""}`,
         ...holds.map(
           (h) =>
-            `  ${h.id} ${h.provider} run ${h.runId}: ${h.why ?? `gap ${usd(h.gapUsd)} (ledger ${usd(h.ledgerUsd)}, provider ${usd(h.providerUsd)})`}${h.acknowledged ? ", acknowledged" : ", open: paid runs are refused"}`,
+            `  ${h.id} ${h.provider} run ${h.runId}: ${h.why}${h.next === null ? ", acknowledged" : `, open: ${h.next}`}`,
         ),
         ...expired.map(
           (e) =>

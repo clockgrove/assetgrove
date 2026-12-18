@@ -26,7 +26,7 @@ import { Journal, jobKey, withRunScope } from "../../src/runs/journal.ts";
 import type { Clearance, RunScope } from "../../src/runs/journal.ts";
 import type { WorkPlan } from "../../src/runs/plan.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { HOLDS_FILE, SpendLedger, appendHold } from "../../src/spend.ts";
+import { HOLDS_FILE, SpendLedger, appendHold, holdOf } from "../../src/spend.ts";
 import type { LoadedReference } from "../../src/types.ts";
 
 const temporary: string[] = [];
@@ -328,6 +328,18 @@ test("a kill between submit and journal: a provider with neither stops for a per
   assert.equal(new Journal(dir, RUN_ID).openJobs().length, 1, "the intent stays for the person");
 });
 
+test("a kill between submit and journal: a cancelled run submits nothing again, and the intent stays", async () => {
+  const dir = await runDir();
+  const provider = new JobScript({ dedupesByKey: true });
+  await killed(dir, provider, "submit");
+  const cancelled = new AbortController();
+  cancelled.abort();
+  const resumed = call(dir, provider, { cap: ESTIMATE, scope: { signal: cancelled.signal } });
+  await assert.rejects(resumed.result, (error: Error) => error instanceof JobStoppedError);
+  assert.equal(provider.submitted.length, 1, "no submit after the cancel");
+  assert.equal(new Journal(dir, RUN_ID).openJobs().length, 1, "the intent stays to resume");
+});
+
 test("unknown stops for a person and keeps the job journaled", async () => {
   const dir = await runDir();
   const provider = new JobScript();
@@ -399,14 +411,14 @@ test("a failed job the provider did not charge releases its reservation", async 
   assert.equal(reservations(dir)[0]?.costUsd, 0);
 });
 
-test("a failed job whose cost lookup answers anything but 0 keeps its estimate", async () => {
-  const answers: Array<[string, () => Promise<number | null>]> = [
-    ["a charge", async () => 0.05],
-    ["null", async () => null],
-    ["undefined", async () => undefined as unknown as null],
-    ["a rejection", async () => Promise.reject(new Error("lookup down"))],
+test("a failed job settles at a looked-up charge, else keeps its estimate", async () => {
+  const answers: Array<[string, () => Promise<number | null>, number]> = [
+    ["a charge", async () => 0.05, 0.05],
+    ["null", async () => null, ESTIMATE],
+    ["undefined", async () => undefined as unknown as null, ESTIMATE],
+    ["a rejection", async () => Promise.reject(new Error("lookup down")), ESTIMATE],
   ];
-  for (const [label, answer] of answers) {
+  for (const [label, answer, settled] of answers) {
     const dir = await runDir();
     const provider = new JobScript();
     (provider as { billing: Billing }).billing = {
@@ -422,7 +434,7 @@ test("a failed job whose cost lookup answers anything but 0 keeps its estimate",
       return handle;
     };
     await call(dir, provider).result;
-    assert.equal(reservations(dir)[0]?.costUsd, ESTIMATE, `a lookup answering ${label}`);
+    assert.equal(reservations(dir)[0]?.costUsd, settled, `a lookup answering ${label}`);
   }
 });
 
@@ -494,13 +506,18 @@ test("a run held by a spend hold still collects a submitted job, and spends noth
     rmSync(join(dir, "lock"), { force: true });
     calls.length = 0;
 
-    appendHold(stateDir, {
-      provider: "jobs",
-      runId: "r-00000000000000ff",
-      ledgerUsd: 1,
-      providerUsd: 2,
-      gapUsd: 1,
-    });
+    appendHold(
+      stateDir,
+      holdOf({
+        reason: "reconcile-gap",
+        provider: "jobs",
+        runId: "r-00000000000000ff",
+        ledgerUsd: 1,
+        providerUsd: 2,
+        marginUsd: 0.01,
+        caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
+      }),
+    );
     const held = await execute();
     assert.equal(held.error?.code, "spend_hold", JSON.stringify(held));
     assert.equal(held.exitCode, 3);
@@ -611,13 +628,18 @@ test("a job record left beside its journaled answer is no open job, and the jour
     assert.throws(() => new Budget(5, daily).check(COST + 0.5, "the run"), BudgetExceededError);
   });
   // A spend hold refuses the run before it starts: the leftover record is no job to collect.
-  appendHold(stateDir, {
-    provider: "jobs",
-    runId: "r-00000000000000ff",
-    ledgerUsd: 1,
-    providerUsd: 2,
-    gapUsd: 1,
-  });
+  appendHold(
+    stateDir,
+    holdOf({
+      reason: "reconcile-gap",
+      provider: "jobs",
+      runId: "r-00000000000000ff",
+      ledgerUsd: 1,
+      providerUsd: 2,
+      marginUsd: 0.01,
+      caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
+    }),
+  );
   try {
     let ran = false;
     const held = await executeRun({
@@ -660,6 +682,45 @@ test("a job record left beside its journaled answer is no open job, and the jour
   assert.equal(model.handle, "job-1");
   assert.equal(provider.submitted.length, 1);
   assert.deepEqual(await jobRecords(dir), [], "the journal hit removed the leftover record");
+});
+
+test("a paid run whose profile cannot be read reports that error and starts no paid work (#1211)", async () => {
+  const dir = await runDir();
+  let ran = false;
+  const outcome = await executeRun({
+    command: "jobs-test",
+    plan: {
+      jobs: [
+        {
+          operation: "model3d",
+          provider: "jobs",
+          model: "m",
+          count: 1,
+          estimatedCostUsd: ESTIMATE,
+        },
+      ],
+      candidates: 1,
+      forecastUsd: ESTIMATE,
+      capUsd: 5,
+      paid: true,
+      inputs: {},
+      options: {},
+      policyTextSha256: "",
+      digest: "f".repeat(64),
+      runDir: dir,
+    },
+    ctx: { settings: loadSettings(), log: () => {} },
+    profile: join(dir, "missing-profile.json"),
+    toOutcome: errorOutcome,
+    run: () => {
+      ran = true;
+      return Promise.resolve({ exitCode: 0, fields: {}, human: "" });
+    },
+  });
+  assert.equal(outcome.error?.code, "invalid_input", JSON.stringify(outcome));
+  assert.equal(outcome.exitCode, 2);
+  assert.equal(ran, false);
+  assert.deepEqual(reservations(dir), [], "no reservation was written");
 });
 
 test("a job finished at 47 s is collected within 3 s on the default schedule, the first check after 1 s", async () => {
@@ -794,4 +855,28 @@ test("a submit refused for a rate limit waits its Retry-After and is submitted a
   assert.deepEqual(keys, [keys[0], keys[0]], "the same key: the refusal made no job");
   assert.equal(reservations(dir).length, 1, "nothing reserved for the wait");
   assert.equal(reservations(dir)[0]?.costUsd, COST);
+});
+
+test("a run cancelled while a rate-limited submit waits submits nothing more, and the refusal settles at $0", async () => {
+  const dir = await runDir();
+  const provider = new JobScript();
+  const model = provider.jobs!.model!;
+  const keys: string[] = [];
+  model.submit = (_request, options) => {
+    keys.push(options.key);
+    return Promise.reject(
+      new ProviderError("tripo model: limit (HTTP 429)", { status: 429, retryAfterMs: 2000 }),
+    );
+  };
+  const cancelled = new AbortController();
+  // The task is cancelled during the Retry-After wait.
+  const sleep = async () => cancelled.abort();
+  const made = call(dir, provider, {
+    jobPolling: { firstMs: 1, maxMs: 1, deadlineMs: 60_000, sleep },
+    scope: { signal: cancelled.signal },
+  }).result;
+  await assert.rejects(made, (error: Error) => error instanceof ProviderError);
+  assert.equal(keys.length, 1, "nothing submitted after the cancel");
+  assert.equal(reservations(dir).length, 1);
+  assert.equal(reservations(dir)[0]?.costUsd, 0, "the refusal did no work");
 });

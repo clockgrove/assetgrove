@@ -208,7 +208,7 @@ and when it was taken, and the device); its record keeps the file's own sha256 a
 The photos wanted, one per view (the shot list); a flat subject needs no side:
 ${SHOT_LIST_HELP}
 ${VIDEO_FLAG} takes a walk-around video instead of, or beside, photos: a slow circle round the
-subject. The developer's FFmpeg (audio.ffmpeg, approved once) samples it as displayed,
+subject. The developer's FFmpeg (audio.ffmpeg, else ffmpeg on PATH; approved once) samples it as displayed,
 ${SAMPLE_RATE} frames a second. The sharpest frame of each of ${FRAME_CANDIDATES} equal stretches is a
 candidate; one reference-view decision per candidate (forecast) says which view it shows, and each
 wanted view, either profile for the side, takes its sharpest candidate. A candidate that cuts the

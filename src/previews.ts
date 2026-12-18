@@ -6,24 +6,40 @@
  * Each carries a caption naming its asset and candidate, sent with the file; the pick's form names
  * the previews of what it picks by the same caption and file name.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { candidateNumber, comparisonFile } from "./contact.ts";
+import { VIEWS_COMPARISON_FILE, candidateNumber, comparisonFile } from "./contact.ts";
 import { readMedia } from "./library/lfs.ts";
 import { RUN_FILE, readRun } from "./loop.ts";
-import type { StagedCandidate } from "./loop.ts";
+import type { RunRecord, StagedCandidate } from "./loop.ts";
 import { MP4_MEDIA_TYPE } from "./image/mp4.ts";
 import { LOOP_PREVIEW_CHECK } from "./model3d/render.ts";
+import { imageSize } from "./model3d/scene.ts";
 import { USDZ_MEDIA_TYPE } from "./model3d/usdz.ts";
 import { readRecordPath } from "./paths.ts";
 import { isTurnaroundRun, readTurnaround } from "./turnaround.ts";
 
-/** What a preview shows of its candidate. */
-export type PreviewShows = "comparison" | "model" | "clip" | "turntable" | "audio";
+/**
+ * What a preview shows: `candidates` is several candidates side by side, `before-after` look-dev's
+ * before and after a repaint, `palette` a bible's palette swatch, and `frames` a loop's frames in
+ * order on one numbered sheet (a clip's, or a prop's turn), the picture of a loop that a phone shows
+ * whole where it shows an MP4 still.
+ */
+export type PreviewShows =
+  | "comparison"
+  | "model"
+  | "clip"
+  | "frames"
+  | "turntable"
+  | "audio"
+  | "candidates"
+  | "before-after"
+  | "palette";
 
 export interface PickPreview {
-  candidate: string;
+  /** Absent on a preview of several candidates. */
+  candidate?: string;
   shows: PreviewShows;
   /** The clip a `clip` preview plays. */
   clip?: string;
@@ -34,6 +50,9 @@ export interface PickPreview {
   /** The same file as a `file:` URL. */
   file: string;
   mediaType: string;
+  /** An image preview's pixels, read from its header. */
+  width?: number;
+  height?: number;
   /** An audio preview's sha256: it is the staged file the pick's digest covers. */
   sha256?: string;
 }
@@ -47,23 +66,35 @@ export interface SkippedPreview {
 }
 
 function preview(
-  candidate: string,
+  candidate: string | undefined,
   shows: PreviewShows,
   path: string,
   mediaType: string,
   caption: string,
   extra: { clip?: string; sha256?: string } = {},
 ): PickPreview {
+  const size = mediaType === "image/png" ? imageSize(readFileSync(path)) : undefined;
   return {
-    candidate,
+    ...(candidate !== undefined && { candidate }),
     shows,
     ...(extra.clip !== undefined && { clip: extra.clip }),
     caption,
     path,
     file: pathToFileURL(path).href,
     mediaType,
+    ...(size && { width: size.width, height: size.height }),
     ...(extra.sha256 !== undefined && { sha256: extra.sha256 }),
   };
+}
+
+/** A PNG preview of no one candidate, with its width and height; `extra.candidate` names one. */
+export function imagePreview(
+  path: string,
+  shows: PreviewShows,
+  caption: string,
+  extra: { candidate?: string; clip?: string } = {},
+): PickPreview {
+  return preview(extra.candidate, shows, path, "image/png", caption, { clip: extra.clip });
 }
 
 /** A candidate's comparison picture, when its run wrote one; `name` is `<asset> <candidate>`. */
@@ -82,14 +113,16 @@ function comparison(
 /**
  * The previews of a staged run's `candidates` of `asset`, in order, but those `verified` does not
  * hold (their staged bytes changed, so a picture of them may be stale), each one's: its comparison
- * picture, its audio master, its USDZ and its looping MP4s, each a clip (`<clip>-preview.mp4`)
- * or a prop's turn.
+ * picture, its audio master, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
+ * or a prop's turn, and each loop's frames sheet (`<loop>-frames.png`); a look-dev run's
+ * (`runKind` is `look-dev`) also each `compare-<view>.png` before/after picture.
  */
 export function stagedPreviews(
   runDir: string,
   asset: string,
   candidates: readonly StagedCandidate[],
   verified: ReadonlySet<string>,
+  runKind?: RunRecord["kind"],
 ): PickPreview[] {
   return candidates.flatMap((c, i) => {
     if (!verified.has(c.id)) return [];
@@ -124,6 +157,18 @@ export function stagedPreviews(
         );
     }
     for (const { name: file, path } of artifacts) {
+      const view = runKind === "look-dev" ? /^compare-(.+)\.png$/.exec(file)?.[1] : undefined;
+      if (view === undefined || !existsSync(path)) continue;
+      out.push(
+        imagePreview(
+          path,
+          "before-after",
+          `${name} ${view}: left to right the approved reference, before the repaint, then after it, one per season`,
+          { candidate: c.id },
+        ),
+      );
+    }
+    for (const { name: file, path } of artifacts) {
       if (!LOOP_PREVIEW.test(file) || !existsSync(path)) continue;
       const clip = file.replace(LOOP_PREVIEW, "");
       // The Claude iPhone app shows an MP4 still until it is tapped.
@@ -133,6 +178,18 @@ export function stagedPreviews(
           : preview(c.id, "clip", path, MP4_MEDIA_TYPE, `${name} ${clip} loop (tap to play)`, {
               clip,
             }),
+      );
+    }
+    for (const { name: file, path } of artifacts) {
+      const loop = /^(.+)-frames\.png$/.exec(file)?.[1];
+      if (loop === undefined || !existsSync(path)) continue;
+      out.push(
+        imagePreview(
+          path,
+          "frames",
+          `${name} ${loop === "turntable" ? "turning" : loop} loop: its frames in order, numbered, left to right, top to bottom`,
+          { candidate: c.id, clip: loop },
+        ),
       );
     }
     return out;
@@ -194,8 +251,25 @@ export async function runPreviews(
     if (!existsSync(join(runDir, RUN_FILE))) return { previews: [], skipped: [] };
     const run = await readRun(runDir);
     const verified = await verifiedCandidates(runDir, run.candidates);
+    const views = join(runDir, VIEWS_COMPARISON_FILE);
+    const named = run.candidates.map((c) => c.id);
+    // The shared picture shows every candidate: when any one's staged bytes no longer match the
+    // record, it shows what is no longer there, so it is not listed at all.
+    const side =
+      named.length > 0 && named.every((id) => verified.has(id)) && existsSync(views)
+        ? [
+            imagePreview(
+              views,
+              "candidates",
+              `${run.spec.assetId}: candidates ${named.join(", ")} side by side, numbered columns, from the same angles (front, three-quarter, side, back rows)`,
+            ),
+          ]
+        : [];
     return {
-      previews: stagedPreviews(runDir, run.spec.assetId, run.candidates, verified),
+      previews: [
+        ...side,
+        ...stagedPreviews(runDir, run.spec.assetId, run.candidates, verified, run.kind),
+      ],
       skipped: skippedPreviews(run.candidates, verified),
     };
   } catch (error) {

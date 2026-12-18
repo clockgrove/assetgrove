@@ -5,6 +5,7 @@
  * sha256 and the record's head, so a stored confirmation no longer applies once the record changes.
  * Headless settings never approve. Annotation text reaches a tool result only under `sharedText`.
  */
+import { basename } from "node:path";
 import { confirmationPath, digestOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
@@ -26,7 +27,11 @@ import {
   withLibraryLock,
   writeAsset,
 } from "../library/actions.ts";
-import type { LoadedAsset } from "../library/actions.ts";
+import type { AssetLocation, LoadedAsset } from "../library/actions.ts";
+import type { RecordHead } from "../library/review.ts";
+import { readOwnReview } from "../library/write.ts";
+import type { LibraryPlan } from "../library/write.ts";
+import type { UnderLock } from "../handoff.ts";
 import {
   appendAnnotation,
   nextStamp,
@@ -478,6 +483,104 @@ export function requireSameRequest(confirmed: KindRequest, now: KindRequest): vo
   }
 }
 
+/** What approving a version wrote, as a tool result names it. */
+export interface Approval {
+  asset: string;
+  version: number;
+  sha256: string;
+  state: string;
+  cardState: string;
+  annotation: Record<string, unknown>;
+  files: string[];
+}
+
+/** The line a result gives for an approved version. */
+export function approvedLine(approval: Approval, confirmation: ConfirmationRecord): string {
+  return `approved version ${approval.version} of ${approval.asset} (${confirmation.method})`;
+}
+
+/**
+ * Appends the assessing annotation `ag:action approve` for `version`, naming the confirmation's
+ * method and digest, and writes it. The caller holds the library lock and loaded `asset` under it.
+ */
+async function appendApproval(
+  asset: LoadedAsset,
+  version: Version,
+  confirmation: ConfirmationRecord,
+): Promise<Approval> {
+  const input: AnnotationInput = {
+    type: "Annotation",
+    motivation: "assessing",
+    created: nextStamp(asset.record),
+    target: versionTarget(asset, version),
+    "ag:action": "approve",
+    "ag:confirmation": { method: confirmation.method, digest: confirmation.digest },
+  };
+  const record = appendAnnotation(asset.record, input);
+  const annotation = newest(record, input);
+  const written = await writeAsset(asset, record);
+  return {
+    asset: asset.assetId,
+    version: versionNumber(record, version.sha256)!,
+    sha256: version.sha256,
+    state: versionStatus(record, version.sha256),
+    cardState: written.state,
+    annotation: annotationFields(annotation),
+    files: written.files,
+  };
+}
+
+/**
+ * The pick-time approval: steps the pick's write runs under its library write lock, on the exact
+ * asset it writes. `before` compares the review record's head with `confirmedHead`, the head the
+ * pick's request bound (null for no record): a review action since then exits 2 plan_changed and
+ * nothing is written. `after` appends the approval of the version just written, unless the
+ * validator rejected it; `approval()` is what it wrote.
+ */
+export function pickApproval(
+  confirmation: ConfirmationRecord,
+  confirmedHead: RecordHead | null,
+): { underLock: UnderLock; approval(): Approval | undefined } {
+  let approval: Approval | undefined;
+  const placeOf = (plan: LibraryPlan): AssetLocation => ({
+    config: plan.config,
+    assetId: plan.assetId,
+    dir: plan.dir,
+    cardPath: plan.cardPath,
+    reviewPath: plan.reviewPath,
+    mediaPath: plan.mediaPath,
+    resource: basename(plan.mediaPath),
+  });
+  return {
+    underLock: {
+      before: async (plan) => {
+        const record = await readOwnReview(plan.reviewPath, plan.config.root, plan.dir, undefined);
+        const head = record === undefined ? null : recordHead(record);
+        if (head?.last !== confirmedHead?.last || head?.items !== confirmedHead?.items) {
+          throw new PlanChangedError(
+            `the review record of ${plan.assetId} changed since this pick was confirmed; pick again`,
+          );
+        }
+      },
+      after: async (plan, result) => {
+        if (result.library === undefined || result.validator?.accepted === false) return;
+        const asset = await loadAsset(placeOf(plan));
+        if (asset.assetId !== result.library.assetId) {
+          throw new InputError(
+            `the pick wrote ${result.library.assetId}, not ${asset.assetId}; approve it on its own`,
+          );
+        }
+        approval = await appendApproval(
+          asset,
+          selectVersion(asset.record, result.library.sha256),
+          confirmation,
+        );
+      },
+    },
+    approval: () => approval,
+  };
+}
+
 export const approveCommand = defineCommand<ApproveArgs>({
   name: "approve",
   tool: "approve",
@@ -491,7 +594,8 @@ id and a sha256 of its item lines), so a stored confirmation no longer applies a
 or a merge adds a line: approve asks again. Under headless settings it exits 8 confirmation_required
 and writes nothing. Then appends an assessing annotation (ag:action approve) with the confirmation
 method and digest, sets the card's state to approved, rewrites its lock and logs a line. The
-manifest's review field stays at pending.`,
+manifest's review field stays at pending. A pick confirmed in a form with final on already approved
+its version in that confirmation.`,
   input: {
     type: "object",
     properties: {
@@ -521,40 +625,23 @@ manifest's review field stays at pending.`,
       return headlessRefusal(request, { asset: before.assetId, sha256 }, "approve");
     }
     const confirmation = await personConfirms(request, ctx);
-    return withLibraryLock(location, ctx.settings.stateDir, async () => {
+    const approved = await withLibraryLock(location, ctx.settings.stateDir, async () => {
       const asset = await loadAsset(location);
       const version = selectVersion(asset.record, sha256);
       requireSameRequest(request, approveRequest(asset, version));
-      const input: AnnotationInput = {
-        type: "Annotation",
-        motivation: "assessing",
-        created: nextStamp(asset.record),
-        target: versionTarget(asset, version),
-        "ag:action": "approve",
-        "ag:confirmation": { method: confirmation.method, digest: confirmation.digest },
-      };
-      const record = appendAnnotation(asset.record, input);
-      const annotation = newest(record, input);
-      const written = await writeAsset(asset, record);
-      const number = versionNumber(record, version.sha256)!;
-      return {
-        exitCode: 0,
-        fields: {
-          asset: asset.assetId,
-          version: number,
-          sha256: version.sha256,
-          state: versionStatus(record, version.sha256),
-          cardState: written.state,
-          annotation: annotationFields(annotation),
-          confirmation,
-          confirmationRecord: confirmationPath(ctx.settings.configDir, confirmation.digest),
-          files: written.files,
-        },
-        human: [
-          `approved version ${number} of ${asset.assetId} (${confirmation.method})`,
-          ...written.files.map((f) => `wrote ${f}`),
-        ].join("\n"),
-      };
+      return appendApproval(asset, version, confirmation);
     });
+    return {
+      exitCode: 0,
+      fields: {
+        ...approved,
+        confirmation,
+        confirmationRecord: confirmationPath(ctx.settings.configDir, confirmation.digest),
+      },
+      human: [
+        approvedLine(approved, confirmation),
+        ...approved.files.map((f) => `wrote ${f}`),
+      ].join("\n"),
+    };
   },
 });

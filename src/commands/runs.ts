@@ -1,7 +1,8 @@
 /**
  * `runs list` and `runs show` (design section 9): what the runs directory holds, read from each
  * run's `request.json`, `state.json`, `run.json` and call journal. Free: no provider call, no
- * ledger entry, no write.
+ * ledger entry, no write. `runs status` and `runs result` read a call that answered running
+ * (src/runs/tasks.ts).
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -12,10 +13,26 @@ import type { RunState } from "../runs/execute.ts";
 import { CALLS_DIR, journalCount } from "../runs/journal.ts";
 import { runLockLive } from "../runs/lock.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
-import { usd } from "./result.ts";
+import { runningOutcome, taskResult, taskStatus } from "../runs/tasks.ts";
+import { costText, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
 const RUN_ID = /^r-[0-9a-f]{16}$/;
+
+/**
+ * A journaled call's cost: its dollars, and for a metered call its credits with its dollars marked
+ * an estimate from list prices when they are one.
+ */
+function journalCost(c: { costUsd: unknown; costSource: unknown; credits?: unknown }): string {
+  if (typeof c.costUsd !== "number") return String(c.costUsd);
+  const credits = c.credits;
+  if (credits !== null && typeof credits !== "number") return String(c.costUsd);
+  return costText(c.costUsd, {
+    credits: credits ?? 0,
+    costEstimated: c.costSource === "estimate",
+    ...(credits === null && { creditsUncounted: 1 }),
+  });
+}
 
 const RUNS_DIR_PROPERTY = {
   type: "string",
@@ -54,7 +71,7 @@ function readJsonFile(path: string): Record<string, unknown> | undefined {
   }
 }
 
-function summary(runDir: string): RunSummary {
+export function summary(runDir: string): RunSummary {
   const state = readRunState(runDir);
   const request = readJsonFile(join(runDir, REQUEST_FILE));
   const record = readJsonFile(join(runDir, RUN_RECORD_FILE));
@@ -171,6 +188,7 @@ nothing.`,
           model: entry["model"],
           costUsd: record?.["costUsd"] ?? null,
           costSource: record?.["costSource"] ?? null,
+          ...(record !== undefined && "credits" in record && { credits: record["credits"] }),
           requestId: record?.["requestId"] ?? null,
         },
       ];
@@ -186,9 +204,68 @@ nothing.`,
       line(fields),
       ...calls.map(
         (c) =>
-          `  ${String(c.operation)}  ${String(c.provider)}  ${String(c.model)}  ${String(c.costUsd)}`,
+          `  ${String(c.operation)}  ${String(c.provider)}  ${String(c.model)}  ${journalCost(c)}`,
       ),
     ].join("\n");
     return { exitCode: 0, fields, human };
+  },
+});
+
+const TASK_ID_PROPERTY = {
+  id: {
+    type: "string",
+    description: "the taskId a running answer named",
+    placeholder: "<t-16hex>",
+  },
+} as const;
+
+interface TaskArgs {
+  id: string;
+}
+
+export const runsStatusCommand = defineCommand<TaskArgs>({
+  name: "runs status",
+  tool: "runs_status",
+  summary: "say where a call that answered running stands: working, completed or failed",
+  details: `Reads the call a running answer (running: true) named by its taskId: its status
+(working, completed or failed), its tool and the runs it started. Spends nothing and writes
+nothing.`,
+  input: {
+    type: "object",
+    properties: TASK_ID_PROPERTY,
+    required: ["id"],
+    additionalProperties: false,
+  },
+  positionals: [{ name: "id" }],
+  effect: { readOnly: true, spends: "never", writes: "none" },
+  async run(args, ctx) {
+    const { outcome: _, ...task } = taskStatus(ctx.settings.stateDir, args.id);
+    return { exitCode: 0, fields: task, human: `${task.taskId}  ${task.tool}  ${task.status}` };
+  },
+});
+
+export const runsResultCommand = defineCommand<TaskArgs>({
+  name: "runs result",
+  tool: "runs_result",
+  summary: "return what a call that answered running returned once it ended",
+  details: `Returns exactly the result document the call named by the taskId returned when it
+ended, its exit code included. While that call is still going in this server it waits up to
+40 s, then answers running: true again. It runs nothing again, so it never pays. Spends nothing
+and writes nothing.`,
+  input: {
+    type: "object",
+    properties: TASK_ID_PROPERTY,
+    required: ["id"],
+    additionalProperties: false,
+  },
+  positionals: [{ name: "id" }],
+  effect: { readOnly: true, spends: "never", writes: "none" },
+  async run(args, ctx) {
+    const task = await taskResult(ctx.settings.stateDir, args.id);
+    if (!task.outcome) return runningOutcome(task);
+    const { notKept } = task;
+    return notKept
+      ? { ...task.outcome, fields: { ...task.outcome.fields, notKept } }
+      : task.outcome;
   },
 });

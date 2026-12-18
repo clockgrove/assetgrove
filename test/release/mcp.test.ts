@@ -1,5 +1,6 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, settingsPath, writeSettings } from "../fixtures/env.ts";
+import { answeredRunning } from "../fixtures/held-call.ts";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -246,6 +247,13 @@ async function pickedCard(): Promise<string> {
   }
   throw new Error("the pick row wrote no card");
 }
+
+/** One call that answered running and then ended, kept under the shared state directory. */
+let kept: Promise<Args> | undefined;
+const keptTask = () =>
+  (kept ??= answeredRunning().then(
+    async ({ client, taskId }) => (await client.close(), { id: taskId }),
+  ));
 
 /**
  * One row per tool: `prepare` builds what the call needs in the work directory and returns its
@@ -797,6 +805,9 @@ const rows: Row[] = [
       return { run: run!, runs };
     },
   },
+  { tool: "runs_status", prepare: keptTask },
+  { tool: "runs_result", prepare: keptTask },
+  { tool: "status", prepare: async () => ({ target: await library() }) },
   {
     tool: "ls",
     prepare: async () => ({ address: `asset://${GAME}/by-tag/prop/`, target: await library() }),
@@ -1379,8 +1390,8 @@ export default {
   { tool: "extensions", prepare: async () => ({}) },
   {
     tool: "doctor",
-    // The target has no Git LFS hooks set, so doctor is not ready: exit 2 not_ready.
-    exitCode: 2,
+    // The target has no Git LFS hooks set, which blocks only a push (#1199): doctor is ready, exit 0.
+    exitCode: 0,
     prepare: async () => {
       const profile = join(work, "library-profile.json");
       await writeFile(profile, JSON.stringify(syntheticProfile()));

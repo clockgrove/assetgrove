@@ -23,6 +23,7 @@ interface InitArgs {
   overwrite?: boolean;
   look?: string;
   realSubjects?: boolean;
+  lfsHooks?: boolean;
   preview?: boolean;
 }
 
@@ -62,11 +63,12 @@ with a setup unsupported for paid runs paid-runs (refused when this process sees
 its environment, else a notice), settings (needs-person: the
 agent calls settings_change once with the caps and a limit for each provider of the step's
 providerIds, which are the settings' provider entries, else the adapter whose entry a confirmed
-limit creates; its suggestedRoles and suggestedRoutes are the roles and routes entries the person
+limit creates, and a rates entry {provider} for each id of its rates (the ids whose adapter meters in
+credits with no default rate and no usdPerCredit), so the form asks the person for the rate once; one left blank stays unset; its suggestedRoles and suggestedRoutes are the roles and routes entries the person
 adds by hand, exactly as given, so that no operation is left to two providers, both empty when the
 settings need none, and its promptPolicyRoute {provider, model, measured} the prompt-policy
 check's route with them), spend-check (to-run)
-and two notices; realism {field, value, from}, the bible's axes.realism and whether the look,
+and two notices (git-lfs-install: needs-person, or done with --lfs-hooks, which runs git lfs install --local); realism {field, value, from}, the bible's axes.realism and whether the look,
 realSubjects or the stylePreset set it; with --look, fromLook and fromPreset; bibleQuestions to
 draft the bible with the developer; audioQuestions, the audio.loudness block to ask for (no default; offered
 values and their source); adapters, each adapter of a listed extension pack with its hosts and key
@@ -138,6 +140,11 @@ Harnesses: ${HARNESSES.join(", ")} (default: from a session marker in the enviro
         description:
           "the subjects are real (pets, objects the developer owns): the bible's axes.realism keeps each one's own shape, colours and markings",
       },
+      lfsHooks: {
+        type: "boolean",
+        description:
+          "run git lfs install --local in the repository when its Git LFS hooks are not set (a cloud checkout's push would not upload media without them)",
+      },
       overwrite: {
         type: "boolean",
         description: "replace project files that differ from what init writes",
@@ -169,6 +176,7 @@ Harnesses: ${HARNESSES.join(", ")} (default: from a session marker in the enviro
           }),
           ...(args.look !== undefined && { look: args.look }),
           ...(args.realSubjects === true && { realSubjects: true }),
+          ...(args.lfsHooks === true && { lfsHooks: true }),
           ...(args.preview === true && { preview: true }),
           ...(args.overwrite === true && { overwrite: true }),
         },

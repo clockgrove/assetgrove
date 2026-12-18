@@ -9,14 +9,14 @@ import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, delimiter, join } from "node:path";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
-import { aacToolIdentity, encodeAac, readAacPadding } from "../../src/audio/aac.ts";
+import { aacTool, aacToolIdentity, encodeAac, readAacPadding } from "../../src/audio/aac.ts";
 import type { AacRendition } from "../../src/audio/aac.ts";
 import type { AudioItem } from "../../src/audio/engine.ts";
 import { decodeAudio, deriveAudio, encodeWav } from "../../src/audio/engine.ts";
@@ -34,14 +34,11 @@ import { resampleChannels } from "../../src/audio/operations.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { audioProject, cleanAudioProjects, pickedAudio } from "../fixtures/audio-project.ts";
 import type { Doc } from "../fixtures/audio-project.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
 after(cleanAudioProjects);
 
-const ffmpeg = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const executable = ffmpeg === undefined ? undefined : realpathSync(ffmpeg);
+const executable = ffmpegExecutable;
 const SKIP = "no ffmpeg on PATH, which an aac rendition runs";
 
 function random(seed: number): () => number {
@@ -179,7 +176,7 @@ test("a loop's samples line up through the recorded padding", async (t: TestCont
   }
 });
 
-test("the run is refused without approval, and without audio.ffmpeg", async (t: TestContext) => {
+test("the run is refused without approval, and with no FFmpeg set or on PATH", async (t: TestContext) => {
   if (executable === undefined) return t.skip(SKIP);
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-aac-project-")));
   try {
@@ -189,9 +186,8 @@ test("the run is refused without approval, and without audio.ffmpeg", async (t: 
       encodeAac(master, { gate: { settings: loadSettings() }, projectDir: dir }),
       { code: "confirmation_required" },
     );
-    writeSettings({});
-    await assert.rejects(
-      encodeAac(master, { gate: { settings: loadSettings() }, projectDir: dir }),
+    assert.throws(
+      () => aacTool({}, { PATH: "" }),
       // biome-ignore lint/correctness/noEmptyCharacterClassInRegex: [^] matches any character, line breaks included
       /audio\.delivery lists aac[^]*audio\.ffmpeg/,
     );

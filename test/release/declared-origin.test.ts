@@ -11,8 +11,8 @@ import { importSheet, readImport, writeFamilies } from "../../src/sheet/import.t
 import { parseCard, rewriteMachineFields, writeCard } from "../../src/library/card.ts";
 import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../../src/metadata.ts";
-import { originOf, parseOrigin } from "../../src/origin.ts";
-import type { OriginRecord } from "../../src/origin.ts";
+import { formTermsText, originOf, parseOrigin } from "../../src/origin.ts";
+import type { OriginRecord, ShownTerms } from "../../src/origin.ts";
 import { libraryProfile } from "../fixtures/library.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import { LicenseError } from "../../src/license.ts";
@@ -216,6 +216,11 @@ test("write-families shows a third-party sheet's terms for confirmation, and ref
     ...allowed,
     commercial: "not-stated",
   });
+  // The form's terms name the linked supplier by its host; the digest keeps the link.
+  const terms = request.body["terms"] as ShownTerms;
+  assert.equal(terms.source, "https://example.test/art/fern");
+  assert.deepEqual(request.terms, [formTermsText(terms)]);
+  assert.ok(request.terms![0]!.startsWith("supplier terms of example.test: "));
   await assert.rejects(
     writeFamilies({ importDir, targetDir: root, grouping: confirmed }),
     (error) =>

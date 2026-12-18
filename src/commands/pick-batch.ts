@@ -24,7 +24,10 @@ import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turna
 import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
-import { pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
+import { confirmedHead, pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
+import { approvedLine, pickApproval } from "./review.ts";
+import { notFinalLine } from "../confirm/prompt.ts";
+import type { PickFinal } from "../confirm/prompt.ts";
 import { type ShownTerms, termsLines } from "../origin.ts";
 import type { UsageInput } from "./pick.ts";
 import { classify, refusal } from "./result.ts";
@@ -158,7 +161,8 @@ async function entryLine(entry: BatchEntry, request: KindRequest): Promise<strin
     (replaces === undefined
       ? ""
       : `, replacing version ${replaces.version} of ${replaces.assetId}`) +
-    (typeof details["warning"] === "string" ? `. Warning: ${details["warning"]}` : "")
+    (typeof details["warning"] === "string" ? `. Warning: ${details["warning"]}` : "") +
+    (notFinalLine(request.final) === undefined ? "" : `. ${notFinalLine(request.final)}`)
   );
 }
 
@@ -228,22 +232,31 @@ export async function pickBatchRequest(
     entries: picks.map((p, i) => ({ ...p.body, staged: staged[i] })),
   };
   const id = digestOf(body);
+  const offersFinal = picks.some((p) => p.final === "offered");
   return {
     picks,
     request: {
       kind: "pick",
       id,
+      ...(offersFinal && { final: "offered" as const }),
       question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
       // Each entry's question with what it replaces and its labels: all but its choices. They
-      // tell the entries apart, so they never fold; the warnings fold first.
-      facts: picks.map((p, i) =>
-        [
-          `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
-          ...(p.facts ?? [])
-            .filter((fact) => !fact.startsWith("Choices: "))
-            .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
-        ].join("; "),
-      ),
+      // tell the entries apart, so they never fold; the warnings fold first. An entry's "Final: no"
+      // line is kept only when the form offers `final`, to say which entries it does not cover;
+      // without the field each reason is one batch fact naming its entries, so it is said once,
+      // and the form or its formUnshown holds it.
+      facts: [
+        ...picks.map((p, i) =>
+          [
+            `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
+            ...(p.facts ?? [])
+              .filter((fact) => !fact.startsWith("Choices: "))
+              .filter((fact) => offersFinal || fact !== notFinalLine(p.final))
+              .map((fact) => `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`),
+          ].join("; "),
+        ),
+        ...(offersFinal ? [] : notFinalFacts(picks)),
+      ],
       // Every entry's supplier terms, one line per supplier's terms.
       terms: termsLines(
         picks.flatMap((p, i) =>
@@ -269,15 +282,46 @@ export async function pickBatchRequest(
       entries: picks.map((p) => ({
         candidate: typeof p.body["candidate"] === "string" ? p.body["candidate"] : null,
         choices: p.choices ?? [],
+        ...(p.final !== undefined && { final: p.final }),
       })),
     },
   };
+}
+
+/**
+ * Each reason a batch's entries are not final, once, with the entries it holds for: "Entry 1:
+ * final: no, ..." or "Entries 1, 2: final: no, ...". Used when the form offers no `final`.
+ */
+function notFinalFacts(picks: readonly KindRequest[]): string[] {
+  const byLine = new Map<string, number[]>();
+  for (const [i, p] of picks.entries()) {
+    const line = notFinalLine(p.final);
+    if (line !== undefined) byLine.set(line, [...(byLine.get(line) ?? []), i + 1]);
+  }
+  return [...byLine].map(
+    ([line, at]) =>
+      `${at.length === 1 ? "Entry" : "Entries"} ${at.join(", ")}: ${line.charAt(0).toLowerCase()}${line.slice(1)}`,
+  );
 }
 
 /** An entry checked and rendered, ready to write. */
 type Prepared =
   | { turnaround: true; commit(): Promise<TurnaroundPickResult> }
   | { turnaround: false; pick: PreparedPick; commit(): Promise<PickResult> };
+
+/**
+ * An entry's confirmation record: the batch's, with the entry's own candidate, and the form's
+ * `final` answer (`approved`) only on an entry whose pick offered final, so a turnaround or an
+ * existing-version entry never records an approval.
+ */
+export function entryConfirmation(
+  confirmation: ConfirmationRecord,
+  choice: string,
+  final: PickFinal | undefined,
+): ConfirmationRecord {
+  const { approved, ...rest } = confirmation;
+  return { ...rest, ...(approved !== undefined && final === "offered" && { approved }), choice };
+}
 
 /** The whole batch: plan, one confirmation, every entry checked, then every write in order. */
 async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome> {
@@ -318,11 +362,14 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
       "",
     );
   const choices = confirmation.choices ?? [];
-  // Each entry's records name the batch's confirmation, with the entry's own candidate.
-  const own = (i: number): ConfirmationRecord => ({
-    ...confirmation,
-    choice: choices[i] ?? entries[i]!.candidate ?? "",
-  });
+  const own = (i: number): ConfirmationRecord =>
+    entryConfirmation(confirmation, choices[i] ?? entries[i]!.candidate ?? "", picks[i]!.final);
+  // Final on: each offering entry's approval is appended under its own write lock.
+  const approving = picks.map((p, i) =>
+    confirmation.approved === true && p.final === "offered"
+      ? pickApproval(own(i), confirmedHead(p.body))
+      : undefined,
+  );
   const prepared: Prepared[] = [];
   const packed = new SharedPages();
   const targets = entries.map((e) => (e.target === undefined ? "" : resolve(e.target)));
@@ -355,6 +402,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
             replaces: typeof replaces === "string" ? replaces : null,
             overlay: packed.overlay(targets[i]!),
             layerPeers: packed.layerPeers(targets[i]!),
+            ...(approving[i] !== undefined && { underLock: approving[i].underLock }),
           });
           packed.add(targets[i]!, pick.prepared);
           return { turnaround: false, pick, commit: () => pick.commit() };
@@ -418,6 +466,11 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     delete fields["confirmation"];
     const validator = fields["validator"] as { accepted?: boolean } | undefined;
     if (validator?.accepted === false) rejected = true;
+    const approval = approving[i]?.approval();
+    if (approval !== undefined) {
+      fields["approval"] = approval;
+      picked.lines.push(approvedLine(approval, confirmation));
+    }
     outcomes.push({
       entry: i + 1,
       run: resolve(entry.run),
@@ -461,7 +514,8 @@ that write the same atlas-pack pages share them: the last of them writes the pag
 entry's sprite, and the others are written after it. A write that fails after those pages stops
 the batch and lists, in unwrittenInAtlas, the entries whose sprites they hold unwritten: pick those
 again. A validator that rejects
-an entry exits 6 validator_rejected once every entry is written.`,
+an entry exits 6 validator_rejected once every entry is written. In an MCP form, final (on by
+default) also approves each written version that is no turnaround pick, with the batch's confirmation.`,
   input: {
     type: "object",
     properties: {

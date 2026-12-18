@@ -74,7 +74,7 @@ export class TripoProvider implements GenerationProvider {
     keyEnv?: string;
     /** USD per Tripo credit, from settings (`providers.<id>.usdPerCredit`). */
     usdPerCredit?: number;
-    billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
+    billing?: Omit<Billing, "hosts" | "readLimit" | "callCost" | "callCredits">;
     /** Tests only: a loopback fixture. Settings never set it. */
     baseUrl?: string;
     fetch?: typeof fetch;
@@ -97,6 +97,7 @@ export class TripoProvider implements GenerationProvider {
       hosts: [new URL(this.#baseUrl).host, ...TRIPO_DOWNLOAD_HOSTS],
       readLimit: () => this.limitReading(),
       callCost: (taskId) => this.callCost(taskId),
+      callCredits: (taskId) => this.callCredits(taskId),
     };
     this.#fetch = options.fetch ?? fetch;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -153,6 +154,26 @@ export class TripoProvider implements GenerationProvider {
     if (typeof credits !== "number") return status === "success" ? undefined : null;
     if (credits === 0) return 0;
     return this.#usdPerCredit === undefined ? null : credits * this.#usdPerCredit;
+  }
+
+  /**
+   * The credits one task consumed, by its task ID; spends nothing. Undefined while the task is
+   * queued or running or a successful task reports no count yet; null for a task that ended
+   * without one or a task ID Tripo rejects. Other failures are thrown, as in `callCost`.
+   */
+  async callCredits(taskId: string): Promise<number | null | undefined> {
+    let task: Json;
+    try {
+      task = await this.#call("task", "GET", `/task/${encodeURIComponent(taskId)}`);
+    } catch (error) {
+      if (rejectsTask(error)) return null;
+      throw error;
+    }
+    const status = task["status"];
+    const credits = task["consumed_credit"];
+    if (status === "queued" || status === "running" || status === "unknown") return undefined;
+    if (typeof credits !== "number") return status === "success" ? undefined : null;
+    return credits;
   }
 
   /**
@@ -257,23 +278,29 @@ export class TripoProvider implements GenerationProvider {
       ...result,
       ...(request.seed !== undefined && { seed: request.seed }),
       ...this.#cost(credits),
+      credits,
     };
   }
 
   async #rigResult(task: Json): Promise<ModelResult> {
     const { credits, ...result } = await this.#finish("rig", task);
-    return { ...result, ...this.#cost(credits) };
+    return { ...result, ...this.#cost(credits), credits };
   }
 
   async #animateResult(task: Json, request: AnimateRequest): Promise<ModelResult> {
     const { credits, ...result } = await this.#finish("animate", task);
     const tied = request.clips.length === 1 ? tieClip(request.clips[0]!, result.glb) : undefined;
-    return { ...result, ...(tied && { animations: tied }), ...this.#cost(credits) };
+    return {
+      ...result,
+      ...(tied && { animations: tied }),
+      ...this.#cost(credits),
+      credits,
+    };
   }
 
-  #cost(credits: number | undefined): { costUsd?: number } {
+  #cost(credits: number | null): { costUsd?: number } {
     const rate = this.#usdPerCredit;
-    return credits !== undefined && rate !== undefined ? { costUsd: credits * rate } : {};
+    return credits !== null && rate !== undefined ? { costUsd: credits * rate } : {};
   }
 
   async #file(image: ImageInput): Promise<Json> {
@@ -391,7 +418,8 @@ export class TripoProvider implements GenerationProvider {
     }
   }
 
-  async #finish(type: string, task: Json): Promise<ModelResult & { credits?: number }> {
+  /** The task's model, with its consumed credits: null when Tripo reported no count for it. */
+  async #finish(type: string, task: Json): Promise<ModelResult & { credits: number | null }> {
     const taskId = String(task["task_id"]);
     const output = isRecord(task["output"]) ? task["output"] : {};
     const url = ["model", "pbr_model", "base_model"]
@@ -430,7 +458,7 @@ export class TripoProvider implements GenerationProvider {
       glb,
       requestId: taskId,
       requestIdSource: "provider",
-      ...(typeof credits === "number" && { credits }),
+      credits: typeof credits === "number" ? credits : null,
     };
   }
 }

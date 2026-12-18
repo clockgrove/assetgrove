@@ -26,6 +26,7 @@ import { createProviders } from "../providers/adapter.ts";
 import { loadScript } from "../providers/script.ts";
 import {
   finishRunReconcile,
+  isHeld,
   recordReconcile,
   runReconcileOf,
   startRunReconcile,
@@ -40,6 +41,7 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { SpendHoldError, ledgerFor } from "../spend.ts";
 import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
+import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
 import type { WorkPlan } from "./plan.ts";
@@ -106,6 +108,9 @@ function refused(
 }
 
 /** The fields every executed run adds to its command's result. */
+/** A result's fields that `previewFields` writes, listed afresh when a finished run is reused. */
+const PREVIEW_FIELDS = new Set(["previews", "previewsSkipped", "previewsError"]);
+
 function runFields(plan: WorkPlan, reused: boolean): Record<string, unknown> {
   return {
     runId: runIdOfDir(plan.runDir),
@@ -119,10 +124,6 @@ function runFields(plan: WorkPlan, reused: boolean): Record<string, unknown> {
 /** Whether a request needs a spend confirmation: all but a forecast of 0 on free providers. */
 export function needsSpendConfirmation(plan: WorkPlan): boolean {
   return plan.paid || plan.forecastUsd > 0;
-}
-
-function usdWords(usd: number): string {
-  return `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`;
 }
 
 /**
@@ -151,14 +152,14 @@ export function spendShown(
 } {
   const providers = [...new Set(body.jobs.map((j) => j.provider).filter(Boolean))];
   const names = providers.map((p) => p.charAt(0).toUpperCase() + p.slice(1));
-  const question = `Spend about ${usdWords(body.forecastUsd)}${names.length > 0 ? ` on ${names.join(" and ")}` : ""}?`;
+  const question = `Spend about ${dollars(body.forecastUsd)}${names.length > 0 ? ` on ${names.join(" and ")}` : ""}?`;
   const points = [
     `For ${body.command}`,
     ...body.jobs.map(
       (j) =>
-        `${j.count} ${j.operation} call${j.count === 1 ? "" : "s"}, about ${usdWords(j.estimatedCostUsd)} each`,
+        `${j.count} ${j.operation} call${j.count === 1 ? "" : "s"}, about ${dollars(j.estimatedCostUsd)} each`,
     ),
-    `Cap ${usdWords(body.capUsd)} for this run`,
+    `Cap ${dollars(body.capUsd)} for this run`,
     ...(candidates !== undefined ? [`${candidates} candidate${candidates === 1 ? "" : "s"}`] : []),
   ];
   const region = body.options?.["region"];
@@ -322,11 +323,17 @@ export async function executeRun(options: {
   let spendHold: SpendHoldError | undefined;
   if (plan.paid) {
     reconcileCtx = await reconcileContext(ctx, options.providerScript);
+    let caps: RunCaps;
+    try {
+      caps = await runCaps(ctx, options, plan);
+    } catch (error) {
+      return options.toOutcome(error);
+    }
     const run = {
       runId: runIdOfDir(plan.runDir),
       runDir: plan.runDir,
       providers: plan.jobs.map((j) => j.provider),
-      caps: await runCaps(ctx, options, plan),
+      caps,
     };
     try {
       reconcile = await startRunReconcile(reconcileCtx, run);
@@ -359,9 +366,16 @@ export async function executeRun(options: {
       // A finished request is returned as it ended: no provider call, no ledger entry.
       const stored = previous.outcome;
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
+      // The previews are listed again from the run's files as they are now: a candidate whose
+      // staged bytes changed since, and the shared picture that shows it, are left out (#1197).
+      const listed = stored.exitCode === 0;
+      const kept = Object.fromEntries(
+        Object.entries(stored.fields).filter(([key]) => !listed || !PREVIEW_FIELDS.has(key)),
+      );
+      const previews = listed ? previewFields(await runPreviews(plan.runDir)) : {};
       return {
         exitCode: stored.exitCode,
-        fields: { ...stored.fields, ...runFields(plan, true) },
+        fields: { ...kept, ...runFields(plan, true), ...previews },
         human: stored.human,
       };
     }
@@ -388,6 +402,7 @@ export async function executeRun(options: {
       attempts: (previous?.attempts ?? 0) + 1,
     };
     await writeState(plan.runDir, state);
+    ctx.runStarted?.({ runId, runDir: plan.runDir });
     // A record left by an earlier attempt of the same request is replaced by this one's.
     await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
@@ -397,6 +412,7 @@ export async function executeRun(options: {
     const scope: RunScope = {
       journal,
       onCall: progress.onCall,
+      ...(ctx.signal !== undefined && { signal: ctx.signal }),
       ...(confirmation && { clearance: { digest: plan.digest, record: confirmation } }),
       ...(spendHold && { spendHold }),
     };
@@ -466,9 +482,9 @@ export async function executeRun(options: {
       const entries = await reconciled(reconcileCtx, reconcile);
       await recordReconcile(plan.runDir, entries);
       for (const e of entries)
-        if (e.status === "held")
+        if (isHeld(e))
           ctx.log(
-            `spend hold ${e.holdId}: ${e.why ?? `provider "${e.provider}" reports $${e.providerUsd?.toFixed(4)} against $${e.ledgerUsd?.toFixed(4)} in the ledger`}; paid runs are refused until it is acknowledged`,
+            `spend hold ${e.holdId}: ${e.why}; paid runs are refused until it is acknowledged`,
           );
     }
     if (confirmation) await recordConfirmation(plan.runDir, confirmation);
@@ -532,23 +548,19 @@ async function promptPolicyCheck(
 /**
  * The caps the run confirmed, for its reconcile to judge a looked-up cost against: the plan's cap
  * (a `--cap` included) and the ledger's limits as the work item and target profile lower them.
- * A profile that cannot be read leaves the settings' limits; the run itself reports that error.
+ * A profile that cannot be read throws: the caps are unknown, so the run stops before paid work.
  */
 async function runCaps(
   ctx: RunContext,
   options: { workItem?: string; profile?: string },
   plan: WorkPlan,
 ): Promise<RunCaps> {
-  try {
-    const profile =
-      options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
-    return {
-      runUsd: plan.capUsd,
-      limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),
-    };
-  } catch {
-    return { runUsd: plan.capUsd };
-  }
+  const profile =
+    options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
+  return {
+    runUsd: plan.capUsd,
+    limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),
+  };
 }
 
 /** The settings and the providers they make, for reconciling; makes no call. */

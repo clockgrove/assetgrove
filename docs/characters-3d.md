@@ -28,12 +28,7 @@ Targets read the field names below. Fields may be added, not renamed.
 }
 ```
 
-- `gait`: `quadruped` or `biped`. It chooses the rig.
-- `clips`: the animation families to make, named as they will be in the model.
-- `heightM` (optional): the standing height in metres the model is scaled to and checked against. Without it, the provider's units are kept as metres.
-- `tier` (optional): a tier of `model3d.tiers`. Its budgets replace the keys it declares ([Detail levels and tiers](#detail-levels-and-tiers)).
-- `tierClass` (optional): `character` or `prop`, the class that class-nested budgets and tiers are read under. Class-nested `budgets` default to `character`; a class-nested tier needs `tierClass` set.
-- `fields`: the templates' `spec.fields.*`.
+Each field, whether it is required, and what it is: [3D specs](../skills/assetgrove/references/specs-3d.md#character-3d).
 
 **Target profile**
 
@@ -103,7 +98,7 @@ A candidate that fails a filtering check is not staged. The run's `rejections` l
 
 ### Phone preview
 
-The render folder also holds `<subject>-c<n>.usdz`, listed with the clip loops in [`previews`](library.md#facets-and-staged-candidate-links): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in the chat; saved to Files and opened there, it can be placed in the room.
+The render folder also holds `<subject>-c<n>.usdz`, listed with the clip loops in [`previews`](library.md#facets-and-staged-candidate-links): the textured model at rest, front to the viewer, at the real size of the spec's `heightM` or `bounds`, else the look's `subjects.<id>.bounds`. An iPhone shows it in the chat; saved to Files and opened there, it can be placed in the room. `compare-views.png` shows the candidates side by side from the same angles, and each `<clip>-preview.mp4` has a `<clip>-frames.png` of its frames.
 
 ## Core's model checks
 

@@ -1,60 +1,50 @@
-<img src="docs/img/icon.png" alt="Assetgrove logo: a palette cut from a log slice" width="96">
+<img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/icon.png" alt="Assetgrove logo: a palette cut from a log slice" width="96">
 
 # Assetgrove
 
-Assetgrove is a CLI and MCP server that makes game assets (stills, sprite strips, 3D models, sounds) with your own model keys. It checks candidates against your game's spec and writes the one a person picks into the game's repository, with its provenance. There is no hosted service: providers bill you directly, and a game never depends on Assetgrove at runtime.
+Make game assets (stills, sprite strips, 3D models, sounds) with your own model keys, checked against your game's spec and written into your repository with their provenance.
 
-## Try the sample library
+Assetgrove is free (MIT) and has no hosted service. You pay only the AI providers you use, and they bill you directly. A game never depends on Assetgrove at runtime.
 
-<img src="docs/examples/sample-set/refs/robot-front.png" alt="The sample set's robot: a grey cartoon robot with a blue visor, front view" width="160">
+**Pre-1.0:** this is a release candidate (`1.0.0-rc.N`), published under the `next` tag. Commands and file formats may change before 1.0.
 
-The [sample set](docs/examples/sample-set/README.md) holds one finished asset of each kind, from a sound to a rigged 3D character. It needs Node 22 and a version `<v>` from [npm](https://www.npmjs.com/package/@clockgrove/assetgrove):
+## Requirements
 
-```sh
-git clone https://github.com/clockgrove/assetgrove.git
-cd assetgrove/docs/examples/sample-set
-npx -y -p @clockgrove/assetgrove@<v> assetgrove ls asset://assetgrove-sample-set/ --target .
-```
+- Node 24 or later (26 recommended).
+- Git with [Git LFS](https://git-lfs.com).
+- For paid steps, a provider key (such as [Vercel AI Gateway](https://vercel.com/docs/ai-gateway)) with a spend limit set on the provider's side.
 
-```text
-asset://assetgrove-sample-set/by-kind/
-...
-asset://assetgrove-sample-set/crate/  pending
-asset://assetgrove-sample-set/robot/  pending
-```
+## What is in the box
 
-`pending` means picked, not yet approved. Listing reads only text records; to open the media, install [Git LFS](https://git-lfs.com) and run `git lfs pull`.
-
-## How it works
-
-- **Three files in the game repository describe a request.** The asset spec names one asset. The style bible (`BIBLE.md`) holds the world's look. The target profile holds frame size, file locations and the manifest template ([target-profile.md](docs/target-profile.md)).
-- **One file outside every repository holds the money rules.** The developer settings name providers, routes, caps and each provider's declared limit ([settings.md](docs/settings.md)).
-- **A run is one request's directory under `.assetgrove/runs/`.** Models propose candidates, post-processing brings each to spec, and deterministic QA drops failures. A model-backed check filters only once measured against labels ([why](docs/decisions.md#model-backed-checks-advisory-at-01)).
-- **Spend is bounded before it happens.** By default a person confirms each paid run. A call that would pass a cap is refused (exit 3). The provider's limit is the hard one ([caps](docs/settings.md#caps-and-ledger)).
-- **A person picks and approves.** `delegation` can let an agent pick or confirm spend, never approve ([delegation](docs/settings.md#delegation)).
-- **Agents drive it through MCP.** After step 1 below, `npx assetgrove mcp` serves every command but `confirm` as a tool; without an install, run `npx -y -p @clockgrove/assetgrove@<v> assetgrove mcp`. `init` installs the agent skill in `.claude/skills/` and `.agents/skills/`; before that, `npx skills add clockgrove/assetgrove`. Decide on the [exit code](skills/assetgrove/SKILL.md#exit-codes), never the message. An agent leading someone new follows [first-run.md](skills/assetgrove/references/first-run.md).
+- **The `assetgrove` CLI:** plan, generate, check, pick and approve assets.
+- **An MCP server:** `npx assetgrove mcp` serves every command but `confirm` as a tool to your agent.
+- **Agent skills:** teach an agent the workflow. `init` installs them; before that, run `npx skills add clockgrove/assetgrove`.
+- **Packs**, optional add-ons:
+  - [`@clockgrove/assetgrove-godot`](https://www.npmjs.com/package/@clockgrove/assetgrove-godot): Godot resources for strips, tile sets, models and sounds.
+  - [`@clockgrove/assetgrove-icons`](https://www.npmjs.com/package/@clockgrove/assetgrove-icons): UI icon families, checked for contrast against their backgrounds.
+  - [`@clockgrove/assetgrove-search`](https://www.npmjs.com/package/@clockgrove/assetgrove-search): find assets you already have by words or an image before paying for new ones.
+  - [`@clockgrove/assetgrove-tiles`](https://www.npmjs.com/package/@clockgrove/assetgrove-tiles): terrain and object tile sets in standard autotile layouts.
 
 ## Quick start
 
-In a game's Git repository, with Node 22 and Git LFS. Steps 1–5 spend nothing and need no key; step 6 needs one. For Claude Code, see [quick-start.md](docs/quick-start.md).
+In your game's Git repository. Steps 1 to 5 spend nothing and need no key.
 
-**1. Install** a pinned version `<v>`:
+**1. Install:**
 
 ```sh
-npm install -D --save-exact @clockgrove/assetgrove@<v>
+npm install -D @clockgrove/assetgrove@next
 echo "node_modules/" >> .gitignore
 ```
 
-**2. Declare your provider's limit**, here a [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) key's budget. `settings change` exits 8 and prints the `confirm` line that writes the developer settings ([who writes them](docs/settings.md#who-writes-the-file)); repeat `--limit` per provider:
+**2. Declare your provider's limit.** Here, a Vercel AI Gateway key's budget:
 
 ```sh
 npx assetgrove settings change --limit provider=vercel-ai-gateway,kind=key-budget,usd=20,period=monthly
-npx assetgrove confirm <id>
 ```
 
-`npx assetgrove settings check` then reports `limit declared` for `vercel-ai-gateway`, the id agents pass to `settings_change`.
+`settings change` exits 8 and ends with `run: assetgrove confirm` and the change's id. Assetgrove is installed in this project, so run that command with `npx` in front (`npx assetgrove confirm` and the id): it writes your developer settings ([who writes them](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#who-writes-the-file)).
 
-**3. Run `doctor`**; when `ready.now` is false it exits 2 and `ready.fixes` lists the steps:
+**3. Check your setup.** `doctor` spends nothing. If `ready.now` is false, `ready.fixes` lists the steps:
 
 ```sh
 git lfs install
@@ -67,9 +57,9 @@ npx assetgrove doctor --json
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World"
 ```
 
-`init` writes the profile, a starter bible and Git LFS rules, and lists what is left.
+`init` writes the target profile, a starter style bible, Git LFS rules and the agent skill.
 
-**5. Forecast without a key.** Dry-run one asset's plan:
+**5. Forecast one asset for free:**
 
 ```sh
 mkdir -p specs && echo '{ "kind": "still", "assetId": "fern", "animationFamily": "idle" }' > specs/fern.json
@@ -77,9 +67,7 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
   --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --dry-run
 ```
 
-It prints the forecast and spend left, and writes no plan file. Behind a proxy or custom CA, it exits 2 naming the variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`): unset it or allow it once through `settings_change` ([environment](docs/settings.md#environment)).
-
-**6. Generate with a provider key (paid)**, never in a file, read without echo:
+**6. Generate (paid).** Enter your key without echo, never in a file. `plan` asks you to confirm the spend:
 
 ```sh
 read -rs VERCEL_AI_GATEWAY_API_KEY && export VERCEL_AI_GATEWAY_API_KEY
@@ -88,29 +76,33 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
 npx assetgrove apply .assetgrove/runs/fern-plan.json
 ```
 
-`plan` asks you to confirm the spend; `apply` lists the candidates that passed QA. Compare them in the run's `contact.png`.
-
-**7. Pick one**, then commit what it writes:
+**7. Pick a candidate.** `RUN` is the run `apply` made, which `runs list` names. Compare the candidates in its `contact.png`, then commit what `pick` writes. Its review stays pending until a person runs `approve`:
 
 ```sh
-npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target .
+RUN="$(npx assetgrove runs list --json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).runs.find((run) => run.command === "apply").runDir')"
+npx assetgrove pick --run "$RUN" --candidate c1 --target .
 ```
 
-`pick` writes the asset, your manifest, a provenance record and a library card. Its review stays pending until a person runs `approve` ([review records](docs/library.md#review-records)). `npx assetgrove --help` lists every command; the [command reference](skills/assetgrove/references/commands.md) details them.
+## Use it in Claude Code
 
-## Where to go next
+Register the MCP server and store your key without echo, in your terminal, then restart Claude Code:
 
-- [quick-start.md](docs/quick-start.md): a first asset through Claude Code.
-- [launch-guide.md](docs/launch-guide.md): mixed-origin art to a reviewed set in Godot.
-- [settings.md](docs/settings.md), [keys.md](docs/keys.md): providers, caps, keys.
-- [handoff.md](docs/handoff.md): engine presets and atlases.
-- [extensions.md](docs/extensions.md): writing a pack.
-- [All docs](docs/README.md).
+```sh
+npx assetgrove keys --harness claude-code --providers vercel-ai-gateway
+```
+
+Then ask the agent to set up Assetgrove and make your first asset. It can propose settings, plan and generate; only you confirm spend and approve assets. The [Claude Code walkthrough](https://github.com/clockgrove/assetgrove/blob/main/docs/quick-start.md) covers it end to end, and [keys](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md) covers other harnesses and key safety.
+
+## Learn more
+
+- [Settings, caps and limits](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md)
+- [Launch guide](https://github.com/clockgrove/assetgrove/blob/main/docs/launch-guide.md): mixed-origin art to a reviewed set in Godot.
+- [All docs](https://github.com/clockgrove/assetgrove/blob/main/docs/README.md)
 
 ## Get help
 
-[Report a bug](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml), [request a feature](https://github.com/clockgrove/assetgrove/issues/new?template=feature.yml), or ask in [Discussions](https://github.com/clockgrove/assetgrove/discussions). Report a vulnerability [privately](SECURITY.md). Developing: [CONTRIBUTING.md](CONTRIBUTING.md).
+[Report a bug](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml), [request a feature](https://github.com/clockgrove/assetgrove/issues/new?template=feature.yml) or ask in [Discussions](https://github.com/clockgrove/assetgrove/discussions). Report a vulnerability [privately](https://github.com/clockgrove/assetgrove/blob/main/SECURITY.md). To contribute, see [CONTRIBUTING.md](https://github.com/clockgrove/assetgrove/blob/main/CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)

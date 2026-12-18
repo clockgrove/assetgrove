@@ -10,7 +10,7 @@ import type { AudioParameters } from "./audio-parameters.ts";
 import { checkCallParameters } from "./call-parameters.ts";
 import type { CallParameters, KeyedCallParameters } from "./call-parameters.ts";
 import { Budget } from "./budget.ts";
-import type { Reservation } from "./budget.ts";
+import type { Reservation, SettleCeiling } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
@@ -148,6 +148,15 @@ export class Caller {
     return route;
   }
 
+  /** A journaled metered call's credits, counted in the run's credits as its USD is in `addPrior`. */
+  private priorCredits(provider: string, record: CallRecord): void {
+    if (record.credits === undefined) return;
+    this.budget.addPriorCredits(provider, record.costUsd, {
+      credits: record.credits,
+      estimated: record.costSource === "estimate",
+    });
+  }
+
   /** The provider that serves a route, and the id its call is recorded under. */
   private serve(route: Route, operation: string): { provider: GenerationProvider; id: string } {
     if (this.provider instanceof ProviderSet) return this.provider.serve(route, operation);
@@ -239,11 +248,13 @@ export class Caller {
       // The ledger's per-key reconciliation subtracts the journal's recorded cost, so the refused
       // answer's spend would otherwise go uncounted in this run.
       this.budget.addPrior(journaled.record.costUsd, `the refused journaled ${operation} call`);
+      this.priorCredits(served.id, journaled.record);
     } else if (journaled !== undefined) {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
       this.budget.addPrior(journaled.record.costUsd, `the journaled ${operation} call`);
+      this.priorCredits(served.id, journaled.record);
       this.keep(journaled.record);
       scope?.onCall?.({ operation, reused: true });
       return { result: journaled.result as Result, record: journaled.record };
@@ -295,6 +306,7 @@ export class Caller {
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
       // estimate is awaited, right before the synchronous reservation.
       throwIfStopped();
+      throwIfCancelled(scope?.signal, operation);
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
       return this.budget.reserve(
@@ -324,9 +336,13 @@ export class Caller {
         reserve,
         ...(callKey !== undefined && { callKey }),
         ...(journal !== undefined && { journal }),
+        ...(scope?.signal !== undefined && { signal: scope.signal }),
         ...(scope?.spendHold !== undefined && billing.paid && { spendHold: scope.spendHold }),
         ...(billing.reconcile === "lookup" &&
           billing.callCost !== undefined && { failedCost: billing.callCost }),
+        ...(billing.callCredits !== undefined && { failedCredits: billing.callCredits }),
+        settlesReported: billing.settle === "reported",
+        ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
       }));
     } else {
       reservation = await reserve();
@@ -341,12 +357,10 @@ export class Caller {
         const failed = error instanceof ProviderError ? error : undefined;
         const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
         const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-        const hold = this.budget.settle(
-          reservation,
-          spent,
-          failed?.requestId,
-          billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-        );
+        const hold = this.budget.settle(reservation, spent, {
+          requestId: failed?.requestId,
+          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+        });
         if (hold !== undefined)
           this.log(
             `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
@@ -365,12 +379,14 @@ export class Caller {
     // The provider's own request ID ties the ledger entry to the provider's usage (reconcile).
     const providerId = result.requestIdSource === "local" ? undefined : result.requestId;
     // A paid call settled above its estimate holds later paid runs only when it breaks a confirmed cap.
-    const hold = this.budget.settle(
-      reservation,
-      costUsd,
-      providerId,
-      billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-    );
+    const hold = this.budget.settle(reservation, costUsd, {
+      requestId: providerId,
+      ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+      credits:
+        result.credits !== undefined
+          ? { credits: result.credits, estimated: reported === undefined }
+          : undefined,
+    });
     if (hold !== undefined)
       this.log(
         `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
@@ -416,6 +432,7 @@ export class Caller {
       finishedAt: this.now().toISOString(),
       costUsd,
       costSource: reported === undefined ? "estimate" : "provider",
+      ...(result.credits !== undefined && { credits: result.credits }),
       ...(result.tokens !== undefined && { tokens: result.tokens }),
       ...(result.upstream !== undefined && { upstream: result.upstream }),
       ...(result.description !== undefined && { description: result.description }),
@@ -484,9 +501,16 @@ export class Caller {
       reserve: () => Promise<Reservation>;
       callKey?: string;
       journal?: Journal;
+      signal?: AbortSignal;
       spendHold?: Error;
       /** What the provider charged a failed job, when it looks that up (`reconcile: "lookup"`). */
       failedCost?: (handle: string) => Promise<number | null | undefined>;
+      /** The credits a failed job consumed, for a provider that meters in credits. */
+      failedCredits?: (handle: string) => Promise<number | null | undefined>;
+      /** The paid route's ceiling: a failed job's settle is checked against the caps as any is. */
+      ceiling?: SettleCeiling | undefined;
+      /** The adapter settles at reported cost: a looked-up charge above $0 is then the cost. */
+      settlesReported?: boolean;
     },
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
@@ -512,7 +536,7 @@ export class Caller {
       });
       let handle: string;
       try {
-        handle = await this.submitPaced(jobs, request, key);
+        handle = await this.submitPaced(jobs, request, key, call.signal);
       } catch (error) {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
@@ -558,6 +582,8 @@ export class Caller {
         }
         if (handle === undefined) {
           if (call.spendHold !== undefined) throw call.spendHold;
+          // A cancelled run submits nothing more: the intent stays journaled with its reservation.
+          throwIfCancelled(call.signal, operation);
           // Never accepted (find names none), or accepted and deduplicated by its key.
           try {
             handle = await jobs.submit(request, { key });
@@ -572,7 +598,7 @@ export class Caller {
     }
     for (;;) {
       const handle = entry.handle as string;
-      const status = await this.poll(jobs, handle, operation, where);
+      const status = await this.poll(jobs, handle, operation, where, call.signal);
       if (status === "done") {
         try {
           return { result: await jobs.result(handle, request), reservation };
@@ -580,14 +606,27 @@ export class Caller {
           throw collectStop(operation, handle, where, error);
         }
       }
-      // A failed job may still have been billed: it keeps what was reserved, unless the provider
-      // looks up its cost and says it charged nothing.
+      // A failed job may still have been billed: it settles at $0 when the provider looks up its
+      // cost as $0, at the looked-up cost where the adapter settles at reported cost, else at what
+      // was reserved, so the cap stays safe. A metered job keeps the credits it consumed, its
+      // dollars an estimate when no lookup priced them.
       const charged = await call.failedCost?.(handle).catch(() => undefined);
-      this.budget.settle(
-        reservation,
-        charged === 0 ? 0 : reservation.amountUsd,
-        charged === 0 ? handle : undefined,
-      );
+      const priced =
+        charged === 0 ||
+        (call.settlesReported === true &&
+          typeof charged === "number" &&
+          Number.isFinite(charged) &&
+          charged > 0);
+      const credits = await call.failedCredits?.(handle).catch(() => undefined);
+      const hold = this.budget.settle(reservation, priced ? charged : reservation.amountUsd, {
+        requestId: priced ? handle : undefined,
+        ceiling: call.ceiling,
+        credits: credits !== undefined ? { credits, estimated: !priced } : undefined,
+      });
+      if (hold !== undefined)
+        this.log(
+          `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
+        );
       entry = save({ ...entry, failed: true });
       if (entry.attempt >= JOB_ATTEMPTS)
         throw new ProviderError(
@@ -608,6 +647,7 @@ export class Caller {
     jobs: JobProvider<Request, Result>,
     request: Request,
     key: string,
+    signal?: AbortSignal,
   ): Promise<string> {
     let waited = 0;
     let backoff = SUBMIT_PACING.firstMs;
@@ -627,6 +667,9 @@ export class Caller {
           // Stopped by another task's failure: the refusal stands, with nothing submitted.
           throw error;
         }
+        // Cancelled while it waited (a stopped task): the refusal stands, its reservation settles
+        // at $0, and nothing is submitted after the cancel.
+        if (signal?.aborted) throw error;
       }
     }
   }
@@ -640,6 +683,7 @@ export class Caller {
     handle: string,
     operation: string,
     where: string,
+    signal?: AbortSignal,
   ): Promise<"done" | "failed"> {
     const { firstMs, maxMs, deadlineMs, sleep } = this.polling;
     let waited = 0;
@@ -663,6 +707,10 @@ export class Caller {
       if (waited >= deadlineMs)
         throw new JobStoppedError(
           `the ${operation} call's job ${handle} is still ${status} after ${Math.round(waited / 1000)} s; it stays journaled with its reservation: repeat the request to collect it without paying again`,
+        );
+      if (signal?.aborted)
+        throw new JobStoppedError(
+          `stopped: the run was cancelled with the ${operation} call's job ${handle} still ${status}; it stays journaled with its reservation: repeat the request to collect it without paying again`,
         );
       const wait = Math.min(delay, deadlineMs - waited);
       await sleep(wait);
@@ -1632,4 +1680,12 @@ export class RefusingCaller extends Caller {
     this.attempts.push(operation);
     throw new CallRefusedError(operation, this.why);
   }
+}
+
+/** Throws a stop when the run was cancelled: no new paid call starts after it. */
+function throwIfCancelled(signal: AbortSignal | undefined, operation: string): void {
+  if (signal?.aborted)
+    throw new JobStoppedError(
+      `stopped: the ${operation} call was not sent: the run was cancelled; repeating the request resumes it, and the journal answers every call already paid`,
+    );
 }

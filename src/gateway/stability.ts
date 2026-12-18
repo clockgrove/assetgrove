@@ -21,7 +21,7 @@ export const STABILITY_BASE_URL = "https://api.stability.ai";
 /** Credits Stability charges for one successful generation; failures are not charged. */
 const CREDITS_PER_GENERATION = 8;
 /** The published price of one credit, in USD. */
-const DEFAULT_USD_PER_CREDIT = 0.01;
+export const DEFAULT_USD_PER_CREDIT = 0.01;
 
 const MODELS = {
   "stable-audio-2.5": { path: "/v2beta/audio/stable-audio-2/text-to-audio", maxS: 190 },

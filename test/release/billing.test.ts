@@ -23,8 +23,21 @@ import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { GROUPING_MAX_OUTPUT_TOKENS, proposeGrouping } from "../../src/sheet/group.ts";
 import type { Clearance } from "../../src/runs/journal.ts";
 import { HOLDS_FILE, SpendLedger, assertNoOpenHold, readHolds } from "../../src/spend.ts";
+import type { Hold } from "../../src/spend.ts";
 
 const RUN_ID = "r-00000000000000b1";
+
+/** The caps a run confirms: the settings', with the run's own cap when given. */
+const capsOf = (
+  settings: Parameters<typeof SpendLedger.fromSettings>[0],
+  runUsd = settings.caps.runUsd,
+) => ({
+  runUsd,
+  limits: SpendLedger.fromSettings(settings, { env: {} }).limitsOf(),
+});
+
+/** The hold when it broke a cap. */
+const capped = (hold: Hold | undefined) => (hold?.reason === "cap-broken" ? hold : undefined);
 const CEILING = 0.05;
 const ROUTE = "scripted:still:m-1";
 const clearance = { digest: "d", record: {} } as unknown as Clearance;
@@ -155,7 +168,7 @@ test("each settle and reconcile pairing settles and reconciles as declared", asy
 
     const [entry] = await finishRunReconcile(
       { settings: w.settings, providers: [configured] },
-      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"] },
+      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"], caps: capsOf(w.settings) },
     );
     assert.equal(entry?.status, c.status, what);
     if ("settledTo" in c) {
@@ -192,7 +205,7 @@ test("a looked-up cost above the route's estimate holds only when it breaks the 
       assert.equal(record.costSource, "estimate", what);
       const [entry] = await finishRunReconcile(
         { settings: w.settings, providers: [configured] },
-        { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"] },
+        { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"], caps: capsOf(w.settings) },
       );
       assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, looked, `${what}: settled`);
       const holds = existsSync(join(w.stateDir, HOLDS_FILE)) ? readHolds(w.stateDir) : [];
@@ -201,7 +214,7 @@ test("a looked-up cost above the route's estimate holds only when it breaks the 
         assert.equal(holds.length, 1, what);
         assert.equal(entry?.holdId, holds[0]?.id, what);
         assert.equal(holds[0]?.reason, "cap-broken", what);
-        assert.equal(holds[0]?.cap, "run", what);
+        assert.equal(capped(holds[0])?.cap, "run", what);
         assert.equal(holds[0]?.route, ROUTE, what);
         assert.equal(holds[0]?.ledgerUsd, CEILING, what);
         assert.equal(holds[0]?.providerUsd, looked, what);
@@ -255,7 +268,7 @@ test("reconcile settles every looked-up cost before it judges the caps", async (
     const configured = await twoLookedUp(w, costs);
     const [entry] = await finishRunReconcile(
       { settings: w.settings, providers: [configured] },
-      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"] },
+      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"], caps: capsOf(w.settings) },
     );
     assert.deepEqual(
       entry?.corrected?.map((c) => [c.estimateUsd, c.costUsd]),
@@ -266,7 +279,7 @@ test("reconcile settles every looked-up cost before it judges the caps", async (
     assert.equal(holds.length, held ? 1 : 0, what);
     assert.equal(entry?.status, held ? "held" : "reconciled", what);
     if (held) {
-      assert.equal(holds[0]?.cap, "run", what);
+      assert.equal(capped(holds[0])?.cap, "run", what);
       assert.equal(entry?.why, holds[0]?.why, `${what}: the result says why`);
       assert.match(entry?.why ?? "", /\$0\.1150 of its \$0\.10 cap/, what);
     }
@@ -287,7 +300,7 @@ test("reconcile judges a looked-up cost against the caps the run confirmed, pend
     // The settings allow $10; the person confirmed $0.50 for the run.
     const [entry] = await finishRunReconcile(
       { settings: w.settings, providers: [configured] },
-      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"], caps: { runUsd: 0.5 } },
+      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"], caps: capsOf(w.settings, 0.5) },
     );
     let result = entry;
     if (pending) {
@@ -297,7 +310,7 @@ test("reconcile judges a looked-up cost against the caps the run confirmed, pend
     }
     assert.equal(result?.status, "held", what);
     const [hold] = readHolds(w.stateDir);
-    assert.deepEqual([hold?.cap, hold?.capUsd], ["run", 0.5], what);
+    assert.deepEqual([capped(hold)?.cap, capped(hold)?.capUsd], ["run", 0.5], what);
     assert.match(result?.why ?? "", /\$0\.7500, above its \$0\.0500 estimate/, what);
     assert.deepEqual(
       result?.corrected?.map((c) => [c.estimateUsd, c.costUsd]),
@@ -321,7 +334,7 @@ test("reconcile judges a looked-up cost against the caps the run confirmed, pend
     },
   );
   assert.equal(entry?.status, "held");
-  assert.equal(readHolds(w.stateDir)[0]?.cap, "daily");
+  assert.equal(capped(readHolds(w.stateDir)[0])?.cap, "daily");
 });
 
 test("concurrent calls hold on whichever settle takes the spend past the run cap", async () => {
@@ -330,11 +343,11 @@ test("concurrent calls hold on whichever settle takes the spend past the run cap
   const ceiling = { ceilingUsd: CEILING, provider: "scripted", route: ROUTE };
   const first = budget.reserve(CEILING, "the first call", ROUTE);
   const second = budget.reserve(CEILING, "the second call", ROUTE);
-  assert.equal(budget.settle(first, 0.06, undefined, ceiling), undefined, "$0.06 of $0.10");
+  assert.equal(budget.settle(first, 0.06, { ceiling }), undefined, "$0.06 of $0.10");
   // The second meets its estimate, yet it is the settle that breaks the cap.
-  const hold = budget.settle(second, 0.05, undefined, ceiling);
-  assert.equal(hold?.cap, "run");
-  assert.ok(Math.abs((hold?.spentUsd ?? 0) - 0.11) < 1e-9);
+  const hold = budget.settle(second, 0.05, { ceiling });
+  assert.equal(capped(hold)?.cap, "run");
+  assert.ok(Math.abs((capped(hold)?.spentUsd ?? 0) - 0.11) < 1e-9);
   assert.match(hold?.why ?? "", /within its \$0\.0500 estimate/);
   assert.equal(readHolds(w.stateDir).length, 1, "one hold for one broken cap");
 });
@@ -353,9 +366,9 @@ test("a ledger limit is judged on settled spend, not on reservations still open"
     const first = budget.reserve(CEILING, "the first call", ROUTE);
     const second = budget.reserve(CEILING, "the second call", ROUTE);
     // $0.06 settled and $0.05 still reserved: $0.11 against the $0.10 daily limit, but not spent.
-    assert.equal(budget.settle(first, 0.06, undefined, ceiling), undefined, what);
-    const hold = budget.settle(second, secondUsd, undefined, ceiling);
-    assert.equal(hold?.cap, held ? "daily" : undefined, what);
+    assert.equal(budget.settle(first, 0.06, { ceiling }), undefined, what);
+    const hold = budget.settle(second, secondUsd, { ceiling });
+    assert.equal(capped(hold)?.cap, held ? "daily" : undefined, what);
     assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), held, what);
   }
 });
@@ -532,7 +545,7 @@ test("a settle above the route's estimate that breaks the daily limit holds with
   const ledger = SpendLedger.fromSettings(w.settings, { env: {} });
   await still(paidScript({ costUsd: 0.08 }), { ...w, ledger });
   const [hold] = readHolds(w.stateDir);
-  assert.deepEqual([hold?.reason, hold?.cap], ["cap-broken", "daily"]);
+  assert.deepEqual([hold?.reason, capped(hold)?.cap], ["cap-broken", "daily"]);
 });
 
 test("a free call above its route's estimate holds nothing", async () => {

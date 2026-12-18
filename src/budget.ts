@@ -1,6 +1,37 @@
 import { InputError } from "./errors.ts";
 import { currentRunScope, type Journal } from "./runs/journal.ts";
-import type { Hold, ProjectSpend, ReserveMeta, SpendLedger } from "./spend.ts";
+import type {
+  CreditSpend,
+  CreditUse,
+  Hold,
+  ProjectSpend,
+  ReserveMeta,
+  SpendLedger,
+} from "./spend.ts";
+
+/** Adds one metered call settled at `usd` to `sums`, kept sorted by provider, priced first. */
+export function addCredits(
+  sums: CreditSpend[],
+  provider: string,
+  usd: number,
+  use: CreditUse,
+): void {
+  let sum = sums.find((s) => s.provider === provider && s.estimated === use.estimated);
+  if (sum === undefined) {
+    sum = { provider, credits: 0, usd: 0, estimated: use.estimated };
+    sums.push(sum);
+    sums.sort((a, b) =>
+      a.provider !== b.provider
+        ? a.provider < b.provider
+          ? -1
+          : 1
+        : Number(a.estimated) - Number(b.estimated),
+    );
+  }
+  sum.usd += usd;
+  if (use.credits === null) sum.uncounted = (sum.uncounted ?? 0) + 1;
+  else sum.credits += use.credits;
+}
 
 /**
  * Bounded spend: every provider call reserves against the run's cap first and is refused if it
@@ -76,6 +107,7 @@ export class Budget {
   readonly ledger: SpendLedger | undefined;
   private spent = 0;
   private reserved = 0;
+  private readonly creditSpend: CreditSpend[] = [];
 
   /**
    * What the run's paid calls the journal does not answer cost in the ledger when this budget was
@@ -157,38 +189,48 @@ export class Budget {
   settle(
     reservation: Reservation,
     actualUsd: number,
-    requestId?: string,
-    ceiling?: SettleCeiling,
+    options: {
+      requestId?: string | undefined;
+      ceiling?: SettleCeiling | undefined;
+      credits?: CreditUse | undefined;
+    } = {},
   ): Hold | undefined {
+    const { requestId, ceiling, credits } = options;
     if (reservation.settled) throw new Error("reservation already settled");
     reservation.settled = true;
     this.reserved -= reservation.amountUsd;
     this.spent += actualUsd;
+    if (credits !== undefined && ceiling !== undefined)
+      addCredits(this.creditSpend, ceiling.provider, actualUsd, credits);
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
-    this.ledger.settle(reservation.ledgerId, actualUsd, requestId);
+    this.ledger.settle(reservation.ledgerId, actualUsd, { requestId, credits });
     if (ceiling === undefined) return undefined;
     // Every paid settle is checked, one at or under its estimate too: calls settling in any order
     // after an overshoot elsewhere can be the one that takes the spend past a cap (#1192).
     const broken = this.ledger.brokenCap(this.spent, this.capUsd, actualUsd);
     if (broken === undefined) return undefined;
-    const usd = (n: number) => `$${n.toFixed(4)}`;
-    const versus =
-      actualUsd > ceiling.ceilingUsd + 1e-9
-        ? `above its ${usd(ceiling.ceilingUsd)} estimate`
-        : `within its ${usd(ceiling.ceilingUsd)} estimate after other calls cost more than theirs`;
     return this.ledger.hold({
+      reason: "cap-broken",
       provider: ceiling.provider,
       runId: currentRunScope()?.journal?.runId ?? "",
-      ledgerUsd: ceiling.ceilingUsd,
-      providerUsd: actualUsd,
-      gapUsd: actualUsd - ceiling.ceilingUsd,
-      reason: "cap-broken",
-      route: ceiling.route,
-      cap: broken.cap,
-      capUsd: broken.capUsd,
-      spentUsd: broken.spentUsd,
-      why: `a call on route ${ceiling.route} settled at ${usd(actualUsd)}, ${versus}, and ${broken.says}`,
+      how: "settled",
+      calls: [{ route: ceiling.route, estimateUsd: ceiling.ceilingUsd, costUsd: actualUsd }],
+      broken,
+      caps: { runUsd: this.capUsd, limits: this.ledger.limitsOf() },
     });
+  }
+
+  /** The credits this run's calls consumed per provider and basis, sorted by provider. */
+  credits(): CreditSpend[] {
+    return this.creditSpend.map((c) => ({ ...c }));
+  }
+
+  /**
+   * Counts a metered call answered before this run (the journal) in the run's credits, beside
+   * `addPrior`, which counts its USD: it is not settled again.
+   */
+  addPriorCredits(provider: string, usd: number, use: CreditUse): void {
+    addCredits(this.creditSpend, provider, usd, use);
   }
 
   /** Counts spend made before this run, already in any ledger, against the run's cap. */

@@ -6,14 +6,15 @@ Follow this when a developer new to Assetgrove asks for assets, from their first
 
 1. One ask per message, a few short sentences. No tables, no file paths, no command output.
 2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
-3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
+3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. A pick's form also approves the keep: one form per keep. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When they come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
+7. A call answering `running: true` is still going: call `runs_result` from `collect` until it returns the result; never repeat it, poll a shell or read files.
 
 ## 1. Hello, and what setup changes
 
-1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else what `npm view @clockgrove/assetgrove version` prints; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D, or `openrouter,tripo`). Look at the game yourself.
+1. Check read-only. With nothing installed, run `npx -y -p @clockgrove/assetgrove@<version> assetgrove <command>`, `<version>` the one they named, else this skill's `metadata.version`, never npm's `latest`; pin it everywhere after. Run `--version`, then `doctor --json`, then `init --directory . --lfs-hooks --preview --json`. Pass `--profile-preset model-3d` for 3D models (`painted` for stills, `sprite-32` for pixel sprites), `--real-subjects` for real pets, people or objects, and `--providers` naming every provider the work needs (`vercel-ai-gateway,tripo` for 3D, or `openrouter,tripo`). Look at the game yourself.
 2. Send the opening as one short paragraph: no list, no file, folder, branch or tool names.
    - What happens: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right."
    - The cost line (rule 6). Name a total only from `init`'s `prices`.
@@ -61,10 +62,10 @@ Do this per provider, only when the next step first calls it: usually `vercel-ai
 1. Step 5 for `tripo`, which receives the painted pictures, not the photos.
 2. Write each `character-3d` spec ([3D specs](specs-3d.md)). `estimate` each `stage` and read `plan.clips`: start with the families whose `delivery` is `direct`, and say which may come back missing (`map`) or will (`cannot`), offering them later.
 3. After the step 6 picks, say the price, then call `spend_batch` with every subject's `stage` run and call each run.
-4. Send the `previews`: each `.usdz` turns in the chat, and from Files stands in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
+4. Send the `previews`: each `.usdz` turns in the chat, and from Files stands in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`: one form per keep.
 
 ## 8. Approved, and in the game
 
-1. "Picking chose an option. Approving puts it in your game." Call `approve`.
+1. "Picking chose an option. Approving puts it in your game." A pick's form with Final on does both; for a pick left not final, call `approve`.
 2. Place it with [the Three.js guide](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md). Ask before adding a file or a dependency.
 3. Close with the day's spend from `spend` (`status`), all at their providers, none to Assetgrove, and what comes next.

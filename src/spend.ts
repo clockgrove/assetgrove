@@ -9,7 +9,7 @@ import {
   readSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { BudgetExceededError } from "./budget.ts";
+import { BudgetExceededError, addCredits } from "./budget.ts";
 import { WORK_ITEM_ENV, workItemEnv, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
@@ -78,6 +78,14 @@ export interface SpendLimitStatus {
   source: LimitSource;
   spentUsd: number;
   remainingUsd: number;
+  /**
+   * The credits behind `spentUsd`, per provider and basis, for calls whose provider meters in
+   * credits: counted over the same reservations as `spentUsd`. Set by `status()` when any
+   * metered call is among them.
+   */
+  credits?: CreditSpend[];
+  /** The part of `spentUsd` that is an estimate from list prices; set only when some is. */
+  spentEstimatedUsd?: number;
 }
 
 export interface SpendStatus {
@@ -91,6 +99,41 @@ export interface SpendStatus {
   limits: SpendLimitStatus[];
   /** The target's total against the profile's `spend.projectLimitUsd`; null when it sets none. */
   project: ProjectSpend | null;
+}
+
+/**
+ * What a provider's calls consumed in its own credits, with the USD they settled at. Calls priced
+ * at the set rate and calls settled at a list estimate are never summed together: each basis is
+ * its own entry, so each dollar figure has one basis.
+ */
+export interface CreditSpend {
+  provider: string;
+  credits: number;
+  usd: number;
+  /** These calls settled at an estimate from list prices, not at a reported cost. */
+  estimated: boolean;
+  /** Calls whose provider reported no credit count: their credits are unavailable, not 0. */
+  uncounted?: number;
+}
+
+/** The part of a dollar total that is an estimate from list prices: the estimated credit spend's USD. */
+export function estimatedUsd(credits: readonly CreditSpend[] | undefined): number {
+  return (credits ?? []).reduce((sum, c) => sum + (c.estimated ? c.usd : 0), 0);
+}
+
+/**
+ * The words a dollar total carries when part of it is an estimate from list prices: empty when
+ * none is, so a total that mixes charges and estimates is never read as all charges.
+ */
+export function estimateClause(credits: readonly CreditSpend[] | undefined): string {
+  const part = estimatedUsd(credits);
+  return part > 0 ? `, $${part.toFixed(4)} of it an estimate from list prices` : "";
+}
+
+/** One metered call: its credits, null when the provider reported none, and its USD's basis. */
+export interface CreditUse {
+  credits: number | null;
+  estimated: boolean;
 }
 
 /**
@@ -149,9 +192,11 @@ export class SpendLimitError extends BudgetExceededError {
     this.limitUsd = status.limitUsd;
     this.spentUsd = status.spentUsd;
     this.ledger = ledger;
+    const estimate = estimateClause(status.credits);
     this.message =
       `refused: ${what} needs $${requestedUsd.toFixed(4)} but the ${limitLabel(status)} has ` +
-      `$${status.spentUsd.toFixed(4)} spent and $${status.remainingUsd.toFixed(4)} left ` +
+      `$${status.spentUsd.toFixed(4)} spent${estimate === "" ? "" : `${estimate},`} and ` +
+      `$${status.remainingUsd.toFixed(4)} left ` +
       `(spend ledger ${ledger})`;
   }
 }
@@ -173,7 +218,16 @@ type Entry =
       target?: string;
       amountUsd: number;
     } & ReserveMeta)
-  | { op: "settle"; id: string; at: string; costUsd: number; requestId?: string };
+  | {
+      op: "settle";
+      id: string;
+      at: string;
+      costUsd: number;
+      requestId?: string;
+      /** Set on a metered call's settlement: null when its provider reported no count. */
+      credits?: number | null;
+      estimated?: boolean;
+    };
 
 /** What a reservation names beside its route: the provider, the run and the call (design section 3). */
 export interface ReserveMeta {
@@ -226,6 +280,13 @@ export interface LedgerEntry {
   settledAt?: string;
   /** The provider's own request ID for the call, when the settlement records one. */
   requestId?: string;
+  /**
+   * The credits the call consumed in its provider's unit, when its settlement records them; null
+   * for a metered call whose provider reported no count.
+   */
+  credits?: number | null;
+  /** Its settlement was an estimate. */
+  estimated?: boolean;
 }
 
 /** A cap as the settings set it, and the profile's lower value when it has one. */
@@ -258,6 +319,9 @@ interface Rec {
   live: boolean;
   /** Its place in the ledger among the reservations read. */
   seq: number;
+  provider: string;
+  /** What its settlement reports in credits, when its provider meters them. */
+  metered?: CreditUse;
 }
 
 /** The spend inside the daily window, on the work item, and on the target. */
@@ -270,6 +334,7 @@ class LedgerCache {
   private ino = 0;
   private recs = new Map<string, Rec>();
   private settled = new Map<string, number>();
+  private meters = new Map<string, CreditUse>();
   /** Dated reservations by time; those before `head` are outside the window. */
   private sorted: Rec[] = [];
   private head = 0;
@@ -292,6 +357,7 @@ class LedgerCache {
     this.offset = 0;
     this.recs.clear();
     this.settled.clear();
+    this.meters.clear();
     this.sorted = [];
     this.head = 0;
     this.since = Number.NEGATIVE_INFINITY;
@@ -322,7 +388,18 @@ class LedgerCache {
     for (const entry of entries) {
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
+        // A later settle with no credits (reconcile's, at the looked-up cost) keeps the credits
+        // and is no longer an estimate, as `entries()` reads it.
+        const prior = this.meters.get(entry.id);
+        const use =
+          entry.credits !== undefined
+            ? { credits: entry.credits, estimated: entry.estimated === true }
+            : prior !== undefined
+              ? { credits: prior.credits, estimated: entry.estimated === true }
+              : undefined;
+        if (use !== undefined) this.meters.set(entry.id, use);
         const rec = this.recs.get(entry.id);
+        if (rec !== undefined && use !== undefined) rec.metered = use;
         if (rec === undefined) continue;
         const delta = entry.costUsd - rec.cost;
         // As the whole-file check did, a reservation counts each earlier one at its last settlement,
@@ -344,6 +421,10 @@ class LedgerCache {
         target: entry.target,
         live: at > this.since,
         seq: this.seq++,
+        provider: entry.provider ?? "",
+        ...(this.meters.has(entry.id) && {
+          metered: this.meters.get(entry.id)!,
+        }),
       };
       this.recs.set(entry.id, rec);
       added.push({ id: entry.id, rec, before: [this.daily, this.item, this.project(target)] });
@@ -386,6 +467,24 @@ class LedgerCache {
       if (target !== undefined && rec.target === target) project += rec.cost;
     }
     return [daily, item, project];
+  }
+
+  /** The metered calls' credits over each limit's scope, the reservations its `spentUsd` counts. */
+  credits(target: string | undefined): Record<SpendLimitName, CreditSpend[]> {
+    const out: Record<SpendLimitName, CreditSpend[]> = {
+      daily: [],
+      "work-item": [],
+      project: [],
+    };
+    for (const rec of this.recs.values()) {
+      const use = rec.metered;
+      if (use === undefined) continue;
+      if (rec.live) addCredits(out.daily, rec.provider, rec.cost, use);
+      if (this.counts(rec)) addCredits(out["work-item"], rec.provider, rec.cost, use);
+      if (target !== undefined && rec.target === target)
+        addCredits(out.project, rec.provider, rec.cost, use);
+    }
+    return out;
   }
 
   private recost(rec: Rec, cost: number): void {
@@ -551,12 +650,21 @@ export class SpendLedger {
   status(): SpendStatus {
     this.cache.sync(this.path, this.now().getTime() - DAY_MS);
     const limits = this.limits(...this.cache.sums(this.target));
+    const credits = this.cache.credits(this.target);
     return {
       ledger: this.path,
       caps: { ...this.options.caps },
       workItem: this.workItem ?? null,
       target: this.target ?? null,
-      limits,
+      limits: limits.map((l) => {
+        if (credits[l.limit].length === 0) return l;
+        const estimated = estimatedUsd(credits[l.limit]);
+        return {
+          ...l,
+          credits: credits[l.limit],
+          ...(estimated > 0 && { spentEstimatedUsd: estimated }),
+        };
+      }),
       project: projectSpend(limits, 0) ?? null,
     };
   }
@@ -705,11 +813,17 @@ export class SpendLedger {
   entries(): LedgerEntry[] {
     const entries = this.read();
     const settles = new Map<string, Extract<Entry, { op: "settle" }>>();
-    for (const e of entries) if (e.op === "settle") settles.set(e.id, e);
+    const settledCredits = new Map<string, number | null>();
+    for (const e of entries) {
+      if (e.op !== "settle") continue;
+      settles.set(e.id, e);
+      if (e.credits !== undefined) settledCredits.set(e.id, e.credits);
+    }
     const out: LedgerEntry[] = [];
     for (const e of entries) {
       if (e.op !== "reserve") continue;
       const settle = settles.get(e.id);
+      const credits = settledCredits.get(e.id);
       out.push({
         id: e.id,
         at: e.at,
@@ -722,6 +836,8 @@ export class SpendLedger {
         amountUsd: e.amountUsd,
         ...(settle !== undefined && { costUsd: settle.costUsd, settledAt: settle.at }),
         ...(typeof settle?.requestId === "string" && { requestId: settle.requestId }),
+        ...(credits !== undefined && { credits }),
+        ...(settle?.estimated === true && { estimated: true }),
       });
     }
     return out;
@@ -731,19 +847,29 @@ export class SpendLedger {
    * Records what a reserved call actually cost, and the provider's own request ID for the call
    * when it gave one (reconcile looks the call up by it).
    */
-  settle(id: string, costUsd: number, requestId?: string): void {
+  settle(
+    id: string,
+    costUsd: number,
+    options: {
+      requestId?: string | undefined;
+      credits?: CreditUse | undefined;
+    } = {},
+  ): void {
+    const { requestId, credits } = options;
     this.append({
       op: "settle",
       id,
       at: this.now().toISOString(),
       costUsd,
       ...(requestId !== undefined && { requestId }),
+      ...(credits !== undefined && { credits: credits.credits }),
+      ...(credits?.estimated === true && { estimated: true }),
     });
   }
 
-  /** Appends a spend hold beside this ledger (`<stateDir>/holds.jsonl`) and returns it. */
-  hold(hold: Omit<Hold, "id" | "at">): Hold {
-    return appendHold(dirname(this.path), hold, this.now());
+  /** Appends the spend hold `holdOf` builds for a finding, beside this ledger (`<stateDir>/holds.jsonl`), and returns it. */
+  hold(finding: HoldFinding): Hold {
+    return appendHold(dirname(this.path), holdOf(finding), this.now());
   }
 
   private assertFits(limits: SpendLimitStatus[], amountUsd: number, what: string): void {
@@ -855,7 +981,13 @@ function isEntry(value: unknown): value is Entry {
       (e["target"] === undefined || typeof e["target"] === "string") &&
       ["provider", "runId", "callKey"].every((k) => e[k] === undefined || typeof e[k] === "string")
     );
-  return e["op"] === "settle" && typeof e["costUsd"] === "number" && Number.isFinite(e["costUsd"]);
+  return (
+    e["op"] === "settle" &&
+    typeof e["costUsd"] === "number" &&
+    Number.isFinite(e["costUsd"]) &&
+    (e["credits"] === undefined || e["credits"] === null || typeof e["credits"] === "number") &&
+    (e["estimated"] === undefined || typeof e["estimated"] === "boolean")
+  );
 }
 
 /** The project limit among `limits` as `ProjectSpend`, asked `forecastUsd`; undefined without one. */
@@ -891,12 +1023,29 @@ function profileLimit(value: unknown, field: string): number | undefined {
 }
 
 /**
- * A spend hold (design section 3): reconciling a run found the provider's own usage further from
- * the ledger than the margin, or a call settled above its estimate and the spend broke a cap a
- * person confirmed (#1192). Holds are appended to `<stateDir>/holds.jsonl`; every paid run is
- * refused (exit 3 `spend_hold`) while one is not listed in the settings' `spend.acknowledgedHolds`.
+ * A spend hold (design section 3). Holds are appended to `<stateDir>/holds.jsonl`; every paid run
+ * is refused (exit 3 `spend_hold`) while one is not listed in the settings' `spend.acknowledgedHolds`.
+ * Every hold names its reason and says why in plain words; `holdOf` builds them all.
  */
-export interface Hold {
+export type Hold = HoldFields &
+  (
+    | { reason: "reconcile-gap" }
+    | {
+        /**
+         * A cost settled or found above its estimate took the spend past a confirmed cap it was
+         * within before (`ledgerUsd` the estimate, `providerUsd` the cost).
+         */
+        reason: "cap-broken";
+        /** The cap the spend broke: the run's, or a ledger limit (`daily`, `work-item`, `project`). */
+        cap: "run" | SpendLimitName;
+        /** That cap's limit, in USD. */
+        capUsd: number;
+        /** The spend against that cap after the settle, in USD. */
+        spentUsd: number;
+      }
+  );
+
+interface HoldFields {
   /** 16 hex digits; a person lists it in `spend.acknowledgedHolds` to clear the hold. */
   id: string;
   at: string;
@@ -905,22 +1054,90 @@ export interface Hold {
   ledgerUsd: number;
   providerUsd: number;
   gapUsd: number;
-  /**
-   * `cap-broken` for a call that settled above its route's estimate and left the spend past a
-   * confirmed cap (`ledgerUsd` the estimate, `providerUsd` the settled cost); `settle-above-ceiling`
-   * on holds recorded before #1192, which still block; absent for a reconcile mismatch.
-   */
-  reason?: "settle-above-ceiling" | "cap-broken";
-  /** The call's route (`<providerId>:<operation>:<model>`), for a settle above the ceiling. */
+  /** The call's route (`<providerId>:<operation>:<model>`), when the hold is for one route. */
   route?: string;
-  /** The cap the spend broke: the run's, or a ledger limit (`daily`, `work-item`, `project`). */
-  cap?: "run" | SpendLimitName;
-  /** That cap's limit, in USD. */
-  capUsd?: number;
-  /** The spend against that cap after the settle, in USD. */
-  spentUsd?: number;
+  /** The caps the run confirmed when the hold was raised. */
+  caps: RunCaps;
   /** Why the hold was raised, in plain words. */
-  why?: string;
+  why: string;
+}
+
+/** A hold before it is recorded with its id and time. */
+export type NewHold = WithoutIdentity<Hold>;
+type WithoutIdentity<H> = H extends unknown ? Omit<H, "id" | "at"> : never;
+
+/** What a hold is raised for: a gap above the reconcile margin, or a cap the costs broke. */
+export type HoldFinding =
+  | {
+      reason: "reconcile-gap";
+      provider: string;
+      runId: string;
+      ledgerUsd: number;
+      providerUsd: number;
+      marginUsd: number;
+      caps: RunCaps;
+    }
+  | {
+      reason: "cap-broken";
+      provider: string;
+      runId: string;
+      /** `settled`: a call settled at its cost; `found`: reconcile looked its cost up. */
+      how: "settled" | "found";
+      /** The calls whose cost passed what the ledger counted: each one's estimate and cost. */
+      calls: { route?: string; estimateUsd: number; costUsd: number }[];
+      broken: BrokenCap;
+      caps: RunCaps;
+    };
+
+/** The one builder of a hold and its `why`. */
+export function holdOf(finding: HoldFinding): NewHold {
+  const usd = (n: number) => `$${n.toFixed(4)}`;
+  const { provider, runId, caps } = finding;
+  if (finding.reason === "reconcile-gap") {
+    const { ledgerUsd, providerUsd, marginUsd } = finding;
+    const gapUsd = Math.abs(providerUsd - ledgerUsd);
+    return {
+      reason: "reconcile-gap",
+      provider,
+      runId,
+      ledgerUsd,
+      providerUsd,
+      gapUsd,
+      caps,
+      why: `the provider's usage is ${usd(providerUsd)} and the ledger's ${usd(ledgerUsd)}, a gap of ${usd(gapUsd)}, above the ${usd(marginUsd)} reconcile margin`,
+    };
+  }
+  const { calls, broken, how } = finding;
+  const estimateUsd = calls.reduce((sum, c) => sum + c.estimateUsd, 0);
+  const costUsd = calls.reduce((sum, c) => sum + c.costUsd, 0);
+  const one = calls.length === 1 ? calls[0] : undefined;
+  let what: string;
+  if (one === undefined) {
+    what = `${calls.length} calls were found to cost ${usd(costUsd)} together, against ${usd(estimateUsd)} estimated`;
+  } else {
+    const call = one.route === undefined ? "a call" : `a call on route ${one.route}`;
+    const versus =
+      one.costUsd > one.estimateUsd + EPSILON
+        ? `above its ${usd(one.estimateUsd)} estimate`
+        : `within its ${usd(one.estimateUsd)} estimate${how === "settled" ? " after other calls cost more than theirs" : ""}`;
+    what = `${call} ${how === "settled" ? "settled at" : "was found to cost"} ${usd(one.costUsd)}, ${versus}`;
+  }
+  const routes = [...new Set(calls.map((c) => c.route))];
+  const route = routes.length === 1 ? routes[0] : undefined;
+  return {
+    reason: "cap-broken",
+    provider,
+    runId,
+    ledgerUsd: estimateUsd,
+    providerUsd: costUsd,
+    gapUsd: costUsd - estimateUsd,
+    ...(route !== undefined && { route }),
+    cap: broken.cap,
+    capUsd: broken.capUsd,
+    spentUsd: broken.spentUsd,
+    caps,
+    why: `${what}, and ${broken.says}`,
+  };
 }
 
 /** The limits a ledger applies, as numbers: what a run's reconcile rebuilds its ledger with. */
@@ -930,6 +1147,12 @@ export interface LedgerLimits {
   workItem?: string;
   projectUsd?: number;
   target?: string;
+}
+
+/** The caps a run confirmed: its own and the spend ledger's limits, as the run applied them. */
+export interface RunCaps {
+  runUsd: number;
+  limits: LedgerLimits;
 }
 
 /** A cap a person confirmed that the spend has passed, with how to say so. */
@@ -972,14 +1195,6 @@ export function brokenCap(
   };
 }
 
-/** What a hold says is wrong, in plain words. */
-export function holdWhy(hold: Hold): string {
-  if (hold.why !== undefined) return hold.why;
-  if (hold.reason === "settle-above-ceiling")
-    return `a call settled at $${hold.providerUsd.toFixed(4)}, above its $${hold.ledgerUsd.toFixed(4)} estimate`;
-  return "the provider's own usage differs from the spend ledger by more than the reconcile margin";
-}
-
 export const HOLDS_FILE = "holds.jsonl";
 
 /** `<stateDir>/holds.jsonl`. */
@@ -1005,11 +1220,7 @@ export function readHolds(stateDir: string): Hold[] {
 }
 
 /** Appends a hold with a new id and returns it. */
-export function appendHold(
-  stateDir: string,
-  hold: Omit<Hold, "id" | "at">,
-  now: Date = new Date(),
-): Hold {
+export function appendHold(stateDir: string, hold: NewHold, now: Date = new Date()): Hold {
   const recorded: Hold = { id: randomBytes(8).toString("hex"), at: now.toISOString(), ...hold };
   appendJsonLine(holdsPath(stateDir), recorded, "spend holds");
   return recorded;
@@ -1027,7 +1238,7 @@ export class SpendHoldError extends Error {
   readonly holds: Hold[];
   constructor(holds: Hold[]) {
     const ids = holds.map((h) => h.id).join(", ");
-    const why = holds.map((h) => `${h.id}: ${holdWhy(h)}`).join("; ");
+    const why = holds.map((h) => `${h.id}: ${h.why}`).join("; ");
     super(
       `refused: spend hold ${ids}: ${why}; after a person has looked, list the id in the developer settings' spend.acknowledgedHolds`,
     );

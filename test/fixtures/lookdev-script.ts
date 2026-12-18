@@ -1,7 +1,8 @@
 /**
  * A scripted look-dev provider for tests and offline runs. Restyle calls answer with their render
  * warmed in colour (so the projected albedo visibly changes); the locate call puts both eyes and
- * the nose on the synthetic quadruped's head in the close-up (`SCRIPT_LOOKDEV_EYES` overrides the reply); groom calls
+ * the nose on the synthetic quadruped's head in the close-up (`SCRIPT_LOOKDEV_EYES` overrides the reply),
+ * but finds nothing when the head's colour is within 32 of the close-up's background in every channel; groom calls
  * answer lengths per region, with a frosted tint for a season named `winter`. Markings calls name
  * no marking, unless `SCRIPT_LOOKDEV_MARKINGS` is `figure` (one marking, "patch", boxed, on the 0..1000 scale, on the middle
  * of each image's figure against its lower part), `vanished` (that marking on the reference only) or a literal reply.
@@ -38,6 +39,30 @@ function figureBox(bytes: Uint8Array): [number, number, number, number] {
       y1 = Math.max(y1, y + 1);
     }
   return x1 <= x0 ? [0, 0, 1, 1] : [x0 / r.width, y0 / r.height, x1 / r.width, y1 / r.height];
+}
+
+const FACE = JSON.stringify({
+  eyes: [
+    { x: 240, y: 250, r: 45 },
+    { x: 270, y: 250, r: 45 },
+  ],
+  nose: { x: 255, y: 240, r: 12 },
+});
+const NOTHING = JSON.stringify({ eyes: [], nose: null });
+
+/** Whether the middle of the image differs from its corner by 32 or more in some channel. */
+function contrasts(bytes: Uint8Array): boolean {
+  const r = decodeImage(bytes);
+  const x0 = Math.floor(r.width * 0.45);
+  const x1 = Math.ceil(r.width * 0.55);
+  const y0 = Math.floor(r.height * 0.45);
+  const y1 = Math.ceil(r.height * 0.55);
+  const mean = [0, 0, 0];
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++)
+      for (let c = 0; c < 3; c++) mean[c]! += r.data[(y * r.width + x) * 4 + c]!;
+  const n = (x1 - x0) * (y1 - y0);
+  return mean.some((sum, c) => Math.abs(sum / n - r.data[c]!) >= 32);
 }
 
 const script: Script = {
@@ -85,18 +110,10 @@ const script: Script = {
       };
     }
     if (request.prompt.includes('"eyes"')) {
-      return {
-        text:
-          process.env["SCRIPT_LOOKDEV_EYES"] ??
-          JSON.stringify({
-            eyes: [
-              { x: 240, y: 250, r: 45 },
-              { x: 270, y: 250, r: 45 },
-            ],
-            nose: { x: 255, y: 240, r: 12 },
-          }),
-        costUsd: 0.001,
-      };
+      const seen =
+        process.env["SCRIPT_LOOKDEV_EYES"] ??
+        (contrasts(request.images[0]!.bytes) ? FACE : NOTHING);
+      return { text: seen, costUsd: 0.001 };
     }
     const winter = /winter coat/.test(request.prompt);
     const lengthMm = Object.fromEntries(

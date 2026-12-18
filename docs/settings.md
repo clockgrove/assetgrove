@@ -40,7 +40,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `extensionSettings`: each listed pack's settings, by package name. See [Pack settings](#pack-settings).
 - `environment.allow`: refused variables allowed for their values. See [Environment](#environment).
 - `audio.loudness`: `target`, `tolerance`, `truePeakCeiling`, `encoderHeadroom`, used where the target profile has no `audio.loudness` ([target-profile.md](target-profile.md#audio)).
-- `audio.ffmpeg`: absolute path of FFmpeg, run under approval: as `audio:ffmpeg` for an `aac` rendition ([audio.md](audio.md#aac-through-ffmpeg)), and as `video:ffmpeg` for a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)) or [turnaround video](turnaround.md#from-a-walk-around-video).
+- `audio.ffmpeg`: absolute path of FFmpeg (unset: the `ffmpeg` on PATH), run under approval: as `audio:ffmpeg` for an `aac` rendition or an Ogg or M4A decode ([audio.md](audio.md#aac-through-ffmpeg)), and as `video:ffmpeg` for a video route's clip ([sheet-import.md](sheet-import.md#the-video-route)) or [turnaround video](turnaround.md#from-a-walk-around-video).
 - `reconcile`: `marginUsd`, `marginPct`, `pendingMaxAgeHours`. See [Reconcile](#reconcile). Default: 0 / 0 / 24.
 - `spend.acknowledgedHolds`: ids of spend holds a person has looked at.
 - `keyGuard.acknowledgedBlobs`: Git blob ids a person has checked hold no live key. See [Tracked keys](#tracked-keys).
@@ -143,7 +143,7 @@ Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Tripo, 
 
 **The route's estimate is the ceiling.** Each call reserves its route's `estimatedCostUsd` first. An adapter's `estimate(request)` may lower the reservation. An estimate above the ceiling refuses the call (exit 3 `cap_refused`), naming the route and `routes.<operation>.estimatedCostUsd`.
 
-**A settle above the ceiling counts.** It counts against the run, work-item and daily caps, shows as an overrun in the result, and holds (`cap-broken`) only past a cap you confirmed, also at reconcile. A failed call keeps its reservation, unless its provider looks up a cost of zero.
+**A settle above the ceiling counts.** A call that costs more than its route's estimate settles at its cost. It counts against the run, work-item and daily caps, shows as an overrun in the result, and holds (`cap-broken`) only past a cap you confirmed, also at reconcile. A failed call keeps its reservation, unless its provider looks up a cost of zero.
 
 ### Default route prices
 
@@ -247,7 +247,7 @@ Spend refusals exit 3:
 
 When a paid run ends, it compares the ledger with the provider's per-call costs. It writes one `reconcile` entry per paid provider to `run.json`, with `status` `unavailable`, `reconciled`, `held`, `pending` or `failed`.
 
-The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`.
+The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`. Without `usdPerCredit`, Tripo settles at the route's list estimate, marked `estimated` with its `credits`. `settings change` `rates` (`--rate provider=<id>,usdPerCredit=<usd>`) writes it.
 
 Reconcile compares only the calls the run journaled, each by its request ID, never an account balance. Another run on the same key cannot raise a hold. A call that can never be looked up is counted in `unmatched`, on neither side. A call settled at its estimate is settled to the looked-up cost and left out of the comparison.
 
@@ -285,7 +285,7 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
 
 The confirmation names each provider's limit kind and amount; its id hashes every value. All or none is written: only those fields, their `confirmedBy.<field path>`, and a missing file or core-adapter entry. A package must resolve from the project with an `api` core accepts, else exit 2 unasked; each shows its version, listed ones `unchanged`.
 

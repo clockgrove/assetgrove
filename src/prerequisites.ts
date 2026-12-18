@@ -5,8 +5,9 @@
  */
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { shellWord } from "./bible-edit.ts";
 import type { Env } from "./env.ts";
 import { gitReadOnlyEnv, keyValue } from "./env.ts";
 import type { ExtensionRegistry } from "./extensions/registry.ts";
@@ -20,7 +21,10 @@ export type PrerequisiteStatus = "ok" | "missing" | "unsupported";
 /** Joins the steps of a fix that takes more than one (`git init, then git lfs install`). */
 export const FIX_STEP_SEPARATOR = ", then ";
 
-/** One prerequisite: whether it holds, what it blocks (`now`, or `<kind>:<name>`) and the fix. */
+/**
+ * One prerequisite: whether it holds, what it blocks (`now`: init; `push`: a push of the library's
+ * media; or `<kind>:<name>`) and the fix.
+ */
 export interface Prerequisite {
   id: string;
   status: PrerequisiteStatus;
@@ -108,7 +112,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
   add({
     id: "git-lfs-hooks",
     status: hooks ? "ok" : "missing",
-    blocks: "now",
+    blocks: "push",
     detail: hooks
       ? "the repository's pre-push hook runs Git LFS"
       : inRepo
@@ -118,20 +122,11 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
       lfsVersion === undefined
         ? `install Git LFS (https://git-lfs.com)${FIX_STEP_SEPARATOR}run git lfs install in the repository`
         : inRepo
-          ? "git lfs install"
+          ? `assetgrove init --directory ${shellWord(resolve(input.targetDir))} --lfs-hooks`
           : `git init${FIX_STEP_SEPARATOR}git lfs install`,
   });
 
-  const minimum = nodeMinimum();
-  const major = Number(process.versions.node.split(".")[0]);
-  const nodeOk = minimum === undefined || major >= minimum;
-  add({
-    id: "node",
-    status: nodeOk ? "ok" : "unsupported",
-    blocks: "now",
-    detail: `Node ${process.versions.node}; Assetgrove needs ${minimum !== undefined ? `${minimum} or later` : "the version its package.json names"}`,
-    fix: minimum !== undefined ? `install Node ${minimum} or later` : "install a current Node",
-  });
+  list.push(nodePrerequisite(process.versions.node, packageEngines()));
 
   const unloaded = new Map((input.extensions?.unloaded ?? []).map((u) => [u.package, u]));
   // A pack that loads but cannot run here (search on darwin-x64) says so in `unsupported`.
@@ -247,14 +242,30 @@ export function readiness(list: Prerequisite[]): {
   };
 }
 
-/** The lowest Node major core's package.json `engines.node` admits (`>=22`). */
-function nodeMinimum(): number | undefined {
+/** The `node` prerequisite for a running `version` against a package.json `engines.node` range (`>=24`). */
+export function nodePrerequisite(version: string, engines: unknown): Prerequisite {
+  const match = /(\d+)/.exec(String(engines ?? ""));
+  const minimum = match ? Number(match[1]) : undefined;
+  const ok = minimum === undefined || Number(version.split(".")[0]) >= minimum;
+  return {
+    id: "node",
+    status: ok ? "ok" : "unsupported",
+    blocks: "now",
+    detail: `Node ${version}; Assetgrove needs ${minimum !== undefined ? `${minimum} or later` : "the version its package.json names"}`,
+    fix: ok
+      ? null
+      : minimum !== undefined
+        ? `install Node ${minimum} or later`
+        : "install a current Node",
+  };
+}
+
+function packageEngines(): unknown {
   try {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       engines?: { node?: unknown };
     };
-    const match = /(\d+)/.exec(String(pkg.engines?.node ?? ""));
-    return match ? Number(match[1]) : undefined;
+    return pkg.engines?.node;
   } catch {
     return undefined;
   }

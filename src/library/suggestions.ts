@@ -109,9 +109,9 @@ export function checkProposal(
   }
 }
 
-function shortValue(value: unknown): string {
-  const text = Array.isArray(value) ? value.join(", ") : String(value ?? "none");
-  return text.length <= 60 ? text : `${text.slice(0, 59)}…`;
+/** A field's value whole, as the form shows it: the phone budget, not a cut, decides what fits. */
+function fieldValue(value: unknown): string {
+  return Array.isArray(value) ? value.join(", ") : String(value ?? "none");
 }
 
 export function acceptRequest(
@@ -140,7 +140,7 @@ export function acceptRequest(
     question: `Accept the suggested ${fields.join(", ")} for ${asset.assetId}?`,
     points: fields.map(
       (field) =>
-        `${field}: ${shortValue(body.baseline[field])} → ${shortValue(body.values[field])}`,
+        `${field}: ${fieldValue(body.baseline[field])} → ${fieldValue(body.values[field])}`,
     ),
     summary: `accept ${fields.join(", ")} suggestions for ${asset.assetId}`,
     details: {

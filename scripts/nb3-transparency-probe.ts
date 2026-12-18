@@ -227,7 +227,7 @@ for (const { variant, repeat, subject } of plan) {
     const requestId =
       typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
     // A cost above the reservation settles with a spend hold, which refuses the next paid run.
-    const hold = budget.settle(reservation, costUsd, requestId, ceiling);
+    const hold = budget.settle(reservation, costUsd, { requestId, ceiling });
     if (hold !== undefined) console.error(`${what}: spend hold ${hold.id}, cost above reservation`);
     const image = result.files.find((f) => f.mediaType.startsWith("image/"));
     const measured: Partial<CallResult> = {};

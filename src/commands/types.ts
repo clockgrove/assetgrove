@@ -58,6 +58,11 @@ export interface JsonSchemaObject {
 
 /** What a run of a command is given besides its arguments. */
 export interface RunContext {
+  /**
+   * Aborted to stop the run in-process (an MCP task's cancellation); the run starts no new paid
+   * call after it and ends exit 4 as a stop does.
+   */
+  signal?: AbortSignal;
   /** The developer settings, loaded for each CLI command and MCP tool call (src/commands/context.ts). */
   settings: Settings;
   /**
@@ -91,6 +96,11 @@ export interface RunContext {
    * `notifications/progress` for a request that carries a progressToken).
    */
   progress?: (update: { progress: number; total: number; message: string }) => void;
+  /**
+   * Called once a run is on disk and running. The MCP server uses it to name a run that is still
+   * going when it answers early; the CLI sets none.
+   */
+  runStarted?: (run: { runId: string; runDir: string }) => void;
   /**
    * Where a command's machine-readable events go while it runs (the CLI's `--json` writes each as
    * one JSON line on stderr, stdout keeping its one result document); absent when no one reads them.

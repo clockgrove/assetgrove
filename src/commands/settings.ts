@@ -206,15 +206,27 @@ export interface LimitArg {
   acceptUnlimited?: boolean;
 }
 
+/** One provider's rate as the tool's `rates` argument names it. */
+export interface RateArg {
+  provider: string;
+  usdPerCredit?: number;
+}
+
 /** The options of `settings change`, which `extensions add` takes too. */
 export interface SettingsChangeArgs {
   runUsd?: number;
   dailyUsd?: number;
   workItemUsd?: number;
+  /** The absolute path of the FFmpeg executable (audio.ffmpeg). */
+  ffmpeg?: string;
   /** The CLI's `--limit`, one per provider: `provider=<id>,kind=<kind>[,usd=...][,period=...]`. */
   limit?: string[];
   /** The tool's limits, one per provider. */
   limits?: LimitArg[];
+  /** The CLI's `--rate`, one per provider: `provider=<id>[,usdPerCredit=<usd>]`. */
+  rate?: string[];
+  /** The tool's rates, one per provider. */
+  rates?: RateArg[];
   /** Refused environment variables to add to `environment.allow`. */
   allowEnvironment?: string[];
   acknowledgeHolds?: string[];
@@ -230,23 +242,37 @@ export const LIMIT_FLAG_FORMAT =
   "provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]";
 
 /**
- * One `--limit` value as the limit it names. Each part is `<key>=<value>`, split at commas, each
- * key given once; exit 2 for any other key, a part with no `=`, a missing provider or kind, an
- * amount that is not a number or an `acceptUnlimited` that is not true or false.
+ * The `<key>=<value>` parts of one flag value, split at commas, values trimmed; exit 2 for a part
+ * with no `=`, a key outside `keys` or a key given twice.
  */
-function limitOfFlag(text: string): LimitArg {
-  const bad = (why: string) =>
-    new InputError(`--limit "${text}" ${why}; write it as ${LIMIT_FLAG_FORMAT}`);
+function flagPairs(
+  flag: string,
+  text: string,
+  keys: readonly string[],
+  format: string,
+): Map<string, string> {
+  const bad = (why: string) => new InputError(`${flag} "${text}" ${why}; write it as ${format}`);
   const parts = new Map<string, string>();
   for (const part of text.split(",")) {
     const at = part.indexOf("=");
     const key = (at < 0 ? part : part.slice(0, at)).trim();
     if (at < 0) throw bad(`has "${part}", which names no value`);
-    if (!(LIMIT_KEYS as readonly string[]).includes(key))
-      throw bad(`has the unknown key "${key}" (the keys are ${LIMIT_KEYS.join(", ")})`);
+    if (!keys.includes(key))
+      throw bad(`has the unknown key "${key}" (the keys are ${keys.join(", ")})`);
     if (parts.has(key)) throw bad(`gives ${key} twice`);
     parts.set(key, part.slice(at + 1).trim());
   }
+  return parts;
+}
+
+/**
+ * One `--limit` value as the limit it names; exit 2 for a bad pair (see `flagPairs`), a missing
+ * provider or kind, an amount that is not a number or an `acceptUnlimited` that is not true or false.
+ */
+function limitOfFlag(text: string): LimitArg {
+  const bad = (why: string) =>
+    new InputError(`--limit "${text}" ${why}; write it as ${LIMIT_FLAG_FORMAT}`);
+  const parts = flagPairs("--limit", text, LIMIT_KEYS, LIMIT_FLAG_FORMAT);
   const provider = parts.get("provider");
   const kind = parts.get("kind");
   if (provider === undefined || provider === "") throw bad("names no provider");
@@ -265,6 +291,22 @@ function limitOfFlag(text: string): LimitArg {
     ...(period !== undefined && { period }),
     ...(accept !== undefined && { acceptUnlimited: accept === "true" }),
   };
+}
+
+/** How one `--rate` value is written. */
+export const RATE_FLAG_FORMAT = "provider=<id>[,usdPerCredit=<usd>]";
+
+/** One `--rate` value as the rate it names; exit 2 for another key, no provider or a non-number. */
+function rateOfFlag(text: string): RateArg {
+  const bad = (why: string) =>
+    new InputError(`--rate "${text}" ${why}; write it as ${RATE_FLAG_FORMAT}`);
+  const parts = flagPairs("--rate", text, ["provider", "usdPerCredit"], RATE_FLAG_FORMAT);
+  const provider = parts.get("provider");
+  if (provider === undefined || provider === "") throw bad("names no provider");
+  const rate = parts.get("usdPerCredit");
+  if (rate !== undefined && (rate === "" || !Number.isFinite(Number(rate))))
+    throw bad(`has usdPerCredit "${rate}", which is not a number`);
+  return { provider, ...(rate !== undefined && { usdPerCredit: Number(rate) }) };
 }
 
 /**
@@ -290,9 +332,17 @@ export function proposedChange(
       },
     }),
   );
+  const rates = [...(args.rate ?? []).map(rateOfFlag), ...(args.rates ?? [])].map(
+    ({ provider, usdPerCredit }) => ({
+      provider,
+      ...(usdPerCredit !== undefined && { usdPerCredit }),
+    }),
+  );
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(args.ffmpeg !== undefined && { ffmpeg: args.ffmpeg }),
     ...(limits.length > 0 && { limits }),
+    ...(rates.length > 0 && { rates }),
     // Each name is bound to its value here, never to one the caller gives.
     ...(args.allowEnvironment !== undefined && {
       allowEnvironment: args.allowEnvironment.map(
@@ -445,12 +495,16 @@ export const settingsChangeCommand = defineCommand<SettingsChangeArgs>({
   name: "settings change",
   tool: "settings_change",
   summary:
-    "propose caps, provider limits, allowed environment variables, hold or file acknowledgements or extension packs for a person to confirm once",
+    "propose caps, the FFmpeg path, provider limits and rates, allowed environment variables, hold or file acknowledgements or extension packs for a person to confirm once",
   details: `Proposes a change to the developer settings that only a person's confirmation writes,
-all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), a limit for
+all of it in one confirmation: the caps (--run-usd, --daily-usd, --work-item-usd), the FFmpeg executable (--ffmpeg <absolute path>, written to
+audio.ffmpeg), a limit for
 each provider named (--limit ${LIMIT_FLAG_FORMAT},
 repeatable, one per provider; the tool's limits argument, a list of {provider, kind, usd?,
-period?, acceptUnlimited?}), refused environment variables to allow (--allow-environment <name>, written
+period?, acceptUnlimited?}), a USD price per credit for each provider named (--rate ${RATE_FLAG_FORMAT},
+repeatable; the tool's rates argument, a list of {provider, usdPerCredit?}; a rate with no value stays
+unset and the provider's spend is reported in credits; the form field is rate<N>UsdPerCredit and may
+be left blank, written as providers.<id>.usdPerCredit), refused environment variables to allow (--allow-environment <name>, written
 to environment.allow bound to the value each has here, as the form shows it: a URL without
 credentials or query, a file's path and sha256, a secret's sha256; a different value is refused
 again; only a variable refused here now can be named), spend holds to acknowledge
@@ -476,14 +530,14 @@ terminal); error.confirmation holds that command (confirmCommand), the field pat
 confirmation_required and write nothing. Declining exits 8 confirmation_declined.
 
 One confirmation writes every field in one write of the file, or none when any is refused. It
-writes only those fields and a confirmedBy entry per field path (caps.<field> per cap,
+writes only those fields and a confirmedBy entry per field path (caps.<field> per cap, audio.ffmpeg,
 providers.<id>.limit per provider, environment.allow, extensions.<package> per package added); every other byte of
 the file stays as it was. A limit for a core adapter id with no provider entry creates the entry
 with only limit. Kind unlimited is written only with acceptUnlimited true; without it that limit
 is listed under notWritten, as the confirmation said. With no settings file, a write creates one;
 the result names its path.
 
-Exits 2, before anything is asked, for a --limit not written as above, two limits naming one
+Exits 2, before anything is asked, for an --ffmpeg that is not the absolute path of an existing file, a --limit not written as above, two limits naming one
 provider, an amount that would print with an exponent (1e21 and over, or under 0.000001), a
 period that is not one word of 1 to 40 letters, digits, hyphens or underscores starting with a
 letter or digit (any other is a hand edit of the file), a shown value holding a control character,
@@ -508,12 +562,47 @@ not 40 or 64 hex digits, a variable to allow that is not a refused one, or a pac
         description: "the proposed work-item cap (caps.workItemUsd), USD",
         minimum: 0,
       },
+      ffmpeg: {
+        type: "string",
+        description:
+          "the proposed absolute path of the FFmpeg executable (audio.ffmpeg); it must be an existing file",
+        placeholder: "<path>",
+      },
       limit: {
         type: "array",
         items: { type: "string" },
         description: `one provider's proposed limit, as ${LIMIT_FLAG_FORMAT}; repeatable, one per provider. provider is a settings entry or a core adapter id (which creates an entry holding only the limit); kind is ${LIMIT_KINDS.join(", ")}`,
         placeholder: "<provider=id,kind=kind,...>",
         cliOnly: true,
+      },
+      rate: {
+        type: "array",
+        items: { type: "string" },
+        description: `one provider's USD price of a credit, as ${RATE_FLAG_FORMAT}; repeatable, one per provider. Without usdPerCredit the person is asked once and may leave it unset, so spend is reported in credits`,
+        placeholder: "<provider=id,usdPerCredit=usd>",
+        cliOnly: true,
+      },
+      rates: {
+        type: "array",
+        description:
+          "the proposed rates, one entry per provider: {provider, usdPerCredit?}; with no usdPerCredit the form asks the person, who may leave it blank; one confirmation writes them all",
+        items: {
+          type: "object",
+          properties: {
+            provider: {
+              type: "string",
+              description: "the provider id: a settings entry, or a core adapter id",
+            },
+            usdPerCredit: {
+              type: "number",
+              description: "the USD price of one credit, above 0",
+              minimum: 0.000001,
+            },
+          },
+          required: ["provider"],
+          additionalProperties: false,
+        },
+        toolOnly: true,
       },
       limits: {
         type: "array",

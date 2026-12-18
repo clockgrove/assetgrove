@@ -5,7 +5,7 @@
  * provider's library has, and an identity call on the rendered views; all are reserved against the
  * cap before the run's first call. QA runs before the pick and is recorded per candidate.
  */
-import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
+import { CORE_PROFILE_SCHEMA } from "../generators/spec-schema.ts";
 import { concurrentCalls } from "../calls.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import type {
@@ -54,6 +54,7 @@ import {
   profileBudgets,
 } from "./profile.ts";
 import type { CharacterSpec } from "./profile.ts";
+import { CHARACTER_3D_SPEC_SCHEMA } from "./spec-schema.ts";
 import { clipChecks, hierarchyCheck, qaPassed, skeletonCheck, validatorCheck } from "./qa.ts";
 import { LOOP_PREVIEW_CHECK, clipPreviews, renderTurntable } from "./render.ts";
 import type { TurntableFrame } from "./render.ts";
@@ -182,7 +183,7 @@ export const character3dGenerator: Generator = {
   kind: CHARACTER_3D_KIND,
   media: "model",
   checks: CHARACTER_3D_CHECKS,
-  specSchema: CORE_SPEC_SCHEMA,
+  specSchema: CHARACTER_3D_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: {
     [MODEL_OPERATION]: "model3d",

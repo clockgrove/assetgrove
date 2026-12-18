@@ -18,13 +18,13 @@ import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest } from "@modelcontextprotocol/client";
 import { pickRequest } from "../../src/commands/pick.ts";
 import { pickBatchRequest } from "../../src/commands/pick-batch.ts";
-import { formLines } from "../../src/confirm/prompt.ts";
+import { formLines, notFinalLine } from "../../src/confirm/prompt.ts";
 import { COMPARE_CELL_PX, comparisonLayout, fit } from "../../src/contact.ts";
 import type { ContactCellBox } from "../../src/contact.ts";
 import { encodeMp4 } from "../../src/image/mp4.ts";
 import { decodeImage, encodePng, getPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
-import { LOOP_PREVIEW_CHECK, loops } from "../../src/model3d/render.ts";
+import { LOOP_PREVIEW_CHECK, loopFiles, loops } from "../../src/model3d/render.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -129,15 +129,15 @@ async function formMessages(tool: string, args: Record<string, unknown>): Promis
 }
 
 /**
- * The message's one previews line says how many are of what it picks, then names each by exactly
- * the caption and file name it was sent with, and claims no position among those sent.
+ * The message's one previews line is exactly the count of what it picks, then each preview by the
+ * caption and file name it was sent with, in the order sent; no other line names a preview.
  */
 function namesPreviews(message: string, previews: PickPreview[]): void {
-  const line = message.split("\n").find((l) => l.includes(previews[0]!.caption));
-  assert.ok(line?.startsWith(`- ${previews.length} preview`), message);
+  const n = previews.length;
   const named = previews.map((p) => `${p.caption} (${basename(p.path)})`).join(", ");
-  assert.ok(line?.endsWith(`sent to you above: ${named}`), message);
-  assert.doesNotMatch(message, /preview \d|in this order|entry \d+,/);
+  const expected = `- ${n} preview${n === 1 ? "" : "s"} of what this picks sent to you above: ${named}`;
+  const lines = message.split("\n").filter((l) => previews.some((p) => l.includes(p.caption)));
+  assert.deepEqual(lines, [expected]);
 }
 
 test("a turnaround pick's previews are each passing candidate's views above the photos it was made from, named in the form", async () => {
@@ -213,6 +213,10 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);
+  assert.deepEqual(
+    request.entries?.map((e) => e.final),
+    ["turnaround", "turnaround"],
+  );
 });
 
 test("review of #1190: a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
@@ -223,12 +227,41 @@ test("review of #1190: a batch of turnaround picks shows each entry's style-bibl
     { run: fern.runDir, candidate: "c1" },
     { run: moss.runDir, candidate: "c1" },
   ]);
-  const { lines, fits } = formLines(request);
-  const message = lines.join("\n");
-  assert.ok(fits, message);
-  assert.equal(message.match(/rewrites the style bible \S+/g)?.length, 2, message);
-  assert.match(message, /Entry 1: .*fern/, message);
-  assert.match(message, /Entry 2: .*moss/, message);
+  const { lines, unshown } = formLines(request);
+  // What folds is a rejection count or the previews sentence, each listed under formUnshown.
+  assert.deepEqual(
+    unshown.filter((l) => l.includes("rewrites the style bible") || l.endsWith("identity lock")),
+    [],
+  );
+  const rewrites = lines.filter((l) => l.includes("rewrites the style bible"));
+  assert.equal(rewrites.length, 2, lines.join("\n"));
+  assert.ok(rewrites[0]!.startsWith("- Entry 1: ") && rewrites[0]!.includes("fern"));
+  assert.ok(rewrites[1]!.startsWith("- Entry 2: ") && rewrites[1]!.includes("moss"));
+});
+
+test("review of #1219: a turnaround batch with no final field says once, in the form or its formUnshown, that its entries set an identity lock", async () => {
+  const w = await world();
+  const fern = await turnaround(w, "fern");
+  const moss = await turnaround(w, "moss");
+  const reason = notFinalLine("turnaround")!;
+  for (const [entries, at] of [
+    [[{ run: fern.runDir, candidate: "c1" }], "Entry 1"],
+    [
+      [
+        { run: fern.runDir, candidate: "c1" },
+        { run: moss.runDir, candidate: "c1" },
+      ],
+      "Entries 1, 2",
+    ],
+  ] as const) {
+    const { request } = await pickBatchRequest(entries);
+    assert.equal(request.final, undefined);
+    const fact = `${at}: f${reason.slice(1)}`;
+    assert.equal(request.facts?.filter((f) => f.endsWith(reason.slice(1))).length, 1);
+    assert.ok(request.facts?.includes(fact), JSON.stringify(request.facts));
+    const { lines, unshown } = formLines(request);
+    assert.equal([...lines.map((l) => l.slice(2)), ...unshown].filter((l) => l === fact).length, 1);
+  }
 });
 
 test("a loop preview is an index-first H.264 MP4; with no encoder installed it is skipped with a reason that says how to install it", async () => {
@@ -248,6 +281,21 @@ test("a loop preview is an index-first H.264 MP4; with no encoder installed it i
   assert.equal(skipped.skipped?.check, LOOP_PREVIEW_CHECK);
   assert.equal(skipped.skipped?.passed, true);
   assert.ok(skipped.skipped?.reason.includes("npm install -D h264-mp4-encoder@1.0.12"));
+});
+
+test("with no encoder installed a loop still gets its frames sheet", async () => {
+  const absent = () => import("assetgrove-no-such-package" as string);
+  const made = await loopFiles(
+    [{ name: "walk", frames: [drawSubject(63, 0), drawSubject(63, 3)] }],
+    absent,
+  );
+  assert.deepEqual(
+    made.files.map((f) => f.name),
+    ["walk-frames.png"],
+  );
+  assert.equal(made.skipped?.check, LOOP_PREVIEW_CHECK);
+  const sheet = decodeImage(made.files[0]!.bytes);
+  assert.ok(sheet.width >= 256 && sheet.height >= 256);
 });
 
 test("the same frames encoded a minute apart make the same MP4", async (t) => {

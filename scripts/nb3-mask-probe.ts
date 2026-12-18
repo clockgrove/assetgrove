@@ -256,7 +256,7 @@ for (const { edit, arm } of plan) {
     const costUsd = reported ?? worstUsd;
     const requestId =
       typeof gw["generationId"] === "string" ? gw["generationId"] : result.response.id;
-    budget.settle(reservation, costUsd, requestId, ceiling);
+    budget.settle(reservation, costUsd, { requestId, ceiling });
     const file = result.files.find((f) => f.mediaType.startsWith("image/"));
     record = {
       subject: edit.slug,

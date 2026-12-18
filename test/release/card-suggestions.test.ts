@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { cardAcceptCommand } from "../../src/commands/card.ts";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
+import { formLines } from "../../src/confirm/prompt.ts";
 import type { ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { parseCard } from "../../src/library/card.ts";
 import { canonicalJson, sha256Hex } from "../../src/library/canonical.ts";
@@ -119,6 +120,11 @@ test("scripted proposal records source, fields and model without changing card; 
   const result = await accept(proposal, ["description"], async (request) => {
     assert.deepEqual(request.details["fields"], ["description"]);
     assert.deepEqual(request.details["proposed"], { description: SUMMARY.description });
+    // The form's point holds the whole value; the phone budget, not a cut, decides what fits.
+    assert.deepEqual(request.points, [`description: none → ${SUMMARY.description}`]);
+    const { lines, unshown } = formLines(request);
+    const point = `description: none → ${SUMMARY.description}`;
+    assert.ok(lines.includes(`- ${point}`) || unshown.includes(point), lines.join("\n"));
     return true;
   });
   assert.equal(result.exitCode, 0, result.error?.message);

@@ -6,9 +6,9 @@
  * those fields and one `confirmedBy` entry per field path, so every other byte stays as it was. A
  * limit for a core adapter id with no provider entry creates the entry with only `limit`.
  */
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from "jsonc-parser";
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
@@ -29,7 +29,7 @@ import { InputError } from "./errors.ts";
 import { ExtensionError } from "./extensions/errors.ts";
 import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
-import { CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
+import { adapterOf, CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
 import type { ProviderAdapter } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
@@ -52,6 +52,12 @@ export interface ProposedLimit {
   limit: ProviderLimit;
 }
 
+/** One provider's USD price of a credit as a change proposes it; none leaves it unset. */
+export interface ProposedRate {
+  provider: string;
+  usdPerCredit?: number;
+}
+
 /**
  * What a person is asked to write: caps, a limit for each provider named (one per provider), hold
  * acknowledgements, the extension packages to add to `extensions` and the refused environment
@@ -60,7 +66,10 @@ export interface ProposedLimit {
  */
 export interface SettingsChange {
   caps?: Partial<Record<CapField, number>>;
+  /** The absolute path of the FFmpeg executable, written to `audio.ffmpeg`. */
+  ffmpeg?: string;
   limits?: ProposedLimit[];
+  rates?: ProposedRate[];
   allowEnvironment?: AllowedVariable[];
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
@@ -168,17 +177,20 @@ export function checkChange(
   const blobs = change.acknowledgeBlobs ?? [];
   const packs = change.extensions ?? [];
   const limits = change.limits ?? [];
+  const rates = change.rates ?? [];
   const allow = change.allowEnvironment ?? [];
   if (
     caps.length === 0 &&
+    change.ffmpeg === undefined &&
     limits.length === 0 &&
+    rates.length === 0 &&
     allow.length === 0 &&
     holds.length === 0 &&
     blobs.length === 0 &&
     packs.length === 0
   )
     throw new InputError(
-      "settings change proposes nothing: give a cap, a provider limit, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
+      "settings change proposes nothing: give a cap, an FFmpeg path, a provider limit, a provider's rate, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
   checkAllow(allow, settings, proposedIn);
   for (const pack of packs) {
@@ -192,6 +204,18 @@ export function checkChange(
     if (!(CAP_FIELDS as readonly string[]).includes(field) || !usd(value))
       throw new InputError(`caps.${field} must be ${USD_RULE}`);
   }
+  if (change.ffmpeg !== undefined) {
+    const file = change.ffmpeg;
+    if (
+      typeof file !== "string" ||
+      UNSHOWABLE.test(file) ||
+      !isAbsolute(file) ||
+      !statSync(file, { throwIfNoEntry: false })?.isFile()
+    )
+      throw new InputError(
+        "audio.ffmpeg must be the absolute path of an existing file, with no control characters",
+      );
+  }
   checkShownLimits(limits);
   for (const { provider, limit } of limits) {
     const of = `the limit of provider "${provider}"`;
@@ -202,6 +226,25 @@ export function checkChange(
     if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
       throw new InputError(
         `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
+      );
+  }
+  const rated = new Set<string>();
+  for (const { provider, usdPerCredit } of rates) {
+    const of = `the rate of provider "${provider}"`;
+    if (typeof provider !== "string" || provider.trim() === "")
+      throw new InputError("each rate must name a provider id");
+    if (rated.has(provider))
+      throw new InputError(`two rates name provider "${provider}": give one rate per provider`);
+    rated.add(provider);
+    if (usdPerCredit !== undefined && (!usd(usdPerCredit) || usdPerCredit === 0))
+      throw new InputError(`${of}: usdPerCredit must be ${USD_RULE}, and not 0`);
+    if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
+      throw new InputError(
+        `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
+      );
+    if (!adapterOf(provider, settings.providers[provider] ?? {}, proposedIn?.adapters)?.credits)
+      throw new InputError(
+        `provider "${provider}" does not bill in credits; usdPerCredit applies only to a provider whose adapter meters in credits`,
       );
   }
   for (const id of blobs) {
@@ -371,14 +414,29 @@ export function normalChange(change: SettingsChange): SettingsChange {
   const limits = (change.limits ?? [])
     .map(normalLimit)
     .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
+  const rates = (change.rates ?? [])
+    .map(
+      ({ provider, usdPerCredit }): ProposedRate => ({
+        provider,
+        ...(usdPerCredit !== undefined && { usdPerCredit }),
+      }),
+    )
+    .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(change.ffmpeg !== undefined && { ffmpeg: change.ffmpeg }),
     ...(limits.length > 0 && { limits }),
+    ...(rates.length > 0 && { rates }),
     ...(allow.length > 0 && { allowEnvironment: allow }),
     ...(holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs.length > 0 && { extensions: packs }),
   };
+}
+
+/** The field path a rate is written to, which its `confirmedBy` entry is named for. */
+export function rateField(provider: string): string {
+  return `providers.${provider}.usdPerCredit`;
 }
 
 /** A package as a person is shown it: `name@version`, or the name alone with no version. */
@@ -425,8 +483,15 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
   const details: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(change.caps ?? {}))
     details[`caps.${field}`] = `${CAP_WORDS[field as CapField]} of ${amountWords(value)}`;
+  if (change.ffmpeg !== undefined)
+    details["audio.ffmpeg"] = `FFmpeg executable at ${change.ffmpeg}`;
   for (const proposed of change.limits ?? [])
     details[limitField(proposed.provider)] = limitWords(proposed.limit);
+  for (const { provider, usdPerCredit } of change.rates ?? [])
+    details[rateField(provider)] =
+      usdPerCredit !== undefined
+        ? `${amountWords(usdPerCredit)} per credit`
+        : "rate not given: left unset; spend is reported in credits";
   if (change.allowEnvironment !== undefined)
     details["environment.allow"] =
       `allow ${change.allowEnvironment.map(bindingWords).join(", ")}: whoever runs the proxy or certificate they name can read every key sent through it; a different value is refused again`;
@@ -451,9 +516,13 @@ function unaccepted(limit: ProviderLimit): boolean {
 export function changeFields(change: SettingsChange): string[] {
   return [
     ...Object.keys(change.caps ?? {}).map((field) => `caps.${field}`),
+    ...(change.ffmpeg !== undefined ? ["audio.ffmpeg"] : []),
     ...(change.limits ?? [])
       .filter((proposed) => !unaccepted(proposed.limit))
       .map((proposed) => limitField(proposed.provider)),
+    ...(change.rates ?? [])
+      .filter((proposed) => proposed.usdPerCredit !== undefined)
+      .map((proposed) => rateField(proposed.provider)),
     ...(change.allowEnvironment !== undefined ? ["environment.allow"] : []),
     ...(change.acknowledgeHolds !== undefined ? ["spend.acknowledgedHolds"] : []),
     ...(change.acknowledgeBlobs !== undefined ? ["keyGuard.acknowledgedBlobs"] : []),
@@ -605,6 +674,11 @@ export function limitFormField(
   return `limit${index + 1}${part}`;
 }
 
+/** The settings form's field of rate `index` (from 0, in the request's order). */
+export function rateFormField(index: number): string {
+  return `rate${index + 1}UsdPerCredit`;
+}
+
 /**
  * The change a person accepted in the settings form: each proposed field takes the submitted
  * value when the form sent one. A field the form did not offer is never taken: a limit keeps the
@@ -625,6 +699,12 @@ export function editedChange(
   const caps: Partial<Record<CapField, number>> = {};
   for (const [field, value] of Object.entries(proposed.caps ?? {}))
     caps[field as CapField] = number(field, value)!;
+  let ffmpeg = proposed.ffmpeg;
+  const listedFfmpeg = content["ffmpeg"];
+  if (ffmpeg !== undefined && listedFfmpeg !== undefined) {
+    if (typeof listedFfmpeg !== "string") throw new InputError("the form's ffmpeg must be text");
+    ffmpeg = listedFfmpeg;
+  }
   const limits = (proposed.limits ?? []).map(({ provider, limit: was }, i): ProposedLimit => {
     const field = (part: Parameters<typeof limitFormField>[1]) => limitFormField(i, part);
     const kind = content[field("Kind")] ?? was.kind;
@@ -647,6 +727,14 @@ export function editedChange(
         acceptUnlimited: accept === true,
       },
     };
+  });
+  const rates = (proposed.rates ?? []).map(({ provider }, i): ProposedRate => {
+    const field = rateFormField(i);
+    const value = content[field];
+    if (value === undefined || value === null || value === "") return { provider };
+    if (!usd(value) || value === 0)
+      throw new InputError(`the form's ${field} must be ${USD_RULE}, and not 0`);
+    return { provider, usdPerCredit: value };
   });
   let allow = proposed.allowEnvironment;
   const listedAllow = content["allowEnvironment"];
@@ -696,7 +784,9 @@ export function editedChange(
   }
   return normalChange({
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(ffmpeg !== undefined && { ffmpeg }),
     ...(limits.length > 0 && { limits }),
+    ...(rates.length > 0 && { rates }),
     ...(allow !== undefined && allow.length > 0 && { allowEnvironment: allow }),
     ...(holds !== undefined && holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs !== undefined && blobs.length > 0 && { acknowledgeBlobs: blobs }),
@@ -840,6 +930,10 @@ export async function applySettingsChange(
     set(["caps", field], value);
     written.push(`caps.${field}`);
   }
+  if (change.ffmpeg !== undefined) {
+    set(["audio", "ffmpeg"], change.ffmpeg);
+    written.push("audio.ffmpeg");
+  }
   for (const { provider, limit } of change.limits ?? []) {
     const field = limitField(provider);
     if (unaccepted(limit)) {
@@ -858,6 +952,23 @@ export async function applySettingsChange(
     if (Object.hasOwn(now.providers, provider)) set(["providers", provider, "limit"], entry);
     else {
       set(["providers", provider], { limit: entry });
+      created.push(provider);
+    }
+    written.push(field);
+  }
+  for (const { provider, usdPerCredit } of change.rates ?? []) {
+    const field = rateField(provider);
+    if (usdPerCredit === undefined) {
+      notWritten.push({
+        field,
+        reason: "no rate was given; it stays unset and the provider's spend is reported in credits",
+      });
+      continue;
+    }
+    if (Object.hasOwn(now.providers, provider) || created.includes(provider))
+      set(["providers", provider, "usdPerCredit"], usdPerCredit);
+    else {
+      set(["providers", provider], { usdPerCredit });
       created.push(provider);
     }
     written.push(field);

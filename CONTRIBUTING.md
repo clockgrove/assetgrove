@@ -25,7 +25,7 @@ Search the existing issues first. Each issue has a native type (`Feature`, `Task
 
 ## Develop
 
-Node 24 with pnpm ([decisions](docs/decisions.md#language-and-tooling)). Run `corepack enable && pnpm install`, then:
+Node 26.15.0 with pnpm ([decisions](docs/decisions.md#language-and-tooling)). Run `corepack enable && pnpm install`, then:
 
 | Command             | What                                                      |
 | ------------------- | --------------------------------------------------------- |

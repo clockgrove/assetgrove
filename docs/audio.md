@@ -98,7 +98,7 @@ Renditions are made from the master at pick, naming it by `masterSha256`. The sa
 
 ## AAC through FFmpeg
 
-An `aac` rendition is made by the developer's FFmpeg, named by absolute path as `audio.ffmpeg` in the [developer settings](settings.md). No AAC encoder in JavaScript or WebAssembly has a licence this repository takes ([decisions.md](decisions.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool-553)).
+An `aac` rendition is made by the developer's FFmpeg, named by absolute path as `audio.ffmpeg` in the [developer settings](settings.md), else the `ffmpeg` on PATH. No AAC encoder in JavaScript or WebAssembly has a licence this repository takes ([decisions.md](decisions.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool-553)).
 
 - Core runs it as the tool `audio:ffmpeg` ([extensions.md](extensions.md#tools)) once approved, in scratch outside the project, with the key-free environment.
 - The approval covers the executable's sha256 and the fixed argv, and lapses when the binary changes.
@@ -107,7 +107,7 @@ An `aac` rendition is made by the developer's FFmpeg, named by absolute path as 
 
 ## Decoding a sound you already have
 
-`stage-source` takes your own WAV, Ogg or M4A for an `sfx`, `ambience` or `music` spec ([sheet-import.md](sheet-import.md#a-sound-you-already-have)). Core decodes a WAV. An Ogg or M4A needs `audio.ffmpeg`:
+`stage-source` takes your own WAV, Ogg or M4A for an `sfx`, `ambience` or `music` spec ([sheet-import.md](sheet-import.md#a-sound-you-already-have)). Core decodes a WAV. An Ogg or M4A needs FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH):
 
 - It runs as the tool `audio:ffmpeg` with its own fixed argv: `-i file:in -vn -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a pcm_f32le -f wav out.wav`.
 - The file is copied into scratch as `in`, since FFmpeg must seek when an M4A's `moov` box follows its audio. The argv names no asset path, so one approval, separate from the AAC encode's, holds for every sound.

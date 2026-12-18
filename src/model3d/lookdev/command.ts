@@ -11,6 +11,7 @@ import { Budget, BudgetExceededError } from "../../budget.ts";
 import { Caller, concurrentCalls, HeldCalls } from "../../calls.ts";
 import { runConcurrently } from "../../concurrent.ts";
 import { InputError, ProviderError } from "../../errors.ts";
+import { PREVIEW_MIN_PX } from "../../contact.ts";
 import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
 import { identityReason, identitySettings3d, scoreIdentity } from "../../identity.ts";
@@ -239,6 +240,7 @@ export function planLookdev(
   };
   // Which view each undeclared reference shows: judged before the first restyle.
   calls.push(...viewCalls);
+  add(LOOKDEV_LOCATE_OPERATION);
   // Each restyle sends its flat render and at most three references: forecast at that (#915).
   const restyle = routes[LOOKDEV_OPERATION];
   if (!restyle) throw new InputError(`no model route for operation "${LOOKDEV_OPERATION}"`);
@@ -251,7 +253,6 @@ export function planLookdev(
       ...(restyleThinking !== undefined && { thinkingLevel: restyleThinking }),
     });
   }
-  add(LOOKDEV_LOCATE_OPERATION);
   for (let i = 0; i < seasonsOf(settings).length; i++) add(LOOKDEV_GROOM_OPERATION);
   // At most one markings call per turntable view: only views with their own turnaround view call.
   for (let i = 0; i < TURNTABLE_VIEWS.length; i++) add(LOOKDEV_MARKINGS_OPERATION);
@@ -1301,7 +1302,120 @@ export async function lookDev(
     lighting,
   });
 
-  // 1. Albedo: restyle flat-lit renders and project them back onto the UVs. The views are
+  // 1. Eyes and nose: located on a close-up front render of the source model, cast onto the surface.
+  // Bare masks depend on the geometry alone, so a failed locate stops the run before any restyle.
+  const locateCamera = closeUp(0);
+  const locateView = (background?: [number, number, number]) =>
+    renderViewWithDepth(glb, {
+      sizePx: CLOSE_UP_PX,
+      yawDeg: 0,
+      framing,
+      camera: locateCamera,
+      lighting,
+      ...(background && { background }),
+    });
+  // A light head has no contrast against the default grey: the locate call sees it on a dark one.
+  const firstLocate = locateView();
+  const lightHead = figureLuminance(firstLocate.raster, figureMask(firstLocate.depth)) >= 128;
+  const locateRender = lightHead ? locateView([32, 32, 32]).raster : firstLocate.raster;
+  const locatePath = join(runDir, dir, "lookdev-locate-render.png");
+  await writeFile(locatePath, encodeModelPng(locateRender));
+  // The locate call also says which bare parts the character has, from its references.
+  const subjectName = subjectOf(spec);
+  const locateText = await caller.vision(
+    LOOKDEV_LOCATE_OPERATION,
+    locatePrompt(subjectName, bible.subjects?.[subjectName]?.description),
+    [
+      { ...png(encodeModelPng(locateRender)), role: "close-up front render" },
+      ...[
+        ...references.filter((r) => r.view === "front"),
+        ...references.filter((r) => r.view !== "front"),
+      ].slice(0, 3),
+    ],
+  );
+  const has = parseHas(locateText);
+  let markers: { eyes: SurfaceMarker[]; nose: SurfaceMarker[] };
+  try {
+    markers = parseMarkers(locateText, locateCamera, depthMap(glb, locateCamera));
+  } catch {
+    markers = { eyes: [], nose: [] };
+  }
+
+  const groomTexels =
+    groomSize === textureSize ? texels : bakeTexels(glb, groomSize, textured.image);
+  const groomRegions = groomTexels === texels ? regions : texelRegions(groomTexels, skeleton);
+  const eyeMask = markerMask(groomTexels, markers.eyes);
+  const noseMask = markerMask(groomTexels, markers.nose);
+  const world = worldMatrices(glb.json);
+  const joints = nodePositions(glb, world);
+  const feet = (rig?.template.feet ?? [])
+    .map((f) => ({ ankle: joints.get(f.joints[2]), toe: joints.get(f.joints[3]) }))
+    .filter((f): f is { ankle: Vec3; toe: Vec3 } => f.ankle !== undefined && f.toe !== undefined);
+  const padRadius =
+    feet.length > 0
+      ? Math.max(
+          ...feet.map(
+            (f) => Math.hypot(f.toe[0] - f.ankle[0], f.toe[2] - f.ankle[2]) * 0.75 + 0.005,
+          ),
+        )
+      : 0;
+  const pads = padMask(groomTexels, feet, padRadius);
+  const bare = new Uint8Array(eyeMask.length);
+  const count = (m: Uint8Array) =>
+    m.reduce((s, v, i) => s + (v && groomTexels.covered[i] ? 1 : 0), 0);
+  for (let i = 0; i < bare.length; i++) bare[i] = eyeMask[i] || noseMask[i] || pads[i] ? 1 : 0;
+  // Each bare mask on its own: an empty one means that part has fur nobody checked. A part the
+  // character lacks (the locate call says so) needs no mask; nor do paw pads on a profile with no
+  // rig template, which leaves the feet unknown (decided from the profile, before any call).
+  const bareCounts = { eyes: count(eyeMask), nose: count(noseMask), "paw pads": count(pads) };
+  const parts: Record<BarePart, "required" | "absent" | "not required"> = {
+    eyes: has.eyes ? "required" : "absent",
+    nose: has.nose ? "required" : "absent",
+    pawPads: !has.pawPads ? "absent" : rig ? "required" : "not required",
+  };
+  const partOf = (name: string) =>
+    (Object.keys(BARE_PARTS) as BarePart[]).find((p) => BARE_PARTS[p] === name)!;
+  const emptyMasks = Object.entries(bareCounts)
+    .filter(([name, n]) => n === 0 && parts[partOf(name)] === "required")
+    .map(([name]) => name);
+  const unrequired = (Object.keys(BARE_PARTS) as BarePart[])
+    .filter((p) => parts[p] !== "required")
+    .map((p) =>
+      parts[p] === "absent"
+        ? `; ${BARE_PARTS[p]}: absent (the locate call says the character has none), no mask required`
+        : `; ${BARE_PARTS[p]}: not required (the profile declares no rig template, so the feet are unknown)`,
+    )
+    .join("");
+  const tooSmall = `no texel of the ${groomSize} px groom maps falls inside it`;
+  const whyEmpty: Record<string, string> = {
+    eyes: markers.eyes.length > 0 ? tooSmall : "the locate call found no eye",
+    nose: markers.nose.length > 0 ? tooSmall : "the locate call found no nose",
+    "paw pads": "no texel faces down under the rig template's feet",
+  };
+  // Each located eye on its own, on the texture's texels: the catch-light check later needs a
+  // painted texel inside every eye, and the repaint never moves a texel, so an eye with none here
+  // fails that check whatever is restyled. The combined eye mask can't show it: one usable eye
+  // fills it for both.
+  const unlit =
+    parts.eyes === "required" && !emptyMasks.includes("eyes")
+      ? paintCatchLights(createRaster(textureSize, textureSize), texels, markers.eyes, forward)
+          .map((p, e) => (p.length === 0 ? e + 1 : 0))
+          .filter((e) => e > 0)
+      : [];
+  if (emptyMasks.length > 0 || unlit.length > 0) {
+    const named = [
+      ...emptyMasks.map((n) => `${n}: ${whyEmpty[n]}`),
+      ...unlit.map(
+        (e) =>
+          `eye ${e}: no texel of the ${textureSize} px texture falls inside it, so it can get no catch-light`,
+      ),
+    ].join("; ");
+    throw new InputError(
+      `look-dev stopped before the repaint: nothing was repainted and no restyle call was paid. ${named}. The locate render is ${locatePath}: look at it, describe the character's eyes and nose (their colour against the fur) in the style bible's description of the subject, which is sent to the locate call, or, if the character has no such part, say so there, then run look-dev again.`,
+    );
+  }
+
+  // 2. Albedo: restyle flat-lit renders and project them back onto the UVs. The views are
   // restyled in turn: each later view starts from the model carrying what the earlier views
   // painted, so it extends their markings instead of placing its own (assetgrove#122: restyled
   // independently, the side view put the eye mask where the three-quarter view put pale coat,
@@ -1402,92 +1516,10 @@ export async function lookDev(
   const albedo = dilate(fillUnseen(projection, texels, source), texels.covered, 8);
   const albedoPng = encodePng(albedo);
 
-  // The new albedo goes into the model before the eyes and close-ups are made.
+  // The new albedo goes into the model before the close-ups are made.
   replaceImage(glb, textured.image, albedoPng);
 
-  // 2. Eyes and nose: located on a close-up front render, cast onto the surface.
-  const locateCamera = closeUp(0);
-  const locateRender = renderView(glb, {
-    sizePx: CLOSE_UP_PX,
-    yawDeg: 0,
-    framing,
-    camera: locateCamera,
-    lighting,
-  });
-  // The locate call also says which bare parts the character has, from its references.
-  const subjectName = subjectOf(spec);
-  const locateText = await caller.vision(
-    LOOKDEV_LOCATE_OPERATION,
-    locatePrompt(subjectName, bible.subjects?.[subjectName]?.description),
-    [
-      { ...png(encodeModelPng(locateRender)), role: "close-up front render" },
-      ...[
-        ...references.filter((r) => r.view === "front"),
-        ...references.filter((r) => r.view !== "front"),
-      ].slice(0, 3),
-    ],
-  );
-  const has = parseHas(locateText);
-  let markers: { eyes: SurfaceMarker[]; nose: SurfaceMarker[] };
-  try {
-    markers = parseMarkers(locateText, locateCamera, depthMap(glb, locateCamera));
-  } catch {
-    markers = { eyes: [], nose: [] };
-  }
-
-  // 3. Groom: bare masks, then each season's maps.
-  const groomTexels =
-    groomSize === textureSize ? texels : bakeTexels(glb, groomSize, textured.image);
-  const groomRegions = groomTexels === texels ? regions : texelRegions(groomTexels, skeleton);
-  const eyeMask = markerMask(groomTexels, markers.eyes);
-  const noseMask = markerMask(groomTexels, markers.nose);
-  const world = worldMatrices(glb.json);
-  const joints = nodePositions(glb, world);
-  const feet = (rig?.template.feet ?? [])
-    .map((f) => ({ ankle: joints.get(f.joints[2]), toe: joints.get(f.joints[3]) }))
-    .filter((f): f is { ankle: Vec3; toe: Vec3 } => f.ankle !== undefined && f.toe !== undefined);
-  const padRadius =
-    feet.length > 0
-      ? Math.max(
-          ...feet.map(
-            (f) => Math.hypot(f.toe[0] - f.ankle[0], f.toe[2] - f.ankle[2]) * 0.75 + 0.005,
-          ),
-        )
-      : 0;
-  const pads = padMask(groomTexels, feet, padRadius);
-  const bare = new Uint8Array(eyeMask.length);
-  const count = (m: Uint8Array) =>
-    m.reduce((s, v, i) => s + (v && groomTexels.covered[i] ? 1 : 0), 0);
-  for (let i = 0; i < bare.length; i++) bare[i] = eyeMask[i] || noseMask[i] || pads[i] ? 1 : 0;
-  // Each bare mask on its own: an empty one means that part has fur nobody checked. A part the
-  // character lacks (the locate call says so) needs no mask; nor do paw pads on a profile with no
-  // rig template, which leaves the feet unknown (decided from the profile, before any call).
-  const bareCounts = { eyes: count(eyeMask), nose: count(noseMask), "paw pads": count(pads) };
-  const parts: Record<BarePart, "required" | "absent" | "not required"> = {
-    eyes: has.eyes ? "required" : "absent",
-    nose: has.nose ? "required" : "absent",
-    pawPads: !has.pawPads ? "absent" : rig ? "required" : "not required",
-  };
-  const partOf = (name: string) =>
-    (Object.keys(BARE_PARTS) as BarePart[]).find((p) => BARE_PARTS[p] === name)!;
-  const emptyMasks = Object.entries(bareCounts)
-    .filter(([name, n]) => n === 0 && parts[partOf(name)] === "required")
-    .map(([name]) => name);
-  const unrequired = (Object.keys(BARE_PARTS) as BarePart[])
-    .filter((p) => parts[p] !== "required")
-    .map((p) =>
-      parts[p] === "absent"
-        ? `; ${BARE_PARTS[p]}: absent (the locate call says the character has none), no mask required`
-        : `; ${BARE_PARTS[p]}: not required (the profile declares no rig template, so the feet are unknown)`,
-    )
-    .join("");
-  const tooSmall = `no texel of the ${groomSize} px groom maps falls inside it`;
-  const whyEmpty: Record<string, string> = {
-    eyes: markers.eyes.length > 0 ? tooSmall : "the locate call found no eye",
-    nose: markers.nose.length > 0 ? tooSmall : "the locate call found no nose",
-    "paw pads": "no texel faces down under the rig template's feet",
-  };
-
+  // 3. Groom: each season's maps.
   const reasons: Reason[] = [];
   const sidecars: Sidecar[] = [];
   const asset = spec.assetId;
@@ -2032,7 +2064,9 @@ export async function lookDev(
     const height = before.height;
     artifacts.push({
       name: `compare-${name}.png`,
-      bytes: encodePng(sideBySide([...(ref ? [ref] : []), before, ...afters], height)),
+      bytes: encodePng(
+        sideBySide([...(ref ? [ref] : []), before, ...afters], Math.max(height, PREVIEW_MIN_PX)),
+      ),
     });
     artifacts.push({ name: `before-${name}.png`, bytes: encodePng(before) });
     plan.seasons.forEach((s, k) =>
@@ -2218,6 +2252,7 @@ export async function lookDev(
 
   const passed = qaPassed(reasons);
   const run: RunRecord = {
+    kind: "look-dev",
     runId,
     runDir,
     ...(options.promptPolicy && { promptPolicy: options.promptPolicy }),

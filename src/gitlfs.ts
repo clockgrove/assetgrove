@@ -1,11 +1,11 @@
 /**
  * Git and Git LFS for the library (design section 5): the marked `.gitattributes` block init
  * writes inside the library root, and the checks pick makes by asking Git. Nothing here parses
- * `.gitattributes`, runs `git add`, `git commit` or `git lfs install`.
+ * `.gitattributes`, runs `git add` or `git commit`; `git lfs install` only through `installLfsHooks`.
  */
 import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { gitDirSet } from "./env.ts";
 import { InputError } from "./errors.ts";
@@ -232,6 +232,60 @@ export function lfsHooksInstalled(dir: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * The hooks directory git uses for the repository at `cwd` when it lies outside the repository's
+ * own git directory (a `core.hooksPath` at any scope, which other repositories may share), else
+ * undefined.
+ */
+function foreignHooksDir(cwd: string): string | undefined {
+  const at = (args: string[]) => {
+    const result = git(cwd, ["rev-parse", "--path-format=absolute", ...args]);
+    return result.status === 0 ? result.stdout.trim() : undefined;
+  };
+  const common = at(["--git-common-dir"]);
+  const hooks = at(["--git-path", "hooks"]);
+  if (common === undefined || hooks === undefined) return hooks;
+  const real = (path: string) => {
+    try {
+      return realpathSync.native(path);
+    } catch {
+      return resolve(path);
+    }
+  };
+  const inside = relative(real(common), real(hooks));
+  return inside === "" || inside.startsWith("..") || isAbsolute(inside) ? hooks : undefined;
+}
+
+/** Why `installLfsHooks` set no hooks: a code to branch on, and the words for the person. */
+export type LfsHooksFailure =
+  | { code: "hooks-path-shared"; hooksDir: string; message: string }
+  | { code: "install-failed"; message: string };
+
+/**
+ * Runs `git lfs install --local` in the repository holding `dir`; the failure, or undefined when
+ * it worked. When git's hooks directory lies outside the repository's git directory (a
+ * `core.hooksPath`), it writes nothing there and fails `hooks-path-shared`: those hooks can serve
+ * other repositories, and init writes nothing outside the target. A failed run is `install-failed`.
+ */
+export function installLfsHooks(dir: string): LfsHooksFailure | undefined {
+  const cwd = gitCwd(dir);
+  const shared = foreignHooksDir(cwd);
+  if (shared !== undefined)
+    return {
+      code: "hooks-path-shared",
+      hooksDir: shared,
+      message: `git's hooks directory is ${shared} (core.hooksPath), outside this repository's git directory, and other repositories may use it; Assetgrove does not write there. Add the Git LFS hooks there yourself (git lfs install), or unset core.hooksPath`,
+    };
+  const result = git(cwd, ["lfs", "install", "--local"]);
+  if (result.error) return { code: "install-failed", message: result.error.message };
+  return result.status === 0
+    ? undefined
+    : {
+        code: "install-failed",
+        message: (result.stderr || result.stdout).trim() || `exit ${result.status}`,
+      };
 }
 
 /** A pointer file's most bytes (the Git LFS specification): a larger blob is never read. */

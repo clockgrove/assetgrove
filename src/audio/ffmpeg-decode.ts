@@ -1,7 +1,7 @@
 /**
  * Decoding a compressed sound the developer already has (an Ogg or an `.m4a`) for `stage-source`.
  * The Vorbis decoders on npm depend on LGPL `codec-parser` and the AAC decoders are GPL
- * (docs/decisions.md), so the decode is the developer's FFmpeg (`audio.ffmpeg`), run as the core
+ * (docs/decisions.md), so the decode is the developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH), run as the core
  * tool `audio:ffmpeg` with a fixed argv under approval, as an AAC rendition's encode is
  * (src/audio/aac.ts). The file is written into scratch as `in` and named as `file:in`: a seekable
  * input, since an M4A's `moov` box often comes after its audio and cannot be read from a pipe, and
@@ -16,6 +16,7 @@ import type { ApprovalGate, CommandIdentity } from "../approvals.ts";
 import { InputError } from "../errors.ts";
 import type { RegisteredTool } from "../extensions/registry.ts";
 import { runTool, toolExecutable, toolIdentity } from "../extension/tools.ts";
+import { ffmpegTool } from "./ffmpeg.ts";
 import type { ToolStep } from "../extension/tools.ts";
 import type { Settings } from "../settings.ts";
 import { AAC_TOOL } from "./aac.ts";
@@ -32,19 +33,10 @@ export const DECODE_ARGS: readonly string[] = [
 ];
 
 function decodeTool(settings: Pick<Settings, "audio">): RegisteredTool {
-  const ffmpeg = settings.audio?.ffmpeg;
-  if (ffmpeg === undefined)
-    throw new InputError(
-      "an Ogg or M4A sound is decoded by FFmpeg; set audio.ffmpeg in the developer settings to the absolute path of the FFmpeg executable, or give a WAV",
-    );
-  return {
-    id: AAC_TOOL,
-    pack: "audio",
-    package: "@clockgrove/assetgrove",
-    setting: "ffmpeg",
-    settings: { ffmpeg },
-    where: "audio.ffmpeg in the developer settings",
-  };
+  return ffmpegTool(
+    { id: AAC_TOOL, pack: "audio", needs: "an Ogg or M4A sound (else give a WAV) is decoded by" },
+    settings,
+  );
 }
 
 /** The identity of the decode run with `executable`, which a developer approves (docs/audio.md). */

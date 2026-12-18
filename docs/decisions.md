@@ -4,11 +4,11 @@ The decisions in force in Assetgrove, each with its reason. A dependency excepti
 
 ## Language and tooling
 
-Assetgrove is TypeScript, developed and tested on Node 24, managed with pnpm (pinned through `packageManager`, enabled with corepack). Node runs the `.ts` sources directly with type stripping, so development has no build step. The published package runs on Node 22 or later: Claude's cloud machines run 22, and nothing core calls needs 24. The code therefore uses erasable syntax only (no enums, namespaces or parameter properties), and imports name their `.ts` files.
+Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnpm (pinned through `packageManager`, enabled with corepack). Node runs the `.ts` sources directly with type stripping, so development has no build step. The published packages run on Node 24 or later. The code therefore uses erasable syntax only (no enums, namespaces or parameter properties), and imports name their `.ts` files.
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .` and then `tsc --noEmit`; `pnpm format` runs `biome format --write .`. Each pack runs the same two in its own folder.
-- TypeScript 7.0 in core and every pack, moved together; `@types/node` matches `engines`: 22 in core, so `tsc` refuses an API Node 22 lacks; 24 in the packs. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
+- TypeScript 7.0 in core and every pack, moved together; `@types/node` 24 in core and every pack, all five declaring `engines.node` `>=24`, so `tsc` refuses an API Node 24 lacks; Dependabot ignores `@types/node` majors. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
 ## Biome formats and lints: a dev-only native binary
 
@@ -507,7 +507,7 @@ A process dying mid-job does not lose the job, because it is journaled before it
 - A resumed run adopts a journaled job's open reservation and collects it without a new cap check. A run under a spend hold may still collect its jobs.
 - An intent with no handle is resubmitted with the same key where the adapter dedupes, or looked up with `find`. Otherwise the run stops for a person, naming the call, key and job record.
 - Neither Ctrl-C nor the deadline cancels a job; repeating the request collects it. These stops are a `JobStoppedError` (exit 4 `provider_error`).
-- A failed job keeps its reservation unless its provider reports $0, and is retried with the next attempt's key, up to three attempts. A rate-limited submit (429) waits its `Retry-After` and resubmits, up to 5 minutes; refused still, it settles at $0.
+- A failed job settles at its looked-up cost (Tripo: credits × `usdPerCredit`), else keeps its reservation, and is retried with the next attempt's key, up to three attempts. A rate-limited submit (429) waits its `Retry-After` and resubmits, up to 5 minutes; refused still, it settles at $0.
 
 One window remains: a crash after a provider accepted a job and before its handle is journaled, on a provider with neither `dedupesByKey` nor `find`. The resumed run then stops for a person instead of paying twice. Tripo is such a provider.
 
@@ -858,8 +858,17 @@ Delegation answers a confirmation by the agent's own call, for the scopes in `de
 The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequired` with a `requestState` sealed by `createRequestStateCodec`. On re-entry the command runs again from its free plan; another digest or other arguments exit 2 `plan_changed`.
 
 - On 2025-era connections the server sends `elicitation/create` itself and waits at most `FORM_WAIT_MS` (`src/mcp.ts`), 5 minutes. On 2026-07-28 connections `FORM_TTL_SECONDS` (24 hours) bounds the sealed state.
-- With no answer in time, the call runs again with no form channel and exits 8 `confirmation_required`. An unanswered form is never recorded.
+- With no answer in time, the call runs again with no form channel and exits 8 `confirmation_required`, `form: "unanswered"`. An unanswered form is never recorded.
 - Five minutes lets a person read a contact sheet without a client that never shows the form (#647) stalling. The SDK's legacy shim would end a timed-out call with untyped error text, not exit 8.
+
+## A confirmation form shows typed fields whole (#1210)
+
+The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, so ids, hashes, paths and URIs are left out by construction. Text is only control-character-escaped, never cut or filtered; filtering free text deleted real words ("Labels: pose:idle, facing left" lost "pose:idle").
+
+- `formLines` shows whole lines only, in the order question, facts, terms, points, previews, within `FORM_MAX_LINES` (6) and `FORM_MAX_CHARS` (480) so it reads on a phone. The question is never cut.
+- Lines that do not fit are neither folded nor truncated. The form's last line says how many more there are and that the tool's result lists them, and the result carries `formUnshown: string[]` with those lines.
+- A form too big for the budget is still asked. `form: "unavailable"` means only a client without form elicitation; a form left unanswered past the wait is `form: "unanswered"`. The omitted lines are sealed when the form is sent, so every ending lists them.
+- Choices use MCP's titled single-select schema (`oneOf` of `{ const, title }`), not `enumNames`. One formatter, `dollars`, writes every USD amount.
 
 ## Hosted search embeddings
 
@@ -883,7 +892,7 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 
 - **`declared` settles at the route's estimate, the ceiling**, or at the adapter's lower estimate. `reported` settles at the reported cost.
 - **`paid` is computed by core.** A provider is paid unless its settings entry says `free` and its `baseURL` passes `isLoopback` (`src/settings.ts`). `createProvider` overwrites every billing's `paid`, so a pack cannot call itself free.
-- **Holds above the ceiling.** Changed in #1192: a paid call that settles above its route's estimate appends a spend hold (`reason: "cap-broken"`) only when a settle takes settled spend past a confirmed cap (run, work item or daily); every paid settle is checked. Reconcile judges the run's confirmed caps after all lookups and reports corrections and the hold's reason in `run.json`. Within the caps it is counted and reported as an overrun. A hold makes every later paid run exit 3 `spend_hold` until a person acknowledges it, and says why. Older `settle-above-ceiling` holds still block.
+- **Holds above the ceiling.** A paid settle above its route's estimate appends a hold (`reason: "cap-broken"`) only when settled spend passes a confirmed cap (run, work item or daily); each is checked. After all lookups, reconcile judges the confirmed caps and reports corrections and any hold in `run.json`; within the caps it reports an overrun. Every hold records its reason (`cap-broken`, or `reconcile-gap` for a gap above the margin) and why; a `cap-broken` hold also records the cap it broke. Every later paid run exits 3 `spend_hold`, saying why, until a person acknowledges it.
 - **`estimate` only lowers.** Core reserves the lower of a provider's `estimate(request, kind)` and the ceiling. An estimate above the ceiling exits 3 `cap_refused`, naming `routes.<operation>.estimatedCostUsd`.
 - A billing missing either field, or naming another value, is refused when the provider is made.
 
@@ -891,7 +900,7 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 
 An engine pack runs the engine headless, and a pack such as search needs files it does not ship. Both go through core, under the rules a profile's validator follows.
 
-- **Declared, from settings.** A pack lists its tools (`tools: [{ id: "<name>:<id>", setting }]`). The executable's path is in its `extensionSettings` block, so the developer names the program. A preset runs one only through its context's `run`.
+- **Declared, from settings.** A pack lists its tools (`tools: [{ id: "<name>:<id>", setting }]`). The executable's path is in its `extensionSettings` block, so the developer names the program. Except core's FFmpeg: unset `audio.ffmpeg`, PATH's `ffmpeg` (#1191). A preset runs one only through its context's `run`.
 - **Approved by bytes** (kind `tool`). The hash covers the tool id, the argv relative to scratch and the executable's sha256. It also covers every file the argv names, including files under a named directory. Identity is read from bytes, never by running the program. Per-asset data no argument names is not hashed, so one approval holds across assets.
 - **Scratch, never the project.** A game resource can embed a script, so no target file reaches scratch unread. The tool runs key-free in a temp directory outside the project, and its output comes back under core's usual path checks and confirmation.
 - **The record.** A tool run in `write` is a provenance `commands` step; every run is listed in `handoff[i].tools`.
@@ -1006,7 +1015,7 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **Opus: `@audio/encode-opus`** (MIT; libopus, BSD-3-Clause). A master is resampled to 48 kHz by libsamplerate first. `src/audio/opus.ts` sets the stream serial from the sample hash, and reads pre-skip and end padding back from the bytes (RFC 7845). Decoders that depend on the LGPL `codec-parser` were not taken.
 - **OpusTags.** `src/audio/vorbis-comments.ts` also rewrites the `OpusTags` packet, so Opus carries the AI mark.
 - **AAC has no JavaScript encoder this package can take.** The FDK AAC WebAssembly build grants no patent licence, FFmpeg's encoder in WebAssembly is LGPL, and `@ffmpeg/core` is GPL.
-- **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** Core runs the executable `audio.ffmpeg` names through the #421 runner (`src/extension/tools.ts`), tying the approval to its sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
+- **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** Core runs the executable `audio.ffmpeg` names (unset: `ffmpeg` on PATH, #1191) through the #421 runner (`src/extension/tools.ts`), tying the approval to its sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
 - The master reaches FFmpeg on stdin, so one approval holds for every sound. `-fflags +bitexact`, `-map_metadata -1` and `-movie_timescale 48000` make the bytes repeatable.
 - **AAC padding** is read with `mp4box` from the edit list.
 - **AAC mark.** The XMP packet goes in a top-level `uuid` box appended after the audio. An earlier packet becomes a `free` box of the same size, so chunk offsets hold. `@contentauth/c2pa-wasm` embeds the C2PA manifest.
@@ -1064,7 +1073,7 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 `stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`).
 
 - The JavaScript Vorbis decoders depend on the LGPL `codec-parser`, and the AAC decoders are GPL.
-- So Ogg and M4A are decoded by the developer's FFmpeg (`audio.ffmpeg`) through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`). The file sits in scratch as `file:in`, seekable, outside the hashed paths: one approval holds for every sound. FFmpeg writes a 32-bit float WAV that core reads.
+- So Ogg and M4A are decoded by the developer's FFmpeg (`audio.ffmpeg`, unset: `ffmpeg` on PATH, #1191) through the #421 tool runner with a fixed argv (`src/audio/ffmpeg-decode.ts`). The file sits in scratch as `file:in`, seekable, outside the hashed paths: one approval holds for every sound. FFmpeg writes a 32-bit float WAV that core reads.
 - The decoded sound then goes through the kind's default recipe and exact checks (`masterOf`, `src/audio/kinds.ts`), as a generated master does.
 
 ## WebP stills are decoded by libwebp through `@jsquash/webp` (#755)
@@ -1160,7 +1169,7 @@ Image models ignore a pixel art size asked in words (#873: 4 and 7 of 20 near th
 
 Image-to-video models hold identity across motion better. `generate-sheet --technique video` makes the cycle from a clip ([sheet-import.md](sheet-import.md#the-video-route)).
 
-- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall, on the executable `audio.ffmpeg` names, approved before the clip is paid for.
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** `mp4box` decodes nothing, `@ffmpeg/core` is GPL, and Node has no WebCodecs. So the clip goes through the #421 runner with a fixed argv (`src/animation/video-decode.ts`), frames 512 px tall, on the executable `audio.ffmpeg` names (unset: `ffmpeg` on PATH, #1191), approved before the clip is paid for.
 - **Default model `klingai/kling-v2.6-i2v`**, a 5 s clip without audio in the pinned `pro` mode, so the $0.35 estimate bounds the request sent.
 - **Served as a job** (`jobs.video`): a resumed run collects it after a kill or the poll deadline.
 - **The loop is chosen, not drawn** (`src/animation/video-cycle.ts`): the earliest shortest frame pair at least `frames.count` apart where the clip moves alike, with real motion between. Frames are taken evenly over it; nothing is interpolated.
@@ -1172,7 +1181,7 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 
 `turnaround --video` takes frames from a walk-around video, for animals that will not hold four poses.
 
-- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`**, as chosen above for clips (#821): nothing in JavaScript decodes HEVC or H.264 without a native binary or WebCodecs, and `@ffmpeg/core` is GPL. Its own fixed argv (`VIDEO_SAMPLE_ARGS`, `src/turnaround-video.ts`) samples 6 frames a second as displayed (the recorded rotation applied), at most 1536 px long, as JPEGs. It is approved before any spend; `--dry-run` runs it too. Unset, exit 2 naming `audio.ffmpeg`.
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`**, as chosen above for clips (#821): nothing in JavaScript decodes HEVC or H.264 without a native binary or WebCodecs, and `@ffmpeg/core` is GPL. Its own fixed argv (`VIDEO_SAMPLE_ARGS`, `src/turnaround-video.ts`) samples 6 frames a second as displayed (the recorded rotation applied), at most 1536 px long, as JPEGs. It is approved before any spend; `--dry-run` runs it too. Unset: PATH's `ffmpeg`, else `invalid_input`.
 - **Views are judged, not assumed from time.** A walk-around need not start at the front, and an animal turns while filmed. So the sharpest frame of each of 16 equal stretches is a candidate, and one `reference-view` decision per candidate says its view: 16 forecast calls per video. Each view takes its sharpest candidate showing it, both profiles when filmed.
 - **A whole subject.** In the trial, a sharp side frame cut off the head. The judge's `detail` option covers a subject cut off by the frame, so such a frame is never chosen.
 - **Sharpness** is the variance of the Laplacian of luma, compared within one video.
@@ -1508,6 +1517,14 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 - **Format from the frames.** mpg123 gives two channels at the last frame's rate, and `music-metadata` reads only the first frame, so every frame header is read here; frames that disagree are refused. mpg123's console errors go into that refusal. Samples are copied to the engine's 64-bit planes: about 0.5 GB at peak for 307 s of stereo.
 - **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) is a 2020 demo with a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port, a month old; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
 - **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here under the #1151 entry: `@ai-sdk/openai-compatible` reads no `delta.audio`.
+
+## Docs are held per section (#1209, 2026-12-18)
+
+Docs were held to a word budget per file. Every PR that added a line to a full file had to trim lines elsewhere in it. A review of open PRs on 2026-12-18 found 40 to 340 reworded lines per PR, and dropped rules such as "Only a person runs it".
+
+**Each `##` or `###` section has its own limit** in `test/doc-budgets.test.ts`: 300 words by default. A larger section has its own, higher limit. A doc has no total. A PR edits only the sections its issue concerns. A section that would go over is split into `###` sections, or its limit is raised with the owner's decision.
+
+**Not taken:** raising the whole-file budgets. The next PR that adds a line hits them again, and trims again.
 
 ## Bible and spec edits keep the file's bytes (#1194, 2026-12-17)
 

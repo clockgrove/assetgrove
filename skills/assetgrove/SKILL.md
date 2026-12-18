@@ -1,6 +1,8 @@
 ---
 name: assetgrove
 description: Load when you need the Assetgrove CLI or its MCP server to plan, generate, import, check or transform game assets within a cost cap and stage the results, with QA and provenance, for a human to pick, including setting it up for a developer new to it, whether 2D art, sound (sfx, ambience, music) or 3D models (characters, props), or files the developer already has (stage-source, import, render-sprite); and for library work on picked assets (review, approval, storage levels, the credits report, delivery, disclosure, atlas checks). Lists every command with its options, spend and whether it writes into the target, plus exit codes, environment, network hosts, the steps only a person takes and what a delegation lets an agent confirm.
+metadata:
+  version: "1.0.0-rc.4"
 ---
 
 # Assetgrove
@@ -11,7 +13,7 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or `assetgrove` (`pn
 
 ## Contract
 
-- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled` or `unavailable`.
+- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled`, `unanswered` (the person did not answer in time; ask again) or `unavailable` (no forms). If the form could not show every fact, the result carries `formUnshown`: tell the person those lines.
 - Logs go to stderr. A command prompts only when stdin and stderr are a terminal, never in an agent's shell: one that needs a person exits 8.
 - `assetgrove --help` lists the commands. `<command> --help` prints its usage and rules; with `--json`, the `usage` field holds the text. `--version` prints the version.
 
@@ -49,11 +51,20 @@ The `@clockgrove/assetgrove-godot` pack adds hand-off presets `godot:sprite-fram
 
 ## Suggested flow
 
+### Pick up an existing project
+
+When the target already has `.assetgrove/profile.json`, run `status --json` first (the `status` tool). It is free and writes nothing, and it says where the last session stopped, so never ask the person for a hand-off prompt. Continue from what it reports:
+
+- `openRuns`: each has `next`. `resume`: repeat its request, which pays only for calls its journal lacks. `pick`: hand the person the run and its `staged` candidate ids, with previews as [Before a pick](#before-a-pick) says. `wait`: it is still running.
+- `holds`: each open hold's `next` says which tool the person clears it with. Paid runs are refused until then; never acknowledge one yourself.
+- `lessons`: why each candidate was rejected (its failed check ids, or a person's reason under `sharedText`). `fixedBy` names the later picked run and the spec fields it changed; apply that change before restaging. `laterRuns` are only facts, not fixes.
+- `problems`: records that could not be read. Report them to the person.
+
 ### Set up a target
 
 With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask. In a Claude cloud session, set up as [cloud sessions](references/cloud-session.md) says.
 
-1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change, writing nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps and all provider `limits` (one confirmation), and `spend check`. A limit's `provider` is a `settings` step `providerIds` entry (`vercel-ai-gateway` with no settings file). A paid command before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
+1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change, writing nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps, all provider `limits` and the settings step's `rates` (one confirmation), and `spend check`. A limit's `provider` is a `settings` step `providerIds` entry (`vercel-ai-gateway` with no settings file). A paid command before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: pages, limits, `receives`.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
@@ -73,7 +84,7 @@ Change BIBLE.md (a subject's description, moods, content limits, anchors) and sp
 
 ### Before a pick
 
-Before `pick` or `pick_batch`, send the run result's `previews` in order with captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
+Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order with captions. `stage`, `look_dev` and `bible swatch` results list them: never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg), and if one is missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person; suggest a refresh when approved art shows the look better. [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
@@ -95,7 +106,7 @@ Then check the set: `animation-qa --action <action> --subject <subject> --target
 
 ### Animation cycles
 
-`generate-sheet` draws a whole cycle as one sheet; `--technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets drift between frames, or motion has many in-betweens; it costs more per accepted strip, so dry-run both. [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+`generate-sheet` draws a whole cycle as one sheet; `--technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH). Choose video when a character's sheets drift between frames, or motion has many in-betweens; it costs more per accepted strip, so dry-run both. [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 `render-sprite` draws a `.glb` at the profile's camera into a free still or strip: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
@@ -166,12 +177,14 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 
 ## Environment
 
+- Node 24 or later is required; 26 is recommended.
 - `VERCEL_AI_GATEWAY_API_KEY` or `OPENROUTER_API_KEY`: the gateway's or OpenRouter's key. Not needed for `--dry-run` or `--provider-script`.
 - `TRIPO_API_KEY`: the Tripo key, for 3D calls of a `character-3d` or `prop-3d` stage.
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
 - Keys come only from the server's environment, never the agent's shell; `docs/keys.md` has each harness's recipe.
 - `--provider-script <module>` (default export `{ image, vision }`) answers every model call, free and unrecorded; `--cap` still applies.
 - Caps come from the developer settings: `caps.runUsd`, `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`. `--cap`, a run options file's `capUsd` and a command's lower default may only lower the run cap; `capSource` names which applied. A profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the other two.
+- Quote spend and balances in the units Assetgrove reports: credits as credits, an `estimated` dollar figure only as a list-price estimate; never convert credits yourself.
 - Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would cross a cap exits 3; `--dry-run` shows the spend left under each.
 - A paid call to a provider with no declared `limit` exits 3 `provider_limit_undeclared`. `spend check` compares declared limits with the provider's balance; `settings check` validates them.
 - Name the work item with `--work-item` or `ASSETGROVE_WORK_ITEM`; without one, only the daily cap applies.

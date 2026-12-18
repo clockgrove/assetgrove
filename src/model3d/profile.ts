@@ -6,6 +6,7 @@ import { InputError } from "../errors.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { handoffSettings } from "./handoff.ts";
 import { AXES } from "./scene.ts";
+import { CHARACTER_3D_SPEC_SCHEMA, GAITS } from "./spec-schema.ts";
 import type { Axis } from "./scene.ts";
 
 export const CHARACTER_3D_KIND = "character-3d";
@@ -26,7 +27,7 @@ export function tierClassOf(spec: AssetSpec): unknown {
 export function budgetClassOf(spec: AssetSpec): unknown {
   return tierClassOf(spec) ?? (spec.kind === CHARACTER_3D_KIND ? "character" : undefined);
 }
-export const GAITS = ["quadruped", "biped"] as const;
+export { GAITS };
 export type Gait = (typeof GAITS)[number];
 
 export const BUDGET_KEYS = ["triangles", "textureMaxPx", "materials", "bones", "lods"] as const;
@@ -188,27 +189,10 @@ export interface CharacterSpec {
   heightM?: number;
 }
 
-/** The spec's 3D character fields; throws an InputError naming what is wrong. */
+/** The spec's 3D character fields (`CHARACTER_3D_SPEC_SCHEMA`); throws an InputError naming what is wrong. */
 export function characterSpec(spec: AssetSpec): CharacterSpec {
-  if (!GAITS.includes(spec.gait as Gait)) {
-    throw new InputError(`a ${CHARACTER_3D_KIND} spec needs gait ${GAITS.join(" or ")}`);
-  }
-  const clips = spec.clips ?? [];
-  if (
-    !Array.isArray(clips) ||
-    clips.some((c) => typeof c !== "string" || !/^[a-z][a-z0-9-]*$/.test(c)) ||
-    new Set(clips).size !== clips.length
-  ) {
-    throw new InputError(
-      "clips must be a list of distinct family names (lower case, for example idle)",
-    );
-  }
-  if (spec.heightM !== undefined && !positive(spec.heightM)) {
-    throw new InputError("heightM must be a positive number of metres");
-  }
-  return {
-    gait: spec.gait as Gait,
-    clips,
-    ...(spec.heightM !== undefined && { heightM: spec.heightM }),
-  };
+  const parsed = CHARACTER_3D_SPEC_SCHEMA.safeParse(spec);
+  if (!parsed.success) throw new InputError(parsed.error.issues[0]!.message);
+  const { gait, clips, heightM } = parsed.data;
+  return { gait, clips: clips ?? [], ...(heightM !== undefined && { heightM }) };
 }

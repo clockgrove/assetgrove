@@ -16,7 +16,14 @@ import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
 import { libraryConfig } from "./library/write.ts";
-import { lfsHooksInstalled, lfsSize, lfsVersion, requireWorkTree, withBlock } from "./gitlfs.ts";
+import {
+  installLfsHooks,
+  lfsHooksInstalled,
+  lfsSize,
+  lfsVersion,
+  requireWorkTree,
+  withBlock,
+} from "./gitlfs.ts";
 import { checkTrackedKeys, KeyTrackedError } from "./guard.ts";
 import {
   adapterKeyEnv,
@@ -29,7 +36,7 @@ import {
 } from "./keys.ts";
 import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
-import { CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
+import { adapterOf, CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
 import { limitProviderIds, type RouteSuggestion, type SuggestedRoute } from "./providers/set.ts";
 import { SENT_KINDS } from "./routes.ts";
@@ -224,6 +231,8 @@ export interface InitOptions {
   look?: string;
   /** The subjects are real: the bible and its presets get {@link REAL_SUBJECTS_REALISM}. */
   realSubjects?: boolean;
+  /** Run `git lfs install --local` in the repository when its Git LFS hooks are not set. */
+  lfsHooks?: boolean;
   /** Write nothing: report each file with the status the same call without it would give. */
   preview?: boolean;
 }
@@ -299,6 +308,8 @@ export interface InitStep {
   promptPolicyRoute?: RouteSuggestion["promptPolicy"];
   /** For the settings step: the ids a `settings_change` limit takes as `provider` under these settings. */
   providerIds?: string[];
+  /** For the settings step: the ids among `providerIds` whose adapter meters in credits with no default rate and whose settings have no `usdPerCredit`. */
+  rates?: string[];
   /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
   referenceImages?: { orientation: "applied"; metadata: "removed" };
 }
@@ -675,7 +686,7 @@ export async function writeProjectFiles(given: InitOptions): Promise<InitFile[]>
 const mib = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
 
 /** The Git LFS steps: the install, the hooks, and the metering notice with the library's size. */
-function gitSteps(root: string): InitStep[] {
+function gitSteps(root: string, lfsHooks: boolean, preview: boolean): InitStep[] {
   const version = lfsVersion(root);
   if (version === undefined) {
     return [
@@ -696,13 +707,32 @@ function gitSteps(root: string): InitStep[] {
   }
   const steps: InitStep[] = [{ id: "git-lfs", status: "done", detail: `${version} is installed.` }];
   if (!lfsHooksInstalled(root)) {
-    steps.push({
-      id: "git-lfs-install",
-      status: "needs-person",
-      command: "git lfs install",
-      detail:
-        "Git LFS hooks are not installed in this repository. Run git lfs install yourself; init never does.",
-    });
+    const manual = "Git LFS hooks are not installed in this repository.";
+    const failure = lfsHooks && !preview ? installLfsHooks(root) : undefined;
+    if (lfsHooks && preview)
+      steps.push({
+        id: "git-lfs-install",
+        status: "to-run",
+        command: "git lfs install --local",
+        detail: `${manual} The same call without preview installs them.`,
+      });
+    else if (lfsHooks && failure === undefined)
+      steps.push({
+        id: "git-lfs-install",
+        status: "done",
+        command: "git lfs install --local",
+        detail: "Git LFS hooks installed in this repository.",
+      });
+    else
+      steps.push({
+        id: "git-lfs-install",
+        status: "needs-person",
+        command: "git lfs install",
+        detail:
+          failure !== undefined
+            ? `${manual} git lfs install --local failed (${failure.code}): ${failure.message}`
+            : `${manual} Run git lfs install yourself; init does only with --lfs-hooks.`,
+      });
   }
   steps.push({
     id: "notice.lfs-metering",
@@ -749,12 +779,13 @@ function filesStep(
 
 /** The call that writes what a preview listed: the same options without `preview`. */
 function applyCall(given: InitOptions): NonNullable<InitResult["apply"]> {
-  const { directory, providers, overwrite, realSubjects, preview: _, ...text } = given;
+  const { directory, providers, overwrite, realSubjects, lfsHooks, preview: _, ...text } = given;
   const args: Record<string, unknown> = {
     directory: resolve(directory),
     ...text,
     ...(providers !== undefined && { providers: providers.join(",") }),
     ...(realSubjects && { realSubjects: true }),
+    ...(lfsHooks && { lfsHooks: true }),
     ...(overwrite && { overwrite: true }),
   };
   const flag = (name: string) => `--${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
@@ -918,6 +949,14 @@ export async function initProject(
     );
   const providers = options.providers ?? [];
   const providerIds = limitProviderIds(context.settings, providers, adapters);
+  const rates = providerIds.filter((id) => {
+    const credits = adapterOf(id, context.settings.providers[id] ?? {}, adapters)?.credits;
+    return (
+      credits !== undefined &&
+      credits.defaultUsdPerCredit === undefined &&
+      context.settings.providers[id]?.usdPerCredit === undefined
+    );
+  });
   const projection = {
     asked: providers,
     ...(context.env && { env: context.env }),
@@ -1005,13 +1044,14 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""} Provider endpoints, roles and routes are the person's hand edits per docs/settings.md. ${routing}${unmeasured}`,
+      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""}${rates.length > 0 ? ` For ${rates.join(", ")} the agent adds a rates entry per id ({provider}, no value, or the person's rate) to that same settings_change call, so the form asks the person once; a rate left blank stays unset, and the spend and balance of those providers are then reported in credits, with dollar figures only estimates from list prices.` : ""} Provider endpoints, roles and routes are the person's hand edits per docs/settings.md. ${routing}${unmeasured}`,
       ...(providerIds.length > 0 && { providerIds }),
+      ...(rates.length > 0 && { rates }),
       suggestedRoles: suggested.roles,
       suggestedRoutes: suggested.routes,
       promptPolicyRoute: policy,
     },
-    ...gitSteps(root),
+    ...gitSteps(root, options.lfsHooks === true, options.preview === true),
     {
       id: "spend-check",
       status: "to-run",

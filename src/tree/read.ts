@@ -26,6 +26,7 @@ import { findGitDir, lfsObjectPath, readMedia } from "../library/lfs.ts";
 import { versionStatus } from "../library/review.ts";
 import type { ReviewRecord } from "../library/review.ts";
 import { sniffMediaType } from "../request.ts";
+import { candidateCredits } from "../loop.ts";
 import { readRunState } from "../runs/execute.ts";
 import { runLockLive } from "../runs/lock.ts";
 import { isStripKind } from "../frames.ts";
@@ -290,6 +291,10 @@ interface CandidateInfo {
   sha256?: string;
   reasons: unknown[];
   costUsd?: number;
+  /** Credits its metered calls consumed, whether its cost is a list-price estimate. */
+  credits?: number;
+  costEstimated?: boolean;
+  creditsUncounted?: number;
   artifacts: string[];
   parameters?: unknown;
 }
@@ -316,6 +321,12 @@ function candidates(record: JsonObject | undefined): CandidateInfo[] {
       ...(typeof c["sha256"] === "string" && { sha256: c["sha256"] }),
       reasons: Array.isArray(c["reasons"]) ? c["reasons"] : [],
       ...(typeof cost === "number" && { costUsd: cost }),
+      ...candidateCredits(
+        (Array.isArray(provenance?.["calls"]) ? provenance["calls"] : []) as Array<{
+          credits?: number | null;
+          costSource: string;
+        }>,
+      ),
       artifacts: strings(c["artifacts"]),
       ...(parameters !== undefined && { parameters }),
     });
@@ -332,6 +343,11 @@ function candidates(record: JsonObject | undefined): CandidateInfo[] {
       state: "rejected",
       reasons: Array.isArray(r["reasons"]) ? r["reasons"] : [],
       ...(typeof r["costUsd"] === "number" && { costUsd: r["costUsd"] }),
+      ...(typeof r["credits"] === "number" && { credits: r["credits"] }),
+      ...(typeof r["costEstimated"] === "boolean" && { costEstimated: r["costEstimated"] }),
+      ...(typeof r["creditsUncounted"] === "number" && {
+        creditsUncounted: r["creditsUncounted"],
+      }),
       artifacts: strings(r["artifacts"]),
     });
   }
@@ -563,6 +579,7 @@ async function readRuns(view: View, at: Address, r: Reader): Promise<void> {
           ...num("requested"),
           ...num("filtered"),
           ...num("spentUsd"),
+          ...(Array.isArray(record?.["credits"]) && { credits: record["credits"] }),
           ...num("capUsd"),
         },
       }),
@@ -583,6 +600,9 @@ async function readRuns(view: View, at: Address, r: Reader): Promise<void> {
     ...(found.sha256 && { sha256: found.sha256 }),
     reasons: found.reasons,
     ...(found.costUsd !== undefined && { costUsd: found.costUsd }),
+    ...(found.credits !== undefined && { credits: found.credits }),
+    ...(found.costEstimated !== undefined && { costEstimated: found.costEstimated }),
+    ...(found.creditsUncounted !== undefined && { creditsUncounted: found.creditsUncounted }),
     ...(found.artifacts.length > 0 && { artifacts: found.artifacts }),
   });
   const bytes = readBytes(file);

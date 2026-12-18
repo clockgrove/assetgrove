@@ -51,13 +51,14 @@ import { deliverCommand } from "./deliver.ts";
 import { renditionCommand } from "./rendition.ts";
 import { recipeCommand } from "./recipe.ts";
 import { rigCommand } from "./rig.ts";
-import { runsListCommand, runsShowCommand } from "./runs.ts";
+import { runsListCommand, runsResultCommand, runsShowCommand, runsStatusCommand } from "./runs.ts";
 import { settingsChangeCommand, settingsCommand } from "./settings.ts";
 import { spendCommand, spendReconcileCommand } from "./spend.ts";
 import { spendBatchCommand } from "./spend-batch.ts";
 import { findCommand, searchIndexCommand, searchStatusCommand } from "./search.ts";
 import { requestChangeCommand } from "./request-change.ts";
 import { stageCommand } from "./stage.ts";
+import { statusCommand } from "./status.ts";
 import { renderSpriteCommand } from "./render-sprite.ts";
 import { stageSourceCommand } from "./stage-source.ts";
 import type { CommandSpec } from "./types.ts";
@@ -137,6 +138,9 @@ export const commands: readonly CommandSpec[] = [
   spendBatchCommand,
   runsListCommand,
   runsShowCommand,
+  runsStatusCommand,
+  runsResultCommand,
+  statusCommand,
   lsCommand,
   catCommand,
   findCommand,
