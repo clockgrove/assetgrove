@@ -6,12 +6,12 @@ Every command takes `--help` (its rules); all but `mcp` take `--json`.
 
 A paid command (one `estimate` takes) runs in two steps:
 
-- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, `digest` and `runDir`. It spends and writes nothing, ledger included; its only provider call is an ElevenLabs account read.
+- **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, `digest` and `runDir`. It spends and writes nothing, ledger included; its only provider call reads an ElevenLabs account.
 - **Real run.** A person confirms the spend (several at once: `spend batch`): headless settings, a `<configDir>/confirmations/<hex>.json` record, an MCP form or the TTY prompt. Else it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
 - The run lives in `r-<first 16 digest hex>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
-- A repeated finished request returns its run (`reused: true`), calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
+- A repeated finished request returns its run (`reused: true`) with no provider call; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
-- A request with prompt text first calls the prompt policy's model check, failing closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
+- A request with prompt text first calls the prompt policy's model check, failing closed: exit 4 if it fails, exit 2 `route_unavailable` if no route serves decisions.
 
 [Commands](../SKILL.md#commands) lists commands that write into the target. A [delegation](../SKILL.md#delegation) may answer a confirmation within its scopes.
 
@@ -27,7 +27,7 @@ A paid command (one `estimate` takes) runs in two steps:
 init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
 ```
 
-Non-interactive, no model. `--world` defaults to the folder name. Writes:
+No model. `--world` defaults to the folder name. Writes:
 
 - `.assetgrove/profile.json` from `sprite-32` (default; pixel, 32x32), `sprite-64` (smooth, 64x64), `painted` (stills, `fullFrame` scenes; no frame size) or `model-3d` (`character-3d`, `prop-3d`; `model3d` budgets, no `animationFamily`).
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real subjects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
@@ -53,7 +53,7 @@ bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|ne
 bible anchor remove --bible <BIBLE.md> --path <path>
 ```
 
-`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove` bump no `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
 
@@ -63,7 +63,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`,
 migrate <file> --kind <kind> [--json]
 ```
 
-Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) where missing and migrates an older target profile in place, keeping comments, order and prose. A current file is untouched; a newer or other format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
+Adds the `--kind` format line (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) where missing and migrates an older target profile in place, keeping comments, order and prose. A current file is untouched; a newer or other format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
 
 MCP tool: `migrate`, arguments `file`, `kind`.
 
@@ -75,8 +75,8 @@ settings <path|show|check> [--json]
 
 Changes nothing.
 
-- `path`: the settings file, whether it exists, and the config and state directories.
-- `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
+- `path`: the settings file, whether it exists, the config and state directories.
+- `show`: the settings with defaults filled; per provider, the key variable's name and whether set, never a key.
 - `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). A refused environment variable is listed; no provider is read.
 
 MCP tool: `settings`, argument `action`.
@@ -92,7 +92,7 @@ Proposes a change only a person's confirmation writes (all or none): caps, provi
 - `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
 - An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
-- An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
+- An unknown provider, hold id, variable or package (unresolved, or of an unloadable `api`) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
 MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `extensions`.
@@ -103,7 +103,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package missing, declaring another `api` or with a Git-tracked entry fails every command (exit 2). See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each extension: `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package missing, declaring another `api` or with a Git-tracked entry fails every command (exit 2). See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -113,7 +113,7 @@ MCP tool: `extensions`, no arguments.
 extensions setup <name> [--json]
 ```
 
-Runs loaded extension `<name>`'s setup: hash-pinned files land in `<stateDir>/models` (mismatch: exit 4); progress: stderr (`{event, file, downloaded, total}` with `--json`). Returns `setup: [{file, bytes, sha256, path, seconds}]`, `totalBytes`. Unknown names or no setup exit 2. Free.
+Runs extension `<name>`'s setup: hash-pinned files land in `<stateDir>/models` (mismatch: exit 4); progress: stderr (`{event, file, downloaded, total}` with `--json`). Returns `setup: [{file, bytes, sha256, path, seconds}]`, `totalBytes`. Unknown names or no setup exit 2. Free.
 
 MCP tool: `extensions_setup`, argument `name`.
 
@@ -355,7 +355,7 @@ Writes one strip and manifest per family of a `confirmed` grouping into the targ
 - After a failed write of shared `atlas-pack` pages, `unwrittenInAtlas` names the families to write again.
 - A family with no motion template is written undecided; `animation-qa --import` decides it.
 
-Spends nothing; only a person runs it.
+Spends nothing; a person runs it.
 
 MCP tool: `write_families`, arguments `import`, `target`, `grouping`, `jitterBound`.
 
@@ -641,7 +641,7 @@ MCP tool: `library_labels`, arguments `target`, `apply`.
 library stats [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Counts assets by `kind` and `state` and the share of change requests approved within the next two versions. Read-only.
+Counts assets by `kind` and `state` and the share of change requests approved within two versions. Read-only.
 
 MCP tool: `library_stats`, arguments `target`, `profile`.
 
@@ -651,7 +651,7 @@ MCP tool: `library_stats`, arguments `target`, `profile`.
 library worklist [--target <dir>] [--profile <profile.json>] [--open] [--json]
 ```
 
-Lists every review note with its `state` (`open` or `resolved`), anchor, source version and resolution; `--open` keeps open ones. Note text comes only under `sharedText`. Read-only.
+Lists review notes with `state` (`open` or `resolved`), anchor, source version and resolution; `--open` keeps open ones. Note text comes only under `sharedText`. Read-only.
 
 MCP tool: `library_worklist`, arguments `target`, `profile`, `open`.
 
@@ -661,7 +661,7 @@ MCP tool: `library_worklist`, arguments `target`, `profile`, `open`.
 library relations [--target <dir>] [--profile <profile.json>] [--asset <id>] [--sha256 <hash>] [--json]
 ```
 
-Lists recorded `derived-from`, `variant-of` and `part-of` links in both directions. `--asset` selects an asset and `--sha256` one of its versions. Reports changed sources and the downstream versions depending on them. Read-only.
+Lists `derived-from`, `variant-of` and `part-of` links both ways. `--asset` selects an asset and `--sha256` one of its versions. Reports changed sources and downstream versions. Read-only.
 
 MCP tool: `library_relations`, arguments `target`, `profile`, `asset`, `sha256`.
 
@@ -671,7 +671,7 @@ MCP tool: `library_relations`, arguments `target`, `profile`, `asset`, `sha256`.
 library diff [--target <dir>] --base <ref> --head <ref> [--json]
 ```
 
-Compares committed asset versions, labels, reviews and tracked renditions between two Git refs, as pull-request Markdown or JSON. No checkout or fetch. Read-only.
+Compares committed asset versions, labels, reviews and tracked renditions between two Git refs as pull-request Markdown or JSON, without checkout or fetch. Read-only.
 
 MCP tool: `library_diff`, arguments `target`, `base`, `head`.
 
@@ -848,7 +848,7 @@ Confirms a pending spend, pick, write, policy, command or settings request at a 
 - A command a file names (a validator, a material command, a provider script) writes `<configDir>/approvals/<hex>.json`. Headless settings ignore these: list the hash in `commands.approved` instead.
 - A settings request writes its fields into the settings file.
 
-What it shows is rebuilt from what the id hashes. Without a TTY, a pending request, or a request that still makes that id, it exits 2. A decline exits 8 `confirmation_declined`. CLI only.
+It is rebuilt from what the id hashes. Without a TTY, a pending request, or a request that still makes that id, it exits 2. A decline exits 8 `confirmation_declined`. CLI only.
 
 ### `spend`
 
@@ -856,7 +856,7 @@ What it shows is rebuilt from what the id hashes. Without a TTY, a pending reque
 spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile.json>] [--provider-script <module>] [--json]
 ```
 
-- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
+- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold (acknowledged or not) and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
 - `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
 
 Spends and writes nothing.
@@ -869,7 +869,7 @@ MCP tool: `spend`, arguments `action`, `provider`, `workItem`, `profile`.
 spend reconcile [--provider-script <module>] [--json]
 ```
 
-Retries each pending lookup of unreported per-call costs in `<stateDir>/reconcile.jsonl`. A ledger-provider gap above the margin appends a spend hold: paid commands exit 3 `spend_hold` until acknowledged. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
+Retries pending lookups of unreported per-call costs (`<stateDir>/reconcile.jsonl`). A ledger-provider gap above the margin appends a spend hold: paid commands exit 3 `spend_hold` until acknowledged. Lookups unanswered past `reconcile.pendingMaxAgeHours` fail. Paid runs retry them first. Spends nothing. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#reconcile).
 
 MCP tool: `spend_reconcile`, no arguments.
 
@@ -889,7 +889,7 @@ MCP tool: `spend_batch`, arguments `runs`.
 runs list [--runs <dir>] [--json]
 ```
 
-Lists each run directory under `--runs` (default `.assetgrove/runs`) with its command, digest, `status` (`running`, `finished`, `failed` or `interrupted`), times, attempts, call count, forecast and cap. Read-only.
+Lists runs under `--runs` (default `.assetgrove/runs`): command, digest, `status` (`running`, `finished`, `failed`, `interrupted`), times, attempts, call count, forecast, cap. Read-only.
 
 MCP tool: `runs_list`, argument `runs`.
 
@@ -899,7 +899,7 @@ MCP tool: `runs_list`, argument `runs`.
 runs show <r-16hex> [--runs <dir>] [--json]
 ```
 
-Shows one run: its `request`, `state`, `record` and each journaled call's operation, provider, model and cost. Unknown id exits 2. Read-only.
+Shows one run: `request`, `state`, `record` and each journaled call's operation, provider, model and cost. Unknown id exits 2. Read-only.
 
 MCP tool: `runs_show`, arguments `run`, `runs`.
 
@@ -911,9 +911,10 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 mcp [--read-only] [--target <dir>] [--work-item <label>] [--provider-script <module>]
 ```
 
-Serves one MCP tool per command but `mcp` over stdio. Each tool returns its command's JSON document as `structuredContent`, with `isError` when not ok and `form` when it asked a person (`accepted`, `declined`, `cancelled`, `unavailable`). File paths are local to the server.
+Serves one MCP tool per command but `mcp`, over stdio. Each returns its command's JSON document as `structuredContent`, with `isError` when not ok and `form` when it asked a person (`accepted`, `declined`, `cancelled`, `unavailable`). File paths are local to the server.
 
 - A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run survives a dropped client; repeating the request resumes it.
+- A call still running after 45 s answers `running: true` with `runId`, `runDir` and `collect` (`{tool, arguments}`); repeating it waits on that run again, then returns the result (`reused: true`, nothing paid again).
 - Serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
 - `--read-only` serves only tools that never write, pick or spend.
 - A refused TLS or proxy variable never stops the server; key-sending tools exit 2 with `error.fix`.
