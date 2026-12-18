@@ -13,7 +13,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
-import { biblePalette, loadBible, serializeBible } from "./bible.ts";
+import { biblePalette, loadBible, parseBible } from "./bible.ts";
+import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
 import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
@@ -894,37 +895,54 @@ async function commitTurnaroundPick(
     views.push({ view, file, provenance, sha256: sha256(bytes) });
   }
 
-  const data = structuredClone(doc.data) as ArtBible;
+  const data = doc.data;
   const license = chosen.calls[0]?.outputGrant?.license;
-  data.anchors.positive = [
-    ...data.anchors.positive.filter(
-      (a) => !(a.subject === subject && a.path.startsWith(`${folder}/`)),
-    ),
-    ...held.map((view) => ({
-      path: `${folder}/${view}.png`,
-      role: `turnaround ${view}`,
-      subject,
-      view: VIEW_OF[view],
-      ...(license !== undefined && { license }),
-    })),
-  ];
-  const existing = data.identities[subject];
-  const lock: IdentityLock = {
-    version: `${record.runId}/${chosen.id}`,
-    approved: true,
-    turnaround: `${folder}/three-quarter.png`,
-    references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
-    signatureFeatures: existing?.signatureFeatures ?? [
-      data.subjects?.[subject]?.description ?? subject,
-    ],
-    proportions: existing?.proportions ?? data.axes.proportions,
-    palette: existing?.palette ?? biblePalette(data),
-    ...(existing?.kind !== undefined && { kind: existing.kind }),
-    ...(existing?.bounds !== undefined && { bounds: existing.bounds }),
-    ...(existing?.sidedFeatures !== undefined && { sidedFeatures: existing.sidedFeatures }),
-  };
-  data.identities[subject] = lock;
-  if (data.referenceLicense === undefined) data.referenceLicense = "NOASSERTION";
-  await writeFile(doc.path, serializeBible(data, doc.prose));
-  return { bible: doc.path, subject, views, lock };
+  const source = await readFile(doc.path, "utf8");
+  let lock: IdentityLock | undefined;
+  const edits = frontMatterEdits(source, (front) => {
+    const raw = front.toJSON() as {
+      anchors?: { positive?: ArtBible["anchors"]["positive"] };
+      identities?: Record<string, IdentityLock>;
+      subjects?: Record<string, { description?: string }>;
+      referenceLicense?: string;
+    };
+    const existing = raw.identities?.[subject];
+    const description = raw.subjects?.[subject]?.description;
+    lock = {
+      version: `${record.runId}/${chosen.id}`,
+      approved: true,
+      turnaround: `${folder}/three-quarter.png`,
+      references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
+      signatureFeatures:
+        description !== undefined
+          ? [description, ...(existing?.signatureFeatures.slice(1) ?? [])]
+          : (existing?.signatureFeatures ?? [subject]),
+      proportions: existing?.proportions ?? data.axes.proportions,
+      palette: existing?.palette ?? biblePalette(data),
+      ...(existing?.kind !== undefined && { kind: existing.kind }),
+      ...(existing?.bounds !== undefined && { bounds: existing.bounds }),
+      ...(existing?.sidedFeatures !== undefined && { sidedFeatures: existing.sidedFeatures }),
+    };
+    front.setIn(
+      ["anchors", "positive"],
+      front.createNode([
+        ...(raw.anchors?.positive ?? []).filter(
+          (a) => !(a.subject === subject && a.path.startsWith(`${folder}/`)),
+        ),
+        ...held.map((view) => ({
+          path: `${folder}/${view}.png`,
+          role: `turnaround ${view}`,
+          subject,
+          view: VIEW_OF[view],
+          ...(license !== undefined && { license }),
+        })),
+      ]),
+    );
+    front.setIn(["identities", subject], front.createNode(lock));
+    if (raw.referenceLicense === undefined) front.set("referenceLicense", "NOASSERTION");
+  });
+  const text = applyTextEdits(source, edits);
+  parseBible(text, "style-bible", doc.path);
+  await writeFile(doc.path, text);
+  return { bible: doc.path, subject, views, lock: lock as IdentityLock };
 }
