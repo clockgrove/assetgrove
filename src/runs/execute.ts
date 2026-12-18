@@ -107,6 +107,9 @@ function refused(
 }
 
 /** The fields every executed run adds to its command's result. */
+/** A result's fields that `previewFields` writes, listed afresh when a finished run is reused. */
+const PREVIEW_FIELDS = new Set(["previews", "previewsSkipped", "previewsError"]);
+
 function runFields(plan: WorkPlan, reused: boolean): Record<string, unknown> {
   return {
     runId: runIdOfDir(plan.runDir),
@@ -366,9 +369,16 @@ export async function executeRun(options: {
       // A finished request is returned as it ended: no provider call, no ledger entry.
       const stored = previous.outcome;
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
+      // The previews are listed again from the run's files as they are now: a candidate whose
+      // staged bytes changed since, and the shared picture that shows it, are left out (#1197).
+      const listed = stored.exitCode === 0;
+      const kept = Object.fromEntries(
+        Object.entries(stored.fields).filter(([key]) => !listed || !PREVIEW_FIELDS.has(key)),
+      );
+      const previews = listed ? previewFields(await runPreviews(plan.runDir)) : {};
       return {
         exitCode: stored.exitCode,
-        fields: { ...stored.fields, ...runFields(plan, true) },
+        fields: { ...kept, ...runFields(plan, true), ...previews },
         human: stored.human,
       };
     }

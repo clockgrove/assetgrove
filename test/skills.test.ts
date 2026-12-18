@@ -11,11 +11,12 @@ import { cliFlags, toolInputSchema } from "../src/commands/runner.ts";
 import type { CommandSpec } from "../src/commands/types.ts";
 import { writeProjectFiles } from "../src/init.ts";
 import { FIRST_RUN_GUIDE, mainUsage } from "../src/cli/main.ts";
+import { FRONT_MATTER } from "./fixtures/front-matter.ts";
 
 /** The Agent Skills rules every SKILL.md must meet, so each harness loads it. */
 async function checkSkill(path: string): Promise<void> {
   const text = await readFile(path, "utf8");
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  const match = FRONT_MATTER.exec(text);
   assert.ok(match, `${path}: front matter`);
   const doc = parseDocument(match[1]!, { strict: true, uniqueKeys: true });
   assert.deepEqual(doc.errors, [], `${path}: strict YAML`);
@@ -274,6 +275,15 @@ test("core's skill describes no search-only command, and the check refuses one t
     problems.some((p) => p.includes("find, which needs the search package")),
     problems.join("; "),
   );
+});
+
+test("the skill's metadata.version is the package version", async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const text = await readFile(join(root, "skills/assetgrove/SKILL.md"), "utf8");
+  const front = FRONT_MATTER.exec(text)![1]!;
+  const data = parseDocument(front).toJS() as { metadata?: { version?: unknown } };
+  const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")) as { version: string };
+  assert.equal(data.metadata?.version, pkg.version);
 });
 
 // The issue asks for these prose checks, so matching doc text is intended here.
