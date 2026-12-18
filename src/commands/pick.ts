@@ -30,6 +30,7 @@ import {
   turnaroundPreviews,
   verifiedCandidates,
 } from "../previews.ts";
+import { approvePicked } from "./review.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -309,6 +310,8 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
     id,
     summary: `pick turnaround ${args.candidate === undefined ? "a candidate" : `candidate ${args.candidate}`} of run ${record.runId} for subject ${record.subject} into ${record.bible.path}`,
     details: {
+      final:
+        "no: the views set the identity lock the 3D run works from; nothing goes into the game's library",
       run: runDir,
       contactSheet: record.contactSheet ? join(runDir, record.contactSheet) : null,
       candidates: ids,
@@ -394,6 +397,8 @@ when it is inside it. Any other difference exits 2 plan_changed naming every dif
 (fields). The QA verdict stays the staged one. A template value that is undefined and not marked
 optional exits 2 invalid_input before any write, naming the template, the field and its
 "{{field?}}" form (error.template).
+In an MCP form, final (on by default) approves the written version in the same confirmation, as
+approve would, appending its annotation with the pick's confirmation; off leaves review pending.
 A human runs pick; agents never do.`,
   input: {
     type: "object",
@@ -539,9 +544,26 @@ A human runs pick; agents never do.`,
       ...(labelled !== undefined && { fields: labelled }),
     });
     const picked = targetPicked(result, confirmation);
-    const human = picked.lines.join("\n");
+    const approval =
+      confirmation.approved === true &&
+      result.library !== undefined &&
+      result.validator?.accepted !== false
+        ? await approvePicked(
+            result.mediaPath,
+            result.library.sha256,
+            confirmation,
+            ctx.settings.stateDir,
+          )
+        : undefined;
+    const human = [
+      ...picked.lines,
+      ...(approval === undefined
+        ? []
+        : [`approved version ${approval.version} of ${approval.asset} (${confirmation.method})`]),
+    ].join("\n");
     const fields = {
       ...picked.fields,
+      ...(approval !== undefined && { approval }),
       ...((duplicates !== undefined || args.duplicate === "keep-separate") && {
         outcome: "keep-separate",
         ...(duplicates !== undefined && { duplicates }),

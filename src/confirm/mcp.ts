@@ -130,6 +130,29 @@ function pickChoices(request: ConfirmRequest): string[] {
   return [...(typeof named === "string" ? [named] : (request.choices ?? [])), "none"];
 }
 
+/** The `final` field of a pick form: approving the picked version in the same confirmation. */
+const FINAL_FIELD = {
+  type: "boolean",
+  title: "Final: approve it",
+  description:
+    "approve the picked version as kept, in this form; turn off when the pick is not final, so review stays pending",
+  default: true,
+} as const;
+
+/** Whether a pick's form offers `final`: it writes a version into a target. */
+export function offersFinal(request: ConfirmRequest): boolean {
+  if (request.kind !== "pick") return false;
+  const body = request.body;
+  if (request.entries !== undefined) {
+    const entries = body?.["entries"];
+    return (
+      Array.isArray(entries) &&
+      entries.some((e) => (e as { target?: unknown })?.target !== undefined)
+    );
+  }
+  return body?.["command"] === "pick" && body["target"] !== undefined;
+}
+
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
 
 /**
@@ -216,8 +239,10 @@ function settingsFields(change: SettingsChange): FormProperties {
 
 /**
  * The flat form of a request. The message shows the request's fields, one per line. A pick asks
- * `{candidate: enum(ids + "none"), note?}`; a batch pick `{approve, entry<N>?}`, an `entry<N>`
- * enum for each entry that names no candidate; a settings change shows its proposed values filled in;
+ * `{candidate: enum(ids + "none"), note?, final?}`; a batch pick `{approve, entry<N>?, final?}`, an
+ * `entry<N>` enum for each entry that names no candidate; `final` (default true) approves the
+ * picked version in the same confirmation, and is offered when the pick writes into a target (not a
+ * turnaround pick, not an approve); a settings change shows its proposed values filled in;
  * spend, write and command ask a Boolean `approve`.
  */
 export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
@@ -247,10 +272,15 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
           description: `the candidate to pick for entry ${i + 1}`,
           enum: entry.choices,
         };
+    if (offersFinal(request)) properties["final"] = FINAL_FIELD;
     return {
       mode: "form",
       message,
-      requestedSchema: { type: "object", properties, required: Object.keys(properties) },
+      requestedSchema: {
+        type: "object",
+        properties,
+        required: Object.keys(properties).filter((k) => k !== "final"),
+      },
     };
   }
   if (request.kind === "pick") {
@@ -271,6 +301,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
             title: "Note",
             description: "a note for the person's own reference; the record does not store it",
           },
+          ...(offersFinal(request) && { final: FINAL_FIELD }),
         },
         required: ["candidate"],
       },
@@ -304,6 +335,7 @@ export function elicitationPort(options: {
 }): ElicitationPort {
   let pending = options.sealed;
   let asked: ConfirmRequest | undefined;
+  let approved: boolean | undefined;
   const answerFor = (request: ConfirmRequest): FormAnswer => {
     if (pending !== undefined && pending.kind === request.kind) {
       if (pending.id !== request.id) {
@@ -313,6 +345,9 @@ export function elicitationPort(options: {
       }
       pending = undefined;
       if (options.answer !== undefined) {
+        if (offersFinal(request))
+          approved =
+            options.answer.action === "accept" && options.answer.content?.["final"] === true;
         return options.answer;
       }
     }
@@ -357,6 +392,6 @@ export function elicitationPort(options: {
       const answer = answerFor(request);
       return answer.action === "accept" ? (answer.content ?? {}) : undefined;
     },
-    recordFields: () => options.fields,
+    recordFields: () => ({ ...options.fields, ...(approved !== undefined && { approved }) }),
   };
 }

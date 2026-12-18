@@ -259,7 +259,7 @@ test("pick over MCP: the pick form chooses the candidate, the unapproved validat
   const { client, forms } = await connect(freeScript, acceptAll("c1"));
   const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
-  assert.deepEqual(forms.map(fields), [["candidate", "note"], ["approve"]]);
+  assert.deepEqual(forms.map(fields), [["candidate", "note", "final"], ["approve"]]);
   const pickForm = forms[0] as { requestedSchema: { properties: Record<string, unknown> } };
   const pickSchema = pickForm.requestedSchema.properties["candidate"] as { enum: string[] };
   assert.deepEqual(pickSchema.enum, ["c1", "none"]);
@@ -337,7 +337,7 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
     ],
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
-  assert.deepEqual(fields(forms[0]!), ["approve", "entry2"]);
+  assert.deepEqual(fields(forms[0]!), ["approve", "entry2", "final"]);
   assert.match(forms[0]!.message, /entry 1: .*, run .*, candidate c1, identity lock: none/);
   assert.match(forms[0]!.message, /entry 2: .*candidate chosen in this confirmation/);
   // The rest are the two targets' validator approvals.

@@ -25,6 +25,7 @@ import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
 import { pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
+import { approvePicked } from "./review.ts";
 import type { UsageInput } from "./pick.ts";
 import { classify, refusal } from "./result.ts";
 import type { Outcome, RunContext } from "./types.ts";
@@ -392,6 +393,29 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     delete fields["confirmation"];
     const validator = fields["validator"] as { accepted?: boolean } | undefined;
     if (validator?.accepted === false) rejected = true;
+    const library = fields["library"] as { sha256?: string } | undefined;
+    if (
+      confirmation.approved === true &&
+      !item.turnaround &&
+      library?.sha256 !== undefined &&
+      validator?.accepted !== false
+    ) {
+      try {
+        const approval = await approvePicked(
+          fields["mediaPath"] as string,
+          library.sha256,
+          own(i),
+          ctx.settings.stateDir,
+        );
+        fields["approval"] = approval;
+        picked.lines.push(
+          `approved version ${approval.version} of ${approval.asset} (${confirmation.method})`,
+        );
+      } catch (error) {
+        outcomes.sort(byEntry);
+        return entryRefusal(new EntryError(i, entry, error), outcomes, leftover(i));
+      }
+    }
     outcomes.push({
       entry: i + 1,
       run: resolve(entry.run),
@@ -435,7 +459,8 @@ that write the same atlas-pack pages share them: the last of them writes the pag
 entry's sprite, and the others are written after it. A write that fails after those pages stops
 the batch and lists, in unwrittenInAtlas, the entries whose sprites they hold unwritten: pick those
 again. A validator that rejects
-an entry exits 6 validator_rejected once every entry is written.`,
+an entry exits 6 validator_rejected once every entry is written. In an MCP form, final (on by
+default) also approves each written version that is no turnaround pick, with the batch's confirmation.`,
   input: {
     type: "object",
     properties: {

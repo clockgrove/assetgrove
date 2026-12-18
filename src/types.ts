@@ -722,6 +722,12 @@ export interface ConfirmationRecord {
   protocolVersion?: string;
   /** Whether the tool asked was marked as requiring a user; false on the CLI. */
   toolMarkedRequiresUser: boolean;
+  /**
+   * A pick's `final` answer in its form: true when the person approved the picked version in the
+   * same form; absent when the channel asked nothing (headless, delegated, TTY, terminal, GitHub
+   * never approve).
+   */
+  approved?: boolean;
   /** The headless operator, for method `headless`. */
   operator?: string;
   /** For method `delegated`: the person whose settings delegated it, and the scope that did. */

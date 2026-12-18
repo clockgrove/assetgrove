@@ -55,6 +55,8 @@ export interface ChannelFields {
   client?: string;
   protocolVersion?: string;
   toolMarkedRequiresUser: boolean;
+  /** A pick form's `final` answer; only a form that offered `final` sets it. */
+  approved?: boolean;
 }
 
 /** A channel that can ask a person. */
