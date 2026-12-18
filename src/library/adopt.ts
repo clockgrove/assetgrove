@@ -12,7 +12,7 @@ import type { RuleFinding } from "../project-rules.ts";
 import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import type { ApprovalGate } from "../approvals.ts";
 import { digestOf } from "../confirm/records.ts";
 import type { KindRequest } from "../confirm/index.ts";
@@ -181,6 +181,11 @@ export function adoptRequest(
   return {
     kind: "pick",
     id,
+    question: `Adopt the hand-edited ${basename(asset.resource)} as ${asset.assetId} version ${number + 1}?`,
+    facts: [`Replaces ${asset.assetId} version ${number}`],
+    // The supplier's terms never fold on a form.
+    ...(terms !== undefined && { terms: [shownTermsText(terms)] }),
+    points: [`Profile ${source.profile.name}`],
     summary:
       // Each hash and path is a detail line of its own: the first line stays short.
       `adopt the hand-edited ${asset.resource} as version ${number + 1} of ${asset.assetId}, replacing version ${number}, ` +

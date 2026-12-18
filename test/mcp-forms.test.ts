@@ -85,15 +85,12 @@ test("a settings form's message is one line per change, names the file once and 
   assert.equal(forms.length, 1);
   const message = forms[0]!.message;
   const lines = message.split("\n");
-  // The first line, then the one change, the file and the shortened digest, each its own item.
-  assert.equal(lines.length, 4, message);
-  assert.ok(lines.slice(1).every((line) => line.startsWith("- ")));
-  assert.ok(!lines[0]!.includes(settingsPath));
-  assert.equal(message.split(settingsPath).length, 2, "the file is named once");
-  assert.equal(lines.filter((line) => line.includes("vercel-ai-gateway")).length, 1);
-  assert.ok(!message.includes(id), "the full digest is not shown");
-  assert.ok(lines[3]!.endsWith(shownId(id)));
-  assert.ok(id.startsWith(shownId(id).slice(0, -1)));
+  // The question, then the one change as one point; no settings file, no digest.
+  assert.equal(lines.length, 2, message);
+  assert.ok(lines[0]!.endsWith("?"));
+  assert.ok(lines[1]!.startsWith("- "));
+  assert.ok(!message.includes(settingsPath));
+  assert.ok(!message.includes(shownId(id).slice(0, -1)), "no digest is shown");
 });
 
 test("a declined, a cancelled or an unshowable form says so in the result's form", async () => {

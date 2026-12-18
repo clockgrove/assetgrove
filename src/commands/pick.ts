@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
 import { InputError } from "../errors.ts";
-import { shownTerms, shownTermsText } from "../origin.ts";
+import { shownTerms, shownTermsText, termsLines } from "../origin.ts";
 import { pick } from "../handoff.ts";
 import {
   ProfileChangedError,
@@ -54,6 +54,19 @@ interface PickArgs {
 }
 
 /** The labels file a pick names, read as JSON. */
+/** The labels a pick confirms, in plain words for its form: each field and its value. */
+function labelsText(labels: unknown): string {
+  const text = (value: unknown): string =>
+    value === null || typeof value !== "object"
+      ? String(value)
+      : Array.isArray(value)
+        ? value.map(text).join(", ")
+        : Object.entries(value as Record<string, unknown>)
+            .map(([k, v]) => `${k} ${text(v)}`)
+            .join(", ");
+  return text(labels);
+}
+
 async function readLabels(path: string): Promise<{ file: string; labels: unknown }> {
   const file = resolve(path);
   let text: string;
@@ -233,6 +246,40 @@ export async function pickRequest(
   return {
     kind: "pick",
     id,
+    question:
+      selected !== undefined
+        ? `Use ${selected.assetId} version ${selected.version} for candidate ${args.candidate}, writing nothing?`
+        : args.candidate === undefined
+          ? `Pick a candidate for ${current.assetId}?`
+          : `Pick candidate ${args.candidate} as ${current.assetId}?`,
+    // What tells the choices apart never folds on a form: the choices, what the pick replaces and
+    // the labels it confirms.
+    facts: [
+      `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
+      ...(selected !== undefined
+        ? [`Leaves the library unchanged: ${current.assetId} is not replaced`]
+        : [
+            ...(current.sha256 !== undefined
+              ? [`Replaces ${current.assetId} version ${current.version}`]
+              : []),
+            ...(args.duplicate === "keep-separate"
+              ? [`Keeps candidate ${args.candidate} as a separate copy of the same file`]
+              : []),
+          ]),
+      ...(outsideChange !== undefined && selected === undefined
+        ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
+        : []),
+      ...(labels !== undefined ? [`Labels: ${labelsText(labels.labels)}`] : []),
+    ],
+    terms: termsLines(terms.map((t) => ({ candidate: t.candidate, shown: t }))),
+    points: [
+      ...(unchecked.length > 0
+        ? ["The media is marked as model-made by another tool; no licence grant was checked"]
+        : []),
+      ...duplicates.map(
+        (m) => `Candidate ${m.candidate} is the same file as ${m.assetId} version ${m.version}`,
+      ),
+    ],
     summary:
       // The target is a detail line of its own: the first line stays short.
       (args.candidate === undefined
@@ -311,6 +358,22 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
   return {
     kind: "pick",
     id,
+    question:
+      args.candidate === undefined
+        ? `Pick a turnaround for ${record.subject}?`
+        : `Pick turnaround candidate ${args.candidate} for ${record.subject}?`,
+    // The choices and the style bible the pick rewrites tell the picks apart: they never fold.
+    facts: [
+      // The choices the form offers: the named candidate or every passing one, then none.
+      `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
+      `Rewrites the style bible ${basename(record.bible.path)}`,
+    ],
+    // The rejection count folds first.
+    points: [
+      ...(passing.length < record.candidates.length
+        ? [`${record.candidates.length - passing.length} rejected by the checks`]
+        : []),
+    ],
     summary: `pick turnaround ${args.candidate === undefined ? "a candidate" : `candidate ${args.candidate}`} of run ${record.runId} for subject ${record.subject} into ${record.bible.path}`,
     details: {
       final:

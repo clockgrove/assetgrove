@@ -6,7 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 import { Client } from "@modelcontextprotocol/client";
@@ -311,11 +311,13 @@ test("behind a loopback proxy with its certificate, one accepted form allows the
     assert.deepEqual(written.written, ["environment.allow"]);
     assert.equal(forms.length, 1);
     const shown = JSON.stringify(forms[0]);
+    // The form names each value in plain words: the proxy's host, the certificate's file name.
     for (const words of [
-      "HTTPS_PROXY=http://127.0.0.1 (any port",
-      `NODE_EXTRA_CA_CERTS=${ca.path} sha256:${ca.sha256}`,
+      "HTTPS_PROXY = 127.0.0.1 (any port)",
+      `NODE_EXTRA_CA_CERTS = ${basename(ca.path)}`,
     ])
-      assert.ok(shown.includes(JSON.stringify(words).slice(1, -1)), words);
+      assert.ok(shown.includes(words), words);
+    assert.ok(!shown.includes(ca.sha256) && !shown.includes(ca.path), shown);
     const file = JSON.parse(await readFile(settingsPath(env), "utf8"));
     assert.deepEqual(file.environment.allow, [
       { name: "NODE_EXTRA_CA_CERTS", value: ca.path, sha256: ca.sha256 },

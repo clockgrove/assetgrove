@@ -26,7 +26,7 @@ import { parseCommandLine, runCommand, toolInputSchema } from "../../src/command
 import { spendBatchCommand } from "../../src/commands/spend-batch.ts";
 import { digestOf } from "../../src/confirm/records.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
-import { describeRequest, shownId } from "../../src/confirm/prompt.ts";
+import { FORM_MAX_LINES, describeRequest, shownId } from "../../src/confirm/prompt.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -167,7 +167,8 @@ test("one answer covers three listed runs: each then runs on the CLI without ask
   const run = (i: number, what: string) =>
     `- run ${i + 1}: up to ${usd(runs[i].forecastUsd)} (cap $${runs[i].capUsd.toFixed(2)}) for ${what}`;
   assert.deepEqual(describeRequest(asked[0] as ConfirmRequest).split("\n"), [
-    `3 runs would spend up to ${usd(totalUsd)} in total, each as listed`,
+    `Spend about ${usd(totalUsd)} on 3 runs?`,
+    `- 3 runs would spend up to ${usd(totalUsd)} in total, each as listed`,
     run(0, "turnaround fern --check-photos; candidates 1; photo photo-0.png, photo-1.png"),
     run(1, "turnaround fern; candidates 1; photo photo-0.png, photo-1.png"),
     run(2, "stage fern; candidates 1; spec shelter.json"),
@@ -432,14 +433,11 @@ test("over MCP: one form for the list, then the tool and the CLI each run a list
   assert.equal(forms.length, 3);
   assert.deepEqual(Object.keys(forms[2]?.["requestedSchema"].properties), ["approve"]);
   const shown = forms[2]?.["message"].split("\n");
-  // The server runs outside the project, so each path is shown whole.
-  const amounts = `up to ${usd(proposed["runs"][1].forecastUsd)} (cap $5.00)`;
-  assert.equal(shown.length, 6);
-  assert.equal(
-    shown[2],
-    `- run 2: ${amounts} for turnaround moss; candidates 1; photo ${w.moss.args["photo"][0]}`,
-  );
-  assert.equal(shown[4], `- every run: bible ${w.bible}; profile ${w.moss.args["profile"]}`);
+  // The form is the question and a few plain points: no path, digest or URI.
+  assert.ok(shown.length <= FORM_MAX_LINES, forms[2]?.["message"]);
+  assert.ok(shown[0].endsWith("?"));
+  assert.ok(shown.slice(1).every((line: string) => line.startsWith("- ")));
+  assert.equal(shown.filter((line: string) => /[\\/]|[0-9a-f]{12,}/i.test(line)).length, 0);
 
   // Proposed through the tool: run 1 through the tool, run 2 on the CLI, the same digests.
   const [fern, moss] = proposed["runs"] as [Doc, Doc];

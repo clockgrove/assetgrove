@@ -6,8 +6,9 @@
  * top-up changes nothing. Other providers record `unavailable`. Only calls whose ledger cost came
  * from the provider (`costSource` "provider") are compared; a call the ledger settled at the
  * route's estimate is settled to the looked-up cost instead, and is on neither side; a looked-up cost
- * above the route's estimate (the reservation's `ceilingUsd`) appends a `settle-above-ceiling` hold,
- * as a settle above it at the call does (src/budget.ts). A gap above
+ * above the route's estimate (the reservation's `ceilingUsd`) appends a `cap-broken` hold only when
+ * the run's spend then passes a confirmed cap (the run's, the daily or the work item's), as a settle
+ * above it at the call does (src/budget.ts, #1192); within the caps it is counted and no more. A gap above
  * max(`reconcile.marginUsd`, `reconcile.marginPct`% of the ledger spend; both default to 0, a
  * person's policy) appends a hold (src/spend.ts), and every paid run is refused until a person
  * acknowledges it. A per-call lookup the provider cannot answer yet is recorded as pending in
@@ -33,6 +34,7 @@ import { RUN_RECORD_FILE } from "./runs/dir.ts";
 import type { Settings } from "./settings.ts";
 import {
   SpendLedger,
+  type LedgerLimits,
   appendHold,
   appendJsonLine,
   assertNoOpenHold,
@@ -69,7 +71,29 @@ export interface ReconcileEntry {
   unmatched?: number;
   /** Estimate-sourced calls settled to the provider's looked-up cost instead of compared. */
   settled?: number;
+  /** Each estimate-sourced call settled to a different cost: its estimate and what it cost. */
+  corrected?: CorrectedCall[];
+  /** Why the entry's hold was raised, in plain words (the hold's own `why`). */
+  why?: string;
   note?: string;
+}
+
+/** An estimate-sourced call reconcile settled to the provider's cost (`ReconcileEntry.corrected`). */
+export interface CorrectedCall {
+  requestId: string;
+  route?: string;
+  /** The route's estimate, the most the call was to cost. */
+  estimateUsd: number;
+  /** What the ledger counted before. */
+  ledgerUsd: number;
+  /** What the provider says it cost, now in the ledger. */
+  costUsd: number;
+}
+
+/** The caps a run confirmed: its own and the spend ledger's limits, as the run applied them. */
+export interface RunCaps {
+  runUsd: number;
+  limits?: LedgerLimits;
 }
 
 /** What reconciling reads: the settings and the providers they make. */
@@ -90,6 +114,8 @@ interface PendingCall {
   /** The call's route and its estimate, the most it may cost; absent in older pending records. */
   route?: string;
   ceilingUsd?: number;
+  /** The work item the reservation counted against; absent when it named none. */
+  workItem?: string;
 }
 
 interface PendingRecord {
@@ -100,6 +126,8 @@ interface PendingRecord {
   runId: string;
   calls: PendingCall[];
   unmatched: number;
+  /** The caps the run confirmed; absent in older records, which take the settings' caps. */
+  caps?: RunCaps;
 }
 
 interface ResolvedRecord {
@@ -118,6 +146,8 @@ export interface RunReconcile {
   runDir: string;
   /** The paid providers the plan names, by settings id. */
   providers: string[];
+  /** The caps the run confirmed; without them, the settings' caps. */
+  caps?: RunCaps;
 }
 
 interface RunReconcileState {
@@ -165,7 +195,9 @@ export function marginFor(settings: Pick<Settings, "reconcile">, ledgerUsd: numb
 /** Compares the two sides and appends a hold when the gap passes the margin. */
 function compare(
   ctx: ReconcileContext,
-  base: Pick<ReconcileEntry, "provider" | "method" | "unmatched" | "note"> & { runId: string },
+  base: Pick<ReconcileEntry, "provider" | "method" | "unmatched" | "note" | "holdId" | "why"> & {
+    runId: string;
+  },
   ledgerUsd: number,
   providerUsd: number,
 ): ReconcileEntry {
@@ -182,10 +214,22 @@ function compare(
   if (gapUsd <= marginUsd + EPSILON) return entry;
   const hold = appendHold(
     ctx.settings.stateDir,
-    { provider: base.provider, runId: base.runId, ledgerUsd, providerUsd, gapUsd },
+    {
+      provider: base.provider,
+      runId: base.runId,
+      ledgerUsd,
+      providerUsd,
+      gapUsd,
+      why: `the provider's usage is $${providerUsd.toFixed(4)} and the ledger's $${ledgerUsd.toFixed(4)}, a gap of $${gapUsd.toFixed(4)}, above the $${marginUsd.toFixed(4)} reconcile margin`,
+    },
     nowOf(ctx),
   );
-  return { ...entry, status: "held", holdId: hold.id };
+  return {
+    ...entry,
+    status: "held",
+    holdId: hold.id,
+    ...(hold.why !== undefined && { why: hold.why }),
+  };
 }
 
 /**
@@ -194,7 +238,7 @@ function compare(
  */
 export async function startRunReconcile(
   ctx: ReconcileContext,
-  run: { runId: string; runDir: string; providers: readonly string[] },
+  run: { runId: string; runDir: string; providers: readonly string[]; caps?: RunCaps },
 ): Promise<RunReconcile> {
   await retryPending(ctx);
   assertNoOpenHold(ctx.settings);
@@ -207,12 +251,17 @@ export async function startRunReconcile(
  */
 export function runReconcileOf(
   ctx: ReconcileContext,
-  run: { runId: string; runDir: string; providers: readonly string[] },
+  run: { runId: string; runDir: string; providers: readonly string[]; caps?: RunCaps },
 ): RunReconcile {
   const providers = [...new Set(run.providers)].filter(
     (id) => id !== "" && billingOfId(ctx, id)?.paid === true,
   );
-  return { runId: run.runId, runDir: run.runDir, providers };
+  return {
+    runId: run.runId,
+    runDir: run.runDir,
+    providers,
+    ...(run.caps !== undefined && { caps: run.caps }),
+  };
 }
 
 /** The request ID the journal holds for a call, when the provider gave it, and its cost source. */
@@ -288,10 +337,13 @@ export async function finishRunReconcile(
               costSource: journaled.costSource,
               route: call.route,
               ceilingUsd: call.ceilingUsd,
+              ...(call.workItem !== undefined && { workItem: call.workItem }),
             });
           }
         }
-        entries.push(await perCall(ctx, provider, run.runId, billing, lookups, unmatched));
+        entries.push(
+          await perCall(ctx, provider, run.runId, billing, lookups, unmatched, undefined, run.caps),
+        );
       }
     } catch (error) {
       entries.push({
@@ -323,7 +375,9 @@ async function perCall(
   lookups: PendingCall[],
   unmatchedBefore: number,
   pending?: PendingRecord,
+  runCaps?: RunCaps,
 ): Promise<ReconcileEntry> {
+  const caps = pending?.caps ?? runCaps;
   const pendingId = pending?.id;
   const retry = pendingId !== undefined;
   let unmatched = unmatchedBefore;
@@ -335,8 +389,9 @@ async function perCall(
   const looked: PendingCall[] = [];
   // The calls this pass settled, so a retry's updated pending record carries their settled cost.
   const settledNow = new Map<PendingCall, PendingCall>();
-  // The holds of estimate-sourced calls whose looked-up cost is above their route's estimate.
-  const ceilingHolds: string[] = [];
+  // The estimate-sourced calls this pass settled to a different cost.
+  const corrected: CorrectedCall[] = [];
+  const correctedWorkItems: (string | undefined)[] = [];
   const firstPass = retry
     ? undefined
     : await runConcurrently(lookups.map((call) => () => billing.callCost!(call.requestId)));
@@ -355,24 +410,14 @@ async function perCall(
     if (call.costSource === "estimate" && call.id !== undefined) {
       if (Math.abs(call.ledgerUsd - cost) > EPSILON) {
         ledger.settle(call.id, cost, call.requestId);
-        // Settled above its route's estimate: held as a settle at the call would be (src/budget.ts).
-        const ceilingUsd = call.ceilingUsd ?? call.ledgerUsd;
-        if (cost > ceilingUsd + EPSILON)
-          ceilingHolds.push(
-            appendHold(
-              ctx.settings.stateDir,
-              {
-                provider,
-                runId,
-                ledgerUsd: ceilingUsd,
-                providerUsd: cost,
-                gapUsd: cost - ceilingUsd,
-                reason: "settle-above-ceiling",
-                ...(call.route !== undefined && { route: call.route }),
-              },
-              nowOf(ctx),
-            ).id,
-          );
+        corrected.push({
+          requestId: call.requestId,
+          ...(call.route !== undefined && { route: call.route }),
+          estimateUsd: call.ceilingUsd ?? call.ledgerUsd,
+          ledgerUsd: call.ledgerUsd,
+          costUsd: cost,
+        });
+        correctedWorkItems.push(call.workItem);
       }
       settled++;
       // The pending record keeps the settled cost, so a retry finds nothing left to settle.
@@ -385,14 +430,18 @@ async function perCall(
     ledgerUsd += call.ledgerUsd;
     providerUsd += cost;
   }
+  // Every correction this pass could make is in the ledger before any cap is judged, so the order
+  // the provider answered in cannot raise a hold the run's actual spend does not call for (#1192).
+  const capHold = capBroken(ctx, provider, runId, ledger, corrected, correctedWorkItems, caps);
   const base = {
     provider,
     method: "per-call-cost" as const,
     runId,
     ...(unmatched > 0 && { unmatched }),
     ...(settled > 0 && { settled }),
-    // A looked-up cost above its route's estimate held the next paid runs: the entry names the hold.
-    ...(ceilingHolds.length > 0 && { holdId: ceilingHolds[0] }),
+    ...(corrected.length > 0 && { corrected }),
+    // A looked-up cost that broke a confirmed cap held the next paid runs: the entry names the hold.
+    ...(capHold !== undefined && { holdId: capHold.id, why: capHold.why }),
   };
   if (waiting.length > 0) {
     const id = pendingId ?? randomBytes(8).toString("hex");
@@ -405,6 +454,7 @@ async function perCall(
         runId,
         calls: looked,
         unmatched,
+        ...(caps !== undefined && { caps }),
       };
       appendJsonLine(reconcilePath(ctx.settings.stateDir), record, "reconcile record");
     } else if (settledNow.size > 0 && pending !== undefined) {
@@ -438,9 +488,10 @@ async function perCall(
       : []),
     ...(settled > 0 ? [`${settled} estimate-sourced call(s) settled to the provider's cost`] : []),
   ];
-  if (ceilingHolds.length > 0)
+  const over = corrected.filter((c) => c.costUsd > c.estimateUsd + EPSILON).length;
+  if (over > 0)
     notes.push(
-      `${ceilingHolds.length} call(s) cost more than their route's estimate: spend hold ${ceilingHolds.join(", ")}`,
+      `${over} call(s) cost more than their route's estimate${capHold === undefined ? ", within the confirmed caps" : `: spend hold ${capHold.id}`}`,
     );
   const entry = compare(
     ctx,
@@ -451,8 +502,72 @@ async function perCall(
     ledgerUsd,
     providerUsd,
   );
-  if (ceilingHolds.length === 0 || entry.status === "held") return entry;
-  return { ...entry, status: "held", holdId: ceilingHolds[0] };
+  if (capHold === undefined) return entry;
+  if (entry.status === "held")
+    return {
+      ...entry,
+      why: [capHold.why, entry.why].filter((w) => w !== undefined).join("; and "),
+    };
+  return { ...entry, status: "held", holdId: capHold.id, why: capHold.why };
+}
+
+/**
+ * The hold for corrections that took the run's settled spend past a confirmed cap it was within
+ * before them: the run's cap, else a ledger limit, as the run confirmed them (`caps`; the
+ * settings' caps for a record made without them). Undefined when no cap is newly broken.
+ */
+function capBroken(
+  ctx: ReconcileContext,
+  provider: string,
+  runId: string,
+  ledger: SpendLedger,
+  corrected: CorrectedCall[],
+  workItems: (string | undefined)[],
+  caps: RunCaps | undefined,
+): { id: string; why: string } | undefined {
+  const addedUsd = corrected.reduce((sum, c) => sum + c.costUsd - c.ledgerUsd, 0);
+  if (addedUsd <= EPSILON) return undefined;
+  const workItem = workItems.find((w) => w !== undefined);
+  const limits =
+    caps?.limits !== undefined
+      ? SpendLedger.withLimits(ctx.settings, caps.limits)
+      : SpendLedger.fromSettings(ctx.settings, {
+          env: {},
+          ...(workItem !== undefined && { workItem }),
+        });
+  const runSpentUsd = ledger.runCalls(runId).reduce((sum, c) => sum + c.costUsd, 0);
+  const broken = limits.brokenCap(runSpentUsd, caps?.runUsd ?? ctx.settings.caps.runUsd, addedUsd);
+  if (broken === undefined) return undefined;
+  const usd = (n: number) => `$${n.toFixed(4)}`;
+  const raised = corrected.filter((c) => c.costUsd > c.ledgerUsd + EPSILON);
+  const estimateUsd = raised.reduce((sum, c) => sum + c.estimateUsd, 0);
+  const costUsd = raised.reduce((sum, c) => sum + c.costUsd, 0);
+  const one = raised.length === 1 ? raised[0] : undefined;
+  const what =
+    one === undefined
+      ? `${raised.length} calls were found to cost ${usd(costUsd)} together, against ${usd(estimateUsd)} estimated`
+      : `${one.route === undefined ? "a call" : `a call on route ${one.route}`} was found to cost ${usd(one.costUsd)}, ${one.costUsd > one.estimateUsd + EPSILON ? "above" : "within"} its ${usd(one.estimateUsd)} estimate`;
+  const why = `${what}, and ${broken.says}`;
+  const routes = [...new Set(raised.map((c) => c.route))];
+  const route = routes.length === 1 ? routes[0] : undefined;
+  const hold = appendHold(
+    ctx.settings.stateDir,
+    {
+      provider,
+      runId,
+      ledgerUsd: estimateUsd,
+      providerUsd: costUsd,
+      gapUsd: costUsd - estimateUsd,
+      reason: "cap-broken",
+      ...(route !== undefined && { route }),
+      cap: broken.cap,
+      capUsd: broken.capUsd,
+      spentUsd: broken.spentUsd,
+      why,
+    },
+    nowOf(ctx),
+  );
+  return { id: hold.id, why };
 }
 
 /**

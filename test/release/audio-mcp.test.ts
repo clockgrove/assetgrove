@@ -205,7 +205,7 @@ test("the contact sheet stays image content when the run has one", async () => {
     assert.equal(content.filter((c) => c.type === "image").length, 1);
 });
 
-test("pick over MCP: the form names the preview file and sha256, the pick succeeds and the library checks", async () => {
+test("pick over MCP: the form names the preview file and no hash, the pick succeeds and the library checks", async () => {
   const { w, profilePath, runDir } = await stageRun(ambience);
   useAttended();
   const { client, forms } = await connect(acceptAll("c1"));
@@ -216,10 +216,14 @@ test("pick over MCP: the form names the preview file and sha256, the pick succee
   const doc = picked.structuredContent as Doc;
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   const candidate = await candidateOf(runDir);
-  // The preview line names the staged file and the sha256 the digest covers (#1079).
+  // The preview line names the staged file and carries no hash; the sha256 stays in the result.
   const message = forms[0]!.message;
-  const line = message.split("\n").find((l) => l.includes("c1.wav"));
-  assert.ok(line?.includes(candidate["sha256"]), message);
+  assert.ok(
+    message.split("\n").some((l) => l.includes("c1.wav")),
+    message,
+  );
+  assert.ok(!message.includes(candidate["sha256"]), message);
+  assert.match(candidate["sha256"], /^[0-9a-f]{64}$/);
   const checked = await client.callTool({
     name: "library_check",
     arguments: { target: w.targetDir, profile: profilePath },

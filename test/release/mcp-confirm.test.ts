@@ -21,7 +21,7 @@ import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
-import { shownId } from "../../src/confirm/prompt.ts";
+import { FORM_MAX_LINES, shownId } from "../../src/confirm/prompt.ts";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { FORM_WAIT_MS } from "../../src/mcp.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -170,8 +170,8 @@ test("stage over MCP: an accepted spend form writes the record (method elicitati
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
   assert.deepEqual(fields(forms[0]!), ["approve"]);
-  // The form shows the digest shortened; the record is bound to all of it.
-  assert.ok(forms[0]!.message.includes(shownId(doc["digest"])), forms[0]!.message);
+  // The form shows no digest; the record is bound to all of it.
+  assert.ok(!forms[0]!.message.includes(shownId(doc["digest"]).slice(0, -1)), forms[0]!.message);
   assert.equal(doc["form"], "accepted");
   const saved = await record(doc["digest"]);
   assert.equal(saved["method"], "elicitation");
@@ -263,21 +263,24 @@ test("pick over MCP: the pick form chooses the candidate, the unapproved validat
   const pickForm = forms[0] as { requestedSchema: { properties: Record<string, unknown> } };
   const pickSchema = pickForm.requestedSchema.properties["candidate"] as { enum: string[] };
   assert.deepEqual(pickSchema.enum, ["c1", "none"]);
-  assert.match(forms[0]!.message, /contactSheet/);
-  assert.match(forms[1]!.message, /validator/);
+  for (const form of forms) assert.ok(form.message.split("\n")[0]!.endsWith("?"), form.message);
   assert.equal(doc["confirmation"].method, "elicitation");
   assert.equal(doc["confirmation"].choice, "c1");
   assert.equal("note" in doc["confirmation"], false);
   const saved = await record(doc["confirmation"].digest);
   assert.equal(saved["client"], CLIENT);
   assert.equal(saved["protocolVersion"], MODERN);
-  // The command form shows its hash's first characters; the approval is named for all of it.
-  const shown = /hash: ([0-9a-f]+)…/.exec(forms[1]!.message)![1]!;
-  const named = (await readdir(approvalsDir)).filter((f) => f.startsWith(shown));
-  assert.equal(named.length, 1);
-  const approval = JSON.parse(await readFile(join(approvalsDir, named[0]!), "utf8")) as Doc;
-  assert.equal(approval["kind"], "validator");
-  assert.equal(approval["method"], "elicitation");
+  // The command form shows no hash; the approval records the elicitation.
+  assert.ok(!/[0-9a-f]{12,}/i.test(forms[1]!.message), forms[1]!.message);
+  const approvals = await Promise.all(
+    (await readdir(approvalsDir)).map(
+      async (f) => JSON.parse(await readFile(join(approvalsDir, f), "utf8")) as Doc,
+    ),
+  );
+  const [approval, ...more] = approvals.filter((a) => a["method"] === "elicitation");
+  assert.equal(more.length, 0);
+  assert.equal(approval!["kind"], "validator");
+  assert.equal(approval!["method"], "elicitation");
   assert.equal(doc["validator"].accepted, true);
 });
 
@@ -302,6 +305,32 @@ test("pick over MCP: a client without form elicitation gets exit 8 confirmation_
   assert.equal(doc["exitCode"], 8);
   assert.equal(doc["error"].code, "confirmation_required");
   assert.equal(doc["error"].confirmation.kind, "pick");
+});
+
+test("pick over MCP: supplier terms too long for the form are never cut: no form is asked, and the result carries them in full before any consent", async () => {
+  const { world, runDir } = await stagedRun();
+  const runFile = join(runDir, "run.json");
+  const run = JSON.parse(await readFile(runFile, "utf8")) as {
+    candidates: Array<{ provenance: Record<string, unknown> }>;
+  };
+  const licence = `Fernworks licence, ${Array.from({ length: 50 }, (_, i) => `clause ${i} applies`).join(", ")}`;
+  for (const c of run.candidates)
+    c.provenance["origin"] = {
+      kind: "third-party",
+      source: "Fernworks",
+      license: licence,
+      terms: { commercial: "yes", modification: "yes", redistribution: "no", reference: "yes" },
+    };
+  await writeFile(runFile, JSON.stringify(run));
+  useAttended();
+  const { client, forms } = await connect(freeScript, acceptAll("c1"));
+  const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
+  assert.deepEqual(forms, []);
+  assert.equal(doc["exitCode"], 8, JSON.stringify(doc["error"]));
+  assert.equal(doc["error"].code, "confirmation_required");
+  assert.ok(String(doc["error"].message).includes(`supplier terms of Fernworks (${licence})`));
+  assert.equal(doc["error"].confirmation.kind, "pick");
+  assert.match(doc["error"].confirmation.confirmCommand, /^assetgrove confirm /);
 });
 
 test("pick over MCP: a run changed while the form is open exits 2 plan_changed", async () => {
@@ -338,8 +367,9 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.deepEqual(fields(forms[0]!), ["approve", "entry2", "final"]);
-  assert.match(forms[0]!.message, /entry 1: .*, run .*, candidate c1, identity lock: none/);
-  assert.match(forms[0]!.message, /entry 2: .*candidate chosen in this confirmation/);
+  assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
+  assert.ok(forms[0]!.message.split("\n").length <= FORM_MAX_LINES);
+  assert.ok(!/[0-9a-f]{12,}/i.test(forms[0]!.message), forms[0]!.message);
   // The rest are the two targets' validator approvals.
   assert.equal(forms.filter((f) => fields(f).includes("entry2")).length, 1);
   const { digest, choices, method } = doc["confirmation"];
@@ -396,7 +426,7 @@ test("pick_batch over MCP: two entries that write one file name the entry and wr
   assert.equal(existsSync(join(first.world.targetDir, "assets")), false, "nothing was written");
 });
 
-test("library adopt over MCP: the pick form names the run and its profile, and accepting it adopts the hand edit", async () => {
+test("library adopt over MCP: the pick form is one plain question, and accepting it adopts the hand edit", async () => {
   const staging = await stageWorld();
   const { world } = staging;
   const runs = join(world.targetDir, ".assetgrove", "runs");
@@ -443,8 +473,8 @@ test("library adopt over MCP: the pick form names the run and its profile, and a
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
-  assert.match(forms[0]!.message, /profile synthetic-grove of the run \S+/);
-  assert.match(forms[0]!.message, /profileSha256: [0-9a-f]{64}/);
+  assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
+  assert.ok(!/[0-9a-f]{12,}/i.test(forms[0]!.message), forms[0]!.message);
   assert.equal(doc["confirmation"].method, "elicitation");
   assert.equal(doc["version"], 2);
   const saved = await record(doc["confirmation"].digest);

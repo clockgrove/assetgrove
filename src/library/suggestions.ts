@@ -109,6 +109,11 @@ export function checkProposal(
   }
 }
 
+function shortValue(value: unknown): string {
+  const text = Array.isArray(value) ? value.join(", ") : String(value ?? "none");
+  return text.length <= 60 ? text : `${text.slice(0, 59)}…`;
+}
+
 export function acceptRequest(
   path: string,
   proposal: MetadataProposal,
@@ -132,6 +137,11 @@ export function acceptRequest(
   return {
     kind: "pick",
     id: digestOf(body),
+    question: `Accept the suggested ${fields.join(", ")} for ${asset.assetId}?`,
+    points: fields.map(
+      (field) =>
+        `${field}: ${shortValue(body.baseline[field])} → ${shortValue(body.values[field])}`,
+    ),
     summary: `accept ${fields.join(", ")} suggestions for ${asset.assetId}`,
     details: {
       card: asset.cardPath,

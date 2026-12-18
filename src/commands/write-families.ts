@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { formatReport } from "../animation/run.ts";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
@@ -102,6 +102,10 @@ export async function writeRequest(options: {
   return {
     kind: "write",
     id,
+    question: `Write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${basename(body.target)}?`,
+    // The supplier's terms never fold on a form; the family list folds first.
+    ...(terms !== undefined && { terms: [shownTermsText(terms)] }),
+    points: families.map((name) => `Family ${String(name)}`),
     summary:
       `write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${body.target}` +
       (terms === undefined ? "" : `; ${shownTermsText(terms)}`),

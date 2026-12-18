@@ -128,6 +128,20 @@ export function shownTermsText(shown: ShownTerms): string {
       : TERMS.map((p) => `${PERMISSION_TEXT[p]} ${shown.terms![p]}`).join(", ");
   return `supplier terms of ${shown.source}${shown.license === null ? "" : ` (${shown.license})`}: ${answers}`;
 }
+/**
+ * Supplier terms for a form, one line per supplier's terms: the candidates sharing the same terms
+ * (four from one supplier, say) are named on one line, so the terms show once.
+ */
+export function termsLines(items: Array<{ candidate: string; shown: ShownTerms }>): string[] {
+  const groups = new Map<string, string[]>();
+  for (const { candidate, shown } of items) {
+    const text = shownTermsText(shown);
+    groups.set(text, [...(groups.get(text) ?? []), candidate]);
+  }
+  return [...groups].map(
+    ([text, ids]) => `Candidate${ids.length === 1 ? "" : "s"} ${ids.join(", ")}: ${text}`,
+  );
+}
 export interface LibraryOrigin {
   kind: "unknown" | "ai-generated" | "human-made" | "third-party";
   declaredKind?: OriginRecord["kind"];

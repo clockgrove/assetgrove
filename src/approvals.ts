@@ -334,11 +334,36 @@ function confirmation(identity: CommandIdentity): CommandConfirmation {
   };
 }
 
+/** An argument as a person reads it: a path or a link reduced to its last name. */
+function plainArg(arg: string): string {
+  const [, flag = "", value = arg] = /^(--?[^=/\\]+=)?(.*)$/s.exec(arg) ?? [];
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return `${flag}a link`;
+  if (!/[\\/]/.test(value)) return arg;
+  return `${flag}${
+    value
+      .split(/[\\/]+/)
+      .filter(Boolean)
+      .at(-1) ?? "."
+  }`;
+}
+
+function truncated(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
 /** The confirmation request of a command, as a form or a prompt shows it. */
 export function commandRequest(identity: CommandIdentity): ConfirmRequest {
   return {
     kind: "command",
     id: identity.hash,
+    question:
+      identity.kind === "tool"
+        ? `Run the tool ${identity.tool}?`
+        : `Run the ${identity.kind} command ${plainArg(identity.argv[0] ?? "")}?`,
+    points: [
+      `Runs: ${truncated(identity.argv.map(plainArg).join(" "), 80)}`,
+      `In the folder ${identity.cwd === "." ? "of the project" : plainArg(identity.cwd)}`,
+    ],
     summary:
       identity.kind === "tool"
         ? `Assetgrove wants to run the tool ${identity.tool} a pack declares, in scratch:`
