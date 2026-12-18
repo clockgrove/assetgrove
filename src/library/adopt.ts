@@ -182,7 +182,11 @@ export function adoptRequest(
     kind: "pick",
     id,
     question: `Adopt the hand-edited ${basename(asset.resource)} as ${asset.assetId} version ${number + 1}?`,
-    points: [`Replaces ${asset.assetId} version ${number}`, `Profile ${source.profile.name}`],
+    points: [
+      `Replaces ${asset.assetId} version ${number}`,
+      ...(terms !== undefined ? [shownTermsText(terms)] : []),
+      `Profile ${source.profile.name}`,
+    ],
     summary:
       // Each hash and path is a detail line of its own: the first line stays short.
       `adopt the hand-edited ${asset.resource} as version ${number + 1} of ${asset.assetId}, replacing version ${number}, ` +

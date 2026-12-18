@@ -16,9 +16,16 @@ import type { ClientCapabilities, ElicitRequestFormParams } from "@modelcontextp
 import { ConfirmationError } from "../approvals.ts";
 import { PlanChangedError } from "../planning.ts";
 import { LIMIT_KINDS } from "../settings.ts";
-import { CAP_FIELDS, CAP_WORDS, limitFormField, packLabel } from "../settings-write.ts";
+import {
+  CAP_FIELDS,
+  CAP_WORDS,
+  limitFormField,
+  packLabel,
+  plainBinding,
+  shortIds,
+} from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
-import { formMessage, plainText } from "./prompt.ts";
+import { HEX_RUN, URI, formMessage, plainText } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
 
 /** What a tool call's `requestState` seals: the call, and the request its form asks. */
@@ -132,7 +139,12 @@ interface Offer {
 
 /** True when an id can be shown as it is: no hex run of 12 or more characters, path or URI. */
 function isPlainId(id: string): boolean {
-  return !/\b[0-9a-f]{12,}\b/i.test(id) && !/[\\/]/.test(id) && !/[\p{Cc}\p{Cf}]/u.test(id);
+  return (
+    !new RegExp(HEX_RUN.source, "i").test(id) &&
+    !new RegExp(URI.source, "i").test(id) &&
+    !/[\\/]/.test(id) &&
+    !/[\p{Cc}\p{Cf}]/u.test(id)
+  );
 }
 
 /**
@@ -211,7 +223,9 @@ function settingsFields(change: SettingsChange): FormProperties {
         type: "string",
         title: `${name} limit period`,
         description: `how often the ${name} limit resets, one word such as monthly`,
-        default: limit.period,
+        // A period that is not plain (a hash-like word) is not shown; left empty, the form keeps
+        // the proposed period (editedChange).
+        ...(plainText(limit.period) === limit.period && { default: limit.period }),
       };
     properties[limitFormField(i, "AcceptUnlimited")] = {
       type: "boolean",
@@ -224,8 +238,7 @@ function settingsFields(change: SettingsChange): FormProperties {
     properties["allowEnvironment"] = {
       type: "string",
       title: "Variables to allow",
-      description:
-        "the variables to allow, comma-separated, each for the value shown above; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it",
+      description: `the variables to allow, comma-separated: ${plainText(change.allowEnvironment.map(plainBinding).join(", "))}; whoever runs the proxy or certificate they name can read every key sent through it; remove one to keep refusing it`,
       default: change.allowEnvironment.map((entry) => entry.name).join(", "),
     };
   if (change.acknowledgeHolds !== undefined)
@@ -233,7 +246,7 @@ function settingsFields(change: SettingsChange): FormProperties {
       type: "string",
       title: "Spend holds to acknowledge",
       description: "the spend holds to acknowledge, comma-separated; remove one to leave it open",
-      default: change.acknowledgeHolds.map((id) => id.slice(0, 7)).join(", "),
+      default: shortIds(change.acknowledgeHolds).join(", "),
     };
   if (change.acknowledgeBlobs !== undefined)
     properties["acknowledgeBlobs"] = {
@@ -241,7 +254,7 @@ function settingsFields(change: SettingsChange): FormProperties {
       title: "Tracked files checked for keys",
       description:
         "the tracked files a person has checked hold no live key, comma-separated; remove one to leave it unchecked",
-      default: change.acknowledgeBlobs.map((id) => id.slice(0, 7)).join(", "),
+      default: shortIds(change.acknowledgeBlobs).join(", "),
     };
   if (change.extensions !== undefined)
     properties["extensions"] = {

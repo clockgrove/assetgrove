@@ -233,9 +233,14 @@ export async function pickBatchRequest(
       kind: "pick",
       id,
       question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
-      points: picks.map(
-        (p, i) =>
+      // Each entry's question with what it replaces, its warnings and terms: all but its choices.
+      points: picks.map((p, i) =>
+        [
           `Entry ${i + 1}: ${(p.question ?? "pick a candidate").replace(/\?$/, "").replace(/^Pick/, "pick")}`,
+          ...(p.points ?? [])
+            .filter((point) => !point.startsWith("Choices: "))
+            .map((point) => `${point.charAt(0).toLowerCase()}${point.slice(1)}`),
+        ].join("; "),
       ),
       summary: `pick ${entries.length} entries, each as listed`,
       details: {

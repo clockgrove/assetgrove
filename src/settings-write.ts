@@ -465,7 +465,7 @@ export function changeFields(change: SettingsChange): string[] {
  * An allowed variable as a form shows it: a proxy by its host (no scheme, no credentials), a file
  * by its name; never a path, URI or sha256, which the terminal prompt and the record still carry.
  */
-function plainBinding(entry: AllowedVariable): string {
+export function plainBinding(entry: AllowedVariable): string {
   if (entry.value === undefined) return entry.name;
   let value: string;
   try {
@@ -480,6 +480,11 @@ function plainBinding(entry: AllowedVariable): string {
 function changePoints(change: SettingsChange): string[] {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const points: string[] = [];
+  // The proxy or certificate a key would be sent through comes first: folding never hides it.
+  if (change.allowEnvironment !== undefined)
+    points.push(
+      `Allow ${change.allowEnvironment.map(plainBinding).join(", ")}; whoever runs that proxy or certificate can read every key sent through it`,
+    );
   for (const [field, value] of Object.entries(change.caps ?? {})) {
     const words = CAP_WORDS[field as CapField];
     points.push(`${words.charAt(0).toUpperCase()}${words.slice(1)}: ${dollars(value)}`);
@@ -489,10 +494,6 @@ function changePoints(change: SettingsChange): string[] {
     const period = limit.period !== undefined ? `, resets ${limit.period}` : "";
     points.push(`${provider} limit: ${amount} ${limit.kind}${period}`);
   }
-  if (change.allowEnvironment !== undefined)
-    points.push(
-      `Allow ${change.allowEnvironment.map(plainBinding).join(", ")}; whoever runs that proxy or certificate can read every key sent through it`,
-    );
   if (change.acknowledgeHolds !== undefined)
     points.push(
       `Acknowledge ${plural(change.acknowledgeHolds.length, "spend hold", "spend holds")}`,
@@ -553,10 +554,40 @@ export function rebuiltSettingsRequest(request: ConfirmRequest): SettingsRequest
   }
 }
 
-/** True when a submitted id is `id`, or a prefix of it of at least 7 characters (the form shows 7). */
-function keptById(id: string, submitted: readonly string[]): boolean {
-  const lower = id.toLowerCase();
-  return submitted.some((s) => s === lower || (s.length >= 7 && lower.startsWith(s)));
+/**
+ * The token a form shows for each of `ids`: its shortest prefix of 7 to 11 characters that no other
+ * id shares, else `item-<n>` (from 1) when two ids agree that far. A form shows no run of 12 hex
+ * characters, and no two ids ever show the same token.
+ */
+export function shortIds(ids: readonly string[]): string[] {
+  const lower = ids.map((id) => id.toLowerCase());
+  return lower.map((id, i) => {
+    for (let n = 7; n < 12; n++) {
+      const prefix = id.slice(0, n);
+      if (lower.every((other, j) => j === i || !other.startsWith(prefix))) return prefix;
+    }
+    return `item-${i + 1}`;
+  });
+}
+
+/**
+ * The ids among `ids` a person kept: each named by its whole id, by the token `shortIds` showed for
+ * it, or by a prefix of at least 7 characters that no other proposed id shares. An ambiguous
+ * prefix keeps nothing, so removing one of two look-alike ids never acknowledges it.
+ */
+function keptIds(ids: readonly string[], submitted: readonly string[]): string[] {
+  const lower = ids.map((id) => id.toLowerCase());
+  const tokens = shortIds(ids);
+  return ids.filter((_, i) =>
+    submitted.some(
+      (s) =>
+        s === lower[i] ||
+        s === tokens[i] ||
+        (s.length >= 7 &&
+          lower[i]!.startsWith(s) &&
+          lower.every((other, j) => j === i || !other.startsWith(s))),
+    ),
+  );
 }
 
 /** The settings form's field of limit `index` (from 0, in the request's order): `limit<N><Part>`. */
@@ -634,7 +665,7 @@ export function editedChange(
       .split(/[\s,]+/)
       .filter(Boolean)
       .map((id) => id.toLowerCase());
-    holds = holds.filter((id) => keptById(id, kept));
+    holds = keptIds(holds, kept);
   }
   let blobs = proposed.acknowledgeBlobs;
   const listedBlobs = content["acknowledgeBlobs"];
@@ -645,7 +676,7 @@ export function editedChange(
       .split(/[\s,]+/)
       .filter(Boolean)
       .map((id) => id.toLowerCase());
-    blobs = blobs.filter((id) => keptById(id, kept));
+    blobs = keptIds(blobs, kept);
   }
   let packs = proposed.extensions;
   const listedPacks = content["extensions"];

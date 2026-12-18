@@ -53,6 +53,19 @@ interface PickArgs {
 }
 
 /** The labels file a pick names, read as JSON. */
+/** The labels a pick confirms, in plain words for its form: each field and its value. */
+function labelsText(labels: unknown): string {
+  const text = (value: unknown): string =>
+    value === null || typeof value !== "object"
+      ? String(value)
+      : Array.isArray(value)
+        ? value.map(text).join(", ")
+        : Object.entries(value as Record<string, unknown>)
+            .map(([k, v]) => `${k} ${text(v)}`)
+            .join(", ");
+  return text(labels);
+}
+
 async function readLabels(path: string): Promise<{ file: string; labels: unknown }> {
   const file = resolve(path);
   let text: string;
@@ -233,23 +246,35 @@ export async function pickRequest(
     kind: "pick",
     id,
     question:
-      args.candidate === undefined
-        ? `Pick a candidate for ${current.assetId}?`
-        : `Pick candidate ${args.candidate} as ${current.assetId}?`,
+      selected !== undefined
+        ? `Use ${selected.assetId} version ${selected.version} for candidate ${args.candidate}, writing nothing?`
+        : args.candidate === undefined
+          ? `Pick a candidate for ${current.assetId}?`
+          : `Pick candidate ${args.candidate} as ${current.assetId}?`,
     points: [
-      `Choices: ${[...ids, "none"].join(", ")}`,
-      ...(current.sha256 !== undefined
-        ? [`Replaces ${current.assetId} version ${current.version}`]
+      // The choices the form offers: the named candidate or every one, then none.
+      `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
+      ...(selected !== undefined
+        ? [`Leaves the library unchanged: ${current.assetId} is not replaced`]
+        : [
+            ...(current.sha256 !== undefined
+              ? [`Replaces ${current.assetId} version ${current.version}`]
+              : []),
+            ...(args.duplicate === "keep-separate"
+              ? [`Keeps candidate ${args.candidate} as a separate copy of the same file`]
+              : []),
+          ]),
+      ...(outsideChange !== undefined && selected === undefined
+        ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
+        : []),
+      ...terms.map((t) => `Candidate ${t.candidate}: ${shownTermsText(t)}`),
+      ...(labels !== undefined ? [`Labels: ${labelsText(labels.labels)}`] : []),
+      ...(unchecked.length > 0
+        ? ["The media is marked as model-made by another tool; no licence grant was checked"]
         : []),
       ...duplicates.map(
         (m) => `Candidate ${m.candidate} is the same file as ${m.assetId} version ${m.version}`,
       ),
-      ...(outsideChange !== undefined
-        ? [`The working file of ${current.assetId} was changed outside Assetgrove`]
-        : []),
-      ...(unchecked.length > 0
-        ? ["The media is marked as model-made by another tool; no licence grant was checked"]
-        : []),
     ],
     summary:
       // The target is a detail line of its own: the first line stays short.
@@ -331,7 +356,8 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
         ? `Pick a turnaround for ${record.subject}?`
         : `Pick turnaround candidate ${args.candidate} for ${record.subject}?`,
     points: [
-      `Choices: ${[...ids, "none"].join(", ")}`,
+      // The choices the form offers: the named candidate or every passing one, then none.
+      `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       `Rewrites the style bible ${basename(record.bible.path)}`,
       ...(passing.length < record.candidates.length
         ? [`${record.candidates.length - passing.length} rejected by the checks`]

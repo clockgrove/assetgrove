@@ -176,14 +176,31 @@ export function dollars(usd: number): string {
 }
 
 /**
+ * A URI: a scheme then a colon and no space, with `//` (`https://host`) or without (`urn:x:y`,
+ * `mailto:a@b`). A word ending in a colon before a space ("Choices: c1") is not one.
+ */
+export const URI = /\b[a-z][a-z0-9+.-]*:(?:\/\/|[^\s\d/\\$])\S*/gi;
+/** A run of 12 or more hex characters anywhere, even inside a word: a hash, a digest, a run id. */
+export const HEX_RUN = /[0-9a-f]{12,}/gi;
+/** The most characters a form's question has: it is never cut again when the form is fitted. */
+export const QUESTION_MAX_CHARS = 160;
+
+/** A question cut to `QUESTION_MAX_CHARS`, ending with "…" when it was longer. */
+function bounded(question: string): string {
+  return question.length <= QUESTION_MAX_CHARS
+    ? question
+    : `${question.slice(0, QUESTION_MAX_CHARS - 1).trimEnd()}…`;
+}
+
+/**
  * Text safe for a form: no URI, no hex run of 12 or more characters (a hash, a digest, a run id), a
  * path reduced to its file name, control characters escaped.
  */
 export function plainText(text: string): string {
   const plain = text
-    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/gi, "")
+    .replace(URI, "")
     .replace(/\S*[\\/]\S*/g, (token) => token.split(/[\\/]/).filter(Boolean).pop() ?? "")
-    .replace(/\b[0-9a-f]{12,}\b/gi, "")
+    .replace(HEX_RUN, "")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
   return scalarText(plain);
@@ -192,7 +209,7 @@ export function plainText(text: string): string {
 /** The decision in one plain sentence: the request's `question`, else a default for its kind. */
 export function questionOf(request: ConfirmRequest): string {
   if (request.question !== undefined && request.question.trim() !== "")
-    return plainText(request.question);
+    return bounded(plainText(request.question));
   switch (request.kind) {
     case "spend": {
       const forecast = request.body?.["forecastUsd"];
@@ -227,7 +244,8 @@ function previewSentence(value: unknown): string | undefined {
 /**
  * The request as a phone's form shows it: the question, then the request's `points` (each led by
  * `- `), then one line on the previews sent above. At most `FORM_MAX_LINES` lines (extra points
- * become "- and N more") and `FORM_MAX_CHARS` characters (the longest lines are cut with "…").
+ * become "- and N more") and `FORM_MAX_CHARS` characters (the longest lines but the question are
+ * cut with "…").
  * Never the id, and every line passes `plainText`.
  */
 export function formMessage(request: ConfirmRequest): string {
@@ -241,9 +259,11 @@ export function formMessage(request: ConfirmRequest): string {
   }
   const lines = [questionOf(request), ...shown, ...(sent !== undefined ? [sent] : [])];
   const total = () => lines.reduce((n, line) => n + line.length, 0) + lines.length - 1;
-  while (total() > FORM_MAX_CHARS) {
-    let at = 0;
-    for (const [i, line] of lines.entries()) if (line.length > lines[at]!.length) at = i;
+  // The question (line 0) is bounded once by questionOf and never cut here, so the form opens
+  // with the same sentence as the terminal prompt.
+  while (total() > FORM_MAX_CHARS && lines.length > 1) {
+    let at = 1;
+    for (const [i, line] of lines.entries()) if (i > 0 && line.length > lines[at]!.length) at = i;
     const line = lines[at]!;
     if (line.length <= 10) break;
     const keep = Math.max(10, line.length - (total() - FORM_MAX_CHARS) - 1);
@@ -253,13 +273,13 @@ export function formMessage(request: ConfirmRequest): string {
 }
 
 /**
- * The request as a person reads it in a terminal (and in the GitHub request file): the question on
- * the first line, then one line per item, each led by `- ` so the items stay apart when line breaks
- * are dropped. The items are the summary, then the request's `lines` when it has them, else each
- * detail but an empty one and the id; last, the id shortened (a command's hash, any other
- * request's digest).
+ * The request's lines as the GitHub request file and the terminal list them: the summary, then the
+ * request's `lines` when it has them, else each detail but an empty one and the id; last, the id
+ * shortened (a command's hash, any other request's digest). Each item after the summary is led by
+ * `- `. The GitHub request file is made from these alone, so it reads as it did before the
+ * question was added (an approval pull request already open for a digest still matches).
  */
-export function describeRequest(request: ConfirmRequest): string {
+export function requestLines(request: ConfirmRequest): string[] {
   const items =
     request.lines?.map(scalarText) ??
     Object.entries(request.details)
@@ -270,9 +290,16 @@ export function describeRequest(request: ConfirmRequest): string {
           : detailLines(name, value),
       );
   const id = `${request.kind === "command" ? "hash" : "digest"}: ${shownId(request.id)}`;
-  return [questionOf(request), ...[request.summary, ...items, id].map((line) => `- ${line}`)].join(
-    "\n",
-  );
+  return [request.summary, ...[...items, id].map((line) => `- ${line}`)];
+}
+
+/**
+ * The request as a person reads it in a terminal: the question on the first line, then
+ * `requestLines`, each led by `- ` so the items stay apart when line breaks are dropped.
+ */
+export function describeRequest(request: ConfirmRequest): string {
+  const [summary, ...items] = requestLines(request);
+  return [questionOf(request), `- ${summary}`, ...items].join("\n");
 }
 
 /**

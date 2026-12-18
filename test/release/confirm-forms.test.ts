@@ -7,17 +7,24 @@ import "../fixtures/env.ts";
 import { approve, settingsPath, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import { confirmForm } from "../../src/confirm/mcp.ts";
-import { FORM_MAX_CHARS, FORM_MAX_LINES, describeRequest } from "../../src/confirm/prompt.ts";
+import { requestFileText } from "../../src/confirm/github.ts";
+import { savePending } from "../../src/confirm/pending.ts";
+import {
+  FORM_MAX_CHARS,
+  FORM_MAX_LINES,
+  describeRequest,
+  plainText,
+} from "../../src/confirm/prompt.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { settingsRequest } from "../../src/settings-write.ts";
+import { editedChange, settingsRequest, shortIds } from "../../src/settings-write.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -118,4 +125,60 @@ test("every kind of confirmation form opens with one plain question and shows no
     assert.match(request.id, /^[0-9a-f]{64}$/, "the record still binds the whole digest");
   }
   assert.deepEqual([...kinds].sort(), ["approve", "batch", "command", "pick", "settings", "spend"]);
+});
+
+test("review of #1186: hidden hex and bare URIs, the question kept whole, records unchanged", async () => {
+  const base = { kind: "command" as const, id: "f".repeat(64), summary: "run a validator" };
+  // An embedded hex run and a URI without `//` are removed from what a form shows.
+  const odd: ConfirmRequest = {
+    ...base,
+    question: "Run build_abcdef1234567890.js for urn:example:abc?",
+    points: ["Reads urn:example:abc and build_abcdef1234567890.js"],
+    details: {},
+  };
+  const message = confirmForm(odd).message;
+  assert.doesNotMatch(message, /[0-9a-f]{12,}/i, message);
+  assert.doesNotMatch(message, /urn:/i, message);
+  assert.equal(plainText("Choices: c1, none"), "Choices: c1, none");
+
+  // A long question is bounded once; fitting the form cuts the points, never the question.
+  const long: ConfirmRequest = {
+    ...base,
+    question: `Pick ${"the repainted model ".repeat(6)}?`,
+    points: Array.from({ length: 4 }, (_, i) => `Point ${i} ${"word ".repeat(30)}`),
+    details: {},
+  };
+  const lines = confirmForm(long).message.split("\n");
+  assert.equal(lines[0], describeRequest(long).split("\n")[0]);
+  assert.ok(confirmForm(long).message.length <= FORM_MAX_CHARS);
+
+  // The GitHub request file and a pending file read as before the question was added.
+  const plain: ConfirmRequest = { ...base, details: { tool: "validator" } };
+  assert.equal(requestFileText({ ...odd, details: { tool: "validator" } }), requestFileText(plain));
+  const state = join(realpathSync(process.env["TMPDIR"] ?? "."), `pending-${process.pid}`);
+  const path = await savePending(state, odd);
+  const saved = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+  assert.equal(saved["question"], undefined);
+  assert.equal(saved["points"], undefined);
+
+  // Two blobs sharing a 7-character prefix show distinct tokens; an ambiguous prefix keeps neither.
+  const blobs = ["abcdef0111111111", "abcdef0222222222"];
+  assert.deepEqual(shortIds(blobs), ["abcdef01", "abcdef02"]);
+  const proposed = { acknowledgeBlobs: blobs };
+  assert.deepEqual(editedChange(proposed, { acknowledgeBlobs: "abcdef01" }).acknowledgeBlobs, [
+    blobs[0],
+  ]);
+  assert.equal(editedChange(proposed, { acknowledgeBlobs: "abcdef0" }).acknowledgeBlobs, undefined);
+
+  // A period that is not plain is not shown as a default; left out, the proposed one is kept.
+  const limits = [
+    {
+      provider: "vercel-ai-gateway",
+      limit: { kind: "key-budget" as const, usd: 20, period: "abcdef1234567890" },
+    },
+  ];
+  const settings = settingsRequest(settingsPath, { limits });
+  const schema = JSON.stringify(confirmForm(settings).requestedSchema);
+  assert.doesNotMatch(schema, /[0-9a-f]{12,}/i, schema);
+  assert.equal(editedChange({ limits }, {}).limits?.[0]?.limit.period, "abcdef1234567890");
 });

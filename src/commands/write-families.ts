@@ -103,7 +103,11 @@ export async function writeRequest(options: {
     kind: "write",
     id,
     question: `Write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${basename(body.target)}?`,
-    points: families.map((name) => `Family ${String(name)}`),
+    // The supplier's terms come first, so folding the family list never hides them.
+    points: [
+      ...(terms !== undefined ? [shownTermsText(terms)] : []),
+      ...families.map((name) => `Family ${String(name)}`),
+    ],
     summary:
       `write ${families.length} famil${families.length === 1 ? "y" : "ies"} into ${body.target}` +
       (terms === undefined ? "" : `; ${shownTermsText(terms)}`),

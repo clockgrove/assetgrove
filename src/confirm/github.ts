@@ -36,7 +36,7 @@ import { guardedFetch } from "../extension/http.ts";
 import type { GithubApproval } from "../settings.ts";
 import type { GithubApprovalFields } from "../types.ts";
 import { removePending } from "./pending.ts";
-import { describeRequest } from "./prompt.ts";
+import { requestLines } from "./prompt.ts";
 import type { ConfirmRequest } from "./prompt.ts";
 
 export type { GithubApprovalFields } from "../types.ts";
@@ -103,7 +103,7 @@ export function requestFile(id: string): string {
  * request, so the same request always gives the same bytes and a changed one never does.
  */
 export function requestFileText(request: ConfirmRequest): string {
-  const [summary, ...items] = describeRequest(request).split("\n");
+  const [summary, ...items] = requestLines(request).join("\n").split("\n");
   return [
     "# Assetgrove confirmation",
     "",
