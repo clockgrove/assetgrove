@@ -261,8 +261,15 @@ test("pick over MCP: the pick form chooses the candidate, the unapproved validat
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.deepEqual(forms.map(fields), [["candidate", "note"], ["approve"]]);
   const pickForm = forms[0] as { requestedSchema: { properties: Record<string, unknown> } };
-  const pickSchema = pickForm.requestedSchema.properties["candidate"] as { enum: string[] };
-  assert.deepEqual(pickSchema.enum, ["c1", "none"]);
+  const pickSchema = pickForm.requestedSchema.properties["candidate"] as {
+    oneOf: Array<{ const: string }>;
+    enumNames?: string[];
+  };
+  assert.deepEqual(
+    pickSchema.oneOf.map((o) => o.const),
+    ["c1", "none"],
+  );
+  assert.equal(pickSchema.enumNames, undefined);
   for (const form of forms) assert.ok(form.message.split("\n")[0]!.endsWith("?"), form.message);
   assert.equal(doc["confirmation"].method, "elicitation");
   assert.equal(doc["confirmation"].choice, "c1");
@@ -270,8 +277,7 @@ test("pick over MCP: the pick form chooses the candidate, the unapproved validat
   const saved = await record(doc["confirmation"].digest);
   assert.equal(saved["client"], CLIENT);
   assert.equal(saved["protocolVersion"], MODERN);
-  // The command form shows no hash; the approval records the elicitation.
-  assert.ok(!/[0-9a-f]{12,}/i.test(forms[1]!.message), forms[1]!.message);
+  // The approval records the elicitation.
   const approvals = await Promise.all(
     (await readdir(approvalsDir)).map(
       async (f) => JSON.parse(await readFile(join(approvalsDir, f), "utf8")) as Doc,
@@ -307,9 +313,16 @@ test("pick over MCP: a client without form elicitation gets exit 8 confirmation_
   assert.equal(doc["error"].confirmation.kind, "pick");
 });
 
-test("pick over MCP: supplier terms too long for the form are never cut: no form is asked, and the result carries them in full before any consent", async () => {
-  const { world, runDir } = await stagedRun();
-  const runFile = join(runDir, "run.json");
+test("pick over MCP: supplier terms too long for the form are still asked, and the result lists the lines left out", async () => {
+  const { world, args, runDir } = await stagedRun();
+  // A first pick approves the project's validator, so the next call asks the pick form alone.
+  useAttended();
+  const first = await connect(freeScript, acceptAll("c1"));
+  const picked = await call(first.client, "pick", { run: runDir, target: world.targetDir });
+  assert.equal(picked["exitCode"], 0, JSON.stringify(picked["error"]));
+  const staged = await call(first.client, "stage", { ...args, round: ++rounds });
+  const second = staged["runDir"] as string;
+  const runFile = join(second, "run.json");
   const run = JSON.parse(await readFile(runFile, "utf8")) as {
     candidates: Array<{ provenance: Record<string, unknown> }>;
   };
@@ -322,15 +335,18 @@ test("pick over MCP: supplier terms too long for the form are never cut: no form
       terms: { commercial: "yes", modification: "yes", redistribution: "no", reference: "yes" },
     };
   await writeFile(runFile, JSON.stringify(run));
-  useAttended();
   const { client, forms } = await connect(freeScript, acceptAll("c1"));
-  const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
-  assert.deepEqual(forms, []);
-  assert.equal(doc["exitCode"], 8, JSON.stringify(doc["error"]));
-  assert.equal(doc["error"].code, "confirmation_required");
-  assert.ok(String(doc["error"].message).includes(`supplier terms of Fernworks (${licence})`));
-  assert.equal(doc["error"].confirmation.kind, "pick");
-  assert.match(doc["error"].confirmation.confirmCommand, /^assetgrove confirm /);
+  const doc = await call(client, "pick", { run: second, target: world.targetDir });
+  assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
+  assert.equal(forms.length, 1);
+  assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
+  assert.equal(doc["form"], "accepted");
+  const unshown = doc["formUnshown"] as string[];
+  assert.ok(
+    unshown.some(
+      (l) => l.startsWith("Candidate c1: supplier terms of Fernworks") && l.includes(licence),
+    ),
+  );
 });
 
 test("pick over MCP: a run changed while the form is open exits 2 plan_changed", async () => {
@@ -369,7 +385,6 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
   assert.deepEqual(fields(forms[0]!), ["approve", "entry2"]);
   assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
   assert.ok(forms[0]!.message.split("\n").length <= FORM_MAX_LINES);
-  assert.ok(!/[0-9a-f]{12,}/i.test(forms[0]!.message), forms[0]!.message);
   // The rest are the two targets' validator approvals.
   assert.equal(forms.filter((f) => fields(f).includes("entry2")).length, 1);
   const { digest, choices, method } = doc["confirmation"];
@@ -436,10 +451,12 @@ test("library adopt over MCP: the pick form is one plain question, and accepting
   useAttended();
   const { client, forms } = await connect(freeScript, (form): ElicitResult => {
     const schema = (
-      form as { requestedSchema: { properties: Record<string, { enum?: string[] }> } }
+      form as {
+        requestedSchema: { properties: Record<string, { oneOf?: Array<{ const: string }> }> };
+      }
     ).requestedSchema.properties;
     return schema["candidate"]
-      ? { action: "accept", content: { candidate: schema["candidate"].enum![0]! } }
+      ? { action: "accept", content: { candidate: schema["candidate"].oneOf![0]!.const } }
       : { action: "accept", content: { approve: true } };
   });
   const picked = await call(client, "pick", {
@@ -474,7 +491,6 @@ test("library adopt over MCP: the pick form is one plain question, and accepting
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
   assert.equal(forms.length, 1);
   assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
-  assert.ok(!/[0-9a-f]{12,}/i.test(forms[0]!.message), forms[0]!.message);
   assert.equal(doc["confirmation"].method, "elicitation");
   assert.equal(doc["version"], 2);
   const saved = await record(doc["confirmation"].digest);

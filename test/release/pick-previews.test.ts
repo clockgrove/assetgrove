@@ -223,12 +223,12 @@ test("review of #1190: a batch of turnaround picks shows each entry's style-bibl
     { run: fern.runDir, candidate: "c1" },
     { run: moss.runDir, candidate: "c1" },
   ]);
-  const { lines, fits } = formLines(request);
-  const message = lines.join("\n");
-  assert.ok(fits, message);
-  assert.equal(message.match(/rewrites the style bible \S+/g)?.length, 2, message);
-  assert.match(message, /Entry 1: .*fern/, message);
-  assert.match(message, /Entry 2: .*moss/, message);
+  const { lines, unshown } = formLines(request);
+  assert.deepEqual(unshown, []);
+  const rewrites = lines.filter((l) => l.includes("rewrites the style bible"));
+  assert.equal(rewrites.length, 2, lines.join("\n"));
+  assert.ok(rewrites[0]!.startsWith("- Entry 1: ") && rewrites[0]!.includes("fern"));
+  assert.ok(rewrites[1]!.startsWith("- Entry 2: ") && rewrites[1]!.includes("moss"));
 });
 
 test("a loop preview is an index-first H.264 MP4; with no encoder installed it is skipped with a reason that says how to install it", async () => {

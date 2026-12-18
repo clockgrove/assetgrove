@@ -11,6 +11,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { spendShown } from "../../src/runs/execute.ts";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import { confirmForm } from "../../src/confirm/mcp.ts";
@@ -19,13 +20,10 @@ import { savePending } from "../../src/confirm/pending.ts";
 import {
   FORM_MAX_CHARS,
   FORM_MAX_LINES,
-  TERMS_FOLDED,
   describeRequest,
   formLines,
-  formMessage,
-  plainText,
 } from "../../src/confirm/prompt.ts";
-import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
+import type { ConfirmKind, ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { pickRequest } from "../../src/commands/pick.ts";
 import { editedChange, plainBinding, settingsRequest, shortIds } from "../../src/settings-write.ts";
@@ -82,7 +80,7 @@ function paidScript(): string {
   return paid;
 }
 
-test("every kind of confirmation form opens with one plain question and shows no hash, path or URI", async () => {
+test("every kind of confirmation form opens with one plain question within the form's budget", async () => {
   writeSettings({ headless: undefined });
   const asked: ConfirmRequest[] = [];
   const port = recordingPort(asked);
@@ -130,44 +128,26 @@ test("every kind of confirmation form opens with one plain question and shows no
           : request.kind,
     );
     const form = confirmForm(request);
-    const lines = form.message.split("\n");
+    const { lines } = formLines(request);
+    assert.equal(form.message, lines.join("\n"));
     assert.ok(lines[0]?.endsWith("?"), form.message);
     assert.equal(lines[0], describeRequest(request).split("\n")[0]);
     assert.ok(lines.length <= FORM_MAX_LINES, form.message);
     assert.ok(form.message.length <= FORM_MAX_CHARS, form.message);
-    const everything = `${form.message}\n${JSON.stringify(form.requestedSchema)}`;
-    assert.doesNotMatch(everything, /[0-9a-f]{12,}/i, request.kind);
-    assert.doesNotMatch(everything, /[a-z][a-z0-9+.-]*:\/\//i, request.kind);
-    assert.doesNotMatch(everything, /[\\/]/, request.kind);
     assert.match(request.id, /^[0-9a-f]{64}$/, "the record still binds the whole digest");
   }
   assert.deepEqual([...kinds].sort(), ["approve", "batch", "command", "pick", "settings", "spend"]);
 });
 
-test("review of #1186: hidden hex and bare URIs, the question kept whole, records unchanged", async () => {
+test("review of #1186: records and settings tokens are unchanged by what a form shows", async () => {
   const base = { kind: "command" as const, id: "f".repeat(64), summary: "run a validator" };
-  // An embedded hex run and a URI without `//` are removed from what a form shows.
   const odd: ConfirmRequest = {
     ...base,
     question: "Run build_abcdef1234567890.js for urn:example:abc?",
     points: ["Reads urn:example:abc and build_abcdef1234567890.js"],
     details: {},
   };
-  const message = confirmForm(odd).message;
-  assert.doesNotMatch(message, /[0-9a-f]{12,}/i, message);
-  assert.doesNotMatch(message, /urn:/i, message);
-  assert.equal(plainText("Choices: c1, none"), "Choices: c1, none");
-
-  // A long question is bounded once; fitting the form cuts the points, never the question.
-  const long: ConfirmRequest = {
-    ...base,
-    question: `Pick ${"the repainted model ".repeat(6)}?`,
-    points: Array.from({ length: 4 }, (_, i) => `Point ${i} ${"word ".repeat(30)}`),
-    details: {},
-  };
-  const lines = confirmForm(long).message.split("\n");
-  assert.equal(lines[0], describeRequest(long).split("\n")[0]);
-  assert.ok(confirmForm(long).message.length <= FORM_MAX_CHARS);
+  assert.deepEqual(formLines(odd).lines, [odd.question, `- ${odd.points![0]}`]);
 
   // The GitHub request file and a pending file read as before the question was added.
   const plain: ConfirmRequest = { ...base, details: { tool: "validator" } };
@@ -186,21 +166,9 @@ test("review of #1186: hidden hex and bare URIs, the question kept whole, record
     blobs[0],
   ]);
   assert.equal(editedChange(proposed, { acknowledgeBlobs: "abcdef0" }).acknowledgeBlobs, undefined);
-
-  // A period that is not plain is not shown as a default; left out, the proposed one is kept.
-  const limits = [
-    {
-      provider: "vercel-ai-gateway",
-      limit: { kind: "key-budget" as const, usd: 20, period: "abcdef1234567890" },
-    },
-  ];
-  const settings = settingsRequest(settingsPath, { limits });
-  const schema = JSON.stringify(confirmForm(settings).requestedSchema);
-  assert.doesNotMatch(schema, /[0-9a-f]{12,}/i, schema);
-  assert.equal(editedChange({ limits }, {}).limits?.[0]?.limit.period, "abcdef1234567890");
 });
 
-test("review of #1190: labels and supplier terms never fold away; a Windows certificate shows its file name", async () => {
+test("review of #1190: labels and supplier terms show whole; a Windows certificate shows its file name", async () => {
   writeSettings({ headless: undefined });
   const asked: ConfirmRequest[] = [];
   const port = recordingPort(asked);
@@ -219,53 +187,22 @@ test("review of #1190: labels and supplier terms never fold away; a Windows cert
     };
   await writeFile(runFile, JSON.stringify(record));
   const all = await pickRequest({ run, target });
-  const message = confirmForm(all).message;
-  assert.ok(message.split("\n").length <= FORM_MAX_LINES, message);
-  assert.ok(message.length <= FORM_MAX_CHARS, message);
-  assert.equal(message.match(/supplier terms of Fernworks/g)?.length, 1, message);
-  assert.match(message, /Candidates c1, c2, c3, c4: supplier terms of Fernworks/, message);
-  assert.match(message, /preview/, message);
+  const { lines: shown, unshown } = formLines(all);
+  assert.ok(!unshown.some((l) => l.includes("supplier terms")), unshown.join("\n"));
+  assert.equal(shown.filter((l) => l.includes("supplier terms of Fernworks")).length, 1);
+  assert.ok(
+    shown.some((l) => l.startsWith("- Candidates c1, c2, c3, c4: supplier terms of Fernworks")),
+  );
 
   // Two picks with different labels give different forms, the labels shown in each.
   const labelled = async (pose: string) => {
     const file = join(target, "..", `labels-${pose}.json`);
     await writeFile(file, JSON.stringify({ pose, facing: "left" }));
-    return confirmForm(await pickRequest({ run, target, candidate: "c2", labels: file })).message;
+    return formLines(await pickRequest({ run, target, candidate: "c2", labels: file })).lines;
   };
   const [idle, walk] = [await labelled("idle"), await labelled("walk")];
-  assert.notEqual(idle, walk);
-  assert.match(idle, /Labels: pose idle, facing left/, idle);
-  assert.match(walk, /Labels: pose walk, facing left/, walk);
-
-  // Terms that still do not fit say so in one line, and such a form does not fit: it is never
-  // asked, the call ending with the whole request in its result (test/release/mcp-confirm.test.ts).
-  const crowded: ConfirmRequest = {
-    ...all,
-    facts: Array.from({ length: 5 }, (_, i) => `Fact ${i}`),
-  };
-  assert.ok(formMessage(crowded).includes(TERMS_FOLDED), formMessage(crowded));
-  assert.equal(formLines(crowded).fits, false);
-  assert.equal(formLines(all).fits, true);
-
-  // Facts too long for the form are never cut to look alike: two requests differing only at the
-  // end of a long label list, or in the sixth of six picks, do not fit, so neither form is asked.
-  const long = (last: string) =>
-    formLines({
-      ...all,
-      facts: [`Labels: ${Array.from({ length: 60 }, (_, i) => `tag${i} on`).join(", ")}, ${last}`],
-    });
-  const six = (last: string) =>
-    formLines({
-      ...all,
-      terms: [],
-      facts: Array.from(
-        { length: 6 },
-        (_, i) =>
-          `Entry ${i + 1}: pick candidate ${i === 5 ? last : "c1"} as a long shelter name; replaces the shelter version ${i + 1}; labels: pose idle, facing left, light warm`,
-      ),
-    });
-  for (const unfit of [long("end a"), long("end b"), six("c1"), six("c2")])
-    assert.equal(unfit.fits, false, unfit.lines.join("\n"));
+  assert.ok(idle.includes("- Labels: pose idle, facing left"), idle.join("\n"));
+  assert.ok(walk.includes("- Labels: pose walk, facing left"), walk.join("\n"));
 
   // A drive path or a UNC path is a file: its name shows, never a URL's empty host.
   for (const value of ["C:\\certs\\company.pem", "\\\\files\\certs\\company.pem"])
@@ -273,4 +210,54 @@ test("review of #1190: labels and supplier terms never fold away; a Windows cert
       plainBinding({ name: "NODE_EXTRA_CA_CERTS", value }),
       "NODE_EXTRA_CA_CERTS = company.pem",
     );
+});
+
+test("a crowded form keeps its question first and lists exactly the lines it leaves out", () => {
+  const base = { kind: "command" as const, id: "f".repeat(64), summary: "s", details: {} };
+  const question = `Pick ${"the repainted model ".repeat(5)}?`;
+  const crowd = (n: number, long = 0): ConfirmRequest => ({
+    ...base,
+    question,
+    facts: Array.from({ length: n }, (_, i) => `Fact ${i}${"x".repeat(long)}`),
+  });
+  const within = (lines: string[]) => {
+    assert.ok(lines.length <= FORM_MAX_LINES, lines.join("\n"));
+    assert.ok(lines.join("\n").length <= FORM_MAX_CHARS, lines.join("\n"));
+  };
+  for (const n of [5, 6, 9]) {
+    const { lines, unshown } = formLines(crowd(n));
+    assert.equal(lines[0], question);
+    assert.deepEqual(unshown, n === 5 ? [] : crowd(n).facts!.slice(4));
+    assert.equal(lines.length === FORM_MAX_LINES, n > 4);
+    within(lines);
+  }
+  // One fact exactly at the character limit shows; one character more is left out whole.
+  const room = FORM_MAX_CHARS - `Q?\n- ${"Fact 0"}`.length;
+  const at = { ...base, question: "Q?", facts: [`Fact 0${"x".repeat(room)}`] };
+  assert.deepEqual(formLines(at).unshown, []);
+  const over = { ...at, facts: [`${at.facts[0]}x`] };
+  assert.deepEqual(formLines(over).unshown, over.facts);
+  within(formLines(over).lines);
+});
+
+test("every kind of form shows a value whole: a colon list, a slash pair, a dollar cap", () => {
+  const values = ["Labels: pose:idle, facing left", "Family idle/walk", "$5/month cap"];
+  const spendBody = { command: "stage", jobs: [], forecastUsd: 1, capUsd: 5 };
+  const kinds: ConfirmKind[] = ["spend", "pick", "write", "policy", "command", "settings"];
+  for (const kind of kinds) {
+    const base = { kind, id: "a".repeat(64), summary: "s", details: {}, facts: values };
+    const request: ConfirmRequest =
+      kind === "spend"
+        ? { ...spendShown(base.id, spendBody), ...base }
+        : kind === "settings"
+          ? { ...settingsRequest(settingsPath, { caps: { runUsd: 7 } }), ...base }
+          : base;
+    const { lines, unshown } = formLines(request);
+    const message = confirmForm(request).message.split("\n");
+    assert.deepEqual(unshown, [], kind);
+    for (const value of values) {
+      assert.ok(lines.includes(`- ${value}`), `${kind}: ${lines.join("\n")}`);
+      assert.ok(message.includes(`- ${value}`), kind);
+    }
+  }
 });
