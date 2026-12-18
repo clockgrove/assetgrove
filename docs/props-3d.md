@@ -28,14 +28,7 @@ Targets read the field names below. Fields may be added, but not renamed. A work
 }
 ```
 
-- `subject` (optional, default `assetId`): the bible subject whose approved references are sent, as for a character ([What a candidate is](characters-3d.md#what-a-candidate-is)). A subject with no approved references, or whose views are all declared with no `front`, is refused before any spend (exit 2), `--dry-run` included.
-- Size, exactly one of:
-  - `heightM`: the height in metres the model is scaled to.
-  - `bounds`: `{ widthM, heightM, depthM }` in metres. Width is across the profile's `forward` axis and depth along it. The model is scaled uniformly to the largest size that fits inside the box.
-- `tier` (optional): a tier of `model3d.tiers` whose budgets replace the keys it declares.
-- `tierClass` (optional, default `prop`): the class that class-nested tiers and `model3d.budgets` are read under. For example: `"phone": { "character": { ... }, "prop": { "triangles": 8000, "textureMaxPx": 1024 } }`.
-- `fields`: reaches the templates as `spec.fields.*`.
-- `gait`, `clips` and `stage --note` are refused (exit 2).
+Each field, whether it is required, and what it is: [3D specs](../skills/assetgrove/references/specs-3d.md#prop-3d). `stage --note` is refused (exit 2).
 
 **Target profile:** the same `model3d` section as for characters ([Contract](characters-3d.md#contract)), every budget included.
 
