@@ -347,6 +347,28 @@ test("enforce never filters a 3D character on identity: it scores in shadow and 
     Buffer.concat([await readFile(join(runDir, c1.file)), Buffer.from(" ")]),
   );
   assert.deepEqual(await shared(), []);
+  // The same request again is the finished run reused, its previews listed from the files as they
+  // are now: neither the shared picture nor c1's.
+  const again = await cli([
+    "stage",
+    ...w.base,
+    "--runs",
+    w.runs,
+    "--provider-script",
+    SCRIPT,
+    "--candidates",
+    "2",
+    "--json",
+  ]);
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  const replayed = doc(again);
+  assert.equal(replayed["reused"], true);
+  const listed = (replayed["previews"] ?? []) as PickPreview[];
+  assert.deepEqual(
+    listed.filter((p) => p.shows === "candidates" || p.candidate === "c1"),
+    [],
+  );
+  assert.ok(listed.some((p) => p.candidate === "c2"));
 });
 
 test("a run reserves the whole forecast before any call and refuses over the cap", async () => {

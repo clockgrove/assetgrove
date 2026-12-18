@@ -957,6 +957,21 @@ export function speckle(raster: Raster, figure: Uint8Array, threshold = 24): num
   return pixels === 0 ? 0 : speckled / pixels;
 }
 
+/**
+ * Each of `names` as its `clipSlug`, made unique (`run-fast`, `run-fast-2`) so two clips whose names
+ * slug alike, `Run Fast` and `run--fast`, still get files of their own, each listed as a preview.
+ */
+function clipSlugs(names: readonly string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    const slug = clipSlug(name);
+    let unique = slug;
+    for (let n = 2; used.has(unique); n++) unique = `${slug}-${n}`;
+    used.add(unique);
+    return unique;
+  });
+}
+
 /** A clip's name as a file name part: lowercase letters, digits and dashes. */
 function clipSlug(name: string): string {
   return (
@@ -995,8 +1010,10 @@ export function renderTurntable(
     });
     out.push({ name: `${view.name}.png`, png: encodePng(raster), view: view.name });
   }
-  for (const clip of clips(glb)) {
-    const slug = clipSlug(clip.name);
+  const all = clips(glb);
+  const slugs = clipSlugs(all.map((c) => c.name));
+  for (const [k, clip] of all.entries()) {
+    const slug = slugs[k]!;
     for (let i = 0; i < options.framesPerClip; i++) {
       const timeS = (i * clip.durationS) / options.framesPerClip;
       const raster = renderView(glb, {
@@ -1118,16 +1135,16 @@ export function clipPreviews(
 ): Promise<Loops> {
   const framing = boundsOf(posedPrimitives(glb));
   if (!framing) return loopFiles([]);
+  const looped = clips(glb).filter((c) => c.durationS > 0);
+  const slugs = clipSlugs(looped.map((c) => c.name));
   return loopFiles(
-    clips(glb)
-      .filter((c) => c.durationS > 0)
-      .map((clip) => ({
-        name: clipSlug(clip.name),
-        frames: clipFrames(glb, clip.index, clip.durationS, {
-          sizePx: Math.max(64, Math.round(options.sizePx / 2)),
-          yawDeg: options.forwardYawDeg + 45,
-          framing,
-        }),
-      })),
+    looped.map((clip, k) => ({
+      name: slugs[k]!,
+      frames: clipFrames(glb, clip.index, clip.durationS, {
+        sizePx: Math.max(64, Math.round(options.sizePx / 2)),
+        yawDeg: options.forwardYawDeg + 45,
+        framing,
+      }),
+    })),
   );
 }
