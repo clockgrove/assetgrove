@@ -12,13 +12,13 @@ import { styleBibleOf } from "../../src/bible-view.ts";
 import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
 import type { KindRequest } from "../../src/confirm/index.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { encodePng } from "../../src/image/raster.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { planSpecEdit, specEditRequest } from "../../src/spec-edit.ts";
 import { loadPhotos, pickTurnaround, runTurnaround } from "../../src/turnaround.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { drawSubject, sheetOf, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const confirm = (request: KindRequest) =>
   writeConfirmation(loadSettings().configDir, recordOf(request, "terminal"));
@@ -43,20 +43,7 @@ async function arrange() {
   await writeFile(biblePath, text);
   const photoPath = join(dir, "photo.png");
   await writeFile(photoPath, encodePng(drawSubject(64, 3)));
-  const cell = drawSubject(96);
-  const sheet = createRaster(192, 192);
-  for (let i = 0; i < 4; i++)
-    for (let y = 0; y < 96; y++)
-      for (let x = 0; x < 96; x++) {
-        const p = (y * 96 + x) * 4;
-        setPixel(sheet, (i % 2) * 96 + x, Math.floor(i / 2) * 96 + y, [
-          cell.data[p] as number,
-          cell.data[p + 1] as number,
-          cell.data[p + 2] as number,
-          255,
-        ]);
-      }
-  const bytes = encodePng(sheet);
+  const bytes = encodePng(sheetOf());
   const doc = await loadBible(biblePath);
   const runDir = join(dir, "run-1");
   await mkdir(runDir);

@@ -1,6 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { gateOf, requireConfirmation } from "../confirm/index.ts";
-import { SpecFieldError, planSpecEdit, specEditRequest, specTextHash } from "../spec-edit.ts";
+import { confirmedEdit } from "../confirmed-edit.ts";
+import { SpecFieldError, planSpecEdit, specEditRequest } from "../spec-edit.ts";
 import type { SpecChange } from "../spec-edit.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -67,32 +66,13 @@ delegations never answer it). --preview returns the change and writes nothing, a
     try {
       const change = changeOf(args);
       const plan = await planSpecEdit(args.spec, change);
-      const { changed, changes, diff } = plan;
-      const lines = diff.flatMap((d) => [
-        ...d.before.map((l, i) => `${d.line + i} - ${l}`),
-        ...d.after.map((l, i) => `${d.line + i} + ${l}`),
-      ]);
-      const human = changed ? lines.join("\n") : "Nothing changed.";
-      if (args.preview === true)
-        return { exitCode: 0, fields: { changed, changes, diff, written: false }, human };
-      if (!changed) return { exitCode: 0, fields: { changed, written: false }, human };
-      const confirmation = await requireConfirmation(specEditRequest(plan, change), gateOf(ctx), {
-        person: true,
-        undelegated: true,
+      return await confirmedEdit({
+        plan,
+        request: specEditRequest(plan, change),
+        key: "spec",
+        ctx,
+        preview: args.preview === true,
       });
-      if (specTextHash(await readFile(plan.spec, "utf8")) !== plan.before)
-        return refusal(
-          "plan_changed",
-          `${plan.spec} changed since the edit was confirmed; nothing was written`,
-          { spec: plan.spec },
-          "",
-        );
-      await writeFile(plan.spec, plan.text);
-      return {
-        exitCode: 0,
-        fields: { changed, written: true, spec: plan.spec, changes, diff, confirmation },
-        human: `Wrote ${plan.spec}:\n${human}`,
-      };
     } catch (error) {
       if (error instanceof SpecFieldError)
         return refusal("invalid_input", error.message, { field: error.field }, error.message);

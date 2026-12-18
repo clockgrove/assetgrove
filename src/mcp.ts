@@ -27,7 +27,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 import { join, resolve } from "node:path";
-import { describeBible, useBiblePreset } from "./bible.ts";
+import { describeBible } from "./bible.ts";
 import { createRunContext, canSpend, isPaid, settingsScope } from "./commands/context.ts";
 import { commands } from "./commands/registry.ts";
 import { refusal, resultDocument } from "./commands/result.ts";
@@ -108,12 +108,6 @@ export async function generationTool(
   context: ToolContext = {},
 ): Promise<Record<string, unknown>> {
   if (name === "bible_describe") return describeBible(stringArg(args, "bible")!);
-  if (name === "bible_preset") {
-    return useBiblePreset({
-      biblePath: stringArg(args, "bible")!,
-      preset: stringArg(args, "preset")!,
-    });
-  }
   if (name === "plan") {
     const optional = (key: string) => stringArg(args, key, false);
     const created = await createPlan({

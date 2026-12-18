@@ -37,7 +37,7 @@ Film a slow circle round an animal and pass it with `--video` (needs FFmpeg: `au
 
 One image call per candidate on the `turnaround` route, a model that redraws from references ([models.md](models.md)). `routes.turnaround` in the settings overrides it, and `roles.edit` applies when that is unset ([settings.md](settings.md)). The photos are sent as references, in order.
 
-Each call asks for one sheet of the views in reading order: front, three-quarter, side (the subject's own left) and back, of the subject alone on a plain background. The views take the bible's palette, mood, style notes and subject description, not the photos. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the style notes without the `proportions` axis; `character` is the default ([target-profile.md](target-profile.md#style-bible)).
+Each call asks for one sheet of the views in reading order: front, three-quarter, side (the subject's own left) and back, of the subject alone on a plain background. The views take the bible's palette, mood, style notes and the subject's description, not the photos' look. A subject whose `subjects.<subject>.kind` (or `identities.<subject>.kind`) is `prop` or `structure` gets the style notes without the `proportions` axis; `character` is the default ([target-profile.md](target-profile.md#style-bible)).
 
 ## Proportions and the sheet's layout
 
@@ -68,7 +68,7 @@ Each sheet is cut on its layout's exact grid and each view is matted. A candidat
 - a view's matte leaves a background edge (the halo and leftover-background checks, limit `--max-halo`);
 - a view shows something besides the subject (`turnaround:not-subject`).
 
-**`turnaround:not-subject`.** One `turnaround-subject` decision per view is shown the view before the matte, its name and the subject's description. Parts the description names, back views and edge-on profiles count as the subject. It answers `alone` or what else the view shows (an animal, a person, scenery, another object); any other answer, or a failed decision, fails.
+**`turnaround:not-subject`.** One `turnaround-subject` decision per view is shown the view before the matte, its name and the subject's description. Parts the description names count as the subject, and so do back views and edge-on profiles. It answers `alone`, or what else the view shows: an animal, a person, scenery or another object. Any other answer, or a failed decision, fails.
 
 The check is model-backed: it rejects only on a model it was measured on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([decisions.md](decisions.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views-638)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`.
 
@@ -86,13 +86,13 @@ The [prompt policy](prompt-policy.md) checks text, not images: what a photo show
 
 ## Picking
 
-`pick --run <turnaround run> [--candidate <id>]` needs no `--target`. It approves the identity lock, so a person confirms it: it exits 8 `confirmation_required` until a record, an MCP form, the TTY or `assetgrove confirm <id>` does. A rejected candidate is not pickable.
+`pick --run <turnaround run> [--candidate <id>]` needs no `--target`. It approves the subject's identity lock, so only a person confirms it, never headless settings: it exits 8 `confirmation_required` until a record, an MCP form, the TTY or `assetgrove confirm <id>` does. A rejected candidate cannot be picked.
 
-It writes each view to `turnarounds/<subject>/<view>.png` beside the bible, with `<view>.provenance.json` (view, sheet, run, candidate, photo labels and hashes, calls, checks, confirmation). It edits only the anchor and lock lines it sets in the bible; comments, quoting and other entries keep their bytes:
+It writes each view to `turnarounds/<subject>/<view>.png` beside the bible, with `<view>.provenance.json`: the view, sheet, run, candidate, photo labels and hashes, call records, checks and confirmation. It then edits only the anchor and lock lines it sets in the bible; comments, quoting and other entries keep their bytes:
 
-- One positive anchor per view, with `role: turnaround <view>`, `subject`, `view` (`front`, `three-quarter`, `left` or `back`) and `license` from the route's output grant; they replace earlier anchors under `turnarounds/<subject>/`.
-- `identities.<subject>`: `turnaround` is the three-quarter view, `references` the others, `approved: true`, and `version` is `<runId>/<candidate>`. `kind`, `bounds`, `sidedFeatures`, `proportions` and `palette` are kept from an existing lock (else from `axes.proportions` and the palette). The first `signatureFeatures` entry is the subject's current description; the rest are kept. `referenceLicense` is set to `NOASSERTION` only when the bible has none.
+- One positive anchor per view, with `role: turnaround <view>`, `subject`, `view` (`front`, `three-quarter`, `left` or `back`) and `license` from the route's output grant. They replace earlier anchors under `turnarounds/<subject>/`.
+- `identities.<subject>`: `turnaround` is the three-quarter view, `references` the others, `approved: true`, and `version` is `<runId>/<candidate>`. `kind`, `bounds`, `sidedFeatures`, `proportions` and `palette` are kept from an existing lock. Without one, the last two come from `axes.proportions` and the bible's palette. The first `signatureFeatures` entry is the subject's current description; the rest are kept. `referenceLicense` is set to `NOASSERTION` only when the bible has none.
 
 ## Afterwards
 
-`stage`, `generate-sheet`, and `plan` and `apply` of a character send the views as references. `import` and `generate-sheet` of a sheet, `apply` of a character plan, `character-3d` `stage`, `look-dev`, `audit` and `identity-eval` score identity against the lock. A 2D `stage` makes no identity call. A `character-3d` `stage` reads them (`front` required) as its approved turnaround ([characters-3d.md](characters-3d.md)).
+`stage`, `generate-sheet`, and `plan` and `apply` of a character send the views as its references. Identity is scored against the lock by `import` and `generate-sheet` of a sheet, `apply` of a character plan, `character-3d` `stage`, `look-dev`, `audit` and `identity-eval`. A 2D `stage` makes no identity call. A `character-3d` `stage` reads them, `front` required, as its approved turnaround ([characters-3d.md](characters-3d.md)).

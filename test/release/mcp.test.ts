@@ -554,7 +554,12 @@ const rows: Row[] = [
   { tool: "bible", prepare: async () => ({ action: "describe", bible: paths.bible() }) },
   {
     tool: "bible",
-    prepare: async () => ({ action: "preset", bible: paths.bible(), preset: "cozy-storybook" }),
+    prepare: async () => ({
+      action: "preset",
+      bible: paths.bible(),
+      preset: "cozy-storybook",
+      preview: true,
+    }),
   },
   {
     tool: "plan",

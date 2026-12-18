@@ -21,6 +21,7 @@ import { loadReference } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticBibleMd, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
+import { withYes } from "../fixtures/yes.ts";
 
 const sha = async (path: string) =>
   createHash("sha256")
@@ -157,10 +158,12 @@ test("bible anchor add keeps #use=local on the anchor, and look segment and bibl
   const w = await syntheticWorld();
   const bible = await syntheticBibleMd(w);
   const image = join(w.dir, "key-pose.png");
-  const add = await cli([
-    ...["bible", "anchor", "add", "--bible", bible, "--image", `${image}#use=local`],
-    ...["--role", "positive", "--license", "CC-BY-4.0", "--json"],
-  ]);
+  const add = await withYes(() =>
+    cli([
+      ...["bible", "anchor", "add", "--bible", bible, "--image", `${image}#use=local`],
+      ...["--role", "positive", "--license", "CC-BY-4.0", "--json"],
+    ]),
+  );
   assert.equal(add.code, 0, add.stdout + add.stderr);
   const added = JSON.parse(add.stdout).anchor;
   assert.equal(added.use, "local");

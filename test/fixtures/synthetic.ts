@@ -56,6 +56,26 @@ export function drawSubject(
   return r;
 }
 
+/** A 2 x 2 turnaround sheet of 96 px subject blobs; `edit` may redraw one cell (0..3). */
+export function sheetOf(edit: (cell: number, raster: Raster) => Raster = (_, r) => r): Raster {
+  const cellSize = 96;
+  const sheet = createRaster(cellSize * 2, cellSize * 2);
+  for (let cell = 0; cell < 4; cell++) {
+    const drawn = edit(cell, drawSubject(cellSize));
+    for (let y = 0; y < cellSize; y++)
+      for (let x = 0; x < cellSize; x++) {
+        const i = (y * cellSize + x) * 4;
+        setPixel(sheet, (cell % 2) * cellSize + x, Math.floor(cell / 2) * cellSize + y, [
+          drawn.data[i] as number,
+          drawn.data[i + 1] as number,
+          drawn.data[i + 2] as number,
+          255,
+        ]);
+      }
+  }
+  return sheet;
+}
+
 export interface World {
   dir: string;
   bibleDir: string;

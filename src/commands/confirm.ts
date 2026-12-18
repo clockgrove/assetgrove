@@ -167,12 +167,13 @@ async function shownRequest(
         usage,
         loudness,
       );
-    } else if (request.kind === "write" && body["command"] === "bible edit") {
-      const again = await rebuildBibleEditRequest(body);
-      if (again === undefined) return undefined;
-      rebuilt = again;
-    } else if (request.kind === "write" && body["command"] === "spec edit") {
-      const again = await rebuildSpecEditRequest(body);
+    } else if (
+      request.kind === "write" &&
+      (body["command"] === "bible edit" || body["command"] === "spec edit")
+    ) {
+      const again = await (body["command"] === "bible edit"
+        ? rebuildBibleEditRequest(body)
+        : rebuildSpecEditRequest(body));
       if (again === undefined) return undefined;
       rebuilt = again;
     } else {

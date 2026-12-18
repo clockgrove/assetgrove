@@ -895,38 +895,31 @@ async function commitTurnaroundPick(
     views.push({ view, file, provenance, sha256: sha256(bytes) });
   }
 
-  const data = doc.data;
   const license = chosen.calls[0]?.outputGrant?.license;
   const source = await readFile(doc.path, "utf8");
-  let lock: IdentityLock | undefined;
+  const { data } = parseBible(source, "style-bible", doc.path);
+  const existing = data.identities[subject];
+  const description = data.subjects?.[subject]?.description;
+  const lock: IdentityLock = {
+    version: `${record.runId}/${chosen.id}`,
+    approved: true,
+    turnaround: `${folder}/three-quarter.png`,
+    references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
+    signatureFeatures:
+      description !== undefined
+        ? [description, ...(existing?.signatureFeatures.slice(1) ?? [])]
+        : (existing?.signatureFeatures ?? [subject]),
+    proportions: existing?.proportions ?? data.axes.proportions,
+    palette: existing?.palette ?? biblePalette(data),
+    ...(existing?.kind !== undefined && { kind: existing.kind }),
+    ...(existing?.bounds !== undefined && { bounds: existing.bounds }),
+    ...(existing?.sidedFeatures !== undefined && { sidedFeatures: existing.sidedFeatures }),
+  };
   const edits = frontMatterEdits(source, (front) => {
-    const raw = front.toJSON() as {
-      anchors?: { positive?: ArtBible["anchors"]["positive"] };
-      identities?: Record<string, IdentityLock>;
-      subjects?: Record<string, { description?: string }>;
-      referenceLicense?: string;
-    };
-    const existing = raw.identities?.[subject];
-    const description = raw.subjects?.[subject]?.description;
-    lock = {
-      version: `${record.runId}/${chosen.id}`,
-      approved: true,
-      turnaround: `${folder}/three-quarter.png`,
-      references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
-      signatureFeatures:
-        description !== undefined
-          ? [description, ...(existing?.signatureFeatures.slice(1) ?? [])]
-          : (existing?.signatureFeatures ?? [subject]),
-      proportions: existing?.proportions ?? data.axes.proportions,
-      palette: existing?.palette ?? biblePalette(data),
-      ...(existing?.kind !== undefined && { kind: existing.kind }),
-      ...(existing?.bounds !== undefined && { bounds: existing.bounds }),
-      ...(existing?.sidedFeatures !== undefined && { sidedFeatures: existing.sidedFeatures }),
-    };
     front.setIn(
       ["anchors", "positive"],
       front.createNode([
-        ...(raw.anchors?.positive ?? []).filter(
+        ...data.anchors.positive.filter(
           (a) => !(a.subject === subject && a.path.startsWith(`${folder}/`)),
         ),
         ...held.map((view) => ({
@@ -939,10 +932,10 @@ async function commitTurnaroundPick(
       ]),
     );
     front.setIn(["identities", subject], front.createNode(lock));
-    if (raw.referenceLicense === undefined) front.set("referenceLicense", "NOASSERTION");
+    if (data.referenceLicense === undefined) front.set("referenceLicense", "NOASSERTION");
   });
   const text = applyTextEdits(source, edits);
   parseBible(text, "style-bible", doc.path);
   await writeFile(doc.path, text);
-  return { bible: doc.path, subject, views, lock: lock as IdentityLock };
+  return { bible: doc.path, subject, views, lock };
 }

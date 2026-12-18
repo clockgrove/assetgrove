@@ -16,7 +16,7 @@ import {
   isSeq,
   parseDocument,
 } from "yaml";
-import { InputError } from "./errors.ts";
+import { splitFrontMatter } from "./bible.ts";
 
 /** One replacement of `length` characters at `offset` in the source with `content`. */
 export interface TextEdit {
@@ -254,11 +254,11 @@ export function frontMatterEdits(
   markdown: string,
   change: (doc: Document.Parsed) => void,
 ): TextEdit[] {
-  const match = /^---\r?\n(?:([\s\S]*?\r?\n))?---(?:\r?\n|$)/.exec(markdown);
-  if (!match) throw new InputError("style bible must be Markdown with YAML front matter");
-  const front = match[1] ?? "";
   const shift = markdown.indexOf("\n") + 1;
-  return yamlEdits(front, change).map((edit) => ({ ...edit, offset: edit.offset + shift }));
+  const { front } = splitFrontMatter(markdown);
+  const end = shift + front.length;
+  const withEol = markdown.slice(shift, markdown.startsWith("\r", end) ? end + 2 : end + 1);
+  return yamlEdits(withEol, change).map((edit) => ({ ...edit, offset: edit.offset + shift }));
 }
 
 /**

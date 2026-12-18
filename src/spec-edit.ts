@@ -1,11 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { digestOf } from "./confirm/records.ts";
 import type { KindRequest } from "./confirm/index.ts";
+import { type EditPlan, editRequest, rebuildEdit, textHash } from "./confirmed-edit.ts";
 import { InputError } from "./errors.ts";
-import { sha256 } from "./request.ts";
 import { applyTextEdits, changedLines, jsonEdits } from "./text-edit.ts";
-import type { ChangedLines } from "./text-edit.ts";
 
 /** A refused value of a spec edit; `field` names the option (`spec`, `field`, `value`). */
 export class SpecFieldError extends InputError {
@@ -25,23 +23,9 @@ export interface SpecChange {
   remove?: boolean;
 }
 
-export interface SpecValueChange {
-  path: string;
-  before: unknown;
-  after: unknown;
-}
-
-export interface SpecEditPlan {
+export interface SpecEditPlan extends EditPlan {
   spec: string;
-  changed: boolean;
-  text: string;
-  before: string;
-  after: string;
-  changes: SpecValueChange[];
-  diff: ChangedLines[];
 }
-
-const textHash = (text: string) => sha256(Buffer.from(text, "utf8"));
 
 /** The sha256 of a spec file's text, as a plan's `before` holds it. */
 export const specTextHash = textHash;
@@ -107,6 +91,7 @@ export async function planSpecEdit(specPath: string, change: SpecChange): Promis
   const after = valueAt(now, path);
   return {
     spec,
+    path: spec,
     changed: text !== source,
     text,
     before: textHash(source),
@@ -119,41 +104,10 @@ export async function planSpecEdit(specPath: string, change: SpecChange): Promis
   };
 }
 
-const shown = (value: unknown) => (value === null ? "(none)" : JSON.stringify(value));
-
 /** The write request that asks a person to confirm `plan`: each changed line, before and after. */
-export function specEditRequest(plan: SpecEditPlan, change: SpecChange): KindRequest {
-  const body = {
-    command: "spec edit",
-    spec: plan.spec,
-    change,
-    before: plan.before,
-    after: plan.after,
-  };
-  const id = digestOf(body);
-  return {
-    kind: "write",
-    id,
-    summary: `edit ${plan.spec}: change ${change.field}`,
-    details: { spec: plan.spec, changes: plan.changes, digest: id },
-    lines: [
-      ...plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
-      ...plan.diff.flatMap((d) => [
-        ...d.before.map((l, i) => `line ${d.line + i} before: ${l}`),
-        ...d.after.map((l, i) => `line ${d.line + i} after: ${l}`),
-      ]),
-    ],
-    body,
-  };
-}
+export const specEditRequest = (plan: SpecEditPlan, change: SpecChange): KindRequest =>
+  editRequest(plan, "spec edit", "spec", change, `edit ${plan.spec}: change ${change.field}`);
 
 /** The request again from a saved body, for `assetgrove confirm`; undefined when it no longer holds. */
-export async function rebuildSpecEditRequest(
-  body: Record<string, unknown>,
-): Promise<KindRequest | undefined> {
-  const { spec, change, before } = body;
-  if (typeof spec !== "string" || typeof change !== "object" || change === null) return undefined;
-  const plan = await planSpecEdit(spec, change as SpecChange);
-  if (!plan.changed || plan.before !== before) return undefined;
-  return specEditRequest(plan, change as SpecChange);
-}
+export const rebuildSpecEditRequest = (body: Record<string, unknown>) =>
+  rebuildEdit(body, "spec", planSpecEdit, specEditRequest);

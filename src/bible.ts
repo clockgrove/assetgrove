@@ -863,27 +863,3 @@ export async function loadDesignColors(directory: string): Promise<unknown | und
   }
   return Object.keys(colors).length ? colors : undefined;
 }
-
-/** Explicitly replace look/tone from a target-owned preset while retaining world identity and palette. */
-export async function useBiblePreset(options: { biblePath: string; preset: string }) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.preset))
-    throw new InputError("preset must be a lowercase slug");
-  const document = await loadBible(options.biblePath);
-  const selected = await loadBible(
-    join(document.dir, "presets", `${options.preset}.md`),
-    "style-preset",
-  );
-  const data = structuredClone(document.data);
-  data.preset = options.preset;
-  data.axes = structuredClone(selected.data.axes);
-  data.tone = structuredClone(selected.data.tone);
-  data.adjustable = structuredClone(selected.data.adjustable);
-  data.tokens = {
-    ...data.tokens,
-    ...structuredClone(selected.data.tokens),
-    palette: data.tokens["palette"],
-  };
-  validateBible(data);
-  await writeFile(document.path, serializeBible(data, document.prose));
-  return describeBible(document.path);
-}
