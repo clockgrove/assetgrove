@@ -5,6 +5,7 @@
  * sha256 and the record's head, so a stored confirmation no longer applies once the record changes.
  * Headless settings never approve. Annotation text reaches a tool result only under `sharedText`.
  */
+import { basename } from "node:path";
 import { confirmationPath, digestOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
@@ -26,8 +27,11 @@ import {
   withLibraryLock,
   writeAsset,
 } from "../library/actions.ts";
-import type { LoadedAsset } from "../library/actions.ts";
+import type { AssetLocation, LoadedAsset } from "../library/actions.ts";
 import type { RecordHead } from "../library/review.ts";
+import { readOwnReview } from "../library/write.ts";
+import type { LibraryPlan } from "../library/write.ts";
+import type { UnderLock } from "../handoff.ts";
 import {
   appendAnnotation,
   nextStamp,
@@ -527,29 +531,54 @@ async function appendApproval(
 }
 
 /**
- * Approves the version a pick just wrote, in the pick's own confirmation. `pickedHead` is the
- * review record's head read right after the pick wrote (the pick's request bound the head before
- * it): a review action since then exits 2 plan_changed and nothing is written.
+ * The pick-time approval: steps the pick's write runs under its library write lock, on the exact
+ * asset it writes. `before` compares the review record's head with `confirmedHead`, the head the
+ * pick's request bound (null for no record): a review action since then exits 2 plan_changed and
+ * nothing is written. `after` appends the approval of the version just written, unless the
+ * validator rejected it; `approval()` is what it wrote.
  */
-export async function approvePicked(
-  mediaPath: string,
-  sha256: string,
+export function pickApproval(
   confirmation: ConfirmationRecord,
-  pickedHead: RecordHead | null,
-  stateDir: string,
-): Promise<Approval> {
-  const location = locateAsset(mediaPath);
-  return withLibraryLock(location, stateDir, async () => {
-    const asset = await loadAsset(location);
-    const version = selectVersion(asset.record, sha256);
-    const head = recordHead(asset.record);
-    if (pickedHead === null || head.last !== pickedHead.last || head.items !== pickedHead.items) {
-      throw new PlanChangedError(
-        `the review record of ${asset.assetId} changed after this pick wrote version ${versionNumber(asset.record, sha256)}; approve asks again`,
-      );
-    }
-    return appendApproval(asset, version, confirmation);
+  confirmedHead: RecordHead | null,
+): { underLock: UnderLock; approval(): Approval | undefined } {
+  let approval: Approval | undefined;
+  const placeOf = (plan: LibraryPlan): AssetLocation => ({
+    config: plan.config,
+    assetId: plan.assetId,
+    dir: plan.dir,
+    cardPath: plan.cardPath,
+    reviewPath: plan.reviewPath,
+    mediaPath: plan.mediaPath,
+    resource: basename(plan.mediaPath),
   });
+  return {
+    underLock: {
+      before: async (plan) => {
+        const record = await readOwnReview(plan.reviewPath, plan.config.root, plan.dir, undefined);
+        const head = record === undefined ? null : recordHead(record);
+        if (head?.last !== confirmedHead?.last || head?.items !== confirmedHead?.items) {
+          throw new PlanChangedError(
+            `the review record of ${plan.assetId} changed since this pick was confirmed; pick again`,
+          );
+        }
+      },
+      after: async (plan, result) => {
+        if (result.library === undefined || result.validator?.accepted === false) return;
+        const asset = await loadAsset(placeOf(plan));
+        if (asset.assetId !== result.library.assetId) {
+          throw new InputError(
+            `the pick wrote ${result.library.assetId}, not ${asset.assetId}; approve it on its own`,
+          );
+        }
+        approval = await appendApproval(
+          asset,
+          selectVersion(asset.record, result.library.sha256),
+          confirmation,
+        );
+      },
+    },
+    approval: () => approval,
+  };
 }
 
 export const approveCommand = defineCommand<ApproveArgs>({

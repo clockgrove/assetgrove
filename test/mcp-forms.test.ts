@@ -6,13 +6,20 @@
 import "./fixtures/env.ts";
 import { approve, approveProfile, settingsPath, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
+import { entryConfirmation } from "../src/commands/pick-batch.ts";
+import { pickApproval } from "../src/commands/review.ts";
 import { formOutcome } from "../src/confirm/mcp.ts";
+import type { TargetWriteResult } from "../src/handoff.ts";
+import { recordHead } from "../src/library/review.ts";
+import { libraryConfig, readOwnReview } from "../src/library/write.ts";
+import type { LibraryPlan } from "../src/library/write.ts";
+import type { ConfirmationRecord, TargetProfile } from "../src/types.ts";
 import { shownId } from "../src/confirm/prompt.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import type { McpServerOptions } from "../src/testing/mcp.ts";
@@ -157,7 +164,7 @@ async function pickSetup() {
     const { first } = JSON.parse(await readFile(file, "utf8")) as { first: { items: Doc[] } };
     return { files, items: first.items };
   };
-  return { client, forms, answer, runDir, pick, review };
+  return { client, forms, answer, runDir, pick, review, world };
 }
 
 test("one pick form keeps a candidate and approves it", async () => {
@@ -209,4 +216,67 @@ test("after a review action the same pick asks a new form and never reuses its c
     method: "elicitation",
     digest: second["confirmation"].digest,
   });
+});
+
+/** A kept-pending pick (final off) and the library plan of the asset it wrote. */
+async function pendingPick() {
+  const setup = await pickSetup();
+  setup.answer.final = false;
+  const done = await setup.pick();
+  const config = libraryConfig(setup.world.profile as TargetProfile, setup.world.targetDir);
+  const assetId = done["library"].assetId as string;
+  const dir = dirname(done["mediaPath"] as string);
+  const plan: LibraryPlan = {
+    config,
+    assetId,
+    dir,
+    mediaPath: done["mediaPath"],
+    cardPath: join(dir, `${assetId}.md`),
+    reviewPath: join(dir, `${assetId}.review.json`),
+    cards: [],
+    expects: {},
+  } as LibraryPlan;
+  const record = (await readOwnReview(plan.reviewPath, config.root, dir, undefined))!;
+  const confirmation = { ...done["confirmation"], approved: true } as ConfirmationRecord;
+  return { ...setup, done, plan, config, head: recordHead(record), confirmation };
+}
+
+test("the pick-time approval checks the confirmed head under the pick's write lock", async () => {
+  const { plan, head, confirmation } = await pendingPick();
+  const stale = pickApproval(confirmation, { ...head, items: "0".repeat(64) }).underLock;
+  await assert.rejects(stale.before!(plan), { code: "plan_changed" });
+  await pickApproval(confirmation, head).underLock.before!(plan);
+});
+
+test("the pick-time approval lands on the asset the pick wrote, not another card of its media", async () => {
+  const { plan, done, confirmation, head } = await pendingPick();
+  // A second card in the folder naming the same media, sorted ahead of the asset's own.
+  const other = join(plan.dir, "aaa-other.review.json");
+  await copyFile(plan.cardPath, join(plan.dir, "aaa-other.md"));
+  await copyFile(plan.reviewPath, other);
+  const before = await readFile(other, "utf8");
+  const approving = pickApproval(confirmation, head);
+  const result = { mediaPath: plan.mediaPath, library: done["library"] } as TargetWriteResult;
+  await approving.underLock.after!(plan, result);
+  assert.equal(approving.approval()?.asset, plan.assetId);
+  assert.equal(approving.approval()?.state, "approved");
+  assert.equal(await readFile(other, "utf8"), before);
+});
+
+test("a pick repeated after an interrupted first pick left no root index still asks one form", async () => {
+  const { config, forms, pick, answer } = await pendingPick();
+  await rm(join(config.root, "index.md"));
+  forms.length = 0;
+  answer.final = true;
+  const again = await pick();
+  assert.equal(forms.length, 1);
+  assert.equal(again["approval"]["state"], "approved");
+});
+
+test("a batch entry records the form's final answer only when its pick offered final", () => {
+  const batch = { method: "elicitation", digest: "d", approved: true } as ConfirmationRecord;
+  assert.equal(entryConfirmation(batch, "c1", "offered").approved, true);
+  assert.equal("approved" in entryConfirmation(batch, "c1", "turnaround"), false);
+  assert.equal("approved" in entryConfirmation(batch, "c1", "existing-version"), false);
+  assert.equal(entryConfirmation(batch, "c2", "turnaround").choice, "c2");
 });

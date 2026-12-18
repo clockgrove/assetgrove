@@ -18,14 +18,7 @@ import type { ConfirmationRecord } from "../types.ts";
 import { replacementUsage } from "../handoff/usage.ts";
 import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
-import {
-  AssetIdError,
-  changeVersionChanged,
-  currentVersion,
-  readOwnReview,
-} from "../library/write.ts";
-import { locateAsset } from "../library/actions.ts";
-import { recordHead } from "../library/review.ts";
+import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
 import type { RecordHead } from "../library/review.ts";
 import { notFinalLine } from "../confirm/prompt.ts";
 import type { PickFinal } from "../confirm/prompt.ts";
@@ -40,7 +33,7 @@ import {
   turnaroundPreviews,
   verifiedCandidates,
 } from "../previews.ts";
-import { approvePicked, approvedLine } from "./review.ts";
+import { approvedLine, pickApproval } from "./review.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -96,12 +89,9 @@ async function readLabels(path: string): Promise<{ file: string; labels: unknown
 
 const finalFacts = (final: PickFinal) => [notFinalLine(final)].filter((l) => l !== undefined);
 
-/** The head of the target asset's review record now; null when it has no record yet. */
-export async function targetHead(media: string | undefined): Promise<RecordHead | null> {
-  if (media === undefined) return null;
-  const { config, dir, reviewPath } = locateAsset(media);
-  const record = await readOwnReview(reviewPath, config.root, dir, undefined);
-  return record === undefined ? null : recordHead(record);
+/** The review-record head a pick request bound (`head`); null when the asset had no record. */
+export function confirmedHead(body: Record<string, unknown>): RecordHead | null {
+  return (body["head"] as RecordHead | null | undefined) ?? null;
 }
 
 /**
@@ -222,7 +212,7 @@ export async function pickRequest(
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
     // The record's head, so a review action after the confirmation is a new request.
-    ...(selected === undefined && { head: await targetHead(current.media) }),
+    ...(selected === undefined && { head: current.head ?? null }),
     // The profile named or used, so confirm rebuilds the same request from the body.
     ...(currentProfile !== undefined &&
       (chosen.record !== undefined || args.profile !== undefined) && {
@@ -617,6 +607,11 @@ A human runs pick; agents never do.`,
         },
         human: `selected existing version ${args.existingVersion}; library unchanged`,
       };
+    // Final on: the approval is appended under the pick's own write lock, on the asset it wrote.
+    const approving =
+      confirmation.approved === true && request.final === "offered"
+        ? pickApproval(confirmation, confirmedHead(request.body))
+        : undefined;
     const result = await pick({
       runDir: args.run,
       candidateId: confirmation.choice ?? args.candidate ?? "",
@@ -632,20 +627,10 @@ A human runs pick; agents never do.`,
       requireLfs: true,
       replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
       ...(labelled !== undefined && { fields: labelled }),
+      ...(approving !== undefined && { underLock: approving.underLock }),
     });
     const picked = targetPicked(result, confirmation);
-    const approval =
-      confirmation.approved === true &&
-      result.library !== undefined &&
-      result.validator?.accepted !== false
-        ? await approvePicked(
-            result.mediaPath,
-            result.library.sha256,
-            confirmation,
-            await targetHead(result.mediaPath),
-            ctx.settings.stateDir,
-          )
-        : undefined;
+    const approval = approving?.approval();
     const human = [
       ...picked.lines,
       ...(approval === undefined ? [] : [approvedLine(approval, confirmation)]),
