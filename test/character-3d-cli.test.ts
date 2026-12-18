@@ -6,17 +6,22 @@ import { mp4Frames } from "./fixtures/mp4.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { mock, test } from "node:test";
+import { basename, join } from "node:path";
+import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { pickRequest } from "../src/commands/pick.ts";
 import type { CliCallResult } from "../src/testing/cli.ts";
+import { assertPhoneSized } from "./fixtures/previews.ts";
+import { runPreviews, type PickPreview } from "../src/previews.ts";
 import { loadStyleBible } from "../src/inputs.ts";
 import { readDigitalSourceType } from "../src/metadata.ts";
 import { defaultRoutes } from "../src/routes.ts";
 import { resetSettings, writeSettings } from "./fixtures/env.ts";
 import { encodePng } from "../src/image/raster.ts";
+import { character3dGenerator } from "../src/model3d/generator.ts";
+import { prop3dGenerator } from "../src/model3d/prop.ts";
+import { SPEC_SCHEMAS, specFieldsMarkdown } from "../src/model3d/spec-schema.ts";
 import { parseGlb } from "../src/model3d/glb.ts";
 import { clips as clipsOf, measure } from "../src/model3d/scene.ts";
 import type { BibleReference } from "../src/types.ts";
@@ -159,78 +164,47 @@ test("--dry-run forecasts every 3D call with no key, within $5 for 4 candidates"
   assert.equal(doc(over)["error"].code, "cap_refused");
 });
 
-test("the skill's 3D spec guide names every field the 3D generators read, and its examples stage (#1185)", async () => {
-  const guide = await readFile(
-    fileURLToPath(new URL("../skills/assetgrove/references/specs-3d.md", import.meta.url)),
-    "utf8",
-  );
-  const refused = { gait: "biped", clips: ["idle"] };
-  for (const kind of ["character-3d", "prop-3d"]) {
-    const section = guide.split(/^## /m).find((s) => s.startsWith(`\`${kind}\``)) ?? "";
-    const fields = [...section.matchAll(/^\| `([A-Za-z]+)` \|/gm)].map((m) => m[1] as string);
-    const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(section)?.[1] ?? "");
-    assert.deepEqual(
-      Object.keys(example).filter((k) => !fields.includes(k)),
-      [],
-    );
+test("the 3D generators read the schema the skill's spec guide is rendered from, and its examples stage (#1212)", async () => {
+  const guide = (
+    await readFile(
+      fileURLToPath(new URL("../skills/assetgrove/references/specs-3d.md", import.meta.url)),
+      "utf8",
+    )
+  ).replaceAll("\r\n", "\n");
+  for (const generator of [character3dGenerator, prop3dGenerator]) {
+    const schema = SPEC_SCHEMAS[generator.kind as keyof typeof SPEC_SCHEMAS];
+    assert.equal(generator.specSchema, schema);
+    assert.ok(guide.includes(`## \`${generator.kind}\`\n\n${specFieldsMarkdown(schema)}\n`));
     const w = await world();
     // The world's bible subject is fern, so the asset id is the only key the example changes.
-    const put = (extra: Record<string, unknown> = {}) =>
-      writeFile(
-        join(w.dir, "spec.json"),
-        JSON.stringify({ ...example, assetId: "fern", ...extra }),
-      );
-    await put();
-    const read = new Set<string>();
-    const parse = JSON.parse;
-    const limit = Error.stackTraceLimit;
-    // The spec reaches the generators only through readJson, so a probe on JSON.parse sees every read.
-    mock.method(JSON, "parse", (text: string, ...rest: [never]) => {
-      const value = parse(text, ...rest);
-      if (value?.assetId !== "fern" || value.kind !== kind) return value;
-      return new Proxy(value, {
-        get(target, key, receiver) {
-          Error.stackTraceLimit = 100;
-          const stack = new Error().stack ?? "";
-          Error.stackTraceLimit = limit;
-          if (typeof key === "string" && /[\\/]src[\\/]model3d[\\/]/.test(stack)) read.add(key);
-          return Reflect.get(target, key, receiver);
-        },
-      });
+    await writeFile(
+      join(w.dir, "spec.json"),
+      JSON.stringify({
+        ...(schema.meta()?.examples as object[] | undefined)?.[0],
+        assetId: "fern",
+      }),
+    );
+    const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
+    assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+    // In this process, not a child: a provider script with an env of its own spawns one the test cannot see.
+    const keys = ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"];
+    const saved = keys.map((k) => [k, process.env[k]] as const);
+    for (const k of keys) delete process.env[k];
+    const run = await runCli([
+      "stage",
+      ...w.base,
+      "--runs",
+      w.runs,
+      "--provider-script",
+      SCRIPT,
+      "--candidates",
+      "1",
+      "--json",
+    ]).finally(() => {
+      for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
     });
-    try {
-      const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
-      assert.equal(dry.code, 0, dry.stdout + dry.stderr);
-      // In this process, not a child: a provider script with an env of its own spawns one the probe cannot see.
-      const keys = ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"];
-      const saved = keys.map((k) => [k, process.env[k]] as const);
-      for (const k of keys) delete process.env[k];
-      const run = await runCli([
-        "stage",
-        ...w.base,
-        "--runs",
-        w.runs,
-        "--provider-script",
-        SCRIPT,
-        "--candidates",
-        "1",
-        "--json",
-      ]).finally(() => {
-        for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
-      });
-      assert.equal(run.code, 0, run.stdout + run.stderr);
-      assert.equal(doc(run)["candidates"].length, 1);
-      assert.notEqual(read.size, 0);
-      const undocumented = [...read].filter((f) => !fields.includes(f)).sort();
-      for (const key of undocumented) {
-        assert.ok(section.includes(`\`${key}\``), `${kind} guide does not name ${key}`);
-        await put({ [key]: refused[key as keyof typeof refused] });
-        const bad = await cli(["stage", ...w.base, "--dry-run", "--json"]);
-        assert.equal(bad.code, 2, `${kind} reads ${key} without documenting it: ${bad.stdout}`);
-      }
-    } finally {
-      mock.restoreAll();
-    }
+    assert.equal(run.code, 0, run.stdout + run.stderr);
+    assert.equal(doc(run)["candidates"].length, 1);
   }
 });
 
@@ -330,6 +304,43 @@ test("enforce never filters a 3D character on identity: it scores in shadow and 
     low.provenance.calls.map((c: { operation: string }) => c.operation),
     ["model3d", "model3d-facing", "rig3d", "clips3d", "identity"],
   );
+  // The side-by-side picture shows both candidates; once c1's staged bytes change it shows what is
+  // no longer there, so the run lists it no more (#1197).
+  const runDir = join(w.runs, run["runId"]);
+  const shared = async () => {
+    const found = await runPreviews(runDir);
+    assert.ok("previews" in found);
+    return found.previews.filter((p) => p.shows === "candidates");
+  };
+  assert.equal((await shared()).length, 1);
+  const c1 = run["candidates"].find((c: { id: string }) => c.id === "c1");
+  await writeFile(
+    join(runDir, c1.file),
+    Buffer.concat([await readFile(join(runDir, c1.file)), Buffer.from(" ")]),
+  );
+  assert.deepEqual(await shared(), []);
+  // The same request again is the finished run reused, its previews listed from the files as they
+  // are now: neither the shared picture nor c1's.
+  const again = await cli([
+    "stage",
+    ...w.base,
+    "--runs",
+    w.runs,
+    "--provider-script",
+    SCRIPT,
+    "--candidates",
+    "2",
+    "--json",
+  ]);
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  const replayed = doc(again);
+  assert.equal(replayed["reused"], true);
+  const listed = (replayed["previews"] ?? []) as PickPreview[];
+  assert.deepEqual(
+    listed.filter((p) => p.shows === "candidates" || p.candidate === "c1"),
+    [],
+  );
+  assert.ok(listed.some((p) => p.candidate === "c2"));
 });
 
 test("a run reserves the whole forecast before any call and refuses over the cap", async () => {
@@ -467,6 +478,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
       ["comparison", undefined, "../compare-c1.png", "image/png"],
       ["model", undefined, "fern-c1.usdz", "model/vnd.usdz+zip"],
       ["clip", "idle", "idle-preview.mp4", "video/mp4"],
+      ["frames", "idle", "idle-frames.png", "image/png"],
     ].map(([shows, clip, name, mediaType]) => ({
       shows,
       clip,
@@ -483,6 +495,12 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     (run["previews"] as Array<Record<string, string>>).filter((p) => p["candidate"] === "c1"),
     previews,
   );
+  const first = (run["previews"] as Array<Record<string, string>>)[0]!;
+  assert.deepEqual(
+    [first["shows"], first["candidate"], basename(first["path"]!)],
+    ["candidates", undefined, "compare-views.png"],
+  );
+  assertPhoneSized(run["previews"] as PickPreview[]);
   // The staged file is the rigged, animated glb with a single root and the family's clip name.
   const staged = new Uint8Array(await readFile(join(w.runs, run["runId"], c1.file)));
   const glb = parseGlb(staged);

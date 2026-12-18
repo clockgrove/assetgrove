@@ -1,6 +1,8 @@
 ---
 name: assetgrove
 description: Load when you need the Assetgrove CLI or its MCP server to plan, generate, import, check or transform game assets within a cost cap and stage the results, with QA and provenance, for a human to pick, including setting it up for a developer new to it, whether 2D art, sound (sfx, ambience, music) or 3D models (characters, props), or files the developer already has (stage-source, import, render-sprite); and for library work on picked assets (review, approval, storage levels, the credits report, delivery, disclosure, atlas checks). Lists every command with its options, what it spends and whether it writes into the target, plus the exit codes, environment, network hosts, the steps only a person takes and what a delegation lets an agent confirm.
+metadata:
+  version: "1.0.0-rc.4"
 ---
 
 # Assetgrove
@@ -49,6 +51,15 @@ The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-
 
 ## Suggested flow
 
+### Pick up an existing project
+
+When the target already has `.assetgrove/profile.json`, run `status --json` first (the `status` tool). It is free and writes nothing, and it says where the last session stopped, so never ask the person for a hand-off prompt. Continue from what it reports:
+
+- `openRuns`: each has `next`. `resume`: repeat its request, which pays only for calls its journal lacks. `pick`: hand the person the run and its `staged` candidate ids, with previews as [Before a pick](#before-a-pick) says. `wait`: it is still running.
+- `holds`: each open hold's `next` says which tool the person clears it with. Paid runs are refused until then; never acknowledge one yourself.
+- `lessons`: why each candidate was rejected (its failed check ids, or a person's reason under `sharedText`). `fixedBy` names the later picked run and the spec fields it changed; apply that change before restaging. `laterRuns` are only facts, not fixes.
+- `problems`: records that could not be read. Report them to the person.
+
 ### Set up a target
 
 With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask. In a Claude cloud session, set up as [cloud sessions](references/cloud-session.md) says.
@@ -69,7 +80,7 @@ Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md)
 
 ### Before a pick
 
-Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
+Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. `stage`, `look_dev` and `bible swatch` results list them: never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg), and if one is missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
@@ -91,7 +102,7 @@ Then check the set: `animation-qa --action <action> --subject <subject> --target
 
 ### Animation cycles
 
-`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`). Choose video when a character's sheets drift between frames, or for motion with many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
+`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH). Choose video when a character's sheets drift between frames, or for motion with many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
 
 `render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 

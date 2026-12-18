@@ -24,7 +24,7 @@ import type { ContactCellBox } from "../../src/contact.ts";
 import { encodeMp4 } from "../../src/image/mp4.ts";
 import { decodeImage, encodePng, getPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
-import { LOOP_PREVIEW_CHECK, loops } from "../../src/model3d/render.ts";
+import { LOOP_PREVIEW_CHECK, loopFiles, loops } from "../../src/model3d/render.ts";
 import type { PickPreview } from "../../src/previews.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -213,6 +213,10 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);
+  assert.deepEqual(
+    request.entries?.map((e) => e.final),
+    ["turnaround", "turnaround"],
+  );
 });
 
 test("review of #1190: a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
@@ -248,6 +252,21 @@ test("a loop preview is an index-first H.264 MP4; with no encoder installed it i
   assert.equal(skipped.skipped?.check, LOOP_PREVIEW_CHECK);
   assert.equal(skipped.skipped?.passed, true);
   assert.ok(skipped.skipped?.reason.includes("npm install -D h264-mp4-encoder@1.0.12"));
+});
+
+test("with no encoder installed a loop still gets its frames sheet", async () => {
+  const absent = () => import("assetgrove-no-such-package" as string);
+  const made = await loopFiles(
+    [{ name: "walk", frames: [drawSubject(63, 0), drawSubject(63, 3)] }],
+    absent,
+  );
+  assert.deepEqual(
+    made.files.map((f) => f.name),
+    ["walk-frames.png"],
+  );
+  assert.equal(made.skipped?.check, LOOP_PREVIEW_CHECK);
+  const sheet = decodeImage(made.files[0]!.bytes);
+  assert.ok(sheet.width >= 256 && sheet.height >= 256);
 });
 
 test("the same frames encoded a minute apart make the same MP4", async (t) => {

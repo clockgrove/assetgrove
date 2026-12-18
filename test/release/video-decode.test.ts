@@ -6,8 +6,8 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   decodeVideo,
@@ -17,12 +17,9 @@ import {
 import { CommandRefusedError, ConfirmationError } from "../../src/approvals.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { tempProject } from "../../src/testing/index.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
-const found = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const executable = found === undefined ? undefined : realpathSync(found);
+const executable = ffmpegExecutable;
 const skip = executable === undefined && "no ffmpeg on PATH, which decodes a video";
 
 function makeVideo(project: { dir: string }): Uint8Array {

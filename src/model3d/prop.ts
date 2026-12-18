@@ -9,7 +9,7 @@
  */
 import { encodeMp4 } from "../image/mp4.ts";
 import { flattenFrame } from "../animation/preview.ts";
-import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
+import { CORE_PROFILE_SCHEMA } from "../generators/spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import type {
   Generator,
@@ -40,9 +40,10 @@ import type { Glb } from "./glb.ts";
 import { PROP_3D_KIND, model3dSettings } from "./profile.ts";
 import { hierarchyCheck, qaPassed, validatorCheck } from "./qa.ts";
 import { PROP_FACING_CHECK, filteringState } from "../qa/stability.ts";
-import { LOOP_PREVIEW_CHECK, loopFile, loops, renderTurntable, renderView } from "./render.ts";
+import { LOOP_PREVIEW_CHECK, loopFile, loopFiles, renderTurntable, renderView } from "./render.ts";
 import { boundsOf, keepClips, measure, normalize, posedPrimitives, yawBetween } from "./scene.ts";
 import type { Axis } from "./scene.ts";
+import { PROP_3D_SPEC_SCHEMA } from "./spec-schema.ts";
 import { phonePreview } from "./usdz.ts";
 import {
   ReferenceViewCache,
@@ -63,45 +64,12 @@ export type PropSize =
   | { heightM: number }
   | { bounds: { widthM: number; heightM: number; depthM: number } };
 
-const positive = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value > 0;
-
-/** The spec's prop fields: its size; throws an InputError naming what is wrong. */
+/** The spec's prop fields (`PROP_3D_SPEC_SCHEMA`): its size; throws an InputError naming what is wrong. */
 export function propSpec(spec: AssetSpec): PropSize {
-  for (const field of ["gait", "clips"] as const) {
-    if (spec[field] !== undefined) {
-      throw new InputError(
-        `a ${PROP_3D_KIND} spec takes no ${field}: a prop is static (use character-3d for a rigged, animated model)`,
-      );
-    }
-  }
-  const { heightM, bounds } = spec;
-  if (heightM !== undefined && bounds !== undefined) {
-    throw new InputError(`a ${PROP_3D_KIND} spec gives its size as heightM or bounds, not both`);
-  }
-  if (heightM !== undefined) {
-    if (!positive(heightM)) throw new InputError("heightM must be a positive number of metres");
-    return { heightM };
-  }
-  if (bounds !== undefined) {
-    const box = bounds as unknown as Record<string, unknown>;
-    if (
-      box === null ||
-      typeof box !== "object" ||
-      Array.isArray(box) ||
-      !["widthM", "heightM", "depthM"].every((k) => positive(box[k]))
-    ) {
-      throw new InputError(
-        "bounds must be { widthM, heightM, depthM }, each a positive number of metres",
-      );
-    }
-    return {
-      bounds: { widthM: bounds.widthM, heightM: bounds.heightM, depthM: bounds.depthM },
-    };
-  }
-  throw new InputError(
-    `a ${PROP_3D_KIND} spec needs a size: heightM, or bounds { widthM, heightM, depthM } in metres`,
-  );
+  const parsed = PROP_3D_SPEC_SCHEMA.safeParse(spec);
+  if (!parsed.success) throw new InputError(parsed.error.issues[0]!.message);
+  const { heightM, bounds } = parsed.data;
+  return heightM !== undefined ? { heightM } : { bounds: bounds! };
 }
 
 async function subjectReferences(
@@ -154,14 +122,10 @@ function sideBySide(images: Raster[]): Raster {
 }
 
 /**
- * The prop's turning preview for the person: an MP4 of one full turn from the turntable camera,
+ * The prop's turning preview frames for the person: one full turn from the turntable camera,
  * starting at its three-quarter view.
  */
-export function turntablePreview(
-  glb: Glb,
-  sizePx: number,
-  forwardYawDeg: number,
-): Promise<Uint8Array> {
+export function turntableFrames(glb: Glb, sizePx: number, forwardYawDeg: number): Raster[] {
   const framing = boundsOf(posedPrimitives(glb));
   if (!framing) throw new InputError("the model has no triangle geometry");
   const frames: Raster[] = [];
@@ -176,7 +140,7 @@ export function turntablePreview(
       ),
     );
   }
-  return encodeMp4(frames, PREVIEW_FPS);
+  return frames;
 }
 
 /** The yaw in degrees, in (-180, 180], that turns a model facing `from` to face `to`. */
@@ -228,7 +192,7 @@ export const prop3dGenerator: Generator = {
   kind: PROP_3D_KIND,
   media: "model",
   checks: PROP_3D_CHECKS,
-  specSchema: CORE_SPEC_SCHEMA,
+  specSchema: PROP_3D_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: {
     [MODEL_OPERATION]: "model3d",
@@ -352,10 +316,10 @@ export const prop3dGenerator: Generator = {
       framesPerClip: 0,
       forwardYawDeg,
     });
-    const preview = await loops(async () => [
+    const preview = await loopFiles([
       {
-        name: PREVIEW_FILE,
-        bytes: await turntablePreview(
+        name: "turntable",
+        frames: turntableFrames(
           written,
           Math.max(64, Math.round(settings.turntablePx / 2)),
           forwardYawDeg,

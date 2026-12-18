@@ -140,6 +140,14 @@ export interface PickOptions {
   overlay?: TargetOverlay;
   /** The music masters prepared before this one in its batch (TargetWrite.layerPeers). */
   layerPeers?: readonly LayerCard[];
+  /** Steps run under the library write lock (TargetWrite.underLock). */
+  underLock?: UnderLock;
+}
+
+/** Steps a write runs under the library write lock (TargetWrite.underLock). */
+export interface UnderLock {
+  before?: (plan: LibraryPlan) => Promise<void>;
+  after?: (plan: LibraryPlan, result: TargetWriteResult) => Promise<void>;
 }
 
 export interface PickResult {
@@ -455,6 +463,12 @@ export interface TargetWrite {
     /** Run under the library write lock before the first write; it throws to stop the adopt. */
     underLock?: () => Promise<void>;
   };
+  /**
+   * Run under the library write lock, with the asset's exact library plan: `before` ahead of the
+   * first write (it throws to stop the write), `after` once the library and validator ran, before
+   * the lock is released (a pick's own approval, #1193).
+   */
+  underLock?: UnderLock;
   /**
    * The provider's file the master was decoded from, as received (Lyria's MP3, #1115): when it
    * carries the vendor's C2PA manifest, the master's credentials name it as a `componentOf` ingredient.
@@ -1474,7 +1488,9 @@ function credentialSigner(
 export async function commitTargetWrite(prepared: PreparedTargetWrite): Promise<TargetWriteResult> {
   const lock = acquireLibraryLock(prepared.library.config.root, prepared.gate.settings.stateDir);
   try {
-    return await commitLocked(prepared);
+    const result = await commitLocked(prepared);
+    await prepared.write.underLock?.after?.(prepared.library, result);
+    return result;
   } finally {
     lock.release();
   }
@@ -1509,6 +1525,7 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   const { writes } = prepared;
   // Another writer may have committed since this was prepared: check again before any write.
   await recheckLibraryWrite(prepared.library);
+  await prepared.write.underLock?.before?.(prepared.library);
   await prepared.write.adopt?.underLock?.();
   // Restricted media is ignored by Git before it is written, so it is never left trackable.
   if (prepared.storage !== undefined) ignoreRestricted(prepared.targetDir, prepared.storage.rels);
@@ -1871,6 +1888,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     ...(options.requireLfs && { requireLfs: true }),
     ...(options.overlay && { overlay: options.overlay }),
     ...(options.layerPeers && { layerPeers: options.layerPeers }),
+    ...(options.underLock && { underLock: options.underLock }),
     ...(record.changeRequest && {
       answers: { version: record.changeRequest.version, answers: record.changeRequest.answers },
     }),

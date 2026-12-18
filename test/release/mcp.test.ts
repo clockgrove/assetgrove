@@ -788,6 +788,7 @@ const rows: Row[] = [
       return { run: run!, runs };
     },
   },
+  { tool: "status", prepare: async () => ({ target: await library() }) },
   {
     tool: "ls",
     prepare: async () => ({ address: `asset://${GAME}/by-tag/prop/`, target: await library() }),

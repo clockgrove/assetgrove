@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import validator from "gltf-validator";
 import { parseGlb } from "../../src/model3d/glb.ts";
-import { framedCamera, renderTurntable, renderView, viewCamera } from "../../src/model3d/render.ts";
+import {
+  clipPreviews,
+  framedCamera,
+  renderTurntable,
+  renderView,
+  viewCamera,
+} from "../../src/model3d/render.ts";
 import {
   boundsOf,
   closeLoop,
@@ -142,4 +148,18 @@ test("normalize turns a model that faces +x (Tripo's output) to the profile's fo
     const facing = transformDirection(worldMatrices(glb.json).get(root!)!, 1, 0, 0);
     facing.forEach((v, i) => assert.ok(Math.abs(v - expected[i]!) < 1e-9, `${forward}: ${facing}`));
   }
+});
+
+test("two clips whose names slug alike each get a loop and frames sheet of their own (#1197)", async () => {
+  const glb = parseGlb(
+    syntheticCharacter({
+      clips: [
+        { name: "run-fast", durationS: 0.3, loopClosed: true },
+        { name: "run--fast", durationS: 0.3, loopClosed: true },
+      ],
+    }),
+  );
+  const made = await clipPreviews(glb, { sizePx: 128, forwardYawDeg: 0 });
+  const sheets = made.files.map((f) => f.name).filter((n) => n.endsWith("-frames.png"));
+  assert.deepEqual(sheets, ["run-fast-frames.png", "run-fast-2-frames.png"]);
 });

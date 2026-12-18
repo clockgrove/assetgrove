@@ -79,18 +79,15 @@ export interface AssetSpec {
   fullFrame?: boolean;
   /** Extra values the target profile's manifest template may read, such as `semantic`. */
   fields?: Record<string, unknown>;
-  /** `character-3d`: the animation families to retarget onto the rig, for example `["idle"]`. */
+  /** `character-3d`: the animation families to retarget onto the rig; see src/model3d/spec-schema.ts. */
   clips?: string[];
-  /** `character-3d`, `prop-3d`: the height in metres the model is scaled to; unset keeps its size. */
+  /** `character-3d`, `prop-3d`: the height in metres; see src/model3d/spec-schema.ts. */
   heightM?: number;
-  /**
-   * `prop-3d`: the box in metres the model is scaled to fit, uniformly: width across the
-   * profile's forward axis, height up, depth along it. A spec gives this or `heightM`.
-   */
+  /** `character-3d`, `prop-3d`: the size box in metres; see src/model3d/spec-schema.ts. */
   bounds?: { widthM: number; heightM: number; depthM: number };
-  /** `character-3d`, `prop-3d`: the quality tier (`model3d.tiers.<tier>`) whose budgets the model is checked against; unset uses `model3d.budgets`, under the spec's class when they nest by class. */
+  /** `character-3d`, `prop-3d`: the quality tier; see src/model3d/spec-schema.ts. */
   tier?: string;
-  /** `character-3d`, `prop-3d`: the class (`character`, `prop`) a class-nested tier's budgets (and class-nested `model3d.budgets`) are read under; `prop` by default for `prop-3d`, `character` for `character-3d`. */
+  /** `character-3d`, `prop-3d`: the class tiers and budgets are read under; see src/model3d/spec-schema.ts. */
   tierClass?: string;
 }
 
@@ -722,6 +719,12 @@ export interface ConfirmationRecord {
   protocolVersion?: string;
   /** Whether the tool asked was marked as requiring a user; false on the CLI. */
   toolMarkedRequiresUser: boolean;
+  /**
+   * A pick's `final` answer in its form: true when the person approved the picked version in the
+   * same form; absent when the channel asked nothing (headless, delegated, TTY, terminal, GitHub
+   * never approve).
+   */
+  approved?: boolean;
   /** The headless operator, for method `headless`. */
   operator?: string;
   /** For method `delegated`: the person whose settings delegated it, and the scope that did. */

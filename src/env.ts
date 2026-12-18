@@ -127,6 +127,11 @@ export function gitDirSet(env: Env = process.env): boolean {
   return Boolean(env["GIT_DIR"]);
 }
 
+/** The search path `PATH` as set; undefined when unset. */
+export function searchPath(env: Env = process.env): string | undefined {
+  return env["PATH"];
+}
+
 /**
  * The Windows search path: `PATH` and `PATHEXT` as set, each found case-insensitively since the
  * Windows environment is; undefined when unset.

@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { describeBible, loadBible } from "../../src/bible.ts";
@@ -12,6 +12,7 @@ import { paletteSwatch, sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { gitTarget } from "../fixtures/git.ts";
+import { assertPhoneSized } from "../fixtures/previews.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a parsed result document
@@ -33,6 +34,21 @@ test("bible swatch writes the swatch stage sends, byte for byte, through the CLI
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.deepEqual(new Uint8Array(await readFile(out)), sent);
   assert.equal(doc(r.stdout).out, out);
+  const { previews } = JSON.parse(r.stdout);
+  assert.deepEqual(
+    previews.map((p: { shows: string }) => p.shows),
+    ["palette"],
+  );
+  assert.equal(previews[0].path, join(dirname(out), "swatch.preview.png"));
+  assertPhoneSized(previews);
+  // Again: the same preview, rewritten in place.
+  const again = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
+  assert.equal(again.code, 0, again.stdout + again.stderr);
+  assert.equal(JSON.parse(again.stdout).previews[0].path, previews[0].path);
+  await writeFile(previews[0].path, "junk");
+  const third = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
+  assert.equal(third.code, 0, third.stdout + third.stderr);
+  assertPhoneSized(JSON.parse(third.stdout).previews);
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
   const viaMcp = join(w.dir, "mcp.png");

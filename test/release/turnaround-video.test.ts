@@ -11,12 +11,15 @@ import { gitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFileSync, realpathSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { videoDecodeToolIdentity } from "../../src/animation/video-decode.ts";
+import { videoDecodeToolIdentity, videoTool } from "../../src/animation/video-decode.ts";
+import { aacTool } from "../../src/audio/aac.ts";
+import { InputError } from "../../src/errors.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/index.ts";
@@ -31,13 +34,10 @@ import type { ReferenceView } from "../../src/model3d/views.ts";
 import type { LoadedReference } from "../../src/types.ts";
 import { TURNAROUND_VIEWS } from "../../src/turnaround.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-const found = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const executable = found === undefined ? undefined : realpathSync(found);
+const executable = ffmpegExecutable;
 const skip = executable === undefined && "no ffmpeg on PATH, which samples a video";
 
 /** A 64x48 frame whose checker pattern has contrast `amplitude`: a higher one is sharper. */
@@ -107,21 +107,32 @@ test("each view takes its sharpest candidate judged to show it, and a cut-off fr
   );
 });
 
-test("a video without FFmpeg set exits 2 naming the setting, before anything is read or spent", async () => {
-  const w = await world();
-  writeSettings({});
-  const r = await cli([
-    "turnaround",
-    "--subject",
-    "fern",
-    "--video",
-    w.video,
-    ...w.base,
-    "--dry-run",
-    "--json",
-  ]);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.match(JSON.parse(r.stdout).error.message, /audio\.ffmpeg/);
+test("every FFmpeg run takes audio.ffmpeg, else the ffmpeg on PATH; with neither, each names the setting", () => {
+  const none = { PATH: "" };
+  for (const tool of [videoTool, aacTool]) {
+    assert.throws(
+      () => tool({}, none),
+      (e: Error) =>
+        e instanceof InputError && /ffmpeg is on PATH, or set audio\.ffmpeg/.test(e.message),
+    );
+    assert.equal(tool({ audio: { ffmpeg: "/set" } }, none).settings["ffmpeg"], "/set");
+    if (executable !== undefined) assert.equal(tool({}).settings["ffmpeg"], executable);
+  }
+});
+
+test("an ffmpeg file on PATH that cannot execute is passed over for the next one", {
+  skip: process.platform === "win32" && "execute permission is a POSIX mode bit",
+}, async () => {
+  const root = await mkdtemp(join(tmpdir(), "video-path-"));
+  const [blocked, runs] = [join(root, "blocked"), join(root, "runs")];
+  await mkdir(blocked);
+  await mkdir(runs);
+  await writeFile(join(blocked, "ffmpeg"), "", { mode: 0o644 });
+  await writeFile(join(runs, "ffmpeg"), "#!/bin/sh\n", { mode: 0o755 });
+  assert.equal(
+    videoTool({}, { PATH: [blocked, runs].join(delimiter) }).settings["ffmpeg"],
+    realpathSync(join(runs, "ffmpeg")),
+  );
 });
 
 /**
@@ -168,7 +179,7 @@ test("a phone video is sampled as displayed, and its chosen frames are sent and 
 }, async () => {
   const w = await world();
   const video = makeVideo(w.dir);
-  writeSettings({ audio: { ffmpeg: executable } });
+  writeSettings({});
   const { hash, kind, argv } = videoDecodeToolIdentity(
     executable as string,
     process.cwd(),

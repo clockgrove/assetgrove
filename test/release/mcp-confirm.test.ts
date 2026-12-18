@@ -259,7 +259,7 @@ test("pick over MCP: the pick form chooses the candidate, the unapproved validat
   const { client, forms } = await connect(freeScript, acceptAll("c1"));
   const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
-  assert.deepEqual(forms.map(fields), [["candidate", "note"], ["approve"]]);
+  assert.deepEqual(forms.map(fields), [["candidate", "note", "final"], ["approve"]]);
   const pickForm = forms[0] as { requestedSchema: { properties: Record<string, unknown> } };
   const pickSchema = pickForm.requestedSchema.properties["candidate"] as {
     oneOf: Array<{ const: string }>;
@@ -393,7 +393,7 @@ test("pick_batch over MCP: one form lists both entries, accepting it writes both
     ],
   });
   assert.equal(doc["exitCode"], 0, JSON.stringify(doc["error"]));
-  assert.deepEqual(fields(forms[0]!), ["approve", "entry2"]);
+  assert.deepEqual(fields(forms[0]!), ["approve", "entry2", "final"]);
   assert.ok(forms[0]!.message.split("\n")[0]!.endsWith("?"), forms[0]!.message);
   assert.ok(forms[0]!.message.split("\n").length <= FORM_MAX_LINES);
   assert.ok(!forms[0]!.message.includes(doc["confirmation"].digest), forms[0]!.message);
