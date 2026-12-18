@@ -9,7 +9,7 @@ A paid command (one `estimate` takes) runs in two steps:
 - **Plan step.** `--dry-run` prints the request's WorkPlan: `jobs`, `candidates`, `forecastUsd`, `capUsd`, `capSource`, `paid`, `inputs` hashes, `options`, `digest` and `runDir`. It spends and writes nothing, ledger included; its only provider call is an ElevenLabs account read.
 - **Real run.** A person confirms the spend (several at once: `spend batch`): headless settings, a `<configDir>/confirmations/<hex>.json` record, an MCP form or the TTY prompt. Else it exits 8 `confirmation_required` (`error.confirmation`, `assetgrove confirm <hex>`).
 - The run lives in `r-<first 16 digest hex>` under `--runs` (`--out` for `apply`): `request.json`, a `lock`, `calls/<callKey>.json` per call, `state.json` and `run.json`. A held lock exits 2 `run_in_progress`.
-- A repeated finished request returns its run (`reused: true`); an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
+- A repeated finished request returns its run (`reused: true`), calling no provider; an interrupted one pays only for calls its journal lacks. `--round` (default 1) is in the digest: a new round is a new run.
 - Caps: see [Environment](../SKILL.md#environment).
 - A request with prompt text first calls the prompt policy's model check, failing closed: exit 4 if its call fails, exit 2 `route_unavailable` if no route serves decisions.
 
@@ -611,7 +611,7 @@ MCP tool: `card_accept`, arguments `proposal`, `field`.
 library check [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Checks the library at the profile's `library.root`. Each pick needs a card matching its review record and media a `.gitattributes` filter; layout-only differences are `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
+Checks the library at the profile's `library.root`. Each pick needs a card matching its review record, and media a `.gitattributes` filter; layout-only differences go under `needsRebuild`. Exits 6 `library_check_failed` with `error.problems` `[{file, code}]`. With `animation.facings`, a missing facing is `facing_missing`. Read-only. See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
 MCP tool: `library_check`, arguments `target`, `profile`.
 
@@ -621,7 +621,7 @@ MCP tool: `library_check`, arguments `target`, `profile`.
 library rebuild [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Rewrites card machine fields, every `index.md` and `log.md`, the credits report and review records' layout from the records; a rerun changes nothing. Problems records cannot fix exit 6.
+Rewrites every card's machine fields, every `index.md` and `log.md`, the credits report and the review records' layout from the records; a rerun changes nothing. Problems the records cannot fix still exit 6.
 
 MCP tool: `library_rebuild`, arguments `target`, `profile`.
 
@@ -631,7 +631,7 @@ MCP tool: `library_rebuild`, arguments `target`, `profile`.
 library labels [--target <dir>] [--dry-run] [--apply] [--json]
 ```
 
-Previews label mappings, collisions, unknown labels and affected cards from `.assetgrove/labels.json` (dry run default). `--apply` normalizes known labels and keeps unknown ones. Collisions refuse every write.
+Previews label mappings, collisions, unknown labels and affected cards from `.assetgrove/labels.json` (dry run by default). `--apply` normalizes known labels and keeps unknown ones. Collisions refuse every write.
 
 MCP tool: `library_labels`, arguments `target`, `apply`.
 
@@ -641,7 +641,7 @@ MCP tool: `library_labels`, arguments `target`, `apply`.
 library stats [--target <dir>] [--profile <profile.json>] [--json]
 ```
 
-Counts assets by `kind` and `state`, and the share of change requests approved within two versions. Read-only.
+Counts assets by `kind` and `state` and the share of change requests approved within the next two versions. Read-only.
 
 MCP tool: `library_stats`, arguments `target`, `profile`.
 
@@ -651,7 +651,7 @@ MCP tool: `library_stats`, arguments `target`, `profile`.
 library worklist [--target <dir>] [--profile <profile.json>] [--open] [--json]
 ```
 
-Lists review notes with `state` (`open`/`resolved`), anchor, source version and resolution; `--open` keeps open ones. Note text comes only under `sharedText`. Read-only.
+Lists every review note with its `state` (`open` or `resolved`), anchor, source version and resolution; `--open` keeps open ones. Note text comes only under `sharedText`. Read-only.
 
 MCP tool: `library_worklist`, arguments `target`, `profile`, `open`.
 
@@ -661,7 +661,7 @@ MCP tool: `library_worklist`, arguments `target`, `profile`, `open`.
 library relations [--target <dir>] [--profile <profile.json>] [--asset <id>] [--sha256 <hash>] [--json]
 ```
 
-Lists recorded `derived-from`, `variant-of` and `part-of` links both ways. `--asset` selects an asset, `--sha256` a version. Reports changed sources and dependent downstream versions. Read-only.
+Lists recorded `derived-from`, `variant-of` and `part-of` links in both directions. `--asset` selects an asset and `--sha256` one of its versions. Reports changed sources and the downstream versions depending on them. Read-only.
 
 MCP tool: `library_relations`, arguments `target`, `profile`, `asset`, `sha256`.
 
@@ -671,7 +671,7 @@ MCP tool: `library_relations`, arguments `target`, `profile`, `asset`, `sha256`.
 library diff [--target <dir>] --base <ref> --head <ref> [--json]
 ```
 
-Compares committed asset versions, labels, reviews and tracked renditions between two Git refs, as PR Markdown or JSON. No checkout or fetch. Read-only.
+Compares committed asset versions, labels, reviews and tracked renditions between two Git refs, as pull-request Markdown or JSON. No checkout or fetch. Read-only.
 
 MCP tool: `library_diff`, arguments `target`, `base`, `head`.
 
@@ -681,7 +681,7 @@ MCP tool: `library_diff`, arguments `target`, `base`, `head`.
 library drift [--target <dir>] [--profile <profile.json>] [--bible <bible>] [--json]
 ```
 
-Lists `otherVersion` (assets made under another bible version, with cached `judgement`), `stale` (judged to need redoing) and `modified` (file differs from the card's `lock.sha256`). No model call. Read-only.
+Lists `otherVersion`: assets made under another bible version, each with its cached `judgement`; `stale`, those judged to need redoing; and `modified`, whose file differs from the card's `lock.sha256`. No model call. Read-only.
 
 MCP tool: `library_drift`, arguments `target`, `profile`, `bible`.
 
@@ -691,7 +691,7 @@ MCP tool: `library_drift`, arguments `target`, `profile`, `bible`.
 library judge-stale [--target <dir>] [--profile <profile.json>] [--bible <bible>] [--asset <id>]... [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Per unjudged asset made under another bible version (or `--asset`), makes one `bible-staleness` decision: redo it? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset without a local thumbnail stays unjudged (`noThumbnail`). An unversioned bible exits 2. A rerun replays its journal; a lost cache refills free.
+For each unjudged asset made under another bible version (or each `--asset`), makes one `bible-staleness` decision: redo it? Answers are cached in `<stateDir>/staleness/` for `library drift`. An asset without a local thumbnail stays unjudged (`noThumbnail`). An unversioned bible exits 2. A rerun replays its journal; a lost cache refills free.
 
 MCP tool: `library_judge_stale`, arguments `target`, `profile`, `bible`, `asset`, `cap`, `workItem`, `runs`, `round`.
 
@@ -701,7 +701,7 @@ MCP tool: `library_judge_stale`, arguments `target`, `profile`, `bible`, `asset`
 ls <address> [--target <dir>] [--json]
 ```
 
-Lists a folder of the `asset://<game>/` tree: the root, `by-kind/<kind>/`, `by-subject/<subject>/`, `by-tag/<tag>/`, `stale/`, `runs/`, `runs/<run>/`, `<asset>/` or `<asset>/versions/`. Returns `{address, kind: "folder", children, next?}`, ≤ 200 children per read. `--target` defaults to the Git top level. A file or unknown address exits 2.
+Lists a folder of the `asset://<game>/` tree: the root, `by-kind/<kind>/`, `by-subject/<subject>/`, `by-tag/<tag>/`, `stale/`, `runs/`, `runs/<run>/`, `<asset>/` or `<asset>/versions/`. Returns `{address, kind: "folder", children, next?}`, at most 200 children per read. `--target` defaults to the Git top level. A file or unknown address exits 2.
 
 MCP tool: `ls`, arguments `address`, `target` (default: the server's project).
 
@@ -711,7 +711,7 @@ MCP tool: `ls`, arguments `address`, `target` (default: the server's project).
 cat <address> [--target <dir>] [--out <file>] [--json]
 ```
 
-Returns any tree address's `{address, contents}`, as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB is a `tooLarge: true` pointer. `--out` (CLI only) writes the addressed file. Read-only over MCP.
+Returns any tree address's `{address, contents}`, as `resources/read` does. `<asset>/card` and `log` are Markdown, `provenance` and `review` JSON, `image` a thumbnail of at most 512 px, `image/full` the file. Content over 64 KB becomes a `tooLarge: true` pointer. `--out` (CLI only) writes the addressed file. Read-only over MCP.
 
 MCP tool: `cat`, arguments `address`, `target` (default: the server's project).
 
@@ -856,7 +856,7 @@ What it shows is rebuilt from what the id hashes. Without a TTY, a pending reque
 spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile.json>] [--provider-script <module>] [--json]
 ```
 
-- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
+- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each spend hold, whether acknowledged, with `next` (what clears it), and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
 - `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`. `--provider-script` names the scripted provider's module.
 
 Spends and writes nothing.
@@ -879,7 +879,7 @@ MCP tool: `spend_reconcile`, no arguments.
 spend batch <file.json> [--provider-script <module>] [--json]
 ```
 
-One spend confirmation for a JSON list of paid runs, `{command, args}` each as `estimate` takes. Call each of `runs` before any pick. Each runs once unasked, under every cap; `run.json` names the batch. A changed run asks alone. `entry` names a run refusing the list.
+One spend confirmation for a JSON list of paid runs, `{command, args}` each as `estimate` takes. Accepting spends nothing; call each of `runs` before any pick. Each runs once unasked, under every cap; `run.json` names the batch. A changed run asks alone. `entry` names a run refusing the list.
 
 MCP tool: `spend_batch`, arguments `runs`.
 
@@ -909,7 +909,7 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 status [--target <dir>] [--json]
 ```
 
-Where the project stands: `subjects` (picked looks), `approved`, `openRuns`, `holds`, `today`'s spend, run `lessons` (each rejection, its fix). Read-only.
+Where the project stands, for a new session to pick it up: `subjects` with each one's picked look (its identity lock, `null` until a turnaround is picked), `approved` assets, `openRuns` (running, interrupted, failed, or staged with no pick), `holds` and `today`'s spend as `spend status` gives them, and `lessons`. Each open run and hold has `next`: `resume`, `pick`, `wait`, or the tool a person clears a hold with. A lesson is a candidate its checks rejected (`failed` check ids and reasons) or a person rejected in `review` (text only under `sharedText`). `fixedBy` is the later run of the same kind, subject, asset and animation family whose candidate was picked, with the spec paths that `changed`; other later runs are listed under `laterRuns`. A record that cannot be read is listed under `problems` (the bible's under `bibleProblem`). `--target` defaults to the Git top level. Read-only and free.
 
 MCP tool: `status`, argument `target`.
 

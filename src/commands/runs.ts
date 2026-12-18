@@ -43,7 +43,7 @@ export interface RunSummary {
   capUsd: number | null;
 }
 
-export function readJsonFile(path: string): Record<string, unknown> | undefined {
+function readJsonFile(path: string): Record<string, unknown> | undefined {
   try {
     const value = JSON.parse(readFileSync(path, "utf8")) as unknown;
     return value !== null && typeof value === "object" && !Array.isArray(value)

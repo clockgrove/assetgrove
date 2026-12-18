@@ -1,15 +1,14 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile } from "../fixtures/env.ts";
+import { approve, approveProfile, stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/client";
 import { encodePng } from "../../src/image/raster.ts";
+import { appendHold, holdOf } from "../../src/spend.ts";
 import { cli } from "../../src/testing/index.ts";
-import { connectMcp } from "../../src/testing/mcp.ts";
 import {
   drawSubject,
   shelterSpec,
@@ -18,11 +17,21 @@ import {
 } from "../fixtures/synthetic.ts";
 
 const passing = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
+// Its candidate 1 passes and candidate 2 fails the turnaround-cell check on an empty back cell.
 const turnaroundScript = fileURLToPath(
   new URL("../fixtures/turnaround-script.ts", import.meta.url),
 );
-approve(passing);
-approve(turnaroundScript);
+approve(passing, turnaroundScript);
+
+interface Lesson {
+  runId: string;
+  candidate: string;
+  rejectedBy: string;
+  failed: { check: string }[];
+  annotations?: string[];
+  fixedBy: { runId: string; candidate: string; changed: string[] } | null;
+  laterRuns: string[];
+}
 
 async function project() {
   const world = await syntheticWorld();
@@ -37,138 +46,128 @@ async function project() {
   await writeFile(profile, JSON.stringify(world.profile));
   approveProfile(world.profile, { targetDir: target });
 
-  const stage = async (
-    description: string,
-    script: string,
-    family = shelterSpec.animationFamily,
-  ) => {
-    const spec = join(world.dir, `${description}.json`);
-    await writeFile(
-      spec,
-      JSON.stringify({
-        ...shelterSpec,
-        animationFamily: family,
-        fields: { ...shelterSpec.fields, description },
-      }),
-    );
-    const base = ["--spec", spec, "--bible", bible, "--profile", profile, "--runs", runs];
-    return cli(["stage", ...base, "--candidates", "1", "--provider-script", script, "--json"]);
+  const stage = async (family: string) => {
+    const spec = join(world.dir, `${family}.json`);
+    await writeFile(spec, JSON.stringify({ ...shelterSpec, animationFamily: family }));
+    const r = await cli([
+      ...["stage", "--spec", spec, "--bible", bible, "--profile", profile, "--runs", runs],
+      ...["--candidates", "1", "--provider-script", passing, "--json"],
+    ]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    return JSON.parse(r.stdout) as { runId: string; runDir: string };
+  };
+  const turnaround = async (shifts: number[]) => {
+    const photos = shifts.map((s) => join(world.dir, `fern${s}.png`));
+    for (const [i, s] of shifts.entries())
+      await writeFile(photos[i]!, encodePng(drawSubject(80, s)));
+    const r = await cli([
+      ...["turnaround", "--subject", "fern", ...photos.flatMap((p) => ["--photo", p])],
+      ...["--bible", bible, "--profile", profile, "--runs", runs, "--candidates", "2"],
+      ...["--provider-script", turnaroundScript, "--json"],
+    ]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    return JSON.parse(r.stdout) as { runId: string; runDir: string };
   };
   const status = async () => {
     const r = await cli(["status", "--target", target, "--json"]);
-    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
     return JSON.parse(r.stdout);
   };
-  return { world, target, runs, bible, profile, stage, status };
+  const lesson = (fields: { lessons: Lesson[] }, runId: string, candidate: string) =>
+    fields.lessons.find((l) => l.runId === runId && l.candidate === candidate)!;
+  return { runs, stage, turnaround, status, lesson };
 }
 
-// Shipped stability entries leave sprite-strip QA with no deterministic failure to provoke, so a
-// run records its only candidate as rejected, in the shape the loop writes.
-async function rejectOnly(runDir: string) {
-  const record = join(runDir, "run.json");
-  const saved = JSON.parse(await readFile(record, "utf8"));
-  const [candidate] = saved.candidates;
-  saved.candidates = [];
-  saved.rejections = [
-    {
-      ...candidate,
-      candidate: 1,
-      reasons: [
-        { check: "palette", passed: false, reason: "2 colours outside", source: "deterministic" },
-      ],
-    },
-  ];
-  await writeFile(record, JSON.stringify(saved));
-}
+test("status names two turnaround runs, the check that rejected a candidate and the picked run that fixed it", async () => {
+  const { turnaround, status, lesson } = await project();
+  const first = await turnaround([3, -3]);
+  const second = await turnaround([3, 5]);
 
-test("status names two runs of one subject and the rejection the second fixed", async () => {
-  const { target, stage, status } = await project();
-  const first = await stage("first", passing);
-  const second = await stage("second", passing);
-  assert.equal(first.code, 0, first.stderr);
-  assert.equal(second.code, 0, second.stderr);
-  const firstRun = JSON.parse(first.stdout);
-  await rejectOnly(firstRun.runDir);
-  const secondRun = JSON.parse(second.stdout);
-
-  const fields = await status();
+  const before = await status();
   assert.deepEqual(
-    fields.openRuns.map((r: { runId: string }) => r.runId),
-    [secondRun.runId],
+    before.openRuns.map((r: { runId: string; staged: string[]; next: string }) => [
+      r.runId,
+      r.staged,
+      r.next,
+    ]),
+    [
+      [first.runId, ["c1"], "pick"],
+      [second.runId, ["c1"], "pick"],
+    ],
   );
-  assert.deepEqual(fields.openRuns[0].staged, ["c1"]);
-  assert.equal(fields.lessons.length, 1, first.stdout);
-  const [lesson] = fields.lessons;
-  assert.equal(lesson.runId, firstRun.runId);
-  assert.equal(lesson.candidate, "c1");
-  assert.equal(lesson.rejectedBy, "qa");
-  assert.ok(lesson.failed.length > 0);
-  assert.deepEqual(lesson.fixedBy.runId, secondRun.runId);
-  assert.ok(lesson.fixedBy.changed.includes("fields.description"));
+  const unfixed = lesson(before, first.runId, "c2");
+  assert.equal(unfixed.rejectedBy, "qa");
+  assert.deepEqual(
+    unfixed.failed.map((f) => f.check),
+    ["turnaround-cell"],
+  );
+  // A later run nobody picked is a fact, not a fix.
+  assert.equal(unfixed.fixedBy, null);
+  assert.deepEqual(unfixed.laterRuns, [second.runId]);
 
-  const client = new Client({ name: "assetgrove-status-test", version: "0.0.0" });
-  try {
-    await connectMcp(client);
-    const tool = await client.callTool({ name: "status", arguments: { target } });
-    const content = tool.structuredContent as Record<string, unknown>;
-    assert.deepEqual(content["lessons"], fields.lessons);
-    assert.deepEqual(content["openRuns"], fields.openRuns);
-  } finally {
-    await client.close();
-  }
+  writeSettings({ delegation: { by: "dev:example", scopes: ["pick"] } });
+  const picked = await cli(["pick", "--run", second.runDir, "--candidate", "c1", "--json"]);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+
+  const after = await status();
+  const fixed = lesson(after, first.runId, "c2");
+  assert.deepEqual(fixed.fixedBy, { runId: second.runId, candidate: "c1", changed: ["photos"] });
+  assert.deepEqual(fixed.laterRuns, []);
+  const fern = after.subjects.find((s: { subject: string }) => s.subject === "fern");
+  assert.notEqual(fern.look, null);
+  assert.deepEqual(after.openRuns, []);
 });
 
-test("status reads a turnaround and a person's rejection, and names no fix another asset made", async () => {
-  const { world, runs, bible, profile, stage, status } = await project();
-  // A rejected shelter strip, then an idle strip of the same character: the idle is no fix.
-  const walk = await stage("walk", passing);
-  const idle = await stage("idle", passing, "idle");
-  assert.equal(walk.code, 0, walk.stderr);
-  assert.equal(idle.code, 0, idle.stderr);
-  const walkRun = JSON.parse(walk.stdout);
-  const idleRun = JSON.parse(idle.stdout);
-  await rejectOnly(walkRun.runDir);
-  const before = await status();
-  assert.deepEqual(before.lessons[0].runId, walkRun.runId);
-  assert.equal(before.lessons[0].fixedBy, null);
-  // A person rejects the idle strip's only candidate.
+test("status reports a person's rejection, unreadable records and open holds, and names no fix another family made", async () => {
+  const { runs, stage, status, lesson } = await project();
+  const walk = await stage("walk");
   const reason = "the cloak reads too dark";
   const reviewed = await cli([
-    "review",
-    idleRun.runDir,
-    "--candidate",
-    "c1",
-    "--reject",
-    reason,
-    "--json",
+    ...["review", walk.runDir, "--candidate", "c1", "--reject", reason, "--json"],
   ]);
   assert.equal(reviewed.code, 0, reviewed.stdout + reviewed.stderr);
-  // A real turnaround: its scripted c1 passes and c2 fails on an empty back cell.
-  const photos = [0, 1].map((i) => join(world.dir, `fern-${i}.png`));
-  await writeFile(photos[0]!, encodePng(drawSubject(80, 3)));
-  await writeFile(photos[1]!, encodePng(drawSubject(80, -3)));
-  const sheet = await cli([
-    ...["turnaround", "--subject", "fern", "--photo", photos[0]!, "--photo", photos[1]!],
-    ...["--bible", bible, "--profile", profile, "--runs", runs, "--candidates", "2"],
-    ...["--provider-script", turnaroundScript, "--json"],
-  ]);
-  assert.equal(sheet.code, 0, sheet.stdout + sheet.stderr);
-  const sheetRun = JSON.parse(sheet.stdout);
+  const idle = await stage("idle");
+  const brokenReview = join(idle.runDir, "reviews", "c9.review.json");
+  await mkdir(join(idle.runDir, "reviews"), { recursive: true });
+  await writeFile(brokenReview, "{");
+  const brokenRun = join(runs, "r-0000000000000000");
+  await mkdir(brokenRun);
+  await writeFile(join(brokenRun, "request.json"), "{}");
+  await writeFile(join(brokenRun, "run.json"), "not json");
+  const hold = appendHold(
+    stateDir,
+    holdOf({
+      reason: "reconcile-gap",
+      provider: "scripted",
+      runId: walk.runId,
+      ledgerUsd: 1,
+      providerUsd: 2,
+      marginUsd: 0.01,
+      caps: { runUsd: 5, limits: { dailyUsd: 10, workItemUsd: 10 } },
+    }),
+  );
 
   const fields = await status();
-  const lesson = (runId: string, candidate: string) =>
-    fields.lessons.find(
-      (l: { runId: string; candidate: string }) => l.runId === runId && l.candidate === candidate,
-    );
-  const refused = lesson(idleRun.runId, "c1");
+  const refused = lesson(fields, walk.runId, "c1");
   assert.equal(refused.rejectedBy, "review");
-  assert.equal(refused.annotations.length, 1);
+  assert.equal(refused.annotations!.length, 1);
   assert.ok(fields.sharedText.some((t: { text: string }) => t.text === reason));
-  const back = lesson(sheetRun.runId, "c2");
-  assert.equal(back.rejectedBy, "qa");
-  assert.ok(back.failed.some((f: { reason: string }) => /back cell is empty/.test(f.reason)));
+  assert.equal(refused.fixedBy, null);
+  assert.deepEqual(refused.laterRuns, []);
   assert.deepEqual(
-    fields.openRuns.map((r: { runId: string; staged: string[] }) => [r.runId, r.staged]),
-    [[sheetRun.runId, ["c1"]]],
+    fields.openRuns.map((r: { runId: string; next: string }) => [r.runId, r.next]),
+    [[idle.runId, "pick"]],
   );
+  assert.deepEqual(
+    fields.problems.map((p: { file: string }) => p.file).sort(),
+    [join(brokenRun, "run.json"), brokenReview].sort(),
+  );
+
+  const spend = await cli(["spend", "status", "--json"]);
+  const listed = JSON.parse(spend.stdout).holds;
+  assert.deepEqual(fields.holds, listed);
+  assert.equal(fields.holds[0].id, hold.id);
+  assert.equal(fields.holds[0].acknowledged, false);
+  assert.ok(fields.holds[0].next.includes(hold.id));
+  assert.equal(fields.today.spentUsd, JSON.parse(spend.stdout).today.spentUsd);
 });
