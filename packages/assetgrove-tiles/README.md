@@ -8,7 +8,7 @@ Tile sheets as assets: generated autotile terrain sets, object tiles, and import
 
 ## Quick start
 
-Requirements: Node 22 or later, a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
+Requirements: Node 22.12 or later, a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
 
 ```sh
 npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-tiles@next
@@ -214,10 +214,10 @@ Exact checks are free and filter. A check that does not apply passes with a reas
 
 ### Changing one tile
 
-Mark the tile's cell with `request-change` and its box, from `cellBox(grid, cell)`. Tile 5 is cell `r1c1`; at `tileSize` 16 its box is `16,16,16,16`:
+Mark the tile's cell with `request-change` on the tile set's address (here `asset://my-game/meadow-terrain`) and its box, from `cellBox(grid, cell)`. Tile 5 is cell `r1c1`; at `tileSize` 16 its box is `16,16,16,16`:
 
 ```sh
-npx assetgrove request-change <address> --region "16,16,16,16 : the dirt looks too green at the corners"
+npx assetgrove request-change asset://my-game/meadow-terrain --region "16,16,16,16 : the dirt looks too green at the corners"
 ```
 
 The edit runs the kind's exact checks, and a failing edit is filtered.

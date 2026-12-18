@@ -10,7 +10,7 @@ This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetg
 
 ## Requirements
 
-- Node 22 or later.
+- Node 22.12 or later.
 - `@clockgrove/assetgrove`, installed beside it (a peer dependency).
 - Not on Intel Macs (exit 2 `extension_unavailable`): LanceDB and onnxruntime-node do not build for darwin-x64.
 - A one-time model download: the pinned SigLIP2 files, 689,657,771 bytes (about 690 MB) in all, saved to `<stateDir>/models` and checked against pinned hashes.
@@ -38,9 +38,9 @@ This asks for your provider key without echo and registers the MCP server, `npx 
 
 ```sh
 npx assetgrove find "red potion"
-npx assetgrove find --like asset://<game>/<asset>
+npx assetgrove find --like asset://my-game/red-potion
 npx assetgrove find --where kind=music --where 'durationS<20' victory
-npx assetgrove find --outliers asset://<game>/by-subject/<subject>/
+npx assetgrove find --outliers asset://my-game/by-subject/potion/
 npx assetgrove search index
 npx assetgrove search status
 ```

@@ -74,15 +74,56 @@ export function manifestProblems(manifest: Manifest, options: ManifestOptions): 
 
 const ABSOLUTE = /^(?:https?:\/\/|mailto:)/i;
 
+/**
+ * The README as npm renders its text: block quote and list markers taken off each line, fenced
+ * code blocks (also inside a quote or a list), code spans and HTML comments left out.
+ */
+function renderedText(markdown: string): string {
+  const lines: string[] = [];
+  let fence: string | undefined;
+  for (const raw of markdown.split(/\r?\n/)) {
+    const line = raw.replace(/^(?:\s{0,3}>)+/, "").replace(/^\s*(?:[-*+]|\d+[.)])(?=\s)/, "");
+    const open = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence !== undefined) {
+      if (open && open[1]![0] === fence[0] && open[1]!.length >= fence.length && !open[2]!.trim())
+        fence = undefined;
+      continue;
+    }
+    // A backtick fence's info string holds no backtick: "```a```" on one line is a code span.
+    if (open && !(open[1]![0] === "`" && open[2]!.includes("`"))) {
+      fence = open[1]!;
+      continue;
+    }
+    lines.push(line);
+  }
+  return lines
+    .join("\n")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/(`+)[\s\S]*?\1/g, "");
+}
+
+/** Every URL of an HTML `src`, `href` or `srcset` attribute, quoted or not. */
+function attributeTargets(text: string): string[] {
+  const targets: string[] = [];
+  const attribute = /\b(src|href|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+  for (const m of text.matchAll(attribute)) {
+    const value = (m[2] ?? m[3] ?? m[4] ?? "").trim();
+    if (m[1]!.toLowerCase() === "srcset")
+      targets.push(...value.split(",").map((candidate) => candidate.trim().split(/\s+/)[0]!));
+    else targets.push(value);
+  }
+  return targets;
+}
+
 /** Every link target in a README that does not start with `https://`, `http://` or `mailto:`. */
 export function readmeProblems(markdown: string): Problem[] {
-  const prose = markdown
-    .replace(/^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?(?:\n {0,3}\1[^\n]*(?=\n|$)|$)/gm, "")
-    .replace(/(`+)[^`]*?\1/g, "");
+  const text = renderedText(markdown);
   const targets = [
-    ...[...prose.matchAll(/\]\(\s*<?([^)\s>]*)/g)].map((m) => m[1]!),
-    ...[...prose.matchAll(/^ {0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)/gm)].map((m) => m[1]!),
-    ...[...prose.matchAll(/\b(?:src|href)\s*=\s*["']([^"']*)["']/gi)].map((m) => m[1]!),
+    // Inline links and images: `[a](dest "title")`, `[a](<dest with spaces>)`.
+    ...[...text.matchAll(/\]\(\s*(?:<([^>\n]*)>|([^\s)]*))/g)].map((m) => m[1] ?? m[2]!),
+    // Reference definitions: `[label]: dest`, `[label]: <dest>`.
+    ...[...text.matchAll(/^\s*\[[^\]\n]+\]:\s*(?:<([^>\n]*)>|(\S+))/gm)].map((m) => m[1] ?? m[2]!),
+    ...attributeTargets(text),
   ];
   return targets
     .filter((target) => !ABSOLUTE.test(target))

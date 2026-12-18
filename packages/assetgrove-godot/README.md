@@ -17,7 +17,7 @@ The pack writes no Godot resource by hand. A pinned, headless Godot 4.7.2 builds
 
 ## Requirements
 
-- Node 22 or later.
+- Node 22.12 or later.
 - `@clockgrove/assetgrove`, installed beside it (a peer dependency).
 - A Godot 4 project (`project.godot`). Godot 4.7.2-stable runs every hand-off: the pack downloads it, or you name your own 4.7.2 binary.
 

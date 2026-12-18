@@ -10,7 +10,7 @@ Assetgrove is free (MIT) and has no hosted service. You pay only the AI provider
 
 ## Requirements
 
-- Node 22 or later.
+- Node 22.12 or later.
 - Git with [Git LFS](https://git-lfs.com).
 - For paid steps, a provider key (such as [Vercel AI Gateway](https://vercel.com/docs/ai-gateway)) with a spend limit set on the provider's side.
 
@@ -36,12 +36,13 @@ npm install -D @clockgrove/assetgrove@next
 echo "node_modules/" >> .gitignore
 ```
 
-**2. Declare your provider's limit.** Here, a Vercel AI Gateway key's budget. `settings change` exits 8 and prints a `confirm` line; running it writes your developer settings ([who writes them](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#who-writes-the-file)):
+**2. Declare your provider's limit.** Here, a Vercel AI Gateway key's budget:
 
 ```sh
 npx assetgrove settings change --limit provider=vercel-ai-gateway,kind=key-budget,usd=20,period=monthly
-npx assetgrove confirm <id>
 ```
+
+`settings change` exits 8 and prints a `npx assetgrove confirm` line with the change's id. Run that line as printed: it writes your developer settings ([who writes them](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#who-writes-the-file)).
 
 **3. Check your setup.** `doctor` spends nothing. If `ready.now` is false, `ready.fixes` lists the steps:
 
@@ -75,10 +76,11 @@ npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIB
 npx assetgrove apply .assetgrove/runs/fern-plan.json
 ```
 
-**7. Pick a candidate.** Compare them in the run's `contact.png`, then commit what `pick` writes. Its review stays pending until a person runs `approve`:
+**7. Pick a candidate.** `RUN` is the run `apply` made, which `runs list` names. Compare the candidates in its `contact.png`, then commit what `pick` writes. Its review stays pending until a person runs `approve`:
 
 ```sh
-npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target .
+RUN="$(npx assetgrove runs list --json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).runs.find((run) => run.command === "apply").runDir')"
+npx assetgrove pick --run "$RUN" --candidate c1 --target .
 ```
 
 ## Use it in Claude Code

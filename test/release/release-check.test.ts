@@ -15,7 +15,7 @@ import {
 } from "../../scripts/release-check.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const NODE = ">=22";
+const NODE = ">=22.12";
 const good = {
   name: "@clockgrove/x",
   version: "0.1.0",
@@ -62,6 +62,39 @@ test("a relative link in a README is a problem, outside code", () => {
     '[a](https://x.y) [b](./b.md) [c](#c)\n![i](img.png)\n[r]: docs/r.md\n<a href="x.html">x</a>';
   assert.deepEqual(codes(readmeProblems(md)), Array(5).fill("relative-link"));
   assert.deepEqual(readmeProblems("[a](mailto:a@b.c)\n```\n[b](./b)\n```\n`[c](./c)`"), []);
+});
+
+test("unquoted and single-quoted HTML attributes, srcset and angle destinations are read", () => {
+  const md = [
+    "<a href=../../docs/x.md>Read more</a>",
+    "<img src='logo.png' srcset=\"https://x.y/a.png 1x, b.png 2x\">",
+    "[spaced](<docs/my file.md>)",
+    "<a href=https://x.y/ok>ok</a>",
+  ].join("\n");
+  assert.deepEqual(
+    readmeProblems(md).map((p) => p.detail),
+    ["docs/my file.md", "../../docs/x.md", "logo.png", "b.png"],
+  );
+});
+
+test("links in block quotes and list items count, code fenced inside them does not", () => {
+  const md = [
+    "> [r]: docs/r.md",
+    "> > [s]: <docs/s.md>",
+    "- [t]: docs/t.md",
+    "> ```",
+    "> [u](./u.md)",
+    "> ```",
+    "1. ~~~",
+    "   <a href=v.md>v</a>",
+    "   ~~~",
+    "<!-- [w](./w.md) -->",
+    "```a``` [x](https://x.y)",
+  ].join("\n");
+  assert.deepEqual(
+    readmeProblems(md).map((p) => p.detail),
+    ["docs/r.md", "docs/s.md", "docs/t.md"],
+  );
 });
 
 test("a test, fixture, map or source file in a tarball listing is a problem", () => {
