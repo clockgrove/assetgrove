@@ -9,8 +9,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { ANSWER_WITHIN_MS } from "../src/mcp.ts";
 import { pidAlive } from "../src/runs/lock.ts";
+import { ANSWER_WITHIN_MS } from "../src/runs/tasks.ts";
 import { cli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
@@ -215,35 +215,48 @@ export default {
     t.mock.timers.tick(ANSWER_WITHIN_MS);
     const early = await first;
     assert.equal(early.isError, false);
-    assert.deepEqual(early.structuredContent, {
+    const runId = basename(plan.runDir);
+    const running = {
       running: true,
-      runId: basename(plan.runDir),
-      runDir: plan.runDir,
-      runs: [{ runId: basename(plan.runDir), runDir: plan.runDir }],
-      collect: { tool: "stage", arguments: args },
+      taskId: runId,
+      status: "working",
+      runId,
+      runs: [{ runId, runDir: plan.runDir }],
+      collect: { tool: "runs_result", arguments: { id: runId } },
       ok: true,
       exitCode: 0,
-      command: "stage",
-    });
-    assert.equal(await calls(), 0);
+    };
+    assert.deepEqual(early.structuredContent, { ...running, command: "stage" });
 
+    // The provider stays held past the client's 60 s wait: the run is still outstanding.
+    t.mock.timers.tick(60_000 - ANSWER_WITHIN_MS + 1);
+    const status = await client.callTool({ name: "runs_status", arguments: { id: runId } });
+    assert.equal((status.structuredContent as { status: string }).status, "working");
+    assert.equal(await calls(), 0);
     release();
-    const later = await client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    const later = await client.callTool({ name: "runs_result", arguments: { id: runId } });
     assert.equal(later.isError, false, JSON.stringify(later.structuredContent));
     const document = later.structuredContent as { reused: boolean; runDir: string };
     assert.equal(document.runDir, plan.runDir);
-    assert.equal(document.reused, true);
+    assert.equal(document.reused, false);
     assert.equal(await journaled(plan.runDir), total);
     const paid = await calls();
 
     t.mock.timers.reset();
+    const cliResult = await cli(["runs", "result", runId, "--json"], {
+      cwd: root,
+      env: childEnv(),
+    });
+    assert.equal(cliResult.code, 0, cliResult.stderr);
+    assert.deepEqual(later.structuredContent, JSON.parse(cliResult.stdout));
+    // The same run through the CLI's stage replays it: the same document, marked reused.
     const flags = Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)]);
     const cliRun = await cli(["stage", ...flags, "--provider-script", script, "--json"], {
       cwd: root,
       env: childEnv(),
     });
     assert.equal(cliRun.code, 0, cliRun.stderr);
-    assert.deepEqual(later.structuredContent, JSON.parse(cliRun.stdout));
+    assert.deepEqual({ ...document, reused: true }, JSON.parse(cliRun.stdout));
     assert.equal(await calls(), paid);
     assert.equal(await journaled(plan.runDir), total);
   } finally {

@@ -24,4 +24,4 @@ Then: "Start one new session on this branch." Go on there from step 2. Step 5's 
 - **Forms.** In the new session the MCP tools show forms answered in the app: `settings_change`, `spend`, picks. Use them for every yes.
 - **The setup script.** What it writes holds every session without a form. A `delegation` there (`{by, scopes}`; scopes `spend`, `pick`) lets your call answer them. Offer it only when a form cannot reach them; say what each scope allows; add it only if asked.
 - Never confirm for them: never run `confirm`, answer a form or change their settings. Only the script they save writes them.
-- **Long calls.** A call still running after 45 s answers `running: true` with `collect`. Repeat that call, same arguments, until it returns the result (a finished run replays, nothing paid again). Never poll a shell, read files, call `runs_list` or start another request.
+- **Long calls.** A call still going after 45 s answers `running: true` with `taskId` and `collect`. Call `runs_result` from `collect` until it returns the call's result; `runs_status` says where it stands. Nothing is paid again. Never repeat the call, poll a shell, read files or call `runs_list`.

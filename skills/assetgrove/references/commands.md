@@ -17,7 +17,7 @@ A paid command (one `estimate` takes) runs in two steps:
 
 ## Image regions
 
-`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, path from the cwd) turn transparent. Records name region and mask (path, sha256); bad ones exit 2 `invalid_input`. An exact filename is read whole; `#use=local` is never sent ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
+`--photo`, `--source` (image kinds), `--sheet`, `--first-frame`, `--last-frame`, `--key-pose` and their MCP arguments take `<file>#xywh=<x>,<y>,<w>,<h>` (pixels or `percent:…`), `<file>#mask=<m.png>` or `<file>#xywh=…&mask=<m.png>`. Only the box counts; pixels outside the mask (a PNG the image's or box's size, alpha or grey ≥ 128 inside, cwd-relative) turn transparent. Records name region and mask (path, sha256); bad ones exit 2 `invalid_input`. An exact filename is read whole; `#use=local` is never sent ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
 
 ## Setup
 
@@ -33,7 +33,7 @@ No model. `--world` defaults to the folder name. Writes:
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real subjects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
 - The prompt template, `art-direction` and (this version's) `assetgrove` skills, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
 
-Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files`; never commits or runs `git lfs install`. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
+Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files`, never commits or runs `git lfs install`. `--preview` writes nothing: statuses become `would-*`, `unchanged` or `conflict`; `apply` is the real call.
 
 Returns:
 
@@ -53,7 +53,7 @@ bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|ne
 bible anchor remove --bible <BIBLE.md> --path <path>
 ```
 
-`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove` bump no `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept): `path`, `role`, `fileKept`, `anchors`. Neither action bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
 MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
 
@@ -63,7 +63,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`,
 migrate <file> --kind <kind> [--json]
 ```
 
-Adds the `--kind` format line (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) where missing and migrates an older target profile in place, keeping comments, order and prose. A current file is untouched; a newer or other format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
+Adds the `--kind` format line (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) where missing and migrates an older target profile in place, keeping comments, order and prose. A current file is untouched; a newer or other format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated`, `current`), `from`, `format`. Local.
 
 MCP tool: `migrate`, arguments `file`, `kind`.
 
@@ -103,7 +103,7 @@ MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`
 extensions [--json]
 ```
 
-Lists core, then each extension: `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A listed package missing, declaring another `api` or with a Git-tracked entry fails every command (exit 2). See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
+Lists core, then each extension: `{name, package, version, entry, kinds, presets, adapters}`, `downloads` (`{path, bytes}`). A missing package, another `api` or a Git-tracked entry fails every command (exit 2). See [docs/extensions.md](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md). Local.
 
 MCP tool: `extensions`, no arguments.
 
@@ -141,7 +141,7 @@ CLI only, at a terminal (else exit 2): asks for each key `doctor` lists, hidden,
 doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--providers <adapterId,...>] [--json]
 ```
 
-Run before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
+Run before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `pack:<package>` or `provider:<id>`; `fix` null when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
 
 Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, signUpUrl, keyUrl, fix}` (`--providers` adds unlisted adapters), never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
@@ -232,7 +232,7 @@ MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digita
 render-sprite --model <model.glb> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--json]
 ```
 
-Renders a `.glb` at the profile's `camera` as candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. The profile's style applies; `fields.groundPoint` records the ground point. A camera-less profile, missing clip or oversized model exits 2; scale never changes. Source type: `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
+Renders a `.glb` at the profile's `camera` as candidate `c1`: a `still` spec gives the rest pose, a `sprite-strip` spec the clip named its `animationFamily`. Profile style applies; `fields.groundPoint` records the ground. A camera-less profile, missing clip or oversized model exits 2; scale never changes. Source type: `--digital-source-type`, else the `.glb`'s, else undeclared. Spends nothing. See [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
 
 MCP tool: `render_sprite`, arguments `model`, `spec`, `profile`, `runs`, `digitalSourceType`.
 
@@ -308,7 +308,7 @@ Slices a contact sheet from any tool into frames under `--imports` and removes t
 - With `--bible`, the bible's text makes the first call the prompt-policy check.
 - `--origin` records a human-made or third-party origin. A person writes a third-party supplier's `terms`; hand-offs exit 7 unless they allow the use. See [supplier terms](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#supplier-terms).
 
-**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a third-party `--origin`, staging candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
+**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a third-party `--origin`, staging candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) to confirm; `--propose-labels` has a model propose it (paid). It refuses contact-sheet options.
 
 See [sheet import](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md).
 
@@ -446,7 +446,7 @@ MCP tool: `look_segment`, arguments `image`, `exclude`, `include`, `out`, `previ
 identity-eval [--bible <BIBLE.md>] --cases <cases.json> [--profile <profile.json>] [--log <identity-eval.jsonl>] [--record] [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
-Scores a local labelled image set against identity locks (accuracy per threshold, recommended threshold, agreement with QA verdicts); logs cases to `--log`. `--record` (needs `--bible`) writes the recommended threshold, which enforce mode requires, to `identity-thresholds.json` beside it. Never filters or approves; keep both local. See [identity-lock scoring](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#identity-lock-scoring).
+Scores a local labelled image set against identity locks (accuracy per threshold, recommended threshold, agreement with QA verdicts); logs cases to `--log`. `--record` (needs `--bible`) writes the recommended threshold enforce mode requires to `identity-thresholds.json` beside it. Never filters or approves; both stay local. See [identity-lock scoring](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#identity-lock-scoring).
 
 MCP tool: `identity_eval`, arguments `bible`, `cases`, `profile`, `log`, `record`, `cap`, `workItem`, `runs`, `round`.
 
@@ -483,7 +483,7 @@ MCP tool: `audit`, arguments `set`, `checks`, `bible`, `target`, `cap`, `workIte
 compare <before> <candidate> [--region "<region>"]... [--frame <n>] [--view <n>] [--frame-width <px>] [--out .assetgrove/compare] [--json]
 ```
 
-Writes `<out>/compare.png`: the version before, the candidate and a difference map. Reports `identical`, `changed` and `outsideChange` (the figure's share changed outside all regions); with regions, above 0.05 it adds the advisory reason `changed_outside_region`. `--frame` names a strip's frame, `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
+Writes `<out>/compare.png`: the version before, the candidate and a difference map. Reports `identical`, `changed`, `outsideChange` (share changed outside all regions); with regions, above 0.05 adds the advisory `changed_outside_region`. `--frame` names a strip's frame, `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
 
 MCP tool: `compare`, arguments `before`, `candidate`, `region`, `frame`, `view`, `frameWidth`, `out`.
 
@@ -799,7 +799,7 @@ deliver --selection <delivery.json> --out <directory> [--profile <profile.json>]
 
 Delivers exact library versions through project recipes, with a `delivery.json` manifest, all or nothing. A missing item or collision exits 2 before writing.
 
-A release delivery (no `--preview` or `--draft`) is the release gate. It refuses a placeholder version (`placeholder_selected`) and a third-party asset whose terms forbid commercial use, modification or redistribution (`origin_terms`); if the profile's `release` policy asks, also an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` only report. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
+A release delivery (no `--preview` or `--draft`) is the release gate, refusing a placeholder version (`placeholder_selected`) and a third-party asset whose terms forbid commercial use, modification or redistribution (`origin_terms`); if the profile's `release` policy asks, an unapproved version (`version_unapproved`) or a licence outside its window (`license_window`). `--preview` and `--draft` only report. See [the release gate](https://github.com/clockgrove/assetgrove/blob/main/docs/transform.md#the-release-gate).
 
 MCP tool: `deliver`, arguments `selection`, `out`, `profile`, `preview`, `draft`.
 
@@ -889,7 +889,7 @@ MCP tool: `spend_batch`, arguments `runs`.
 runs list [--runs <dir>] [--json]
 ```
 
-Lists runs under `--runs` (default `.assetgrove/runs`): command, digest, `status` (`running`, `finished`, `failed`, `interrupted`), times, attempts, call count, forecast, cap. Read-only.
+Lists runs under `--runs` (default `.assetgrove/runs`): command, digest, `status` (`running`, `finished`, `failed`, `interrupted`), times, attempts, calls, forecast, cap. Read-only.
 
 MCP tool: `runs_list`, argument `runs`.
 
@@ -899,9 +899,29 @@ MCP tool: `runs_list`, argument `runs`.
 runs show <r-16hex> [--runs <dir>] [--json]
 ```
 
-Shows one run: `request`, `state`, `record` and each journaled call's operation, provider, model and cost. Unknown id exits 2. Read-only.
+Shows one run: `request`, `state`, `record`, each journaled call's operation, provider, model, cost. Unknown id exits 2. Read-only.
 
 MCP tool: `runs_show`, arguments `run`, `runs`.
+
+### `runs status`
+
+```text
+runs status <id> [--json]
+```
+
+Where a `running: true` call stands: `status` (`working`, `completed`, `failed`), `runs`. Read-only.
+
+MCP tool: `runs_status`, argument `id`.
+
+### `runs result`
+
+```text
+runs result <id> [--json]
+```
+
+Returns that call's result, or `running: true` after 40 s. Never pays.
+
+MCP tool: `runs_result`, argument `id`.
 
 ## Server
 
@@ -911,10 +931,10 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 mcp [--read-only] [--target <dir>] [--work-item <label>] [--provider-script <module>]
 ```
 
-Serves one MCP tool per command but `mcp`, over stdio. Each returns its command's JSON document as `structuredContent`, with `isError` when not ok and `form` when it asked a person (`accepted`, `declined`, `cancelled`, `unavailable`). File paths are local to the server.
+Serves an MCP tool per command but `mcp`, over stdio, returning its command's JSON document as `structuredContent`, with `isError` when not ok and `form` when it asked a person (`accepted`, `declined`, `cancelled`, `unavailable`). File paths are server-local.
 
-- A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run survives a dropped client; repeating the request resumes it.
-- A call still running after 45 s answers `running: true` with `runId`, `runDir` and `collect` (`{tool, arguments}`); repeating it waits on that run again, then returns the result (`reused: true`, nothing paid again).
+- A paid call with a `progressToken` gets `notifications/progress` at least once per job. A run outlives a dropped client; repeating the request resumes it.
+- A call still going after 45 s answers `running: true`: `taskId`, `runs`, `collect` (`runs_result`).
 - Serves the library of `--target` (default the Git top level) as `asset://<game>/` resources, with subscriptions.
 - `--read-only` serves only tools that never write, pick or spend.
 - A refused TLS or proxy variable never stops the server; key-sending tools exit 2 with `error.fix`.
