@@ -177,35 +177,23 @@ test("cancelling the task stops the run; repeating the request pays only what is
 test("a task asks each of its forms under a key of its own, and reads each answer from it", async () => {
   const store = new InMemoryTaskStore();
   after(() => store.close());
-  const { taskId } = await store.create({
-    ttlMs: 60_000,
-    clientCapabilities: { elicitation: { form: {} } },
-  });
-  const ask = askTask(store.handle(taskId));
-  const form = {
-    mode: "form" as const,
-    message: "Approve?",
-    requestedSchema: {
-      type: "object" as const,
-      properties: { approve: { type: "boolean" as const } },
-    },
-  };
-  const answerNext = async () => {
-    for (;;) {
-      const task = (await store.get(taskId)) as { status: string; inputRequests?: object };
-      if (task.status === "input_required" && task.inputRequests) {
-        const [key] = Object.keys(task.inputRequests);
-        await store.update(taskId, { [key!]: { action: "accept", content: { approve: true } } });
-        return key;
-      }
-      await new Promise((done) => setImmediate(done));
-    }
-  };
-  const keys: (string | undefined)[] = [];
+  const created = await store.create({ ttlMs: 60_000, clientCapabilities: { elicitation: {} } });
+  const ask = askTask(store.handle(created.taskId));
+  const accepted = { action: "accept", content: { approve: true } } as const;
+  const keys: string[] = [];
   for (let round = 0; round < 2; round++) {
-    const answered = answerNext();
-    assert.deepEqual(await ask(form), { action: "accept", content: { approve: true } });
-    keys.push(await answered);
+    const asked = ask({
+      mode: "form",
+      message: "Approve?",
+      requestedSchema: { type: "object", properties: {} },
+    });
+    let task = await store.get(created.taskId);
+    for (let i = 0; i < 100 && task?.status !== "input_required"; i++)
+      task = await store.get(created.taskId);
+    assert.equal(task?.status, "input_required", `form ${round + 1} is asked`);
+    keys.push(...Object.keys(task.inputRequests));
+    await store.update(created.taskId, { [keys.at(-1)!]: accepted });
+    assert.deepEqual(await asked, accepted);
   }
   assert.equal(new Set(keys).size, 2, `keys ${keys.join(", ")}`);
 });
