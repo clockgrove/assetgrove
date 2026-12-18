@@ -135,7 +135,7 @@ function namesPreviews(message: string, previews: PickPreview[]): void {
   const line = message.split("\n").find((l) => l.includes(previews[0]!.caption));
   assert.ok(line?.startsWith(`- ${previews.length} preview`), message);
   const named = previews.map((p) => `${p.caption} (${basename(p.path)})`).join(", ");
-  assert.ok(line.endsWith(`sent to you above: ${named}`), message);
+  assert.ok(line?.endsWith(`sent to you above: ${named}`), message);
   assert.doesNotMatch(message, /preview \d|in this order|entry \d+,/);
 }
 
