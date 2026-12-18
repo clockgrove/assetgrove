@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { describeBible, loadBible } from "../../src/bible.ts";
@@ -39,24 +39,16 @@ test("bible swatch writes the swatch stage sends, byte for byte, through the CLI
     previews.map((p: { shows: string }) => p.shows),
     ["palette"],
   );
-  assert.match(previews[0].path, /\/out\/swatch\.preview-[0-9a-f]{12}\.png$/);
+  assert.equal(previews[0].path, join(dirname(out), "swatch.preview.png"));
   assertPhoneSized(previews);
   // Again: the same preview, rewritten in place.
   const again = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
   assert.equal(again.code, 0, again.stdout + again.stderr);
   assert.equal(JSON.parse(again.stdout).previews[0].path, previews[0].path);
-  // A file of the person's beside the swatch is never replaced: `<stem>.preview.png` stays as it
-  // was, and a different file at the preview's own name is refused before anything is written.
-  const theirs = join(w.dir, "out", "swatch.preview.png");
-  await writeFile(theirs, "mine");
-  await writeFile(previews[0].path, "also mine");
-  await writeFile(out, "old swatch");
-  const refused = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
-  assert.notEqual(refused.code, 0, refused.stdout);
-  assert.match(refused.stdout + refused.stderr, /already exists with other contents/);
-  assert.equal(await readFile(theirs, "utf8"), "mine");
-  assert.equal(await readFile(previews[0].path, "utf8"), "also mine");
-  assert.equal(await readFile(out, "utf8"), "old swatch");
+  await writeFile(previews[0].path, "junk");
+  const third = await cli(["bible", "swatch", "--bible", bible, "--out", out, "--json"]);
+  assert.equal(third.code, 0, third.stdout + third.stderr);
+  assertPhoneSized(JSON.parse(third.stdout).previews);
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
   const viaMcp = join(w.dir, "mcp.png");

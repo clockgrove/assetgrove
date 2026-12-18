@@ -62,7 +62,7 @@ export const bibleCommand = defineCommand<BibleArgs>({
                  set (fromLook) and which the preset did (fromPreset), and realism {field,
                  value, from}. Writes nothing.
   swatch         needs --bible and --out: the palette swatch stage sends, as a PNG; also writes
-                 <out stem>.preview-<hash>.png, phone-sized, listed in previews
+                 <out stem>.preview.png, phone-sized, listed in previews
   anchor add     needs --bible, --image (<file>[#xywh=...]) and --role positive|negative;
                  takes --subject, --look, --view, --license (the tool's action: anchor-add)
   anchor remove  needs --bible and --path; the file stays (the tool's action: anchor-remove)
