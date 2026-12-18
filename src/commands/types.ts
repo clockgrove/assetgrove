@@ -184,6 +184,14 @@ export interface CommandSpec<A = Record<string, unknown>> {
   effect: Effect;
   confirm?: "spend" | "pick" | "write" | "settings";
   /**
+   * The calls only a person may confirm (never settings or a delegation): `true` for every call,
+   * or the values of the `action` argument that are. A tool whose every call is person-only stays
+   * marked as requiring the person under any settings; a tool with only some person-only actions
+   * is marked by its `confirm` alone, so its other actions stay open, and its person-only
+   * actions ask the person when called.
+   */
+  personOnly?: true | readonly string[];
+  /**
    * The extension slot the command needs (design section 7.1): while it is empty, help and the
    * tool list leave the command out and a call exits 2 `extension_unavailable`.
    */

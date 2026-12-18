@@ -173,7 +173,7 @@ async function shownRequest(
     ) {
       const again = await (body["command"] === "bible edit"
         ? rebuildBibleEditRequest(body)
-        : rebuildSpecEditRequest(body));
+        : rebuildSpecEditRequest(body, ctx.extensions));
       if (again === undefined) return undefined;
       rebuilt = again;
     } else {

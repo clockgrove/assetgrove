@@ -671,7 +671,7 @@ const rows: Row[] = [
     tool: "spec_edit",
     prepare: async () => ({
       spec: join(paths.world(), "spec.json"),
-      field: "kind",
+      field: "subject",
       value: '"x"',
       preview: true,
     }),
@@ -1574,10 +1574,16 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
   assert.ok(confirmKinds.some((c) => c.confirm === "pick"));
   assert.ok(confirmKinds.some((c) => c.confirm === "write"));
 
+  assert.equal(spec("spec_edit").personOnly, true);
+  assert.notEqual(spec("bible").personOnly, true);
+  assert.equal(spec("bible").confirm, undefined);
+
   const attended = await connect([], childEnv({ ASSETGROVE_CONFIG: await settingsFile({}) }));
   for (const tool of (await attended.listTools()).tools) {
     const command = spec(tool.name);
     assert.equal(tool._meta?.[MARK] === true, command.confirm !== undefined, tool.name);
+    if (tool.name === "bible") assert.equal(tool._meta?.[MARK], undefined);
+    if (tool.name === "spec_edit") assert.equal(tool._meta?.[MARK], true);
   }
 
   const headless = await connect(
@@ -1586,9 +1592,8 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
   );
   for (const tool of (await headless.listTools()).tools) {
     const command = spec(tool.name);
-    // A bible or spec edit needs a person even under headless settings (#1194).
-    if (tool.name === "bible" || tool.name === "spec_edit")
-      assert.equal(tool._meta?.[MARK], true, tool.name);
+    // A tool whose every call is person-only stays marked under headless settings (#1194).
+    if (command.personOnly === true) assert.equal(tool._meta?.[MARK], true, tool.name);
     else if (
       command.confirm === "spend" ||
       command.confirm === "pick" ||
@@ -1596,6 +1601,7 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
     )
       assert.equal(tool._meta?.[MARK], undefined, tool.name);
     else assert.equal(tool._meta?.[MARK] === true, command.confirm !== undefined, tool.name);
+    if (tool.name === "bible") assert.equal(tool._meta?.[MARK], undefined);
   }
 });
 

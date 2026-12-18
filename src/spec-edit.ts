@@ -3,6 +3,10 @@ import { resolve } from "node:path";
 import type { KindRequest } from "./confirm/index.ts";
 import { type EditPlan, editRequest, rebuildEdit, textHash } from "./confirmed-edit.ts";
 import { InputError } from "./errors.ts";
+import { CORE_REGISTRY } from "./extensions/registry.ts";
+import type { ExtensionRegistry } from "./extensions/registry.ts";
+import { validateKindSpec } from "./kind-schemas.ts";
+import type { AssetSpec } from "./types.ts";
 import { applyTextEdits, changedLines, jsonEdits } from "./text-edit.ts";
 
 /** A refused value of a spec edit; `field` names the option (`spec`, `field`, `value`). */
@@ -68,8 +72,30 @@ function pathOf(root: unknown, field: string): (string | number)[] {
   return path;
 }
 
+/** Refuses an edited spec that `plan` or `stage` would refuse for its kind. */
+function requireValidSpec(spec: Record<string, unknown>, registry: ExtensionRegistry): void {
+  const refuse = (error: unknown): never => {
+    throw new SpecFieldError("field", (error as Error).message, { cause: error });
+  };
+  if (typeof spec["kind"] !== "string")
+    refuse(new Error(`the spec's "kind" must be a string naming an asset kind`));
+  const kind = spec["kind"] as string;
+  try {
+    registry.requireKind(kind);
+    const generator = registry.kinds.find((g) => g.kind === kind);
+    if (!generator) throw new InputError(`no generator handles asset kind "${kind}"`);
+    validateKindSpec(generator, spec as unknown as AssetSpec);
+  } catch (error) {
+    refuse(error);
+  }
+}
+
 /** What `change` does to the spec at `specPath`, with nothing written. */
-export async function planSpecEdit(specPath: string, change: SpecChange): Promise<SpecEditPlan> {
+export async function planSpecEdit(
+  specPath: string,
+  change: SpecChange,
+  registry: ExtensionRegistry = CORE_REGISTRY,
+): Promise<SpecEditPlan> {
   const remove = change.remove === true;
   if (remove === (change.value !== undefined))
     throw new SpecFieldError("value", "give exactly one of a value and remove");
@@ -87,6 +113,7 @@ export async function planSpecEdit(specPath: string, change: SpecChange): Promis
   const edits = jsonEdits(source, path, remove ? undefined : change.value);
   const text = applyTextEdits(source, edits);
   const now = parseObject(text, "field", `${spec} with ${change.field} changed`);
+  requireValidSpec(now, registry);
   const before = valueAt(was, path);
   const after = valueAt(now, path);
   return {
@@ -109,5 +136,13 @@ export const specEditRequest = (plan: SpecEditPlan, change: SpecChange): KindReq
   editRequest(plan, "spec edit", "spec", change, `edit ${plan.spec}: change ${change.field}`);
 
 /** The request again from a saved body, for `assetgrove confirm`; undefined when it no longer holds. */
-export const rebuildSpecEditRequest = (body: Record<string, unknown>) =>
-  rebuildEdit(body, "spec", planSpecEdit, specEditRequest);
+export const rebuildSpecEditRequest = (
+  body: Record<string, unknown>,
+  registry: ExtensionRegistry = CORE_REGISTRY,
+) =>
+  rebuildEdit(
+    body,
+    "spec",
+    (path: string, change: SpecChange) => planSpecEdit(path, change, registry),
+    specEditRequest,
+  );

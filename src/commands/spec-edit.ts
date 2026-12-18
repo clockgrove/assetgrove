@@ -62,10 +62,11 @@ delegations never answer it). --preview returns the change and writes nothing, a
   },
   effect: { readOnly: false, spends: "never", writes: "target" },
   confirm: "write",
+  personOnly: true,
   async run(args, ctx) {
     try {
       const change = changeOf(args);
-      const plan = await planSpecEdit(args.spec, change);
+      const plan = await planSpecEdit(args.spec, change, ctx.extensions);
       return await confirmedEdit({
         plan,
         request: specEditRequest(plan, change),

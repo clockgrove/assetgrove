@@ -143,7 +143,7 @@ test("a bible or spec edit returns its change, writes nothing without a person's
 
   const spec = join(await workDir(), "spec.json");
   const source =
-    '{\n    "name": "fern",\n    "fields": {\n        "size": "small",\n        "tint": 1\n    }\n}\n';
+    '{\n    "kind": "still",\n    "name": "fern",\n    "fields": {\n        "size": "small",\n        "tint": 1\n    }\n}\n';
   await writeFile(spec, source);
   const args = [
     "spec-edit",
@@ -162,4 +162,25 @@ test("a bible or spec edit returns its change, writes nothing without a person's
   await confirm(specEditRequest(await planSpecEdit(spec, set), set));
   assert.equal((await cli(args)).code, 0);
   assert.equal(await readFile(spec, "utf8"), source.replace('"small"', '"large"'));
+});
+
+test("a spec edit that leaves the spec invalid for its kind is refused before anyone is asked", async () => {
+  const spec = join(await workDir(), "spec.json");
+  const source = '{\n  "kind": "still",\n  "fullFrame": true\n}\n';
+  await writeFile(spec, source);
+  const result = await cli([
+    "spec-edit",
+    "--spec",
+    spec,
+    "--field",
+    "fullFrame",
+    "--value",
+    '"yes"',
+    "--json",
+  ]);
+  assert.equal(result.code, 2);
+  const out = JSON.parse(result.stdout);
+  assert.equal(out.error.code, "invalid_input");
+  assert.equal(out.field, "field");
+  assert.equal(await readFile(spec, "utf8"), source);
 });

@@ -181,7 +181,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
   },
   positionals: [{ name: "action" }, { name: "step" }],
   effect: { readOnly: false, spends: "never", writes: "target" },
-  confirm: "write",
+  personOnly: ["preset", "anchor-add", "anchor-remove", "subject", "moods", "content-limits"],
   async run(args, ctx) {
     const action =
       args.action === "anchor" && args.step !== undefined ? `anchor-${args.step}` : args.action;
