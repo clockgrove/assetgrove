@@ -12,7 +12,8 @@ const ASSET_ID = "The asset's id. It names the candidates and the handed-off fil
 const SUBJECT =
   "The bible subject whose approved references are sent. Defaults to `assetId`. A subject with no possible `front` reference exits 2: run `turnaround`.";
 const TIER = "A tier of the profile's `model3d.tiers`. Its budgets replace the keys it declares.";
-const LOOK = "The bible look whose references and notes apply.";
+const LOOK =
+  "A bible look. Generation sends the subject's references of every look; only `look-dev` narrows them to this look's and untagged ones.";
 const FIELDS = "Values the profile's manifest template reads as `spec.fields.*`.";
 
 const HEIGHT_ERROR = "heightM must be a positive number of metres";
@@ -57,7 +58,7 @@ export const CHARACTER_3D_SPEC_SCHEMA = z
     tier: optionalString(TIER_ERROR).meta({ description: TIER }),
     tierClass: z.string({ error: TIER_CLASS_ERROR }).optional().meta({
       description:
-        "`character` or `prop`: the class class-nested budgets and tiers are read under. Defaults to `character`; a class-nested tier needs it set.",
+        "A class the profile declares (`character`, `prop`, `vehicle` or any other): the class class-nested budgets and tiers are read under. Unset, budgets are read under `character`, and a class-nested tier needs it set.",
     }),
     look: z.string().optional().meta({ description: LOOK }),
     fields: z.record(z.string(), z.unknown()).optional().meta({ description: FIELDS }),
@@ -101,7 +102,7 @@ export const PROP_3D_SPEC_SCHEMA = z
     tier: optionalString(TIER_ERROR).meta({ description: TIER }),
     tierClass: z.string({ error: TIER_CLASS_ERROR }).optional().meta({
       description:
-        '`character` or `prop`, as for a character. Defaults to `prop`, so a tier `"phone": { "character": { ... }, "prop": { ... } }` gives a prop its `prop` budgets.',
+        'A class the profile declares (`character`, `prop`, `vehicle` or any other), as for a character. Defaults to `prop`, so a tier `"phone": { "character": { ... }, "prop": { ... } }` gives a prop its `prop` budgets.',
     }),
     look: z.string().optional().meta({ description: LOOK }),
     fields: z.record(z.string(), z.unknown()).optional().meta({ description: FIELDS }),
