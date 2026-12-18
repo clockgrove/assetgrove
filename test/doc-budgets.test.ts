@@ -76,77 +76,102 @@ const DOCS: string[] = [
 
 // Keyed "<file> § <heading>"; each value is the section's count when set, rounded up to 25.
 const OVERRIDES: Record<string, number> = {
-  "README.md § Quick start": 375,
-  "skills/assetgrove/SKILL.md § Exit codes": 400,
+  "README.md § ## Quick start": 375,
+  "skills/assetgrove/SKILL.md § ## Exit codes": 400,
   "skills/assetgrove/references/photos-through-github.md § (intro)": 325,
-  "skills/art-direction/references/bible-format.md § Fields": 525,
-  "docs/library.md § Cards": 475,
-  "docs/library.md § Summaries": 325,
-  "docs/library.md § Review records": 425,
-  "docs/library.md § Writes": 350,
-  "docs/library.md § Commands": 425,
-  "docs/library.md § The asset tree": 375,
-  "docs/library.md § Review actions": 425,
-  "docs/disclosure.md § `disclosure`": 400,
-  "docs/characters-3d.md § Contract": 375,
-  "docs/characters-3d.md § What a candidate is": 625,
-  "docs/characters-3d.md § Rig contract": 450,
-  "docs/characters-3d.md § What the rig does": 325,
-  "docs/props-3d.md § What a candidate is": 550,
-  "docs/look-dev.md § How it works": 675,
-  "docs/look-dev.md § Checks": 325,
-  "docs/look-dev.md § Contract": 525,
-  "docs/materials.md § World profile": 425,
-  "docs/extensions.md § Engine presets": 400,
-  "docs/extensions.md § Tools": 400,
-  "AGENTS.md § Tests": 600,
-  "docs/settings.md § Schema": 425,
-  "docs/settings.md § Roles and routes": 350,
-  "docs/settings.md § A route entry": 375,
-  "docs/cloud-sessions.md § Setup": 450,
-  "docs/models.md § Default routes": 675,
-  "docs/prompt-policy.md § The model check": 325,
-  "docs/sheet-import.md § What each step does": 900,
-  "docs/sheet-import.md § The video route": 350,
-  "docs/animation.md § Motion templates": 425,
-  "docs/animation.md § Filling a direction set": 650,
-  "docs/animation.md § The checks": 550,
-  "docs/target-profile.md § Target profile": 850,
-  "docs/generation-knobs.md § Four layers": 425,
-  "docs/generation-knobs.md § Decisions a provider script answers": 800,
-  "docs/generation-knobs.md § Identity lock scoring": 475,
-  "docs/handoff.md § Packed atlas pages": 450,
-  "docs/handoff.md § Checking committed atlases in CI": 325,
-  "docs/handoff.md § Unity": 375,
-  "docs/handoff.md § Tiled": 325,
-  "docs/handoff.md § KTX2 textures": 350,
-  "docs/transform.md § Operations": 450,
-  "docs/transform.md § Audio": 475,
-  "packages/assetgrove-godot/README.md § The `godot:tile-set` preset": 425,
-  "packages/assetgrove-godot/README.md § The `godot:audio` preset": 425,
-  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § Hand off animation strips": 350,
-  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § Hand off a tile set": 750,
-  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § Hand off audio": 400,
-  "packages/assetgrove-tiles/README.md § The `tiles:sheet` kind: a bought or hand-drawn sheet": 400,
-  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § Make a terrain set": 400,
-  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § Import a bought or hand-drawn sheet": 425,
-  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § Read the checks": 425,
-  "packages/assetgrove-search/skills/assetgrove-search/references/commands.md § `find`": 575,
-  "docs/audio.md § Contract": 750,
-  "docs/launch-guide.md § 1. Versioned source: everything lives in the game's repository": 450,
-  "docs/launch-guide.md § 7. Routes and where your data goes": 375,
+  "skills/art-direction/references/bible-format.md § ## Fields": 525,
+  "docs/library.md § ## Cards": 475,
+  "docs/library.md § ## Cards › ### Summaries": 325,
+  "docs/library.md § ## Review records": 425,
+  "docs/library.md § ## Writes": 350,
+  "docs/library.md § ## Commands": 425,
+  "docs/library.md § ## The asset tree": 375,
+  "docs/library.md § ## Review actions": 425,
+  "docs/disclosure.md § ## `disclosure`": 400,
+  "docs/characters-3d.md § ## Contract": 375,
+  "docs/characters-3d.md § ## What a candidate is": 625,
+  "docs/characters-3d.md § ## Shared rig and generated gait › ### Rig contract": 450,
+  "docs/characters-3d.md § ## Shared rig and generated gait › ### What the rig does": 325,
+  "docs/props-3d.md § ## What a candidate is": 550,
+  "docs/look-dev.md § ## How it works": 675,
+  "docs/look-dev.md § ## Checks": 325,
+  "docs/look-dev.md § ## Contract": 525,
+  "docs/materials.md § ## World profile": 425,
+  "docs/extensions.md § ## Engine presets": 400,
+  "docs/extensions.md § ## Tools": 400,
+  "AGENTS.md § ## Tests": 600,
+  "docs/settings.md § ## Schema": 425,
+  "docs/settings.md § ## Roles and routes": 350,
+  "docs/settings.md § ## Roles and routes › ### A route entry": 375,
+  "docs/cloud-sessions.md § ## Setup": 450,
+  "docs/models.md § ## Default routes": 675,
+  "docs/prompt-policy.md § ## The model check": 325,
+  "docs/sheet-import.md § ## What each step does": 900,
+  "docs/sheet-import.md § ## The video route": 350,
+  "docs/animation.md § ## Motion templates": 425,
+  "docs/animation.md § ## Facing › ### Filling a direction set": 650,
+  "docs/animation.md § ## The checks": 550,
+  "docs/target-profile.md § ## Target profile": 850,
+  "docs/generation-knobs.md § ## Four layers": 425,
+  "docs/generation-knobs.md § ## Plan, inspect and apply › ### Decisions a provider script answers": 800,
+  "docs/generation-knobs.md § ## Identity lock scoring": 475,
+  "docs/handoff.md § ## Packed atlas pages": 450,
+  "docs/handoff.md § ## Packed atlas pages › ### Checking committed atlases in CI": 325,
+  "docs/handoff.md § ## Unity": 375,
+  "docs/handoff.md § ## Tiled": 325,
+  "docs/handoff.md § ## KTX2 textures": 350,
+  "docs/transform.md § ## Operations": 450,
+  "docs/transform.md § ## Audio": 475,
+  "packages/assetgrove-godot/README.md § ## The `godot:tile-set` preset": 425,
+  "packages/assetgrove-godot/README.md § ## The `godot:audio` preset": 425,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § ## Hand off animation strips": 350,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § ## Hand off a tile set": 750,
+  "packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md § ## Hand off audio": 400,
+  "packages/assetgrove-tiles/README.md § ## The `tiles:sheet` kind: a bought or hand-drawn sheet": 400,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § ## Make a terrain set": 400,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § ## Import a bought or hand-drawn sheet": 425,
+  "packages/assetgrove-tiles/skills/assetgrove-tiles/SKILL.md § ## Read the checks": 425,
+  "packages/assetgrove-search/skills/assetgrove-search/references/commands.md § ### `find`": 575,
+  "docs/audio.md § ## Contract": 750,
+  "docs/launch-guide.md § ## 1. Versioned source: everything lives in the game's repository": 450,
+  "docs/launch-guide.md § ## 7. Routes and where your data goes": 375,
   "docs/examples/sample-set/README.md § (intro)": 350,
 };
 
-/** A doc's sections, each with its words and its limit: its override, else the default. */
+/**
+ * A doc's sections, each with its words and its limit: its override, else the default. A section is
+ * keyed by its level and its parent ("## A" or "## A › ### B"), so a new section never takes an
+ * override meant for another heading of the same text. A fence closes only on its own character at
+ * its opening length or longer, with nothing after it, as CommonMark has it.
+ */
 function sections(text: string, file: string, overrides = OVERRIDES, fallback = SECTION_DEFAULT) {
   const parts = [{ key: "(intro)", text: "" }];
-  let fence = "";
+  let fence: { char: string; length: number } | null = null;
+  let parent = "";
   for (const line of text.split(/\r?\n/)) {
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1]?.[0];
-    if (marker) fence = fence === "" ? marker : fence === marker ? "" : fence;
-    const heading = fence || marker ? null : /^#{2,3}\s+(.*)$/.exec(line);
-    if (heading) parts.push({ key: heading[1]!.trim(), text: "" });
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    let inFence = fence !== null;
+    if (marker) {
+      const [run, rest] = [marker[1]!, marker[2]!];
+      if (!fence && !(run[0] === "`" && rest.includes("`"))) {
+        fence = { char: run[0]!, length: run.length };
+        inFence = true;
+      } else if (fence && run[0] === fence.char && run.length >= fence.length && !rest.trim()) {
+        fence = null;
+      }
+    }
+    const heading = inFence ? null : /^(#{2,3})\s+(.*)$/.exec(line);
+    if (heading) {
+      const title = heading[2]!.trim();
+      if (heading[1] === "##") parent = title;
+      const key =
+        heading[1] === "##"
+          ? `## ${title}`
+          : parent
+            ? `## ${parent} › ### ${title}`
+            : `### ${title}`;
+      parts.push({ key, text: "" });
+    }
     parts[parts.length - 1]!.text += `${line}\n`;
   }
   const limit = (key: string) => overrides[`${file} § ${key}`] ?? fallback;
@@ -169,22 +194,38 @@ test("a section's limit holds whatever the other sections and the doc's total do
   const w = (n: number) => "w ".repeat(n);
   const doc = (a: number) =>
     `x\n## A\n${w(a)}\n\`\`\`\n## fenced\n\`\`\`\n#### deep\n## B\n${w(50)}\n`;
-  const check = (text: string) => sections(text, "d.md", { "d.md § A": 400 }, 100);
+  const check = (text: string) => sections(text, "d.md", { "d.md § ## A": 400 }, 100);
   const base = check(doc(350));
   assert.deepEqual(
     base.map((s) => [s.key, s.count, s.limit]),
     [
       ["(intro)", 1, 100],
-      ["A", 358, 400],
-      ["B", 52, 100],
+      ["## A", 358, 400],
+      ["## B", 52, 100],
     ],
   );
-  const others = (list: typeof base) => list.filter((s) => s.key !== "A");
+  const others = (list: typeof base) => list.filter((s) => s.key !== "## A");
   assert.deepEqual(others(check(doc(390))), others(base));
   const added = check(`${doc(350)}### C\n${w(98)}\n`);
   assert.deepEqual(added.slice(0, 3), base);
-  assert.deepEqual(added[3], { key: "C", count: 100, limit: 100 });
+  assert.deepEqual(added[3], { key: "## B › ### C", count: 100, limit: 100 });
   assert.equal(check(doc(393))[1]!.count, 401);
+  // A new heading with an overridden heading's text, at another level or parent, gets the default.
+  const sameText = check(`${doc(350)}### A\n${w(10)}\n`);
+  assert.deepEqual(sameText[3], { key: "## B › ### A", count: 12, limit: 100 });
+});
+
+test("a fence closes only on a run of its own character at least as long as its opening", () => {
+  const doc =
+    "## A\none\n````md\n```\n## inside\n```\n````\n## B\ntwo\n~~~\n```\n## inside too\n~~~\n";
+  assert.deepEqual(
+    sections(doc, "d.md", {}, 100).map((s) => [s.key, s.count]),
+    [
+      ["(intro)", 0],
+      ["## A", 9],
+      ["## B", 9],
+    ],
+  );
 });
 
 test("each docs/decisions.md entry stays within its word budget", () => {

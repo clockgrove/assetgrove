@@ -306,6 +306,7 @@ test("commands recorded as spending nothing still say so", async () => {
     "lod",
     "render-sprite",
     "rig",
+    "spend",
     "spend batch",
     "spend reconcile",
     "write-families",
@@ -313,6 +314,6 @@ test("commands recorded as spending nothing still say so", async () => {
   const doc = await commandsDoc();
   const saying = [...doc.matchAll(/^### `([^`]+)`\n/gm)]
     .map((m) => m[1]!)
-    .filter((n) => entryOf(doc, n)?.toLowerCase().includes("spends nothing"));
+    .filter((n) => /\bspends (?:and writes )?nothing\b/i.test(entryOf(doc, n) ?? ""));
   assert.deepEqual(saying.sort(), [...SPENDS_NOTHING].sort());
 });
