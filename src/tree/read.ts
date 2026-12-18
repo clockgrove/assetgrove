@@ -26,7 +26,7 @@ import { findGitDir, lfsObjectPath, readMedia } from "../library/lfs.ts";
 import { versionStatus } from "../library/review.ts";
 import type { ReviewRecord } from "../library/review.ts";
 import { sniffMediaType } from "../request.ts";
-import { creditsOf } from "../loop.ts";
+import { candidateCredits } from "../loop.ts";
 import { readRunState } from "../runs/execute.ts";
 import { runLockLive } from "../runs/lock.ts";
 import { isStripKind } from "../frames.ts";
@@ -291,7 +291,7 @@ interface CandidateInfo {
   sha256?: string;
   reasons: unknown[];
   costUsd?: number;
-  /** Credits its metered calls consumed (Tripo), whether its cost is a list-price estimate. */
+  /** Credits its metered calls consumed, whether its cost is a list-price estimate. */
   credits?: number;
   costEstimated?: boolean;
   creditsUncounted?: number;
@@ -321,7 +321,7 @@ function candidates(record: JsonObject | undefined): CandidateInfo[] {
       ...(typeof c["sha256"] === "string" && { sha256: c["sha256"] }),
       reasons: Array.isArray(c["reasons"]) ? c["reasons"] : [],
       ...(typeof cost === "number" && { costUsd: cost }),
-      ...creditsOf(
+      ...candidateCredits(
         (Array.isArray(provenance?.["calls"]) ? provenance["calls"] : []) as Array<{
           credits?: number | null;
           costSource: string;

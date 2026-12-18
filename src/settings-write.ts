@@ -29,7 +29,7 @@ import { InputError } from "./errors.ts";
 import { ExtensionError } from "./extensions/errors.ts";
 import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
-import { CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
+import { adapterOf, CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
 import type { ProviderAdapter } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
@@ -226,6 +226,10 @@ export function checkChange(
     if (!Object.hasOwn(settings.providers, provider) && !isCoreAdapter(provider))
       throw new InputError(
         `provider "${provider}" is not in the settings' providers and is not a core adapter id (${CORE_ADAPTERS.map((a) => a.id).join(", ")}); add its entry by hand first`,
+      );
+    if (!adapterOf(provider, settings.providers[provider] ?? {}, proposedIn?.adapters)?.credits)
+      throw new InputError(
+        `provider "${provider}" does not bill in credits; usdPerCredit applies only to a provider whose adapter meters in credits`,
       );
   }
   for (const id of blobs) {
@@ -927,7 +931,7 @@ export async function applySettingsChange(
     if (usdPerCredit === undefined) {
       notWritten.push({
         field,
-        reason: "no rate was given; it stays unset and Tripo spend is reported in credits",
+        reason: "no rate was given; it stays unset and the provider's spend is reported in credits",
       });
       continue;
     }

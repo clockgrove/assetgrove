@@ -240,23 +240,37 @@ export const LIMIT_FLAG_FORMAT =
   "provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]";
 
 /**
- * One `--limit` value as the limit it names. Each part is `<key>=<value>`, split at commas, each
- * key given once; exit 2 for any other key, a part with no `=`, a missing provider or kind, an
- * amount that is not a number or an `acceptUnlimited` that is not true or false.
+ * The `<key>=<value>` parts of one flag value, split at commas, values trimmed; exit 2 for a part
+ * with no `=`, a key outside `keys` or a key given twice.
  */
-function limitOfFlag(text: string): LimitArg {
-  const bad = (why: string) =>
-    new InputError(`--limit "${text}" ${why}; write it as ${LIMIT_FLAG_FORMAT}`);
+function flagPairs(
+  flag: string,
+  text: string,
+  keys: readonly string[],
+  format: string,
+): Map<string, string> {
+  const bad = (why: string) => new InputError(`${flag} "${text}" ${why}; write it as ${format}`);
   const parts = new Map<string, string>();
   for (const part of text.split(",")) {
     const at = part.indexOf("=");
     const key = (at < 0 ? part : part.slice(0, at)).trim();
     if (at < 0) throw bad(`has "${part}", which names no value`);
-    if (!(LIMIT_KEYS as readonly string[]).includes(key))
-      throw bad(`has the unknown key "${key}" (the keys are ${LIMIT_KEYS.join(", ")})`);
+    if (!keys.includes(key))
+      throw bad(`has the unknown key "${key}" (the keys are ${keys.join(", ")})`);
     if (parts.has(key)) throw bad(`gives ${key} twice`);
     parts.set(key, part.slice(at + 1).trim());
   }
+  return parts;
+}
+
+/**
+ * One `--limit` value as the limit it names; exit 2 for a bad pair (see `flagPairs`), a missing
+ * provider or kind, an amount that is not a number or an `acceptUnlimited` that is not true or false.
+ */
+function limitOfFlag(text: string): LimitArg {
+  const bad = (why: string) =>
+    new InputError(`--limit "${text}" ${why}; write it as ${LIMIT_FLAG_FORMAT}`);
+  const parts = flagPairs("--limit", text, LIMIT_KEYS, LIMIT_FLAG_FORMAT);
   const provider = parts.get("provider");
   const kind = parts.get("kind");
   if (provider === undefined || provider === "") throw bad("names no provider");
@@ -284,16 +298,7 @@ export const RATE_FLAG_FORMAT = "provider=<id>[,usdPerCredit=<usd>]";
 function rateOfFlag(text: string): RateArg {
   const bad = (why: string) =>
     new InputError(`--rate "${text}" ${why}; write it as ${RATE_FLAG_FORMAT}`);
-  const parts = new Map<string, string>();
-  for (const part of text.split(",")) {
-    const at = part.indexOf("=");
-    const key = (at < 0 ? part : part.slice(0, at)).trim();
-    if (at < 0) throw bad(`has "${part}", which names no value`);
-    if (key !== "provider" && key !== "usdPerCredit")
-      throw bad(`has the unknown key "${key}" (the keys are provider, usdPerCredit)`);
-    if (parts.has(key)) throw bad(`gives ${key} twice`);
-    parts.set(key, part.slice(at + 1).trim());
-  }
+  const parts = flagPairs("--rate", text, ["provider", "usdPerCredit"], RATE_FLAG_FORMAT);
   const provider = parts.get("provider");
   if (provider === undefined || provider === "") throw bad("names no provider");
   const rate = parts.get("usdPerCredit");

@@ -6,7 +6,7 @@ import { LicenseError } from "../license.ts";
 import { LocalImageRefusedError } from "../local-use.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
-import { creditsOf } from "../loop.ts";
+import { candidateCredits } from "../loop.ts";
 import type { RunRecord, StagePlan } from "../loop.ts";
 import { WORK_ITEM_ENV, SpendLimitError, limitLabel } from "../spend.ts";
 import type { CreditSpend, SpendLedger, SpendStatus } from "../spend.ts";
@@ -349,7 +349,7 @@ export function formatRun(run: RunRecord, runDir: string): string {
   for (const c of run.candidates) {
     lines.push(
       "",
-      `${c.id}  ${join(runDir, c.file)}  (${c.mediaType}, ${costText(c.provenance.costUsd, creditsOf(c.provenance.calls))})`,
+      `${c.id}  ${join(runDir, c.file)}  (${c.mediaType}, ${costText(c.provenance.costUsd, candidateCredits(c.provenance.calls))})`,
     );
     for (const r of c.reasons) {
       // A shadow check is recorded beside QA: its verdict is shown, but it filtered nothing.

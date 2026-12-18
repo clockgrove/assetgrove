@@ -15,7 +15,7 @@ import { Journal, withRunScope, type Clearance } from "../../src/runs/journal.ts
 import { SpendLedger } from "../../src/spend.ts";
 import { creditLine } from "../../src/commands/result.ts";
 import { compareReading } from "../../src/limits.ts";
-import { creditsOf, recordSpend } from "../../src/loop.ts";
+import { candidateCredits, recordSpend } from "../../src/loop.ts";
 import type { RunRecord } from "../../src/loop.ts";
 
 const CREDITS = [150, 130, 110];
@@ -169,7 +169,10 @@ test("a run record, its text and the limit note give Tripo in credits with the d
   const line = creditLine(run.credits![0]!);
   assert.match(line, /390 credits/);
   assert.match(line, /estimate from list prices/);
-  assert.deepEqual(creditsOf(records), { credits: 390, costEstimated: true });
+  assert.deepEqual(candidateCredits(records), {
+    credits: 390,
+    costEstimated: true,
+  });
   const priced = compareReading(
     { kind: "prepaid", usd: 100 },
     { balance: 900, unit: "credits", source: "tripo" },
@@ -207,7 +210,11 @@ test("a Tripo task that reports no consumed_credit keeps its estimate mark and s
   const line = creditLine(expected[0]!);
   assert.match(line, /credits unavailable/);
   assert.match(line, /estimate from list prices/);
-  assert.deepEqual(creditsOf([record]), { credits: 0, costEstimated: true, creditsUncounted: 1 });
+  assert.deepEqual(candidateCredits([record]), {
+    credits: 0,
+    costEstimated: true,
+    creditsUncounted: 1,
+  });
 });
 
 test("each spend total gives the credits of the calls it counts, past the daily window too", async () => {

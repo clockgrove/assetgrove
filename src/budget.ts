@@ -189,18 +189,21 @@ export class Budget {
   settle(
     reservation: Reservation,
     actualUsd: number,
-    requestId?: string,
-    ceiling?: SettleCeiling,
-    spend?: CreditUse,
+    options: {
+      requestId?: string | undefined;
+      ceiling?: SettleCeiling | undefined;
+      credits?: CreditUse | undefined;
+    } = {},
   ): Hold | undefined {
+    const { requestId, ceiling, credits } = options;
     if (reservation.settled) throw new Error("reservation already settled");
     reservation.settled = true;
     this.reserved -= reservation.amountUsd;
     this.spent += actualUsd;
-    if (spend !== undefined && ceiling !== undefined)
-      addCredits(this.creditSpend, ceiling.provider, actualUsd, spend);
+    if (credits !== undefined && ceiling !== undefined)
+      addCredits(this.creditSpend, ceiling.provider, actualUsd, credits);
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
-    this.ledger.settle(reservation.ledgerId, actualUsd, requestId, spend);
+    this.ledger.settle(reservation.ledgerId, actualUsd, { requestId, credits });
     if (ceiling === undefined) return undefined;
     // Every paid settle is checked, one at or under its estimate too: calls settling in any order
     // after an overshoot elsewhere can be the one that takes the spend past a cap (#1192).

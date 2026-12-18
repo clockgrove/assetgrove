@@ -23,7 +23,11 @@ import { OpenAICompatibleProvider } from "../gateway/openai-compatible.ts";
 import { ScriptedProvider } from "../gateway/scripted.ts";
 import type { Script } from "../gateway/scripted.ts";
 import { ELEVENLABS_BASE_URL, ElevenLabsProvider } from "../gateway/elevenlabs.ts";
-import { STABILITY_BASE_URL, StabilityProvider } from "../gateway/stability.ts";
+import {
+  DEFAULT_USD_PER_CREDIT,
+  STABILITY_BASE_URL,
+  StabilityProvider,
+} from "../gateway/stability.ts";
 import { TRIPO_BASE_URL, TRIPO_DOWNLOAD_HOSTS, TripoProvider } from "../gateway/tripo.ts";
 import { OPENROUTER_BASE_URL, OpenRouterProvider } from "../gateway/openrouter.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
@@ -118,6 +122,12 @@ export interface ProviderAdapter {
    * recorded.
    */
   account?: ProviderAccount;
+  /**
+   * Declared when the adapter meters its calls in its own credits, priced by
+   * `providers.<id>.usdPerCredit`, else `defaultUsdPerCredit` when it publishes one. With neither,
+   * its spend is reported in credits and its dollars are list-price estimates.
+   */
+  credits?: { defaultUsdPerCredit?: number };
   /** The hosts the adapter reaches when settings name no endpoint. */
   fixedHosts: string[];
   /** Whether it can run with `keyAttached`: sending no key and leaving the platform to attach it. */
@@ -328,6 +338,7 @@ export const openaiAdapter: ProviderAdapter = {
 
 export const tripoAdapter: ProviderAdapter = {
   id: "tripo",
+  credits: {},
   capabilities: ["model", "rig", "animate"],
   defaultKeyEnv: "TRIPO_API_KEY",
   // Tripo's console is one page: an account is opened and a key made on it.
@@ -366,6 +377,7 @@ export const tripoAdapter: ProviderAdapter = {
  */
 export const stabilityAdapter: ProviderAdapter = {
   id: "stability",
+  credits: { defaultUsdPerCredit: DEFAULT_USD_PER_CREDIT },
   capabilities: ["audio"],
   defaultKeyEnv: "STABILITY_API_KEY",
   account: {

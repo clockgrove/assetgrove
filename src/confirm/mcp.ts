@@ -139,9 +139,6 @@ interface Offer {
   label: string;
 }
 
-/** A rate form field may be left blank, so a form is valid without it. */
-const RATE_FIELD = /^rate\d+UsdPerCredit$/;
-
 /** True when an id can be shown as it is: no hex run of 12 or more characters, path or URI. */
 function isPlainId(id: string): boolean {
   return (
@@ -330,7 +327,7 @@ export function confirmForm(request: ConfirmRequest): ElicitRequestFormParams {
       requestedSchema: {
         type: "object",
         properties,
-        required: Object.keys(properties).filter((name) => !RATE_FIELD.test(name)),
+        required: Object.keys(properties),
       },
     };
   }

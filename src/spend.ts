@@ -80,7 +80,7 @@ export interface SpendLimitStatus {
   remainingUsd: number;
   /**
    * The credits behind `spentUsd`, per provider and basis, for calls whose provider meters in
-   * credits (Tripo): counted over the same reservations as `spentUsd`. Set by `status()` when any
+   * credits: counted over the same reservations as `spentUsd`. Set by `status()` when any
    * metered call is among them.
    */
   credits?: CreditSpend[];
@@ -301,6 +301,9 @@ interface Rec {
   live: boolean;
   /** Its place in the ledger among the reservations read. */
   seq: number;
+  provider: string;
+  /** What its settlement reports in credits, when its provider meters them. */
+  metered?: CreditUse;
 }
 
 /** The spend inside the daily window, on the work item, and on the target. */
@@ -313,6 +316,7 @@ class LedgerCache {
   private ino = 0;
   private recs = new Map<string, Rec>();
   private settled = new Map<string, number>();
+  private meters = new Map<string, CreditUse>();
   /** Dated reservations by time; those before `head` are outside the window. */
   private sorted: Rec[] = [];
   private head = 0;
@@ -335,6 +339,7 @@ class LedgerCache {
     this.offset = 0;
     this.recs.clear();
     this.settled.clear();
+    this.meters.clear();
     this.sorted = [];
     this.head = 0;
     this.since = Number.NEGATIVE_INFINITY;
@@ -365,7 +370,18 @@ class LedgerCache {
     for (const entry of entries) {
       if (entry.op === "settle") {
         this.settled.set(entry.id, entry.costUsd);
+        // A later settle with no credits (reconcile's, at the looked-up cost) keeps the credits
+        // and is no longer an estimate, as `entries()` reads it.
+        const prior = this.meters.get(entry.id);
+        const use =
+          entry.credits !== undefined
+            ? { credits: entry.credits, estimated: entry.estimated === true }
+            : prior !== undefined
+              ? { credits: prior.credits, estimated: entry.estimated === true }
+              : undefined;
+        if (use !== undefined) this.meters.set(entry.id, use);
         const rec = this.recs.get(entry.id);
+        if (rec !== undefined && use !== undefined) rec.metered = use;
         if (rec === undefined) continue;
         const delta = entry.costUsd - rec.cost;
         // As the whole-file check did, a reservation counts each earlier one at its last settlement,
@@ -387,6 +403,10 @@ class LedgerCache {
         target: entry.target,
         live: at > this.since,
         seq: this.seq++,
+        provider: entry.provider ?? "",
+        ...(this.meters.has(entry.id) && {
+          metered: this.meters.get(entry.id)!,
+        }),
       };
       this.recs.set(entry.id, rec);
       added.push({ id: entry.id, rec, before: [this.daily, this.item, this.project(target)] });
@@ -429,6 +449,24 @@ class LedgerCache {
       if (target !== undefined && rec.target === target) project += rec.cost;
     }
     return [daily, item, project];
+  }
+
+  /** The metered calls' credits over each limit's scope, the reservations its `spentUsd` counts. */
+  credits(target: string | undefined): Record<SpendLimitName, CreditSpend[]> {
+    const out: Record<SpendLimitName, CreditSpend[]> = {
+      daily: [],
+      "work-item": [],
+      project: [],
+    };
+    for (const rec of this.recs.values()) {
+      const use = rec.metered;
+      if (use === undefined) continue;
+      if (rec.live) addCredits(out.daily, rec.provider, rec.cost, use);
+      if (this.counts(rec)) addCredits(out["work-item"], rec.provider, rec.cost, use);
+      if (target !== undefined && rec.target === target)
+        addCredits(out.project, rec.provider, rec.cost, use);
+    }
+    return out;
   }
 
   private recost(rec: Rec, cost: number): void {
@@ -594,7 +632,7 @@ export class SpendLedger {
   status(): SpendStatus {
     this.cache.sync(this.path, this.now().getTime() - DAY_MS);
     const limits = this.limits(...this.cache.sums(this.target));
-    const credits = this.creditSpend();
+    const credits = this.cache.credits(this.target);
     return {
       ledger: this.path,
       caps: { ...this.options.caps },
@@ -605,35 +643,6 @@ export class SpendLedger {
       ),
       project: projectSpend(limits, 0) ?? null,
     };
-  }
-
-  /**
-   * The metered calls' credits over each limit's scope: the daily window, the work item and the
-   * target, the reservations each limit's `spentUsd` counts.
-   */
-  private creditSpend(): Record<SpendLimitName, CreditSpend[]> {
-    const since = this.now().getTime() - DAY_MS;
-    const entries = this.read();
-    const settles = new Map<string, Extract<Entry, { op: "settle" }>>();
-    const metered = new Map<string, number | null>();
-    for (const e of entries) {
-      if (e.op !== "settle") continue;
-      settles.set(e.id, e);
-      if (e.credits !== undefined) metered.set(e.id, e.credits);
-    }
-    const out: Record<SpendLimitName, CreditSpend[]> = { daily: [], "work-item": [], project: [] };
-    for (const e of entries) {
-      if (e.op !== "reserve" || !metered.has(e.id)) continue;
-      const settle = settles.get(e.id)!;
-      const use = { credits: metered.get(e.id)!, estimated: settle.estimated === true };
-      const provider = e.provider ?? "";
-      if (Date.parse(e.at) > since) addCredits(out.daily, provider, settle.costUsd, use);
-      if (this.workItem !== undefined && e.workItem === this.workItem)
-        addCredits(out["work-item"], provider, settle.costUsd, use);
-      if (this.target !== undefined && e.target === this.target)
-        addCredits(out.project, provider, settle.costUsd, use);
-    }
-    return out;
   }
 
   /**
@@ -780,17 +789,17 @@ export class SpendLedger {
   entries(): LedgerEntry[] {
     const entries = this.read();
     const settles = new Map<string, Extract<Entry, { op: "settle" }>>();
-    const creditsOf = new Map<string, number | null>();
+    const settledCredits = new Map<string, number | null>();
     for (const e of entries) {
       if (e.op !== "settle") continue;
       settles.set(e.id, e);
-      if (e.credits !== undefined) creditsOf.set(e.id, e.credits);
+      if (e.credits !== undefined) settledCredits.set(e.id, e.credits);
     }
     const out: LedgerEntry[] = [];
     for (const e of entries) {
       if (e.op !== "reserve") continue;
       const settle = settles.get(e.id);
-      const credits = creditsOf.get(e.id);
+      const credits = settledCredits.get(e.id);
       out.push({
         id: e.id,
         at: e.at,
@@ -814,15 +823,23 @@ export class SpendLedger {
    * Records what a reserved call actually cost, and the provider's own request ID for the call
    * when it gave one (reconcile looks the call up by it).
    */
-  settle(id: string, costUsd: number, requestId?: string, spend?: CreditUse): void {
+  settle(
+    id: string,
+    costUsd: number,
+    options: {
+      requestId?: string | undefined;
+      credits?: CreditUse | undefined;
+    } = {},
+  ): void {
+    const { requestId, credits } = options;
     this.append({
       op: "settle",
       id,
       at: this.now().toISOString(),
       costUsd,
       ...(requestId !== undefined && { requestId }),
-      ...(spend !== undefined && { credits: spend.credits }),
-      ...(spend?.estimated === true && { estimated: true }),
+      ...(credits !== undefined && { credits: credits.credits }),
+      ...(credits?.estimated === true && { estimated: true }),
     });
   }
 

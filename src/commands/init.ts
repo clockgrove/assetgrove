@@ -62,8 +62,8 @@ with a setup unsupported for paid runs paid-runs (refused when this process sees
 its environment, else a notice), settings (needs-person: the
 agent calls settings_change once with the caps and a limit for each provider of the step's
 providerIds, which are the settings' provider entries, else the adapter whose entry a confirmed
-limit creates, and a rates entry {provider} for each id of its rates (the Tripo ids with no
-usdPerCredit), so the form asks the person for the rate once; one left blank stays unset; its suggestedRoles and suggestedRoutes are the roles and routes entries the person
+limit creates, and a rates entry {provider} for each id of its rates (the ids whose adapter meters in
+credits with no default rate and no usdPerCredit), so the form asks the person for the rate once; one left blank stays unset; its suggestedRoles and suggestedRoutes are the roles and routes entries the person
 adds by hand, exactly as given, so that no operation is left to two providers, both empty when the
 settings need none, and its promptPolicyRoute {provider, model, measured} the prompt-policy
 check's route with them), spend-check (to-run)

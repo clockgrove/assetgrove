@@ -441,7 +441,7 @@ export interface CallRecord {
   costUsd: number;
   costSource: "provider" | "estimate";
   /**
-   * The credits the call consumed in the provider's own unit (Tripo); null when the provider
+   * The credits the call consumed in the provider's own unit, for a provider whose adapter meters in credits; null when the provider
    * meters in credits but reported no count for the call.
    */
   credits?: number | null;

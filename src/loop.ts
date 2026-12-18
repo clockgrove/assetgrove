@@ -272,7 +272,7 @@ export interface RunRecord {
   capSource?: CapSource;
   estimateUsd: number;
   spentUsd: number;
-  /** What the run spent in a provider's own credits where its calls report them (Tripo). */
+  /** What the run spent in a provider's own credits where its calls report them. */
   credits?: CreditSpend[];
   requested: number;
   /**
@@ -745,7 +745,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           candidate: index + 1,
           reasons: qa.reasons,
           costUsd: call.records.reduce((sum, r) => sum + r.costUsd, 0),
-          ...creditsOf(call.records),
+          ...candidateCredits(call.records),
           artifacts,
           ...(artifactNames.length > 0 && { artifactNames }),
           id,
@@ -835,7 +835,7 @@ export function recordSpend(run: RunRecord, budget: Budget): void {
  * The credits a candidate's calls consumed, whether any of them settled at a list estimate, and
  * how many metered calls reported no credit count.
  */
-export function creditsOf(calls: Array<{ credits?: number | null; costSource: string }>): {
+export function candidateCredits(calls: Array<{ credits?: number | null; costSource: string }>): {
   credits?: number;
   costEstimated?: boolean;
   creditsUncounted?: number;

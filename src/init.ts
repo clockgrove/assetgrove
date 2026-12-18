@@ -299,7 +299,7 @@ export interface InitStep {
   promptPolicyRoute?: RouteSuggestion["promptPolicy"];
   /** For the settings step: the ids a `settings_change` limit takes as `provider` under these settings. */
   providerIds?: string[];
-  /** For the settings step: the Tripo ids among `providerIds` whose settings have no `usdPerCredit`. */
+  /** For the settings step: the ids among `providerIds` whose adapter meters in credits with no default rate and whose settings have no `usdPerCredit`. */
   rates?: string[];
   /** For the retention notice: how a reference image leaves for a provider (src/image/sent.ts). */
   referenceImages?: { orientation: "applied"; metadata: "removed" };
@@ -920,11 +920,14 @@ export async function initProject(
     );
   const providers = options.providers ?? [];
   const providerIds = limitProviderIds(context.settings, providers, adapters);
-  const rates = providerIds.filter(
-    (id) =>
-      adapterOf(id, context.settings.providers[id] ?? {}, adapters)?.id === "tripo" &&
-      context.settings.providers[id]?.usdPerCredit === undefined,
-  );
+  const rates = providerIds.filter((id) => {
+    const credits = adapterOf(id, context.settings.providers[id] ?? {}, adapters)?.credits;
+    return (
+      credits !== undefined &&
+      credits.defaultUsdPerCredit === undefined &&
+      context.settings.providers[id]?.usdPerCredit === undefined
+    );
+  });
   const projection = {
     asked: providers,
     ...(context.env && { env: context.env }),
@@ -1012,7 +1015,7 @@ export async function initProject(
       status: "needs-person",
       tool: "settings_change",
       command: "settings change",
-      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""}${rates.length > 0 ? ` For ${rates.join(", ")} the agent adds a rates entry per id ({provider}, no value, or the person's rate) to that same settings_change call, so the form asks the person once; a rate left blank stays unset, and Tripo spend and balance are then reported in credits, with dollar figures only estimates from list prices.` : ""} Provider endpoints, roles and routes are the person's hand edits per docs/settings.md. ${routing}${unmeasured}`,
+      detail: `The agent calls settings_change once so the person declares the caps and every provider's limit; only their one confirmation writes ${context.settings.path}.${providerIds.length > 0 ? ` Its limits argument takes one entry per provider, {provider, kind, usd, period}, with provider among ${providerIds.join(", ")} (providerIds); on the command line each is --limit provider=<id>,kind=<kind>,usd=<usd>,period=<period>. A limit confirmed for an id with no entry in the settings creates the entry.` : ""}${rates.length > 0 ? ` For ${rates.join(", ")} the agent adds a rates entry per id ({provider}, no value, or the person's rate) to that same settings_change call, so the form asks the person once; a rate left blank stays unset, and the spend and balance of those providers are then reported in credits, with dollar figures only estimates from list prices.` : ""} Provider endpoints, roles and routes are the person's hand edits per docs/settings.md. ${routing}${unmeasured}`,
       ...(providerIds.length > 0 && { providerIds }),
       ...(rates.length > 0 && { rates }),
       suggestedRoles: suggested.roles,

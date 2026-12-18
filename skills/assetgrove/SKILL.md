@@ -11,7 +11,7 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 ## Contract
 
-- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` says whether the person answered.
+- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled` or `unavailable`.
 - Logs go to stderr. A command prompts only when stdin and stderr are a terminal, never in an agent's shell: a command that needs a person exits 8.
 - `assetgrove --help` lists the commands. `assetgrove <command> --help` prints one command's usage and rules; with `--json`, its `usage` field holds the text. `--version` prints the version.
 
@@ -31,10 +31,10 @@ Headless settings are the operator's, never an agent's. Without a delegation, th
 
 ### Delegation
 
-Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init`, `doctor` and `settings show` show it. Within a listed scope, the agent's own call answers the confirmation; its record has method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
+Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init`, `doctor` and `settings show` show it. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person. Its record has method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
 
-- `pick`: `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` per batch entry), else exit 2. A pick with `--labels` is never delegated.
-- `spend`: Spend confirmations only; caps and limits apply.
+- `pick`: `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` in every batch entry), else exit 2. A pick with `--labels` is never delegated.
+- `spend`: Spend confirmations only. Every cap and limit still applies.
 - `command`: The exact hash of a gated command (a validator, a material command, a provider script, a pack tool), for that run only.
 
 `approve`, `library adopt`, `card accept`, `write-families`, a borderline prompt-policy clearance and `settings change` are never delegated. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#delegation).
@@ -43,7 +43,7 @@ Codex cloud tasks confirm through [GitHub approval](references/github-approval.m
 
 ## Packs
 
-`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list omit them and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` installs the version core loads, proposes the settings change listing it (one confirmation) and runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup; `assetgrove extensions` shows each download's size first.
+`find`, `search index` and `search status` need the `@clockgrove/assetgrove-search` package, listed by a person under `extensions` in the developer settings. Without it, help and the tool list omit them and a call exits 2 `extension_unavailable`. Its [assetgrove-search](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-search/skills/assetgrove-search/SKILL.md) skill describes them. `assetgrove extensions add <name>` installs the version core loads, proposes the settings change listing it (one confirmation, with caps and provider limits) and runs its setup. `assetgrove extensions setup <name>` reruns a pack's setup, such as the search model download; `assetgrove extensions` shows each download's size first.
 
 The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio`, built by a pinned headless Godot. Its [assetgrove-godot](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) skill describes them.
 
@@ -156,7 +156,7 @@ Decide on the exit and `error.code`, not the message.
 - 5: no candidate passed, or a check failed.
 - 6: a hand-off preset's check or the target's validator rejected what was written; `error.problems` lists each. Or `library check` found records that disagree. Or a stored file's bytes are wrong or missing.
 - 7: the provider's output grant, or a third-party origin's terms, do not allow the output. Nothing is written.
-- 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
+- 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). A blocklist refusal spends nothing; a model-check refusal, only that check. Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
 
 A model-backed QA check (a vision verdict, identity flicker, holes, look-dev markings) filters only where it is measured stable on the run's model. Otherwise its reasons are advisory: marked `shadow`, never filtering a candidate or causing an exit 5. The run's `filtering: [{check, state, cause?}]` says which: `state` is `filtering` or `advisory`, and `cause` is `no-entry` or `model-differs`.
 

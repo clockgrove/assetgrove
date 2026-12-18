@@ -352,12 +352,10 @@ export class Caller {
         const failed = error instanceof ProviderError ? error : undefined;
         const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
         const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-        const hold = this.budget.settle(
-          reservation,
-          spent,
-          failed?.requestId,
-          billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-        );
+        const hold = this.budget.settle(reservation, spent, {
+          requestId: failed?.requestId,
+          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+        });
         if (hold !== undefined)
           this.log(
             `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
@@ -376,15 +374,14 @@ export class Caller {
     // The provider's own request ID ties the ledger entry to the provider's usage (reconcile).
     const providerId = result.requestIdSource === "local" ? undefined : result.requestId;
     // A paid call settled above its estimate holds later paid runs only when it breaks a confirmed cap.
-    const hold = this.budget.settle(
-      reservation,
-      costUsd,
-      providerId,
-      billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-      result.credits !== undefined
-        ? { credits: result.credits, estimated: reported === undefined }
-        : undefined,
-    );
+    const hold = this.budget.settle(reservation, costUsd, {
+      requestId: providerId,
+      ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+      credits:
+        result.credits !== undefined
+          ? { credits: result.credits, estimated: reported === undefined }
+          : undefined,
+    });
     if (hold !== undefined)
       this.log(
         `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
@@ -598,11 +595,9 @@ export class Caller {
       // A failed job may still have been billed: it keeps what was reserved, unless the provider
       // looks up its cost and says it charged nothing.
       const charged = await call.failedCost?.(handle).catch(() => undefined);
-      this.budget.settle(
-        reservation,
-        charged === 0 ? 0 : reservation.amountUsd,
-        charged === 0 ? handle : undefined,
-      );
+      this.budget.settle(reservation, charged === 0 ? 0 : reservation.amountUsd, {
+        requestId: charged === 0 ? handle : undefined,
+      });
       entry = save({ ...entry, failed: true });
       if (entry.attempt >= JOB_ATTEMPTS)
         throw new ProviderError(
