@@ -861,7 +861,7 @@ The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequir
 - With no answer in time, the call runs again with no form channel and exits 8 `confirmation_required`. An unanswered form is never recorded.
 - Five minutes lets a person read a contact sheet without a client that never shows the form (#647) stalling. The SDK's legacy shim would end a timed-out call with untyped error text, not exit 8.
 
-### What the form shows
+## A confirmation form shows typed fields whole (#1210)
 
 The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, so ids, hashes, paths and URIs are left out by construction. Text is only control-character-escaped, never cut or filtered; filtering free text deleted real words ("Labels: pose:idle, facing left" lost "pose:idle").
 
