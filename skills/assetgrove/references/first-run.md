@@ -59,7 +59,7 @@ Do this per provider, only when the next step first calls it: usually `vercel-ai
 ## 7. Each subject in 3D
 
 1. Step 5 for `tripo`, which receives the painted pictures, not the photos.
-2. Write each `character-3d` spec ([3D characters](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md)). `estimate` each `stage` and read `plan.clips`: start with the families whose `delivery` is `direct`, and say which may come back missing (`map`) or will (`cannot`), offering them later.
+2. Write each `character-3d` spec ([3D specs](specs-3d.md)). `estimate` each `stage` and read `plan.clips`: start with the families whose `delivery` is `direct`, and say which may come back missing (`map`) or will (`cannot`), offering them later.
 3. After the step 6 picks, say the price, then call `spend_batch` with every subject's `stage` run and call each run.
 4. Send the `previews`: each `.usdz` turns in the chat, and from Files stands in their room at real size. Say which to skip and why, report `unusableSpend`, and call `pick` (or `pick_batch`) with the game as `target`.
 

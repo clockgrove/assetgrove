@@ -1,0 +1,42 @@
+# 3D specs
+
+A spec is the JSON file `stage --spec` reads. A malformed or refused field exits 2 before any spend, `--dry-run` included.
+
+## `character-3d`
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `kind` | yes | `"character-3d"`. |
+| `assetId` | yes | The asset's id. It names the candidates and the handed-off files. |
+| `subject` | no | The bible subject whose approved references are sent. Defaults to `assetId`. A subject with no possible `front` reference exits 2: run `turnaround`. |
+| `gait` | yes | `biped` or `quadruped`. It chooses the rig. |
+| `clips` | no | Distinct lower-case animation family names, such as `idle` and `walk`. Default none. Read `plan.clips` of `stage --dry-run`. |
+| `heightM` | no | Positive metres the model is scaled to and checked against. Unset keeps the provider's units as metres. |
+| `tier` | no | A tier of the profile's `model3d.tiers`. Its budgets replace the keys it declares. |
+| `tierClass` | no | `character` or `prop`: the class that class-nested budgets and tiers are read under. Class-nested budgets default to `character`. A class-nested tier needs it set. |
+| `look` | no | The bible look whose references and notes apply. |
+| `fields` | no | Values the profile's manifest template reads as `spec.fields.*`. |
+
+```json
+{"kind": "character-3d", "assetId": "fern", "gait": "biped"}
+```
+
+## `prop-3d`
+
+| Field | Required | What it is |
+| --- | --- | --- |
+| `kind` | yes | `"prop-3d"`. |
+| `assetId` | yes | The asset's id. It names the candidates and the handed-off files. |
+| `subject` | no | The bible subject whose approved references are sent. Defaults to `assetId`. A subject with no possible `front` reference exits 2: run `turnaround`. |
+| `heightM` | one of `heightM`, `bounds` | Positive metres tall. The model is scaled uniformly to fit. |
+| `bounds` | one of `heightM`, `bounds` | `{ "widthM": 1, "heightM": 1, "depthM": 1 }`, positive metres. Width is across the profile's `forward` axis, depth along it. Scaled uniformly to fit. |
+| `tier` | no | A tier of the profile's `model3d.tiers`. Its budgets replace the keys it declares. |
+| `tierClass` | no | `character` or `prop`, as for a character. Defaults to `prop`. |
+| `look` | no | The bible look whose references and notes apply. |
+| `fields` | no | Values the profile's manifest template reads as `spec.fields.*`. |
+
+```json
+{"kind": "prop-3d", "assetId": "bench", "heightM": 0.8}
+```
+
+Give exactly one of `heightM` and `bounds`. `gait` and `clips` are refused for a prop (exit 2), and so is `stage --note`.

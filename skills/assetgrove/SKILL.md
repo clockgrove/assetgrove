@@ -57,9 +57,11 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
 3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
 
-`--bible` is the target's `.assetgrove/art-direction/BIBLE.md`. `stage`, `generate-sheet`, `import` and `look-dev` also need reference images of the subject and, for 2D, a `perspective` sample. A bible fresh from `init` has neither, so use `plan` and `apply` until the person adds them. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md).
+`--bible` is the target's `.assetgrove/art-direction/BIBLE.md`. `stage`, `generate-sheet`, `import` and `look-dev` also need reference images of the subject and, for 2D, a `perspective` sample. A bible fresh from `init` has neither: use `plan` and `apply` until the person adds them. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md).
 
 ### Stage candidates
+
+Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md).
 
 1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
 2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give them the id, then rerun.
@@ -67,7 +69,7 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 
 ### Before a pick
 
-Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
+Before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
 
 New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
 
