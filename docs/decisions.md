@@ -883,7 +883,7 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 
 - **`declared` settles at the route's estimate, the ceiling**, or at the adapter's lower estimate. `reported` settles at the reported cost.
 - **`paid` is computed by core.** A provider is paid unless its settings entry says `free` and its `baseURL` passes `isLoopback` (`src/settings.ts`). `createProvider` overwrites every billing's `paid`, so a pack cannot call itself free.
-- **Holds above the ceiling.** A paid call that settles above its route's estimate appends a spend hold (`reason: "settle-above-ceiling"`). Every later paid run exits 3 `spend_hold` until a person acknowledges it.
+- **Holds above the ceiling.** Changed in #1192: a paid call that settles above its route's estimate appends a spend hold (`reason: "cap-broken"`) only when the spend then breaks a confirmed cap (run, work item or daily). Within the caps it is counted and reported as an overrun. A hold makes every later paid run exit 3 `spend_hold` until a person acknowledges it, and says why. Older `settle-above-ceiling` holds still block.
 - **`estimate` only lowers.** Core reserves the lower of a provider's `estimate(request, kind)` and the ceiling. An estimate above the ceiling exits 3 `cap_refused`, naming `routes.<operation>.estimatedCostUsd`.
 - A billing missing either field, or naming another value, is refused when the provider is made.
 

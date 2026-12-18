@@ -6,8 +6,9 @@
  * top-up changes nothing. Other providers record `unavailable`. Only calls whose ledger cost came
  * from the provider (`costSource` "provider") are compared; a call the ledger settled at the
  * route's estimate is settled to the looked-up cost instead, and is on neither side; a looked-up cost
- * above the route's estimate (the reservation's `ceilingUsd`) appends a `settle-above-ceiling` hold,
- * as a settle above it at the call does (src/budget.ts). A gap above
+ * above the route's estimate (the reservation's `ceilingUsd`) appends a `cap-broken` hold only when
+ * the run's spend then passes a confirmed cap (the run's, the daily or the work item's), as a settle
+ * above it at the call does (src/budget.ts, #1192); within the caps it is counted and no more. A gap above
  * max(`reconcile.marginUsd`, `reconcile.marginPct`% of the ledger spend; both default to 0, a
  * person's policy) appends a hold (src/spend.ts), and every paid run is refused until a person
  * acknowledges it. A per-call lookup the provider cannot answer yet is recorded as pending in
@@ -90,6 +91,8 @@ interface PendingCall {
   /** The call's route and its estimate, the most it may cost; absent in older pending records. */
   route?: string;
   ceilingUsd?: number;
+  /** The work item the reservation counted against; absent when it named none. */
+  workItem?: string;
 }
 
 interface PendingRecord {
@@ -182,7 +185,14 @@ function compare(
   if (gapUsd <= marginUsd + EPSILON) return entry;
   const hold = appendHold(
     ctx.settings.stateDir,
-    { provider: base.provider, runId: base.runId, ledgerUsd, providerUsd, gapUsd },
+    {
+      provider: base.provider,
+      runId: base.runId,
+      ledgerUsd,
+      providerUsd,
+      gapUsd,
+      why: `the provider's usage is $${providerUsd.toFixed(4)} and the ledger's $${ledgerUsd.toFixed(4)}, a gap of $${gapUsd.toFixed(4)}, above the $${marginUsd.toFixed(4)} reconcile margin`,
+    },
     nowOf(ctx),
   );
   return { ...entry, status: "held", holdId: hold.id };
@@ -288,6 +298,7 @@ export async function finishRunReconcile(
               costSource: journaled.costSource,
               route: call.route,
               ceilingUsd: call.ceilingUsd,
+              ...(call.workItem !== undefined && { workItem: call.workItem }),
             });
           }
         }
@@ -357,7 +368,19 @@ async function perCall(
         ledger.settle(call.id, cost, call.requestId);
         // Settled above its route's estimate: held as a settle at the call would be (src/budget.ts).
         const ceilingUsd = call.ceilingUsd ?? call.ledgerUsd;
-        if (cost > ceilingUsd + EPSILON)
+        const broken =
+          cost > ceilingUsd + EPSILON
+            ? (call.workItem === undefined
+                ? ledger
+                : SpendLedger.fromSettings(ctx.settings, { env: {}, workItem: call.workItem })
+              ).brokenCap(
+                ledger.runCalls(runId).reduce((sum, c) => sum + c.costUsd, 0),
+                ctx.settings.caps.runUsd,
+              )
+            : undefined;
+        if (broken !== undefined) {
+          const usd = (n: number) => `$${n.toFixed(4)}`;
+          const where = call.route === undefined ? "a call" : `a call on route ${call.route}`;
           ceilingHolds.push(
             appendHold(
               ctx.settings.stateDir,
@@ -367,12 +390,17 @@ async function perCall(
                 ledgerUsd: ceilingUsd,
                 providerUsd: cost,
                 gapUsd: cost - ceilingUsd,
-                reason: "settle-above-ceiling",
+                reason: "cap-broken",
                 ...(call.route !== undefined && { route: call.route }),
+                cap: broken.cap,
+                capUsd: broken.capUsd,
+                spentUsd: broken.spentUsd,
+                why: `${where} was found to cost ${usd(cost)}, above its ${usd(ceilingUsd)} estimate, and ${broken.says}`,
               },
               nowOf(ctx),
             ).id,
           );
+        }
       }
       settled++;
       // The pending record keeps the settled cost, so a retry finds nothing left to settle.

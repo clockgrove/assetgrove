@@ -149,8 +149,9 @@ export class Budget {
   /**
    * Releases the reservation and records what was actually spent, with the provider's request ID
    * for the call when it gave one. With a `ceiling`, a ledger reservation that settles above the
-   * route's estimate appends a spend hold, as a reconcile mismatch does, and returns it; a cost at
-   * or under the estimate settles with no hold.
+   * route's estimate is recorded and counted against the caps; it appends a spend hold, and returns
+   * it, only when the spend then breaks a confirmed cap (the run's, or a ledger limit, #1192). A
+   * cost at or under the estimate, or an overshoot within the caps, settles with no hold.
    */
   settle(
     reservation: Reservation,
@@ -165,14 +166,21 @@ export class Budget {
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
     this.ledger.settle(reservation.ledgerId, actualUsd, requestId);
     if (ceiling === undefined || actualUsd <= ceiling.ceilingUsd + 1e-9) return undefined;
+    const broken = this.ledger.brokenCap(this.spent, this.capUsd);
+    if (broken === undefined) return undefined;
+    const usd = (n: number) => `$${n.toFixed(4)}`;
     return this.ledger.hold({
       provider: ceiling.provider,
       runId: currentRunScope()?.journal?.runId ?? "",
       ledgerUsd: ceiling.ceilingUsd,
       providerUsd: actualUsd,
       gapUsd: actualUsd - ceiling.ceilingUsd,
-      reason: "settle-above-ceiling",
+      reason: "cap-broken",
       route: ceiling.route,
+      cap: broken.cap,
+      capUsd: broken.capUsd,
+      spentUsd: broken.spentUsd,
+      why: `a call on route ${ceiling.route} settled at ${usd(actualUsd)}, above its ${usd(ceiling.ceilingUsd)} estimate, and ${broken.says}`,
     });
   }
 
