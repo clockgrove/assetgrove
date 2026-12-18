@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { pickRequest } from "../src/commands/pick.ts";
@@ -157,6 +157,81 @@ test("--dry-run forecasts every 3D call with no key, within $5 for 4 candidates"
   const over = await cli(["stage", ...w.base, "--dry-run", "--cap", "1", "--json"]);
   assert.equal(over.code, 3);
   assert.equal(doc(over)["error"].code, "cap_refused");
+});
+
+test("the skill's 3D spec guide names every field the 3D generators read, and its examples stage (#1185)", async () => {
+  const guide = await readFile(
+    fileURLToPath(new URL("../skills/assetgrove/references/specs-3d.md", import.meta.url)),
+    "utf8",
+  );
+  const refused = { gait: "biped", clips: ["idle"] };
+  for (const kind of ["character-3d", "prop-3d"]) {
+    const section = guide.split(/^## /m).find((s) => s.startsWith(`\`${kind}\``)) ?? "";
+    const fields = [...section.matchAll(/^\| `([A-Za-z]+)` \|/gm)].map((m) => m[1] as string);
+    const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(section)?.[1] ?? "");
+    assert.deepEqual(
+      Object.keys(example).filter((k) => !fields.includes(k)),
+      [],
+    );
+    const w = await world();
+    // The world's bible subject is fern, so the asset id is the only key the example changes.
+    const put = (extra: Record<string, unknown> = {}) =>
+      writeFile(
+        join(w.dir, "spec.json"),
+        JSON.stringify({ ...example, assetId: "fern", ...extra }),
+      );
+    await put();
+    const read = new Set<string>();
+    const parse = JSON.parse;
+    const limit = Error.stackTraceLimit;
+    // The spec reaches the generators only through readJson, so a probe on JSON.parse sees every read.
+    mock.method(JSON, "parse", (text: string, ...rest: [never]) => {
+      const value = parse(text, ...rest);
+      if (value?.assetId !== "fern" || value.kind !== kind) return value;
+      return new Proxy(value, {
+        get(target, key, receiver) {
+          Error.stackTraceLimit = 100;
+          const stack = new Error().stack ?? "";
+          Error.stackTraceLimit = limit;
+          if (typeof key === "string" && /[\\/]src[\\/]model3d[\\/]/.test(stack)) read.add(key);
+          return Reflect.get(target, key, receiver);
+        },
+      });
+    });
+    try {
+      const dry = await cli(["stage", ...w.base, "--dry-run", "--json"]);
+      assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+      // In this process, not a child: a provider script with an env of its own spawns one the probe cannot see.
+      const keys = ["VERCEL_AI_GATEWAY_API_KEY", "TRIPO_API_KEY", "MESHY_API_KEY"];
+      const saved = keys.map((k) => [k, process.env[k]] as const);
+      for (const k of keys) delete process.env[k];
+      const run = await runCli([
+        "stage",
+        ...w.base,
+        "--runs",
+        w.runs,
+        "--provider-script",
+        SCRIPT,
+        "--candidates",
+        "1",
+        "--json",
+      ]).finally(() => {
+        for (const [k, v] of saved) if (v !== undefined) process.env[k] = v;
+      });
+      assert.equal(run.code, 0, run.stdout + run.stderr);
+      assert.equal(doc(run)["candidates"].length, 1);
+      assert.notEqual(read.size, 0);
+      const undocumented = [...read].filter((f) => !fields.includes(f)).sort();
+      for (const key of undocumented) {
+        assert.ok(section.includes(`\`${key}\``), `${kind} guide does not name ${key}`);
+        await put({ [key]: refused[key as keyof typeof refused] });
+        const bad = await cli(["stage", ...w.base, "--dry-run", "--json"]);
+        assert.equal(bad.code, 2, `${kind} reads ${key} without documenting it: ${bad.stdout}`);
+      }
+    } finally {
+      mock.restoreAll();
+    }
+  }
 });
 
 test("--dry-run says of each requested clip family whether it is delivered, mapped or missing (#1090)", async () => {
