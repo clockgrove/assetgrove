@@ -1381,8 +1381,8 @@ export default {
   { tool: "extensions", prepare: async () => ({}) },
   {
     tool: "doctor",
-    // The target has no Git LFS hooks set, so doctor is not ready: exit 2 not_ready.
-    exitCode: 2,
+    // The target has no Git LFS hooks set, which blocks only a push (#1199): doctor is ready, exit 0.
+    exitCode: 0,
     prepare: async () => {
       const profile = join(work, "library-profile.json");
       await writeFile(profile, JSON.stringify(syntheticProfile()));
