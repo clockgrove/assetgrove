@@ -16,7 +16,7 @@ import type { Billing, GenerationProvider, VisionRequest } from "../../src/gatew
 import type { Script } from "../../src/gateway/scripted.ts";
 import { CORE_ADAPTERS, corePaid, createProvider } from "../../src/providers/adapter.ts";
 import type { ProviderAdapter } from "../../src/providers/adapter.ts";
-import { finishRunReconcile } from "../../src/reconcile.ts";
+import { finishRunReconcile, retryPending } from "../../src/reconcile.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
@@ -211,6 +211,152 @@ test("a looked-up cost above the route's estimate holds only when it breaks the 
         assert.equal(holds.length, 0, what);
       }
     }
+  }
+});
+
+/** Two estimate-sourced calls of one run whose costs the provider reports as `costs`, in order. */
+async function twoLookedUp(w: Awaited<ReturnType<typeof world>>, costs: readonly number[]) {
+  const ids: string[] = [];
+  const script = paidScript({
+    settle: "declared",
+    reconcile: "lookup",
+    callCost: (id: string) => costs[ids.indexOf(id)],
+  });
+  const configured = createProvider(
+    "scripted",
+    { limit: { kind: "prepaid", usd: 100 } },
+    { script },
+  );
+  const routes = {
+    still: { provider: "scripted", model: "m-1", estimatedCostUsd: CEILING },
+  } as unknown as Routes;
+  const caller = new Caller({
+    provider: configured.provider,
+    providerName: "scripted",
+    budget: new Budget(5, w.ledger),
+    routes,
+  });
+  await withRunScope({ journal: new Journal(w.runDir, RUN_ID), clearance }, async () => {
+    for (const prompt of ["a lantern", "a kettle"]) await caller.image("still", prompt, []);
+  });
+  for (const record of caller.records) ids.push(record.requestId!);
+  return configured;
+}
+
+test("reconcile settles every looked-up cost before it judges the caps", async () => {
+  for (const [costs, held] of [
+    // $0.09 in all under a $0.10 cap, though the first lookup alone puts $0.11 against it.
+    [[0.06, 0.03], false],
+    [[0.06, 0.055], true],
+  ] as const) {
+    const what = `lookups at ${costs.join(" and ")}`;
+    const w = await world();
+    w.settings.caps.runUsd = 0.1;
+    const configured = await twoLookedUp(w, costs);
+    const [entry] = await finishRunReconcile(
+      { settings: w.settings, providers: [configured] },
+      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"] },
+    );
+    assert.deepEqual(
+      entry?.corrected?.map((c) => [c.estimateUsd, c.costUsd]),
+      costs.map((c) => [CEILING, c]),
+      `${what}: the result reports each estimate and its cost`,
+    );
+    const holds = existsSync(join(w.stateDir, HOLDS_FILE)) ? readHolds(w.stateDir) : [];
+    assert.equal(holds.length, held ? 1 : 0, what);
+    assert.equal(entry?.status, held ? "held" : "reconciled", what);
+    if (held) {
+      assert.equal(holds[0]?.cap, "run", what);
+      assert.equal(entry?.why, holds[0]?.why, `${what}: the result says why`);
+      assert.match(entry?.why ?? "", /\$0\.1150 of its \$0\.10 cap/, what);
+    }
+  }
+});
+
+test("reconcile judges a looked-up cost against the caps the run confirmed, pending or not", async () => {
+  for (const pending of [false, true]) {
+    const what = pending ? "a retried lookup" : "the run's end";
+    const w = await world();
+    let reported = !pending;
+    const script = paidScript({
+      settle: "declared",
+      reconcile: "lookup",
+      callCost: () => (reported ? 0.75 : undefined),
+    });
+    const { configured } = await still(script, w);
+    // The settings allow $10; the person confirmed $0.50 for the run.
+    const [entry] = await finishRunReconcile(
+      { settings: w.settings, providers: [configured] },
+      { runId: RUN_ID, runDir: w.runDir, providers: ["scripted"], caps: { runUsd: 0.5 } },
+    );
+    let result = entry;
+    if (pending) {
+      assert.equal(entry?.status, "pending", what);
+      reported = true;
+      [result] = await retryPending({ settings: w.settings, providers: [configured] });
+    }
+    assert.equal(result?.status, "held", what);
+    const [hold] = readHolds(w.stateDir);
+    assert.deepEqual([hold?.cap, hold?.capUsd], ["run", 0.5], what);
+    assert.match(result?.why ?? "", /\$0\.7500, above its \$0\.0500 estimate/, what);
+    assert.deepEqual(
+      result?.corrected?.map((c) => [c.estimateUsd, c.costUsd]),
+      [[CEILING, 0.75]],
+      what,
+    );
+  }
+  // A profile's lower daily limit, carried with the run, is the one judged.
+  const w = await world();
+  const { configured } = await still(
+    paidScript({ settle: "declared", reconcile: "lookup", callCost: () => 0.75 }),
+    w,
+  );
+  const [entry] = await finishRunReconcile(
+    { settings: w.settings, providers: [configured] },
+    {
+      runId: RUN_ID,
+      runDir: w.runDir,
+      providers: ["scripted"],
+      caps: { runUsd: 10, limits: { dailyUsd: 0.5, workItemUsd: 100 } },
+    },
+  );
+  assert.equal(entry?.status, "held");
+  assert.equal(readHolds(w.stateDir)[0]?.cap, "daily");
+});
+
+test("concurrent calls hold on whichever settle takes the spend past the run cap", async () => {
+  const w = await world();
+  const budget = new Budget(0.1, w.ledger);
+  const ceiling = { ceilingUsd: CEILING, provider: "scripted", route: ROUTE };
+  const first = budget.reserve(CEILING, "the first call", ROUTE);
+  const second = budget.reserve(CEILING, "the second call", ROUTE);
+  assert.equal(budget.settle(first, 0.06, undefined, ceiling), undefined, "$0.06 of $0.10");
+  // The second meets its estimate, yet it is the settle that breaks the cap.
+  const hold = budget.settle(second, 0.05, undefined, ceiling);
+  assert.equal(hold?.cap, "run");
+  assert.ok(Math.abs((hold?.spentUsd ?? 0) - 0.11) < 1e-9);
+  assert.match(hold?.why ?? "", /within its \$0\.0500 estimate/);
+  assert.equal(readHolds(w.stateDir).length, 1, "one hold for one broken cap");
+});
+
+test("a ledger limit is judged on settled spend, not on reservations still open", async () => {
+  for (const [secondUsd, held] of [
+    [0.03, false],
+    [0.05, true],
+  ] as const) {
+    const what = `the second call at $${secondUsd}`;
+    const w = await world();
+    w.settings.caps.dailyUsd = 0.1;
+    const ledger = SpendLedger.fromSettings(w.settings, { env: {} });
+    const budget = new Budget(10, ledger);
+    const ceiling = { ceilingUsd: CEILING, provider: "scripted", route: ROUTE };
+    const first = budget.reserve(CEILING, "the first call", ROUTE);
+    const second = budget.reserve(CEILING, "the second call", ROUTE);
+    // $0.06 settled and $0.05 still reserved: $0.11 against the $0.10 daily limit, but not spent.
+    assert.equal(budget.settle(first, 0.06, undefined, ceiling), undefined, what);
+    const hold = budget.settle(second, secondUsd, undefined, ceiling);
+    assert.equal(hold?.cap, held ? "daily" : undefined, what);
+    assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), held, what);
   }
 });
 

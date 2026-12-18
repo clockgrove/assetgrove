@@ -360,6 +360,20 @@ class LedgerCache {
     return this.workItem !== undefined && rec.workItem === this.workItem;
   }
 
+  /** What the reservations not yet settled count in each sum: reserved, not yet spent. */
+  openSums(target: string | undefined): Sums {
+    let daily = 0;
+    let item = 0;
+    let project = 0;
+    for (const [id, rec] of this.recs) {
+      if (this.settled.has(id)) continue;
+      if (rec.live) daily += rec.cost;
+      if (this.counts(rec)) item += rec.cost;
+      if (target !== undefined && rec.target === target) project += rec.cost;
+    }
+    return [daily, item, project];
+  }
+
   /** The sums, added up afresh in ledger order when adjusting may have left them off in the last digits. */
   sums(target: string | undefined): Sums {
     if (!this.drifted) return [this.daily, this.item, this.project(target)];
@@ -547,20 +561,64 @@ export class SpendLedger {
     };
   }
 
-  /** The confirmed cap passed, the run's (`runSpentUsd` of `runCapUsd`) first, else a limit here. */
-  brokenCap(runSpentUsd: number, runCapUsd: number): BrokenCap | undefined {
-    return brokenCap(runSpentUsd, runCapUsd, this);
+  /**
+   * The confirmed cap a settle has just broken, the run's (`runSpentUsd` of `runCapUsd`) first,
+   * else a limit here; `addedUsd` is what the settle added, so a cap already broken before it is
+   * not broken again. Spend counts only what has settled: an open reservation is not spent.
+   */
+  brokenCap(runSpentUsd: number, runCapUsd: number, addedUsd?: number): BrokenCap | undefined {
+    return brokenCap(runSpentUsd, runCapUsd, this, addedUsd);
   }
 
-  /** The limit the ledger's spend has passed, the one most over; undefined when none is passed. */
-  brokenLimit(): SpendLimitStatus | undefined {
+  /**
+   * The limit the ledger's settled spend has passed, the one most over; undefined when none is
+   * passed. With `addedUsd`, only a limit the spend was within before those dollars settled.
+   */
+  brokenLimit(addedUsd?: number): SpendLimitStatus | undefined {
+    const limits = this.status().limits;
+    // Reservations count at least what settled: no limit over with them, none over without them.
+    if (!limits.some((l) => l.spentUsd > l.limitUsd + EPSILON)) return undefined;
+    const [daily, item, project] = this.cache.openSums(this.target);
+    const open = { daily, "work-item": item, project };
     let broken: SpendLimitStatus | undefined;
-    for (const limit of this.status().limits) {
-      const over = limit.spentUsd - limit.limitUsd;
-      if (over > EPSILON && (broken === undefined || over > broken.spentUsd - broken.limitUsd))
-        broken = limit;
+    for (const status of limits) {
+      const spentUsd = status.spentUsd - open[status.limit];
+      const over = spentUsd - status.limitUsd;
+      if (over <= EPSILON) continue;
+      if (addedUsd !== undefined && spentUsd - addedUsd > status.limitUsd + EPSILON) continue;
+      if (broken === undefined || over > broken.spentUsd - broken.limitUsd)
+        broken = { ...status, spentUsd, remainingUsd: 0 };
     }
     return broken;
+  }
+
+  /** The limits this ledger applies, as numbers a later reconcile rebuilds it with (`withLimits`). */
+  limitsOf(): LedgerLimits {
+    return {
+      dailyUsd: effective(this.options.daily).usd,
+      workItemUsd: effective(this.options.workItemLimit).usd,
+      ...(this.workItem !== undefined && { workItem: this.workItem }),
+      ...(this.target !== undefined && { target: this.target }),
+      ...(this.options.projectLimit !== undefined && { projectUsd: this.options.projectLimit }),
+    };
+  }
+
+  /** The ledger of these settings with the limits a run applied (`limitsOf`). */
+  static withLimits(
+    settings: Pick<Settings, "stateDir" | "caps">,
+    limits: LedgerLimits,
+    now?: () => Date,
+  ): SpendLedger {
+    return new SpendLedger({
+      path: join(settings.stateDir, "spend.jsonl"),
+      ...(limits.workItem !== undefined && { workItem: limits.workItem }),
+      ...(limits.target !== undefined && { target: limits.target }),
+      ...(limits.projectUsd !== undefined && { projectLimit: limits.projectUsd }),
+      caps: { ...settings.caps },
+      daily: { settings: limits.dailyUsd },
+      workItemLimit: { settings: limits.workItemUsd },
+      ...(now !== undefined && { now }),
+    });
   }
 
   /**
@@ -865,6 +923,15 @@ export interface Hold {
   why?: string;
 }
 
+/** The limits a ledger applies, as numbers: what a run's reconcile rebuilds its ledger with. */
+export interface LedgerLimits {
+  dailyUsd: number;
+  workItemUsd: number;
+  workItem?: string;
+  projectUsd?: number;
+  target?: string;
+}
+
 /** A cap a person confirmed that the spend has passed, with how to say so. */
 export interface BrokenCap {
   cap: "run" | SpendLimitName;
@@ -876,21 +943,26 @@ export interface BrokenCap {
 
 /**
  * The confirmed cap the spend has passed, if any: the run's cap first, else the ledger limit the
- * spend is most over. `runSpentUsd` is what the run has spent, the settle included.
+ * settled spend is most over. `runSpentUsd` is what the run has spent, the settle included; with
+ * `addedUsd`, what the settle added, only a cap the spend was within before it counts.
  */
 export function brokenCap(
   runSpentUsd: number,
   runCapUsd: number,
   ledger: SpendLedger | undefined,
+  addedUsd?: number,
 ): BrokenCap | undefined {
-  if (runSpentUsd > runCapUsd + 1e-9)
+  if (
+    runSpentUsd > runCapUsd + EPSILON &&
+    (addedUsd === undefined || runSpentUsd - addedUsd <= runCapUsd + EPSILON)
+  )
     return {
       cap: "run",
       capUsd: runCapUsd,
       spentUsd: runSpentUsd,
       says: `the run has now spent $${runSpentUsd.toFixed(4)} of its $${runCapUsd.toFixed(2)} cap`,
     };
-  const limit = ledger?.brokenLimit();
+  const limit = ledger?.brokenLimit(addedUsd);
   if (limit === undefined) return undefined;
   return {
     cap: limit.limit,

@@ -30,7 +30,7 @@ import {
   runReconcileOf,
   startRunReconcile,
 } from "../reconcile.ts";
-import type { ReconcileContext, ReconcileEntry, RunReconcile } from "../reconcile.ts";
+import type { ReconcileContext, ReconcileEntry, RunCaps, RunReconcile } from "../reconcile.ts";
 import { Budget, capFromClause } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { checkPromptModel } from "../policy/model.ts";
@@ -298,6 +298,7 @@ export async function executeRun(options: {
       runId: runIdOfDir(plan.runDir),
       runDir: plan.runDir,
       providers: plan.jobs.map((j) => j.provider),
+      caps: await runCaps(ctx, options, plan),
     };
     try {
       reconcile = await startRunReconcile(reconcileCtx, run);
@@ -439,7 +440,7 @@ export async function executeRun(options: {
       for (const e of entries)
         if (e.status === "held")
           ctx.log(
-            `spend hold ${e.holdId}: provider "${e.provider}" reports $${e.providerUsd?.toFixed(4)} against $${e.ledgerUsd?.toFixed(4)} in the ledger; paid runs are refused until it is acknowledged`,
+            `spend hold ${e.holdId}: ${e.why ?? `provider "${e.provider}" reports $${e.providerUsd?.toFixed(4)} against $${e.ledgerUsd?.toFixed(4)} in the ledger`}; paid runs are refused until it is acknowledged`,
           );
     }
     if (confirmation) await recordConfirmation(plan.runDir, confirmation);
@@ -498,6 +499,28 @@ async function promptPolicyCheck(
   // The command's budgets count this spend against the same cap (src/budget.ts), and each counts
   // the run's unanswered ledger spend itself.
   return { record: checked, spentUsd: budget.spentUsd - budget.unansweredUsd };
+}
+
+/**
+ * The caps the run confirmed, for its reconcile to judge a looked-up cost against: the plan's cap
+ * (a `--cap` included) and the ledger's limits as the work item and target profile lower them.
+ * A profile that cannot be read leaves the settings' limits; the run itself reports that error.
+ */
+async function runCaps(
+  ctx: RunContext,
+  options: { workItem?: string; profile?: string },
+  plan: WorkPlan,
+): Promise<RunCaps> {
+  try {
+    const profile =
+      options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
+    return {
+      runUsd: plan.capUsd,
+      limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),
+    };
+  } catch {
+    return { runUsd: plan.capUsd };
+  }
 }
 
 /** The settings and the providers they make, for reconciling; makes no call. */

@@ -149,9 +149,10 @@ export class Budget {
   /**
    * Releases the reservation and records what was actually spent, with the provider's request ID
    * for the call when it gave one. With a `ceiling`, a ledger reservation that settles above the
-   * route's estimate is recorded and counted against the caps; it appends a spend hold, and returns
-   * it, only when the spend then breaks a confirmed cap (the run's, or a ledger limit, #1192). A
-   * cost at or under the estimate, or an overshoot within the caps, settles with no hold.
+   * route's estimate is recorded and counted against the caps. With a `ceiling` (a paid call), the
+   * settle appends a spend hold, and returns it, when it takes the settled spend past a confirmed
+   * cap the spend was within before it (the run's, or a ledger limit, #1192); open reservations
+   * are not spend. An overshoot within the caps settles with no hold.
    */
   settle(
     reservation: Reservation,
@@ -165,10 +166,16 @@ export class Budget {
     this.spent += actualUsd;
     if (reservation.ledgerId === undefined || this.ledger === undefined) return undefined;
     this.ledger.settle(reservation.ledgerId, actualUsd, requestId);
-    if (ceiling === undefined || actualUsd <= ceiling.ceilingUsd + 1e-9) return undefined;
-    const broken = this.ledger.brokenCap(this.spent, this.capUsd);
+    if (ceiling === undefined) return undefined;
+    // Every paid settle is checked, one at or under its estimate too: calls settling in any order
+    // after an overshoot elsewhere can be the one that takes the spend past a cap (#1192).
+    const broken = this.ledger.brokenCap(this.spent, this.capUsd, actualUsd);
     if (broken === undefined) return undefined;
     const usd = (n: number) => `$${n.toFixed(4)}`;
+    const versus =
+      actualUsd > ceiling.ceilingUsd + 1e-9
+        ? `above its ${usd(ceiling.ceilingUsd)} estimate`
+        : `within its ${usd(ceiling.ceilingUsd)} estimate after other calls cost more than theirs`;
     return this.ledger.hold({
       provider: ceiling.provider,
       runId: currentRunScope()?.journal?.runId ?? "",
@@ -180,7 +187,7 @@ export class Budget {
       cap: broken.cap,
       capUsd: broken.capUsd,
       spentUsd: broken.spentUsd,
-      why: `a call on route ${ceiling.route} settled at ${usd(actualUsd)}, above its ${usd(ceiling.ceilingUsd)} estimate, and ${broken.says}`,
+      why: `a call on route ${ceiling.route} settled at ${usd(actualUsd)}, ${versus}, and ${broken.says}`,
     });
   }
 

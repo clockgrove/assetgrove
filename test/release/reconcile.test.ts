@@ -333,8 +333,8 @@ test("a paid call settled above its estimate past the run cap holds every later 
   const holds = await readLines<Hold & { reason?: string; route?: string; cap?: string }>(
     join(stateDir, "holds.jsonl"),
   );
-  // One hold per image call (the strip's edit route, $0.05 each) once the run passes its cap.
-  assert.ok(holds.length > 0, r.stderr);
+  // One hold, from the image call (the strip's edit route, $0.05 each) that took the run past its cap.
+  assert.equal(holds.length, 1, r.stderr);
   for (const hold of holds) {
     assert.equal(hold.reason, "cap-broken");
     assert.equal(hold.cap, "run");
@@ -354,6 +354,31 @@ test("a paid call settled above its estimate past the run cap holds every later 
     JSON.parse(check.stdout) as { providers: Array<{ provider: string; settle: string }> }
   ).providers;
   assert.equal(providers.find((p) => p.provider === "scripted")?.settle, "reported");
+});
+
+test("a looked-up cost past the cap the run confirmed holds, and the run says why", async () => {
+  const stateDir = await freshState();
+  // The settings allow $5; the person confirmed $0.50 for this run.
+  settings(stateDir, { caps: { runUsd: 5 } });
+  const { args, dir } = await stageArgs();
+  const r = await cli([
+    ...args,
+    "--cap",
+    "0.5",
+    "--provider-script",
+    await estimateScript(dir, 0.75),
+  ]);
+  assert.equal(r.code, 0, r.stderr);
+  const [entry] = (await runReconcile(r)) as Array<
+    ReconcileEntry & { why?: string; corrected?: Array<{ estimateUsd: number; costUsd: number }> }
+  >;
+  assert.equal(entry?.status, "held", JSON.stringify(entry));
+  assert.match(entry?.why ?? "", /of its \$0\.50 cap/);
+  assert.ok(
+    entry?.corrected?.some((c) => c.estimateUsd === 0.05 && c.costUsd === 0.75),
+    "run.json reports the estimate and the cost",
+  );
+  assert.ok(r.stderr.includes(`spend hold ${entry?.holdId}: ${entry?.why}`), r.stderr);
 });
 
 test("a pending lookup is retried at the next paid run's start", async () => {
