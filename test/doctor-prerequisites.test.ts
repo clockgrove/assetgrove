@@ -6,7 +6,7 @@ import "./fixtures/env.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";
 import { bareGitTarget, git, gitTarget } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
-import { cpSync, realpathSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -20,6 +20,7 @@ import { keyFix } from "../src/commands/doctor.ts";
 import { HARNESSES, keyRecipe } from "../src/keys.ts";
 import { checkPrerequisites, platformName, readiness } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
+import { installLfsHooks } from "../src/gitlfs.ts";
 import { initProject } from "../src/init.ts";
 import { loadSettings } from "../src/settings.ts";
 import { cli } from "../src/testing/index.ts";
@@ -390,4 +391,16 @@ test("Git LFS installed does not depend on the target directory existing", async
     settings: {},
   });
   assert.deepEqual(byId(absent, "git-lfs"), byId(present, "git-lfs"));
+});
+
+test("init's LFS hook install leaves a core.hooksPath outside the repository alone, and the failure names it", () => {
+  const root = mkdtempSync(join(tmpdir(), "lfs-hooks-"));
+  const shared = join(root, "shared-hooks");
+  mkdirSync(shared);
+  const repo = bareGitTarget(join(root, "repo"));
+  git(repo, ["config", "--local", "core.hooksPath", shared]);
+  const failure = installLfsHooks(repo);
+  assert.match(failure ?? "", /core\.hooksPath/);
+  assert.match(failure ?? "", /shared-hooks/);
+  assert.deepEqual(readdirSync(shared), []);
 });
