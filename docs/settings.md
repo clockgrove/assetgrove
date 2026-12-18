@@ -143,7 +143,7 @@ Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Tripo, 
 
 **The route's estimate is the ceiling.** Each call reserves its route's `estimatedCostUsd` first. An adapter's `estimate(request)` may lower the reservation. An estimate above the ceiling refuses the call (exit 3 `cap_refused`), naming the route and `routes.<operation>.estimatedCostUsd`.
 
-**A settle above the ceiling counts.** It counts against the run, work-item and daily caps, shows as an overrun in the result, and holds (`cap-broken`) only past a cap you confirmed, also at reconcile. A failed call keeps its reservation, unless its provider looks up a cost of zero.
+**A settle above the ceiling counts.** A call that costs more than its route's estimate settles at its cost. It counts against the run, work-item and daily caps, shows as an overrun in the result, and holds (`cap-broken`) only past a cap you confirmed, also at reconcile. A failed call keeps its reservation, unless its provider looks up a cost of zero.
 
 ### Default route prices
 
