@@ -909,7 +909,7 @@ MCP tool: `runs_show`, arguments `run`, `runs`.
 runs status <id> [--json]
 ```
 
-Where a `running: true` call stands: `status` (`working`, `completed`, `failed`), `runs`. Read-only.
+Where a `running: true` call stands: `status` (`working`, `completed`, `failed`), `runs`, and `notKept` (`path`, `message`) when its result could not be kept on disk. Read-only.
 
 MCP tool: `runs_status`, argument `id`.
 

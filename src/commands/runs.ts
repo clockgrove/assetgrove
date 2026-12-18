@@ -246,6 +246,10 @@ and writes nothing.`,
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args, ctx) {
     const task = await taskResult(ctx.settings.stateDir, args.id);
-    return task.outcome ?? runningOutcome(task);
+    if (!task.outcome) return runningOutcome(task);
+    const { notKept } = task;
+    return notKept
+      ? { ...task.outcome, fields: { ...task.outcome.fields, notKept } }
+      : task.outcome;
   },
 });

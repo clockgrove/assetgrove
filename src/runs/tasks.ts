@@ -19,8 +19,11 @@ import type { Outcome } from "../commands/types.ts";
  */
 export const ANSWER_WITHIN_MS = 45_000;
 
-/** How long `runs result` waits on a call still going, inside its own request's ANSWER_WITHIN_MS. */
-export const COLLECT_WAIT_MS = 40_000;
+/**
+ * How long `runs result` waits on a call still going. Five seconds short of ANSWER_WITHIN_MS, so
+ * the collect call answers inside its own deadline.
+ */
+export const COLLECT_WAIT_MS = ANSWER_WITHIN_MS - 5_000;
 
 export type TaskStatus = "working" | "completed" | "failed";
 
@@ -36,6 +39,13 @@ export interface TaskRecord {
   status: TaskStatus;
   runs: StartedRun[];
   outcome?: Outcome;
+  /** Set when the outcome could not be written under the state directory. */
+  notKept?: NotKept;
+}
+
+export interface NotKept {
+  path: string;
+  message: string;
 }
 
 interface Live {
@@ -44,6 +54,7 @@ interface Live {
   runs: StartedRun[];
   settled: Promise<Outcome>;
   outcome?: Outcome;
+  notKept?: NotKept;
 }
 
 const live = new Map<string, Live>();
@@ -94,9 +105,10 @@ export function pausableDeadline(ms: number) {
 }
 
 function recordOf(task: Live): TaskRecord {
-  const { taskId, tool, runs, outcome } = task;
+  const { taskId, tool, runs, outcome, notKept } = task;
   if (outcome === undefined) return { taskId, tool, status: "working", runs };
-  return { taskId, tool, status: outcome.exitCode === 0 ? "completed" : "failed", runs, outcome };
+  const status = outcome.exitCode === 0 ? "completed" : "failed";
+  return { taskId, tool, status, runs, outcome, ...(notKept && { notKept }) };
 }
 
 /**
@@ -118,11 +130,13 @@ export function startTask(
     task.outcome = outcome;
     if (!persist) return;
     const dir = join(stateDir, "tasks");
+    const path = join(dir, `${taskId}.json`);
     try {
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, `${taskId}.json`), JSON.stringify(recordOf(task)));
-    } catch {
-      // This process still answers from memory; only a restarted server loses the outcome.
+      writeFileSync(path, JSON.stringify(recordOf(task)));
+      live.delete(taskId);
+    } catch (error) {
+      task.notKept = { path, message: error instanceof Error ? error.message : String(error) };
     }
   });
   return taskId;
@@ -130,12 +144,22 @@ export function startTask(
 
 function stored(stateDir: string, id: string): TaskRecord {
   if (!TASK_ID.test(id)) throw new InputError(`invalid task id "${id}": expected t-<16 hex>`);
+  const path = join(stateDir, "tasks", `${id}.json`);
+  let text: string;
   try {
-    return JSON.parse(readFileSync(join(stateDir, "tasks", `${id}.json`), "utf8")) as TaskRecord;
-  } catch {
-    throw new InputError(
-      `no call answered running under ${id}; runs_show shows the run, and repeating its request resumes it`,
-    );
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new InputError(
+        `no call answered running under ${id}; runs_show shows the run, and repeating its request resumes it`,
+      );
+    }
+    throw new InputError(`the task record ${path} is unreadable: ${(error as Error).message}`);
+  }
+  try {
+    return JSON.parse(text) as TaskRecord;
+  } catch (error) {
+    throw new InputError(`the task record ${path} is corrupt: ${(error as Error).message}`);
   }
 }
 

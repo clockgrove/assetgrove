@@ -1,5 +1,6 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile, settingsPath, stateDir, writeSettings } from "../fixtures/env.ts";
+import { approve, approveProfile, settingsPath, writeSettings } from "../fixtures/env.ts";
+import { answeredRunning } from "../fixtures/held-call.ts";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -247,21 +248,19 @@ async function pickedCard(): Promise<string> {
   throw new Error("the pick row wrote no card");
 }
 
+/** One call that answered running and then ended, kept under the shared state directory. */
+let kept: Promise<Args> | undefined;
+const keptTask = () =>
+  (kept ??= answeredRunning().then(
+    async ({ client, taskId }) => (await client.close(), { id: taskId }),
+  ));
+
 /**
  * One row per tool: `prepare` builds what the call needs in the work directory and returns its
  * arguments, reaching the command's own result fields. `script` names the scripted provider when
  * the shared one cannot answer the command; the CLI run and the tool call use the same one.
  * `prepare` sees the previous row's tool result, for a row that takes what that call made.
  */
-async function keptTask(): Promise<Args> {
-  const id = "t-0000000000000001";
-  const outcome = { exitCode: 0, fields: { reused: false }, human: "done", command: "stage" };
-  const record = { taskId: id, tool: "stage", status: "completed", runs: [], outcome };
-  await mkdir(join(stateDir, "tasks"), { recursive: true });
-  await writeFile(join(stateDir, "tasks", `${id}.json`), JSON.stringify(record));
-  return { id };
-}
-
 interface Row {
   tool: string;
   prepare: (previous: Doc) => Promise<Args>;
@@ -797,7 +796,6 @@ const rows: Row[] = [
       return { run: run!, runs };
     },
   },
-  // A call that answered running and then ended, as its server kept it under the state directory.
   { tool: "runs_status", prepare: keptTask },
   { tool: "runs_result", prepare: keptTask },
   {
