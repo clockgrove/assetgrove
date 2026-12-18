@@ -2,6 +2,10 @@
 
 These rules apply to every contributor, human or agent.
 
+## Node
+
+Development uses Node 26.15.0, the version CI runs. Published packages support Node 24 or later.
+
 ## Public repository
 
 - Never commit secrets, credentials, tokens, personal data or anything private. Tests and examples use synthetic values. Provider keys come from the environment, never from files.

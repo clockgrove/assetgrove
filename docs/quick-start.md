@@ -4,7 +4,7 @@ From nothing to a first committed asset in a Godot game, in Claude Code. Other h
 
 You need:
 
-- Node 22.12 or later;
+- Node 24 or later (26 recommended);
 - Git with Git LFS;
 - Godot 4.7.2 on your `PATH` as `godot`;
 - a game repository with `project.godot` at its root;
