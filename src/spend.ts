@@ -80,7 +80,8 @@ export interface SpendLimitStatus {
   remainingUsd: number;
   /**
    * The credits behind `spentUsd`, per provider and basis, for calls whose provider meters in
-   * credits (Tripo): counted over the same reservations as `spentUsd`. Set by `status()`.
+   * credits (Tripo): counted over the same reservations as `spentUsd`. Set by `status()` when any
+   * metered call is among them.
    */
   credits?: CreditSpend[];
 }
@@ -583,7 +584,9 @@ export class SpendLedger {
       caps: { ...this.options.caps },
       workItem: this.workItem ?? null,
       target: this.target ?? null,
-      limits: limits.map((l) => ({ ...l, credits: credits[l.limit] })),
+      limits: limits.map((l) =>
+        credits[l.limit].length > 0 ? { ...l, credits: credits[l.limit] } : l,
+      ),
       project: projectSpend(limits, 0) ?? null,
     };
   }

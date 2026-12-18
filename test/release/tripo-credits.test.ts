@@ -226,7 +226,7 @@ test("each spend total gives the credits of the calls it counts, past the daily 
   assert.deepEqual(item.credits, [{ provider: "tripo", credits: 150, usd: 2, estimated: true }]);
   const day = limits.find((l) => l.limit === "daily")!;
   assert.equal(day.spentUsd, 0);
-  assert.deepEqual(day.credits, []);
+  assert.equal(day.credits, undefined);
 });
 
 test("priced and estimated Tripo spend stay apart when a rate is set mid-window", async () => {
