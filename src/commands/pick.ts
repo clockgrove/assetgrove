@@ -18,7 +18,17 @@ import type { ConfirmationRecord } from "../types.ts";
 import { replacementUsage } from "../handoff/usage.ts";
 import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
-import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
+import {
+  AssetIdError,
+  changeVersionChanged,
+  currentVersion,
+  readOwnReview,
+} from "../library/write.ts";
+import { locateAsset } from "../library/actions.ts";
+import { recordHead } from "../library/review.ts";
+import type { RecordHead } from "../library/review.ts";
+import { notFinalLine } from "../confirm/prompt.ts";
+import type { PickFinal } from "../confirm/prompt.ts";
 import { readRun } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { ExtensionRegistry } from "../extensions/registry.ts";
@@ -30,7 +40,7 @@ import {
   turnaroundPreviews,
   verifiedCandidates,
 } from "../previews.ts";
-import { approvePicked } from "./review.ts";
+import { approvePicked, approvedLine } from "./review.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -82,6 +92,16 @@ async function readLabels(path: string): Promise<{ file: string; labels: unknown
   } catch {
     throw new InputError(`--labels ${path} is not JSON`);
   }
+}
+
+const finalFacts = (final: PickFinal) => [notFinalLine(final)].filter((l) => l !== undefined);
+
+/** The head of the target asset's review record now; null when it has no record yet. */
+export async function targetHead(media: string | undefined): Promise<RecordHead | null> {
+  if (media === undefined) return null;
+  const { config, dir, reviewPath } = locateAsset(media);
+  const record = await readOwnReview(reviewPath, config.root, dir, undefined);
+  return record === undefined ? null : recordHead(record);
 }
 
 /**
@@ -201,6 +221,8 @@ export async function pickRequest(
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
+    // The record's head, so a review action after the confirmation is a new request.
+    ...(selected === undefined && { head: await targetHead(current.media) }),
     // The profile named or used, so confirm rebuilds the same request from the body.
     ...(currentProfile !== undefined &&
       (chosen.record !== undefined || args.profile !== undefined) && {
@@ -243,9 +265,11 @@ export async function pickRequest(
         "the media is marked as model-made by another tool, and Assetgrove checked no licence grant for it";
   const warning =
     [outsideChange, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
+  const final: PickFinal = selected === undefined ? "offered" : "existing-version";
   return {
     kind: "pick",
     id,
+    final,
     question:
       selected !== undefined
         ? `Use ${selected.assetId} version ${selected.version} for candidate ${args.candidate}, writing nothing?`
@@ -270,6 +294,7 @@ export async function pickRequest(
         ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
         : []),
       ...(labels !== undefined ? [`Labels: ${labelsText(labels.labels)}`] : []),
+      ...finalFacts(final),
     ],
     terms: termsLines(terms.map((t) => ({ candidate: t.candidate, shown: t }))),
     points: [
@@ -317,7 +342,6 @@ export async function pickRequest(
       }),
       ...(selected !== undefined && {
         existingVersion: selected,
-        final: "no: the existing version is selected as it is; its review stays unchanged",
       }),
       ...(chosen.record !== undefined && { currentProfile: chosen.record }),
       digest: id,
@@ -358,6 +382,7 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
   return {
     kind: "pick",
     id,
+    final: "turnaround",
     question:
       args.candidate === undefined
         ? `Pick a turnaround for ${record.subject}?`
@@ -367,6 +392,7 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
       // The choices the form offers: the named candidate or every passing one, then none.
       `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       `Rewrites the style bible ${basename(record.bible.path)}`,
+      ...finalFacts("turnaround"),
     ],
     // The rejection count folds first.
     points: [
@@ -376,8 +402,6 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
     ],
     summary: `pick turnaround ${args.candidate === undefined ? "a candidate" : `candidate ${args.candidate}`} of run ${record.runId} for subject ${record.subject} into ${record.bible.path}`,
     details: {
-      final:
-        "no: the views set the identity lock the 3D run works from; nothing goes into the game's library",
       run: runDir,
       contactSheet: record.contactSheet ? join(runDir, record.contactSheet) : null,
       candidates: ids,
@@ -618,14 +642,13 @@ A human runs pick; agents never do.`,
             result.mediaPath,
             result.library.sha256,
             confirmation,
+            await targetHead(result.mediaPath),
             ctx.settings.stateDir,
           )
         : undefined;
     const human = [
       ...picked.lines,
-      ...(approval === undefined
-        ? []
-        : [`approved version ${approval.version} of ${approval.asset} (${confirmation.method})`]),
+      ...(approval === undefined ? [] : [approvedLine(approval, confirmation)]),
     ].join("\n");
     const fields = {
       ...picked.fields,

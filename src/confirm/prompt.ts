@@ -54,12 +54,30 @@ export interface ConfirmRequest {
    * offers, in the batch's order.
    */
   entries?: BatchEntryChoice[];
+  /** For a pick: whether its form's `final` can approve what it writes (see `PickFinal`). */
+  final?: PickFinal;
+}
+
+/**
+ * "offered" when the pick writes a version into a target, so its form's `final` approves it;
+ * otherwise why it cannot be final: a turnaround pick sets an identity lock, and selecting an
+ * existing version writes nothing.
+ */
+export type PickFinal = "offered" | "turnaround" | "existing-version";
+
+/** The line that says a pick is not final, and why; undefined when `final` is offered or absent. */
+export function notFinalLine(final: PickFinal | undefined): string | undefined {
+  if (final === "turnaround") return "Final: no, the views set an identity lock";
+  if (final === "existing-version") return "Final: no, its review stays unchanged";
+  return undefined;
 }
 
 /** One entry of a batch pick request: its named candidate, or null, and the ids it offers. */
 export interface BatchEntryChoice {
   candidate: string | null;
   choices: string[];
+  /** Whether this entry's form `final` can approve it; a batch's own `final` is offered if any is. */
+  final?: PickFinal;
 }
 
 /** The candidate of each entry of a batch request when every entry names one; else undefined. */

@@ -188,25 +188,9 @@ const FINAL_FIELD = {
   default: true,
 } as const;
 
-/**
- * Whether a pick's form offers `final`: it writes a version into a target. Selecting an existing
- * version writes nothing, so its form offers no `final`.
- */
+/** Whether a pick's form offers `final`: the request says it writes a version into a target. */
 export function offersFinal(request: ConfirmRequest): boolean {
-  if (request.kind !== "pick") return false;
-  const body = request.body;
-  if (request.entries !== undefined) {
-    const entries = body?.["entries"];
-    return (
-      Array.isArray(entries) &&
-      entries.some((e) => (e as { target?: unknown })?.target !== undefined)
-    );
-  }
-  return (
-    body?.["command"] === "pick" &&
-    body["target"] !== undefined &&
-    body["existingVersion"] === undefined
-  );
+  return request.kind === "pick" && request.final === "offered";
 }
 
 type FormProperties = ElicitRequestFormParams["requestedSchema"]["properties"];
@@ -405,7 +389,7 @@ export function elicitationPort(options: {
 }): ElicitationPort {
   let pending = options.sealed;
   let asked: ConfirmRequest | undefined;
-  let approved: boolean | undefined;
+  let approved: { id: string; final: boolean } | undefined;
   const answerFor = (request: ConfirmRequest): FormAnswer => {
     if (pending !== undefined && pending.kind === request.kind) {
       if (pending.id !== request.id) {
@@ -416,8 +400,10 @@ export function elicitationPort(options: {
       pending = undefined;
       if (options.answer !== undefined) {
         if (offersFinal(request))
-          approved =
-            options.answer.action === "accept" && options.answer.content?.["final"] === true;
+          approved = {
+            id: request.id,
+            final: options.answer.action === "accept" && options.answer.content?.["final"] === true,
+          };
         return options.answer;
       }
     }
@@ -462,6 +448,9 @@ export function elicitationPort(options: {
       const answer = answerFor(request);
       return answer.action === "accept" ? (answer.content ?? {}) : undefined;
     },
-    recordFields: () => ({ ...options.fields, ...(approved !== undefined && { approved }) }),
+    recordFields: (request) => ({
+      ...options.fields,
+      ...(approved?.id === request.id && { approved: approved.final }),
+    }),
   };
 }

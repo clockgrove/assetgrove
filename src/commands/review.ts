@@ -26,14 +26,14 @@ import {
   withLibraryLock,
   writeAsset,
 } from "../library/actions.ts";
-import type { AssetLocation, LoadedAsset } from "../library/actions.ts";
+import type { LoadedAsset } from "../library/actions.ts";
+import type { RecordHead } from "../library/review.ts";
 import {
   appendAnnotation,
   nextStamp,
   placeholderBody,
   placeholderMarks,
   recordHead,
-  targetVersion,
   versionNumber,
   versionStatus,
 } from "../library/review.ts";
@@ -490,84 +490,66 @@ export interface Approval {
   files: string[];
 }
 
-/**
- * Appends the assessing annotation `ag:action approve` for the version with `sha256`, naming the
- * confirmation's method and digest, under the library lock. `check` sees the asset and version as
- * loaded under the lock. With `once`, a version whose latest assessment already approves under
- * this confirmation's digest (an interrupted pick run again) is left as it is, and a confirmation
- * the version's review has moved past (an assessment after it, or a later one over its own
- * approval: a stored pick confirmation reused after a reject) exits 2 plan_changed and writes
- * nothing, so approve asks the person again.
- */
-export async function approveVersion(
-  location: AssetLocation,
-  sha256: string,
-  confirmation: ConfirmationRecord,
-  stateDir: string,
-  check?: (asset: LoadedAsset, version: Version) => void,
-  once = false,
-): Promise<Approval> {
-  return withLibraryLock(location, stateDir, async () => {
-    const asset = await loadAsset(location);
-    const version = selectVersion(asset.record, sha256);
-    check?.(asset, version);
-    const number = versionNumber(asset.record, version.sha256)!;
-    const assessments = asset.record.annotations.filter(
-      (a) => a.motivation === "assessing" && targetVersion(a) === version.sha256,
-    );
-    const latest = assessments.at(-1);
-    const ours = (a: (typeof assessments)[number]) =>
-      a["ag:confirmation"]?.digest === confirmation.digest;
-    if (once && latest !== undefined && latest["ag:action"] === "approve" && ours(latest)) {
-      return {
-        asset: asset.assetId,
-        version: number,
-        sha256: version.sha256,
-        state: versionStatus(asset.record, version.sha256),
-        cardState: versionStatus(asset.record, asset.record.versions.at(-1)!.sha256),
-        annotation: annotationFields(latest),
-        files: [],
-      };
-    }
-    if (
-      once &&
-      assessments.some((a) => ours(a) || Date.parse(a.created) > Date.parse(confirmation.at))
-    ) {
-      throw new PlanChangedError(
-        `version ${number} of ${asset.assetId} was reviewed after this pick's confirmation (${confirmation.digest}); approve asks again`,
-      );
-    }
-    const input: AnnotationInput = {
-      type: "Annotation",
-      motivation: "assessing",
-      created: nextStamp(asset.record),
-      target: versionTarget(asset, version),
-      "ag:action": "approve",
-      "ag:confirmation": { method: confirmation.method, digest: confirmation.digest },
-    };
-    const record = appendAnnotation(asset.record, input);
-    const annotation = newest(record, input);
-    const written = await writeAsset(asset, record);
-    return {
-      asset: asset.assetId,
-      version: number,
-      sha256: version.sha256,
-      state: versionStatus(record, version.sha256),
-      cardState: written.state,
-      annotation: annotationFields(annotation),
-      files: written.files,
-    };
-  });
+/** The line a result gives for an approved version. */
+export function approvedLine(approval: Approval, confirmation: ConfirmationRecord): string {
+  return `approved version ${approval.version} of ${approval.asset} (${confirmation.method})`;
 }
 
-/** Approves the version a pick just wrote, in the pick's own confirmation; once only. */
+/**
+ * Appends the assessing annotation `ag:action approve` for `version`, naming the confirmation's
+ * method and digest, and writes it. The caller holds the library lock and loaded `asset` under it.
+ */
+async function appendApproval(
+  asset: LoadedAsset,
+  version: Version,
+  confirmation: ConfirmationRecord,
+): Promise<Approval> {
+  const input: AnnotationInput = {
+    type: "Annotation",
+    motivation: "assessing",
+    created: nextStamp(asset.record),
+    target: versionTarget(asset, version),
+    "ag:action": "approve",
+    "ag:confirmation": { method: confirmation.method, digest: confirmation.digest },
+  };
+  const record = appendAnnotation(asset.record, input);
+  const annotation = newest(record, input);
+  const written = await writeAsset(asset, record);
+  return {
+    asset: asset.assetId,
+    version: versionNumber(record, version.sha256)!,
+    sha256: version.sha256,
+    state: versionStatus(record, version.sha256),
+    cardState: written.state,
+    annotation: annotationFields(annotation),
+    files: written.files,
+  };
+}
+
+/**
+ * Approves the version a pick just wrote, in the pick's own confirmation. `pickedHead` is the
+ * review record's head read right after the pick wrote (the pick's request bound the head before
+ * it): a review action since then exits 2 plan_changed and nothing is written.
+ */
 export async function approvePicked(
   mediaPath: string,
   sha256: string,
   confirmation: ConfirmationRecord,
+  pickedHead: RecordHead | null,
   stateDir: string,
 ): Promise<Approval> {
-  return approveVersion(locateAsset(mediaPath), sha256, confirmation, stateDir, undefined, true);
+  const location = locateAsset(mediaPath);
+  return withLibraryLock(location, stateDir, async () => {
+    const asset = await loadAsset(location);
+    const version = selectVersion(asset.record, sha256);
+    const head = recordHead(asset.record);
+    if (pickedHead === null || head.last !== pickedHead.last || head.items !== pickedHead.items) {
+      throw new PlanChangedError(
+        `the review record of ${asset.assetId} changed after this pick wrote version ${versionNumber(asset.record, sha256)}; approve asks again`,
+      );
+    }
+    return appendApproval(asset, version, confirmation);
+  });
 }
 
 export const approveCommand = defineCommand<ApproveArgs>({
@@ -614,13 +596,12 @@ its version in that confirmation.`,
       return headlessRefusal(request, { asset: before.assetId, sha256 }, "approve");
     }
     const confirmation = await personConfirms(request, ctx);
-    const approved = await approveVersion(
-      location,
-      sha256,
-      confirmation,
-      ctx.settings.stateDir,
-      (asset, version) => requireSameRequest(request, approveRequest(asset, version)),
-    );
+    const approved = await withLibraryLock(location, ctx.settings.stateDir, async () => {
+      const asset = await loadAsset(location);
+      const version = selectVersion(asset.record, sha256);
+      requireSameRequest(request, approveRequest(asset, version));
+      return appendApproval(asset, version, confirmation);
+    });
     return {
       exitCode: 0,
       fields: {
@@ -629,7 +610,7 @@ its version in that confirmation.`,
         confirmationRecord: confirmationPath(ctx.settings.configDir, confirmation.digest),
       },
       human: [
-        `approved version ${approved.version} of ${approved.asset} (${confirmation.method})`,
+        approvedLine(approved, confirmation),
         ...approved.files.map((f) => `wrote ${f}`),
       ].join("\n"),
     };

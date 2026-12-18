@@ -24,8 +24,9 @@ import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turna
 import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
-import { pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
-import { approvePicked } from "./review.ts";
+import { pickRequest, targetHead, targetPicked, turnaroundPicked } from "./pick.ts";
+import { approvePicked, approvedLine } from "./review.ts";
+import { notFinalLine } from "../confirm/prompt.ts";
 import { type ShownTerms, termsLines } from "../origin.ts";
 import type { UsageInput } from "./pick.ts";
 import { classify, refusal } from "./result.ts";
@@ -160,8 +161,7 @@ async function entryLine(entry: BatchEntry, request: KindRequest): Promise<strin
       ? ""
       : `, replacing version ${replaces.version} of ${replaces.assetId}`) +
     (typeof details["warning"] === "string" ? `. Warning: ${details["warning"]}` : "") +
-    // A turnaround entry is never final, even when the form's Final approves the other entries.
-    (typeof details["final"] === "string" ? `. Final: ${details["final"]}` : "")
+    (notFinalLine(request.final) === undefined ? "" : `. ${notFinalLine(request.final)}`)
   );
 }
 
@@ -236,6 +236,7 @@ export async function pickBatchRequest(
     request: {
       kind: "pick",
       id,
+      ...(picks.some((p) => p.final === "offered") && { final: "offered" as const }),
       question: `Pick ${entries.length} entr${entries.length === 1 ? "y" : "ies"}?`,
       // Each entry's question with what it replaces and its labels: all but its choices. They
       // tell the entries apart, so they never fold; the warnings fold first.
@@ -272,6 +273,7 @@ export async function pickBatchRequest(
       entries: picks.map((p) => ({
         candidate: typeof p.body["candidate"] === "string" ? p.body["candidate"] : null,
         choices: p.choices ?? [],
+        ...(p.final !== undefined && { final: p.final }),
       })),
     },
   };
@@ -424,7 +426,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
     const library = fields["library"] as { sha256?: string } | undefined;
     if (
       confirmation.approved === true &&
-      !item.turnaround &&
+      picks[i]!.final === "offered" &&
       library?.sha256 !== undefined &&
       validator?.accepted !== false
     ) {
@@ -433,12 +435,11 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
           fields["mediaPath"] as string,
           library.sha256,
           own(i),
+          await targetHead(fields["mediaPath"] as string),
           ctx.settings.stateDir,
         );
         fields["approval"] = approval;
-        picked.lines.push(
-          `approved version ${approval.version} of ${approval.asset} (${confirmation.method})`,
-        );
+        picked.lines.push(approvedLine(approval, confirmation));
       } catch (error) {
         outcomes.sort(byEntry);
         return entryRefusal(new EntryError(i, entry, error), outcomes, leftover(i));
