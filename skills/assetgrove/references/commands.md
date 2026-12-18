@@ -77,7 +77,7 @@ Changes nothing.
 
 - `path`: the settings file, whether it exists, and the config and state directories.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
-- Run records (and `request-change`'s result) carry `credits: [{provider, credits, usd, estimated, uncounted?}]`, one entry per provider and basis (`estimated`: list-price dollars; `uncounted`: calls that reported no credit count); candidates carry `credits` and `costEstimated`; `check` gives Tripo's balance in credits.
+- Runs carry `credits: [{provider, credits, usd, estimated, uncounted?}]`, one per basis; `check` reads credits.
 - `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). A refused environment variable is listed; no provider is read.
 
 MCP tool: `settings`, argument `action`.
@@ -858,7 +858,7 @@ What it shows is rebuilt from what the id hashes. Without a TTY, a pending reque
 spend <status|check> [--provider <id>] [--work-item <label>] [--profile <profile.json>] [--provider-script <module>] [--json]
 ```
 
-- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each limit's `credits` over the calls its spend counts, each spend hold and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
+- `status`: the ledger (`<stateDir>/spend.jsonl`), the caps, the last 24 hours' and the work item's spend, each limit's `credits`, each spend hold and `expiredLookups`. `--profile` adds its limits and `project`: `{target, projectLimitUsd, spentUsd, remainingUsd, forecastUsd}`, `null` without `spend.projectLimitUsd`.
 - `check`: per provider (`--provider` narrows it), whether a limit is declared and verified: a `prepaid` limit with `usd` by a balance, a `key-budget` by OpenRouter's key; a contradiction exits 3 `provider_limit_mismatch`.
 
 Writes nothing.
