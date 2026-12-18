@@ -11,6 +11,7 @@ import { parseReview } from "../library/review.ts";
 import { readRun } from "../loop.ts";
 import type { SharedText } from "../request.ts";
 import { RUN_RECORD_FILE } from "../runs/dir.ts";
+import type { CommandRunRecord } from "../runs/dir.ts";
 import { loadAssets, openProject, projectDir } from "../tree/project.ts";
 import { runIds } from "../tree/read.ts";
 import { isTurnaroundRun, readTurnaround, TURNAROUND_FILE } from "../turnaround.ts";
@@ -55,7 +56,7 @@ interface RunInfo {
 }
 
 /** Where a picked turnaround came from, from the typed `run` and `candidate` of its view provenance. */
-interface Pick {
+interface PickedFrom {
   runId: string;
   candidate: string;
 }
@@ -65,7 +66,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
 function leaves(value: unknown, prefix: string, out: Map<string, string>): void {
-  if (isObject(value)) {
+  if (isObject(value) || Array.isArray(value)) {
     for (const [key, child] of Object.entries(value))
       leaves(child, prefix === "" ? key : `${prefix}.${key}`, out);
     return;
@@ -82,6 +83,59 @@ function changedPaths(before: Record<string, unknown>, after: Record<string, unk
   return [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k)).sort();
 }
 
+const isText = (v: unknown): v is string => typeof v === "string";
+const isReasons = (v: unknown): v is Reason[] =>
+  Array.isArray(v) && v.every((r) => isObject(r) && isText(r["check"]));
+
+/** What a record lacks that status reads from it; undefined when it has it all. */
+function turnaroundFault(record: unknown): string | undefined {
+  if (!isObject(record)) return "is not an object";
+  if (!isText(record["subject"])) return "names no subject";
+  if (!isText(record["createdAt"])) return "has no createdAt";
+  const photos = record["photos"];
+  if (!Array.isArray(photos) || !photos.every((p) => isObject(p) && isText(p["sha256"])))
+    return "has no photos with a sha256";
+  const candidates = record["candidates"];
+  if (
+    !Array.isArray(candidates) ||
+    !candidates.every(
+      (c) =>
+        isObject(c) &&
+        isText(c["id"]) &&
+        typeof c["passed"] === "boolean" &&
+        isReasons(c["reasons"]),
+    )
+  )
+    return "has no candidates with an id, passed and reasons";
+  return undefined;
+}
+
+/** A staged run's record (spec and candidates) or the runner's record of another command. */
+function runFault(record: unknown): "command" | "staged" | string {
+  if (!isObject(record)) return "is not an object";
+  if (record["spec"] === undefined && isText(record["command"])) return "command";
+  const spec = record["spec"];
+  if (!isObject(spec) || !isText(spec["kind"])) return "has no spec with a kind";
+  if (!isText(record["createdAt"])) return "has no createdAt";
+  const candidates = record["candidates"];
+  if (!Array.isArray(candidates) || !candidates.every((c) => isObject(c) && isText(c["id"])))
+    return "has no candidates with an id";
+  const rejections = record["rejections"];
+  if (
+    rejections !== undefined &&
+    (!Array.isArray(rejections) || !rejections.every((r) => isObject(r) && isReasons(r["reasons"])))
+  )
+    return "has rejections without reasons";
+  const picked = record["picked"];
+  if (
+    picked !== undefined &&
+    picked !== null &&
+    !(isObject(picked) && isText(picked["candidateId"]))
+  )
+    return "has a pick with no candidateId";
+  return "staged";
+}
+
 const failedChecks = (reasons: Reason[]) =>
   reasons
     .filter((r) => !r.passed && r.shadow !== true)
@@ -91,9 +145,15 @@ const failedChecks = (reasons: Reason[]) =>
 function reviewRejections(runDir: string, runId: string, problems: Problem[]) {
   const dir = join(runDir, "reviews");
   if (!existsSync(dir)) return [];
-  const names = readdirSync(dir)
-    .filter((n) => n.endsWith(".review.json"))
-    .sort();
+  let names: string[];
+  try {
+    names = readdirSync(dir)
+      .filter((n) => n.endsWith(".review.json"))
+      .sort();
+  } catch (error) {
+    problems.push({ file: dir, message: message(error) });
+    return [];
+  }
   return names.flatMap((name) => {
     const path = join(dir, name);
     let rejects;
@@ -122,7 +182,7 @@ function reviewRejections(runDir: string, runId: string, problems: Problem[]) {
 /** One run read through its typed record; undefined, with a problem, when the record is unreadable. */
 async function readRunInfo(
   runDir: string,
-  picks: Map<string, Pick>,
+  picks: Map<string, PickedFrom>,
   problems: Problem[],
   sharedText: SharedText[],
 ): Promise<RunInfo | undefined> {
@@ -139,6 +199,11 @@ async function readRunInfo(
       problems.push({ file: join(runDir, TURNAROUND_FILE), message: message(error) });
       return undefined;
     }
+    const fault = turnaroundFault(record);
+    if (fault !== undefined) {
+      problems.push({ file: join(runDir, TURNAROUND_FILE), message: fault });
+      return undefined;
+    }
     const pick = picks.get(record.subject);
     info = {
       ...common,
@@ -148,7 +213,15 @@ async function readRunInfo(
       subject: record.subject,
       assetId: null,
       family: null,
-      spec: { photos: record.photos.map((p) => p.sha256), layout: record.layout },
+      // A crop or mask of the same photo is a different source: the sha256 alone names the file.
+      spec: {
+        photos: record.photos.map((p) => ({
+          sha256: p.sha256,
+          ...(p.region !== undefined && { region: p.region }),
+          ...(p.mask !== undefined && { mask: p.mask.sha256 }),
+        })),
+        layout: record.layout,
+      },
       staged: record.candidates.filter((c) => c.passed && !refused.has(c.id)).map((c) => c.id),
       picked: pick?.runId === base.runId ? pick.candidate : null,
       rejected: record.candidates
@@ -161,6 +234,19 @@ async function readRunInfo(
       record = await readRun(runDir);
     } catch (error) {
       problems.push({ file: join(runDir, RUN_RECORD_FILE), message: message(error) });
+      return undefined;
+    }
+    const shape = runFault(record);
+    if (shape === "command") {
+      // The runner's record of a command that stages nothing (turnaround --check-photos): a run
+      // with a status and no candidates, so no lesson.
+      const command = record as unknown as CommandRunRecord;
+      info = { ...blank(common), command: common.command ?? command.command };
+      info.createdAt = command.startedAt ?? "";
+      return withReviews(info, reviewed, sharedText);
+    }
+    if (shape !== "staged") {
+      problems.push({ file: join(runDir, RUN_RECORD_FILE), message: shape });
       return undefined;
     }
     const spec = record.spec as unknown as Record<string, unknown>;
@@ -182,19 +268,29 @@ async function readRunInfo(
     };
   } else {
     // Planned and not yet finished: only its request and state are written.
-    info = {
-      ...common,
-      createdAt: "",
-      kind: null,
-      subject: null,
-      assetId: null,
-      family: null,
-      spec: {},
-      staged: [],
-      picked: null,
-      rejected: [],
-    };
+    info = blank(common);
   }
+  return withReviews(info, reviewed, sharedText);
+}
+
+const blank = (common: Pick<RunInfo, "runId" | "runDir" | "command" | "status">): RunInfo => ({
+  ...common,
+  createdAt: "",
+  kind: null,
+  subject: null,
+  assetId: null,
+  family: null,
+  spec: {},
+  staged: [],
+  picked: null,
+  rejected: [],
+});
+
+function withReviews(
+  info: RunInfo,
+  reviewed: ReturnType<typeof reviewRejections>,
+  sharedText: SharedText[],
+): RunInfo {
   for (const r of reviewed) {
     info.rejected.push({
       candidate: r.candidate,
@@ -212,8 +308,8 @@ function readPicks(
   bibleDir: string,
   identities: Record<string, IdentityLock>,
   problems: Problem[],
-): Map<string, Pick> {
-  const picks = new Map<string, Pick>();
+): Map<string, PickedFrom> {
+  const picks = new Map<string, PickedFrom>();
   for (const [subject, lock] of Object.entries(identities)) {
     const { dir, name } = parse(lock.turnaround);
     const path = join(bibleDir, dir, `${name}.provenance.json`);

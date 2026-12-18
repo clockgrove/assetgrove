@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
 import { appendHold, holdOf } from "../../src/spend.ts";
+import { TURNAROUND_FORMAT } from "../../src/turnaround.ts";
 import { cli } from "../../src/testing/index.ts";
 import {
   drawSubject,
@@ -21,7 +22,9 @@ const passing = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url))
 const turnaroundScript = fileURLToPath(
   new URL("../fixtures/turnaround-script.ts", import.meta.url),
 );
-approve(passing, turnaroundScript);
+// It answers `turnaround --check-photos`'s view of each photo, and makes no sheet.
+const photoViews = fileURLToPath(new URL("../fixtures/photo-view-script.ts", import.meta.url));
+approve(passing, turnaroundScript, photoViews);
 
 interface Lesson {
   runId: string;
@@ -56,14 +59,17 @@ async function project() {
     assert.equal(r.code, 0, r.stdout + r.stderr);
     return JSON.parse(r.stdout) as { runId: string; runDir: string };
   };
-  const turnaround = async (shifts: number[]) => {
+  // Each photo is a drawing shifted by `s`, named by an optional media fragment (a crop).
+  const turnaround = async (shifts: number[], fragments: string[] = [], extra: string[] = []) => {
     const photos = shifts.map((s) => join(world.dir, `fern${s}.png`));
     for (const [i, s] of shifts.entries())
       await writeFile(photos[i]!, encodePng(drawSubject(80, s)));
+    const named = photos.map((p, i) => (fragments[i] ? `${p}#${fragments[i]}` : p));
     const r = await cli([
-      ...["turnaround", "--subject", "fern", ...photos.flatMap((p) => ["--photo", p])],
-      ...["--bible", bible, "--profile", profile, "--runs", runs, "--candidates", "2"],
-      ...["--provider-script", turnaroundScript, "--json"],
+      ...["turnaround", "--subject", "fern", ...named.flatMap((p) => ["--photo", p])],
+      ...["--bible", bible, "--profile", profile, "--runs", runs],
+      ...(extra.length > 0 ? extra : ["--candidates", "2"]),
+      ...["--provider-script", extra.length > 0 ? photoViews : turnaroundScript, "--json"],
     ]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
     return JSON.parse(r.stdout) as { runId: string; runDir: string };
@@ -111,13 +117,57 @@ test("status names two turnaround runs, the check that rejected a candidate and 
 
   const after = await status();
   const fixed = lesson(after, first.runId, "c2");
-  assert.deepEqual(fixed.fixedBy, { runId: second.runId, candidate: "c1", changed: ["photos"] });
+  assert.deepEqual(fixed.fixedBy, {
+    runId: second.runId,
+    candidate: "c1",
+    changed: ["photos.1.sha256"],
+  });
   assert.deepEqual(fixed.laterRuns, []);
   const fern = after.subjects.find((s: { subject: string }) => s.subject === "fern");
   assert.notEqual(fern.look, null);
   assert.deepEqual(after.openRuns, []);
 });
 
+test("status names a crop of the same photo as what a picked turnaround changed", async () => {
+  const { turnaround, status, lesson } = await project();
+  const first = await turnaround([3, -3], ["xywh=0,0,80,80"]);
+  const second = await turnaround([3, -3], ["xywh=0,0,78,78"]);
+  writeSettings({ delegation: { by: "dev:example", scopes: ["pick"] } });
+  const picked = await cli(["pick", "--run", second.runDir, "--candidate", "c1", "--json"]);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+
+  const fixed = lesson(await status(), first.runId, "c2");
+  assert.deepEqual(fixed.fixedBy, {
+    runId: second.runId,
+    candidate: "c1",
+    changed: ["photos.0.region"],
+  });
+});
+
+test("status reads a command's run record and reports malformed records under problems", async () => {
+  const { runs, turnaround, status } = await project();
+  const checked = await turnaround([3, -3], [], ["--check-photos"]);
+  const empty = join(runs, "r-0000000000000001");
+  await mkdir(empty);
+  await writeFile(join(empty, "run.json"), "{}");
+  const bare = join(runs, "r-0000000000000002");
+  await mkdir(bare);
+  await writeFile(join(bare, "request.json"), "{}");
+  await writeFile(join(bare, "turnaround.json"), JSON.stringify({ format: TURNAROUND_FORMAT }));
+  const staged = await turnaround([3, 5]);
+  await writeFile(join(staged.runDir, "reviews"), "not a directory");
+
+  const fields = await status();
+  assert.deepEqual(
+    fields.problems.map((p: { file: string }) => p.file).sort(),
+    [join(empty, "run.json"), join(bare, "turnaround.json"), join(staged.runDir, "reviews")].sort(),
+  );
+  assert.ok(!fields.openRuns.some((r: { runId: string }) => r.runId === checked.runId));
+  assert.ok(fields.openRuns.some((r: { runId: string }) => r.runId === staged.runId));
+  assert.ok(!fields.lessons.some((l: Lesson) => l.runId === checked.runId));
+});
+
+// Last: the spend hold it opens refuses every later paid run in this file's state directory.
 test("status reports a person's rejection, unreadable records and open holds, and names no fix another family made", async () => {
   const { runs, stage, status, lesson } = await project();
   const walk = await stage("walk");
