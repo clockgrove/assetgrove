@@ -7,9 +7,9 @@
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { aacToolIdentity, encodeAac } from "../../src/audio/aac.ts";
 import { encodeWav } from "../../src/audio/engine.ts";
@@ -20,12 +20,9 @@ import { sha256 } from "../../src/request.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 import type { TempProject } from "../../src/testing/index.ts";
+import { ffmpegExecutable } from "../fixtures/ffmpeg.ts";
 
-const ffmpeg = (process.env["PATH"] ?? "")
-  .split(delimiter)
-  .flatMap((dir) => ["ffmpeg", "ffmpeg.exe"].map((name) => join(dir, name)))
-  .find((path) => existsSync(path));
-const executable = ffmpeg === undefined ? undefined : realpathSync(ffmpeg);
+const executable = ffmpegExecutable;
 
 /** A stereo test tone, its channels a fifth apart, at `level` of full scale; no source type embedded. */
 function tone(seconds: number, level = 0.25) {

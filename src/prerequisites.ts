@@ -5,8 +5,9 @@
  */
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { shellWord } from "./bible-edit.ts";
 import type { Env } from "./env.ts";
 import { gitReadOnlyEnv, keyValue } from "./env.ts";
 import type { ExtensionRegistry } from "./extensions/registry.ts";
@@ -20,7 +21,10 @@ export type PrerequisiteStatus = "ok" | "missing" | "unsupported";
 /** Joins the steps of a fix that takes more than one (`git init, then git lfs install`). */
 export const FIX_STEP_SEPARATOR = ", then ";
 
-/** One prerequisite: whether it holds, what it blocks (`now`, or `<kind>:<name>`) and the fix. */
+/**
+ * One prerequisite: whether it holds, what it blocks (`now`: init; `push`: a push of the library's
+ * media; or `<kind>:<name>`) and the fix.
+ */
 export interface Prerequisite {
   id: string;
   status: PrerequisiteStatus;
@@ -108,7 +112,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
   add({
     id: "git-lfs-hooks",
     status: hooks ? "ok" : "missing",
-    blocks: "now",
+    blocks: "push",
     detail: hooks
       ? "the repository's pre-push hook runs Git LFS"
       : inRepo
@@ -118,7 +122,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
       lfsVersion === undefined
         ? `install Git LFS (https://git-lfs.com)${FIX_STEP_SEPARATOR}run git lfs install in the repository`
         : inRepo
-          ? "git lfs install"
+          ? `assetgrove init --directory ${shellWord(resolve(input.targetDir))} --lfs-hooks`
           : `git init${FIX_STEP_SEPARATOR}git lfs install`,
   });
 

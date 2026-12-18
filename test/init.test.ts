@@ -28,6 +28,7 @@ import { OPERATION_ROLES, OPERATION_SENDS } from "../src/routes.ts";
 import { LIMIT_KINDS, loadSettings } from "../src/settings.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { Client } from "@modelcontextprotocol/client";
+import { FRONT_MATTER } from "./fixtures/front-matter.ts";
 
 const temporary: string[] = [];
 after(() => {
@@ -153,7 +154,7 @@ async function repository(files: Record<string, string>): Promise<string> {
 
 async function checkSkill(path: string): Promise<void> {
   const text = await readFile(path, "utf8");
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  const match = FRONT_MATTER.exec(text);
   assert.ok(match, `${path}: front matter`);
   const doc = parseDocument(match[1]!, { strict: true, uniqueKeys: true });
   assert.deepEqual(doc.errors, [], `${path}: strict YAML`);

@@ -201,6 +201,13 @@ function settingsFields(change: SettingsChange): FormProperties {
       default: value,
     };
   }
+  if (change.ffmpeg !== undefined)
+    properties["ffmpeg"] = {
+      type: "string",
+      title: "audio.ffmpeg",
+      description: "the absolute path of the FFmpeg executable",
+      default: change.ffmpeg,
+    };
   for (const [i, { provider, limit }] of (change.limits ?? []).entries()) {
     const name = plainText(provider);
     properties[limitFormField(i, "Kind")] = {

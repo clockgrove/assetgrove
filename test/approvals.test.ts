@@ -10,15 +10,25 @@ import {
 } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   commandIdentity,
   requireApproval,
+  resolveProgram,
   scriptIdentity,
   type CommandIdentity,
 } from "../src/approvals.ts";
@@ -28,6 +38,7 @@ import { recordOf, writeConfirmation } from "../src/confirm/index.ts";
 import { runCommand } from "../src/commands/runner.ts";
 import type { ConfirmPort, ConfirmRequest } from "../src/confirm/prompt.ts";
 import { loadSettings } from "../src/settings.ts";
+import { ffmpegOnPath } from "../src/audio/ffmpeg.ts";
 import { cli, type CliCallResult } from "../src/testing/index.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
@@ -466,4 +477,20 @@ test("on Windows a bare program name resolves through PATH only, and one found o
   const out = JSON.parse(result.stdout) as Record<string, string>;
   assert.equal(out["onPath"], "bin\\node.exe");
   assert.equal(out["onlyCwd"], "command_refused");
+});
+
+test("a program in a relative PATH directory resolves against the cwd, so ffmpegOnPath finds it", {
+  skip: process.platform === "win32",
+}, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-relative-path-"));
+  await mkdir(join(dir, "tools"));
+  const ffmpeg = join(dir, "tools", "ffmpeg");
+  await writeFile(ffmpeg, "#!/bin/sh\n");
+  await chmod(ffmpeg, 0o755);
+  // The relative directory comes first, before an absolute one, as the shell searches.
+  const PATH = `tools:${join(dir, "empty")}`;
+  assert.equal(resolveProgram("ffmpeg", dir, { search: true, env: { PATH } }), ffmpeg);
+  const fromCwd = relative(process.cwd(), join(dir, "tools"));
+  const env = { PATH: `${fromCwd}:${join(dir, "empty")}` };
+  assert.equal(ffmpegOnPath(env), realpathSync.native(ffmpeg));
 });

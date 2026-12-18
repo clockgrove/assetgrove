@@ -42,7 +42,8 @@ when a prerequisite that blocks "now" is missing or unsupported, blocking lists 
 the steps to run, in order, without repeats; and later [{id, blocks, fix}] for the prerequisites
 that block only a later feature. With ready.now false the first line of the text output says what
 blocks init and the first fix. It checks a Git work tree at the target (git-repository),
-Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks), the Node
+Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks, which blocks
+only a push: init --lfs-hooks sets it), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
 (provider-key:<id>), for each provider with keyAttached whether its requests go through the proxy
