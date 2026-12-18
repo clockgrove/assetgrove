@@ -60,6 +60,11 @@ interface Live {
 const live = new Map<string, Live>();
 const TASK_ID = /^t-[0-9a-f]{16}$/;
 
+/** A new call's id, `t-<16 hex>`: a running answer's, and the MCP task's when it runs as one. */
+export function newTaskId(): string {
+  return `t-${randomBytes(8).toString("hex")}`;
+}
+
 /** Resolves with the promise's value, or `undefined` once `ms` pass first. */
 export async function within<T>(
   promise: Promise<T>,
@@ -123,8 +128,8 @@ export function startTask(
   runs: StartedRun[],
   settled: Promise<Outcome>,
   persist = true,
+  taskId = newTaskId(),
 ): string {
-  const taskId = `t-${randomBytes(8).toString("hex")}`;
   const task: Live = { taskId, tool, runs, settled };
   live.set(taskId, task);
   void settled.then((outcome) => {
