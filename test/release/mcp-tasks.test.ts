@@ -8,6 +8,8 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
+import { InMemoryTaskStore } from "@modelcontextprotocol/server/ext/tasks";
+import { askTask } from "../../src/mcp.ts";
 import { ANSWER_WITHIN_MS } from "../../src/runs/tasks.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
@@ -170,4 +172,40 @@ test("cancelling the task stops the run; repeating the request pays only what is
   assert.equal(again.isError, false, JSON.stringify(again.structuredContent));
   assert.equal(await w.answered(), w.total - FREE);
   assert.equal(await w.journaled(), w.total);
+});
+
+test("a task asks each of its forms under a key of its own, and reads each answer from it", async () => {
+  const store = new InMemoryTaskStore();
+  after(() => store.close());
+  const { taskId } = await store.create({
+    ttlMs: 60_000,
+    clientCapabilities: { elicitation: { form: {} } },
+  });
+  const ask = askTask(store.handle(taskId));
+  const form = {
+    mode: "form" as const,
+    message: "Approve?",
+    requestedSchema: {
+      type: "object" as const,
+      properties: { approve: { type: "boolean" as const } },
+    },
+  };
+  const answerNext = async () => {
+    for (;;) {
+      const task = (await store.get(taskId)) as { status: string; inputRequests?: object };
+      if (task.status === "input_required" && task.inputRequests) {
+        const [key] = Object.keys(task.inputRequests);
+        await store.update(taskId, { [key!]: { action: "accept", content: { approve: true } } });
+        return key;
+      }
+      await new Promise((done) => setImmediate(done));
+    }
+  };
+  const keys: (string | undefined)[] = [];
+  for (let round = 0; round < 2; round++) {
+    const answered = answerNext();
+    assert.deepEqual(await ask(form), { action: "accept", content: { approve: true } });
+    keys.push(await answered);
+  }
+  assert.equal(new Set(keys).size, 2, `keys ${keys.join(", ")}`);
 });

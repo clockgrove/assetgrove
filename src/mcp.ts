@@ -374,6 +374,20 @@ async function callContext(
 }
 
 /**
+ * Whether a call can spend under the settings it reads at the call (as `callTool` does), not the
+ * server's settings at startup. Settings that fail to load leave the call to report that itself.
+ */
+async function paidNow(spec: CommandSpec, ctx: RunContext, args: Arguments): Promise<boolean> {
+  if (!isPaid(spec)) return false;
+  if (spec.spendsWith === undefined) return true;
+  try {
+    return canSpend(spec, await callContext(ctx, commandArgs(spec, args, ctx), spec));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The tree's search paths, while a loaded extension fills the search slot: each runs the `find`
  * command's own search (settings read at the call, like every tool call), so the paths and the
  * command return the same hits. A resource read writes no sheet and never spends.
@@ -572,8 +586,9 @@ async function callForms(
   run: (turn: Turn) => Promise<Outcome | Asked>,
   ask: (form: ElicitRequestFormParams) => Promise<FormAnswer | undefined>,
   formOpen: { pause: () => void; resume: () => void },
+  first: Turn = { form: true },
 ): Promise<Outcome> {
-  let turn: Turn = { form: true };
+  let turn: Turn = first;
   for (let round = 0; round < LEGACY_FORM_ROUNDS; round++) {
     const result = await run(turn);
     if (!isAsked(result)) return result;
@@ -616,17 +631,23 @@ function askLegacy(
   };
 }
 
-/** Asks a form of the task's client as an input request; a cancelled task asks no more. */
-function askTask(
+/**
+ * Asks a form of the task's client as an input request; a cancelled task asks no more. Input keys
+ * are unique within a task, so each form after the first is asked under a key of its own.
+ */
+export function askTask(
   handle: TaskHandle,
 ): (form: ElicitRequestFormParams) => Promise<FormAnswer | undefined> {
+  let round = 0;
   return async (form) => {
-    const asked = handle.requireInput({ [FORM_KEY]: inputRequired.elicit(form) });
+    round += 1;
+    const key = round === 1 ? FORM_KEY : `${FORM_KEY}-${round}`;
+    const asked = handle.requireInput({ [key]: inputRequired.elicit(form) });
     asked.catch(() => {});
     try {
       const replied = await within(asked, FORM_WAIT_MS);
       if (!replied) return undefined;
-      const view = inputResponse(replied.value, FORM_KEY);
+      const view = inputResponse(replied.value, key);
       if (view.kind !== "elicit") return undefined;
       return { action: view.action, ...(view.content && { content: view.content }) };
     } catch {
@@ -683,7 +704,6 @@ function createServer(
       "~standard": { ...input["~standard"], validate: (value: unknown) => ({ value }) },
     };
     const marked = requiresUserInteraction(spec, headless, ctx);
-    const paid = canSpend(spec, ctx);
     server.registerTool(
       spec.tool,
       {
@@ -739,16 +759,18 @@ function createServer(
         const formKey = `${spec.tool}\n${digestOf(callArgs)}`;
         const sealed = era === "legacy" ? undefined : request.mcpReq.requestState<SealedRequest>();
         const answer = era === "legacy" ? undefined : formAnswer(request);
-        // A form that came after this request's running answer: repeating the request shows it.
-        if (era !== "legacy" && !sealed && !answer) {
-          const kept = lateForms(codec).get(formKey);
-          lateForms(codec).delete(formKey);
-          if (kept && kept.until > Date.now()) return kept.form;
-        }
         const runs: StartedRun[] = [];
         // The task is kept under the state directory of the settings the call read.
         let stateDir = ctx.settings.stateDir;
-        if (era === "modern" && paid && declaresTasksExtension(request)) {
+        // Whether the call can spend is read from the settings the call itself reads (a hosted
+        // embedder makes search_index paid); a task-capable client gets a task for it.
+        if (
+          era === "modern" &&
+          declaresTasksExtension(request) &&
+          (await paidNow(spec, ctx, callArgs))
+        ) {
+          // The task asks any form itself: a form kept for a repeat of a running answer is spent.
+          lateForms(codec).delete(formKey);
           const created = await tasksExt.create(request);
           const handle = store.handle(created.taskId);
           const task: TaskWork = {
@@ -776,6 +798,7 @@ function createServer(
                   ),
                 askTask(handle),
                 { pause: () => {}, resume: () => {} },
+                { form: true, ...(sealed && { sealed }), ...(answer && { answer }) },
               ),
             (result) => result.exitCode === 0,
           );
@@ -795,6 +818,12 @@ function createServer(
                 .catch(() => {}),
             );
           return created;
+        }
+        // A form that came after this request's running answer: repeating the request shows it.
+        if (era !== "legacy" && !sealed && !answer) {
+          const kept = lateForms(codec).get(formKey);
+          lateForms(codec).delete(formKey);
+          if (kept && kept.until > Date.now()) return kept.form;
         }
         // The whole request is bounded, reconciliation and planning included; past the deadline a
         // finished command's result goes without its images. The clock stops only while a form
