@@ -1,17 +1,26 @@
 {
   "name": "@clockgrove/assetgrove-godot",
   "version": "1.0.0-rc.4",
-  "description": "Godot hand-off for Assetgrove: SpriteFrames, TileSets and audio randomizers built, saved and reloaded, and glTF characters and audio imported and checked, by a pinned headless Godot.",
+  "description": "Hands generated sprites, tiles, models and sounds to a Godot 4 project as real Godot resources.",
   "keywords": [
     "assetgrove",
     "godot",
+    "gamedev",
     "spriteframes",
     "tileset",
     "gltf",
     "audio",
-    "gamedev"
+    "game-assets"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot#readme",
+  "bugs": {
+    "url": "https://github.com/clockgrove/assetgrove/issues"
+  },
+  "author": {
+    "name": "Clockgrove",
+    "url": "https://github.com/clockgrove"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/clockgrove/assetgrove.git",
@@ -78,13 +87,13 @@
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; copyFileSync('src/build.gd', 'dist/build.gd');\"",
     "check": "biome check . && tsc --noEmit",
     "format": "biome format --write .",
-    "prepack": "pnpm build",
+    "prepack": "pnpm build && node ../../scripts/release-check.ts",
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
@@ -97,7 +106,7 @@
     "@biomejs/biome": "2.6.10",
     "@clockgrove/assetgrove": "link:../..",
     "@gltf-transform/core": "4.5.1",
-    "@types/node": "24.19.4",
+    "@types/node": "22.20.8",
     "typescript": "7.0.2"
   }
 }

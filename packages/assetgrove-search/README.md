@@ -45,12 +45,12 @@ npx assetgrove search index
 npx assetgrove search status
 ```
 
-| Command | What |
-| --- | --- |
-| `find` | Ranks by words, by look (`--like`, an asset address or an image file) or by card fields (`--where`). |
+| Command           | What                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `find`            | Ranks by words, by look (`--like`, an asset address or an image file) or by card fields (`--where`).                                                   |
 | `find --outliers` | Ranks a folder's members by how far their look is from the rest, then asks a model which of the most distant are in another art style. A paid request. |
-| `search index` | Brings the index up to date (`--rebuild` starts afresh). A search does this first. |
-| `search status` | Reports the store, the embedder, whether the model is installed and what the index was built from. |
+| `search index`    | Brings the index up to date (`--rebuild` starts afresh). A search does this first.                                                                     |
+| `search status`   | Reports the store, the embedder, whether the model is installed and what the index was built from.                                                     |
 
 - `--where origin=<kind>` filters by the card's origin: `ai-generated`, `human-made`, `third-party` or `unknown`.
 - The index is a projection of the library. Deleting the store is safe: the next query rebuilds it.
@@ -60,13 +60,13 @@ npx assetgrove search status
 
 The `search` block of the [developer settings](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md) configures the pack:
 
-| Key | Default | What |
-| --- | --- | --- |
-| `embedder` | `"local"` | `local` (SigLIP2), `scripted` (tests) or `route` (a hosted embedder, paid per embedding). |
-| `candidates` | `true` | Whether run candidates are indexed beside picks and the style bible's references. |
-| `folders` | `[]` | Absolute paths whose images are indexed too. |
-| `nearMatch` | `true` | Whether the plan step lists near matches. |
-| `store` | none | A shared remote store for the team, built only on the machine with `writer: true`. |
+| Key          | Default   | What                                                                                      |
+| ------------ | --------- | ----------------------------------------------------------------------------------------- |
+| `embedder`   | `"local"` | `local` (SigLIP2), `scripted` (tests) or `route` (a hosted embedder, paid per embedding). |
+| `candidates` | `true`    | Whether run candidates are indexed beside picks and the style bible's references.         |
+| `folders`    | `[]`      | Absolute paths whose images are indexed too.                                              |
+| `nearMatch`  | `true`    | Whether the plan step lists near matches.                                                 |
+| `store`      | none      | A shared remote store for the team, built only on the machine with `writer: true`.        |
 
 ### Near matches before paid generation
 

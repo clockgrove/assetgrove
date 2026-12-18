@@ -67,11 +67,11 @@ The target profile needs a `kinds["tiles:terrain"]` block. `tileSize` is the sid
 }
 ```
 
-| Spec field          | Values                                                                                      | Default     |
-| ------------------- | ------------------------------------------------------------------------------------------- | ----------- |
-| `fields.terrains`   | `{ lower, upper }`, both required.                                                          |             |
-| `fields.layout`     | `corner-16`, `blob-47`, `side-16`, `corner-16-2x2` (see Autotile layouts below). | `corner-16` |
-| `fields.transition` | `hard` (each pixel one terrain), `soft` (a blend), `ragged` (a seeded, wobbling boundary).  | `hard`      |
+| Spec field          | Values                                                                                     | Default     |
+| ------------------- | ------------------------------------------------------------------------------------------ | ----------- |
+| `fields.terrains`   | `{ lower, upper }`, both required.                                                         |             |
+| `fields.layout`     | `corner-16`, `blob-47`, `side-16`, `corner-16-2x2` (see Autotile layouts below).           | `corner-16` |
+| `fields.transition` | `hard` (each pixel one terrain), `soft` (a blend), `ragged` (a seeded, wobbling boundary). | `hard`      |
 
 The sheet is the layout's grid of `tileSize` cells, with no margin or spacing. A missing profile block or an invalid spec exits 2 `invalid_input` at plan. `output.fields` are `{ layout, grid, terrains, autotile }`.
 
@@ -134,7 +134,7 @@ npx assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile prof
 | `fields.layout`     | A layout name, or `none` for a plain grid.                                                                                           |
 | `fields.terrains`   | Optional `{ lower, upper }`, recorded as given.                                                                                      |
 | `fields.animations` | Optional animated tiles: `[{ "frames": ["r0c0", "r0c1", "r0c2"], "durationMs": 150 }]`, base tile first, at least two frames.        |
-| `fields.cellLabels` | Optional, confirmed cell labels (below).                                                                                     |
+| `fields.cellLabels` | Optional, confirmed cell labels (below).                                                                                             |
 
 - **No grid stated.** The import reads the grid from the sheet's gutters, stages nothing, and exits 2 with it in `fields.read.grid`. State it in the spec and import again. A sheet with no gutters must be stated.
 - **No layout stated.** When the grid fits one or more terrain layouts, the import exits 2 with them in `fields.read.layouts`. State one, or `none`, and import again. A grid that fits none imports as `none`.

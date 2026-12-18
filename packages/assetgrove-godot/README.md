@@ -60,15 +60,15 @@ The [launch guide](https://github.com/clockgrove/assetgrove/blob/main/docs/launc
 
 ## What's in the box
 
-| Part | What |
-| --- | --- |
-| `godot:sprite-frames` | SpriteFrames for strips (`sprite-strip`). |
-| `godot:tile-set` | A TileSet for kinds named `tiles:*`. |
-| `godot:gltf` | Imports `.glb` models (`prop-3d`, `character-3d`). |
-| `godot:audio` | Imports `sfx`, `ambience` and `music`. |
-| `godot:engine` tool | The Godot executable at the setting `godot`. |
-| Usage and doctor | A usage list before a replacement, and `npx assetgrove doctor` findings. |
-| `assetgrove-godot` skill | Guidance for the agent, shipped with the pack. |
+| Part                     | What                                                                     |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `godot:sprite-frames`    | SpriteFrames for strips (`sprite-strip`).                                |
+| `godot:tile-set`         | A TileSet for kinds named `tiles:*`.                                     |
+| `godot:gltf`             | Imports `.glb` models (`prop-3d`, `character-3d`).                       |
+| `godot:audio`            | Imports `sfx`, `ambience` and `music`.                                   |
+| `godot:engine` tool      | The Godot executable at the setting `godot`.                             |
+| Usage and doctor         | A usage list before a replacement, and `npx assetgrove doctor` findings. |
+| `assetgrove-godot` skill | Guidance for the agent, shipped with the pack.                           |
 
 ## One profile for a whole game
 
@@ -105,12 +105,12 @@ One SpriteFrames per asset, holding every animation family handed off so far. Ha
 - Each frame is an `AtlasTexture` region of the family's strip.
 - Frame size and frame time are the spec's `frames` when it states them, else the profile's. Speed is `1000 / durationMs` frames per second, 10 without a duration.
 
-| Option     | Default          | What                                                                                        |
-| ---------- | ---------------- | ------------------------------------------------------------------------------------------- |
-| `project`  | `""`             | The Godot project's folder, relative to the target.                                         |
-| `resource` | `{assetId}.tres` | The SpriteFrames, relative to the target, `{assetId}` replaced; ends in `.tres`.            |
-| `loop`     | `true`           | Whether each animation loops.                                                               |
-| `import`   | `{}`             | Texture import options for new strips. |
+| Option     | Default          | What                                                                             |
+| ---------- | ---------------- | -------------------------------------------------------------------------------- |
+| `project`  | `""`             | The Godot project's folder, relative to the target.                              |
+| `resource` | `{assetId}.tres` | The SpriteFrames, relative to the target, `{assetId}` replaced; ends in `.tres`. |
+| `loop`     | `true`           | Whether each animation loops.                                                    |
+| `import`   | `{}`             | Texture import options for new strips.                                           |
 
 ### What a hand-off runs
 
@@ -146,11 +146,11 @@ An existing resource that carries or references a script, a native library, or a
 
 One Godot `TileSet` per tile sheet, imported or generated: any asset whose record has `output.fields.layout` and `output.fields.grid`, the [tiles pack](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-tiles/README.md)'s sheet model. The TileSet comes from the record's data, so any layout name works.
 
-| Option     | Default          | What                                                                                         |
-| ---------- | ---------------- | -------------------------------------------------------------------------------------------- |
-| `project`  | `""`             | The Godot project's folder, relative to the target.                                          |
-| `resource` | `{assetId}.tres` | The TileSet, relative to the target, `{assetId}` replaced; ends in `.tres`.                  |
-| `import`   | `{}`             | Texture import options for a new atlas. |
+| Option     | Default          | What                                                                        |
+| ---------- | ---------------- | --------------------------------------------------------------------------- |
+| `project`  | `""`             | The Godot project's folder, relative to the target.                         |
+| `resource` | `{assetId}.tres` | The TileSet, relative to the target, `{assetId}` replaced; ends in `.tres`. |
+| `import`   | `{}`             | Texture import options for a new atlas.                                     |
 
 - **Grid.** One atlas source with a tile per cell. Its region size is the cell size, its margins the grid's margin, its separation the spacing. The atlas must be exactly the size the grid gives.
 - **Terrain.** A record with `output.fields.autotile` gets one terrain set between the spec's two `fields.terrains`: terrain 0 the lower, 1 the upper. A record without it gets plain tiles.

@@ -8,7 +8,7 @@ Assetgrove is TypeScript, developed and tested on Node 24, managed with pnpm (pi
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .` and then `tsc --noEmit`; `pnpm format` runs `biome format --write .`. Each pack runs the same two in its own folder.
-- TypeScript 7.0 in core and every pack, moved together; `@types/node` matches `engines`: 22 in core, so `tsc` refuses an API Node 22 lacks; 24 in the packs. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
+- TypeScript 7.0 in core and every pack, moved together; `@types/node` matches `engines`: 22 in core and every pack, all five declaring `engines.node` `>=22`, so `tsc` refuses an API Node 22 lacks. Tests read syntax trees with `@babel/parser`: TypeScript 7 dropped the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
 ## Biome formats and lints: a dev-only native binary
 

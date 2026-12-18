@@ -1,16 +1,25 @@
 {
   "name": "@clockgrove/assetgrove-tiles",
   "version": "1.0.0-rc.4",
-  "description": "Terrain tile sets for Assetgrove: sets between two terrains composed from two generated textures in the corner-16, blob-47, side-16 and corner-16-2x2 layouts, with exact grid, corner and seam-class checks, and imported sheets in the corner-16, blob-47, side-16 and corner-16-2x2 autotile layouts.",
+  "description": "Builds autotile terrain sets from two generated textures, checks them, and imports bought or drawn tile sheets.",
   "keywords": [
     "assetgrove",
     "tiles",
     "tilesets",
+    "autotile",
     "terrain",
     "atlas",
     "gamedev"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-tiles#readme",
+  "bugs": {
+    "url": "https://github.com/clockgrove/assetgrove/issues"
+  },
+  "author": {
+    "name": "Clockgrove",
+    "url": "https://github.com/clockgrove"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/clockgrove/assetgrove.git",
@@ -39,13 +48,13 @@
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "scripts": {
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json",
     "check": "biome check . && tsc --noEmit",
     "format": "biome format --write .",
-    "prepack": "pnpm build",
+    "prepack": "pnpm build && node ../../scripts/release-check.ts",
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
@@ -54,7 +63,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@clockgrove/assetgrove": "link:../..",
-    "@types/node": "24.19.4",
+    "@types/node": "22.20.8",
     "typescript": "7.0.2"
   }
 }
