@@ -12,7 +12,11 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { decodeImage, encodePng } from "../../src/image/raster.ts";
 import { loadProfile, loadStyleBible, readJson, readModel } from "../../src/inputs.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { LOCATE_DARK_BACKGROUND, lookDev } from "../../src/model3d/lookdev/command.ts";
+import {
+  LIGHT_HEAD_LUMINANCE,
+  LOCATE_DARK_BACKGROUND,
+  lookDev,
+} from "../../src/model3d/lookdev/command.ts";
 import { readProvenance } from "../../src/model3d/rig/command.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
@@ -692,9 +696,25 @@ test("on a light head the locate call runs first, on a contrasting close-up, and
       await readFile(join(w.runs, files.find((f) => f.endsWith("lookdev-locate-render.png"))!)),
     ),
   );
-  const mid = ((render.height >> 1) * render.width + (render.width >> 1)) * 4;
-  assert.ok([0, 1, 2].some((i) => Math.abs(render.data[i]! - render.data[mid + i]!) >= 32));
+  // The real check chose the background: the head's figure pixels are light by the stated rule.
   assert.deepEqual([...render.data.slice(0, 3)], LOCATE_DARK_BACKGROUND);
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < render.data.length; i += 4) {
+    if ([0, 1, 2].every((k) => render.data[i + k] === LOCATE_DARK_BACKGROUND[k])) continue;
+    sum += 0.2126 * render.data[i]! + 0.7152 * render.data[i + 1]! + 0.0722 * render.data[i + 2]!;
+    n++;
+  }
+  assert.ok(n > 0 && sum / n >= LIGHT_HEAD_LUMINANCE, `figure luminance ${sum / n}`);
+  // The scripted locate reply holds both eyes and the nose because the render shows the head there.
+  const reply = JSON.parse(
+    await readFile(
+      join(w.runs, files.find((f) => f.endsWith("lookdev-locate-reply.txt"))!),
+      "utf8",
+    ),
+  );
+  assert.equal(reply.eyes.length, 2);
+  assert.notEqual(reply.nose, null);
 });
 
 test("a character with no nose: the locate call says so, and the groom check asks for none", async () => {
