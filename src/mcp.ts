@@ -168,7 +168,8 @@ function toolConfirm(spec: CommandSpec, ctx?: RunContext): string | undefined {
  * Whether a tool is marked as requiring the person (`anthropic/requiresUserInteraction`): every
  * tool with a confirmation under the server's settings, except spend, pick and write tools when
  * the settings are headless, and the spend tools and the pick and pick_batch tools whose scope the
- * settings' `delegation` names (approve, library adopt and card accept stay marked).
+ * settings' `delegation` names (approve, library adopt and card accept stay marked). The bible
+ * and spec_edit tools stay marked under headless settings: their edits need a person.
  */
 export function requiresUserInteraction(
   spec: CommandSpec,
@@ -177,7 +178,8 @@ export function requiresUserInteraction(
 ): boolean {
   const confirm = toolConfirm(spec, ctx);
   if (confirm === undefined) return false;
-  if (headless && HEADLESS_ANSWERS.has(confirm)) return false;
+  const personOnly = spec.tool === "bible" || spec.tool === "spec_edit";
+  if (headless && HEADLESS_ANSWERS.has(confirm) && !personOnly) return false;
   const scopes = ctx?.settings.delegation?.scopes ?? [];
   if (confirm === "spend" && scopes.includes("spend")) return false;
   const picks = spec.tool === "pick" || spec.tool === "pick_batch";

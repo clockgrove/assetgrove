@@ -213,6 +213,16 @@ Stages one edit of a picked Lyria master as `stage` does; `pick` its candidates.
 
 MCP tool: `edit_track`, arguments `track`, `bible`, `profile`, `extend`, `intro`, `regenerate`, `removeStem`, `addStem`, `swapStem`, `with`, `candidates`, `cap`, `runs`, `workItem`, `round`.
 
+### `spec-edit`
+
+```text
+spec-edit --spec <spec.json> --field <path> (--value <json> | --remove) [--preview] [--json]
+```
+
+Sets or removes one dotted field of an asset spec (`fields.size`, `frames.width`; a digit indexes an array), keeping the file's indentation, line endings and other fields. `--value` is JSON text (`'"large"'`, `64`). Returns `changed`, `changes` (`path`, `before`, `after`), `diff` and `written`, and writes only after a person confirms it (exit 8 `confirmation_required`, then `assetgrove confirm <id>`; headless settings and delegations do not answer); `--preview` writes nothing and asks no one. Refusals name `field` (`spec`, `field`, `value`). Local.
+
+MCP tool: `spec_edit`, arguments `spec`, `field`, `value`, `remove`, `preview`.
+
 ### `stage-source`
 
 ```text

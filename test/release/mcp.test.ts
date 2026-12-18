@@ -655,6 +655,15 @@ const rows: Row[] = [
     },
   },
   {
+    tool: "spec_edit",
+    prepare: async () => ({
+      spec: join(paths.world(), "spec.json"),
+      field: "kind",
+      value: '"x"',
+      preview: true,
+    }),
+  },
+  {
     tool: "intake",
     prepare: async () => ({
       file: join(work, "target", "assets/source/fern/shelter.png"),
@@ -1561,7 +1570,14 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
   );
   for (const tool of (await headless.listTools()).tools) {
     const command = spec(tool.name);
-    if (command.confirm === "spend" || command.confirm === "pick" || command.confirm === "write")
+    // A bible or spec edit needs a person even under headless settings (#1194).
+    if (tool.name === "bible" || tool.name === "spec_edit")
+      assert.equal(tool._meta?.[MARK], true, tool.name);
+    else if (
+      command.confirm === "spend" ||
+      command.confirm === "pick" ||
+      command.confirm === "write"
+    )
       assert.equal(tool._meta?.[MARK], undefined, tool.name);
     else assert.equal(tool._meta?.[MARK] === true, command.confirm !== undefined, tool.name);
   }
