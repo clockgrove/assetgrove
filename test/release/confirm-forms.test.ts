@@ -13,7 +13,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
-import { confirmForm, elicitationPort } from "../../src/confirm/mcp.ts";
+import { confirmForm } from "../../src/confirm/mcp.ts";
 import { requestFileText } from "../../src/confirm/github.ts";
 import { savePending } from "../../src/confirm/pending.ts";
 import {
@@ -21,6 +21,7 @@ import {
   FORM_MAX_LINES,
   TERMS_FOLDED,
   describeRequest,
+  formLines,
   formMessage,
   plainText,
 } from "../../src/confirm/prompt.ts";
@@ -236,15 +237,35 @@ test("review of #1190: labels and supplier terms never fold away; a Windows cert
   assert.match(idle, /Labels: pose idle, facing left/, idle);
   assert.match(walk, /Labels: pose walk, facing left/, walk);
 
-  // Terms that still do not fit say so in one line, and the tool's result has them in full.
+  // Terms that still do not fit say so in one line, and such a form does not fit: it is never
+  // asked, the call ending with the whole request in its result (test/release/mcp-confirm.test.ts).
   const crowded: ConfirmRequest = {
     ...all,
     facts: Array.from({ length: 5 }, (_, i) => `Fact ${i}`),
   };
   assert.ok(formMessage(crowded).includes(TERMS_FOLDED), formMessage(crowded));
-  await assert.rejects(elicitationPort({ fields: {} as never }).confirm(crowded), (error: Error) =>
-    error.message.includes("supplier terms of Fernworks"),
-  );
+  assert.equal(formLines(crowded).fits, false);
+  assert.equal(formLines(all).fits, true);
+
+  // Facts too long for the form are never cut to look alike: two requests differing only at the
+  // end of a long label list, or in the sixth of six picks, do not fit, so neither form is asked.
+  const long = (last: string) =>
+    formLines({
+      ...all,
+      facts: [`Labels: ${Array.from({ length: 60 }, (_, i) => `tag${i} on`).join(", ")}, ${last}`],
+    });
+  const six = (last: string) =>
+    formLines({
+      ...all,
+      terms: [],
+      facts: Array.from(
+        { length: 6 },
+        (_, i) =>
+          `Entry ${i + 1}: pick candidate ${i === 5 ? last : "c1"} as a long shelter name; replaces the shelter version ${i + 1}; labels: pose idle, facing left, light warm`,
+      ),
+    });
+  for (const unfit of [long("end a"), long("end b"), six("c1"), six("c2")])
+    assert.equal(unfit.fits, false, unfit.lines.join("\n"));
 
   // A drive path or a UNC path is a file: its name shows, never a URL's empty host.
   for (const value of ["C:\\certs\\company.pem", "\\\\files\\certs\\company.pem"])

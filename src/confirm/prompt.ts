@@ -255,8 +255,18 @@ function previewSentence(value: unknown): string | undefined {
 export const TERMS_FOLDED =
   "- The supplier terms you agree to are too long for this form: the tool's result lists them in full";
 
-/** A form's lines and whether its supplier terms were too long to show (see `formMessage`). */
-export function formLines(request: ConfirmRequest): { lines: string[]; termsFolded: boolean } {
+/**
+ * A form's lines, whether its supplier terms were too long to show (see `formMessage`), and
+ * whether it `fits`: every fact and every term shown whole. A form that does not fit is never
+ * asked (src/mcp.ts): the call ends as for a client without forms, its result carrying the whole
+ * request, so what tells the choices apart and the terms agreed to are never cut from what a
+ * person confirms.
+ */
+export function formLines(request: ConfirmRequest): {
+  lines: string[];
+  termsFolded: boolean;
+  fits: boolean;
+} {
   const led = (items: string[] | undefined) => (items ?? []).map((p) => `- ${plainText(p)}`);
   let facts = led(request.facts);
   const terms = led(request.terms);
@@ -318,7 +328,11 @@ export function formLines(request: ConfirmRequest): { lines: string[]; termsFold
     const keep = Math.max(10, line.length - (size(lines) - FORM_MAX_CHARS) - 1);
     lines[at] = `${line.slice(0, keep).trimEnd()}…`;
   }
-  return { lines, termsFolded };
+  const text = lines.join("\n");
+  const whole = [...led(request.facts), ...led(request.terms)].every((line) =>
+    text.includes(line.slice(2)),
+  );
+  return { lines, termsFolded, fits: whole && !termsFolded };
 }
 
 /**

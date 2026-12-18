@@ -358,10 +358,14 @@ async function turnaroundPickRequest(args: PickArgs, runDir: string): Promise<Ki
       args.candidate === undefined
         ? `Pick a turnaround for ${record.subject}?`
         : `Pick turnaround candidate ${args.candidate} for ${record.subject}?`,
-    points: [
+    // The choices and the style bible the pick rewrites tell the picks apart: they never fold.
+    facts: [
       // The choices the form offers: the named candidate or every passing one, then none.
       `Choices: ${[...(args.candidate !== undefined ? [args.candidate] : ids), "none"].join(", ")}`,
       `Rewrites the style bible ${basename(record.bible.path)}`,
+    ],
+    // The rejection count folds first.
+    points: [
       ...(passing.length < record.candidates.length
         ? [`${record.candidates.length - passing.length} rejected by the checks`]
         : []),

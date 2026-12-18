@@ -25,7 +25,7 @@ import {
   shortIds,
 } from "../settings-write.ts";
 import type { SettingsChange } from "../settings-write.ts";
-import { HEX_RUN, URI, formLines, formMessage, plainText } from "./prompt.ts";
+import { HEX_RUN, URI, formMessage, plainText } from "./prompt.ts";
 import type { ChannelFields, ConfirmKind, ConfirmPort, ConfirmRequest } from "./prompt.ts";
 
 /** What a tool call's `requestState` seals: the call, and the request its form asks. */
@@ -381,13 +381,9 @@ export function elicitationPort(options: {
       }
     }
     asked ??= request;
-    // Supplier terms too long for the form are in the result in full: never silently dropped.
-    const terms = formLines(request).termsFolded
-      ? `; supplier terms: ${request.terms!.join("; ")}`
-      : "";
     throw new ConfirmationError(
       "confirmation_required",
-      `${request.summary} needs a person's confirmation${terms}`,
+      `${request.summary} needs a person's confirmation`,
     );
   };
   return {

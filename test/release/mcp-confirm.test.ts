@@ -307,6 +307,32 @@ test("pick over MCP: a client without form elicitation gets exit 8 confirmation_
   assert.equal(doc["error"].confirmation.kind, "pick");
 });
 
+test("pick over MCP: supplier terms too long for the form are never cut: no form is asked, and the result carries them in full before any consent", async () => {
+  const { world, runDir } = await stagedRun();
+  const runFile = join(runDir, "run.json");
+  const run = JSON.parse(await readFile(runFile, "utf8")) as {
+    candidates: Array<{ provenance: Record<string, unknown> }>;
+  };
+  const licence = `Fernworks licence, ${Array.from({ length: 50 }, (_, i) => `clause ${i} applies`).join(", ")}`;
+  for (const c of run.candidates)
+    c.provenance["origin"] = {
+      kind: "third-party",
+      source: "Fernworks",
+      license: licence,
+      terms: { commercial: "yes", modification: "yes", redistribution: "no", reference: "yes" },
+    };
+  await writeFile(runFile, JSON.stringify(run));
+  useAttended();
+  const { client, forms } = await connect(freeScript, acceptAll("c1"));
+  const doc = await call(client, "pick", { run: runDir, target: world.targetDir });
+  assert.deepEqual(forms, []);
+  assert.equal(doc["exitCode"], 8, JSON.stringify(doc["error"]));
+  assert.equal(doc["error"].code, "confirmation_required");
+  assert.ok(String(doc["error"].message).includes(`supplier terms of Fernworks (${licence})`));
+  assert.equal(doc["error"].confirmation.kind, "pick");
+  assert.match(doc["error"].confirmation.confirmCommand, /^assetgrove confirm /);
+});
+
 test("pick over MCP: a run changed while the form is open exits 2 plan_changed", async () => {
   const { world, runDir } = await stagedRun();
   useAttended();

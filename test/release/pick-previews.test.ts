@@ -18,6 +18,7 @@ import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest } from "@modelcontextprotocol/client";
 import { pickRequest } from "../../src/commands/pick.ts";
 import { pickBatchRequest } from "../../src/commands/pick-batch.ts";
+import { formLines } from "../../src/confirm/prompt.ts";
 import { COMPARE_CELL_PX, comparisonLayout, fit } from "../../src/contact.ts";
 import type { ContactCellBox } from "../../src/contact.ts";
 import { encodeMp4 } from "../../src/image/mp4.ts";
@@ -212,6 +213,22 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   useAttended();
   const [message] = await formMessages("pick_batch", { entries });
   namesPreviews(message!, previews);
+});
+
+test("review of #1190: a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
+  const w = await world();
+  const fern = await turnaround(w, "fern");
+  const moss = await turnaround(w, "moss");
+  const { request } = await pickBatchRequest([
+    { run: fern.runDir, candidate: "c1" },
+    { run: moss.runDir, candidate: "c1" },
+  ]);
+  const { lines, fits } = formLines(request);
+  const message = lines.join("\n");
+  assert.ok(fits, message);
+  assert.equal(message.match(/rewrites the style bible \S+/g)?.length, 2, message);
+  assert.match(message, /Entry 1: .*fern/, message);
+  assert.match(message, /Entry 2: .*moss/, message);
 });
 
 test("a loop preview is an index-first H.264 MP4; with no encoder installed it is skipped with a reason that says how to install it", async () => {
