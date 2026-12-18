@@ -499,12 +499,13 @@ pick --run <turnaround run> [--candidate <id>] [--json]
 Writes the candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Free.
 
 - **Confirmation.** Headless settings and a `pick` delegation must name `--candidate` (exit 2 without one). Otherwise a record, an MCP form or the TTY answers, or it exits 8.
+- **Final.** An MCP form's `final` (default on) also approves the written version: one form per keep. Off: not final, review stays pending, and `approve` approves it later. A turnaround pick and a `--duplicate existing-version` selection are never final.
 - **Validator.** It needs its command hash approved (`commands.approved` or `<configDir>/approvals/<hash>.json`), else pick asks or exits 8 before writing. A rejection exits 6.
 - **Licence.** An output the target's licence or a third-party origin's terms do not allow exits 7 before writing.
 - **Duplicates.** A candidate whose bytes match a tracked version exits 2 with `outcome` `decision-required` and `duplicates`. `--duplicate existing-version` (with `--existing-version`) returns that reference, `keep-separate` admits it separately, `exit` writes nothing. The first two need a person.
 - **Labels.** `--labels` confirms a generated tile sheet's labels (`c<n>-<kind>/labels.json`, maybe corrected); only a person does.
 - **Profile.** When the target's profile differs from the stage-time one only in hand-off fields, pick uses it; any other difference exits 2 `plan_changed`.
-- **Turnaround.** A turnaround run needs no `--target`; pick writes its views and the subject's identity lock into the bible, confirmed only by a person.
+- **Turnaround.** A turnaround run needs no `--target`; pick writes its views and the subject's identity lock into the bible, confirmed only by a person; never final.
 
 See [library](https://github.com/clockgrove/assetgrove/blob/main/docs/library.md).
 
@@ -516,7 +517,7 @@ MCP tool: `pick`, arguments `run`, `candidate`, `target`, `profile`, `duplicate`
 pick --batch <file.json> [--json]
 ```
 
-Picks a candidate of each of several runs, confirmed once; the file lists `{run, candidate?, target?, profile?}` in JSON, each under pick's rules. The form lists each entry's subject, run, candidate and any identity lock it approves; changed bytes or list exit 2 `plan_changed`. Headless settings answer only where they would per pick. `entry` names a failing entry; `entries` lists outcomes in order. See [Batch picks](../SKILL.md#batch-picks).
+Picks a candidate of each of several runs, confirmed once; the file lists `{run, candidate?, target?, profile?}` in JSON, each under pick's rules, with `final` applying per written entry. The form lists each entry's subject, run, candidate and any identity lock it approves; changed bytes or list exit 2 `plan_changed`. Headless settings answer only where they would per pick. `entry` names a failing entry; `entries` lists outcomes in order. See [Batch picks](../SKILL.md#batch-picks).
 
 MCP tool: `pick_batch`, arguments `entries`.
 
@@ -554,7 +555,7 @@ MCP tool: `review`, arguments `address`, `candidate`, `version`, `comment`, `rep
 approve <address> [--version <n|sha256>] [--json]
 ```
 
-The only way to approve a version. A person confirms it as a pick; headless settings exit 8, writing nothing. The digest covers the review record's head: a new annotation asks again. Sets the card's state to approved; the manifest's review stays pending. Only a person runs it.
+Approves a version not picked as final, or an older one. A person confirms it as a pick; headless settings exit 8, writing nothing. The digest covers the review record's head: a new annotation asks again. Sets the card's state to approved; the manifest's review stays pending. Only a person runs it.
 
 MCP tool: `approve`, arguments `address`, `version`.
 

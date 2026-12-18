@@ -72,12 +72,19 @@ import {
   emptyReview,
   nextStamp,
   parseReview,
+  recordHead,
   updateVersionLineage,
   versionNumber,
   versionStatus,
   writeReview,
 } from "./review.ts";
-import type { Annotation, AnnotationInput, ReviewRecord, VersionStatus } from "./review.ts";
+import type {
+  Annotation,
+  AnnotationInput,
+  RecordHead,
+  ReviewRecord,
+  VersionStatus,
+} from "./review.ts";
 
 /** Asset ids the asset tree uses for its own files and views (design section 1). */
 export const RESERVED_IDS = [
@@ -545,6 +552,8 @@ function olderVersionCheck(
 /** What a pick into an asset replaces: its current version, and whether its file changed outside Assetgrove. */
 export interface CurrentVersion {
   assetId: string;
+  /** The head of the asset's review record (its card's folder); absent when it has none. */
+  head?: RecordHead;
   /** The current version's sha256 and position; absent before the first pick. */
   sha256?: string;
   version?: number;
@@ -596,6 +605,7 @@ export async function currentVersion(
     ...(sha256 !== undefined && { sha256, version: versions.length }),
     ...(last?.run !== undefined && { run: last.run }),
     ...(last?.candidate !== undefined && { candidate: last.candidate }),
+    ...(review !== undefined && { head: recordHead(review) }),
     outsideChange,
     ...(card.resource !== undefined && { media: resolve(card.dir, card.resource) }),
   };
