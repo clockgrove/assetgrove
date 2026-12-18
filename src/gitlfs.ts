@@ -5,7 +5,7 @@
  */
 import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { gitDirSet } from "./env.ts";
 import { InputError } from "./errors.ts";
@@ -234,9 +234,42 @@ export function lfsHooksInstalled(dir: string): boolean {
   }
 }
 
-/** Runs `git lfs install --local` in the repository holding `dir`; the failure's text, or undefined when it worked. */
+/**
+ * The hooks directory git uses for the repository at `cwd` when it lies outside the repository's
+ * own git directory (a `core.hooksPath` at any scope, which other repositories may share), else
+ * undefined.
+ */
+function foreignHooksDir(cwd: string): string | undefined {
+  const at = (args: string[]) => {
+    const result = git(cwd, ["rev-parse", "--path-format=absolute", ...args]);
+    return result.status === 0 ? result.stdout.trim() : undefined;
+  };
+  const common = at(["--git-common-dir"]);
+  const hooks = at(["--git-path", "hooks"]);
+  if (common === undefined || hooks === undefined) return hooks;
+  const real = (path: string) => {
+    try {
+      return realpathSync.native(path);
+    } catch {
+      return resolve(path);
+    }
+  };
+  const inside = relative(real(common), real(hooks));
+  return inside === "" || inside.startsWith("..") || isAbsolute(inside) ? hooks : undefined;
+}
+
+/**
+ * Runs `git lfs install --local` in the repository holding `dir`; the failure's text, or undefined
+ * when it worked. When git's hooks directory lies outside the repository's git directory (a
+ * `core.hooksPath`), it writes nothing there and returns why: those hooks can serve other
+ * repositories, and init writes nothing outside the target.
+ */
 export function installLfsHooks(dir: string): string | undefined {
-  const result = git(gitCwd(dir), ["lfs", "install", "--local"]);
+  const cwd = gitCwd(dir);
+  const shared = foreignHooksDir(cwd);
+  if (shared !== undefined)
+    return `git's hooks directory is ${shared} (core.hooksPath), outside this repository's git directory, and other repositories may use it; Assetgrove does not write there. Add the Git LFS hooks there yourself (git lfs install), or unset core.hooksPath`;
+  const result = git(cwd, ["lfs", "install", "--local"]);
   if (result.error) return result.error.message;
   return result.status === 0
     ? undefined

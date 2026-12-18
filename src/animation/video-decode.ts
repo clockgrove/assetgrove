@@ -5,7 +5,7 @@
  * as `in` and named `file:in`, so one approval holds for every video. FFmpeg leaves numbered PNG
  * frames, 512 px tall, in scratch, which core's PNG decoder reads.
  */
-import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
+import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { projectOf, requireApproval } from "../approvals.ts";
@@ -30,14 +30,17 @@ export const VIDEO_DECODE_ARGS: readonly string[] = [
   ...["-fflags", "+bitexact", "-f", "image2", "-start_number", "0", "f%05d.png"],
 ];
 
-/** The real path of the first `ffmpeg` file on `path`, or undefined. */
+/** The real path of the first executable `ffmpeg` file on `path`, or undefined. */
 function ffmpegOnPath(path: string | undefined): string | undefined {
   const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
   for (const dir of (path ?? "").split(delimiter)) {
     if (dir === "") continue;
     const candidate = join(dir, name);
     try {
-      if (statSync(candidate).isFile()) return realpathSync.native(candidate);
+      if (!statSync(candidate).isFile()) continue;
+      // As the shell does, a file this process cannot execute is passed over.
+      if (process.platform !== "win32") accessSync(candidate, constants.X_OK);
+      return realpathSync.native(candidate);
     } catch {
       // not here
     }

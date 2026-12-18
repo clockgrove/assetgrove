@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -117,6 +118,21 @@ test("with no FFmpeg set or on PATH, the video decode is bad input naming the se
   if (found !== undefined)
     assert.equal(videoTool({}, dirname(found)).settings["ffmpeg"], executable);
   assert.equal(videoTool({ audio: { ffmpeg: "/set" } }, "").settings["ffmpeg"], "/set");
+});
+
+test("an ffmpeg file on PATH that cannot execute is passed over for the next one", {
+  skip: process.platform === "win32" && "execute permission is a POSIX mode bit",
+}, async () => {
+  const root = await mkdtemp(join(tmpdir(), "video-path-"));
+  const [blocked, runs] = [join(root, "blocked"), join(root, "runs")];
+  await mkdir(blocked);
+  await mkdir(runs);
+  await writeFile(join(blocked, "ffmpeg"), "", { mode: 0o644 });
+  await writeFile(join(runs, "ffmpeg"), "#!/bin/sh\n", { mode: 0o755 });
+  assert.equal(
+    videoTool({}, [blocked, runs].join(delimiter)).settings["ffmpeg"],
+    realpathSync(join(runs, "ffmpeg")),
+  );
 });
 
 /**
