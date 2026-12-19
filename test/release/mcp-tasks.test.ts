@@ -14,6 +14,7 @@ import { ANSWER_WITHIN_MS } from "../../src/runs/tasks.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { threadGate } from "../fixtures/thread-gate.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const base = pathToFileURL(fileURLToPath(new URL("../fixtures/script.ts", import.meta.url))).href;
@@ -42,13 +43,14 @@ async function held() {
   const args = { spec, bible, profile, runs: world.runsDir, candidates: 2 };
   const script = join(world.dir, "held.mjs");
   const events = join(world.dir, "held.events");
+  const gate = threadGate();
   await writeFile(
     script,
     `import { appendFileSync } from "node:fs";
 import base from ${JSON.stringify(base)};
-const held = (kind, run) => async (r, i) => {
-  globalThis.heldReached();
-  await globalThis.heldGate;
+${gate.script}const held = (kind, run) => async (r, i) => {
+  reach();
+  await opened;
   appendFileSync(${JSON.stringify(events)}, kind + "\\n");
   return run(r, i);
 };
@@ -64,11 +66,6 @@ export default {
   const dry = await cli(["stage", ...flags, "--dry-run", "--json"], { cwd: root });
   assert.equal(dry.code, 0, dry.stderr);
   const plan = JSON.parse(dry.stdout) as { jobs: { count: number }[]; runDir: string };
-  const g = globalThis as Record<string, unknown>;
-  let release!: () => void;
-  let reached!: () => void;
-  g["heldGate"] = new Promise<void>((done) => (release = done));
-  const started = new Promise<void>((done) => (g["heldReached"] = reached = done));
   // Both clients speak 2026-07-28: the tasks capability is all that tells them apart.
   const connect = async (tasks?: TasksClientExtension) => {
     const client = new Client(
@@ -84,8 +81,8 @@ export default {
   };
   return {
     args,
-    release,
-    started,
+    release: gate.open,
+    started: gate.reached(),
     connect,
     total: plan.jobs.reduce((sum, j) => sum + j.count, 0),
     answered: async () =>

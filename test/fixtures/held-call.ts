@@ -13,6 +13,7 @@ import { ANSWER_WITHIN_MS } from "../../src/runs/tasks.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { approve, approveProfile } from "./env.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./synthetic.ts";
+import { threadGate } from "./thread-gate.ts";
 
 const base = pathToFileURL(fileURLToPath(new URL("./script.ts", import.meta.url))).href;
 
@@ -27,31 +28,29 @@ export async function answeredRunning(beforeEnd = async () => {}, beforeStart = 
   approveProfile(world.profile, { targetDir: world.targetDir });
   const args = { spec, bible, profile, runs: world.runsDir, candidates: 1 };
   const script = join(world.dir, "held.mjs");
+  const gate = threadGate();
   await writeFile(
     script,
     `import base from ${JSON.stringify(base)};
-const hold = (run) => async (r, i) => (globalThis.heldReached(), await globalThis.heldGate, run(r, i));
+${gate.script}const hold = (run) => async (r, i) => (reach(), await opened, run(r, i));
 export default { ...base, image: hold(base.image), vision: hold(base.vision) };`,
   );
   approve(script);
-  const g = globalThis as Record<string, unknown>;
-  let release!: () => void;
-  const started = new Promise<void>((done) => (g["heldReached"] = done));
-  g["heldGate"] = new Promise<void>((done) => (release = done));
   const client = new Client({ name: "held-call", version: "0.0.0" });
   await connectMcp(client, { providerScript: script });
   await beforeStart();
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
-    await started;
+    await gate.reached();
     mock.timers.tick(ANSWER_WITHIN_MS);
     const { taskId } = (await first).structuredContent as { taskId: string };
     await beforeEnd();
-    release();
+    gate.open();
     const result = await client.callTool({ name: "runs_result", arguments: { id: taskId } });
     return { client, taskId, result: result.structuredContent as Record<string, unknown> };
   } finally {
     mock.timers.reset();
+    gate.close();
   }
 }
