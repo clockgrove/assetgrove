@@ -1525,3 +1525,12 @@ Docs were held to a word budget per file. Every PR that added a line to a full f
 **Each `##` or `###` section has its own limit** in `test/doc-budgets.test.ts`: 300 words by default. A larger section has its own, higher limit. A doc has no total. A PR edits only the sections its issue concerns. A section that would go over is split into `###` sections, or its limit is raised with the owner's decision.
 
 **Not taken:** raising the whole-file budgets. The next PR that adds a line hits them again, and trims again.
+
+## Bible and spec edits keep the file's bytes (#1194, 2026-12-17)
+
+Every change to `BIBLE.md` and an asset spec goes through an Assetgrove command, so its formatting has to stay byte-stable: an agent's next exact-text edit must still match. Re-serialising the front matter did not keep it.
+
+- **Parsing and writing: `yaml`**, already a dependency, parses a YAML document and writes any new node. **JSON: `jsonc-parser`'s `parseTree`**, already a dependency, finds each value's range. Its `modify` is not used: it mangled an array's last-element removal and re-laid one-line objects.
+- **Written here:** `src/text-edit.ts` compares the document before and after a change and splices only the differing ranges into the source. A scalar keeps its quoting, a block map or sequence keeps its indentation, a flow collection is edited entry by entry, a new scalar is written on one line (quoted when it must be), and comments, blank lines and line endings stay. A JSON entry is set or removed with its comma, on one line in a one-line container. Every edit is parsed again and must give exactly the values asked for, or it is refused.
+- **Why not the library:** no library guarantees a byte-stable YAML round trip. `Document.toString()` re-indents sequences, re-flows flow collections, drops blank-line layout and re-wraps long scalars, so `parseDocument` then `toString()` rewrites lines nobody touched.
+- **Limits:** an emptied collection is written anew; reordering keys is not an edit. The node ranges `yaml` reports are used only to find a node's lines.

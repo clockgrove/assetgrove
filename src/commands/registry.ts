@@ -64,6 +64,7 @@ import { stageSourceCommand } from "./stage-source.ts";
 import type { CommandSpec } from "./types.ts";
 import { varyCommand } from "./vary.ts";
 import { editTrackCommand } from "./edit-track.ts";
+import { specEditCommand } from "./spec-edit.ts";
 import { writeFamiliesCommand } from "./write-families.ts";
 
 /** Every command, declared once, in the order help lists them. */
@@ -102,6 +103,7 @@ export const commands: readonly CommandSpec[] = [
   compareCommand,
   varyCommand,
   editTrackCommand,
+  specEditCommand,
   auditCommand,
   requestChangeCommand,
   opCommand,

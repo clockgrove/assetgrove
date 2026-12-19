@@ -40,6 +40,7 @@ import { loadPhotos } from "../../src/turnaround.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { withYes } from "../fixtures/yes.ts";
 
 const fixture = (name: string) =>
   fileURLToPath(new URL(`../fixtures/heic/${name}`, import.meta.url));
@@ -209,7 +210,8 @@ test("look sample, look segment and bible anchor add read a HEIC as displayed", 
   assert.deepEqual([mask.width, mask.height], [48, 64]);
 
   const add = ["bible", "anchor", "add", "--bible", bible, "--role", "positive"];
-  const added = await cli([...add, "--image", `${ROTATED}#xywh=24,0,24,32`, "--json"]);
+  const image = `${ROTATED}#xywh=24,0,24,32`;
+  const added = await withYes(() => cli([...add, "--image", image, "--json"]));
   assert.equal(added.code, 0, added.stdout + added.stderr);
   const anchor = doc(added.stdout);
   assert.deepEqual(anchor["region"], { x: 24, y: 0, w: 24, h: 32 });
@@ -376,7 +378,7 @@ test("look sample and bible anchor add read a photo with an orientation tag as d
     [`${PORTRAIT}#xywh=24,0,24,32`, { x: 24, y: 0, w: 24, h: 32 }, [RED, RED, RED, RED]],
     [inside, null, ROTATED_SHOWN],
   ] as const) {
-    const added = await cli([...add, "--image", image]);
+    const added = await withYes(() => cli([...add, "--image", image]));
     assert.equal(added.code, 0, added.stdout + added.stderr);
     const anchor = doc(added.stdout);
     assert.deepEqual(anchor["region"], region);

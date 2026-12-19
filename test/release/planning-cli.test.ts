@@ -11,6 +11,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gitTarget } from "../fixtures/git.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
+import { withYes } from "../fixtures/yes.ts";
 
 const temporaryRoots: string[] = [];
 after(async () => {
@@ -76,6 +77,7 @@ async function setup() {
     `
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+
 const { drawSubject } = await import(pathToFileURL(${JSON.stringify(fixture)}));
 const { encodePng } = await import(pathToFileURL(${JSON.stringify(raster)}));
 export default {
@@ -354,15 +356,8 @@ test("CLI preset switching changes subsequent plans and makes the prior plan sta
   assert.equal(first.code, 0, first.stderr);
   const before = JSON.parse(await readFile(f.plan, "utf8")) as { prompts: { generation: string } };
   assert.match(before.prompts.generation, /flat-cartoon/);
-  const switched = await cli([
-    "bible",
-    "preset",
-    "--bible",
-    f.biblePath,
-    "--preset",
-    "cozy-storybook",
-    "--json",
-  ]);
+  const preset = ["bible", "preset", "--bible", f.biblePath, "--preset", "cozy-storybook"];
+  const switched = await withYes(() => cli([...preset, "--json"]));
   assert.equal(switched.code, 0, switched.stderr);
   const next = JSON.parse(switched.stdout) as { preset: string };
   assert.equal(next.preset, "cozy-storybook");
@@ -442,10 +437,12 @@ test("MCP exposes and runs the same plan/apply flow over stdio", async () => {
     assert.equal(applied.isError, false, applied.content?.[0]?.text);
     const result = JSON.parse(applied.content![0]!.text) as { run: { candidates: unknown[] } };
     assert.equal(result.run.candidates.length, 1);
-    const switched = await call("tools/call", {
-      name: "bible",
-      arguments: { action: "preset", bible: f.biblePath, preset: "cozy-storybook" },
-    });
+    const switched = await withYes(() =>
+      call("tools/call", {
+        name: "bible",
+        arguments: { action: "preset", bible: f.biblePath, preset: "cozy-storybook" },
+      }),
+    );
     assert.equal(switched.isError, false, switched.content?.[0]?.text);
     const description = JSON.parse(switched.content![0]!.text) as { preset: string };
     assert.equal(description.preset, "cozy-storybook");

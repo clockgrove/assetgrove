@@ -7,11 +7,24 @@ import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import parseLicense from "spdx-expression-parse";
-import { isMap, isSeq, parseDocument } from "yaml";
+import { type Document, isMap, isSeq, parseDocument } from "yaml";
+import type { KindRequest } from "./confirm/index.ts";
+import {
+  type EditPlan,
+  type ValueChange,
+  editRequest,
+  rebuildEdit,
+  textHash,
+} from "./confirmed-edit.ts";
+import { applyTextEdits, changedLines, frontMatterEdits } from "./text-edit.ts";
+import type { TextEdit } from "./text-edit.ts";
 import {
   biblePalette,
   bibleReferences,
+  describeBible,
+  describedFeatures,
   loadBible,
+  lockVersion,
   parseBible,
   perspectiveReference,
   requireInsideProject,
@@ -178,17 +191,22 @@ function insideDir(file: string, dir: string): string | undefined {
     : rel.split(sep).join("/");
 }
 
-/** The edited bible's text, checked as `loadBible` checks a bible; a refusal names `field`. */
-function edit(
+/** The edits that make the bible's text, checked as `loadBible` checks a bible; a refusal names `field`. */
+function editsOf(
   document: BibleDocument,
   source: string,
   field: string,
-  change: (doc: ReturnType<typeof parseDocument>) => void,
-): string {
-  const { front, prose } = splitFrontMatter(source);
-  const doc = parseDocument(front);
-  change(doc);
-  const text = `---\n${doc.toString({ lineWidth: 0 })}---\n${prose}`;
+  change: (doc: Document.Parsed) => void,
+): { text: string; edits: TextEdit[] } {
+  let edits: TextEdit[];
+  try {
+    edits = frontMatterEdits(source, change);
+  } catch (error) {
+    if (error instanceof BibleFieldError) throw error;
+    if (error instanceof InputError) throw new BibleFieldError(field, error.message);
+    throw error;
+  }
+  const text = applyTextEdits(source, edits);
   try {
     const parsed = parseBible(text, "style-bible", document.path);
     requireInsideProject(
@@ -200,11 +218,11 @@ function edit(
     if (error instanceof InputError) throw new BibleFieldError(field, error.message);
     throw error;
   }
-  return text;
+  return { text, edits };
 }
 
 /** Removes every anchor entry whose path `matches`, from both lists. */
-function dropAnchors(doc: ReturnType<typeof parseDocument>, matches: (path: unknown) => boolean) {
+function dropAnchors(doc: Document.Parsed, matches: (path: unknown) => boolean) {
   for (const role of ROLES) {
     const list = doc.getIn(["anchors", role]);
     if (isSeq(list))
@@ -212,33 +230,90 @@ function dropAnchors(doc: ReturnType<typeof parseDocument>, matches: (path: unkn
   }
 }
 
-export interface AnchorAddOptions {
-  biblePath: string;
-  /** The image, optionally with a region or `use=local` (`<file>#xywh=...`, src/image/region.ts). */
-  image: string;
-  role: string;
-  subject?: string;
-  look?: string;
-  view?: string;
-  license?: string;
-  /** Where a relative `image` is read from; the working directory when absent. */
-  cwd?: string;
+/** A change to a bible: a subject's description, the moods, the content limits, the preset or an anchor. */
+export type BibleChange =
+  | { action: "subject"; subject: string; description: string }
+  | { action: "moods"; moods: string[] }
+  | { action: "content-limits"; limits: string[] }
+  | { action: "preset"; preset: string }
+  | {
+      action: "anchor-add";
+      image: string;
+      role: string;
+      subject?: string;
+      look?: string;
+      view?: string;
+      license?: string;
+      /** Where a relative `image` is read from. */
+      cwd: string;
+    }
+  | { action: "anchor-remove"; path: string; cwd: string };
+
+export type BibleValueChange = ValueChange;
+
+export interface BibleEditPlan extends EditPlan {
+  bible: string;
 }
 
-/**
- * Copies the image (only the region, when one is named) into the bible's folder and lists it as an
- * anchor. Each refusal names its field and writes nothing; the same image and fields again change
- * nothing.
- */
-export async function addBibleAnchor(options: AnchorAddOptions) {
-  if (!(ROLES as readonly string[]).includes(options.role))
-    throw new BibleFieldError("role", `role must be positive or negative, got "${options.role}"`, {
+export const bibleTextHash = textHash;
+
+function nonEmptyList(field: string, label: string, values: unknown): string[] {
+  if (
+    !Array.isArray(values) ||
+    values.length === 0 ||
+    values.some((v) => typeof v !== "string" || v.trim() === "")
+  )
+    throw new BibleFieldError(field, `${label} needs at least one nonempty value`);
+  return values as string[];
+}
+
+/** The front matter's raw values, as the YAML says them (not `loadBible`'s annotated data). */
+function rawFront(text: string): unknown {
+  return parseDocument(splitFrontMatter(text).front).toJS();
+}
+
+function rawAt(root: unknown, path: readonly (string | number)[]): unknown {
+  let at = root;
+  for (const key of path) {
+    if (at === null || typeof at !== "object" || !Object.hasOwn(at, key)) return null;
+    at = (at as Record<string | number, unknown>)[key];
+  }
+  return at ?? null;
+}
+
+type Path = (string | number)[];
+
+/** What a change edits and what it adds to its plan (the part of `EditPlan` a change can set). */
+interface Prepared {
+  field: string;
+  paths: Path[];
+  apply: (doc: Document.Parsed) => void;
+  extra?: Partial<
+    Pick<
+      EditPlan,
+      "notes" | "points" | "covers" | "beforeWrite" | "holds" | "fields" | "describe" | "changed"
+    >
+  >;
+}
+
+const ANCHOR_PATHS: Path[] = [
+  ["anchors", "positive"],
+  ["anchors", "negative"],
+  ["referenceLicense"],
+];
+
+/** `bible anchor add`: copies nothing yet; the copy is the plan's `beforeWrite`, done after the yes. */
+async function anchorAdd(
+  document: BibleDocument,
+  change: Extract<BibleChange, { action: "anchor-add" }>,
+): Promise<Prepared> {
+  if (!(ROLES as readonly string[]).includes(change.role))
+    throw new BibleFieldError("role", `role must be positive or negative, got "${change.role}"`, {
       allowed: ROLES,
     });
-  const role = options.role as AnchorRole;
-  const document = await load(options.biblePath);
+  const role = change.role as AnchorRole;
   const data = document.data;
-  const { subject, look, view, license } = options;
+  const { subject, look, view, license, cwd } = change;
   if (
     subject !== undefined &&
     !Object.hasOwn(data.subjects ?? {}, subject) &&
@@ -269,10 +344,9 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
       "license",
       "the bible has no referenceLicense: pass --license with the image's terms (an SPDX ID, LicenseRef-* or NOASSERTION)",
     );
-  const cwd = options.cwd ?? process.cwd();
   let image;
   try {
-    image = await loadSourceReference(options.image, "--image", `${role}:anchor`, cwd);
+    image = await loadSourceReference(change.image, "--image", `${role}:anchor`, cwd);
   } catch (error) {
     if (error instanceof InputError) throw new BibleFieldError("image", error.message);
     throw error;
@@ -306,8 +380,10 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     listed.length === 1 &&
     data.anchors[role].includes(listed[0]!) &&
     effective(listed[0]!) === effective(entry);
-  const fileThere =
-    existsSync(target) && sha256(new Uint8Array(await readFile(target))) === image.sha256;
+  const destination = async () =>
+    existsSync(target) ? sha256(new Uint8Array(await readFile(target))) : null;
+  const was = await destination();
+  const fileThere = was === image.sha256;
   const size = imageSize(image.bytes);
   let region = null;
   if (image.region?.selector !== undefined) {
@@ -321,58 +397,69 @@ export async function addBibleAnchor(options: AnchorAddOptions) {
     const box = original && regionBox(image.region.selector, original.width, original.height);
     if (box) region = { x: box.x, y: box.y, w: box.width, h: box.height };
   }
-  /** What was taken, the file the anchor lists, and the bible's anchors after `changed`. */
-  const facts = async (changed: boolean) => ({
-    source: options.image,
+  const apply = same
+    ? () => undefined
+    : (doc: Document.Parsed) => {
+        dropAnchors(doc, (p) => p === path);
+        const list = doc.getIn(["anchors", role]);
+        if (!isSeq(list)) throw new BibleFieldError("bible", `anchors.${role} must be an array`);
+        list.add(doc.createNode(entry));
+        if (data.referenceLicense === undefined) doc.set("referenceLicense", license);
+      };
+  const fields = async (written: boolean) => ({
+    bible: document.path,
+    anchor: entry,
+    image: target,
+    copied: written && !fileThere,
+    source: change.image,
     region,
     width: size?.width ?? null,
     height: size?.height ?? null,
     mediaType: image.mediaType,
     bytes: image.bytes.length,
     sha256: image.sha256,
-    undo: changed ? removeCommand(document.path, path) : null,
+    undo: written ? removeCommand(document.path, path) : null,
     anchors: await anchorList(document.path),
+    ...(written && data.referenceLicense === undefined && { referenceLicense: license }),
+    ...lookNotice(document, written),
   });
-  if (same && fileThere)
-    return {
-      bible: document.path,
-      anchor: entry,
-      image: target,
-      copied: false,
-      ...(await facts(false)),
-      ...lookNotice(document, false),
-    };
-  const source = await readFile(document.path, "utf8");
-  const text = edit(document, source, "image", (doc) => {
-    dropAnchors(doc, (p) => p === path);
-    const list = doc.getIn(["anchors", role]);
-    if (!isSeq(list)) throw new BibleFieldError("bible", `anchors.${role} must be an array`);
-    list.add(doc.createNode(entry));
-    if (data.referenceLicense === undefined) doc.set("referenceLicense", license);
-  });
-  if (!fileThere) {
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, image.bytes);
-  }
-  await writeFile(document.path, text);
   return {
-    bible: document.path,
-    anchor: entry,
-    image: target,
-    copied: !fileThere,
-    ...(await facts(true)),
-    ...(data.referenceLicense === undefined && { referenceLicense: license }),
-    ...lookNotice(document, true),
+    field: "image",
+    paths: ANCHOR_PATHS,
+    apply,
+    extra: {
+      changed: !(same && fileThere),
+      fields,
+      describe: (f) => {
+        const done = f["lookChanged"] === true;
+        return `${done ? "Listed" : "Already listed"} ${entry.path} as a ${entry.role} anchor.\n${f["notice"]}`;
+      },
+      ...(!fileThere && {
+        notes: [
+          `copy the image (sha256 ${image.sha256}) to ${path}` +
+            (was === null ? "" : `, replacing the file there (sha256 ${was})`),
+        ],
+        points: [
+          was === null
+            ? `Copy the ${role} anchor image beside the bible.`
+            : `Copy the ${role} anchor image beside the bible, replacing a different file there.`,
+        ],
+        covers: { copy: { path, sha256: image.sha256, was } },
+        holds: async () => (await destination()) === was,
+        beforeWrite: async () => {
+          await mkdir(dirname(target), { recursive: true });
+          await writeFile(target, image.bytes);
+        },
+      }),
+    },
   };
 }
 
-/** Unlists the anchor at `path` (as the bible writes it, or the same file from `cwd`); the file stays. */
-export async function removeBibleAnchor(options: {
-  biblePath: string;
-  path: string;
-  cwd?: string;
-}) {
-  const document = await load(options.biblePath);
+/** `bible anchor remove`: unlists the anchor at `path` (as the bible writes it, or the same file from `cwd`); the file stays. */
+function anchorRemove(
+  document: BibleDocument,
+  change: Extract<BibleChange, { action: "anchor-remove" }>,
+): Prepared {
   const real = (file: string) => {
     try {
       return realpathSync.native(file);
@@ -380,14 +467,14 @@ export async function removeBibleAnchor(options: {
       return file;
     }
   };
-  const wanted = real(resolve(options.cwd ?? process.cwd(), options.path));
+  const wanted = real(resolve(change.cwd, change.path));
   const matches = (path: unknown) =>
     typeof path === "string" &&
-    (path === options.path || real(resolve(document.dir, path)) === wanted);
+    (path === change.path || real(resolve(document.dir, path)) === wanted);
   const { positive, negative } = document.data.anchors;
   const removed = [...positive, ...negative].filter((a) => matches(a.path));
   if (!removed.length)
-    throw new BibleFieldError("path", `${options.path} is not a listed anchor of the bible`);
+    throw new BibleFieldError("path", `${change.path} is not a listed anchor of the bible`);
   const named = (document.data.styleReferences ?? []).find(
     (s) => s.anchor !== undefined && removed.some((a) => a.path === s.anchor),
   );
@@ -396,18 +483,160 @@ export async function removeBibleAnchor(options: {
       "path",
       `styleReferences still names the anchor ${named.anchor}: remove that entry first`,
     );
-  const source = await readFile(document.path, "utf8");
-  const text = edit(document, source, "path", (doc) => dropAnchors(doc, matches));
-  await writeFile(document.path, text);
   const kept = removed.map((a) => resolve(document.dir, a.path));
   return {
-    bible: document.path,
-    path: removed[0]!.path,
-    role: positive.includes(removed[0]!) ? "positive" : "negative",
-    fileKept: existsSync(kept[0]!),
-    anchors: await anchorList(document.path),
-    removed,
-    kept,
-    ...lookNotice(document, true),
+    field: "path",
+    paths: ANCHOR_PATHS,
+    apply: (doc) => dropAnchors(doc, matches),
+    extra: {
+      fields: async () => ({
+        bible: document.path,
+        path: removed[0]!.path,
+        role: positive.includes(removed[0]!) ? "positive" : "negative",
+        fileKept: existsSync(kept[0]!),
+        anchors: await anchorList(document.path),
+        removed,
+        kept,
+        ...lookNotice(document, true),
+      }),
+      describe: () =>
+        `Removed the anchor ${removed.map((a) => a.path).join(", ")}; the file stays.\n${lookNotice(document, true).notice}`,
+    },
   };
 }
+
+/** The preset's look and tone, set key by key so the bible's comments and the palette stay. */
+async function presetChange(document: BibleDocument, preset: string): Promise<Prepared> {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(preset))
+    throw new InputError("preset must be a lowercase slug");
+  const selected = await loadBible(join(document.dir, "presets", `${preset}.md`), "style-preset");
+  const tokens = Object.keys(selected.data.tokens).filter((key) => key !== "palette");
+  const keys = ["axes", "tone", "adjustable"] as const;
+  return {
+    field: "preset",
+    paths: [["preset"], ...keys.map((k) => [k]), ...tokens.map((k) => ["tokens", k])],
+    apply: (doc) => {
+      doc.set("preset", preset);
+      for (const key of keys) doc.set(key, doc.createNode(structuredClone(selected.data[key])));
+      for (const key of tokens)
+        doc.setIn(["tokens", key], doc.createNode(structuredClone(selected.data.tokens[key])));
+    },
+    extra: { fields: () => describeBible(document.path) },
+  };
+}
+
+/** The change a person asks for, with its refusals, as a field and a function over the YAML document. */
+async function changeOf(document: BibleDocument, change: BibleChange): Promise<Prepared> {
+  const doc0 = document.data;
+  if (change.action === "anchor-add") return anchorAdd(document, change);
+  if (change.action === "anchor-remove") return anchorRemove(document, change);
+  if (change.action === "preset") return presetChange(document, change.preset);
+  if (change.action === "subject") {
+    const { subject } = change;
+    if (change.description.trim() === "")
+      throw new BibleFieldError("description", "a subject's description cannot be empty");
+    const known = [...Object.keys(doc0.subjects ?? {}), ...Object.keys(doc0.identities)];
+    if (!known.includes(subject))
+      throw new BibleFieldError(
+        "subject",
+        `subject "${subject}" is not defined in the bible's subjects or identities`,
+        { allowed: [...new Set(known)] },
+      );
+    const lock = doc0.identities[subject];
+    const features =
+      lock &&
+      describedFeatures(
+        lock.signatureFeatures,
+        change.description,
+        doc0.subjects?.[subject]?.description,
+      );
+    const relocked =
+      lock !== undefined && JSON.stringify(features) !== JSON.stringify(lock.signatureFeatures);
+    return {
+      field: "description",
+      paths: [
+        ["subjects", subject, "description"],
+        ...(relocked
+          ? [
+              ["identities", subject, "signatureFeatures"],
+              ["identities", subject, "version"],
+            ]
+          : []),
+      ] as Path[],
+      apply: (doc: Document.Parsed) => {
+        doc.setIn(["subjects", subject, "description"], change.description);
+        if (!relocked) return;
+        doc.setIn(["identities", subject, "signatureFeatures"], doc.createNode(features));
+        // A changed fingerprint is a new lock version (docs/generation-knobs.md, identity lock scoring).
+        doc.setIn(["identities", subject, "version"], lockVersion(lock.version, features ?? []));
+      },
+    };
+  }
+  if (change.action === "moods") {
+    const moods = nonEmptyList("mood", "moods", change.moods);
+    return {
+      field: "mood",
+      paths: [
+        ["tone", "moodRange"],
+        ["adjustable", "mood"],
+      ] as Path[],
+      apply: (doc: Document.Parsed) => {
+        doc.setIn(["tone", "moodRange"], doc.createNode(moods));
+        const kept = doc0.adjustable.mood.filter((m) => moods.includes(m));
+        if (kept.length !== doc0.adjustable.mood.length)
+          doc.setIn(["adjustable", "mood"], doc.createNode(kept));
+      },
+    };
+  }
+  const limits = nonEmptyList("limit", "content limits", change.limits);
+  return {
+    field: "limit",
+    paths: [["tone", "contentLimits"]] as Path[],
+    apply: (doc: Document.Parsed) => doc.setIn(["tone", "contentLimits"], doc.createNode(limits)),
+  };
+}
+
+/** What `change` does to the bible at `biblePath`, with nothing written. */
+export async function planBibleEdit(
+  biblePath: string,
+  change: BibleChange,
+): Promise<BibleEditPlan> {
+  const document = await load(biblePath);
+  const source = await readFile(document.path, "utf8");
+  const { field, paths, apply, extra } = await changeOf(document, change);
+  const { text, edits } = editsOf(document, source, field, apply);
+  const was = rawFront(source);
+  const now = rawFront(text);
+  const changes = paths
+    .map((path) => ({
+      path: path.join("."),
+      before: rawAt(was, path),
+      after: rawAt(now, path),
+    }))
+    .filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after));
+  return {
+    bible: document.path,
+    path: document.path,
+    changed: text !== source,
+    text,
+    before: textHash(source),
+    after: textHash(text),
+    changes,
+    diff: changedLines(source, edits),
+    ...extra,
+  };
+}
+
+/** The write request that asks a person to confirm `plan`: each changed line, before and after. */
+export const bibleEditRequest = (plan: BibleEditPlan, change: BibleChange): KindRequest =>
+  editRequest(
+    plan,
+    "bible edit",
+    "bible",
+    change,
+    `edit ${plan.bible}: change ${plan.changes.map((c) => c.path).join(", ") || "anchors"}`,
+  );
+
+/** The request again from a saved body, for `assetgrove confirm`; undefined when it no longer holds. */
+export const rebuildBibleEditRequest = (body: Record<string, unknown>) =>
+  rebuildEdit(body, "bible", planBibleEdit, bibleEditRequest);

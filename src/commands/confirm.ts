@@ -12,6 +12,8 @@ import { describeRequest, namedBatch } from "../confirm/prompt.ts";
 import type { ConfirmRequest } from "../confirm/prompt.ts";
 import { policyRequest, spendShown } from "../runs/execute.ts";
 import type { WorkPlan } from "../runs/plan.ts";
+import { rebuildBibleEditRequest } from "../bible-edit.ts";
+import { rebuildSpecEditRequest } from "../spec-edit.ts";
 import { pickRequest } from "./pick.ts";
 import { batchEntries, pickBatchRequest } from "./pick-batch.ts";
 import type { UsageInput } from "./pick.ts";
@@ -165,6 +167,15 @@ async function shownRequest(
         usage,
         loudness,
       );
+    } else if (
+      request.kind === "write" &&
+      (body["command"] === "bible edit" || body["command"] === "spec edit")
+    ) {
+      const again = await (body["command"] === "bible edit"
+        ? rebuildBibleEditRequest(body)
+        : rebuildSpecEditRequest(body, ctx.extensions));
+      if (again === undefined) return undefined;
+      rebuilt = again;
     } else {
       const importDir = text(body["import"]);
       const targetDir = text(body["target"]);

@@ -22,11 +22,11 @@ import {
   serializeBible,
   validateBible,
   validateTokens,
-  useBiblePreset,
 } from "../../src/bible.ts";
 import { writeProjectFiles, type InitFile } from "../../src/init.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
+import { withYes } from "../fixtures/yes.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec, StyleBible } from "../../src/types.ts";
 import {
@@ -314,10 +314,11 @@ test("switch target-owned presets preserves world palette, locks, anchors and un
     const prose = document.prose + "\n## Unknown future notes\n\nPreserve these notes.\n";
     await writeFile(paths.biblePath, serializeBible(document.data, prose));
     const previous = await loadBible(paths.biblePath);
-    const described = await useBiblePreset({
-      biblePath: paths.biblePath,
-      preset: "flat-cartoon-kids",
-    });
+    const preset = (name: string) =>
+      cli("bible", "preset", "--bible", paths.biblePath, "--preset", name);
+    const run = await withYes(() => preset("flat-cartoon-kids"));
+    assert.equal(run.code, 0);
+    const described = run.doc as { preset: string };
     const switched = await loadBible(paths.biblePath);
     assert.equal(described.preset, "flat-cartoon-kids");
     assert.equal(switched.data.axes.rendering, "flat-cartoon");
@@ -334,12 +335,8 @@ test("switch target-owned presets preserves world palette, locks, anchors and un
       switched.data.tokens["light"],
       BIBLE_PRESETS["flat-cartoon-kids"]!.tokens["light"],
     );
-    await assert.rejects(useBiblePreset({ biblePath: paths.biblePath, preset: "missing-preset" }), {
-      name: "InputError",
-    });
-    await assert.rejects(useBiblePreset({ biblePath: paths.biblePath, preset: "../escape" }), {
-      name: "InputError",
-    });
+    for (const name of ["missing-preset", "../escape"])
+      assert.equal((await preset(name)).code, 2, name);
     assert.equal((await loadBible(paths.biblePath)).hash, switched.hash);
   } finally {
     await rm(directory, { recursive: true, force: true });

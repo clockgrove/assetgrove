@@ -47,16 +47,23 @@ MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`
 
 ```text
 bible describe --bible <BIBLE.md> [--json]
-bible preset --bible <BIBLE.md> --preset <preset> [--json]
+bible preset --bible <BIBLE.md> --preset <preset> [--preview] [--json]
 bible preview --look <file.json> --style-preset <id> [--world <name>] [--real-subjects] [--json]
 bible swatch --bible <BIBLE.md> --out <file.png>
-bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license]
-bible anchor remove --bible <BIBLE.md> --path <path>
+bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license] [--preview]
+bible anchor remove --bible <BIBLE.md> --path <path> [--preview]
+bible subject --bible <BIBLE.md> --subject <id> --description <text> [--preview]
+bible moods --bible <BIBLE.md> --mood <mood>... [--preview]
+bible content-limits --bible <BIBLE.md> --limit <limit>... [--preview]
 ```
 
-`describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends, and a phone-sized `<out stem>.preview.png` listed in `previews`. `anchor add` copies the image (or region) beside the bible, lists it and returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
+`describe`, `preview` and `swatch` ask no one. `describe` validates and prints a bible; `warnings` name non-`accent` colours outside `valueRange` or `saturation`. `preset` rewrites look and tone from a style preset, keeping palette, anchors, locks. `preview` prints `init --look`'s BIBLE.md without writing; `--json` adds `fromLook`, `fromPreset`, `realism`. `swatch` writes the palette swatch `stage` sends, and a phone-sized `<out stem>.preview.png` listed in `previews`. `anchor add` copies the image (or region) beside the bible, lists it, returns `source`, `region` (`{x,y,w,h}`/null), `width`, `height`, `mediaType`, `bytes`, `sha256`, `undo` (`command`, `mcp`) and `anchors`. `anchor remove` unlists one (file kept), returning `path`, `role`, `fileKept`, `anchors`. Actions `anchor-add`, `anchor-remove`; neither bumps `version`. Refusals list `allowed`. Local. See [BIBLE.md](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md).
 
-MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`.
+MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`, `world`, `realSubjects`, `out`, `image`, `role`, `subject`, `view`, `license`, `path`, `description`, `mood` and `limit` (string arrays), `preview`.
+
+### `bible` edits
+
+`subject` sets a subject's description and puts it in its identity lock's `signatureFeatures` in place of the old description (else first; other features kept), bumping the lock's `version` to `<version>+features-<hash>`; `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`. `preset`, `anchor add|remove`, `subject`, `moods` and `content-limits` return `changes` and `diff`, edit only their lines (comments and formatting keep their bytes) and write only after a person confirms: exit 8 `confirmation_required` until an MCP form, the terminal or `assetgrove confirm <id>`; headless settings and delegations do not answer. `anchor add` copies its image only after the yes. `--preview` returns the change, writes nothing and asks no one.
 
 ### `migrate`
 
@@ -211,6 +218,16 @@ edit-track --track <master.wav> --bible <BIBLE.md> --profile <profile.json> [--e
 Stages one edit of a picked Lyria master as `stage` does; `pick` its candidates.
 
 MCP tool: `edit_track`, arguments `track`, `bible`, `profile`, `extend`, `intro`, `regenerate`, `removeStem`, `addStem`, `swapStem`, `with`, `candidates`, `cap`, `runs`, `workItem`, `round`.
+
+### `spec-edit`
+
+```text
+spec-edit --spec <spec.json> --field <path> (--value <json> | --remove) [--preview] [--json]
+```
+
+Sets or removes one dotted field of an asset spec (`fields.size`, `frames.width`; a digit indexes an array), keeping the file's indentation, line endings and other fields. `--value` is JSON text (`'"large"'`, `64`). Returns `changed`, `changes` (`path`, `before`, `after`), `diff` and `written`, validates the edited spec as its kind's spec before asking, so a person never confirms a spec `plan` or `stage` refuses, and is confirmed as `bible subject` is. Refusals name `field` (`spec`, `field`, `value`). Local.
+
+MCP tool: `spec_edit`, arguments `spec`, `field`, `value`, `remove`, `preview`.
 
 ### `stage-source`
 

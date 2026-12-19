@@ -21,6 +21,7 @@ import { encodePng } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { git } from "../fixtures/git.ts";
 import { drawSubject } from "../fixtures/synthetic.ts";
+import { withYes } from "../fixtures/yes.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 approve(SCRIPT);
@@ -99,10 +100,12 @@ test("a project from init's model-3d preset forecasts, stages and picks a 3D cha
   for (const [i, spec] of SPECS.entries()) {
     const image = join(dir, `${spec.subject}.png`);
     await writeFile(image, encodePng(drawSubject(64, i * 4)));
-    await json([
-      ...["bible", "anchor", "add", "--bible", bible, "--image", image],
-      ...["--role", "positive", "--subject", spec.subject, "--view", "front"],
-    ]);
+    await withYes(() =>
+      json([
+        ...["bible", "anchor", "add", "--bible", bible, "--image", image],
+        ...["--role", "positive", "--subject", spec.subject, "--view", "front"],
+      ]),
+    );
     const specPath = join(dir, `${spec.assetId}.json`);
     await writeFile(specPath, JSON.stringify(spec));
 

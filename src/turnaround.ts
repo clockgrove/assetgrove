@@ -13,7 +13,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
-import { biblePalette, loadBible, serializeBible } from "./bible.ts";
+import { biblePalette, describedFeatures, loadBible, lockVersion, parseBible } from "./bible.ts";
+import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
 import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
@@ -894,37 +895,59 @@ async function commitTurnaroundPick(
     views.push({ view, file, provenance, sha256: sha256(bytes) });
   }
 
-  const data = structuredClone(doc.data) as ArtBible;
   const license = chosen.calls[0]?.outputGrant?.license;
-  data.anchors.positive = [
-    ...data.anchors.positive.filter(
-      (a) => !(a.subject === subject && a.path.startsWith(`${folder}/`)),
-    ),
-    ...held.map((view) => ({
-      path: `${folder}/${view}.png`,
-      role: `turnaround ${view}`,
-      subject,
-      view: VIEW_OF[view],
-      ...(license !== undefined && { license }),
-    })),
-  ];
+  const source = await readFile(doc.path, "utf8");
+  const { data } = parseBible(source, "style-bible", doc.path);
   const existing = data.identities[subject];
+  const description = data.subjects?.[subject]?.description;
+  // The subject's name stands in for a description in a lock made without one.
+  const features =
+    description !== undefined
+      ? describedFeatures(existing?.signatureFeatures ?? [], description, subject)
+      : (existing?.signatureFeatures ?? [subject]);
+  // A repeat pick of the same candidate keeps the version of a fingerprint it leaves as it is, and
+  // gives a changed one its own (lockVersion), so a version never names two fingerprints.
+  const picked = `${record.runId}/${chosen.id}`;
+  const repeat =
+    existing !== undefined && lockVersion(existing.version, []) === lockVersion(picked, []);
+  const version = !repeat
+    ? picked
+    : JSON.stringify(existing.signatureFeatures) === JSON.stringify(features)
+      ? existing.version
+      : lockVersion(picked, features);
   const lock: IdentityLock = {
-    version: `${record.runId}/${chosen.id}`,
+    version,
     approved: true,
     turnaround: `${folder}/three-quarter.png`,
     references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
-    signatureFeatures: existing?.signatureFeatures ?? [
-      data.subjects?.[subject]?.description ?? subject,
-    ],
+    signatureFeatures: features,
     proportions: existing?.proportions ?? data.axes.proportions,
     palette: existing?.palette ?? biblePalette(data),
     ...(existing?.kind !== undefined && { kind: existing.kind }),
     ...(existing?.bounds !== undefined && { bounds: existing.bounds }),
     ...(existing?.sidedFeatures !== undefined && { sidedFeatures: existing.sidedFeatures }),
   };
-  data.identities[subject] = lock;
-  if (data.referenceLicense === undefined) data.referenceLicense = "NOASSERTION";
-  await writeFile(doc.path, serializeBible(data, doc.prose));
+  const edits = frontMatterEdits(source, (front) => {
+    front.setIn(
+      ["anchors", "positive"],
+      front.createNode([
+        ...data.anchors.positive.filter(
+          (a) => !(a.subject === subject && a.path.startsWith(`${folder}/`)),
+        ),
+        ...held.map((view) => ({
+          path: `${folder}/${view}.png`,
+          role: `turnaround ${view}`,
+          subject,
+          view: VIEW_OF[view],
+          ...(license !== undefined && { license }),
+        })),
+      ]),
+    );
+    front.setIn(["identities", subject], front.createNode(lock));
+    if (data.referenceLicense === undefined) front.set("referenceLicense", "NOASSERTION");
+  });
+  const text = applyTextEdits(source, edits);
+  parseBible(text, "style-bible", doc.path);
+  await writeFile(doc.path, text);
   return { bible: doc.path, subject, views, lock };
 }

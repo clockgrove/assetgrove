@@ -27,7 +27,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 import { join, resolve } from "node:path";
-import { describeBible, useBiblePreset } from "./bible.ts";
+import { describeBible } from "./bible.ts";
 import { createRunContext, canSpend, isPaid, settingsScope } from "./commands/context.ts";
 import { commands } from "./commands/registry.ts";
 import { refusal, resultDocument } from "./commands/result.ts";
@@ -108,12 +108,6 @@ export async function generationTool(
   context: ToolContext = {},
 ): Promise<Record<string, unknown>> {
   if (name === "bible_describe") return describeBible(stringArg(args, "bible")!);
-  if (name === "bible_preset") {
-    return useBiblePreset({
-      biblePath: stringArg(args, "bible")!,
-      preset: stringArg(args, "preset")!,
-    });
-  }
   if (name === "plan") {
     const optional = (key: string) => stringArg(args, key, false);
     const created = await createPlan({
@@ -185,7 +179,8 @@ function toolConfirm(spec: CommandSpec, ctx?: RunContext): string | undefined {
  * Whether a tool is marked as requiring the person (`anthropic/requiresUserInteraction`): every
  * tool with a confirmation under the server's settings, except spend, pick and write tools when
  * the settings are headless, and the spend tools and the pick and pick_batch tools whose scope the
- * settings' `delegation` names (approve, library adopt and card accept stay marked).
+ * settings' `delegation` names (approve, library adopt and card accept stay marked). A tool whose
+ * every call is `personOnly` stays marked under headless settings: its edits need a person.
  */
 export function requiresUserInteraction(
   spec: CommandSpec,
@@ -194,7 +189,7 @@ export function requiresUserInteraction(
 ): boolean {
   const confirm = toolConfirm(spec, ctx);
   if (confirm === undefined) return false;
-  if (headless && HEADLESS_ANSWERS.has(confirm)) return false;
+  if (headless && HEADLESS_ANSWERS.has(confirm) && spec.personOnly !== true) return false;
   const scopes = ctx?.settings.delegation?.scopes ?? [];
   if (confirm === "spend" && scopes.includes("spend")) return false;
   const picks = spec.tool === "pick" || spec.tool === "pick_batch";

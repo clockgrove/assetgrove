@@ -30,28 +30,7 @@ import {
 } from "../../src/turnaround.ts";
 import { oldRoutes } from "../fixtures/former-routes.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
-import { drawSubject, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
-
-const CELL = 96;
-
-/** A 2 x 2 sheet of subject blobs; `edit` may redraw one cell (0..3). */
-function sheetOf(edit: (cell: number, raster: Raster) => Raster = (_, r) => r): Raster {
-  const sheet = createRaster(CELL * 2, CELL * 2);
-  for (let cell = 0; cell < 4; cell++) {
-    const drawn = edit(cell, drawSubject(CELL));
-    for (let y = 0; y < CELL; y++)
-      for (let x = 0; x < CELL; x++) {
-        const i = (y * CELL + x) * 4;
-        setPixel(sheet, (cell % 2) * CELL + x, Math.floor(cell / 2) * CELL + y, [
-          drawn.data[i] as number,
-          drawn.data[i + 1] as number,
-          drawn.data[i + 2] as number,
-          255,
-        ]);
-      }
-  }
-  return sheet;
-}
+import { drawSubject, sheetOf, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const style = resolveStyle(undefined);
 

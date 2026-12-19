@@ -78,6 +78,10 @@ Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md)
 2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give them the id, then rerun.
 3. Report `unusableSpend`: rejected candidates' and missing clips' cost.
 
+### Change the bible or a spec
+
+Change BIBLE.md (a subject's description, moods, content limits, anchors, preset) and specs only with `bible subject --subject <name> --description <text>`, `bible moods --mood`, `bible content-limits --limit`, `bible preset`, `bible anchor add|remove` and `spec-edit --spec <file> --field <path> (--value <json> | --remove)` (MCP `bible`, `spec_edit`). Each returns the change and writes only after a person confirms (exit 8 until `assetgrove confirm <id>`; rerun); `--preview` returns it and writes nothing. Show the person the change. Never edit BIBLE.md, the identity lock or a spec by hand, or commit or push such a change before their yes.
+
 ### Before a pick
 
 Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. `stage`, `look_dev` and `bible swatch` results list them: never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg), and if one is missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.

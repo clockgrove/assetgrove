@@ -1,11 +1,13 @@
 import { BIBLE_PRESETS } from "../bible.ts";
 import {
-  addBibleAnchor,
   BibleFieldError,
+  bibleEditRequest,
+  planBibleEdit,
   ROLES,
-  removeBibleAnchor,
   writeBibleSwatch,
 } from "../bible-edit.ts";
+import type { BibleChange } from "../bible-edit.ts";
+import { confirmedEdit } from "../confirmed-edit.ts";
 import { LookError } from "../bible-look.ts";
 import { InputError } from "../errors.ts";
 import { previewBible } from "../init.ts";
@@ -28,9 +30,23 @@ interface BibleArgs {
   view?: string;
   license?: string;
   path?: string;
+  description?: string;
+  mood?: string[];
+  limit?: string[];
+  preview?: boolean;
 }
 
-const ACTIONS = ["describe", "preset", "preview", "swatch", "anchor-add", "anchor-remove"];
+const ACTIONS = [
+  "describe",
+  "preset",
+  "preview",
+  "swatch",
+  "anchor-add",
+  "anchor-remove",
+  "subject",
+  "moods",
+  "content-limits",
+];
 
 function need(args: BibleArgs, key: keyof BibleArgs, allowed?: readonly string[]): string {
   const value = args[key];
@@ -56,7 +72,8 @@ export const bibleCommand = defineCommand<BibleArgs>({
     "describe a world's art constitution, switch it to a preset, render its swatch or edit its anchors",
   details: `Actions (the bible tool takes the action as its action argument):
   describe       needs --bible
-  preset         needs --bible and --preset
+  preset         needs --bible and --preset: sets preset, axes, tone, adjustable and the preset's
+                 tokens (palette kept); returns the change and writes after a person confirms
   preview        needs --look and --style-preset; --world and --real-subjects optional, as for
                  init. Prints the BIBLE.md that init --look would write, which fields the look
                  set (fromLook) and which the preset did (fromPreset), and realism {field,
@@ -64,8 +81,20 @@ export const bibleCommand = defineCommand<BibleArgs>({
   swatch         needs --bible and --out: the palette swatch stage sends, as a PNG; also writes
                  <out stem>.preview.png, phone-sized, listed in previews
   anchor add     needs --bible, --image (<file>[#xywh=...]) and --role positive|negative;
-                 takes --subject, --look, --view, --license (the tool's action: anchor-add)
-  anchor remove  needs --bible and --path; the file stays (the tool's action: anchor-remove)
+                 takes --subject, --look, --view, --license (the tool's action: anchor-add);
+                 returns the change, then copies the image and writes after a person confirms
+  anchor remove  needs --bible and --path; the file stays (the tool's action: anchor-remove);
+                 returns the change and writes after a person confirms
+
+  subject        needs --bible, --subject and --description: sets subjects.<subject>.description (and
+                 the first signature feature of the subject's identity lock, when it has one)
+  moods          needs --bible and --mood (repeat it): sets tone.moodRange; moods it drops leave
+                 adjustable.mood too
+  content-limits needs --bible and --limit (repeat it): sets tone.contentLimits
+  preset, anchor add|remove, subject, moods and content-limits change only the lines they edit, keeping comments and quoting.
+  They return the exact change (changes, diff) and write it only after a person confirms it (exit 8
+  confirmation_required, then assetgrove confirm <id>; settings and delegations never answer it).
+  --preview returns the change and writes nothing, asking no one.
 
 Presets: cozy-storybook, flat-cartoon-kids, dark-gritty-isometric.
 No action calls a model. anchor add and remove leave version alone: bump it when the look changed.
@@ -76,8 +105,8 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       action: {
         type: "string",
         description:
-          "describe, preset, preview, swatch, anchor-add or anchor-remove (on the command line: anchor add|remove)",
-        placeholder: "<describe|preset|preview|swatch|anchor>",
+          "describe, preset, preview, swatch, anchor-add, anchor-remove, subject, moods or content-limits (on the command line: anchor add|remove)",
+        placeholder: "<describe|preset|preview|swatch|anchor|subject|moods|content-limits>",
       },
       step: {
         type: "string",
@@ -114,7 +143,26 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         description: "anchor add: positive or negative",
         placeholder: "<positive|negative>",
       },
-      subject: { type: "string", description: "anchor add: the bible subject the image shows" },
+      subject: {
+        type: "string",
+        description: "anchor add: the bible subject the image shows; subject: the subject to edit",
+      },
+      description: { type: "string", description: "subject: the subject's new description" },
+      mood: {
+        type: "array",
+        items: { type: "string" },
+        description: "moods: each mood of tone.moodRange (repeat the option)",
+      },
+      limit: {
+        type: "array",
+        items: { type: "string" },
+        description: "content-limits: each content limit of tone.contentLimits (repeat the option)",
+      },
+      preview: {
+        type: "boolean",
+        description:
+          "preset, anchor add|remove, subject, moods, content-limits: return the change and write nothing",
+      },
       view: {
         type: "string",
         description: "anchor add: front, left, right, back, three-quarter, sheet or detail",
@@ -133,14 +181,15 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
   },
   positionals: [{ name: "action" }, { name: "step" }],
   effect: { readOnly: false, spends: "never", writes: "target" },
-  async run(args) {
+  personOnly: ["preset", "anchor-add", "anchor-remove", "subject", "moods", "content-limits"],
+  async run(args, ctx) {
     const action =
       args.action === "anchor" && args.step !== undefined ? `anchor-${args.step}` : args.action;
     if (args.step !== undefined && args.action !== "anchor")
       throw new InputError(`unexpected argument "${args.step}"`);
     if (!action || !ACTIONS.includes(action))
       throw new InputError(
-        "bible requires describe, preset, preview, swatch, anchor add or anchor remove; init sets up a project",
+        "bible requires describe, preset, preview, swatch, anchor add, anchor remove, subject, moods or content-limits; init sets up a project",
       );
     if (action === "preview") {
       if (!args.look) throw new InputError("bible preview requires --look");
@@ -164,13 +213,10 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
         return refusal("invalid_input", error.message, refused(error), error.message);
       }
     }
-    if (action === "describe" || action === "preset") {
+    if (action === "describe") {
       // The MCP server module is imported here, so start-up never loads the MCP SDK.
       const { generationTool } = await import("../mcp.ts");
-      const result = await generationTool(`bible_${action}`, {
-        bible: args.bible,
-        preset: args.preset,
-      });
+      const result = await generationTool("bible_describe", { bible: args.bible });
       return { exitCode: 0, fields: { ...result }, human: JSON.stringify(result, null, 2) };
     }
     try {
@@ -186,23 +232,37 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
           human: `Wrote the palette swatch (${result.palette.join(", ")}) to ${result.out} and a phone preview to ${result.previews[0]?.path}.`,
         };
       }
-      const result =
-        action === "anchor-add"
-          ? await addBibleAnchor({
-              biblePath: need(args, "bible"),
-              image: need(args, "image"),
-              role: need(args, "role", ROLES),
-              ...(args.subject !== undefined && { subject: args.subject }),
-              ...(args.look !== undefined && { look: args.look }),
-              ...(args.view !== undefined && { view: args.view }),
-              ...(args.license !== undefined && { license: args.license }),
-            })
-          : await removeBibleAnchor({ biblePath: need(args, "bible"), path: need(args, "path") });
-      const what =
-        "anchor" in result
-          ? `${result.changed ? "Listed" : "Already listed"} ${result.anchor.path} as a ${result.anchor.role} anchor.`
-          : `Removed the anchor ${result.removed.map((a) => a.path).join(", ")}; the file stays.`;
-      return { exitCode: 0, fields: { ...result }, human: `${what}\n${result.notice}` };
+      const biblePath = need(args, "bible");
+      const cwd = process.cwd();
+      const change: BibleChange =
+        action === "subject"
+          ? { action, subject: need(args, "subject"), description: need(args, "description") }
+          : action === "moods"
+            ? { action, moods: args.mood ?? [] }
+            : action === "content-limits"
+              ? { action, limits: args.limit ?? [] }
+              : action === "preset"
+                ? { action, preset: need(args, "preset") }
+                : action === "anchor-add"
+                  ? {
+                      action,
+                      image: need(args, "image"),
+                      role: need(args, "role", ROLES),
+                      ...(args.subject !== undefined && { subject: args.subject }),
+                      ...(args.look !== undefined && { look: args.look }),
+                      ...(args.view !== undefined && { view: args.view }),
+                      ...(args.license !== undefined && { license: args.license }),
+                      cwd,
+                    }
+                  : { action: "anchor-remove", path: need(args, "path"), cwd };
+      const plan = await planBibleEdit(biblePath, change);
+      return await confirmedEdit({
+        plan,
+        request: bibleEditRequest(plan, change),
+        key: "bible",
+        ctx,
+        preview: args.preview === true,
+      });
     } catch (error) {
       if (error instanceof BibleFieldError)
         return refusal("invalid_input", error.message, refused(error), error.message);

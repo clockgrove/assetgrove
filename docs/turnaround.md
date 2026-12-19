@@ -88,10 +88,10 @@ The [prompt policy](prompt-policy.md) checks text, not images: what a photo show
 
 `pick --run <turnaround run> [--candidate <id>]` needs no `--target`. It approves the subject's identity lock, so only a person confirms it, never headless settings: it exits 8 `confirmation_required` until a record, an MCP form, the TTY or `assetgrove confirm <id>` does. A rejected candidate cannot be picked.
 
-It writes each view to `turnarounds/<subject>/<view>.png` beside the bible, with `<view>.provenance.json`: the view, sheet, run, candidate, photo labels and hashes, call records, checks and confirmation. It then rewrites the bible's front matter, dropping YAML comments:
+It writes each view to `turnarounds/<subject>/<view>.png` beside the bible, with `<view>.provenance.json`: the view, sheet, run, candidate, photo labels and hashes, call records, checks and confirmation. It then edits only the anchor and lock lines it sets in the bible; comments, quoting and other entries keep their bytes:
 
 - One positive anchor per view, with `role: turnaround <view>`, `subject`, `view` (`front`, `three-quarter`, `left` or `back`) and `license` from the route's output grant. They replace earlier anchors under `turnarounds/<subject>/`.
-- `identities.<subject>`: `turnaround` is the three-quarter view, `references` the others, `approved: true`, and `version` is `<runId>/<candidate>`. `kind`, `bounds`, `sidedFeatures`, `signatureFeatures`, `proportions` and `palette` are kept from an existing lock. Without one, the last three come from `subjects.<subject>.description`, `axes.proportions` and the bible's palette. `referenceLicense` is set to `NOASSERTION` only when the bible has none.
+- `identities.<subject>`: `turnaround` is the three-quarter view, `references` the others, `approved: true`, and `version` is `<runId>/<candidate>` (a repeat pick of the same candidate keeps the version unless it changes the features, which then get their own). `kind`, `bounds`, `sidedFeatures`, `proportions` and `palette` are kept from an existing lock. Without one, the last two come from `axes.proportions` and the bible's palette. `signatureFeatures` hold the subject's current description: in place of the subject's name, else first; the other features are kept. `referenceLicense` is set to `NOASSERTION` only when the bible has none.
 
 ## Afterwards
 

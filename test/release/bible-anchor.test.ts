@@ -1,12 +1,15 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
-import { describeBible, loadBible } from "../../src/bible.ts";
+import { BIBLE_PRESETS, describeBible, loadBible, serializeBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
+import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
+import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { readSourceImage } from "../../src/image/region.ts";
 import { paletteSwatch, sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -14,6 +17,7 @@ import { connectMcp } from "../../src/testing/mcp.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { assertPhoneSized } from "../fixtures/previews.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
+import { withYes } from "../fixtures/yes.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: a parsed result document
 const doc = (stdout: string): any => JSON.parse(stdout);
@@ -66,7 +70,7 @@ test("bible anchor add copies a region and lists it, again changes nothing, remo
   const before = await loadBible(bible);
   const args = ["bible", "anchor", "add", "--bible", bible, "--image", `${image}#xywh=0,0,16,8`];
   const fields = ["--role", "positive", "--subject", "fern", "--look", "night", "--view", "front"];
-  const r = await cli([...args, ...fields, "--license", "CC-BY-4.0", "--json"]);
+  const r = await withYes(() => cli([...args, ...fields, "--license", "CC-BY-4.0", "--json"]));
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const added = doc(r.stdout);
   assert.equal(added.lookChanged, true);
@@ -107,7 +111,8 @@ test("bible anchor add copies a region and lists it, again changes nothing, remo
   // The undo command, split back into its words, is the remove that unlists the anchor.
   const [program, ...words] = added.undo.command.split(" ") as string[];
   assert.equal(program, "assetgrove");
-  const removed = await cli(words.map((word) => word.replace(/^'(.*)'$/, "$1")));
+  const unquoted = words.map((word) => word.replace(/^'(.*)'$/, "$1"));
+  const removed = await withYes(() => cli(unquoted));
   assert.equal(removed.code, 0, removed.stdout);
   const out = doc(removed.stdout);
   assert.equal(out.lookChanged, true);
@@ -172,17 +177,27 @@ test("the bible tool's anchor-add and anchor-remove actions edit the anchors", a
   const { bible, image } = await world();
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client);
-  const add = await client.callTool({
-    name: "bible",
-    arguments: { action: "anchor-add", bible, image, role: "negative", license: "LicenseRef-mine" },
-  });
+  const add = await withYes(() =>
+    client.callTool({
+      name: "bible",
+      arguments: {
+        action: "anchor-add",
+        bible,
+        image,
+        role: "negative",
+        license: "LicenseRef-mine",
+      },
+    }),
+  );
   // biome-ignore lint/suspicious/noExplicitAny: the tool's result document
   const added = add.structuredContent as any;
   assert.equal(added.ok, true, JSON.stringify(added));
   assert.equal((await describeBible(bible)).anchors.negative.at(-1)!.path, added.anchor.path);
   assert.deepEqual([added.source, added.region], [image, null]);
   assert.equal(added.sha256, sha256(new Uint8Array(await readFile(image))));
-  const remove = await client.callTool({ name: "bible", arguments: added.undo.mcp.arguments });
+  const remove = await withYes(() =>
+    client.callTool({ name: "bible", arguments: added.undo.mcp.arguments }),
+  );
   assert.equal((remove.structuredContent as { ok: boolean }).ok, true);
   assert.deepEqual((await describeBible(bible)).anchors.negative, []);
   await client.close();
@@ -200,7 +215,7 @@ test("bible anchor add again changes nothing when the first add set the bible's 
   assert.equal((await loadBible(bible)).data.referenceLicense, undefined);
   const args = ["bible", "anchor", "add", "--bible", bible, "--image", join(w.dir, "key-pose.png")];
   const fields = ["--role", "positive", "--license", "CC-BY-4.0", "--json"];
-  const first = await cli([...args, ...fields]);
+  const first = await withYes(() => cli([...args, ...fields]));
   assert.equal(first.code, 0, first.stdout + first.stderr);
   assert.equal(doc(first.stdout).referenceLicense, "CC-BY-4.0");
   const text = await readFile(bible, "utf8");
@@ -216,26 +231,51 @@ test("bible anchor remove finds the anchor by real path when --bible goes throug
   const link = join(w.dir, "linked-bible");
   await symlink(w.bibleDir, link);
   const bible = join(link, "BIBLE.md");
-  const add = await cli([
-    "bible",
-    "anchor",
-    "add",
-    "--bible",
-    bible,
-    "--image",
-    image,
-    "--role",
-    "negative",
-    "--json",
-  ]);
+  const add = await withYes(() =>
+    cli([
+      "bible",
+      "anchor",
+      "add",
+      "--bible",
+      bible,
+      "--image",
+      image,
+      "--role",
+      "negative",
+      "--json",
+    ]),
+  );
   assert.equal(add.code, 0, add.stdout + add.stderr);
   const path = doc(add.stdout).anchor.path;
-  const removed = await cli([
-    ...["bible", "anchor", "remove", "--bible", bible],
-    ...["--path", join(w.bibleDir, path), "--json"],
-  ]);
+  const remove = ["bible", "anchor", "remove", "--bible", bible, "--path", join(w.bibleDir, path)];
+  const removed = await withYes(() => cli([...remove, "--json"]));
   assert.equal(removed.code, 0, removed.stdout + removed.stderr);
   assert.deepEqual((await describeBible(bible)).anchors.negative, []);
+});
+
+test("bible anchor add and preset write nothing without a person's yes and keep the front matter's comments with it", async () => {
+  const { w, bible, image } = await world();
+  await writeFile(bible, (await readFile(bible, "utf8")).replace("---\n", "---\n# kept by hand\n"));
+  await mkdir(join(w.bibleDir, "presets"));
+  const flat = serializeBible(
+    BIBLE_PRESETS["flat-cartoon-kids"]!,
+    (await loadBible(bible)).prose,
+    "style-preset",
+  );
+  await writeFile(join(w.bibleDir, "presets", "flat-cartoon-kids.md"), flat);
+  const add = ["bible", "anchor", "add", "--bible", bible, "--image", image, "--role", "negative"];
+  const preset = ["bible", "preset", "--bible", bible, "--preset", "flat-cartoon-kids"];
+  for (const args of [add, preset]) {
+    const text = await readFile(bible, "utf8");
+    const shown = await cli([...args, "--preview", "--json"]);
+    assert.equal(shown.code, 0, shown.stdout);
+    assert.equal((await cli([...args, "--json"])).code, 8);
+    assert.equal(await readFile(bible, "utf8"), text);
+    assert.equal(existsSync(join(w.bibleDir, "anchors")), args === preset);
+    const written = await withYes(() => cli([...args, "--json"]));
+    assert.equal(written.code, 0, written.stdout);
+  }
+  assert.ok((await readFile(bible, "utf8")).includes("# kept by hand\n"));
 });
 
 test("bible preview names the allowed values of a refused style preset and look value", async () => {
@@ -259,4 +299,33 @@ test("bible preview names the allowed values of a refused style preset and look 
     [value.field, value.allowed],
     ["axes.shading", ["soft", "cel-2-3-tone", "flat"]],
   );
+});
+
+test("bible anchor add shows the copy it still has to make, and a yes covers the destination as it was", async () => {
+  const { w, bible, image } = await world();
+  const args = ["bible", "anchor", "add", "--bible", bible, "--image", image, "--role", "negative"];
+  const first = await withYes(() => cli([...args, "--json"]));
+  assert.equal(first.code, 0, first.stdout);
+  const copy = join(w.bibleDir, doc(first.stdout).anchor.path);
+  await rm(copy);
+
+  // Listed already, the file gone: the preview names the copy in both formats.
+  const shown = await cli([...args, "--preview", "--json"]);
+  assert.equal(shown.code, 0, shown.stdout);
+  const preview = doc(shown.stdout);
+  assert.equal(preview.changed, true);
+  assert.deepEqual(preview.changes, []);
+  assert.equal(preview.copy.was, null);
+  assert.ok(preview.notes[0].includes(doc(first.stdout).anchor.path), preview.notes);
+  const human = await cli([...args, "--preview"]);
+  assert.ok(human.stdout.includes(doc(first.stdout).anchor.path), human.stdout);
+
+  // A yes given while the destination was empty does not overwrite a file put there since.
+  const change = { action: "anchor-add" as const, image, role: "negative", cwd: process.cwd() };
+  const request = bibleEditRequest(await planBibleEdit(bible, change), change);
+  await writeConfirmation(loadSettings().configDir, recordOf(request, "terminal"));
+  await writeFile(copy, "someone else's file");
+  const refused = await cli([...args, "--json"]);
+  assert.equal(refused.code, 8, refused.stdout);
+  assert.equal(await readFile(copy, "utf8"), "someone else's file");
 });
