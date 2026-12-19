@@ -40,6 +40,34 @@ export interface IdentityLock {
   /** `local`: the turnaround and every reference may be read and measured, never sent to a provider (#939). */
   use?: ImageUse;
 }
+/**
+ * A lock's signature features with the subject's `description` in them (#1194): kept as they are
+ * when they hold it, else it takes the place of the feature that was the description before
+ * (`previous`), else it comes first. Every other feature (one a person wrote) stays.
+ */
+export function describedFeatures(
+  features: readonly string[],
+  description: string,
+  previous?: string,
+): string[] {
+  if (features.includes(description)) return [...features];
+  const at = previous === undefined ? -1 : features.indexOf(previous);
+  return at < 0
+    ? [description, ...features]
+    : features.map((feature, i) => (i === at ? description : feature));
+}
+
+/**
+ * The version of a lock whose signature features changed without a new pick: `version` (any
+ * earlier such suffix dropped) and `+features-<hash>`, the first 8 hex digits of the features'
+ * sha256. A changed fingerprint is a new version (docs/generation-knobs.md).
+ */
+export function lockVersion(version: string, features: readonly string[]): string {
+  const base = version.replace(/\+features-[0-9a-f]{8}$/, "");
+  const hash = createHash("sha256").update(JSON.stringify(features)).digest("hex");
+  return `${base}+features-${hash.slice(0, 8)}`;
+}
+
 export interface ArtBible {
   /** `assetgrove-style-bible/<n>` (or `assetgrove-style-preset/<n>` in a preset file). */
   format?: string;

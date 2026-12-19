@@ -1,12 +1,15 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { BIBLE_PRESETS, describeBible, loadBible, serializeBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
+import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
+import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { readSourceImage } from "../../src/image/region.ts";
 import { paletteSwatch, sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -296,4 +299,33 @@ test("bible preview names the allowed values of a refused style preset and look 
     [value.field, value.allowed],
     ["axes.shading", ["soft", "cel-2-3-tone", "flat"]],
   );
+});
+
+test("bible anchor add shows the copy it still has to make, and a yes covers the destination as it was", async () => {
+  const { w, bible, image } = await world();
+  const args = ["bible", "anchor", "add", "--bible", bible, "--image", image, "--role", "negative"];
+  const first = await withYes(() => cli([...args, "--json"]));
+  assert.equal(first.code, 0, first.stdout);
+  const copy = join(w.bibleDir, doc(first.stdout).anchor.path);
+  await rm(copy);
+
+  // Listed already, the file gone: the preview names the copy in both formats.
+  const shown = await cli([...args, "--preview", "--json"]);
+  assert.equal(shown.code, 0, shown.stdout);
+  const preview = doc(shown.stdout);
+  assert.equal(preview.changed, true);
+  assert.deepEqual(preview.changes, []);
+  assert.equal(preview.copy.was, null);
+  assert.ok(preview.notes[0].includes(doc(first.stdout).anchor.path), preview.notes);
+  const human = await cli([...args, "--preview"]);
+  assert.ok(human.stdout.includes(doc(first.stdout).anchor.path), human.stdout);
+
+  // A yes given while the destination was empty does not overwrite a file put there since.
+  const change = { action: "anchor-add" as const, image, role: "negative", cwd: process.cwd() };
+  const request = bibleEditRequest(await planBibleEdit(bible, change), change);
+  await writeConfirmation(loadSettings().configDir, recordOf(request, "terminal"));
+  await writeFile(copy, "someone else's file");
+  const refused = await cli([...args, "--json"]);
+  assert.equal(refused.code, 8, refused.stdout);
+  assert.equal(await readFile(copy, "utf8"), "someone else's file");
 });

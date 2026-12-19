@@ -28,10 +28,10 @@ async function workDir() {
 }
 
 /** A BIBLE.md a person formatted by hand, with a turnaround of `fern` run and ready to pick. */
-async function arrange() {
+async function arrange(mutate?: Parameters<typeof syntheticBibleMd>[1]) {
   const world = await syntheticWorld();
   const dir = await workDir();
-  const biblePath = await syntheticBibleMd(world);
+  const biblePath = await syntheticBibleMd(world, mutate);
   const plain = await readFile(biblePath, "utf8");
   const text = plain
     .replace(
@@ -93,7 +93,11 @@ test("a pick locks the subject's current description, and an edit moves the lock
   assert.equal(fields.written, true);
   assert.deepEqual(
     fields.changes.map((c) => c.path).sort(),
-    ["identities.fern.signatureFeatures.0", "subjects.fern.description"].sort(),
+    [
+      "identities.fern.signatureFeatures",
+      "identities.fern.version",
+      "subjects.fern.description",
+    ].sort(),
   );
 
   const edited = await readFile(biblePath, "utf8");
@@ -101,7 +105,20 @@ test("a pick locks the subject's current description, and an edit moves the lock
   const before = lines(picked);
   const after = lines(edited);
   assert.equal(after.length, before.length);
-  assert.equal(after.filter((l, i) => l !== before[i]).length, 2);
+  // The description, and the flow-style lock's line: its feature and version (a new fingerprint
+  // is a new version), each edited where it stands.
+  const changed = after.filter((l, i) => l !== before[i]);
+  assert.equal(changed.length, 2);
+  const lockLine = before.find((l) => l.startsWith("identities: "));
+  assert.equal(
+    changed.find((l) => l.startsWith("identities: ")),
+    lockLine
+      ?.replace(
+        /version: (\S+?),/,
+        (_, v) => `version: ${v}+features-${/\+features-([0-9a-f]{8})/.exec(edited)?.[1]},`,
+      )
+      .replace(description as string, next),
+  );
 
   await pickTurnaround({ runDir, candidate: "c1" });
   assert.equal(await firstFeature(biblePath), next);
@@ -183,4 +200,55 @@ test("a spec edit that leaves the spec invalid for its kind is refused before an
   assert.equal(out.error.code, "invalid_input");
   assert.equal(out.field, "field");
   assert.equal(await readFile(spec, "utf8"), source);
+});
+
+test("a pick and a description edit keep the lock's own features and bump its version", async () => {
+  const { biblePath, runDir } = await arrange((bible) => {
+    bible.identities = {
+      fern: {
+        version: "1",
+        approved: true,
+        turnaround: "turnarounds/fern/three-quarter.png",
+        signatureFeatures: ["dark mask", "banded tail"],
+        proportions: "short legs",
+        palette: ["#26242c"],
+      },
+    };
+  });
+  const description = (await loadBible(biblePath)).data.subjects?.["fern"]?.description as string;
+  await pickTurnaround({ runDir, candidate: "c1" });
+  const picked = (await loadBible(biblePath)).data.identities["fern"];
+  assert.deepEqual(picked?.signatureFeatures, [description, "dark mask", "banded tail"]);
+  const change: BibleChange = { action: "subject", subject: "fern", description: "a grey fox" };
+  const plan = await planBibleEdit(biblePath, change);
+  assert.deepEqual(
+    plan.changes.find((c) => c.path === "identities.fern.signatureFeatures")?.after,
+    ["a grey fox", "dark mask", "banded tail"],
+  );
+  const version = plan.changes.find((c) => c.path === "identities.fern.version");
+  assert.equal(version?.before, picked?.version);
+  assert.match(String(version?.after), new RegExp(`^${picked?.version}\\+features-[0-9a-f]{8}$`));
+  const request = bibleEditRequest(plan, change);
+  assert.equal(request.question, `Change ${biblePath.split("/").pop()}?`);
+  assert.ok(request.facts?.some((f) => f.startsWith("subjects.fern.description: ")));
+});
+
+test("a spec edit of an array element changes exactly that element, and an index past the end is refused", async () => {
+  const spec = join(await workDir(), "spec.json");
+  const source =
+    '{\n  "kind": "still",\n  "name": "fern",\n  "fields": {\n    "levels": [1, 2]\n  }\n}\n';
+  await writeFile(spec, source);
+  const removed = await planSpecEdit(spec, { field: "fields.levels.1", remove: true });
+  assert.deepEqual(JSON.parse(removed.text).fields.levels, [1]);
+  assert.deepEqual(removed.changes, [{ path: "fields.levels.1", before: 2, after: null }]);
+  for (const field of ["fields.levels.7", "fields.levels.3"])
+    await assert.rejects(planSpecEdit(spec, { field, value: 3 }), { name: "SpecFieldError" });
+  await assert.rejects(planSpecEdit(spec, { field: "fields.levels.2", remove: true }), {
+    name: "SpecFieldError",
+  });
+  const appended = await planSpecEdit(spec, { field: "fields.levels.2", value: 3 });
+  assert.deepEqual(appended.changes, [{ path: "fields.levels.2", before: null, after: 3 }]);
+  assert.equal(appended.text, source.replace("[1, 2]", "[1, 2, 3]"));
+  const nested = await planSpecEdit(spec, { field: "fields.tint.hue", value: 0.5 });
+  assert.deepEqual(JSON.parse(nested.text).fields.tint, { hue: 0.5 });
 });

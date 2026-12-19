@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
-import { biblePalette, loadBible, parseBible } from "./bible.ts";
+import { biblePalette, describedFeatures, loadBible, lockVersion, parseBible } from "./bible.ts";
 import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
@@ -900,15 +900,27 @@ async function commitTurnaroundPick(
   const { data } = parseBible(source, "style-bible", doc.path);
   const existing = data.identities[subject];
   const description = data.subjects?.[subject]?.description;
+  // The subject's name stands in for a description in a lock made without one.
+  const features =
+    description !== undefined
+      ? describedFeatures(existing?.signatureFeatures ?? [], description, subject)
+      : (existing?.signatureFeatures ?? [subject]);
+  // A repeat pick of the same candidate keeps the version of a fingerprint it leaves as it is, and
+  // gives a changed one its own (lockVersion), so a version never names two fingerprints.
+  const picked = `${record.runId}/${chosen.id}`;
+  const repeat =
+    existing !== undefined && lockVersion(existing.version, []) === lockVersion(picked, []);
+  const version = !repeat
+    ? picked
+    : JSON.stringify(existing.signatureFeatures) === JSON.stringify(features)
+      ? existing.version
+      : lockVersion(picked, features);
   const lock: IdentityLock = {
-    version: `${record.runId}/${chosen.id}`,
+    version,
     approved: true,
     turnaround: `${folder}/three-quarter.png`,
     references: held.filter((v) => v !== "three-quarter").map((v) => `${folder}/${v}.png`),
-    signatureFeatures:
-      description !== undefined
-        ? [description, ...(existing?.signatureFeatures.slice(1) ?? [])]
-        : (existing?.signatureFeatures ?? [subject]),
+    signatureFeatures: features,
     proportions: existing?.proportions ?? data.axes.proportions,
     palette: existing?.palette ?? biblePalette(data),
     ...(existing?.kind !== undefined && { kind: existing.kind }),

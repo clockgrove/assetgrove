@@ -7,7 +7,7 @@ import { CORE_REGISTRY } from "./extensions/registry.ts";
 import type { ExtensionRegistry } from "./extensions/registry.ts";
 import { validateKindSpec } from "./kind-schemas.ts";
 import type { AssetSpec } from "./types.ts";
-import { applyTextEdits, changedLines, jsonEdits } from "./text-edit.ts";
+import { type TextEdit, applyTextEdits, changedLines, jsonEdits } from "./text-edit.ts";
 
 /** A refused value of a spec edit; `field` names the option (`spec`, `field`, `value`). */
 export class SpecFieldError extends InputError {
@@ -57,19 +57,43 @@ function valueAt(root: unknown, path: readonly (string | number)[]): unknown {
   return at ?? null;
 }
 
-/** The path of a dotted `field`: a digit segment indexes the array it falls in. */
-function pathOf(root: unknown, field: string): (string | number)[] {
+/**
+ * The path of a dotted `field`: a digit segment indexes the array it falls in, and must name an
+ * element of it (or, for the last segment of a set, the place just past its end).
+ */
+function pathOf(root: unknown, field: string, remove: boolean): (string | number)[] {
   const segments = field.split(".");
   if (field === "" || segments.some((s) => s === ""))
     throw new SpecFieldError("field", "field needs a dotted path such as fields.size");
   const path: (string | number)[] = [];
   let at = root;
-  for (const segment of segments) {
+  segments.forEach((segment, i) => {
     const index = /^\d+$/.test(segment) && Array.isArray(at) ? Number(segment) : segment;
+    if (Array.isArray(at)) {
+      const last = i === segments.length - 1 && !remove ? at.length : at.length - 1;
+      if (typeof index !== "number" || index > last)
+        throw new SpecFieldError(
+          "field",
+          `${segments.slice(0, i).join(".")} has ${at.length} element(s): ${segment} is not an index of it`,
+        );
+    }
     path.push(index);
     at = at !== null && typeof at === "object" ? (at as Record<string, unknown>)[index] : undefined;
-  }
+  });
   return path;
+}
+
+/** The deepest prefix of `path` that `root` holds as an object or array: the one whose entry is set. */
+function holderDepth(root: unknown, path: readonly (string | number)[]): number {
+  let at = root;
+  let depth = 0;
+  for (const key of path.slice(0, -1)) {
+    const next = (at as Record<string | number, unknown>)[key];
+    if (next === null || typeof next !== "object") break;
+    at = next;
+    depth++;
+  }
+  return depth;
 }
 
 /** Refuses an edited spec that `plan` or `stage` would refuse for its kind. */
@@ -107,10 +131,23 @@ export async function planSpecEdit(
     throw new SpecFieldError("spec", `cannot read ${spec}`, { cause: error });
   }
   const was = parseObject(source, "spec", spec);
-  const path = pathOf(was, change.field);
+  const path = pathOf(was, change.field, remove);
   if (remove && !Object.hasOwn(valueAt(was, path.slice(0, -1)) ?? {}, path.at(-1)!))
     throw new SpecFieldError("field", `${change.field} is not in ${spec}; nothing to remove`);
-  const edits = jsonEdits(source, path, remove ? undefined : change.value);
+  // A set under objects the spec lacks adds them, as one entry of the deepest object it has.
+  const depth = holderDepth(was, path);
+  const at = path.slice(0, depth + 1);
+  const value = path
+    .slice(depth + 1)
+    .reduceRight<unknown>((inner, key) => ({ [key]: inner }), change.value);
+  if (!remove && path.slice(depth + 1).some((key) => typeof key === "number"))
+    throw new SpecFieldError("field", `${change.field} indexes an array the spec does not have`);
+  let edits: TextEdit[];
+  try {
+    edits = jsonEdits(source, at, remove ? undefined : value);
+  } catch (error) {
+    throw new SpecFieldError("field", (error as Error).message, { cause: error });
+  }
   const text = applyTextEdits(source, edits);
   const now = parseObject(text, "field", `${spec} with ${change.field} changed`);
   requireValidSpec(now, registry);

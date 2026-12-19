@@ -4,11 +4,13 @@
  * and the file is hashed again after the yes, so a file that changed meanwhile is never overwritten.
  */
 import { readFile, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { type KindRequest, gateOf, requireConfirmation } from "./confirm/index.ts";
 import { digestOf } from "./confirm/records.ts";
 import type { Outcome, RunContext } from "./commands/types.ts";
 import { refusal } from "./commands/result.ts";
 import { sha256 } from "./request.ts";
+import { waitForLock } from "./runs/lock.ts";
 import type { ChangedLines } from "./text-edit.ts";
 
 /** One value an edit changes: its dotted `path`, and the value before and after (null when absent). */
@@ -28,10 +30,14 @@ export interface EditPlan {
   diff: ChangedLines[];
   /** More lines the person is shown, after the changed ones (a file the edit copies in). */
   notes?: string[];
+  /** The same as `notes` in plain words for a phone's form: no hash or path. */
+  points?: string[];
   /** Extra facts the body of the request carries, so a yes covers them too. */
   covers?: Record<string, unknown>;
   /** Runs after the yes and before the write; it writes nothing the plan does not show. */
   beforeWrite?: () => Promise<void>;
+  /** Whatever else the yes covered (a file the edit overwrites) is as it was planned; checked with the file's hash. */
+  holds?: () => Promise<boolean>;
   /** The result fields the command adds to its answer, given whether the file was written. */
   fields?: (written: boolean) => Promise<Record<string, unknown>>;
   /** The human line the command adds, from those fields. */
@@ -64,6 +70,9 @@ export function editRequest(
     kind: "write",
     id,
     summary,
+    question: `Change ${basename(plan.path)}?`,
+    facts: plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
+    points: plan.points ?? [],
     details: { [key]: plan.path, changes: plan.changes, digest: id },
     lines: [
       ...plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
@@ -114,10 +123,15 @@ export async function confirmedEdit(options: {
 }): Promise<Outcome> {
   const { plan, request, key, ctx } = options;
   const { changed, changes, diff, path } = plan;
-  const lines = linesOf(diff);
+  const lines = [...linesOf(diff), ...(plan.notes ?? [])];
   const human = changed ? lines.join("\n") : "Nothing changed.";
+  const notes = plan.notes ?? [];
   if (options.preview)
-    return { exitCode: 0, fields: { changed, changes, diff, written: false }, human };
+    return {
+      exitCode: 0,
+      fields: { changed, changes, diff, notes, ...plan.covers, written: false },
+      human,
+    };
   const extra = async (written: boolean) => {
     const fields = (await plan.fields?.(written)) ?? {};
     return { fields, human: plan.describe ? `${human}\n${plan.describe(fields)}` : human };
@@ -134,19 +148,44 @@ export async function confirmedEdit(options: {
     person: true,
     undelegated: true,
   });
-  if (textHash(await readFile(path, "utf8")) !== plan.before)
-    return refusal(
-      "plan_changed",
-      `${path} changed since the edit was confirmed; nothing was written`,
-      { [key]: path },
-      "",
-    );
-  await plan.beforeWrite?.();
-  await writeFile(path, plan.text);
+  // One edit of a file at a time, across processes: the check and the write are one step, so a
+  // second edit confirmed against the same text finds it changed instead of overwriting it.
+  const lock = await waitForLock(
+    join(
+      ctx.settings.stateDir,
+      "edit-locks",
+      `${sha256(Buffer.from(path, "utf8")).slice(0, 16)}.lock`,
+    ),
+  );
+  try {
+    if (
+      textHash(await readFile(path, "utf8")) !== plan.before ||
+      (plan.holds !== undefined && !(await plan.holds()))
+    )
+      return refusal(
+        "plan_changed",
+        `${path} or a file it copies in changed since the edit was confirmed; nothing was written`,
+        { [key]: path },
+        "",
+      );
+    await plan.beforeWrite?.();
+    await writeFile(path, plan.text);
+  } finally {
+    lock.release();
+  }
   const more = await extra(true);
   return {
     exitCode: 0,
-    fields: { changed, written: true, [key]: path, changes, diff, confirmation, ...more.fields },
+    fields: {
+      changed,
+      written: true,
+      [key]: path,
+      changes,
+      diff,
+      notes,
+      confirmation,
+      ...more.fields,
+    },
     human: plan.describe ? more.human : `Wrote ${path}:\n${human}`,
   };
 }

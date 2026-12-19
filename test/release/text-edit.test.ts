@@ -82,11 +82,11 @@ for (const [name, md] of [
   });
 }
 
-test("a flow list is replaced where it stands and prose is untouched", () => {
+test("a flow list gains an item where it stands and prose is untouched", () => {
   const { out, lines } = run(lf, (d) => d.setIn(["tags"], ["a", "b", "c"]));
   assert.deepEqual(
     lines.map((l) => l.after),
-    [["tags: [ a, b, c ]"]],
+    [["tags: [a,  b, c]"]],
   );
   assert.deepEqual(front(out).tags, ["a", "b", "c"]);
   assert.ok(out.endsWith(`---\n${PROSE}`));
@@ -130,4 +130,83 @@ test("yamlEdits changes nothing when nothing changes", () => {
     yamlEdits(FRONT, () => {}),
     [],
   );
+});
+
+test("jsonEdits removes an array's last element and keeps a one-line object on one line", () => {
+  const list = '{\n  "fields": {\n    "levels": [1, 2]\n  }\n}\n';
+  assert.equal(
+    applyTextEdits(list, jsonEdits(list, ["fields", "levels", 1], undefined)),
+    '{\n  "fields": {\n    "levels": [1]\n  }\n}\n',
+  );
+  assert.equal(
+    applyTextEdits(list, jsonEdits(list, ["fields", "levels", 0], undefined)),
+    '{\n  "fields": {\n    "levels": [2]\n  }\n}\n',
+  );
+  assert.throws(() => jsonEdits(list, ["fields", "levels", 7], 3), /past the end/);
+  const still = '{"kind": "still",  "subject": "x", "fields": {"size": 1, "a": 2}}\n';
+  assert.equal(
+    applyTextEdits(still, jsonEdits(still, ["fields", "size"], undefined)),
+    '{"kind": "still",  "subject": "x", "fields": {"a": 2}}\n',
+  );
+  assert.equal(
+    applyTextEdits(still, jsonEdits(still, ["fields", "b"], [1, 2])),
+    '{"kind": "still",  "subject": "x", "fields": {"size": 1, "a": 2, "b": [1, 2]}}\n',
+  );
+});
+
+test("a scalar set in a sequence keeps its comment and exactly the value set", () => {
+  const src = "lock:\n  - old # hello\n  - tail\n";
+  for (const value of ["new\ntext", " fox\n", "plain"]) {
+    const out = applyTextEdits(
+      src,
+      yamlEdits(src, (d) => d.setIn(["lock", 0], value)),
+    );
+    assert.deepEqual(parse(out).lock, [value, "tail"]);
+    assert.match(out, /# hello\n {2}- tail\n$/);
+  }
+});
+
+test("flow collections are edited entry by entry, their other bytes kept", () => {
+  const src = [
+    "identities: {moss: {version: '1',   kind: character}, fern: {version: '1', kind: prop}}",
+    "positive: [{path: 'test.png',    role: positive} # drawn by hand",
+    "]",
+    "",
+  ].join("\n");
+  const out = applyTextEdits(
+    src,
+    yamlEdits(src, (d) => {
+      d.setIn(["identities", "fern", "version"], "2");
+      d.setIn(["identities", "fern", "approved"], true);
+      d.addIn(["positive"], { path: "b.png", role: "positive" });
+    }),
+  );
+  assert.equal(
+    out,
+    [
+      "identities: {moss: {version: '1',   kind: character}, fern: {version: '2', kind: prop, approved: true}}",
+      "positive: [{path: 'test.png',    role: positive}, { path: b.png, role: positive } # drawn by hand",
+      "]",
+      "",
+    ].join("\n"),
+  );
+  const fewer = applyTextEdits(
+    src,
+    yamlEdits(src, (d) => d.deleteIn(["identities", "moss"])),
+  );
+  assert.ok(fewer.startsWith("identities: {fern: {version: '1', kind: prop}}\n"));
+});
+
+test("a block sequence that shrinks keeps its items' comments", () => {
+  const src = "moods:\n- calm # note\n- sad\n- wry\n";
+  const out = applyTextEdits(
+    src,
+    yamlEdits(src, (d) => d.setIn(["moods"], ["happy"])),
+  );
+  assert.equal(out, "moods:\n- happy # note\n");
+  const grown = applyTextEdits(
+    src,
+    yamlEdits(src, (d) => d.setIn(["moods"], ["calm", "x", "sad", "wry"])),
+  );
+  assert.equal(grown, "moods:\n- calm # note\n- x\n- sad\n- wry\n");
 });

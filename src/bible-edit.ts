@@ -22,7 +22,9 @@ import {
   biblePalette,
   bibleReferences,
   describeBible,
+  describedFeatures,
   loadBible,
+  lockVersion,
   parseBible,
   perspectiveReference,
   requireInsideProject,
@@ -287,7 +289,10 @@ interface Prepared {
   paths: Path[];
   apply: (doc: Document.Parsed) => void;
   extra?: Partial<
-    Pick<EditPlan, "notes" | "covers" | "beforeWrite" | "fields" | "describe" | "changed">
+    Pick<
+      EditPlan,
+      "notes" | "points" | "covers" | "beforeWrite" | "holds" | "fields" | "describe" | "changed"
+    >
   >;
 }
 
@@ -375,8 +380,10 @@ async function anchorAdd(
     listed.length === 1 &&
     data.anchors[role].includes(listed[0]!) &&
     effective(listed[0]!) === effective(entry);
-  const fileThere =
-    existsSync(target) && sha256(new Uint8Array(await readFile(target))) === image.sha256;
+  const destination = async () =>
+    existsSync(target) ? sha256(new Uint8Array(await readFile(target))) : null;
+  const was = await destination();
+  const fileThere = was === image.sha256;
   const size = imageSize(image.bytes);
   let region = null;
   if (image.region?.selector !== undefined) {
@@ -428,8 +435,17 @@ async function anchorAdd(
         return `${done ? "Listed" : "Already listed"} ${entry.path} as a ${entry.role} anchor.\n${f["notice"]}`;
       },
       ...(!fileThere && {
-        notes: [`copy the image (sha256 ${image.sha256}) to ${path}`],
-        covers: { copy: { path, sha256: image.sha256 } },
+        notes: [
+          `copy the image (sha256 ${image.sha256}) to ${path}` +
+            (was === null ? "" : `, replacing the file there (sha256 ${was})`),
+        ],
+        points: [
+          was === null
+            ? `Copy the ${role} anchor image beside the bible.`
+            : `Copy the ${role} anchor image beside the bible, replacing a different file there.`,
+        ],
+        covers: { copy: { path, sha256: image.sha256, was } },
+        holds: async () => (await destination()) === was,
         beforeWrite: async () => {
           await mkdir(dirname(target), { recursive: true });
           await writeFile(target, image.bytes);
@@ -526,16 +542,33 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
         `subject "${subject}" is not defined in the bible's subjects or identities`,
         { allowed: [...new Set(known)] },
       );
-    const locked = Object.hasOwn(doc0.identities, subject);
+    const lock = doc0.identities[subject];
+    const features =
+      lock &&
+      describedFeatures(
+        lock.signatureFeatures,
+        change.description,
+        doc0.subjects?.[subject]?.description,
+      );
+    const relocked =
+      lock !== undefined && JSON.stringify(features) !== JSON.stringify(lock.signatureFeatures);
     return {
       field: "description",
       paths: [
         ["subjects", subject, "description"],
-        ...(locked ? [["identities", subject, "signatureFeatures", 0]] : []),
+        ...(relocked
+          ? [
+              ["identities", subject, "signatureFeatures"],
+              ["identities", subject, "version"],
+            ]
+          : []),
       ] as Path[],
       apply: (doc: Document.Parsed) => {
         doc.setIn(["subjects", subject, "description"], change.description);
-        if (locked) doc.setIn(["identities", subject, "signatureFeatures", 0], change.description);
+        if (!relocked) return;
+        doc.setIn(["identities", subject, "signatureFeatures"], doc.createNode(features));
+        // A changed fingerprint is a new lock version (docs/generation-knobs.md, identity lock scoring).
+        doc.setIn(["identities", subject, "version"], lockVersion(lock.version, features ?? []));
       },
     };
   }
