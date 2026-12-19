@@ -52,7 +52,7 @@ The Three.js load test (`test/release/three-load.test.ts`) loads a synthetic han
 
 ## A release candidate
 
-A release candidate is a pre-release version such as `1.0.0-rc.1`. Raise core and every pack to it, each pack's peer range on core `^1.0.0-rc.1`, and release it as any other version. `release.yml` publishes it under npm's `next` dist-tag, so `latest` stays on the last final release; install it with `npm install @clockgrove/assetgrove@next`. `github-release.yml` marks its Release a pre-release. A candidate need not pass `pnpm gate`.
+A release candidate is a pre-release version such as `1.0.0-rc.1`. Raise core and every pack to it, each pack's peer range on core `^1.0.0-rc.1`, and release it as any other version. `release.yml` publishes it under npm's `latest` dist-tag, like every version, so a plain `npm install @clockgrove/assetgrove` gets it, and `next` names it too. Trusted publishing cannot move another tag, so after the publish the owner points `next` at it for core and every pack: `npm dist-tag add @clockgrove/<name>@<version> next`, one npm 2FA approval each. `github-release.yml` marks its Release a pre-release. A candidate need not pass `pnpm gate`.
 
 ## 1.0.0
 
