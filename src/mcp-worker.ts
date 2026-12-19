@@ -20,6 +20,24 @@ function post(message: { id: number } & Record<string, unknown>): void {
   }
 }
 
+/**
+ * A controller whose signal reads the server's flag `cancelled` whenever its `aborted` is read, so
+ * a check made before the thread reads the abort message (the paid-call check after a command held
+ * the CPU) still sees the cancellation, and aborts the signal then.
+ */
+function cancellable(cancelled: SharedArrayBuffer): AbortController {
+  const control = new AbortController();
+  const flag = new Int32Array(cancelled);
+  const own = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "aborted")!.get!;
+  Object.defineProperty(control.signal, "aborted", {
+    get(this: AbortSignal) {
+      if (!own.call(this) && Atomics.load(flag, 0) === 1) control.abort();
+      return own.call(this);
+    },
+  });
+  return control;
+}
+
 async function run(id: number, request: WorkRequest): Promise<void> {
   const send = (message: Record<string, unknown>) => post({ id, ...message });
   const spec = commands.find((c) => c.name === request.command);
@@ -60,7 +78,7 @@ port.on("message", (message: { id: number; request?: WorkRequest; abort?: true }
     return;
   }
   if (request === undefined) return;
-  if (request.cancellable) aborts.set(id, new AbortController());
+  if (request.cancelled) aborts.set(id, cancellable(request.cancelled));
   run(id, request)
     .catch((error) => post({ id, outcome: errorOutcome(error) }))
     .finally(() => aborts.delete(id));

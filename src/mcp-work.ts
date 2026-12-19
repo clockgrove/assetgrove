@@ -1,4 +1,5 @@
 import { SHARE_ENV, Worker } from "node:worker_threads";
+import { lockToken } from "./runs/lock.ts";
 import type { Outcome, RunContext } from "./commands/types.ts";
 import type { ChannelFields, ConfirmRequest } from "./confirm/prompt.ts";
 import type { FormAnswer, SealedRequest } from "./confirm/mcp.ts";
@@ -21,8 +22,12 @@ export interface WorkRequest {
     fields: ChannelFields;
   };
   client?: string;
-  /** The call can be aborted: the thread gives its command a signal. */
-  cancellable?: true;
+  /**
+   * The call can be aborted: the thread gives its command a signal. Its one Int32 is set to 1 the
+   * moment the call is aborted, so the command sees the abort even before the thread reads the
+   * abort message (a command that held the CPU resumes with queued continuations first).
+   */
+  cancelled?: SharedArrayBuffer;
 }
 
 export interface WorkResult {
@@ -54,20 +59,22 @@ interface Pending {
   reject: (error: unknown) => void;
 }
 
-// One thread serves every server in the process; it is made at the first call.
-let worker: Worker | undefined;
+// One thread serves every server in the process; it is made at the first call. Each thread has
+// its own pending calls, so a dead thread's end never touches calls sent to its replacement.
+let worker: { thread: Worker; pending: Map<number, Pending> } | undefined;
 let nextId = 0;
-const pending = new Map<number, Pending>();
 
-function start(): Worker {
-  const made = new Worker(
+function start(): NonNullable<typeof worker> {
+  const thread = new Worker(
     new URL(
       import.meta.url.endsWith(".ts") ? "./mcp-worker.ts" : "./mcp-worker.js",
       import.meta.url,
     ),
-    // Changes to process.env (tests, settings) reach the thread.
-    { env: SHARE_ENV },
+    // Changes to process.env (tests, settings) reach the thread; its run locks are this process's.
+    { env: SHARE_ENV, workerData: { lockToken } },
   );
+  const made = { thread, pending: new Map<number, Pending>() };
+  const { pending } = made;
   const end = (error: unknown) => {
     if (worker === made) worker = undefined;
     for (const [id, call] of [...pending]) {
@@ -75,7 +82,7 @@ function start(): Worker {
       call.reject(error);
     }
   };
-  made.on("message", (message: WorkMessage) => {
+  thread.on("message", (message: WorkMessage) => {
     const call = pending.get(message.id);
     if (call === undefined) return;
     if ("log" in message) call.hooks.log(message.log);
@@ -89,22 +96,27 @@ function start(): Worker {
       call.resolve(result);
     }
   });
-  made.on("error", end);
-  made.on("exit", (code) => end(new Error(`the work thread exited with code ${code}`)));
+  thread.on("error", end);
+  thread.on("exit", (code) => end(new Error(`the work thread exited with code ${code}`)));
   return made;
 }
 
 /** An idle thread must not keep the process alive. */
-function settle(thread: Worker): void {
+function settle({ thread, pending }: NonNullable<typeof worker>): void {
   if (pending.size === 0) thread.unref();
 }
 
 /** Runs one tool call's command on the work thread, so the server's thread stays free. */
 export function runOnWorkThread(request: WorkRequest, hooks: WorkHooks): Promise<WorkResult> {
-  const thread = (worker ??= start());
+  const made = (worker ??= start());
+  const { thread, pending } = made;
   const id = nextId++;
+  const cancelled = hooks.signal && new SharedArrayBuffer(4);
   return new Promise<WorkResult>((resolve, reject) => {
-    const onAbort = () => thread.postMessage({ id, abort: true });
+    const onAbort = () => {
+      Atomics.store(new Int32Array(cancelled!), 0, 1);
+      thread.postMessage({ id, abort: true });
+    };
     const finish = () => hooks.signal?.removeEventListener("abort", onAbort);
     pending.set(id, {
       hooks,
@@ -112,7 +124,7 @@ export function runOnWorkThread(request: WorkRequest, hooks: WorkHooks): Promise
       reject: (error) => (finish(), reject(error)),
     });
     thread.ref();
-    thread.postMessage({ id, request: { ...request, ...(hooks.signal && { cancellable: true }) } });
+    thread.postMessage({ id, request: { ...request, ...(cancelled && { cancelled }) } });
     if (hooks.signal?.aborted) onAbort();
     else hooks.signal?.addEventListener("abort", onAbort, { once: true });
   });

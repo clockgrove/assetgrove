@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { uptime } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { isMainThread, workerData } from "node:worker_threads";
 import { findGitDir } from "../library/lfs.ts";
 
 export const LOCK_FILE = "lock";
@@ -54,6 +55,8 @@ export function pidAlive(pid: number): boolean {
  */
 interface Holder {
   pid: number;
+  /** This process's `lockToken`, in a lock this process took. */
+  token?: string;
   bootId?: string;
   startTicks?: string;
   startedMs?: number;
@@ -82,12 +85,25 @@ function startTicks(pid: number): string | undefined {
   }
 }
 
+/**
+ * What tells this process's locks apart from an earlier process's with the same pid, the same in
+ * each of its threads: an MCP work thread (src/mcp-work.ts) is given the server thread's.
+ */
+export const lockToken: string =
+  (!isMainThread &&
+    typeof (workerData as { lockToken?: unknown } | null)?.lockToken === "string" &&
+    (workerData as { lockToken: string }).lockToken) ||
+  randomBytes(16).toString("hex");
+
 /** What a lock of `pid` records beside the pid. */
 function identity(pid: number): Omit<Holder, "pid"> {
+  const own = pid === process.pid ? { token: lockToken } : {};
   const boot = bootId();
   const ticks = boot === undefined ? undefined : startTicks(pid);
-  if (boot !== undefined && ticks !== undefined) return { bootId: boot, startTicks: ticks };
-  return pid === process.pid ? { startedMs: Math.floor(Date.now() - process.uptime() * 1000) } : {};
+  if (boot !== undefined && ticks !== undefined) return { ...own, bootId: boot, startTicks: ticks };
+  return pid === process.pid
+    ? { ...own, startedMs: Math.floor(Date.now() - process.uptime() * 1000) }
+    : {};
 }
 
 function holder(path: string): Holder | undefined {
@@ -103,6 +119,7 @@ function holder(path: string): Holder | undefined {
   const held: Holder = { pid };
   try {
     const raw = JSON.parse(second ?? "") as Record<string, unknown>;
+    if (typeof raw["token"] === "string") held.token = raw["token"];
     if (typeof raw["bootId"] === "string") held.bootId = raw["bootId"];
     if (typeof raw["startTicks"] === "string") held.startTicks = raw["startTicks"];
     if (typeof raw["startedMs"] === "number") held.startedMs = raw["startedMs"];
@@ -145,15 +162,16 @@ export interface RunLock {
 }
 
 /**
- * The lock files this process holds. A lock that names this process's own pid but is not in this
- * set was left by an earlier process that had the same pid (a restarted container, say): it is dead.
+ * The lock files this thread holds. A lock that names this process's own pid but is neither in this
+ * set nor holds this process's `lockToken` (a lock another thread of it took) was left by an
+ * earlier process that had the same pid (a restarted container, say): it is dead.
  */
 const heldHere = new Set<string>();
 
 /** Whether the holder `held` of the lock at `path` is a live process other than a dead namesake. */
 function live(path: string, held: Holder | undefined, pid: number): boolean {
   if (held === undefined) return false;
-  if (held.pid === pid) return heldHere.has(path);
+  if (held.pid === pid) return heldHere.has(path) || held.token === lockToken;
   return holderAlive(held);
 }
 

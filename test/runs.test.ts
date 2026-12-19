@@ -7,11 +7,18 @@ import { syncBuiltinESMExports } from "node:module";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cli, type CliCallResult } from "../src/testing/index.ts";
 import { Client } from "@modelcontextprotocol/client";
-import { RunInProgressError, acquireRunLock, type RunLock } from "../src/runs/lock.ts";
+import {
+  RunInProgressError,
+  acquireRunLock,
+  lockToken,
+  runLockLive,
+  type RunLock,
+} from "../src/runs/lock.ts";
 import { createRaster, encodePng, setPixel } from "../src/image/raster.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { syntheticSheet } from "./fixtures/sheet.ts";
@@ -725,4 +732,23 @@ test("runs list and runs show return the same JSON on the CLI and as tools", asy
   const missing = await cli(["runs", "show", "r-0000000000000000", "--runs", runs, "--json"]);
   assert.equal(missing.code, 2);
   assert.equal(doc(missing).error.code, "invalid_input");
+});
+
+test("a run lock another thread of this process holds is live from this thread", async () => {
+  const dir = await tempDir("lock-thread-");
+  const lock = pathToFileURL(fileURLToPath(new URL("../src/runs/lock.ts", import.meta.url))).href;
+  // An MCP work thread (src/mcp-work.ts) is given the server thread's token the same way.
+  const thread = new Worker(
+    `import(${JSON.stringify(lock)}).then(({ acquireRunLock }) => {
+  acquireRunLock(${JSON.stringify(dir)});
+  require("node:worker_threads").parentPort.postMessage("held");
+});`,
+    { eval: true, workerData: { lockToken } },
+  );
+  try {
+    await new Promise((done) => thread.once("message", done));
+    assert.equal(runLockLive(dir), true);
+  } finally {
+    await thread.terminate();
+  }
 });
