@@ -11,6 +11,8 @@ import { Budget, BudgetExceededError } from "../../budget.ts";
 import { Caller, concurrentCalls, HeldCalls } from "../../calls.ts";
 import { runConcurrently } from "../../concurrent.ts";
 import { InputError, ProviderError } from "../../errors.ts";
+import { LookDevStopError } from "./stop.ts";
+import type { LookDevStopPart } from "./stop.ts";
 import { PREVIEW_MIN_PX } from "../../contact.ts";
 import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
@@ -1112,6 +1114,14 @@ function greyMask(mask: Uint8Array, size: number): Raster {
 
 const round = (v: number, places = 6) => Math.round(v * 10 ** places) / 10 ** places;
 
+/**
+ * The default turntable background is light grey (216). A head at or above this mean luminance,
+ * the middle of 0-255, has too little contrast against it for the locate call to see the eyes and
+ * nose, so it is drawn on near-black; below it the default grey already contrasts.
+ */
+export const LIGHT_HEAD_LUMINANCE = 128;
+export const LOCATE_DARK_BACKGROUND: [number, number, number] = [32, 32, 32];
+
 /** Mean luminance of the pixels set in `mask` (the figure, from the render's depth). */
 export function figureLuminance(raster: Raster, mask: Uint8Array): number {
   let sum = 0;
@@ -1316,8 +1326,9 @@ export async function lookDev(
     });
   // A light head has no contrast against the default grey: the locate call sees it on a dark one.
   const firstLocate = locateView();
-  const lightHead = figureLuminance(firstLocate.raster, figureMask(firstLocate.depth)) >= 128;
-  const locateRender = lightHead ? locateView([32, 32, 32]).raster : firstLocate.raster;
+  const lightHead =
+    figureLuminance(firstLocate.raster, figureMask(firstLocate.depth)) >= LIGHT_HEAD_LUMINANCE;
+  const locateRender = lightHead ? locateView(LOCATE_DARK_BACKGROUND).raster : firstLocate.raster;
   const locatePath = join(runDir, dir, "lookdev-locate-render.png");
   await writeFile(locatePath, encodeModelPng(locateRender));
   // The locate call also says which bare parts the character has, from its references.
@@ -1333,12 +1344,17 @@ export async function lookDev(
       ].slice(0, 3),
     ],
   );
+  const locateReplyPath = join(runDir, dir, "lookdev-locate-reply.txt");
+  await writeFile(locateReplyPath, locateText);
   const has = parseHas(locateText);
   let markers: { eyes: SurfaceMarker[]; nose: SurfaceMarker[] };
   try {
     markers = parseMarkers(locateText, locateCamera, depthMap(glb, locateCamera));
   } catch {
-    markers = { eyes: [], nose: [] };
+    throw new LookDevStopError(
+      `look-dev stopped before the repaint: nothing was repainted and no restyle call was paid. The locate reply was unreadable: it is saved in ${locateReplyPath}, and the render it answered is ${locatePath}. Look at both, then run look-dev again.`,
+      { cause: "locate-unreadable", reply: locateReplyPath, render: locatePath },
+    );
   }
 
   const groomTexels =
@@ -1396,11 +1412,12 @@ export async function lookDev(
   // painted texel inside every eye, and the repaint never moves a texel, so an eye with none here
   // fails that check whatever is restyled. The combined eye mask can't show it: one usable eye
   // fills it for both.
+  const catchLightTexture = createRaster(textureSize, textureSize);
+  for (let i = 3; i < catchLightTexture.data.length; i += 4) catchLightTexture.data[i] = 255;
+  const catchLightTexels = paintCatchLights(catchLightTexture, texels, markers.eyes, forward);
   const unlit =
     parts.eyes === "required" && !emptyMasks.includes("eyes")
-      ? paintCatchLights(createRaster(textureSize, textureSize), texels, markers.eyes, forward)
-          .map((p, e) => (p.length === 0 ? e + 1 : 0))
-          .filter((e) => e > 0)
+      ? catchLightTexels.map((p, e) => (p.length === 0 ? e + 1 : 0)).filter((e) => e > 0)
       : [];
   if (emptyMasks.length > 0 || unlit.length > 0) {
     const named = [
@@ -1410,8 +1427,19 @@ export async function lookDev(
           `eye ${e}: no texel of the ${textureSize} px texture falls inside it, so it can get no catch-light`,
       ),
     ].join("; ");
-    throw new InputError(
+    const stopParts: LookDevStopPart[] = [
+      ...emptyMasks.map((n) => ({
+        part: n as LookDevStopPart["part"],
+        why:
+          n !== "paw pads" && markers[n === "eyes" ? "eyes" : "nose"].length === 0
+            ? ("not-located" as const)
+            : ("no-texel" as const),
+      })),
+      ...unlit.map((e) => ({ part: "eyes" as const, eye: e, why: "no-texel" as const })),
+    ];
+    throw new LookDevStopError(
       `look-dev stopped before the repaint: nothing was repainted and no restyle call was paid. ${named}. The locate render is ${locatePath}: look at it, describe the character's eyes and nose (their colour against the fur) in the style bible's description of the subject, which is sent to the locate call, or, if the character has no such part, say so there, then run look-dev again.`,
+      { cause: "parts-unmasked", render: locatePath, parts: stopParts },
     );
   }
 
@@ -1546,17 +1574,12 @@ export async function lookDev(
     const label = look.seasons ? `groom-${season}-masks` : "groom-masks";
     reasons.push({
       check: label,
-      passed: check.ok && emptyMasks.length === 0,
+      passed: check.ok,
       reason:
         `bare masks: ${Object.entries(bareCounts)
           .map(([name, n]) => `${name} ${n}`)
           .join(", ")} texel(s); ` +
         `${check.zeroOnBare} bare texel(s) with fur and ${check.zeroOutside} zero-length texel(s) outside the masks` +
-        emptyMasks
-          .map(
-            (m) => `; the ${m} mask is empty (${whyEmpty[m]}), so zero length there is unchecked`,
-          )
-          .join("") +
         unrequired,
       source: "deterministic",
     });
@@ -1586,9 +1609,6 @@ export async function lookDev(
   // the live highlight.
   // An eye smaller than one triangle moves no triangle into the eye material; its catch-light is
   // still painted, into the textured material's emissive texture (black everywhere else).
-  const catchLightTexture = createRaster(textureSize, textureSize);
-  for (let i = 3; i < catchLightTexture.data.length; i += 4) catchLightTexture.data[i] = 255;
-  const catchLightTexels = paintCatchLights(catchLightTexture, texels, markers.eyes, forward);
   const catchLightOn = eyeTriangles > 0 ? EYE_MATERIAL : "textured";
   // With an eye split, the same texture is the emissive texture of both materials: an eye smaller
   // than one triangle beside a larger one has its painted texels on textured-material triangles,

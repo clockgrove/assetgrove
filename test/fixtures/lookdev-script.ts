@@ -2,7 +2,8 @@
  * A scripted look-dev provider for tests and offline runs. Restyle calls answer with their render
  * warmed in colour (so the projected albedo visibly changes); the locate call puts both eyes and
  * the nose on the synthetic quadruped's head in the close-up (`SCRIPT_LOOKDEV_EYES` overrides the reply),
- * but finds nothing when the head's colour is within 32 of the close-up's background in every channel; groom calls
+ * found from the render's own pixels: each part is named only where the image shows figure there (a
+ * pixel unlike the background corner), with no contrast threshold of its own; groom calls
  * answer lengths per region, with a frosted tint for a season named `winter`. Markings calls name
  * no marking, unless `SCRIPT_LOOKDEV_MARKINGS` is `figure` (one marking, "patch", boxed, on the 0..1000 scale, on the middle
  * of each image's figure against its lower part), `vanished` (that marking on the reference only) or a literal reply.
@@ -50,19 +51,23 @@ const FACE = JSON.stringify({
 });
 const NOTHING = JSON.stringify({ eyes: [], nose: null });
 
-/** Whether the middle of the image differs from its corner by 32 or more in some channel. */
-function contrasts(bytes: Uint8Array): boolean {
+/**
+ * The face the close-up shows: each of FACE's eyes and its nose whose centre pixel is figure (unlike
+ * the background corner in some channel); no eye shown is no face.
+ */
+function locateFace(bytes: Uint8Array): string {
   const r = decodeImage(bytes);
-  const x0 = Math.floor(r.width * 0.45);
-  const x1 = Math.ceil(r.width * 0.55);
-  const y0 = Math.floor(r.height * 0.45);
-  const y1 = Math.ceil(r.height * 0.55);
-  const mean = [0, 0, 0];
-  for (let y = y0; y < y1; y++)
-    for (let x = x0; x < x1; x++)
-      for (let c = 0; c < 3; c++) mean[c]! += r.data[(y * r.width + x) * 4 + c]!;
-  const n = (x1 - x0) * (y1 - y0);
-  return mean.some((sum, c) => Math.abs(sum / n - r.data[c]!) >= 32);
+  const shown = ({ x, y }: { x: number; y: number }) => {
+    const o = (Math.round(y) * r.width + Math.round(x)) * 4;
+    return [0, 1, 2].some((c) => r.data[o + c] !== r.data[c]);
+  };
+  const face = JSON.parse(FACE) as {
+    eyes: Array<{ x: number; y: number; r: number }>;
+    nose: { x: number; y: number; r: number };
+  };
+  const eyes = face.eyes.filter(shown);
+  if (eyes.length === 0) return NOTHING;
+  return JSON.stringify({ eyes, nose: shown(face.nose) ? face.nose : null });
 }
 
 const script: Script = {
@@ -110,9 +115,7 @@ const script: Script = {
       };
     }
     if (request.prompt.includes('"eyes"')) {
-      const seen =
-        process.env["SCRIPT_LOOKDEV_EYES"] ??
-        (contrasts(request.images[0]!.bytes) ? FACE : NOTHING);
+      const seen = process.env["SCRIPT_LOOKDEV_EYES"] ?? locateFace(request.images[0]!.bytes);
       return { text: seen, costUsd: 0.001 };
     }
     const winter = /winter coat/.test(request.prompt);

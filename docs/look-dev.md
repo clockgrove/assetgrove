@@ -40,6 +40,17 @@ No code or prompt names a style or species. The restyle prompt is built from the
 
 **The fur preview** draws 16 alpha-blended shells by default. It previews what the maps drive, not the target's fur material.
 
+### The locate close-up
+
+The close-up (`lookdev-locate-render.png`) is drawn on the default turntable background. If the figure's mean luminance (Rec. 709 weights, 0 to 255) is 128 or more, it is drawn on near-black [32, 32, 32] instead. The default background is light grey (216), so a light head has almost no contrast with it and the locate call cannot see the eyes and nose. 128 is the middle of the range: a figure at or above it is nearer the grey than the near-black, so the near-black gives more contrast. The constants are `LIGHT_HEAD_LUMINANCE` and `LOCATE_DARK_BACKGROUND` in `src/model3d/lookdev/command.ts`.
+
+The locate reply is saved as `lookdev-locate-reply.txt` beside the render. A reply with no JSON stops look-dev with exit 2 before the first restyle, reported as unreadable rather than as a missing eye. Read the saved reply and run again.
+
+Each stop before the first restyle carries its cause in `error.lookdevStop`, so a caller decides on it rather than on the message:
+
+- `{ cause: "locate-unreadable", reply, render }`: the locate reply held no JSON; `reply` and `render` are the saved files.
+- `{ cause: "parts-unmasked", render, parts }`: each entry of `parts` is `{ part, why }`, with `part` `eyes`, `nose` or `paw pads` and `why` `not-located` (the locate call named none) or `no-texel` (no texel falls inside it); a single eye with no texture texel for its catch-light adds `eye`, its 1-based number.
+
 ## Checks
 
 A failing check filters the candidate, except those marked shadow below. Shadow reasons show as "not filtered" in the run summary.
