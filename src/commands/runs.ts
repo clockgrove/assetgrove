@@ -225,6 +225,7 @@ interface TaskArgs {
 
 export const runsStatusCommand = defineCommand<TaskArgs>({
   name: "runs status",
+  serverThread: true,
   tool: "runs_status",
   summary: "say where a call that answered running stands: working, completed or failed",
   details: `Reads the call a running answer (running: true) named by its taskId: its status
@@ -246,6 +247,7 @@ nothing.`,
 
 export const runsResultCommand = defineCommand<TaskArgs>({
   name: "runs result",
+  serverThread: true,
   tool: "runs_result",
   summary: "return what a call that answered running returned once it ended",
   details: `Returns exactly the result document the call named by the taskId returned when it

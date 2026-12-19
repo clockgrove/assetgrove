@@ -41,6 +41,8 @@ import {
   formOutcome,
 } from "./confirm/mcp.ts";
 import type { FormAnswer, SealedRequest } from "./confirm/mcp.ts";
+import { runOnWorkThread } from "./mcp-work.ts";
+import type { ConfirmRequest } from "./confirm/prompt.ts";
 import { formLines } from "./confirm/prompt.ts";
 import { digestOf } from "./confirm/records.ts";
 import { InputError, ProviderError } from "./errors.ts";
@@ -509,9 +511,9 @@ async function callTool(
     name: server.server.getClientVersion()?.name,
     protocolVersion: server.server.getNegotiatedProtocolVersion(),
   });
-  const port =
+  const portOptions =
     turn.form && client.form
-      ? elicitationPort({
+      ? {
           ...(sealed && { sealed }),
           ...(answer && { answer }),
           fields: {
@@ -521,30 +523,62 @@ async function callTool(
             }),
             toolMarkedRequiresUser: marked,
           },
-        })
+        }
       : undefined;
+  const port = spec.serverThread && portOptions ? elicitationPort(portOptions) : undefined;
   const full = commandArgs(spec, args, ctx);
-  let fresh: RunContext;
-  try {
-    fresh = await callContext(ctx, full, spec);
-  } catch (error) {
-    return withUnshown(errorOutcome(error), sealed?.unshown);
-  }
-  called?.(fresh.settings.stateDir);
   // The server's process has no terminal to ask: the form is the only channel.
-  const callCtx: RunContext = withTreeProgress(withProgress(fresh, request, task), progress);
-  delete callCtx.prompt;
-  if (port) callCtx.prompt = port;
-  if (client.name !== undefined) callCtx.client = client.name;
-  callCtx.via = "mcp";
-  if (runStarted) callCtx.runStarted = runStarted;
-  const outcome = await runCommand(spec, full, callCtx);
-  const asked = port?.asked();
+  const served = withTreeProgress(withProgress(ctx, request, task), progress);
+  let outcome: Outcome;
+  let asked: ConfirmRequest | undefined;
+  if (spec.serverThread) {
+    let fresh: RunContext;
+    try {
+      fresh = await callContext(ctx, full, spec);
+    } catch (error) {
+      return withUnshown(errorOutcome(error), sealed?.unshown);
+    }
+    called?.(fresh.settings.stateDir);
+    const callCtx: RunContext = { ...fresh, progress: served.progress };
+    if (served.signal) callCtx.signal = served.signal;
+    delete callCtx.prompt;
+    if (port) callCtx.prompt = port;
+    if (client.name !== undefined) callCtx.client = client.name;
+    callCtx.via = "mcp";
+    if (runStarted) callCtx.runStarted = runStarted;
+    outcome = await runCommand(spec, full, callCtx);
+    asked = port?.asked();
+  } else {
+    const worked = await runOnWorkThread(
+      {
+        command: spec.name,
+        args: full,
+        context: {
+          ...(ctx.env && { env: ctx.env }),
+          ...(ctx.providerScript !== undefined && { providerScript: ctx.providerScript }),
+          ...(ctx.workItem !== undefined && { workItem: ctx.workItem }),
+          ...(spec.reportsPacks && { tolerantPacks: true }),
+        },
+        ...(portOptions && { port: portOptions }),
+        ...(client.name !== undefined && { client: client.name }),
+      },
+      {
+        log: ctx.log,
+        ...(served.progress && { progress: served.progress }),
+        ...(runStarted && { runStarted }),
+        ...(called && { called }),
+        ...(served.signal && { signal: served.signal }),
+      },
+    );
+    if (worked.contextFailed) return withUnshown(worked.outcome, sealed?.unshown);
+    outcome = worked.outcome;
+    asked = worked.asked;
+  }
   if (asked === undefined || outcome.error?.code !== "confirmation_required") {
     // The result says how the form this call answered ended, or that none could be shown.
     // A port that asked nothing (a headless refusal) says nothing of a form; `unavailable` is
     // only for a call with no form to ask.
-    const form = formOutcome(answer, outcome.error?.code, port !== undefined);
+    const form = formOutcome(answer, outcome.error?.code, portOptions !== undefined);
     if (form === undefined) return withUnshown(outcome, sealed?.unshown);
     return withUnshown({ ...outcome, fields: { ...outcome.fields, form } }, sealed?.unshown);
   }
