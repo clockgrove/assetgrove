@@ -30,7 +30,9 @@ export function threadGate() {
     close: () => channel.close(),
     script: `const reachedChannel = new BroadcastChannel(${JSON.stringify(`${name}.reached`)});
 const openChannel = new BroadcastChannel(${JSON.stringify(`${name}.open`)});
-const opened = new Promise((done) => (openChannel.onmessage = () => (openChannel.close(), done())));
+// One turn more, so what the server posted to the thread before the gate opened (a task's
+// cancellation) arrives first, as it did when both ran on one thread.
+const opened = new Promise((done) => (openChannel.onmessage = () => (openChannel.close(), setImmediate(done))));
 openChannel.unref();
 reachedChannel.unref();
 const reach = () => reachedChannel.postMessage("reached");
