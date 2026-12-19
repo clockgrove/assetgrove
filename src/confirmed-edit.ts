@@ -3,8 +3,9 @@
  * person says yes (#1194). `confirmedEdit` hashes nothing itself: the plan holds the file's hash,
  * and the file is hashed again after the yes, so a file that changed meanwhile is never overwritten.
  */
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { type KindRequest, gateOf, requireConfirmation } from "./confirm/index.ts";
 import { digestOf } from "./confirm/records.ts";
 import type { Outcome, RunContext } from "./commands/types.ts";
@@ -49,6 +50,28 @@ export const textHash = (text: string) => sha256(Buffer.from(text, "utf8"));
 
 const shown = (value: unknown) => (value === null ? "(none)" : JSON.stringify(value));
 
+/**
+ * What the form says changes: each changed value, before and after. An edit that changes the text
+ * always shows something: with no changed value to name, its changed lines are shown instead.
+ */
+function factsOf(plan: EditPlan): string[] {
+  const values = plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`);
+  if (values.length > 0 || !plan.changed) return values;
+  return plan.diff.flatMap((d) => [
+    ...d.before.map((l, i) => `line ${d.line + i} before: ${l.trim()}`),
+    ...d.after.map((l, i) => `line ${d.line + i} after: ${l.trim()}`),
+  ]);
+}
+
+/**
+ * The lock file that serializes edits of `path`, keyed on the file's real path (the resolved path
+ * when it does not exist), so each way to one file (a symlink, a relative path) takes the same lock.
+ */
+export function editLockPath(stateDir: string, path: string): string {
+  const real = existsSync(path) ? realpathSync(path) : resolve(path);
+  return join(stateDir, "edit-locks", `${sha256(Buffer.from(real, "utf8")).slice(0, 16)}.lock`);
+}
+
 /** The write request that asks a person to confirm `plan`: the changes, then each changed line before and after. */
 export function editRequest(
   plan: EditPlan,
@@ -71,7 +94,7 @@ export function editRequest(
     id,
     summary,
     question: `Change ${basename(plan.path)}?`,
-    facts: plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
+    facts: factsOf(plan),
     points: plan.points ?? [],
     details: { [key]: plan.path, changes: plan.changes, digest: id },
     lines: [
@@ -150,13 +173,7 @@ export async function confirmedEdit(options: {
   });
   // One edit of a file at a time, across processes: the check and the write are one step, so a
   // second edit confirmed against the same text finds it changed instead of overwriting it.
-  const lock = await waitForLock(
-    join(
-      ctx.settings.stateDir,
-      "edit-locks",
-      `${sha256(Buffer.from(path, "utf8")).slice(0, 16)}.lock`,
-    ),
-  );
+  const lock = await waitForLock(editLockPath(ctx.settings.stateDir, path));
   try {
     if (
       textHash(await readFile(path, "utf8")) !== plan.before ||

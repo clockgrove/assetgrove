@@ -151,8 +151,17 @@ export async function planSpecEdit(
   const text = applyTextEdits(source, edits);
   const now = parseObject(text, "field", `${spec} with ${change.field} changed`);
   requireValidSpec(now, registry);
-  const before = valueAt(was, path);
-  const after = valueAt(now, path);
+  // Removing one of two equal items leaves the same value at the index: name the nearest
+  // enclosing value that changed, so the person sees the change (["ear", "ear"] -> ["ear"]).
+  let shown = path;
+  while (
+    shown.length > 1 &&
+    text !== source &&
+    JSON.stringify(valueAt(was, shown)) === JSON.stringify(valueAt(now, shown))
+  )
+    shown = shown.slice(0, -1);
+  const before = valueAt(was, shown);
+  const after = valueAt(now, shown);
   return {
     spec,
     path: spec,
@@ -163,7 +172,7 @@ export async function planSpecEdit(
     changes:
       JSON.stringify(before) === JSON.stringify(after)
         ? []
-        : [{ path: change.field, before, after }],
+        : [{ path: shown === path ? change.field : shown.join("."), before, after }],
     diff: changedLines(source, edits),
   };
 }

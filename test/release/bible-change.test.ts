@@ -1,7 +1,7 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,7 @@ import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
 import type { BibleChange } from "../../src/bible-edit.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
+import { editLockPath } from "../../src/confirmed-edit.ts";
 import type { KindRequest } from "../../src/confirm/index.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
@@ -251,4 +252,26 @@ test("a spec edit of an array element changes exactly that element, and an index
   assert.equal(appended.text, source.replace("[1, 2]", "[1, 2, 3]"));
   const nested = await planSpecEdit(spec, { field: "fields.tint.hue", value: 0.5 });
   assert.deepEqual(JSON.parse(nested.text).fields.tint, { hue: 0.5 });
+});
+
+test("removing one of two equal list items shows the list's change on the form", async () => {
+  const spec = join(await workDir(), "spec.json");
+  await writeFile(
+    spec,
+    '{\n  "kind": "still",\n  "name": "fern",\n  "fields": {\n    "parts": ["ear", "ear"]\n  }\n}\n',
+  );
+  const change = { field: "fields.parts.0", remove: true };
+  const plan = await planSpecEdit(spec, change);
+  assert.deepEqual(plan.changes, [
+    { path: "fields.parts", before: ["ear", "ear"], after: ["ear"] },
+  ]);
+  assert.deepEqual(specEditRequest(plan, change).facts, ['fields.parts: ["ear","ear"] -> ["ear"]']);
+});
+
+test("an edit's lock is the same through a symlink and through the file's real path", async () => {
+  const dir = await workDir();
+  const real = join(dir, "BIBLE.md");
+  await writeFile(real, "---\nformat: x\n---\n");
+  await symlink(real, join(dir, "link.md"));
+  assert.equal(editLockPath("/state", join(dir, "link.md")), editLockPath("/state", real));
 });

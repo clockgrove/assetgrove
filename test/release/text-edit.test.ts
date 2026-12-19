@@ -210,3 +210,12 @@ test("a block sequence that shrinks keeps its items' comments", () => {
   );
   assert.equal(grown, "moods:\n- calm # note\n- x\n- sad\n- wry\n");
 });
+
+test("a removed block scalar item keeps the comment on its header line", () => {
+  const src = "moods:\n- calm\n- |- # note\n  sad\n  more\n- wry\n";
+  const out = applyTextEdits(
+    src,
+    yamlEdits(src, (d) => d.setIn(["moods"], ["calm", "wry"])),
+  );
+  assert.equal(out, "moods:\n- calm\n# note\n- wry\n");
+});

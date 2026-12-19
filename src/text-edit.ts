@@ -14,6 +14,7 @@ import {
   type YAMLSeq,
   isMap,
   isNode,
+  isScalar,
   isSeq,
   parseDocument,
 } from "yaml";
@@ -214,9 +215,16 @@ function itemLines(c: Ctx, item: Node): [number, number] {
   return [lineStart(c.src, range[0]), lineEnd(c.src, trimmed(c.src, range[1]))];
 }
 
-/** The `# comment` that ends a scalar item's line, if any. */
+/**
+ * The `# comment` on an item's own line, if any: after a plain scalar's value, or after a block
+ * scalar's `|` or `>` header.
+ */
 function trailingComment(c: Ctx, item: Node): string | undefined {
   const range = item.range as [number, number, number];
+  if (isScalar(item) && (item.type === "BLOCK_LITERAL" || item.type === "BLOCK_FOLDED")) {
+    const header = c.src.slice(range[0], trimmed(c.src, lineEnd(c.src, range[0])));
+    return /^[|>][-+0-9]*[ \t]+(#.*)$/.exec(header)?.[1];
+  }
   const rest = c.src.slice(range[1], trimmed(c.src, lineEnd(c.src, range[1]))).trim();
   return rest.startsWith("#") ? rest : undefined;
 }
