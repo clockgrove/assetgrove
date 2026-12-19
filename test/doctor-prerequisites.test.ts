@@ -26,6 +26,7 @@ import {
 } from "../src/prerequisites.ts";
 import type { Prerequisite } from "../src/prerequisites.ts";
 import { installLfsHooks } from "../src/gitlfs.ts";
+import { shellWord } from "../src/bible-edit.ts";
 import { loadSettings } from "../src/settings.ts";
 import { cli } from "../src/testing/index.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
@@ -144,10 +145,9 @@ test("missing Git LFS hooks block only a push, and doctor's printed fix sets the
   const { ready, later } = readiness(before);
   assert.equal(ready.now, true);
   const fix = later.find((l) => l.id === "git-lfs-hooks")!.fix!;
-  assert.equal(fix, `assetgrove init --directory ${dir} --lfs-hooks`);
+  assert.equal(fix, `assetgrove init --directory ${shellWord(dir)} --lfs-hooks`);
   // Run as printed, from another directory: the fix names its target.
-  const [program, ...argv] = fix.split(" ");
-  assert.equal(program, "assetgrove");
+  const argv = ["init", "--directory", dir, "--lfs-hooks"];
   const r = await cli([...argv, "--json"], { cwd: await temp("assetgrove-doctor-elsewhere-") });
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const step = JSON.parse(r.stdout).steps.find((s: { id: string }) => s.id === "git-lfs-install");

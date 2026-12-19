@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { loadBible } from "../../src/bible.ts";
 import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
@@ -231,7 +231,7 @@ test("a pick and a description edit keep the lock's own features and bump its ve
   assert.equal(version?.before, picked?.version);
   assert.match(String(version?.after), new RegExp(`^${picked?.version}\\+features-[0-9a-f]{8}$`));
   const request = bibleEditRequest(plan, change);
-  assert.equal(request.question, `Change ${biblePath.split("/").pop()}?`);
+  assert.equal(request.question, `Change ${basename(biblePath)}?`);
   assert.ok(request.facts?.some((f) => f.startsWith("subjects.fern.description: ")));
 });
 

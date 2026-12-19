@@ -379,7 +379,9 @@ export default base;`,
     for (const [i, e] of early.entries()) {
       const collected = await client.callTool({ name: "runs_result", arguments: { id: e.taskId } });
       assert.equal(collected.isError, false, JSON.stringify(collected.structuredContent));
-      assert.ok(JSON.stringify(collected.structuredContent).includes(runsDirs[i] as string));
+      // Compared as JSON text: a Windows path's backslashes are escaped there.
+      const runs = JSON.stringify(runsDirs[i]).slice(1, -1);
+      assert.ok(JSON.stringify(collected.structuredContent).includes(runs));
     }
     assert.deepEqual(await kept(), before);
   } finally {
