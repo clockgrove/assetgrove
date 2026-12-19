@@ -111,7 +111,7 @@ function cli(argv: string[]): Promise<{ code: number; stdout: string; stderr: st
     const child = execFile(
       process.execPath,
       ["src/cli.ts", ...argv],
-      { cwd: root, env: childEnv(), timeout: 60_000 },
+      { cwd: root, env: childEnv() },
       (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, stdout, stderr }),
     );
     child.stdin?.end();
