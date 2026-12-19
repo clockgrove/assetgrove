@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { ConcurrentStopError, InputError } from "./errors.ts";
+import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
 
 /** How `runConcurrently` runs its tasks. */
 export interface ConcurrentOptions {
@@ -14,7 +14,12 @@ export interface ConcurrentOptions {
  * The stop signal of the `runConcurrently` a call is made in, chained to every enclosing one: a
  * helper nested in a task stops when the outer helper does.
  */
-const stopping = new AsyncLocalStorage<AbortSignal>();
+interface Stopping {
+  signal: AbortSignal;
+  stop: AbortController;
+  outer: Stopping | undefined;
+}
+const stopping = new AsyncLocalStorage<Stopping>();
 
 /**
  * Throws a `ConcurrentStopError` (its `cause` the first error) once a task of the
@@ -24,7 +29,7 @@ const stopping = new AsyncLocalStorage<AbortSignal>();
  * call's provider failure does not swallow it.
  */
 export function throwIfStopped(): void {
-  const signal = stopping.getStore();
+  const signal = stopping.getStore()?.signal;
   if (signal?.aborted) throw new ConcurrentStopError(signal.reason);
 }
 
@@ -56,7 +61,8 @@ export async function runConcurrently<T>(
   const outer = stopping.getStore();
   const stop = new AbortController();
   // This helper's tasks stop on their own first failure and on any enclosing helper's.
-  const signal = outer === undefined ? stop.signal : AbortSignal.any([outer, stop.signal]);
+  const signal = outer === undefined ? stop.signal : AbortSignal.any([outer.signal, stop.signal]);
+  const scope: Stopping = { signal, stop, outer };
   let next = 0;
   // Each lane takes the next unstarted task until none is left or a task has failed.
   const lane = async (): Promise<void> => {
@@ -64,9 +70,14 @@ export async function runConcurrently<T>(
       const task = tasks[next] as (signal: AbortSignal) => Promise<T>;
       const index = next++;
       try {
-        results[index] = await stopping.run(signal, () => task(signal));
+        results[index] = await stopping.run(scope, () => task(signal));
       } catch (error) {
         if (!signal.aborted) stop.abort(error);
+        // A stopped job ends the run: every enclosing helper stops now, not once this helper's
+        // other tasks have settled, so no task beside it submits a new paid job meanwhile.
+        if (error instanceof JobStoppedError)
+          for (let up = outer; up !== undefined; up = up.outer)
+            if (!up.stop.signal.aborted) up.stop.abort(error);
       }
     }
   };

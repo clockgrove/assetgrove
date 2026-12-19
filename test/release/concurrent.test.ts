@@ -4,8 +4,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../../src/budget.ts";
 import { Caller, HeldCalls, collectCalls, concurrentCalls } from "../../src/calls.ts";
-import { runConcurrently } from "../../src/concurrent.ts";
-import { ConcurrentStopError, InputError, ProviderError } from "../../src/errors.ts";
+import { runConcurrently, throwIfStopped } from "../../src/concurrent.ts";
+import {
+  ConcurrentStopError,
+  InputError,
+  JobStoppedError,
+  ProviderError,
+} from "../../src/errors.ts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -292,6 +297,38 @@ test("after a fatal error neither a nested runConcurrently nor a call awaiting i
     assert.ok((await settled) instanceof ProviderError);
     assert.ok(Math.abs(budget.spentUsd - 0.1) < 1e-9 && Math.abs(budget.reservedUsd) < 1e-9);
   }
+});
+
+test("a stopped job in a nested helper stops the enclosing one before its siblings settle", async () => {
+  const { promise: held, resolve: settle } = Promise.withResolvers<void>();
+  const { promise: thrown, resolve: threw } = Promise.withResolvers<void>();
+  const stopped = new JobStoppedError("stopped: a job in an unknown state");
+  let refused = false;
+  const nested = () =>
+    runConcurrently([
+      async () => {
+        threw();
+        throw stopped;
+      },
+      () => held,
+    ]);
+  // Another candidate reaches its next paid call while the nested sibling is still in flight.
+  const beside = async () => {
+    await thrown;
+    await new Promise(setImmediate);
+    refused = (() => {
+      try {
+        throwIfStopped();
+        return false;
+      } catch (error) {
+        return error instanceof ConcurrentStopError;
+      }
+    })();
+    settle();
+  };
+  const error = await runConcurrently<unknown>([nested, beside]).catch((e: unknown) => e);
+  assert.equal(error, stopped);
+  assert.ok(refused, "no call starts beside a stopped job");
 });
 
 test("a limit that is not a positive integer is refused before any task starts", async () => {
