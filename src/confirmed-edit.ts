@@ -7,6 +7,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { type KindRequest, gateOf, requireConfirmation } from "./confirm/index.ts";
+import { formLines, formText } from "./confirm/prompt.ts";
 import { digestOf } from "./confirm/records.ts";
 import type { Outcome, RunContext } from "./commands/types.ts";
 import { refusal } from "./commands/result.ts";
@@ -63,6 +64,30 @@ function factsOf(plan: EditPlan): string[] {
   ]);
 }
 
+/** `fact` cut to `limit` characters with its own marker saying how much was left out. */
+function shorten(fact: string, limit: number): string {
+  if (fact.length <= limit) return fact;
+  const marker = (kept: number) => ` … (${fact.length - kept} more characters)`;
+  const kept = Math.max(0, limit - marker(limit).length);
+  return `${fact.slice(0, kept)}${marker(kept)}`;
+}
+
+/**
+ * The request with each over-long fact cut, with its own omission marker, to the longest length at
+ * which the form shows every fact: a long value never pushes the other changes off the form.
+ */
+function fitFacts(request: KindRequest): KindRequest {
+  const facts = request.facts ?? [];
+  const longest = Math.max(0, ...facts.map((f) => f.length));
+  let fitted = request;
+  for (let limit = longest; limit >= 24; limit -= 1) {
+    fitted = { ...request, facts: facts.map((f) => shorten(f, limit)) };
+    const shown = formLines(fitted).lines.slice(1, 1 + facts.length);
+    if ((fitted.facts ?? []).every((f, i) => shown[i] === `- ${formText(f)}`)) return fitted;
+  }
+  return fitted;
+}
+
 /**
  * The lock file that serializes edits of `path`, keyed on the file's real path (the resolved path
  * when it does not exist), so each way to one file (a symlink, a relative path) takes the same lock.
@@ -72,7 +97,10 @@ export function editLockPath(stateDir: string, path: string): string {
   return join(stateDir, "edit-locks", `${sha256(Buffer.from(real, "utf8")).slice(0, 16)}.lock`);
 }
 
-/** The write request that asks a person to confirm `plan`: the changes, then each changed line before and after. */
+/**
+ * The write request that asks a person to confirm `plan`: the changes, then each changed line before
+ * and after. The form shows every change; a long one is cut there and is whole in `lines`.
+ */
 export function editRequest(
   plan: EditPlan,
   command: "bible edit" | "spec edit",
@@ -89,7 +117,7 @@ export function editRequest(
     ...plan.covers,
   };
   const id = digestOf(body);
-  return {
+  return fitFacts({
     kind: "write",
     id,
     summary,
@@ -106,7 +134,7 @@ export function editRequest(
       ...(plan.notes ?? []),
     ],
     body,
-  };
+  });
 }
 
 /** The request again from a saved body, for `assetgrove confirm`; undefined when it no longer holds. */

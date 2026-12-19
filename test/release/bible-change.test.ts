@@ -10,8 +10,9 @@ import { bibleEditRequest, planBibleEdit } from "../../src/bible-edit.ts";
 import type { BibleChange } from "../../src/bible-edit.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { recordOf, writeConfirmation } from "../../src/confirm/index.ts";
-import { editLockPath } from "../../src/confirmed-edit.ts";
+import { editLockPath, editRequest } from "../../src/confirmed-edit.ts";
 import type { KindRequest } from "../../src/confirm/index.ts";
+import { FORM_MAX_CHARS, formLines } from "../../src/confirm/prompt.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { defaultRoutes } from "../../src/routes.ts";
@@ -266,6 +267,26 @@ test("removing one of two equal list items shows the list's change on the form",
     { path: "fields.parts", before: ["ear", "ear"], after: ["ear"] },
   ]);
   assert.deepEqual(specEditRequest(plan, change).facts, ['fields.parts: ["ear","ear"] -> ["ear"]']);
+});
+
+test("a 500-character value is cut on the form and every other change still shows", () => {
+  const plan = {
+    path: "spec.json",
+    changed: true,
+    text: "",
+    before: "",
+    after: "",
+    diff: [],
+    changes: [
+      { path: "fields.size", before: "s", after: "x".repeat(500) },
+      { path: "fields.parts", before: ["ear"], after: ["ear", "tail"] },
+    ],
+  };
+  const form = formLines(editRequest(plan, "spec edit", "spec", {}, "Change spec.json"));
+  assert.deepEqual(form.unshown, []);
+  assert.match(form.lines[1] ?? "", /^- fields\.size: "s" -> "x+ … \(\d+ more characters\)$/);
+  assert.equal(form.lines[2], '- fields.parts: ["ear"] -> ["ear","tail"]');
+  assert.ok(form.lines.join("\n").length <= FORM_MAX_CHARS);
 });
 
 test("an edit's lock is the same through a symlink and through the file's real path", async () => {
