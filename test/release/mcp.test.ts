@@ -1495,7 +1495,14 @@ async function compareRow(row: Row): Promise<void> {
   await rm(work, { recursive: true, force: true });
   await cp(snapshot, work, { recursive: true });
   await rm(snapshot, { recursive: true, force: true });
-  const result = await servers.get(provider)!.callTool({ name: row.tool, arguments: args });
+  const mcp = servers.get(provider)!;
+  let result = await mcp.callTool({ name: row.tool, arguments: args });
+  // A slow runner (Windows) can pass ANSWER_WITHIN_MS: the call then answers running, and what it
+  // returned is collected through runs_result, which waits and answers running again until it ends.
+  while ((result.structuredContent as Doc | undefined)?.["running"] === true) {
+    const id = (result.structuredContent as Doc)["taskId"];
+    result = await mcp.callTool({ name: "runs_result", arguments: { id } });
+  }
   await removeRun(result.structuredContent as Doc);
   assert.equal(ran.code, row.exitCode ?? 0, `${label}: ${ran.stderr}`);
   // The document carries the command's own result fields, not only a refusal.
