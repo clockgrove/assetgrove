@@ -7,7 +7,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { type KindRequest, gateOf, requireConfirmation } from "./confirm/index.ts";
-import { formLines, formText } from "./confirm/prompt.ts";
+import { FORM_MAX_LINES, formLines } from "./confirm/prompt.ts";
 import { digestOf } from "./confirm/records.ts";
 import type { Outcome, RunContext } from "./commands/types.ts";
 import { refusal } from "./commands/result.ts";
@@ -51,39 +51,69 @@ export const textHash = (text: string) => sha256(Buffer.from(text, "utf8"));
 
 const shown = (value: unknown) => (value === null ? "(none)" : JSON.stringify(value));
 
+/** One fact the form shows: what changes (a path, a line), then its values in order. */
+interface Fact {
+  label: string;
+  values: string[];
+}
+
 /**
  * What the form says changes: each changed value, before and after. An edit that changes the text
  * always shows something: with no changed value to name, its changed lines are shown instead.
  */
-function factsOf(plan: EditPlan): string[] {
-  const values = plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`);
+function factsOf(plan: EditPlan): Fact[] {
+  const values = plan.changes.map((c) => ({
+    label: c.path,
+    values: [shown(c.before), shown(c.after)],
+  }));
   if (values.length > 0 || !plan.changed) return values;
   return plan.diff.flatMap((d) => [
-    ...d.before.map((l, i) => `line ${d.line + i} before: ${l.trim()}`),
-    ...d.after.map((l, i) => `line ${d.line + i} after: ${l.trim()}`),
+    ...d.before.map((l, i) => ({ label: `line ${d.line + i} before`, values: [l.trim()] })),
+    ...d.after.map((l, i) => ({ label: `line ${d.line + i} after`, values: [l.trim()] })),
   ]);
 }
 
-/** `fact` cut to `limit` characters with its own marker saying how much was left out. */
-function shorten(fact: string, limit: number): string {
-  if (fact.length <= limit) return fact;
-  const marker = (kept: number) => ` … (${fact.length - kept} more characters)`;
-  const kept = Math.max(0, limit - marker(limit).length);
-  return `${fact.slice(0, kept)}${marker(kept)}`;
+/** `value` cut to `limit` characters with its own marker saying how much was left out. */
+function shorten(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+  const cut = `${value.slice(0, limit)}…(${value.length - limit} more)`;
+  return cut.length < value.length ? cut : value;
+}
+
+/** A fact as the form reads it, each value cut to `limit`: its label is always whole. */
+const factText = (fact: Fact, limit: number) =>
+  `${fact.label}: ${fact.values.map((v) => shorten(v, limit)).join(" -> ")}`;
+
+/** `facts` in `count` lines, in order, a line's facts joined by `; `. */
+function grouped(facts: string[], count: number): string[] {
+  if (count >= facts.length) return facts;
+  const size = Math.ceil(facts.length / count);
+  const lines: string[] = [];
+  for (let i = 0; i < facts.length; i += size) lines.push(facts.slice(i, i + size).join("; "));
+  return lines;
 }
 
 /**
- * The request with each over-long fact cut, with its own omission marker, to the longest length at
- * which the form shows every fact: a long value never pushes the other changes off the form.
+ * The request with every fact on the form and nothing else pushed off it (a point, such as a file
+ * the edit overwrites): facts share lines when there are more than the form has room for, and
+ * each value, before and after on its own, is cut with its own omission marker to the longest
+ * length at which all of it fits. A fact's label (the path that changes) is never cut, so every
+ * change is named with both of its sides.
  */
-function fitFacts(request: KindRequest): KindRequest {
-  const facts = request.facts ?? [];
-  const longest = Math.max(0, ...facts.map((f) => f.length));
+function fitFacts(request: KindRequest, facts: Fact[]): KindRequest {
+  const others = (request.terms ?? []).length + (request.points ?? []).length;
+  const rows = Math.max(1, Math.min(facts.length, FORM_MAX_LINES - 1 - others));
+  const longest = Math.max(0, ...facts.flatMap((f) => f.values.map((v) => v.length)));
   let fitted = request;
-  for (let limit = longest; limit >= 24; limit -= 1) {
-    fitted = { ...request, facts: facts.map((f) => shorten(f, limit)) };
-    const shown = formLines(fitted).lines.slice(1, 1 + facts.length);
-    if ((fitted.facts ?? []).every((f, i) => shown[i] === `- ${formText(f)}`)) return fitted;
+  for (let limit = longest; limit >= 0; limit -= 1) {
+    fitted = {
+      ...request,
+      facts: grouped(
+        facts.map((f) => factText(f, limit)),
+        rows,
+      ),
+    };
+    if (formLines(fitted).unshown.length === 0) return fitted;
   }
   return fitted;
 }
@@ -117,24 +147,28 @@ export function editRequest(
     ...plan.covers,
   };
   const id = digestOf(body);
-  return fitFacts({
-    kind: "write",
-    id,
-    summary,
-    question: `Change ${basename(plan.path)}?`,
-    facts: factsOf(plan),
-    points: plan.points ?? [],
-    details: { [key]: plan.path, changes: plan.changes, digest: id },
-    lines: [
-      ...plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
-      ...plan.diff.flatMap((d) => [
-        ...d.before.map((l, i) => `line ${d.line + i} before: ${l}`),
-        ...d.after.map((l, i) => `line ${d.line + i} after: ${l}`),
-      ]),
-      ...(plan.notes ?? []),
-    ],
-    body,
-  });
+  const facts = factsOf(plan);
+  return fitFacts(
+    {
+      kind: "write",
+      id,
+      summary,
+      question: `Change ${basename(plan.path)}?`,
+      facts: facts.map((f) => factText(f, Infinity)),
+      points: plan.points ?? [],
+      details: { [key]: plan.path, changes: plan.changes, digest: id },
+      lines: [
+        ...plan.changes.map((c) => `${c.path}: ${shown(c.before)} -> ${shown(c.after)}`),
+        ...plan.diff.flatMap((d) => [
+          ...d.before.map((l, i) => `line ${d.line + i} before: ${l}`),
+          ...d.after.map((l, i) => `line ${d.line + i} after: ${l}`),
+        ]),
+        ...(plan.notes ?? []),
+      ],
+      body,
+    },
+    facts,
+  );
 }
 
 /** The request again from a saved body, for `assetgrove confirm`; undefined when it no longer holds. */

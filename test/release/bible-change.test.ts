@@ -284,9 +284,54 @@ test("a 500-character value is cut on the form and every other change still show
   };
   const form = formLines(editRequest(plan, "spec edit", "spec", {}, "Change spec.json"));
   assert.deepEqual(form.unshown, []);
-  assert.match(form.lines[1] ?? "", /^- fields\.size: "s" -> "x+ … \(\d+ more characters\)$/);
+  assert.match(form.lines[1] ?? "", /^- fields\.size: "s" -> "x+…\(\d+ more\)$/);
   assert.equal(form.lines[2], '- fields.parts: ["ear"] -> ["ear","tail"]');
   assert.ok(form.lines.join("\n").length <= FORM_MAX_CHARS);
+});
+
+const formOf = (
+  changes: Array<{ path: string; before: unknown; after: unknown }>,
+  points?: string[],
+) =>
+  formLines(
+    editRequest(
+      {
+        path: "spec.json",
+        changed: true,
+        text: "",
+        before: "",
+        after: "",
+        diff: [],
+        changes,
+        points,
+      },
+      "spec edit",
+      "spec",
+      {},
+      "Change spec.json",
+    ),
+  );
+
+test("a long value being replaced still shows the new value on the form", () => {
+  const form = (after: string) =>
+    formOf([{ path: "fields.size", before: "x".repeat(500), after }]).lines.join("\n");
+  assert.notEqual(form("small"), form("large"));
+  assert.match(form("large"), /-> "large"$/);
+});
+
+test("more changes than the form has lines all show, each named with both sides", () => {
+  const changes = Array.from({ length: 6 }, (_, i) => ({
+    path: `tokens.field${i}`,
+    before: `old ${"o".repeat(60)}`,
+    after: `new ${"n".repeat(60)}`,
+  }));
+  const form = formOf(changes, ["It replaces a different file at art/fern.png"]);
+  assert.deepEqual(form.unshown, []);
+  const text = form.lines.join("\n");
+  for (const c of changes)
+    assert.match(text, new RegExp(`${c.path}: "old o+…\\(\\d+ more\\) -> "new n+`));
+  assert.equal(form.lines.at(-1), "- It replaces a different file at art/fern.png");
+  assert.ok(text.length <= FORM_MAX_CHARS);
 });
 
 test("an edit's lock is the same through a symlink and through the file's real path", async () => {
