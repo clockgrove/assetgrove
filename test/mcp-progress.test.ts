@@ -374,3 +374,74 @@ export default base;`,
     gate.close();
   }
 });
+
+test("a call whose work holds the CPU still answers running on time, and the server answers other requests meanwhile", async (t) => {
+  const { world, args } = await stageArgs();
+  const script = join(world.dir, "spin.mjs");
+  const release = join(world.dir, "release");
+  // Written when a hold runs out its time unreleased: the server could not answer while it held.
+  const spunOut = join(world.dir, "spun-out");
+  const gate = threadGate();
+  await writeFile(
+    script,
+    `import { existsSync, writeFileSync } from "node:fs";
+import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
+${gate.script}const spin = (run) => (r, i) => {
+  reach();
+  const start = Date.now();
+  while (!existsSync(${JSON.stringify(release)})) {
+    if (Date.now() > start + 10_000) {
+      writeFileSync(${JSON.stringify(spunOut)}, "");
+      break;
+    }
+  }
+  return run(r, i);
+};
+export default {
+  paid: true,
+  image: spin(base.image),
+  vision: spin(base.vision),
+  cutout: () => ({ answer: { type: "boolean", probability: 0 } }),
+};`,
+  );
+  approve(script);
+  const plan = await dryRun(args);
+
+  const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
+  await connectMcp(client, { providerScript: script, env: childEnv() });
+  clients.push(client);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    await gate.reached();
+    const { tools } = await client.listTools();
+    assert.ok(tools.some((tool) => tool.name === "stage"));
+    t.mock.timers.tick(ANSWER_WITHIN_MS);
+    const early = await first;
+    assert.equal(early.isError, false);
+    const { running, taskId } = early.structuredContent as { running: boolean; taskId: string };
+    assert.equal(running, true);
+    assert.match(taskId, /^t-[0-9a-f]{16}$/);
+    const status = await client.callTool({ name: "runs_status", arguments: { id: taskId } });
+    assert.equal((status.structuredContent as { status: string }).status, "working");
+    // All three answers came while the first hold still held the CPU.
+    assert.equal(existsSync(spunOut), false, "the server answered only once the hold ran out");
+
+    await writeFile(release, "");
+    const later = await client.callTool({ name: "runs_result", arguments: { id: taskId } });
+    assert.equal(later.isError, false, JSON.stringify(later.structuredContent));
+    const document = later.structuredContent as Record<string, unknown>;
+    assert.equal(document["ok"], true);
+    assert.equal(document["exitCode"], 0);
+    assert.equal(document["runDir"], plan.runDir);
+    assert.equal(document["reused"], false);
+
+    // Repeating the call replays the finished run: the same document, marked reused.
+    t.mock.timers.reset();
+    const again = await client.callTool({ name: "stage", arguments: args });
+    assert.deepEqual(again.structuredContent, { ...document, reused: true });
+  } finally {
+    t.mock.timers.reset();
+    gate.close();
+  }
+});
