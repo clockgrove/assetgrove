@@ -127,13 +127,31 @@ test("decodeWav gives the PCM per channel from -1 to 1, the sample rate and the 
   assert.equal(stereo.layout, "stereo");
   assert.equal(stereo.sampleRate, 48000);
   assert.equal(stereo.bitDepth, "24");
-  const raw = new WaveFile(SOUND).getSamples(false, Float64Array) as unknown as Float64Array[];
-  for (let c = 0; c < 2; c++) {
-    assert.equal(stereo.channels[c]!.length, 960);
-    for (let i = 0; i < 960; i += 37)
-      assert.ok(Math.abs(stereo.channels[c]![i]! - raw[c]![i]! / 8388607) < 1e-6, `${c}:${i}`);
-  }
+  assert.equal(stereo.channels[0]!.length, 960);
   assert.ok(Math.max(...stereo.channels[0]!.map(Math.abs)) <= 1);
+  // Every sample equals wavefile's own conversion to 32-bit float, for unsigned 8-bit, signed and
+  // 64-bit float files alike, though decodeWav no longer converts the file (#1232).
+  const files = [
+    SOUND,
+    toneWav({ length: 100 }),
+    ["8", [0, 1, 127, 128, 129, 254, 255]] as const,
+    ["16", [-32768, -32767, -1, 0, 1, 32766, 32767]] as const,
+    ["64", [-1, -0.1, 0, 0.1, 1]] as const,
+  ].map((f) => {
+    if (f instanceof Uint8Array) return f;
+    const wav = new WaveFile();
+    wav.fromScratch(1, 8000, f[0], [...f[1]]);
+    return new Uint8Array(wav.toBuffer());
+  });
+  for (const bytes of files) {
+    const converted = new WaveFile(bytes);
+    converted.toBitDepth("32f");
+    const raw = converted.getSamples(false, Float32Array) as unknown as
+      | Float32Array
+      | Float32Array[];
+    const expected = raw instanceof Float32Array ? [raw] : raw;
+    assert.deepEqual(decodeWav(bytes).channels, expected);
+  }
 });
 
 test("stage: an audio kind's checks read the decoded WAV, its candidate carries the AI mark in _PMX and gets a waveform contact cell", async () => {
