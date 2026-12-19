@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-search",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "description": "Finds assets a project already has, by words, image or card fields, before you pay to generate another.",
   "keywords": [
     "assetgrove",
@@ -94,7 +94,7 @@
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^1.0.0-rc.4"
+    "@clockgrove/assetgrove": "^1.0.0-rc.5"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
