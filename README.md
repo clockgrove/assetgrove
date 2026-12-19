@@ -4,9 +4,13 @@
 
 Make game assets (stills, sprite strips, 3D models, sounds) with your own model keys, checked against your game's spec and written into your repository with their provenance.
 
+<img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/nugget-video-to-3d.png" alt="Left: a phone video frame of Nugget, a small cream long-haired dog, on a bed. Middle: a painted turnaround sheet of him from front, three-quarter, side and back. Right: the rigged 3D model, repainted in the same cream coat." width="100%">
+
+Nugget, from a 21-second phone video. `turnaround --video` picked a sharp frame for each view and drew the turnaround in the game's style. `stage` built a rigged 3D model from it, and `look-dev` repainted the model's coat to match. A person picked each step's result. Provider fees for the whole run: $2.19.
+
 Assetgrove is free (MIT) and has no hosted service. You pay only the AI providers you use, and they bill you directly. A game never depends on Assetgrove at runtime.
 
-**Pre-1.0:** this is a release candidate (`1.0.0-rc.N`), published under the `next` tag. Commands and file formats may change before 1.0.
+**Pre-1.0:** this is a release candidate (`1.0.0-rc.N`), published under npm's `latest` and `next` tags. Commands and file formats may change before 1.0.
 
 ## Requirements
 
@@ -32,7 +36,7 @@ In your game's Git repository. Steps 1 to 5 spend nothing and need no key.
 **1. Install:**
 
 ```sh
-npm install -D @clockgrove/assetgrove@next
+npm install -D @clockgrove/assetgrove
 echo "node_modules/" >> .gitignore
 ```
 
