@@ -203,6 +203,11 @@ export interface CommandSpec<A = Record<string, unknown>> {
    * rather than refused before it runs (`extensions.unloaded`).
    */
   reportsPacks?: true;
+  /**
+   * True when the command runs on the MCP server's own thread, not its work thread, because it
+   * reads the calls that server holds (src/runs/tasks.ts).
+   */
+  serverThread?: boolean;
   /** False when the command prints no JSON document (it takes no --json). Defaults to true. */
   json?: false;
   /** The free plan step of a paid command: no provider call, no ledger entry (design section 6). */

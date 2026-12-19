@@ -14,6 +14,7 @@ import { ANSWER_WITHIN_MS } from "../../src/runs/tasks.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { threadGate } from "../fixtures/thread-gate.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const base = pathToFileURL(fileURLToPath(new URL("../fixtures/script.ts", import.meta.url))).href;
@@ -42,13 +43,14 @@ async function held() {
   const args = { spec, bible, profile, runs: world.runsDir, candidates: 2 };
   const script = join(world.dir, "held.mjs");
   const events = join(world.dir, "held.events");
+  const gate = threadGate();
   await writeFile(
     script,
     `import { appendFileSync } from "node:fs";
 import base from ${JSON.stringify(base)};
-const held = (kind, run) => async (r, i) => {
-  globalThis.heldReached();
-  await globalThis.heldGate;
+${gate.script}const held = (kind, run) => async (r, i) => {
+  reach();
+  await opened;
   appendFileSync(${JSON.stringify(events)}, kind + "\\n");
   return run(r, i);
 };
@@ -64,11 +66,6 @@ export default {
   const dry = await cli(["stage", ...flags, "--dry-run", "--json"], { cwd: root });
   assert.equal(dry.code, 0, dry.stderr);
   const plan = JSON.parse(dry.stdout) as { jobs: { count: number }[]; runDir: string };
-  const g = globalThis as Record<string, unknown>;
-  let release!: () => void;
-  let reached!: () => void;
-  g["heldGate"] = new Promise<void>((done) => (release = done));
-  const started = new Promise<void>((done) => (g["heldReached"] = reached = done));
   // Both clients speak 2026-07-28: the tasks capability is all that tells them apart.
   const connect = async (tasks?: TasksClientExtension) => {
     const client = new Client(
@@ -84,8 +81,8 @@ export default {
   };
   return {
     args,
-    release,
-    started,
+    release: gate.open,
+    started: gate.reached(),
     connect,
     total: plan.jobs.reduce((sum, j) => sum + j.count, 0),
     answered: async () =>
@@ -196,4 +193,66 @@ test("a task asks each of its forms under a key of its own, and reads each answe
     assert.deepEqual(await asked, accepted);
   }
   assert.equal(new Set(keys).size, 2, `keys ${keys.join(", ")}`);
+});
+
+test("a task cancelled while its work holds the CPU sends no paid call once the hold ends", async () => {
+  const world = await syntheticWorld();
+  temporary.push(world.dir);
+  const [spec, bible, profile] = ["spec.json", "bible/BIBLE.md", "profile.json"].map((f) =>
+    join(world.dir, f),
+  );
+  await writeFile(spec!, JSON.stringify(shelterSpec));
+  await writeStyleBible(bible!, world.bible);
+  await writeFile(profile!, JSON.stringify(world.profile));
+  approveProfile(world.profile, { targetDir: world.targetDir });
+  const [script, release, events] = ["spin.mjs", "release", "events"].map((f) =>
+    join(world.dir, f),
+  );
+  const gate = threadGate();
+  // The image call's estimate holds the CPU until the test writes `release`.
+  await writeFile(
+    script!,
+    `import { appendFileSync, existsSync } from "node:fs";
+import base from ${JSON.stringify(base)};
+${gate.script}let spun = false;
+export default {
+  ...base,
+  paid: true,
+  estimate(request, kind) {
+    if (kind === "image" && !spun) {
+      spun = true;
+      reach();
+      const start = Date.now();
+      while (!existsSync(${JSON.stringify(release)}) && Date.now() < start + 10_000);
+    }
+    return 0;
+  },
+  image: (r, i) => (appendFileSync(${JSON.stringify(events)}, "image\\n"), base.image(r, i)),
+};`,
+  );
+  approve(script!);
+  const tasks = new TasksClientExtension();
+  const client = new Client(
+    { name: "mcp-tasks-test", version: "0.0.0" },
+    { versionNegotiation: { mode: { pin: "2026-07-28" } }, extensions: [tasks] },
+  );
+  await connectMcp(client, { providerScript: script! });
+  clients.push(client);
+  try {
+    const args = { spec, bible, profile, runs: world.runsDir, candidates: 1 };
+    const outcome = await tasks.callTool({ name: "stage", arguments: args });
+    assert.equal(outcome.kind, "task");
+    if (outcome.kind !== "task") return;
+    const id = outcome.task.taskId;
+    await gate.reached();
+    await tasks.cancel(id);
+    assert.equal((await tasks.waitFor(id, { pollIntervalMs: 10 })).status, "cancelled");
+    await writeFile(release!, "");
+    const stopped = await collect(client, id);
+    assert.equal(stopped.ok, false);
+    assert.equal(stopped.exitCode, 4);
+    assert.equal(existsSync(events!), false, "the image provider was called after cancellation");
+  } finally {
+    gate.close();
+  }
 });

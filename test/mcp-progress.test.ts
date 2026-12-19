@@ -14,6 +14,7 @@ import { ANSWER_WITHIN_MS } from "../src/runs/tasks.ts";
 import { cli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
+import { threadGate } from "./fixtures/thread-gate.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const passingScript = fileURLToPath(new URL("./fixtures/script.ts", import.meta.url));
@@ -175,13 +176,14 @@ test("a client without a progressToken that stops waiting at 60 s gets an answer
   const { world, args } = await stageArgs();
   const script = join(world.dir, "held.mjs");
   const events = join(world.dir, "held.events");
+  const gate = threadGate();
   await writeFile(
     script,
     `import { appendFileSync } from "node:fs";
 import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
-const held = (kind, run) => async (r, i) => {
-  globalThis.heldReached?.();
-  await globalThis.heldGate;
+${gate.script}const held = (kind, run) => async (r, i) => {
+  reach();
+  await opened;
   appendFileSync(${JSON.stringify(events)}, kind + "\\n");
   return run(r, i);
 };
@@ -197,12 +199,6 @@ export default {
     existsSync(events) ? (await readFile(events, "utf8")).split("\n").length - 1 : 0;
   const plan = await dryRun(args);
   const total = plan.jobs.reduce((sum, j) => sum + j.count, 0);
-  const g = globalThis as Record<string, unknown>;
-  let release!: () => void;
-  let reached!: () => void;
-  g["heldGate"] = new Promise<void>((done) => (release = done));
-  const started = new Promise<void>((done) => (reached = done));
-  g["heldReached"] = reached;
 
   const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
   await connectMcp(client, { providerScript: script, env: childEnv() });
@@ -211,7 +207,7 @@ export default {
   try {
     assert.ok(ANSWER_WITHIN_MS < 60_000);
     const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
-    await started;
+    await gate.reached();
     t.mock.timers.tick(ANSWER_WITHIN_MS);
     const early = await first;
     assert.equal(early.isError, false);
@@ -235,7 +231,7 @@ export default {
     const status = await client.callTool({ name: "runs_status", arguments: { id: taskId } });
     assert.equal((status.structuredContent as { status: string }).status, "working");
     assert.equal(await calls(), 0);
-    release();
+    gate.open();
     const later = await client.callTool({ name: "runs_result", arguments: { id: taskId } });
     assert.equal(later.isError, false, JSON.stringify(later.structuredContent));
     const document = later.structuredContent as { reused: boolean; runDir: string };
@@ -263,8 +259,7 @@ export default {
     assert.equal(await journaled(plan.runDir), total);
   } finally {
     t.mock.timers.reset();
-    delete g["heldGate"];
-    delete g["heldReached"];
+    gate.close();
   }
 });
 
@@ -274,18 +269,15 @@ test("a modern client whose spend form comes after the running answer reaches it
   const plan = await dryRun(args);
   // Planning imports the script: its top-level wait holds planning, so the form comes late.
   const script = join(world.dir, "slow-plan.mjs");
+  const gate = threadGate();
   await writeFile(
     script,
     `import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
-globalThis.planReached?.();
-await globalThis.planGate;
+${gate.script}reach();
+await opened;
 export default { ...base, paid: true };`,
   );
   approve(script);
-  const g = globalThis as Record<string, unknown>;
-  let release!: () => void;
-  g["planGate"] = new Promise<void>((done) => (release = done));
-  const started = new Promise<void>((done) => (g["planReached"] = done));
 
   const forms: unknown[] = [];
   const client = new Client(
@@ -304,12 +296,12 @@ export default { ...base, paid: true };`,
   t.mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
-    await started;
+    await gate.reached();
     t.mock.timers.tick(ANSWER_WITHIN_MS);
     const early = (await first).structuredContent as { running: boolean; taskId: string };
     assert.equal(early.running, true);
     assert.equal(forms.length, 0);
-    release();
+    gate.open();
     const id = early.taskId;
     const collected = await client.callTool({ name: "runs_result", arguments: { id } });
     const refusal = collected.structuredContent as { exitCode: number; error: { code: string } };
@@ -330,31 +322,24 @@ export default { ...base, paid: true };`,
     );
   } finally {
     t.mock.timers.reset();
-    delete g["planGate"];
-    delete g["planReached"];
+    gate.close();
   }
 });
 
 test("each early-answered call gets its own task id; a read-only server keeps its outcome in memory only", async (t) => {
   const { world, args } = await stageArgs();
   const script = join(world.dir, "held-plan.mjs");
+  const gate = threadGate();
   await writeFile(
     script,
     `import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
-globalThis.planReached?.();
-await globalThis.planGate;
+${gate.script}reach();
+await opened;
 export default base;`,
   );
   approve(script);
-  const g = globalThis as Record<string, unknown>;
-  let release!: () => void;
-  g["planGate"] = new Promise<void>((done) => (release = done));
   const kept = () => readdir(join(stateDir, "tasks")).catch(() => []);
   const before = await kept();
-  let held = 0;
-  let bothHeld!: () => void;
-  const reached = new Promise<void>((done) => (bothHeld = done));
-  g["planReached"] = () => ++held === 2 && bothHeld();
   const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
   await connectMcp(client, { readOnly: true, providerScript: script, env: childEnv() });
   clients.push(client);
@@ -368,14 +353,14 @@ export default base;`,
         { timeout: 60_000 },
       ),
     );
-    await reached;
+    await gate.reached(2);
     t.mock.timers.tick(ANSWER_WITHIN_MS);
     const early = (await Promise.all(calls)).map(
       (r) => r.structuredContent as { running: boolean; taskId: string },
     );
     assert.ok(early.every((e) => e.running));
     assert.notEqual(early[0]?.taskId, early[1]?.taskId);
-    release();
+    gate.open();
     for (const [i, e] of early.entries()) {
       const collected = await client.callTool({ name: "runs_result", arguments: { id: e.taskId } });
       assert.equal(collected.isError, false, JSON.stringify(collected.structuredContent));
@@ -386,7 +371,77 @@ export default base;`,
     assert.deepEqual(await kept(), before);
   } finally {
     t.mock.timers.reset();
-    delete g["planGate"];
-    delete g["planReached"];
+    gate.close();
+  }
+});
+
+test("a call whose work holds the CPU still answers running on time, and the server answers other requests meanwhile", async (t) => {
+  const { world, args } = await stageArgs();
+  const script = join(world.dir, "spin.mjs");
+  const release = join(world.dir, "release");
+  // Written when a hold runs out its time unreleased: the server could not answer while it held.
+  const spunOut = join(world.dir, "spun-out");
+  const gate = threadGate();
+  await writeFile(
+    script,
+    `import { existsSync, writeFileSync } from "node:fs";
+import base from ${JSON.stringify(pathToFileURL(passingScript).href)};
+${gate.script}const spin = (run) => (r, i) => {
+  reach();
+  const start = Date.now();
+  while (!existsSync(${JSON.stringify(release)})) {
+    if (Date.now() > start + 10_000) {
+      writeFileSync(${JSON.stringify(spunOut)}, "");
+      break;
+    }
+  }
+  return run(r, i);
+};
+export default {
+  paid: true,
+  image: spin(base.image),
+  vision: spin(base.vision),
+  cutout: () => ({ answer: { type: "boolean", probability: 0 } }),
+};`,
+  );
+  approve(script);
+  const plan = await dryRun(args);
+
+  const client = new Client({ name: "assetgrove-progress-test", version: "0.0.0" });
+  await connectMcp(client, { providerScript: script, env: childEnv() });
+  clients.push(client);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const first = client.callTool({ name: "stage", arguments: args }, { timeout: 60_000 });
+    await gate.reached();
+    const { tools } = await client.listTools();
+    assert.ok(tools.some((tool) => tool.name === "stage"));
+    t.mock.timers.tick(ANSWER_WITHIN_MS);
+    const early = await first;
+    assert.equal(early.isError, false);
+    const { running, taskId } = early.structuredContent as { running: boolean; taskId: string };
+    assert.equal(running, true);
+    assert.match(taskId, /^t-[0-9a-f]{16}$/);
+    const status = await client.callTool({ name: "runs_status", arguments: { id: taskId } });
+    assert.equal((status.structuredContent as { status: string }).status, "working");
+    // All three answers came while the first hold still held the CPU.
+    assert.equal(existsSync(spunOut), false, "the server answered only once the hold ran out");
+
+    await writeFile(release, "");
+    const later = await client.callTool({ name: "runs_result", arguments: { id: taskId } });
+    assert.equal(later.isError, false, JSON.stringify(later.structuredContent));
+    const document = later.structuredContent as Record<string, unknown>;
+    assert.equal(document["ok"], true);
+    assert.equal(document["exitCode"], 0);
+    assert.equal(document["runDir"], plan.runDir);
+    assert.equal(document["reused"], false);
+
+    // Repeating the call replays the finished run: the same document, marked reused.
+    t.mock.timers.reset();
+    const again = await client.callTool({ name: "stage", arguments: args });
+    assert.deepEqual(again.structuredContent, { ...document, reused: true });
+  } finally {
+    t.mock.timers.reset();
+    gate.close();
   }
 });
