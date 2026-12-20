@@ -185,6 +185,13 @@ function spends(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
   return canSpend(spec, ctx) && (spec.planned?.(args, ctx) ?? true);
 }
 
+/** The commands that open the store `storage.store` names. */
+const STORE_COMMANDS: ReadonlySet<string> = new Set([
+  "storage push",
+  "storage fetch",
+  "storage whoami",
+]);
+
 /**
  * Whether a call can send a key: a paid call that is not a dry run, or a free one that reads the
  * provider. A dry run's plan step sends one only to read an account, which `refuseKeySend` guards.
@@ -237,6 +244,8 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
       // The object store's variables could redirect index data (design section 7.2).
       checkContextEnvironment(ctx);
     }
+    // A store command sends its store's credentials to an s3 store: the variables that redirect them are refused.
+    if (STORE_COMMANDS.has(spec.name) && contextUses(ctx).remoteStore) checkContextEnvironment(ctx);
     // The server starts in any environment: each of its tool calls that sends a key checks it.
     if (spec.name !== "mcp" && sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
     // A dry run sends no key: a refused environment is a notice, and its plan step

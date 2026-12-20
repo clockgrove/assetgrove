@@ -18,7 +18,6 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { cacheIndex, cachePut, cacheTrim, pin } from "../../src/storage-cache.ts";
 import {
   addFetchExclude,
@@ -35,12 +34,15 @@ import { lfsMediaDir, readMedia } from "../../src/library/lfs.ts";
 import { evictVerified } from "../../src/commands/storage.ts";
 import { fetchFromStore } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { git, gitTarget } from "../fixtures/git.ts";
-import { libraryProfile } from "../fixtures/library.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { git } from "../fixtures/git.ts";
+import {
+  fileStore,
+  importAsset,
+  sha,
+  target as storageTarget,
+} from "../fixtures/storage-target.ts";
 
 const MEDIA = "assets/fern-idle.png";
-const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const cacheObject = (hex: string) => join(stateDir, "storage", "cache", "sha256", hex);
 
 type Run = Record<string, unknown> & { error?: { code: string } };
@@ -50,76 +52,24 @@ interface FileRow {
   pinned: boolean;
   remote?: string;
   sha256: string;
+  size?: number;
 }
 
-/** A Git target with a synthetic third-party sheet imported and handed off under terms giving `redistribution`. */
+/** A target with the synthetic asset handed off, or with only `card` written as its card. */
 async function target(redistribution: "yes" | "no", card?: string) {
-  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-cache-")));
-  gitTarget(root);
-  mkdirSync(join(root, ".assetgrove"), { recursive: true });
-  await writeFile(join(root, PROFILE_PATH), JSON.stringify(cacheProfile()));
-  const run = async (args: string[]) =>
-    JSON.parse((await cli([...args, "--target", root, "--json"])).stdout) as Run;
-  if (card !== undefined) {
-    mkdirSync(join(root, "assets"));
-    await writeFile(join(root, "assets", "fern-idle.md"), card);
-    return { root, run };
+  const t = await storageTarget(redistribution, undefined, DIGITAL_SOURCE_TYPES.human);
+  if (card === undefined) await t.handOff();
+  else {
+    mkdirSync(join(t.root, "assets"));
+    await writeFile(join(t.root, "assets", "fern-idle.md"), card);
   }
-  await importAsset(root, "fern", redistribution);
-  return { root, run };
-}
-
-function cacheProfile() {
-  const profile = libraryProfile();
-  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
-  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
-  return profile;
-}
-
-/** Imports the synthetic sheet as `assetId` (its idle family) into the target at `root`. */
-async function importAsset(root: string, assetId: string, redistribution: "yes" | "no") {
-  const profile = cacheProfile();
-  const { importDir, grouping } = await importSheet({
-    sheet: syntheticSheet().png,
-    sheetPath: "synthetic.png",
-    tool: "synthetic-editor",
-    assetId,
-    importsDir: join(root, "imports"),
-    profile,
-    origin: {
-      kind: "third-party",
-      evidence: "Synthetic download page.",
-      source: "https://example.test/art/fern",
-      terms: {
-        commercial: "yes",
-        modification: "yes",
-        redistribution,
-        reference: "yes",
-        wording: "Synthetic supplier wording.",
-      },
-    },
-    digitalSourceType: DIGITAL_SOURCE_TYPES.human,
-  });
-  await writeFamilies({
-    importDir,
-    targetDir: root,
-    grouping: {
-      ...grouping,
-      status: "confirmed",
-      families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
-      unassigned: [],
-    },
-  });
+  return t;
 }
 
 /** A private asset and a `file` store for it; the second target is a clone of the first's card. */
 async function privateAsset() {
   const t = await target("no");
-  const dir = `${t.root}-media-store`;
-  const storage = {
-    store: { use: "media" },
-    stores: { media: { uri: pathToFileURL(dir).href } },
-  };
+  const { dir, storage } = fileStore(t.root);
   writeSettings({ storage });
   const bytes = await readFile(join(t.root, MEDIA));
   const hex = sha(bytes);
@@ -171,6 +121,18 @@ test("storage status --remote follows a private asset from not pushed to held to
   } finally {
     await chmod(join(a.dir, "sha256"), 0o755);
   }
+});
+
+test("storage status gives a private file's size from its matching bytes when the card records none", async () => {
+  const a = await privateAsset();
+  const card = join(a.root, "assets", "fern-idle.md");
+  const text = await readFile(card, "utf8");
+  const stripped = text.replace(/, size: \d+ \}/, " }");
+  assert.notEqual(stripped, text, "the card records a size to remove");
+  await writeFile(card, stripped);
+  assert.equal((await a.run(["storage", "push"])).error, undefined);
+  const row = (await status(a, "--remote")).row;
+  assert.deepEqual([row.state, row.remote, row.size], ["hydrated", "held", a.bytes.length]);
 });
 
 test("storage status gives a public asset's LFS state: hydrated and held, then a pointer once the local object is gone", async () => {
@@ -394,7 +356,7 @@ test("a private card that records no storage files still lists its media from it
 
 test("doctor --remote keeps the public storage-cold findings beside an unset private store, each naming its own object", async () => {
   const p = await publicAsset();
-  await importAsset(p.root, "moss", "no");
+  await (await importAsset(p.root, "moss", "no", DIGITAL_SOURCE_TYPES.human))();
   writeSettings({});
   await rm(join(p.remote, "lfs"), { recursive: true, force: true });
   const findings = (await p.run(["doctor", "--remote", "--profile", join(p.root, PROFILE_PATH)]))[
@@ -759,7 +721,7 @@ test("evict of private media refuses a symbolic link and a corrupt store copy, d
   symlinkSync(outside, join(a.root, "assets", "link"));
   const card = join(a.root, "assets", "fern-idle.md");
   const text = await readFile(card, "utf8");
-  const entry = `{ path: fern-idle.png, sha256: ${a.hex} }`;
+  const entry = `{ path: fern-idle.png, sha256: ${a.hex}, size: ${a.bytes.length} }`;
   assert.ok(text.includes(entry));
   await writeFile(
     card,
@@ -872,10 +834,13 @@ test("evict skips a file pinned from another clone after its check, reading the 
 
 test("storage fetch verifies every public object before writing any private file", async () => {
   const p = await publicAsset();
-  await importAsset(p.root, "moss", "no");
+  await (await importAsset(p.root, "moss", "no"))();
   const dir = `${p.root}-media-store`;
   writeSettings({
-    storage: { store: { use: "media" }, stores: { media: { uri: pathToFileURL(dir).href } } },
+    storage: {
+      store: { use: "media" },
+      stores: { media: { uri: pathToFileURL(dir).href, auth: { kind: "local" } } },
+    },
   });
   assert.equal((await p.run(["storage", "push"])).error, undefined);
   const moss = join(p.root, "assets", "moss-idle.png");
@@ -1045,7 +1010,7 @@ test("evict of private media refuses two records of one path with different hash
   await writeFile(join(a.dir, "sha256", sha(other)), other);
   const card = join(a.root, "assets", "fern-idle.md");
   const text = await readFile(card, "utf8");
-  const entry = `{ path: fern-idle.png, sha256: ${a.hex} }`;
+  const entry = `{ path: fern-idle.png, sha256: ${a.hex}, size: ${a.bytes.length} }`;
   assert.ok(text.includes(entry));
   await writeFile(
     card,

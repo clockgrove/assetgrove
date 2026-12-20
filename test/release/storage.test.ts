@@ -11,10 +11,8 @@ import { fileAdapter, STORE_ERROR_KINDS, StoreError } from "@clockgrove/grovesto
 import type { StoreAdapter } from "@clockgrove/grovestore";
 import { planDelivery } from "../../src/delivery.ts";
 import { PROFILE_PATH } from "../../src/init.ts";
-import { parseCard } from "../../src/library/card.ts";
 import { readLibrary } from "../../src/library/maintain.ts";
 import { createLibraryReader } from "../../src/search/reader.ts";
-import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import {
   fetchFromStore,
   openStore,
@@ -25,65 +23,15 @@ import {
 } from "../../src/storage.ts";
 import type { StorageField } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { GAME, libraryProfile } from "../fixtures/library.ts";
-import { git, gitTarget } from "../fixtures/git.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
+import { GAME } from "../fixtures/library.ts";
+import { git } from "../fixtures/git.ts";
+import { fileStore, sha, target } from "../fixtures/storage-target.ts";
 
 const MEDIA = "assets/fern-idle.png";
+const LOCAL = { kind: "local" as const };
+const GIT = { kind: "git" as const };
+const NONE = { kind: "none" as const };
 const PUBLIC_REMOTE = "https://git.example.test/studio/game.git";
-
-/** A Git target with a synthetic third-party sheet imported under terms giving `redistribution`. */
-async function target(redistribution: "yes" | "no", remote?: string) {
-  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-storage-")));
-  gitTarget(root);
-  if (remote !== undefined) git(root, ["remote", "add", "origin", remote]);
-  const profile = libraryProfile();
-  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
-  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
-  mkdirSync(join(root, ".assetgrove"), { recursive: true });
-  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
-  const { importDir, grouping } = await importSheet({
-    sheet: syntheticSheet().png,
-    sheetPath: "synthetic.png",
-    tool: "synthetic-editor",
-    assetId: "fern",
-    importsDir: join(root, "imports"),
-    profile,
-    origin: {
-      kind: "third-party",
-      evidence: "Synthetic download page.",
-      source: "https://example.test/art/fern",
-      terms: {
-        commercial: "yes",
-        modification: "yes",
-        redistribution,
-        reference: "yes",
-        wording: "Synthetic supplier wording.",
-      },
-    },
-    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
-  });
-  const handOff = () =>
-    writeFamilies({
-      importDir,
-      targetDir: root,
-      grouping: {
-        ...grouping,
-        status: "confirmed",
-        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
-        unassigned: [],
-      },
-    });
-  const card = async () => {
-    const path = join(root, "assets", "fern-idle.md");
-    return parseCard(await readFile(path, "utf8"), path).data;
-  };
-  const run = async (args: string[]) => {
-    const r = await cli([...args, "--target", root, "--json"]);
-    return JSON.parse(r.stdout) as Record<string, unknown> & { error?: { code: string } };
-  };
-  return { root, profile, handOff, card, run };
-}
 
 function publicSettings(): void {
   writeSettings({
@@ -272,20 +220,6 @@ test("search, review, the asset tree and delivery read a restricted asset's medi
   assert.equal(delivered.manifest.items[0]?.mezzanine.sha256, hex);
 });
 
-/** Settings for a `file` store in a fresh folder beside the target, named `media`. */
-function fileStore(root: string, extra: { access?: "read" } = {}) {
-  const dir = `${root}-media-store`;
-  return {
-    dir,
-    storage: {
-      store: { use: "media" },
-      stores: { media: { uri: pathToFileURL(dir).href, ...extra } },
-    },
-  };
-}
-
-const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
 test("private media round-trips through a file store and a Git-address store, writing the same card, review record and .gitignore", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const written: Record<string, string[]> = {};
@@ -356,7 +290,7 @@ test("a fetch from a file store reads only the objects asked for", async () => {
     cache: {},
     ...{
       store: storage.store,
-      stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
+      stores: { media: { ...storage.stores.media, access: "read-write" as const } },
     },
   };
   const opened = await openStore(settings, stateDir, t.root, { adapters: [counting] });
@@ -426,11 +360,14 @@ test("settings with nested storage folders or an unserved scheme are refused", a
   await t.handOff();
   const nested = join(stateDir, "media");
   writeSettings({
-    storage: { store: { use: "m" }, stores: { m: { uri: pathToFileURL(nested).href } } },
+    storage: {
+      store: { use: "m" },
+      stores: { m: { uri: pathToFileURL(nested).href, auth: LOCAL } },
+    },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "settings_invalid");
   writeSettings({
-    storage: { store: { use: "m" }, stores: { m: { uri: "ftp://example.test/x" } } },
+    storage: { store: { use: "m" }, stores: { m: { uri: "ftp://example.test/x", auth: NONE } } },
   });
   const refused = (await t.run(["storage", "push"])).error as { code: string; message: string };
   assert.equal(refused.code, "settings_invalid");
@@ -469,7 +406,7 @@ test("a new store under a symlink to the state directory, or in a child named ..
     fetch: "explicit" as const,
     cache: {},
     store: { use: "m" },
-    stores: { m: { uri, access: "read-write" as const } },
+    stores: { m: { uri, access: "read-write" as const, auth: LOCAL } },
   });
   const pair = [["stateDir", "stores.m"]];
   assert.deepEqual(
@@ -492,7 +429,7 @@ test("a store's scheme is read in any case: GIT: names a git store, refused when
     fetch: "explicit" as const,
     cache: {},
     store: { use: "m" },
-    stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const } },
+    stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const, auth: GIT } },
   };
   assert.throws(
     () => resolveStore(settings, stateDir, tmpdir()),
@@ -503,8 +440,12 @@ test("a store's scheme is read in any case: GIT: names a git store, refused when
 test("a store declared read is refused before its adapter opens", async () => {
   const t = await target("no");
   await t.handOff();
+  const auth = { kind: "keys" as const, env: { id: "KEY_ID", secret: "KEY_SECRET" } };
   writeSettings({
-    storage: { store: { use: "m" }, stores: { m: { uri: "s3://bucket/media", access: "read" } } },
+    storage: {
+      store: { use: "m" },
+      stores: { m: { uri: "s3://bucket/media", access: "read", auth } },
+    },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "storage_denied");
 });
@@ -514,7 +455,7 @@ test("storage whoami never prints a password in the store's address", async () =
   writeSettings({
     storage: {
       store: { use: "m" },
-      stores: { m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git" } },
+      stores: { m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git", auth: GIT } },
     },
   });
   const r = await cli(["storage", "whoami", "--target", t.root, "--json"]);
@@ -547,7 +488,7 @@ test("a file changed while it is pushed is storage_checksum and is never stored"
     fetch: "explicit" as const,
     cache: {},
     store: storage.store,
-    stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
+    stores: { media: { ...storage.stores.media, access: "read-write" as const } },
   };
   const hash = sha(Buffer.from("card bytes"));
   const resolveTarget = () => resolveStore(settings, stateDir, t.root, { adapters: [changing] });

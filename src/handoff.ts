@@ -879,7 +879,8 @@ function addRestrictedFiles(
   const recorded = storage.field.files ?? [];
   binary.forEach((file, i) => {
     const path = storageRel(cardDir, paths[i]!);
-    const entry = { path, sha256: sha256(file.content as Uint8Array) };
+    const bytes = file.content as Uint8Array;
+    const entry = { path, sha256: sha256(bytes), size: bytes.length };
     const at = recorded.findIndex((f) => f.path === path);
     if (at === -1) recorded.push(entry);
     else recorded[at] = entry;
@@ -1435,6 +1436,7 @@ async function decideStorage(
       files: binary.map(([path, content]) => ({
         path: storageRel(cardDir, path),
         sha256: sha256(content as Uint8Array),
+        size: (content as Uint8Array).length,
       })),
     },
     rels: paths.map((path) => storageRel(targetDir, path)),

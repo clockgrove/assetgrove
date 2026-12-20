@@ -38,11 +38,15 @@ import {
   assetFiles,
   cardFiles,
   defaultLevel,
+  credentialSourceOf,
   fetchFromStore,
   ignoreRestricted,
   isRestricted,
   openStore,
+  probeRead,
+  probeWrite,
   pushToStore,
+  storeNameOf,
   resolveStore,
   readStorageField,
   relPosix,
@@ -71,12 +75,14 @@ import {
 import type { LfsEvictFile } from "../storage-lfs.ts";
 import { storageStatus } from "../storage-status.ts";
 import type { FileStatus } from "../storage-status.ts";
+import { checkStoreEnvironment } from "./context.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, RunContext } from "./types.ts";
 
 interface StorageArgs {
   target?: string;
   profile?: string;
+  dryRun?: boolean;
 }
 
 interface SetArgs extends StorageArgs {
@@ -95,9 +101,14 @@ const PROFILE = {
   placeholder: "<profile.json>",
 } as const;
 
+const DRY_RUN = {
+  type: "boolean",
+  description: "report the objects and bytes the command would move; move nothing",
+} as const;
+
 const LIBRARY_INPUT: JsonSchemaObject = {
   type: "object",
-  properties: { target: TARGET, profile: PROFILE },
+  properties: { target: TARGET, profile: PROFILE, dryRun: DRY_RUN },
   additionalProperties: false,
 };
 
@@ -126,6 +137,14 @@ function restricted(state: LibraryState): Array<{
           },
         ];
   });
+}
+
+/** A credential source as a line shows it: its kind and, for keys, each variable's name. */
+function credentialWords(source: ReturnType<typeof credentialSourceOf>): string {
+  if (source.env === undefined) return source.kind;
+  return `${source.kind} (${Object.entries(source.env)
+    .map(([role, name]) => `${role} ${String(name)}`)
+    .join(", ")})`;
 }
 
 function storageSettings(ctx: RunContext) {
@@ -246,24 +265,38 @@ before it is touched; two storage folders that are the same or nested, or an unk
 scheme, exit 2 settings_invalid. A file missing here exits 6 storage_missing and one whose bytes
 differ from the card exits 6 storage_checksum, both before the store is touched. A store that refuses
 exits 2 storage_denied, storage_unauthenticated or storage_expired, and one that fails storage_failed.
-Returns pushed (the sha256 of each new object) and assets. No model call, no spend.`,
+Returns store (the storage.stores name, or the Git address without any password), objects (the
+sha256 and size of each object sent), present (the same for each the store already held), bytes sent,
+pushed (the sha256 of each object sent) and assets. --dry-run opens the store, asks it only has, sends
+nothing, and returns dryRun true with the objects and bytes it would send. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
     const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
-    const resolveTarget = () => resolveStore(settings, ctx.settings.stateDir, targetDir);
+    const resolveTarget = () =>
+      resolveStore(settings, ctx.settings.stateDir, targetDir, { env: ctx.env });
     const assets = restricted(await readLibrary(profile, targetDir)).filter(
       (a) => a.level === "private",
     );
-    const pushed = await pushToStore(
+    const { objects, present, bytes } = await pushToStore(
       resolveTarget,
       assets.flatMap((a) => a.files),
+      { dryRun: args.dryRun === true },
     );
+    const dry = args.dryRun === true;
     return {
       exitCode: 0,
-      fields: { pushed, assets: assets.map((a) => a.id) },
-      human: `pushed ${pushed.length} file(s) of ${assets.length} private asset(s)`,
+      fields: {
+        store: storeNameOf(settings),
+        ...(dry && { dryRun: true }),
+        objects,
+        present,
+        bytes,
+        pushed: objects.map((o) => o.sha256),
+        assets: assets.map((a) => a.id),
+      },
+      human: `${dry ? "would push" : "pushed"} ${objects.length} object(s), ${bytes} byte(s), to ${storeNameOf(settings) ?? "no store"}; ${present.length} already there; ${assets.length} private asset(s)`,
     };
   },
 });
@@ -280,8 +313,12 @@ exits 6 storage_missing, and either writes nothing; a store that refuses exits 2
 storage_unauthenticated or storage_expired, and one that fails storage_failed. Local assets are listed under local and not fetched: only the machine that made them has
 them. Media to fetch with no store named exits 2 storage_unset, and into a repository the settings
 call public exits 2 restricted_media_public, before anything is written. A public asset's file that is a Git LFS
-pointer is fetched through Git LFS, verified, and lifted from lfs.fetchexclude. Returns fetched and present (paths relative to the
-target), and local. No model call, no spend.`,
+pointer is fetched through Git LFS, verified, and lifted from lfs.fetchexclude. Returns store (as for storage push), objects (the path relative to the target, sha256 and size of
+each file written), bytes written, fetched and present (paths relative to the target; fetched also names the public files filled through Git LFS), and local.
+--dry-run reads only local files, never opens the store and fetches nothing through Git LFS: it returns dryRun true, the objects it
+would write (with the size the card records, when it does), bytes the sum of those sizes (null when
+a card records none for a file), and present.
+No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "target" },
   async run(args, ctx) {
@@ -298,65 +335,106 @@ target), and local. No model call, no spend.`,
       .filter((a) => a.level === "public")
       .flatMap((a) => a.files)
       .filter((f) => f.state === "pointer" && f.matches !== false && f.sha256 !== "");
-    const objects = pointers.map((f) => ({ rel: f.path, oid: f.sha256 }));
+    const lfsObjects = pointers.map((f) => ({ rel: f.path, oid: f.sha256 }));
+    const dry = args.dryRun === true;
     // Every public object is downloaded and verified before any private file is written, so a
-    // mismatch in either half of the batch writes nothing in the working tree.
-    lfsFetchObjects(targetDir, objects);
+    // mismatch in either half of the batch writes nothing in the working tree. A dry run moves nothing.
+    if (!dry) lfsFetchObjects(targetDir, lfsObjects);
     const result = await fetchFromStore(
-      () => resolveStore(settings, ctx.settings.stateDir, targetDir),
+      () => resolveStore(settings, ctx.settings.stateDir, targetDir, { env: ctx.env }),
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
       (paths) => requireNotPublic(targetDir, settings, paths),
       ctx.settings.stateDir,
-      settings.cache.maxBytes,
+      { dryRun: dry, maxBytes: settings.cache.maxBytes },
     );
     const rel = (abs: string) => relPosix(targetDir, abs);
-    lfsFetch(targetDir, objects);
-    const fetched = [...result.fetched.map(rel), ...pointers.map((f) => f.path)];
+    if (!dry) lfsFetch(targetDir, lfsObjects);
+    const fetched = [...result.fetched.map(rel), ...(dry ? [] : pointers.map((f) => f.path))];
     const local = assets.filter((a) => a.level === "local").map((a) => a.id);
+    const objects = result.objects.map(({ abs, ...o }) => ({ path: rel(abs), ...o }));
     return {
       exitCode: 0,
-      fields: { fetched, present: result.present.map(rel), local },
-      human: `fetched ${fetched.length} file(s), ${result.present.length} already here`,
+      fields: {
+        store: storeNameOf(settings),
+        ...(dry && { dryRun: true }),
+        objects,
+        bytes: result.bytes,
+        fetched,
+        present: result.present.map(rel),
+        local,
+      },
+      human: `${dry ? `would fetch ${objects.length}` : `fetched ${fetched.length}`} file(s)${result.bytes === null ? "" : `, ${result.bytes} byte(s)`} from ${storeNameOf(settings) ?? "no store"}, ${result.present.length} already here`,
     };
   },
 });
 
 interface WhoamiArgs {
   target?: string;
+  remote?: boolean;
+  probeWrite?: boolean;
 }
 
 export const storageWhoamiCommand = defineCommand<WhoamiArgs>({
   name: "storage whoami",
   tool: "storage_whoami",
   summary: "show the identity the store uses and what it may do",
-  details: `Opens the store settings storage.store names and asks it who it is acting as. Returns uri
+  details: `Opens the store settings storage.store names and asks it who it is acting as. Returns store (the storage.stores name, or the Git
+address without any password), credentialSource (for keys, { kind, env } naming the variables of id,
+secret and sessionToken, never their values; else { kind } local, git or none), uri
 (any password in it removed), scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
 read-write), operations (put, get, has, list, remove and share, each with its state, allowed,
 denied, unsupported or unknown, and learnedBy: adapter, probe or credential) and, when the store
 knows it, versioning. --target is only where a Git store is checked against the repository's
-remotes. No model call, no spend.`,
+remotes. --remote asks the store has and get of the sha256 of the empty string and one list page, and
+sets operations has, get and list from the answers (allowed, also when the object is not found;
+denied when forbidden; unsupported with no list), learnedBy probe. --probe-write puts one fixed
+object, "assetgrove storage probe\n", sets operations put the same way and returns probe (its sha256
+and size); a store with access read exits 2 storage_denied before it is touched. The command's effect
+stays read-only for the other uses: --probe-write writes one object to the store, so a read-only MCP
+server does not offer it; probe.present says whether the store held the object before (null when
+the identity may not ask). No model call, no spend.`,
   input: {
     type: "object",
-    properties: { target: TARGET },
+    properties: {
+      target: TARGET,
+      remote: { type: "boolean", description: "probe has, get and list against the store" },
+      probeWrite: { type: "boolean", description: "put one fixed probe object to the store" },
+    },
     additionalProperties: false,
   },
-  effect: { readOnly: true, spends: "never", writes: "none" },
+  effect: { readOnly: true, spends: "never", writes: "none", writesWith: ["probeWrite"] },
   async run(args, ctx) {
-    const { store, uri, access } = await openStore(
-      storageSettings(ctx),
-      ctx.settings.stateDir,
-      resolve(args.target ?? "."),
-    );
+    const settings = storageSettings(ctx);
+    const resolved = resolveStore(settings, ctx.settings.stateDir, resolve(args.target ?? "."), {
+      env: ctx.env,
+    });
+    if (args.probeWrite === true && resolved.access === "read") {
+      throw new StorageError(
+        "storage_denied",
+        `refused: the store ${resolved.uri} is declared "access": "read"`,
+      );
+    }
+    const { store, uri, access, publish } = await resolved.open();
     let described: Awaited<ReturnType<typeof store.describe>>;
     try {
       described = await store.describe();
     } catch (error) {
       throw storeErrorOf(error);
     }
-    const { scheme, identity, auth, operations, versioning } = described;
+    const { scheme, identity, auth, versioning } = described;
+    const operations = { ...described.operations };
+    if (args.remote === true) Object.assign(operations, await probeRead(store));
+    let probe: Awaited<ReturnType<typeof probeWrite>>["probe"] | undefined;
+    if (args.probeWrite === true) {
+      const written = await probeWrite(store, publish);
+      operations.put = written.put;
+      probe = written.probe;
+    }
     return {
       exitCode: 0,
       fields: {
+        store: storeNameOf(settings),
+        credentialSource: credentialSourceOf(settings),
         uri,
         scheme,
         identity,
@@ -364,17 +442,30 @@ remotes. No model call, no spend.`,
         access,
         operations,
         ...(versioning !== undefined && { versioning }),
+        ...(probe !== undefined && { probe }),
       },
       human: [
-        `store ${uri}`,
+        `store ${storeNameOf(settings) ?? ""} ${uri}`.replace("  ", " "),
         `identity ${identity}`,
+        `credentials ${credentialWords(credentialSourceOf(settings))}`,
         `auth ${auth}`,
         `access ${access}`,
-        ...Object.entries(operations).map(([op, r]) => `${op}  ${r.state} (${r.learnedBy})`),
+        ...Object.entries(operations).map(
+          ([op, r]) =>
+            `${op}  ${r.state} (${r.learnedBy})${"mayBeAbsent" in r && r.mayBeAbsent === true ? `; ${MAY_BE_ABSENT}` : ""}`,
+        ),
+        ...(probe !== undefined
+          ? [
+              `probe ${probe.sha256} (${probe.size} bytes, ${probe.present === null ? "not known whether already in place" : probe.present ? "already in place" : "not in place before"})`,
+            ]
+          : []),
       ].join("\n"),
     };
   },
 });
+
+const MAY_BE_ABSENT =
+  "the object may also be absent: the store does not tell a missing object from a refused one";
 
 interface StatusArgs extends StorageArgs {
   remote?: boolean;
@@ -388,11 +479,15 @@ export const storageStatusCommand = defineCommand<StatusArgs>({
 hydrated (the real bytes are here; matches false when they differ from the card's sha256), pointer
 (a Git LFS pointer, bytes not fetched) or missing; whether the machine cache holds the object
 (cached; a public asset's cached is .git/lfs/objects holding it); and whether it is pinned
-(\`storage pin\`, marked to stay on this machine). Also returns cache: bytes, objects and maxBytes (settings
+(\`storage pin\`, marked to stay on this machine), and size (bytes, when the card or the file here records
+it). Also returns store, the private store the settings name (null when none). Also returns cache: bytes, objects and maxBytes (settings
 storage.cache.maxBytes, null when unset). --remote also asks the store the asset's level sends it to
 (storage.store for private, the Git host's LFS for public; none for local) and adds remote: held,
-missing, denied (the store refused the read), unknown (not reachable or not asked) or none. That
-asks the network. Private media with --remote and no store named exits 2 storage_unset. No model
+missing, denied (the store refused the read; with mayBeAbsent true when the store does not tell a
+refused object from a missing one, so it may also be absent), unknown (not reachable or not asked) or
+none. That asks the network. Private media with --remote and no store named exits 2 storage_unset; an
+unset credential variable, or with an s3 store a variable that could redirect its credentials and is
+not allowed, exits 2 settings_invalid before the store is asked. No model
 call, no spend.`,
   input: {
     type: "object",
@@ -414,20 +509,27 @@ call, no spend.`,
       settings: storageSettings(ctx),
       stateDir: ctx.settings.stateDir,
       remote: args.remote === true,
+      ...(ctx.env !== undefined && { env: ctx.env }),
+      checkEnvironment: () => checkStoreEnvironment(ctx),
     });
     if (status.remoteError !== undefined) throw status.remoteError;
-    const lines = status.assets.flatMap((a) =>
-      a.files.map(
-        (f) =>
-          `${a.id}  ${a.level}  ${f.path}  ${f.state}${f.matches === false ? " (differs)" : ""}` +
-          `${f.cached ? "  cached" : ""}${f.pinned ? "  pinned" : ""}${f.remote ? `  remote ${f.remote}` : ""}`,
+    const lines = [
+      `store ${status.store ?? "none"}`,
+      ...status.assets.flatMap((a) =>
+        a.files.map(
+          (f) =>
+            `${a.id}  ${a.level}  ${f.path}  ${f.state}${f.matches === false ? " (differs)" : ""}` +
+            `${f.size !== undefined ? `  ${f.size} bytes` : ""}` +
+            `${f.cached ? "  cached" : ""}${f.pinned ? "  pinned" : ""}${f.remote ? `  remote ${f.remote}` : ""}` +
+            `${f.mayBeAbsent ? ` (${MAY_BE_ABSENT})` : ""}`,
+        ),
       ),
-    );
+    ];
     const { bytes, objects, maxBytes } = status.cache;
     lines.push(`cache ${bytes} bytes, ${objects} object(s), limit ${maxBytes ?? "none"}`);
     return {
       exitCode: 0,
-      fields: { assets: status.assets, cache: status.cache },
+      fields: { store: status.store, assets: status.assets, cache: status.cache },
       human: lines.join("\n"),
     };
   },
@@ -630,7 +732,9 @@ async function evictCache(args: EvictArgs, ctx: RunContext) {
   const kept: string[] = [];
   if (candidates.length > 0) {
     try {
-      const { store } = await openStore(storageSettings(ctx), stateDir, targetDir);
+      const { store } = await openStore(storageSettings(ctx), stateDir, targetDir, {
+        env: ctx.env,
+      });
       for (const hex of candidates) ((await store.has(hex)) ? held : kept).push(hex);
     } catch (error) {
       throw storeErrorOf(error);
@@ -679,11 +783,12 @@ async function requireStoreCopies(
   stateDir: string,
   targetDir: string,
   files: EvictCandidate[],
+  env: RunContext["env"],
 ): Promise<void> {
   const lacking: string[] = [];
   const corrupt: string[] = [];
   try {
-    const { store } = await openStore(settings, stateDir, targetDir);
+    const { store } = await openStore(settings, stateDir, targetDir, { env });
     const answers = new Map<string, "held" | "missing" | "corrupt">();
     for (const f of files) {
       let answer = answers.get(f.sha256);
@@ -974,7 +1079,7 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
       const publicChecked = publicHere.map((f) => checked.get(key(f))!);
       const privateChecked = privateHere.map((f) => checked.get(key(f))!.file);
       if (privateChecked.length > 0)
-        await requireStoreCopies(settings, stateDir, targetDir, privateChecked);
+        await requireStoreCopies(settings, stateDir, targetDir, privateChecked, ctx.env);
       const evict: LfsEvictFile[] = publicChecked.map(({ file, bytes }) => ({
         rel: file.path,
         oid: file.sha256,

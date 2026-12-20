@@ -4,16 +4,26 @@
  * checked for presence (never read out), and a pack's download origins get one `HEAD` each.
  */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { S3_SDK_PACKAGES, S3_SDK_VERSION } from "@clockgrove/grovestore";
 import { shellWord } from "./bible-edit.ts";
 import type { Env } from "./env.ts";
-import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import { checkEnvironment, envUses, gitReadOnlyEnv, gitStoreEnv, keyValue } from "./env.ts";
 import type { ExtensionRegistry } from "./extensions/registry.ts";
-import { GIT_MIN_VERSION, gitVersionSupported } from "./git-store.ts";
+import {
+  GIT_MIN_VERSION,
+  gitStoreAddress,
+  gitVersionSupported,
+  redactAddress,
+} from "./git-store.ts";
 import { adapterOf, CORE_ADAPTERS } from "./providers/adapter.ts";
-import { overlappingRoots } from "./storage.ts";
+import { overlappingRoots, resolveStore, storeErrorOf, storeScheme } from "./storage.ts";
+import type { OpenedStore } from "./storage.ts";
 import { cacheStats } from "./storage-cache.ts";
 import type { Settings } from "./settings.ts";
 
@@ -40,13 +50,17 @@ export interface Prerequisite {
 export interface PrerequisiteInput {
   targetDir: string;
   /** A context built without them (a preset's own doctor run) checks no packs or keys. */
-  settings: Partial<Pick<Settings, "extensions" | "providers" | "storage" | "stateDir">>;
+  settings: Partial<
+    Pick<Settings, "extensions" | "providers" | "storage" | "stateDir" | "environment" | "search">
+  >;
   extensions?: Pick<ExtensionRegistry, "extensions" | "unloaded" | "adapters">;
   env?: Env;
   /** Skip the download-host checks. */
   offline?: boolean;
   /** Tests swap the host check's `fetch`; the global one otherwise. */
   fetch?: typeof fetch;
+  /** Tests say whether a store adapter's SDK package resolves; GroveStore's own location otherwise. */
+  sdkInstalled?: (pkg: string) => boolean;
   /** How long a host may take to answer; default 5 seconds. */
   hostTimeoutMs?: number;
 }
@@ -157,6 +171,8 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
       fix: "give each store and the state directory its own folder, none inside another, in the developer settings",
     });
   }
+
+  if (input.settings.storage !== undefined) await checkStores(input, add);
 
   list.push(nodePrerequisite(process.versions.node, packageEngines()));
 
@@ -311,5 +327,145 @@ function packageEngines(): unknown {
     return pkg.engines?.node;
   } catch {
     return undefined;
+  }
+}
+
+const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
+
+/** Whether `pkg` resolves from where GroveStore loads it. */
+function resolvesFromGroveStore(pkg: string): boolean {
+  try {
+    const require = createRequire(fileURLToPath(import.meta.resolve("@clockgrove/grovestore")));
+    try {
+      require.resolve(pkg);
+    } catch {
+      require.resolve(`${pkg}/package.json`);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type Add = (p: Omit<Prerequisite, "fix"> & { fix?: string }) => void;
+
+/** `storage-store:<name>` for each store, then the identity and access of the one in use. */
+async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
+  const storage = input.settings.storage!;
+  const env = input.env;
+  const installed = input.sdkInstalled ?? resolvesFromGroveStore;
+  const using = typeof storage.store === "object" ? storage.store.use : undefined;
+  for (const name of Object.keys(storage.stores).sort()) {
+    const entry = storage.stores[name]!;
+    const scheme = storeScheme(entry.uri);
+    const problems: string[] = [];
+    let fix = "";
+    if (scheme === "s3") {
+      const absent = S3_SDK_PACKAGES.filter((pkg) => !installed(pkg));
+      if (absent.length > 0) {
+        problems.push(
+          `${absent.map((pkg) => `${pkg}@${S3_SDK_VERSION}`).join(", ")} not installed`,
+        );
+        fix = `npm install --save-exact ${S3_SDK_PACKAGES.map((pkg) => `${pkg}@${S3_SDK_VERSION}`).join(" ")}`;
+      }
+    }
+    if (entry.auth.kind === "keys") {
+      const names = Object.values(entry.auth.env);
+      const unset = names.filter((variable) => (keyValue(variable, env) ?? "") === "");
+      if (unset.length > 0) {
+        problems.push(`${unset.join(", ")} not set`);
+        fix ||= `set ${unset.join(", ")} in the environment the server or command runs in (never in a file)`;
+      }
+    }
+    let opened: OpenedStore | undefined;
+    let answer = "the store was not asked (--offline)";
+    if (problems.length > 0) answer = "the store was not asked";
+    else if (input.offline) {
+      // --offline asks nothing.
+    } else if (scheme === "git") {
+      // Reachability without a clone: the remote lists its refs, Git never prompting.
+      const address = gitStoreAddress(entry.uri);
+      try {
+        await execGit("git", ["ls-remote", "--", address, "HEAD"], {
+          env: gitStoreEnv({ GIT_OPTIONAL_LOCKS: "0" }, env),
+          timeout: input.hostTimeoutMs ?? 5_000,
+        });
+        answer = "the store answers (git ls-remote)";
+      } catch {
+        problems.push("the store does not answer: git ls-remote failed");
+        fix ||= `check storage.stores.${name} (its address and Git's credentials for it), then run doctor again`;
+      }
+    } else {
+      // The store's credentials go out only where a command sending them would: the variables
+      // that could redirect them are refused first.
+      let refused: string | undefined;
+      try {
+        checkEnvironment(
+          input.settings.environment?.allow,
+          env,
+          envUses({ providers: {}, ...input.settings }, true),
+        );
+      } catch (error) {
+        refused = (error as Error).message;
+      }
+      if (refused !== undefined) {
+        problems.push(`the store was not asked: ${refused}`);
+        fix ||=
+          "unset the refused variables, or allow them as the message says, then run doctor again";
+      } else {
+        try {
+          opened = await resolveStore(
+            { ...storage, store: { use: name } },
+            input.settings.stateDir ?? "",
+            input.targetDir,
+            { env },
+          ).open();
+          answer = `the store answers (${(await opened.store.has(EMPTY_SHA256)) ? "has" : "does not have"} the empty object)`;
+        } catch (error) {
+          opened = undefined;
+          const { code, message } = storeErrorOf(error) as { code?: string; message: string };
+          problems.push(`the store does not answer: ${code ?? "error"}: ${message}`);
+          fix ||= `check storage.stores.${name} (its URI, credentials and access), then run doctor again`;
+        }
+      }
+    }
+    const shown = redactAddress(entry.uri);
+    add({
+      id: `storage-store:${name}`,
+      status: problems.length === 0 ? "ok" : "missing",
+      blocks: "storage",
+      detail: problems.length === 0 ? `${shown}: ${answer}` : `${shown}: ${problems.join("; ")}`,
+      fix,
+    });
+    if (opened !== undefined && name === using) {
+      const kind = entry.auth.kind;
+      const variables = entry.auth.kind === "keys" ? Object.values(entry.auth.env).join(", ") : "";
+      try {
+        const d = await opened.store.describe();
+        const ops = Object.entries(d.operations).map(([op, r]) => `${op} ${r.state}`);
+        add({
+          id: "storage-identity",
+          status: "ok",
+          blocks: "storage",
+          detail: `store ${name}; credentials from ${kind}${variables ? ` (${variables})` : ""}; identity ${d.identity}; auth ${d.auth}`,
+        });
+        const denied = entry.access === "read-write" && d.operations["put"]?.state === "denied";
+        add({
+          id: "storage-access",
+          status: denied ? "missing" : "ok",
+          blocks: "storage",
+          detail: `settings access ${entry.access}; ${ops.join(", ")}${denied ? "; the settings say read-write but put is denied" : ""}`,
+          fix: `give the identity put access to the bucket, or set storage.stores.${name}.access to read`,
+        });
+      } catch (error) {
+        add({
+          id: "storage-identity",
+          status: "missing",
+          blocks: "storage",
+          detail: `store ${name} cannot be described: ${storeErrorOf(error).message}`,
+          fix: `check storage.stores.${name}, then run doctor again`,
+        });
+      }
+    }
   }
 }

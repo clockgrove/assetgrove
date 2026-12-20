@@ -22,7 +22,7 @@ import { InputError, NotReadyError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe, markedHarness, paidRunsChecks } from "../keys.ts";
 import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
 import { allowStep, bypassesProxy, proxyRoute } from "../env.ts";
-import { contextUses } from "./context.ts";
+import { checkStoreEnvironment, contextUses } from "./context.ts";
 import type { Env } from "../env.ts";
 import { providerKeys } from "../dataflows.ts";
 
@@ -50,7 +50,13 @@ that block only a later feature. With ready.now false the first line of the text
 blocks init and the first fix. It checks a Git work tree at the target (git-repository),
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks, which blocks
 only a push: init --lfs-hooks sets it), a Git new enough for the git store (git, blocks storage:git),
-storage folders that do not share or nest (storage-roots, when storage is set), the Node
+storage folders that do not share or nest (storage-roots, when storage is set), for each entry of
+storage.stores (storage-store:<name>, blocks storage) whether its SDK is installed (an s3 store's
+AWS SDK packages, with the install command), its credential variables are set (named, never their
+values) and the store answers a has; with --offline the store is not asked, and a git store is never
+opened; for the store in use, when it is not git and not --offline, its identity and auth
+(storage-identity) and the access the settings give against what each operation allows
+(storage-access, missing when read-write settings meet a denied put), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
 (provider-key:<id>), for each provider with keyAttached whether its requests go through the proxy
@@ -72,7 +78,9 @@ paid-runs step): refused, naming each key variable set (AI_GATEWAY_API_KEY inclu
 With --remote it also asks each asset's store whether it holds the current version (network),
 reading the library of --profile (default: the target's profile): each version it lacks is a
 storage-cold finding, one it refuses to answer for a storage-denied finding; a library that
-cannot be read, or no storage setting, is one storage-remote-failed finding. Without it nothing goes to the network.
+cannot be read, no storage setting, an unset credential variable, or with an s3 store a variable that
+could redirect its credentials and is not allowed (checked before the store is asked), is one
+storage-remote-failed finding. Without it nothing goes to the network; --remote with --offline exits 2.
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
@@ -98,7 +106,8 @@ the vendor's free subscription endpoint.`,
       },
       offline: {
         type: "boolean",
-        description: "skip the check that each host a listed pack downloads from answers",
+        description:
+          "skip the checks that reach the network: each host a listed pack downloads from, and each storage store, with its identity and access",
       },
       remote: {
         type: "boolean",
@@ -125,6 +134,11 @@ the vendor's free subscription endpoint.`,
   },
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args, ctx) {
+    if (args.offline === true && args.remote === true) {
+      throw new InputError(
+        "--offline and --remote conflict: --remote asks each asset's store (network), which --offline forbids; pass one",
+      );
+    }
     const targetDir = resolve(args.target ?? ".");
     const from = ctx.via === "mcp" ? "server" : "cli";
     const server = { from, startedAt: startedAt(), version: packageVersion() };
@@ -359,6 +373,8 @@ async function remoteFindings(
       settings: ctx.settings.storage ?? EMPTY_STORAGE,
       stateDir: ctx.settings.stateDir,
       remote: true,
+      ...(ctx.env !== undefined && { env: ctx.env }),
+      checkEnvironment: () => checkStoreEnvironment(ctx),
     });
     const findings = status.assets.flatMap((asset) =>
       asset.files.flatMap((f): CoreFinding[] => {
@@ -382,7 +398,7 @@ async function remoteFindings(
               code: "storage-denied",
               presets: ["core"],
               path: f.path,
-              problem: `the store refused to say whether it holds the current version of ${where}`,
+              problem: `the store refused to say whether it holds the current version of ${where}${f.mayBeAbsent ? "; the object may also be absent: the store does not tell a missing object from a refused one" : ""}`,
               correction: "check the store's credentials and rights in the developer settings",
             },
           ];
@@ -396,7 +412,10 @@ async function remoteFindings(
         presets: ["core"],
         path: profilePath,
         problem: `the private store could not be asked: ${redact(status.remoteError.message)}`,
-        correction: "set storage.store in the developer settings, then run doctor --remote again",
+        correction:
+          status.remoteError.code === "storage_unset"
+            ? "set storage.store in the developer settings, then run doctor --remote again"
+            : "fix what the problem names (set the store's credential variables, or unset or allow the refused ones), then run doctor --remote again",
       });
     return findings;
   } catch (error) {
