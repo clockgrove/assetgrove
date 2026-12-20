@@ -1,5 +1,5 @@
 /**
- * The `godot:audio` layer sets with a real Godot (issue #1168): one `AudioStreamSynchronized` per set,
+ * The `godot:audio` layer sets with a real Godot: one `AudioStreamSynchronized` per set,
  * its UID kept as members join, imported and played by a headless Godot with members in step.
  * Needs Godot 4.7.2 on PATH; without it the test skips with the reason.
  */

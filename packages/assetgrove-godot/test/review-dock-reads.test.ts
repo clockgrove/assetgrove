@@ -1,5 +1,5 @@
 /**
- * What the review dock can read (issue #480, acceptance 3). The Godot test checks that every path
+ * What the review dock can read (acceptance 3). The Godot test checks that every path
  * in the store's `opened` list is in the runs folder, but the store fills that list itself. This
  * test needs no Godot: it reads the addon's GDScript and holds every file-system read to the
  * store's recording helpers, each of which appends its path to `opened` before it reads. A read

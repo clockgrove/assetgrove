@@ -1,5 +1,5 @@
 /**
- * The `godot:tile-set` preset through core (issue #452): the Godot pack and the tiles pack built as
+ * The `godot:tile-set` preset through core: the Godot pack and the tiles pack built as
  * packs outside this repository are and installed in a temporary project, `stage` makes a
  * `tiles:terrain` atlas from a provider script and `pick` hands it off; a headless Godot loads,
  * edits and paints what was written. These tests need Godot 4.7.2 on PATH (CI's setup-godot puts it
@@ -108,7 +108,7 @@ async function approving(args: string[]): Promise<CliResult> {
 }
 
 let handoffs = 0;
-/** The two terrain textures a `tiles:terrain` run is composed from (#798): the lower's, then the upper's. */
+/** The two terrain textures a `tiles:terrain` run is composed from: the lower's, then the upper's. */
 const textures = (lower: readonly number[], upper: readonly number[]): Uint8Array[] => [
   flatPng(TILE, lower),
   flatPng(TILE, upper),

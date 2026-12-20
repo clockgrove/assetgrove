@@ -1,5 +1,5 @@
 /**
- * The Godot doctor (issue #483): a synthetic project with orphan and duplicate UIDs, a tracked
+ * The Godot doctor: a synthetic project with orphan and duplicate UIDs, a tracked
  * engine cache and text resources stored as LFS objects is reported with exact paths and
  * corrections, a healthy project has no findings, and nothing in the target changes. No Godot
  * binary is needed.

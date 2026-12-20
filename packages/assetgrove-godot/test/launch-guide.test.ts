@@ -1,5 +1,5 @@
 /**
- * The launch guide (issue #484, docs/launch-guide.md) with this pack loaded: `init`, the example's
+ * The launch guide (docs/launch-guide.md) with this pack loaded: `init`, the example's
  * profile fragment merged as the guide says (its `godot:sprite-frames` hand-off kept), the guide's
  * LFS step, its npm install line and the pack's settings as each of its two settings blocks has
  * them, and its `extensions setup godot` line run before and after the install. Then `doctor` on

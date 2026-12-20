@@ -1,5 +1,5 @@
 /**
- * The labelled set the `handedness` check (version 2, src/animation/handedness.ts, #820) is
+ * The labelled set the `handedness` check (version 2, src/animation/handedness.ts) is
  * measured on, and its measurement. Made-up, neutral characters, each with one-sided features.
  *
  * - `node scripts/handedness-set.ts generate` draws, for every character with no file yet, its
@@ -50,7 +50,7 @@ const RESULTS = join(SET_DIR, "results.json");
 const SIDE = 512;
 const REPEATS = 3;
 const BUDGET_USD = 3;
-/** The still route's model's upper bound per image at its default quality ($0.024 measured, #820). */
+/** The still route's model's upper bound per image at its default quality ($0.024 measured). */
 const IMAGE_ESTIMATE_USD = 0.03;
 /** The four views of a views sheet, left to right. */
 const VIEWS = ["south", "west", "north", "east"] as const;

@@ -21,7 +21,7 @@ export const RESULT_PATH = ".assetgrove-godot/result.json";
 /**
  * `editor/import/use_multiple_threads` is off: Godot 4.7.2 imports two or more new files of one
  * importer (a variant set's WAVs) on worker threads, and that import can crash the editor with
- * SIGSEGV before the build runs, leaving no result (issue #598). One at a time, it cannot.
+ * SIGSEGV before the build runs, leaving no result. One at a time, it cannot.
  */
 const PROJECT_GODOT = `; The scratch project @clockgrove/assetgrove-godot builds a hand-off's resources in.
 config_version=5

@@ -1,5 +1,5 @@
 /**
- * The replacement preview with the real Godot pack (issue #469): a picked asset sits in a Godot
+ * The replacement preview with the real Godot pack: a picked asset sits in a Godot
  * project beside the scenes and resources that use it, a second run replaces it, and core's `pick`
  * request lists the pack's known usage and marks what it could not resolve or read, without
  * writing anything to the project. No Godot binary is needed: the preview only reads.

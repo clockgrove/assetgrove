@@ -1,5 +1,5 @@
 /**
- * One profile for a whole game (issue #771): the README's profile lists every Godot preset beside
+ * One profile for a whole game: the README's profile lists every Godot preset beside
  * `manifest` and `atlas-pack`, and each kind is handed off through its own engine preset, and
  * through `atlas-pack` where the profile names it. A sound is picked through that profile with
  * core's real `pick`, which needs no Godot for a WAV delivery.

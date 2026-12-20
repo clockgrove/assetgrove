@@ -1,5 +1,5 @@
 /**
- * A hand-off over a developer's work in a pinned Godot project (issue #470): `godot:sprite-frames`
+ * A hand-off over a developer's work in a pinned Godot project: `godot:sprite-frames`
  * is run again after the developer, in Godot itself, added an animation to the SpriteFrames, built
  * a scene on it and changed an import option. Their animation, scene, stable UIDs and import
  * settings must survive, and an overwrite of what they changed is reported before anything is

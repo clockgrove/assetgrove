@@ -1,5 +1,5 @@
 /**
- * The image model a sample or bench script samples on (#864), so one script runs two arms on the
+ * The image model a sample or bench script samples on, so one script runs two arms on the
  * same subjects: `--model <id>` on its command line, else each operation's default route. A model
  * other than an operation's default is routed as a developer's `routes.<operation>` setting would
  * route it (`resolveRoute`), on the gateway: a Gemini image model takes its own limits, estimate,

@@ -1,5 +1,5 @@
 /**
- * The Assetgrove review dock in a scratch Godot project (issue #480). One temporary project is
+ * The Assetgrove review dock in a scratch Godot project. One temporary project is
  * both the Assetgrove target and the Godot project: a still run of `fern` with two candidates is
  * staged into its `.assetgrove/runs` by the scripted provider, so no key is read anywhere, and the
  * dock addon is copied in beside a driver plugin. A headless Godot editor opens the project once

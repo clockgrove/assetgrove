@@ -104,7 +104,7 @@ export async function runGodot(
   if (run === undefined)
     throw new GodotInputError(`the preset ${preset} needs core's tool runner to run Godot`);
   // Godot's own editor settings per run: on Windows, overlapping runs sharing the user's
-  // editor_settings-4.7.tres fail to load it (#842), and a run never reads the user's settings.
+  // editor_settings-4.7.tres fail to load it, and a run never reads the user's settings.
   const ran = await run(TOOL, {
     args: [...GODOT_ARGS],
     files,

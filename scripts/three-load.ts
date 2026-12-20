@@ -1,5 +1,5 @@
 /**
- * Three.js load test (#745): loads every item of a hand-off directory with Three.js's own loaders and
+ * Three.js load test: loads every item of a hand-off directory with Three.js's own loaders and
  * reports a result per item, as the Godot pack's headless import does for Godot.
  *
  * - `.glb` / `.gltf`: `GLTFLoader`, with `MeshoptDecoder` (EXT_meshopt_compression) and `KTX2Loader`

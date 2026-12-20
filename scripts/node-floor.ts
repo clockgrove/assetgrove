@@ -1,4 +1,4 @@
-// The Node floor (issue #1217): installs the release's five tarballs into a fresh project with npm,
+// The Node floor: installs the release's five tarballs into a fresh project with npm,
 // as a third-party developer would, and exercises them on the oldest Node the packages' engines allow.
 //
 //   node scripts/node-floor.ts --release <dir>

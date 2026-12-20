@@ -3,7 +3,7 @@
  * `kinds["tiles:objects"].tileSize` cells, layout `none`, every cell drawn. The model draws them on
  * a flat chroma background, which is made transparent before the sheet is fitted to its grid and
  * the profile's style is applied. The shape is the one the qualification run held to its grid
- * (docs/decisions.md, "Generated tile sheets", #691).
+ * (docs/decisions.md, "Generated tile sheets: object tiles qualify, a larger autotile layout does not").
  */
 import type {
   AssetKind,

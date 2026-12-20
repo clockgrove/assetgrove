@@ -1,5 +1,5 @@
 /**
- * A terrain sheet composed from two textures (#798): each cell blends the lower and the upper
+ * A terrain sheet composed from two textures: each cell blends the lower and the upper
  * terrain's texture through a mask built from its autotile table entry, so every cell is where its
  * layout puts it by construction. Pure arithmetic over RGBA bytes, so it needs nothing from core.
  *

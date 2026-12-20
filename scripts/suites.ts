@@ -1,9 +1,9 @@
-// The two core test suites (issue #596). test/suites.json lists every *.test.ts file under test/ once
+// The two core test suites. test/suites.json lists every *.test.ts file under test/ once
 // and assigns it to the change suite (`pnpm test`, every change) or the release suite (`pnpm test:release`,
 // per release and weekly; `pnpm test:all` runs both). A change file lives directly in test/ and names
 // the one reason it runs on every change; a release file lives in test/release/ and names none.
 // test/spawn-allowlist.json and test/sleep-allowlist.json list each change file that still starts a
-// process or sleeps for real, with why; biome.json's lint rules exempt exactly those (issue #575).
+// process or sleeps for real, with why; biome.json's lint rules exempt exactly those.
 // `node scripts/suites.ts` prints what is wrong and exits 1, or prints the change suite's size;
 // test/suites.test.ts runs the same check in the change suite.
 import { readdirSync, readFileSync } from "node:fs";
@@ -11,9 +11,9 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SUITES_FILE = "test/suites.json";
-/** The change files that still start a process, each with its reason (issues #574, #575). */
+/** The change files that still start a process, each with its reason. */
 export const SPAWN_ALLOWLIST_FILE = "test/spawn-allowlist.json";
-/** The change files that still sleep for real, each with its reason (issue #575). */
+/** The change files that still sleep for real, each with its reason. */
 export const SLEEP_ALLOWLIST_FILE = "test/sleep-allowlist.json";
 export const RELEASE_DIR = "test/release";
 
@@ -165,7 +165,7 @@ export function sleeps(source: string): boolean {
   return /\bsetTimeout\s*\(|["'`](?:node:)?timers(?:\/promises)?["'`]/u.test(source);
 }
 
-/** One of the lint rules a change test file is exempted from by an allowlist (issue #575). */
+/** One of the lint rules a change test file is exempted from by an allowlist. */
 export interface Allowlist {
   /** The allowlist file, e.g. test/spawn-allowlist.json. */
   file: string;

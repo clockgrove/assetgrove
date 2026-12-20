@@ -21,7 +21,7 @@ const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFi
  * Points this test process's per-user config directories (`APPDATA`, `LOCALAPPDATA`,
  * `XDG_CONFIG_HOME`) into a new directory of its own, removed at exit: test files run as
  * concurrent processes, and on Windows two Godot runs sharing the user's
- * editor_settings-4.7.tres fail to load it (#842). The pack's own runs get the
+ * editor_settings-4.7.tres fail to load it. The pack's own runs get the
  * same from core's `ownConfig`; this covers the tests that start Godot themselves.
  */
 let configured = false;

@@ -1,4 +1,4 @@
-// The offline suites (issue #596; test/suites.json says which file is in which, scripts/suites.ts checks
+// The offline suites (test/suites.json says which file is in which, scripts/suites.ts checks
 // it). `pnpm test` runs the change suite, test/*.test.ts, which every change runs on Linux;
 // `pnpm test:release` runs the release files, test/release/*.test.ts; `pnpm test:all` (`--all`) runs
 // both, as the release suite does. `pnpm test <file>...` runs only the files named. An argument
