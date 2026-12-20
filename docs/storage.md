@@ -30,7 +30,7 @@ Git ignores the binary files through a managed block in `<target>/.gitignore`, k
 
 Media Git already tracks stays tracked until `git rm --cached` removes it; `storage set` lists it under `tracked`.
 
-A private asset's files go to the store as `sha256/<hex>` on its `main` branch. The store is any Git address, such as a private repository, reached with the `git` program. A clone is cached under `<stateDir>/storage/`.
+A private asset's files go to the store `storage.store` names. Storage goes through GroveStore (`@clockgrove/grovestore`, its own open-source store API; core pins one exact version). Assetgrove is one caller with no private hooks; it keeps the storage levels, the cards, the `.gitignore` block and its `git` adapter. The Git host's LFS stays the default for media; a store is opt-in per repository.
 
 ## Settings
 
@@ -45,26 +45,63 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 
 `repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked.
 
+`storage.store` is a Git address (an absolute path, `file://`, an SSH or HTTPS Git URL), served by Assetgrove's `git` adapter, or `{ "use": "<name>" }` naming an entry of `storage.stores`.
+
+### Named stores
+
+`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write" }`; `access` defaults to `read-write`.
+
+```jsonc
+"storage": {
+  "store": { "use": "bucket" },
+  "stores": { "bucket": { "uri": "s3://art/private?endpoint=https://r2.example.test&region=auto" } }
+}
+```
+
+| Store URI                                  | Store                                                                                                                                     |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `file:///folder`                           | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                                                                            |
+| `https://...`                              | Read-only.                                                                                                                                |
+| `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the optional `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`, both 3.1194.0.                                             |
+| `git:<Git address>`                        | The `git` store.                                                                                                                          |
+
+A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another, are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
+
+## The git store
+
+Objects are `sha256/<hex>` on the store's `main` branch. It keeps a blobless partial clone (`--filter=blob:none --no-checkout`) under `<stateDir>/storage/git/` and fetches a blob only when asked to read it: every other Git call runs with lazy fetching off (`GIT_NO_LAZY_FETCH=1`). A local or `file://` store is cloned over `file://` with an upload-pack that allows filters.
+
+A push builds its commit in a temporary index (`write-tree --missing-ok`), so it hydrates no other blob. On a non-fast-forward it rebuilds on the new tip, up to 10 tries.
+
+It needs Git 2.45.0 or later, the first with `GIT_NO_LAZY_FETCH`. `doctor`'s `git` prerequisite checks it and blocks `storage:git`.
+
+Its identity is the address's user@host, else the local user. Its auth is `local`, `key` (SSH), `basic` (HTTPS) or `none` (`git://`).
+
 ## Commands
 
 No storage command calls a model or spends.
 
 - `storage set <asset> --level <level>` makes the asset's level stricter, lists its files in the card and adds them to the ignore block.
-- `storage push` checks each private asset's files against the card's sha256 and copies new ones to the store, then commits and pushes. Local assets are never copied.
-- `storage fetch` writes each private file that is missing here or differs from the card, after checking the store's copy. Local assets are listed under `local` and not fetched.
+- `storage push` checks each private asset's files against the card's sha256 and copies new ones to the store. It refuses a store declared `"access": "read"` (exit 2 `storage_denied`) before touching it. Local assets are never copied.
+- `storage fetch` asks the store only for the objects it needs and writes nothing unless every file verifies. It writes each private file that is missing here or differs from the card. Local assets are listed under `local` and not fetched.
+- `storage whoami` prints the store's URI, identity, auth kind and access, and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`).
 
 A build with access runs `storage fetch` first, then reads the media as usual.
 
-Refusals:
+### Refusals
 
 - exit 2 `storage_unset`: private media and no `storage.store`;
 - exit 2 `restricted_media_public`: `push` to a store the settings call public, or to a remote of the target;
 - exit 2 `restricted_media_public`: `fetch` into a repository the settings call public;
-- exit 6 `storage_missing`: a file missing here (`push`) or in the store (`fetch`);
-- exit 6 `storage_checksum`: bytes that differ from the card's sha256;
-- exit 2 `storage_failed`: a `git` step failed.
+- exit 6 `storage_missing`: a file missing here (`push`), or the store's `not_found` (`fetch`);
+- exit 6 `storage_checksum`: bytes that differ from the card's sha256, or the store's `hash_mismatch`;
+- exit 2 `storage_denied`: the store's `forbidden`, such as a host refusing a push (GitHub over 100 MiB, with the host's message; the store's branch is unchanged) or a folder that forbids reading;
+- exit 2 `storage_unauthenticated`: `unauthenticated` or `credential_failed`;
+- exit 2 `storage_expired`: `expired`;
+- exit 2 `storage_failed`: `unavailable` or `unsupported`;
+- exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
-Every refusal but `storage_failed` comes before anything is written.
+A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.
 
 ## Public repositories
 

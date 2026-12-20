@@ -118,7 +118,7 @@ When the provider's rig or clips fail a four-legged `character-3d` candidate, us
 
 - `review` and `card edit` ask no confirmation: when asked, an agent may comment or reply with `review` and edit a card's person fields with `card edit`. Never run `review --reject` or `review --placeholder` unless told to.
 - `card describe <address> --propose` writes a suggestion without changing the card; check its `--dry-run` forecast first. Give the person the proposal path. They apply it with `card accept <proposal> --field description` and/or `--field labels`.
-- Every asset has a storage level, public < private < local, never looser than its origin's terms allow. `storage set`, `storage push` and `storage fetch` change it and move private media. See [docs/storage.md](https://github.com/clockgrove/assetgrove/blob/main/docs/storage.md).
+- Every asset has a storage level, public < private < local, never looser than its origin's terms allow. `storage set`, `storage push` and `storage fetch` change it and move private media; `storage whoami` shows the store. See [docs/storage.md](https://github.com/clockgrove/assetgrove/blob/main/docs/storage.md).
 
 ## Batch picks
 
@@ -199,7 +199,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 | Each gateway, OpenRouter or Tripo key                                        | `spend check` and `settings check`, to read the balance. Free.                                                                   |
 | `api.elevenlabs.io` (`GET /v1/user/subscription`)                            | When that provider is configured: `doctor`, the plan step of a request with a job routed to it (`--dry-run` too), and each call. |
 | Each provider with a pending cost lookup                                     | `spend reconcile`, and the start of each paid run. Free.                                                                         |
-| The store `storage.store` names (Git)                                        | `storage push` and `storage fetch`.                                                                                              |
+| The store `storage.store` names (a Git address, or a `storage.stores` entry's URI host) | `storage push` and `storage fetch` reach it; `storage whoami` of a git store touches nothing remote. |
 | The hosts a pack's setup names                                               | `extensions setup`.                                                                                                              |
 | `api.github.com`                                                             | `githubApproval` confirmations.                                                                                                  |
 | The download origin of each listed pack's setup (`HEAD`, such as `huggingface.co`, `github.com`) | `doctor` without `--offline`, when a listed pack declares them. Free. |
