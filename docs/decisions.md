@@ -25,7 +25,7 @@ There are five packages, each packed to its own tarball: `@clockgrove/assetgrove
 - `tsc -p tsconfig.build.json` builds `dist/`, and `rewriteRelativeImportExtensions` turns `.ts` imports into `.js`.
 - Core ships `package.json`, the README, the LICENSE, `dist/`, `skills/`, `policy/` (the prompt-policy data) and `rig/` (the shared rig templates and gaits). `test/package.test.ts` checks the `npm pack --dry-run --json` listing.
 - `test/package.test.ts` installs the tarball (this checkout packed, or the one `ASSETGROVE_TEST_TARBALL` names) and runs `assetgrove --help --json`, `--version`, the extension API, a dry-run `stage` and a `rig` on a shipped template.
-- Core and every pack are on npm at 0.x and move to `1.0.0` together. The release workflow is in [release.md](release.md).
+- Core and every pack move to `1.0.0` together. The release workflow is in [release.md](release.md).
 
 ## CLI contract
 

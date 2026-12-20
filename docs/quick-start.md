@@ -1,6 +1,6 @@
 # Quick start
 
-From nothing to a first committed asset in a Godot game, in Claude Code. Other harnesses use their own key recipe in [keys.md](keys.md). The README's [How it works](../README.md#how-it-works) defines the terms.
+From nothing to a first committed asset in a Godot game, in Claude Code. Other harnesses use their own key recipe in [keys.md](keys.md). The README's [What is in the box](../README.md#what-is-in-the-box) defines the terms.
 
 You need:
 
@@ -72,7 +72,7 @@ Every option but `--directory` has a default: `--profile-preset sprite-32` (`pai
 | `.assetgrove/profile.json`           | the target profile: frame size, where files go, the manifest |
 | `.assetgrove/art-direction/BIBLE.md` | the style bible: the world's look, which every prompt uses   |
 | `.assetgrove/prompts/default.md`     | the prompt template                                          |
-| `.claude/skills/`, `.agents/skills/` | the `art-direction` skill                                    |
+| `.claude/skills/`, `.agents/skills/` | the `assetgrove` and `art-direction` skills                  |
 | `assets/source/.gitattributes`       | Git LFS rules for the library's media                        |
 | `.gitignore`                         | rules for the output folders                                 |
 

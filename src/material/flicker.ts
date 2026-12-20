@@ -19,7 +19,6 @@ import type { MaterialChannel, MaterialGrid, TemporalPair } from "./core.ts";
 
 /** The answers a `map-flicker` decision chooses among; only `flickers` fails the channel. */
 export const MAP_FLICKER_ANSWERS = ["same", "follows-pose", "flickers"] as const;
-export type MapFlickerAnswer = (typeof MAP_FLICKER_ANSWERS)[number];
 
 /** The question each `map-flicker` decision asks. */
 export const MAP_FLICKER_QUESTION: DecisionQuestion = {

@@ -1,6 +1,6 @@
 # Release
 
-Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-search`, `-godot`, `-icons` and `-tiles`. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. Versions are 0.x until 1.0.0. The decisions are under [Packaging](decisions.md#packaging).
+Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-search`, `-godot`, `-icons` and `-tiles`. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions.md#packaging).
 
 ## Packs
 
@@ -26,7 +26,7 @@ A pack is a directory under `packages/` whose `package.json` has an `assetgrove`
 
 `github-release.yml`, dispatched with a successful `release.yml` run's id, makes the GitHub Release `v<version>` (core's version) from that run. It checks and attaches the run's tarballs with their `.sha256` and attestation files. It tags the run's commit and marks the Release latest. Its notes give the npm install line when every tarball is on npm; from 1.0.0 on, it refuses otherwise. GitHub refuses the workflow's token a tag at a commit that changes a workflow file. The run then prints the `gh` commands that make the same Release by hand.
 
-### A 0.x release
+### A release
 
 1. On `main`, raise `version` in every `package.json` and `metadata.version` in `skills/assetgrove/SKILL.md`, and each pack's peer range on core to `^<version>`. When the minor version changes, raise the example pack's (`examples/assetgrove-local-style`) range too.
 2. `gh workflow run release.yml -f publish=true`. Approve the publish in the `npm-release` environment.
@@ -58,7 +58,7 @@ A release candidate is a pre-release version such as `1.0.0-rc.1`. Raise core an
 
 1.0.0 ships once `pnpm gate` reports every entry but `publish` as `pass` on the commit ([the 1.0 gate](#the-10-gate)):
 
-1. Raise core and every pack to `1.0.0` as in [a 0.x release](#a-0x-release), each pack's peer range on core `^1.0.0`.
+1. Raise core and every pack to `1.0.0` as in [a release](#a-release), each pack's peer range on core `^1.0.0`. In the same change, the README drops its release-candidate note, and `SECURITY.md`'s supported versions become the latest 1.x release. `CONTRIBUTING.md` keeps outside pull requests closed: issues come through the forms.
 2. Dispatch `release.yml` with publish; this run is the gate's `release-verify`. Approve the publish.
 3. Check: `npm view <name>@1.0.0 version dist-tags` shows `latest: 1.0.0` for every package, and `npx @clockgrove/assetgrove@1.0.0 --help --json` prints `"ok": true`.
 4. Dispatch `github-release.yml` with the run's id. It tags `v1.0.0`, so a later `release.yml` refuses this version.
@@ -74,7 +74,7 @@ A release candidate is a pre-release version such as `1.0.0-rc.1`. Raise core an
 | evidence     | `sample-set`, `measures`, `confirmations`                                      | [The evidence file](#the-evidence-file); a missing file or record is `owed`.                                                               |
 | manual-owner | `publish`                                                                      | The owner approves the 1.0.0 publish.                                                                                                      |
 
-`package` fails while the packages are at 0.x.
+`package` fails until every package is at `1.0.0`.
 
 ### The evidence file
 

@@ -35,9 +35,6 @@ export const DEFAULT_BOUNDS_TOLERANCE = 0.01;
  */
 export const MIN_BOUNDS_SHARE = 0.2;
 
-/** The core checks' names, as the 3D kind declares them. */
-export const CORE_MODEL_CHECKS = ["glb-container", "budget-*", "bounds", "rig-template", "clip-*"];
-
 /** The limits a model is checked against: the profile's budgets, or its spec's tier's. */
 export interface CoreModelSettings {
   budgets: Record<BudgetKey, number>;

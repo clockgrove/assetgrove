@@ -28,7 +28,7 @@
     {
       "id": "package",
       "kind": "automated",
-      "title": "Every package.json is at 1.0.0: core ships dist, skills and policy; each pack (scripts/packs.ts) ships dist, and skills when it has a skill, with its peer on core at ^1.0.0",
+      "title": "Every package.json is at 1.0.0: core ships dist, skills, policy and rig; each pack (scripts/packs.ts) ships dist, and skills when it has a skill, with its peer on core at ^1.0.0",
       "check": "package"
     },
     {

@@ -68,7 +68,7 @@ export interface LookdevSettings {
 }
 
 export const DEFAULT_LOOKDEV_CAP_USD = 3;
-/** Kirk, 2026-11-10: zoom from the whole yard down to the character at about a third of the screen height; desktop first. */
+/** The closest zoom: from the whole yard down to the character at about a third of the screen height, desktop first. */
 export const DEFAULT_CLOSEST_ZOOM = { screenHeightPx: 1440, characterScreenFraction: 1 / 3 };
 
 const positive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
