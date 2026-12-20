@@ -27,8 +27,8 @@ export const keysCommand = defineCommand<KeysArgs>({
   summary: "enter each provider's key once, hidden, and register the server for your harness",
   details: `Asks, at a terminal and without echo, for the key of each provider the project uses or will use
 (the keys list of doctor: each entry of the settings, each --providers adapter, core or a loaded
-pack's, else the gateway),
-then writes the server's user-scope registration (name assetgrove, command node, this CLI's mcp)
+pack's, else the gateway) and then for each variable of each keys-auth store in storage.stores (id,
+secret, session token when named; one already listed is asked once), then writes the server's user-scope registration (name assetgrove, command node, this CLI's mcp)
 with those variables as its env into the harness's config file: claude-code ~/.claude.json
 (CLAUDE_CONFIG_DIR/.claude.json), copilot-cli ~/.copilot/mcp-config.json, codex
 ~/.codex/config.toml (CODEX_HOME). --config names the file instead; a file inside a Git work tree (the
@@ -103,6 +103,18 @@ the server sees each key.`,
       if (k.keyEnv !== null && !listed.some((l) => l.keyEnv === k.keyEnv))
         listed.push({ provider: k.providerId, keyEnv: k.keyEnv });
 
+    const storeListed: { store: string; keyEnv: string }[] = [];
+    for (const [store, entry] of Object.entries(ctx.settings.storage?.stores ?? {})) {
+      if (entry.auth.kind !== "keys") continue;
+      const { id, secret: secretEnv, sessionToken } = entry.auth.env;
+      for (const keyEnv of [id, secretEnv, ...(sessionToken === undefined ? [] : [sessionToken])])
+        if (
+          !listed.some((l) => l.keyEnv === keyEnv) &&
+          !storeListed.some((l) => l.keyEnv === keyEnv)
+        )
+          storeListed.push({ store, keyEnv });
+    }
+
     // Resolved once: a symlinked config is checked, read and written at its target, so the link
     // stays a link and no key-bearing file replaces it inside the project.
     const path = realPathOf(harnessConfigPath(kind, harnessConfigEnv(ctx.env), args.config));
@@ -114,10 +126,12 @@ the server sees each key.`,
     const registered = readRegistration(kind, path);
     const current = registered?.env ?? {};
     const entered: Record<string, string> = {};
-    for (const { provider, keyEnv } of listed) {
-      const answer = await secret(
-        `${keyEnv} (${provider}), hidden; Enter keeps the current value: `,
-      );
+    const questions = [
+      ...listed.map((l) => ({ keyEnv: l.keyEnv, owner: l.provider })),
+      ...storeListed.map((l) => ({ keyEnv: l.keyEnv, owner: `store ${l.store}` })),
+    ];
+    for (const { owner, keyEnv } of questions) {
+      const answer = await secret(`${keyEnv} (${owner}), hidden; Enter keeps the current value: `);
       if (answer === undefined)
         return refusal(
           "confirmation_declined",
@@ -128,7 +142,7 @@ the server sees each key.`,
       if (answer !== "") entered[keyEnv] = answer;
     }
     const merged = { ...current, ...entered };
-    if (!listed.some((l) => merged[l.keyEnv] !== undefined))
+    if (!questions.some((q) => merged[q.keyEnv] !== undefined))
       throw new InputError("no key was entered and none is registered; nothing was written");
     const cli = fileURLToPath(
       new URL(import.meta.url.endsWith(".ts") ? "../cli.ts" : "../cli.js", import.meta.url),
@@ -140,14 +154,19 @@ the server sees each key.`,
       keyEnv: l.keyEnv,
       set: merged[l.keyEnv] !== undefined,
     }));
+    const storeKeys = storeListed.map((l) => ({
+      store: l.store,
+      keyEnv: l.keyEnv,
+      set: merged[l.keyEnv] !== undefined,
+    }));
     const reconnect = keyRecipe(kind).steps[0]!.reconnect!;
     const state = (l: { keyEnv: string }) =>
       l.keyEnv in entered ? "set" : l.keyEnv in merged ? "unchanged" : "not set";
     return {
       exitCode: 0,
-      fields: { harness, config: path, server: SERVER_NAME, keys, reconnect },
+      fields: { harness, config: path, server: SERVER_NAME, keys, storeKeys, reconnect },
       human: [
-        ...listed.map((l) => `${l.keyEnv}  ${state(l)}`),
+        ...[...listed, ...storeListed].map((l) => `${l.keyEnv}  ${state(l)}`),
         `registered ${SERVER_NAME} in ${path}`,
         reconnect,
         "Then ask the agent to call doctor: keys[].keySeen says whether the server sees each key.",

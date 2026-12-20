@@ -328,3 +328,43 @@ test("keys asks for a requested loaded pack adapter's key before its entry exist
     resetSettings();
   }
 });
+
+test("keys asks for a keys store's variables hidden and registers them without printing them", async () => {
+  const names = { id: "R2_ACCESS_KEY_ID", secret: "R2_SECRET_ACCESS_KEY" };
+  writeSettings({
+    storage: {
+      stores: {
+        bucket: { uri: "s3://b/p", access: "read-write", auth: { kind: "keys", env: names } },
+      },
+      repositories: {},
+    },
+  });
+  try {
+    const asked: string[] = [];
+    const out = await run(
+      "claude-code",
+      join(dir, "store.json"),
+      port((label) => {
+        asked.push(label);
+        return label.startsWith("R2_") ? `synthetic-${label.split(" ")[0]}` : "";
+      }),
+    );
+    assert.equal(out.exitCode, 0);
+    assert.deepEqual(
+      asked.slice(-2).map((l) => l.split(", ")[0]),
+      ["R2_ACCESS_KEY_ID (store bucket)", "R2_SECRET_ACCESS_KEY (store bucket)"],
+    );
+    const env = JSON.parse(readFileSync(join(dir, "store.json"), "utf8")).mcpServers.assetgrove.env;
+    assert.deepEqual(env, {
+      R2_ACCESS_KEY_ID: "synthetic-R2_ACCESS_KEY_ID",
+      R2_SECRET_ACCESS_KEY: "synthetic-R2_SECRET_ACCESS_KEY",
+    });
+    assert.deepEqual(out.fields["storeKeys"], [
+      { store: "bucket", keyEnv: "R2_ACCESS_KEY_ID", set: true },
+      { store: "bucket", keyEnv: "R2_SECRET_ACCESS_KEY", set: true },
+    ]);
+    assert.ok(!(JSON.stringify(out) + out.human).includes("synthetic-R2"));
+  } finally {
+    resetSettings();
+  }
+});
