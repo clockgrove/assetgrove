@@ -509,8 +509,6 @@ export async function readLibrary(
         cardData = next.data;
         expected.push({ path: asset.cardPath, kind: "card", text: writeCard(next) });
         const differs = machineFieldsOf(asset.card.parsed.data["kind"]).some((key) => {
-          // Older cards can omit the additive origin projection and request a rebuild.
-          if (key === "origin" && !Object.hasOwn(asset.card!.parsed.data, key)) return false;
           return !isDeepStrictEqual(asset.card!.parsed.data[key], next.data[key]);
         });
         if (differs) problem(asset.cardPath, "machine_field_mismatch");
@@ -736,7 +734,7 @@ export async function readLibrary(
 
 /**
  * Compares the committed credits report with the current one. A missing report is to be written
- * (`needsRebuild`), as an older card without `origin` is; one that differs only in layout and one
+ * (`needsRebuild`); one that differs only in layout and one
  * whose counts per licence alone differ too.
  * Otherwise each asset whose entry or row differs is a `credits_stale` problem naming it, and a
  * `credits.report.json` that is not a report is `credits_invalid`. Line endings are not compared.

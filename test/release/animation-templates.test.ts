@@ -105,10 +105,6 @@ test("thresholds: defaults, profile overrides and refusals", () => {
     [0.5, 0.5, 0.0001],
   );
   assert.throws(
-    () => thresholdsFor({ animation: { thresholds: { holeMinPx: 3 } as never } }),
-    /holeMinPx was removed: the smallest judged area is now holeMinShare/,
-  );
-  assert.throws(
     () => thresholdsFor({ animation: { thresholds: { holeMinShare: 2 } } }),
     /holeMinShare must be within 0\.\.1/,
   );
@@ -153,39 +149,19 @@ test("gaits: the spec's gait wins over the profile's; none is never guessed", ()
   assert.deepEqual(withGait(walk, undefined), { template: walk, applied: false });
 });
 
-test("the pixel-unit keys are refused with the fraction that replaces them", () => {
-  for (const [key, text] of [
-    [
-      "anchorDriftPx",
-      /anchorDriftPx was removed: drift is now footprintDrift, a fraction of the figure's height/,
-    ],
-    [
-      "groundTolerancePx",
-      /groundTolerancePx was removed: .*groundTolerance, a fraction of the figure's height/,
-    ],
-    [
-      "footprintDriftPx",
-      /footprintDriftPx was removed: .*footprintDrift, a fraction of the figure's height/,
-    ],
-  ] as const) {
+test("a removed pixel-unit key is refused as unknown", () => {
+  for (const key of ["anchorDriftPx", "groundTolerancePx", "footprintDriftPx", "holeMinPx"]) {
     assert.throws(
       () => thresholdsFor({ animation: { thresholds: { [key]: 1 } as never } }),
-      (e: unknown) => e instanceof InputError && text.test(e.message),
+      (e: unknown) => e instanceof InputError && /unknown animation threshold/.test(e.message),
       key,
     );
   }
   const walk = templateFor("walk", BUILTIN_TEMPLATES)!;
-  const { footprintDrift: _kept, ...rest } = walk;
-  void _kept;
-  const removed =
-    /footprintDriftPx was removed: it is now footprintDrift, a fraction of the figure's height/;
-  assert.throws(
-    () => parseTemplate({ ...rest, footprintDriftPx: 6 }),
-    (e: unknown) => e instanceof InputError && removed.test(e.message),
-  );
   assert.throws(
     () => parseTemplate({ ...walk, gaits: { quadruped: { footprintDriftPx: 12 } } }),
-    (e: unknown) => e instanceof InputError && removed.test(e.message),
+    (e: unknown) =>
+      e instanceof InputError && /may only set .* \(not footprintDriftPx\)/.test(e.message),
   );
   assert.throws(
     () => parseTemplate({ ...walk, footprintDrift: 1.5 }),
