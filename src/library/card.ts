@@ -10,7 +10,7 @@ import type { StorageField } from "../storage.ts";
  */
 import { dirname, isAbsolute } from "node:path";
 import { canonicalLabels, checkedVocabulary } from "./labels.ts";
-import { summaryDigest } from "./summary.ts";
+import { SUMMARY_BY, summaryDigest } from "./summary.ts";
 import { canonicalJson, sha256Hex } from "./canonical.ts";
 import { Document, isMap, isSeq, parse as parseYaml, parseDocument, type Node } from "yaml";
 import { z } from "zod";
@@ -689,5 +689,27 @@ export function applySuggestedFields(
 ): Card {
   const clean = dropSuggestedFields(dropSummary(card, source), Object.keys(values), source);
   const next = setPersonFields(clean, values, undefined, source);
-  return withVerified(next, [...verifiedOfCard(next), ...entries], source);
+  return withVerified(
+    next,
+    [...verifiedOfCard(next), ...summaryFieldsKept(card, values), ...entries],
+    source,
+  );
+}
+
+/**
+ * A summary entry attributes both `description` and `tags`; accepting a suggestion drops it. Each
+ * field that acceptance leaves alone keeps the summary's attribution as a per-field entry.
+ */
+function summaryFieldsKept(card: Card, values: Record<string, unknown>): SuggestedFieldEntry[] {
+  const summary = matchingSummaryEntry(card.data);
+  if (!summary) return [];
+  return (["description", "tags"] as const)
+    .filter((field) => !(field in values))
+    .map((field) => ({
+      by: `${SUGGESTION_BY}${summary.by.slice(SUMMARY_BY.length)}`,
+      at: summary.at,
+      field,
+      value: sha256Hex(canonicalJson(card.data[field])),
+      sourceVersion: String((card.data["lock"] as { sha256?: string } | undefined)?.sha256 ?? ""),
+    }));
 }
