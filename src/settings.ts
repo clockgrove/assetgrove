@@ -628,6 +628,12 @@ function complete(
     ...(file.storage && {
       storage: {
         ...(file.storage.store !== undefined && { store: file.storage.store }),
+        stores: Object.fromEntries(
+          Object.entries(file.storage.stores ?? {}).map(([name, s]) => [
+            name,
+            { uri: s.uri, access: s.access ?? "read-write" },
+          ]),
+        ),
         repositories: file.storage.repositories ?? {},
       },
     }),

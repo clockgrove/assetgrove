@@ -3,16 +3,27 @@
  * defaults from its third-party origin's terms, and only a stricter level replaces the default. A
  * restricted (`private` or `local`) asset's card, provenance and checksums stay in the game
  * repository. Its media stays at its library path, ignored by Git through a managed `.gitignore`
- * block. A `private` asset's media is also kept in the store the developer names: a Git repository,
- * reached with the `git` program, as `sha256/<hex>` on its `main` branch.
+ * block. A `private` asset's media is also kept in the store the developer names, a GroveStore
+ * store: a Git address, or an entry of `storage.stores`.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { StoreRegistry, isStoreError } from "@clockgrove/grovestore";
+import type { BlobStore, StoreAdapter, StoreErrorKind } from "@clockgrove/grovestore";
 import { z } from "zod";
 import { gitReadOnlyEnv } from "./env.ts";
-import { InputError } from "./errors.ts";
+import { InputError, SettingsError } from "./errors.ts";
+import { createGitAdapter } from "./git-store.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 
@@ -50,14 +61,24 @@ export const storageFieldSchema = z.strictObject({
 
 /** The developer settings' `storage` block. */
 export interface StorageSettings {
-  /** The store's Git address: a URL or an absolute path. */
-  store?: string;
+  /** A Git address (a URL or an absolute path), or the name of an entry of `stores`. */
+  store?: string | { use: string };
+  /** Named stores by URI, with what each may do. */
+  stores: Record<string, { uri: string; access: "read" | "read-write" }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
   repositories: Record<string, Visibility>;
 }
 
+export const EMPTY_STORAGE: StorageSettings = { repositories: {}, stores: {} };
+
 export const storageSettingsSchema = z.strictObject({
-  store: z.string().min(1).optional(),
+  store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
+  stores: z
+    .record(
+      z.string().min(1),
+      z.strictObject({ uri: z.string().min(1), access: z.enum(["read", "read-write"]).optional() }),
+    )
+    .optional(),
   repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
 });
 
@@ -70,7 +91,10 @@ export class StorageError extends InputError {
     | "storage_failed"
     | "storage_checksum"
     | "storage_missing"
-    | "storage_path_unsafe";
+    | "storage_path_unsafe"
+    | "storage_denied"
+    | "storage_unauthenticated"
+    | "storage_expired";
   readonly paths: string[];
   constructor(code: StorageError["code"], message: string, paths: string[] = []) {
     super(message);
@@ -360,70 +384,148 @@ export function cardFiles(cardPath: string, field: StorageField, root: string): 
   });
 }
 
-const STORE_BRANCH = "main";
-const STORE_AUTHOR = [
-  "-c",
-  "user.name=Assetgrove",
-  "-c",
-  "user.email=assetgrove@localhost",
-  "-c",
-  "commit.gpgsign=false",
-];
+/** The state directory's name among `storageRoots`. */
+const STATE_ROOT = "stateDir";
 
-function step(cwd: string, args: string[]): string {
-  const result = git(cwd, args);
-  if (result.error)
-    throw new StorageError("storage_failed", `could not run git: ${result.error.message}`);
-  if (result.status !== 0) {
-    throw new StorageError(
-      "storage_failed",
-      `the store's git ${args.find((a) => !a.startsWith("-") && !a.includes("=")) ?? ""} failed: ${result.stderr.trim()}`,
-    );
-  }
-  return result.stdout;
+/** The local folder a Git address or `file:` URI names; undefined for a remote one. */
+function localPath(address: string): string | undefined {
+  if (/^file:\/\//i.test(address)) return fileURLToPath(address);
+  return isAbsolute(address) ? address : undefined;
 }
 
-/** The store's address from the settings; exit 2 `storage_unset` when none is named. */
-export function requireStore(settings: StorageSettings): string {
-  if (settings.store === undefined) {
-    throw new StorageError(
-      "storage_unset",
-      "no store is named: set storage.store in the developer settings to a private Git repository's address",
-    );
+/** The folders the settings keep data in, each with its name: the state directory and each local store. */
+export function storageRoots(
+  settings: StorageSettings,
+  stateDir: string,
+): Array<{ name: string; path: string }> {
+  const roots = [{ name: STATE_ROOT, path: stateDir }];
+  const add = (name: string, path: string | undefined) => {
+    if (path !== undefined) roots.push({ name, path });
+  };
+  for (const [name, { uri }] of Object.entries(settings.stores)) {
+    const path = uri.startsWith("git:") ? localPath(uri.slice(4)) : undefined;
+    add(`stores.${name}`, /^file:/i.test(uri) ? fileURLToPath(uri) : path);
   }
-  return settings.store;
+  if (typeof settings.store === "string") add("store", localPath(settings.store));
+  return roots;
 }
 
-/** A clone of the store under the state directory, at the store's `main` (or unborn). */
-export function syncStore(store: string, stateDir: string): string {
-  const cache = join(stateDir, "storage", sha256(new TextEncoder().encode(store)).slice(0, 16));
-  if (!existsSync(join(cache, ".git"))) {
-    mkdirSync(dirname(cache), { recursive: true });
-    step(dirname(cache), ["clone", "--quiet", "--no-checkout", store, cache]);
-  } else {
-    step(cache, ["remote", "set-url", "origin", store]);
-    step(cache, ["fetch", "--quiet", "origin"]);
+function realOrResolved(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
   }
-  step(cache, ["symbolic-ref", "HEAD", `refs/heads/${STORE_BRANCH}`]);
-  const remote = git(cache, ["rev-parse", "--verify", "--quiet", `origin/${STORE_BRANCH}`]);
-  if (remote.status === 0) step(cache, ["reset", "--quiet", "--hard", `origin/${STORE_BRANCH}`]);
-  return cache;
 }
 
-function objectPath(cache: string, hex: string): string {
-  return join(cache, "sha256", hex);
+/** Pairs of root names whose folders are the same or one inside the other. */
+export function overlappingRoots(
+  settings: StorageSettings,
+  stateDir: string,
+): Array<[string, string]> {
+  const roots = storageRoots(settings, stateDir).map((r) => ({
+    ...r,
+    path: realOrResolved(r.path),
+  }));
+  const inside = (a: string, b: string) => {
+    const rel = relative(a, b);
+    return !rel.startsWith("..") && !isAbsolute(rel);
+  };
+  const pairs: Array<[string, string]> = [];
+  roots.forEach((a, i) => {
+    for (const b of roots.slice(i + 1)) {
+      if (inside(a.path, b.path) || inside(b.path, a.path)) pairs.push([a.name, b.name]);
+    }
+  });
+  return pairs;
+}
+
+const STORE_CODES: Record<StoreErrorKind, StorageError["code"] | "settings_invalid"> = {
+  not_found: "storage_missing",
+  hash_mismatch: "storage_checksum",
+  forbidden: "storage_denied",
+  unauthenticated: "storage_unauthenticated",
+  credential_failed: "storage_unauthenticated",
+  expired: "storage_expired",
+  unavailable: "storage_failed",
+  unsupported: "storage_failed",
+  invalid_input: "settings_invalid",
+  unknown_scheme: "settings_invalid",
+};
+
+/** A store's error as Assetgrove's own; any other error unchanged. */
+export function storeErrorOf(error: unknown): Error {
+  if (!isStoreError(error)) return error as Error;
+  const code = STORE_CODES[error.kind];
+  return code === "settings_invalid"
+    ? new SettingsError(error.message, { cause: error })
+    : new StorageError(code, error.message);
+}
+
+export interface OpenedStore {
+  store: BlobStore;
+  uri: string;
+  access: "read" | "read-write";
 }
 
 /**
- * Copies each file into the store (`store` is asked for its address only when there are files), after checking it matches its recorded sha256 (exit 6
- * `storage_checksum` naming the ones that do not), commits and pushes. Returns the sha256 of each
- * file the store did not hold before.
+ * Opens the store the settings name: `storage_unset` when none, a refusal when it is public or a
+ * remote of the target, when it is not defined, or when two roots overlap. `adapters` register after
+ * the built-in ones and the Git one.
  */
-export function pushToStore(
-  store: () => string,
+export async function openStore(
+  settings: StorageSettings,
   stateDir: string,
+  targetDir: string,
+  options: { adapters?: StoreAdapter[] } = {},
+): Promise<OpenedStore> {
+  const named = settings.store;
+  if (named === undefined) {
+    throw new StorageError(
+      "storage_unset",
+      "no store is named: set storage.store in the developer settings to a private Git repository's address, or { use } of an entry of storage.stores",
+    );
+  }
+  let uri: string;
+  let access: OpenedStore["access"] = "read-write";
+  if (typeof named === "string") {
+    requirePrivateStore(named, targetDir, settings);
+    uri = `git:${named}`;
+  } else {
+    const entry = settings.stores[named.use];
+    if (entry === undefined) {
+      throw new SettingsError(
+        `storage.store names "${named.use}", which storage.stores does not define (defined: ${Object.keys(settings.stores).join(", ") || "none"})`,
+      );
+    }
+    ({ uri, access } = entry);
+    if (uri.startsWith("git:")) requirePrivateStore(uri.slice(4), targetDir, settings);
+  }
+  const overlaps = overlappingRoots(settings, stateDir);
+  if (overlaps.length > 0) {
+    throw new SettingsError(
+      `refused: these storage folders are the same or nested: ${overlaps.map((p) => p.join(" and ")).join("; ")}`,
+    );
+  }
+  try {
+    const registry = new StoreRegistry().registerAdapter(createGitAdapter(stateDir));
+    for (const adapter of options.adapters ?? []) registry.registerAdapter(adapter);
+    return { store: await registry.open(uri), uri, access };
+  } catch (error) {
+    throw storeErrorOf(error);
+  }
+}
+
+/**
+ * Copies each file into the store after checking it matches its recorded sha256 (exit 6
+ * `storage_checksum` naming the ones that do not). `open` is called only when there are files; a
+ * `read` store is refused (`storage_denied`) before any call to it. Returns the sha256 of each file
+ * the store did not hold before.
+ */
+export async function pushToStore(
+  open: () => Promise<Pick<OpenedStore, "store" | "access">>,
   files: ResolvedFile[],
-): string[] {
+): Promise<string[]> {
   const missing = files.filter((f) => !existsSync(f.abs)).map((f) => f.abs);
   if (missing.length > 0) {
     throw new StorageError("storage_missing", `media missing here: ${missing.join(", ")}`, missing);
@@ -437,19 +539,23 @@ export function pushToStore(
     );
   }
   if (files.length === 0) return [];
-  const cache = syncStore(store(), stateDir);
-  const added: string[] = [];
-  for (const file of files) {
-    const target = objectPath(cache, file.sha256);
-    if (existsSync(target) || added.includes(file.sha256)) continue;
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, readFileSync(file.abs));
-    added.push(file.sha256);
+  const { store, access } = await open();
+  if (access === "read") {
+    throw new StorageError(
+      "storage_denied",
+      `refused: the store ${store.uri} is declared "access": "read"`,
+    );
   }
-  if (added.length === 0) return [];
-  step(cache, ["add", "--", ...added.map((hex) => posix.join("sha256", hex))]);
-  step(cache, [...STORE_AUTHOR, "commit", "--quiet", "-m", `assetgrove: ${added.length} media`]);
-  step(cache, ["push", "--quiet", "origin", `HEAD:refs/heads/${STORE_BRANCH}`]);
+  const added: string[] = [];
+  try {
+    for (const file of new Map(files.map((f) => [f.sha256, f])).values()) {
+      if (await store.has(file.sha256)) continue;
+      await store.putFile(file.abs);
+      added.push(file.sha256);
+    }
+  } catch (error) {
+    throw storeErrorOf(error);
+  }
   return added;
 }
 
@@ -462,42 +568,52 @@ export interface FetchResult {
 
 /**
  * Writes each file missing here, or here with other bytes, from the store, verified against its
- * sha256 first; `beforeWrite` may refuse the paths before the store is touched. A store object that does not match exits 6 `storage_checksum`, one the store lacks
- * exits 6 `storage_missing`; either writes nothing.
+ * sha256 first; `beforeWrite` may refuse the paths before the store is touched. Objects the store
+ * lacks exit 6 `storage_missing`, ones that do not match exit 6 `storage_checksum`; either writes
+ * nothing.
  */
-export function fetchFromStore(
-  store: () => string,
-  stateDir: string,
+export async function fetchFromStore(
+  open: () => Promise<Pick<OpenedStore, "store">>,
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
-): FetchResult {
+): Promise<FetchResult> {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
   );
   const needed = files.filter((f) => !present.includes(f));
   if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
   beforeWrite(needed.map((f) => f.abs));
-  const cache = syncStore(store(), stateDir);
-  const absent = needed.filter((f) => !existsSync(objectPath(cache, f.sha256)));
+  const { store } = await open();
+  const absent: string[] = [];
+  const wrong: string[] = [];
+  const bytes = new Map<string, Uint8Array>();
+  for (const f of needed) {
+    try {
+      if (!bytes.has(f.sha256)) bytes.set(f.sha256, await store.get(f.sha256));
+    } catch (error) {
+      if (!isStoreError(error) || (error.kind !== "not_found" && error.kind !== "hash_mismatch")) {
+        throw storeErrorOf(error);
+      }
+      (error.kind === "not_found" ? absent : wrong).push(f.abs);
+    }
+  }
   if (absent.length > 0) {
     throw new StorageError(
       "storage_missing",
-      `the store holds no copy of ${absent.map((f) => f.abs).join(", ")}; run storage push where the media is`,
-      absent.map((f) => f.abs),
+      `the store holds no copy of ${absent.join(", ")}; run storage push where the media is`,
+      absent,
     );
   }
-  const bytes = needed.map((f) => readFileSync(objectPath(cache, f.sha256)));
-  const wrong = needed.filter((f, i) => sha256(bytes[i]!) !== f.sha256);
   if (wrong.length > 0) {
     throw new StorageError(
       "storage_checksum",
-      `the store's copy does not match the card's sha256: ${wrong.map((f) => f.abs).join(", ")}`,
-      wrong.map((f) => f.abs),
+      `the store's copy does not match the card's sha256: ${wrong.join(", ")}`,
+      wrong,
     );
   }
-  needed.forEach((f, i) => {
+  for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });
-    writeFileSync(f.abs, bytes[i]!);
-  });
+    writeFileSync(f.abs, bytes.get(f.sha256)!);
+  }
   return { fetched: needed.map((f) => f.abs), present: present.map((f) => f.abs) };
 }

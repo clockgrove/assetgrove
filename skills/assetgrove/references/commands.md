@@ -745,7 +745,7 @@ MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
 storage push [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Copies each private asset's media to the store `storage.store` names, as `sha256/<hex>`, after checking it against the card; local assets are skipped. No store exits 2 `storage_unset`. A missing file exits 6 `storage_missing`, differing bytes 6 `storage_checksum`.
+Copies each private asset's media to the store `storage.store` names (a Git address, or `{ "use": "<name>" }` of an entry of `storage.stores`), as `sha256/<hex>`, after checking it against the card; local assets are skipped. No store exits 2 `storage_unset`; a store declared `"access": "read"` exits 2 `storage_denied` before it is touched; nested storage folders or an unknown scheme exit 2 `settings_invalid`. A missing file exits 6 `storage_missing`, differing bytes 6 `storage_checksum`.
 
 MCP tool: `storage_push`, arguments `target`, `profile`.
 
@@ -755,9 +755,19 @@ MCP tool: `storage_push`, arguments `target`, `profile`.
 storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Writes each private asset's media missing or differing here, from the store, after checking the copy (else exit 6, writing nothing). Local assets go under `local`. Run it before a build needing the media.
+Writes each private asset's media missing or differing here, from the store, after checking the copy (else exit 6, writing nothing). A store that refuses exits 2 `storage_denied`, `storage_unauthenticated` or `storage_expired`. Local assets go under `local`. Run it before a build needing the media.
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
+
+### `storage whoami`
+
+```text
+storage whoami [--target <target directory>] [--json]
+```
+
+Shows the identity the store uses and what it may do: `uri`, `scheme`, `identity`, `auth`, `access`, and each operation's state with how it was learned.
+
+MCP tool: `storage_whoami`, arguments `target`.
 
 ## Transform and deliver
 

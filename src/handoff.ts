@@ -17,6 +17,7 @@ import type { ContentSigner, SignerRecord } from "./credentials.ts";
 import { requireLfsMedia } from "./gitlfs.ts";
 import {
   defaultLevel,
+  EMPTY_STORAGE,
   ignoreRestricted,
   isRestricted,
   readStorageField,
@@ -873,7 +874,7 @@ function addRestrictedFiles(
 ): void {
   const binary = files.filter((file) => typeof file.content !== "string");
   const paths = binary.map((file) => targetPath(p.guard, file.path));
-  requireNotPublic(p.targetDir, p.gate.settings.storage ?? { repositories: {} }, paths);
+  requireNotPublic(p.targetDir, p.gate.settings.storage ?? EMPTY_STORAGE, paths);
   const cardDir = dirname(p.library.cardPath);
   const recorded = storage.field.files ?? [];
   binary.forEach((file, i) => {
@@ -1426,7 +1427,7 @@ async function decideStorage(
   if (!isRestricted(level)) return undefined;
   const binary = writes.filter(([, content]) => typeof content !== "string");
   const paths = binary.map(([path]) => path);
-  requireNotPublic(targetDir, gate.settings.storage ?? { repositories: {} }, paths);
+  requireNotPublic(targetDir, gate.settings.storage ?? EMPTY_STORAGE, paths);
   const cardDir = dirname(cardPath);
   return {
     field: {
