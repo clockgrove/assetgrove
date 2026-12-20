@@ -101,6 +101,14 @@ function restricted(state: LibraryState): Array<{
   });
 }
 
+/** A credential source as a line shows it: its kind and, for keys, each variable's name. */
+function credentialWords(source: ReturnType<typeof credentialSourceOf>): string {
+  if (source.env === undefined) return source.kind;
+  return `${source.kind} (${Object.entries(source.env)
+    .map(([role, name]) => `${role} ${String(name)}`)
+    .join(", ")})`;
+}
+
 function storageSettings(ctx: RunContext) {
   return ctx.settings.storage ?? EMPTY_STORAGE;
 }
@@ -326,8 +334,9 @@ sets operations has, get and list from the answers (allowed, also when the objec
 denied when forbidden; unsupported with no list), learnedBy probe. --probe-write puts one fixed
 object, "assetgrove storage probe\n", sets operations put the same way and returns probe (its sha256
 and size); a store with access read exits 2 storage_denied before it is touched. The command's effect
-stays read-only for the other uses: --probe-write writes one object to the store. No model call, no
-spend.`,
+stays read-only for the other uses: --probe-write writes one object to the store, so a read-only MCP
+server does not offer it; probe.present says whether the store held the object before (null when
+the identity may not ask). No model call, no spend.`,
   input: {
     type: "object",
     properties: {
@@ -337,7 +346,7 @@ spend.`,
     },
     additionalProperties: false,
   },
-  effect: { readOnly: true, spends: "never", writes: "none" },
+  effect: { readOnly: true, spends: "never", writes: "none", writesWith: ["probeWrite"] },
   async run(args, ctx) {
     const settings = storageSettings(ctx);
     const resolved = resolveStore(settings, ctx.settings.stateDir, resolve(args.target ?? "."), {
@@ -359,7 +368,7 @@ spend.`,
     const { scheme, identity, auth, versioning } = described;
     const operations = { ...described.operations };
     if (args.remote === true) Object.assign(operations, await probeRead(store));
-    let probe: { sha256: string; size: number } | undefined;
+    let probe: Awaited<ReturnType<typeof probeWrite>>["probe"] | undefined;
     if (args.probeWrite === true) {
       const written = await probeWrite(store, publish);
       operations.put = written.put;
@@ -382,10 +391,18 @@ spend.`,
       human: [
         `store ${storeNameOf(settings) ?? ""} ${uri}`.replace("  ", " "),
         `identity ${identity}`,
+        `credentials ${credentialWords(credentialSourceOf(settings))}`,
         `auth ${auth}`,
         `access ${access}`,
-        ...Object.entries(operations).map(([op, r]) => `${op}  ${r.state} (${r.learnedBy})`),
-        ...(probe !== undefined ? [`probe ${probe.sha256} (${probe.size} bytes)`] : []),
+        ...Object.entries(operations).map(
+          ([op, r]) =>
+            `${op}  ${r.state} (${r.learnedBy})${"mayBeAbsent" in r && r.mayBeAbsent === true ? "; the object may also be absent: the store does not tell a missing object from a refused one" : ""}`,
+        ),
+        ...(probe !== undefined
+          ? [
+              `probe ${probe.sha256} (${probe.size} bytes, ${probe.present === null ? "not known whether already in place" : probe.present ? "already in place" : "not in place before"})`,
+            ]
+          : []),
       ].join("\n"),
     };
   },

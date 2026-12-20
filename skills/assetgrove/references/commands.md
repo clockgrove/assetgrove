@@ -770,7 +770,7 @@ MCP tool: `storage_fetch`, arguments `target`, `profile`.
 storage whoami [--target <target directory>] [--remote] [--probe-write] [--json]
 ```
 
-Shows the identity the store uses and what it may do: `uri` (any password removed), `scheme`, `identity`, `auth`, `access`, `store`, `credentialSource` (variable names only), and each operation's state with how it was learned. `--remote` probes `has`, `get` and `list`; `--probe-write` writes one fixed object (`probe`).
+Shows the identity the store uses and what it may do: `uri` (any password removed), `scheme`, `identity`, `auth`, `access`, `store`, `credentialSource` (variable names only), and each operation's state with how it was learned. `--remote` probes `has`, `get` and `list`; `--probe-write` writes one fixed object (`probe`, with `present`: whether it was already in place); a read-only MCP server does not offer it. A denial that may hide a missing object carries `mayBeAbsent`.
 
 MCP tool: `storage_whoami`, arguments `target`, `remote`, `probeWrite`.
 

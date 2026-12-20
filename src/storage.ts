@@ -144,11 +144,37 @@ const storeEntrySchema = z
     }
   });
 
-export const storageSettingsSchema = z.strictObject({
-  store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
-  stores: z.record(z.string().min(1), storeEntrySchema).optional(),
-  repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
-});
+export const storageSettingsSchema = z
+  .strictObject({
+    store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
+    stores: z.record(z.string().min(1), storeEntrySchema).optional(),
+    repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
+  })
+  .superRefine((storage, ctx) => {
+    // An identity is shown in output: no store's id variable may hold another's secret or token.
+    const secrets = new Set(storeSecretEnv(storage.stores ?? {}));
+    for (const [name, entry] of Object.entries(storage.stores ?? {})) {
+      if (entry.auth?.kind !== "keys" || !secrets.has(entry.auth.env.id)) continue;
+      ctx.addIssue({
+        code: "custom",
+        path: ["stores", name, "auth", "env", "id"],
+        message: `${entry.auth.env.id} is also a store's secret or session token; an id variable names the public key id only`,
+      });
+    }
+  });
+
+/** The variables that hold a store's secret or session token, for every `keys` store: never shown. */
+export function storeSecretEnv(
+  stores: Record<string, { auth?: StoreAuth | undefined }> | undefined,
+): string[] {
+  const names = new Set<string>();
+  for (const entry of Object.values(stores ?? {})) {
+    if (entry.auth?.kind !== "keys") continue;
+    names.add(entry.auth.env.secret);
+    if (entry.auth.env.sessionToken !== undefined) names.add(entry.auth.env.sessionToken);
+  }
+  return [...names];
+}
 
 /** What a store's error says about the call, shown in the command's error output. */
 export interface StorageDetails {
@@ -908,17 +934,32 @@ export function credentialSourceOf(settings: StorageSettings): { kind: string; e
 const PROBE_HASH = sha256(new Uint8Array());
 const PROBE_BYTES = Buffer.from("assetgrove storage probe\n");
 
-type Report = { state: "allowed" | "denied" | "unsupported"; learnedBy: "probe" };
+type Report = {
+  state: "allowed" | "denied" | "unsupported";
+  learnedBy: "probe";
+  /** A denial from a store that does not tell a refused object from a missing one. */
+  mayBeAbsent?: true;
+};
 
-async function attempt(call: () => Promise<unknown>): Promise<Report> {
+/**
+ * One probe call's report. `missingIsAnswer`: a read of an object the store does not hold
+ * answered, so `not_found` is allowed; a write is never, and its `not_found` (a missing bucket)
+ * fails as the store's error.
+ */
+async function attempt(call: () => Promise<unknown>, missingIsAnswer: boolean): Promise<Report> {
   const answer = (state: Report["state"]): Report => ({ state, learnedBy: "probe" });
   try {
     await call();
     return answer("allowed");
   } catch (error) {
     if (isStoreError(error)) {
-      if (error.kind === "not_found") return answer("allowed");
-      if (error.kind === "forbidden") return answer("denied");
+      // A missing bucket is no answer about the object: it fails as the store's error.
+      if (error.kind === "not_found" && missingIsAnswer && error.details["code"] !== "NoSuchBucket")
+        return answer("allowed");
+      if (error.kind === "forbidden")
+        return error.details["mayBeAbsent"] === true
+          ? { ...answer("denied"), mayBeAbsent: true }
+          : answer("denied");
       if (error.kind === "unsupported") return answer("unsupported");
     }
     throw storeErrorOf(error);
@@ -928,24 +969,34 @@ async function attempt(call: () => Promise<unknown>): Promise<Report> {
 /** Asks the store `has`, `get` and one `list` page of an object it does not expect to hold. */
 export async function probeRead(store: BlobStore): Promise<Record<"has" | "get" | "list", Report>> {
   return {
-    has: await attempt(() => store.has(PROBE_HASH)),
-    get: await attempt(() => store.get(PROBE_HASH)),
+    has: await attempt(() => store.has(PROBE_HASH), true),
+    get: await attempt(() => store.get(PROBE_HASH), true),
     list: store.list
       ? await attempt(async () => {
           for await (const _ of store.list!()) break;
-        })
+        }, true)
       : { state: "unsupported", learnedBy: "probe" },
   };
 }
 
-/** Puts the one fixed probe object; `publish` sends a Git store's branch. */
+/**
+ * Puts the one fixed probe object; `publish` sends a Git store's branch. `probe.present` says
+ * whether the store held it before the put (null when this identity may not ask).
+ */
 export async function probeWrite(
   store: BlobStore,
   publish: () => Promise<void>,
-): Promise<{ put: Report; probe: SizedObject }> {
+): Promise<{ put: Report; probe: SizedObject & { present: boolean | null } }> {
+  const hash = sha256(PROBE_BYTES);
+  let present: boolean | null;
+  try {
+    present = await store.has(hash);
+  } catch {
+    present = null;
+  }
   const put = await attempt(async () => {
     await store.put(PROBE_BYTES);
     await publish();
-  });
-  return { put, probe: { sha256: sha256(PROBE_BYTES), size: PROBE_BYTES.length } };
+  }, false);
+  return { put, probe: { sha256: hash, size: PROBE_BYTES.length, present } };
 }

@@ -202,10 +202,16 @@ export function requiresUserInteraction(
  * A tool's annotations, from its command's effect (design section 5) and, for a command that
  * spends only under some settings (find and search index with a hosted embedder), these settings.
  */
-export function toolAnnotations(spec: CommandSpec, ctx?: RunContext): ToolAnnotations {
+export function toolAnnotations(
+  spec: CommandSpec,
+  ctx?: RunContext,
+  readOnlyServer = false,
+): ToolAnnotations {
   const paid = ctx === undefined ? isPaid(spec) : canSpend(spec, ctx);
   return {
-    readOnlyHint: spec.effect.readOnly,
+    // An option that writes is left out on a read-only server; anywhere else the tool can write.
+    readOnlyHint:
+      spec.effect.readOnly && (readOnlyServer || (spec.effect.writesWith ?? []).length === 0),
     destructiveHint:
       spec.tool === "pick" || spec.tool === "pick_batch" || spec.tool === "write_families",
     idempotentHint: paid,
@@ -740,7 +746,10 @@ function createServer(
       )
     )
       continue;
-    const input = fromJsonSchema<Arguments>(toolInputSchema(spec));
+    const schema = toolInputSchema(spec);
+    // A read-only server offers no option that writes: a call naming one is refused as invalid.
+    if (readOnly) for (const name of spec.effect.writesWith ?? []) delete schema.properties[name];
+    const input = fromJsonSchema<Arguments>(schema);
     // tools/list shows the schema; the handler checks it, so a refusal is a result document too.
     const listed = {
       "~standard": { ...input["~standard"], validate: (value: unknown) => ({ value }) },
@@ -752,7 +761,7 @@ function createServer(
         description: `${spec.summary[0]!.toUpperCase()}${spec.summary.slice(1)}.`,
         inputSchema: listed as typeof input,
         outputSchema: fromJsonSchema<Arguments>(outputSchema),
-        annotations: toolAnnotations(spec, ctx),
+        annotations: toolAnnotations(spec, ctx, readOnly),
         ...(marked && { _meta: { "anthropic/requiresUserInteraction": true } }),
       },
       async (args, request) => {

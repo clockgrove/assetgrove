@@ -15,6 +15,11 @@ export interface Effect {
   readOnly: boolean;
   spends: "never" | "always" | "conditional";
   writes: "none" | "runs" | "out" | "target" | "settings" | "state";
+  /**
+   * The options that make an otherwise read-only call write (storage whoami's `probeWrite`): a
+   * read-only MCP server leaves them out of the tool, and elsewhere the tool is not read-only.
+   */
+  writesWith?: readonly string[];
 }
 
 /** A JSON Schema for one property of a command's input. */

@@ -5,6 +5,8 @@ export interface FakeKey {
   sessionToken?: string;
   expired?: boolean;
   forbid?: string[];
+  /** The bucket does not exist: every object call answers NoSuchBucket. */
+  noBucket?: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export function fakeS3(keys: Record<string, FakeKey> = {}) {
       return refuse(403, "InvalidAccessKeyId");
     if (key.forbid?.includes(operation)) return refuse(403, "AccessDenied");
     if (sts) return answer(200, `<Arn>arn:aws:iam::1:user/${id}</Arn>`);
+    if (key.noBucket) return refuse(404, "NoSuchBucket");
     const parts = decodeURIComponent(path).split("/").slice(1);
     const host = hostname.split(".");
     const bucket = host.length > 3 && host[1] !== "s3" ? host[0]! : parts.shift()!;

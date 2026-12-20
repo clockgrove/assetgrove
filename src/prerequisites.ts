@@ -13,11 +13,16 @@ import { promisify } from "node:util";
 import { S3_SDK_PACKAGES, S3_SDK_VERSION } from "@clockgrove/grovestore";
 import { shellWord } from "./bible-edit.ts";
 import type { Env } from "./env.ts";
-import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import { checkEnvironment, envUses, gitReadOnlyEnv, gitStoreEnv, keyValue } from "./env.ts";
 import type { ExtensionRegistry } from "./extensions/registry.ts";
-import { GIT_MIN_VERSION, gitVersionSupported } from "./git-store.ts";
+import {
+  GIT_MIN_VERSION,
+  gitStoreAddress,
+  gitVersionSupported,
+  redactAddress,
+} from "./git-store.ts";
 import { adapterOf, CORE_ADAPTERS } from "./providers/adapter.ts";
-import { overlappingRoots, resolveStore, storeScheme } from "./storage.ts";
+import { overlappingRoots, resolveStore, storeErrorOf, storeScheme } from "./storage.ts";
 import type { OpenedStore } from "./storage.ts";
 import type { Settings } from "./settings.ts";
 
@@ -44,7 +49,9 @@ export interface Prerequisite {
 export interface PrerequisiteInput {
   targetDir: string;
   /** A context built without them (a preset's own doctor run) checks no packs or keys. */
-  settings: Partial<Pick<Settings, "extensions" | "providers" | "storage" | "stateDir">>;
+  settings: Partial<
+    Pick<Settings, "extensions" | "providers" | "storage" | "stateDir" | "environment" | "search">
+  >;
   extensions?: Pick<ExtensionRegistry, "extensions" | "unloaded" | "adapters">;
   env?: Env;
   /** Skip the download-host checks. */
@@ -360,30 +367,62 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
     }
     let opened: OpenedStore | undefined;
     let answer = "the store was not asked (--offline)";
-    if (scheme === "git") answer = "a git store is not opened by doctor; it was not checked";
-    else if (problems.length > 0) answer = "the store was not asked";
-    else if (!input.offline) {
+    if (problems.length > 0) answer = "the store was not asked";
+    else if (input.offline) {
+      // --offline asks nothing.
+    } else if (scheme === "git") {
+      // Reachability without a clone: the remote lists its refs, Git never prompting.
+      const address = gitStoreAddress(entry.uri);
       try {
-        opened = await resolveStore(
-          { ...storage, store: { use: name } },
-          input.settings.stateDir ?? "",
-          input.targetDir,
-          { env },
-        ).open();
-        answer = `the store answers (${(await opened.store.has(EMPTY_SHA256)) ? "has" : "does not have"} the empty object)`;
+        await execGit("git", ["ls-remote", "--", address, "HEAD"], {
+          env: gitStoreEnv({ GIT_OPTIONAL_LOCKS: "0" }, env),
+          timeout: input.hostTimeoutMs ?? 5_000,
+        });
+        answer = "the store answers (git ls-remote)";
+      } catch {
+        problems.push("the store does not answer: git ls-remote failed");
+        fix ||= `check storage.stores.${name} (its address and Git's credentials for it), then run doctor again`;
+      }
+    } else {
+      // The store's credentials go out only where a command sending them would: the variables
+      // that could redirect them are refused first.
+      let refused: string | undefined;
+      try {
+        checkEnvironment(
+          input.settings.environment?.allow,
+          env,
+          envUses({ providers: {}, ...input.settings }, true),
+        );
       } catch (error) {
-        opened = undefined;
-        const { code, message } = error as { code?: string; message: string };
-        problems.push(`the store does not answer: ${code ?? "error"}: ${message}`);
-        fix ||= `check storage.stores.${name} (its URI, credentials and access), then run doctor again`;
+        refused = (error as Error).message;
+      }
+      if (refused !== undefined) {
+        problems.push(`the store was not asked: ${refused}`);
+        fix ||=
+          "unset the refused variables, or allow them as the message says, then run doctor again";
+      } else {
+        try {
+          opened = await resolveStore(
+            { ...storage, store: { use: name } },
+            input.settings.stateDir ?? "",
+            input.targetDir,
+            { env },
+          ).open();
+          answer = `the store answers (${(await opened.store.has(EMPTY_SHA256)) ? "has" : "does not have"} the empty object)`;
+        } catch (error) {
+          opened = undefined;
+          const { code, message } = storeErrorOf(error) as { code?: string; message: string };
+          problems.push(`the store does not answer: ${code ?? "error"}: ${message}`);
+          fix ||= `check storage.stores.${name} (its URI, credentials and access), then run doctor again`;
+        }
       }
     }
+    const shown = redactAddress(entry.uri);
     add({
       id: `storage-store:${name}`,
       status: problems.length === 0 ? "ok" : "missing",
       blocks: "storage",
-      detail:
-        problems.length === 0 ? `${entry.uri}: ${answer}` : `${entry.uri}: ${problems.join("; ")}`,
+      detail: problems.length === 0 ? `${shown}: ${answer}` : `${shown}: ${problems.join("; ")}`,
       fix,
     });
     if (opened !== undefined && name === using) {
@@ -411,7 +450,7 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
           id: "storage-identity",
           status: "missing",
           blocks: "storage",
-          detail: `store ${name} cannot be described: ${(error as Error).message}`,
+          detail: `store ${name} cannot be described: ${storeErrorOf(error).message}`,
           fix: `check storage.stores.${name}, then run doctor again`,
         });
       }

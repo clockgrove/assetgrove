@@ -223,7 +223,11 @@ test("tools/list names equal the registry's tool names and no tool takes a CLI-o
       assert.ok(!properties.includes(forbidden), `${tool.name} takes ${forbidden}`);
     assert.ok(tool.outputSchema, `${tool.name} has an output schema`);
     const command = spec(tool.name);
-    assert.equal(tool.annotations?.readOnlyHint, command.effect.readOnly, tool.name);
+    assert.equal(
+      tool.annotations?.readOnlyHint,
+      command.effect.readOnly && (command.effect.writesWith ?? []).length === 0,
+      tool.name,
+    );
     assert.equal(tool.annotations?.openWorldHint, command.effect.spends !== "never", tool.name);
     assert.equal(
       tool.annotations?.destructiveHint,

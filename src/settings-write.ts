@@ -12,7 +12,7 @@ import { dirname, isAbsolute } from "node:path";
 import { applyEdits, findNodeAtLocation, format, modify, parse, parseTree } from "jsonc-parser";
 import type { FormattingOptions } from "jsonc-parser";
 import { digestOf } from "./confirm/records.ts";
-import { dollars } from "./confirm/prompt.ts";
+import { dollars, formLines } from "./confirm/prompt.ts";
 import type { ConfirmRequest } from "./confirm/prompt.ts";
 import {
   REFUSED_VARIABLES,
@@ -700,7 +700,7 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
   const details = { ...shown, settings: settingsPath, digest: id };
   checkShownLines(details);
   const count = Object.keys(shown).length;
-  return {
+  const request: SettingsRequest = {
     kind: "settings",
     id,
     summary: `change ${count} developer setting${count === 1 ? "" : "s"}`,
@@ -709,6 +709,20 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
     details,
     body,
   };
+  checkStoresShown(request);
+  return request;
+}
+
+/**
+ * Exit 2 when a form of `request` would leave out a store it writes or selects: a person accepts
+ * a store only from a form that shows it whole.
+ */
+function checkStoresShown(request: SettingsRequest): void {
+  const unshown = formLines(request).unshown.filter((line) => /^(Store|Use store) /.test(line));
+  if (unshown.length === 0) return;
+  throw new InputError(
+    `refused: a confirmation form cannot show ${unshown.join("; ")} whole; propose each store in a change of its own, with a shorter URI`,
+  );
 }
 
 /**

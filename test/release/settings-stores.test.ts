@@ -104,6 +104,8 @@ test("a store without auth, a scheme's wrong auth, a bad name and an unknown use
     flags({ ...STORE, auth: { kind: "none" } }),
     flags({ ...STORE, name: "a b" }),
     flags(STORE, "nowhere"),
+    // A form could not show this store whole: it is refused rather than accepted unseen.
+    flags({ ...STORE, uri: `s3://bucket/${"long/".repeat(100)}media` }),
   ]) {
     const result = await run("settings change", argv, prompt);
     assert.equal(result.exitCode, 2, argv.join(" "));

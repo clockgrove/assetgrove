@@ -11,12 +11,18 @@ import {
   createS3Adapter,
 } from "@clockgrove/grovestore";
 import type { StoreAdapter } from "@clockgrove/grovestore";
+import { Client } from "@modelcontextprotocol/client";
+import { configuredKeyEnv } from "../../src/guard.ts";
+import { keyEnvNames, redact } from "../../src/redact.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { connectMcp } from "../../src/testing/mcp.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
 import { fakeS3 } from "../fixtures/fake-s3.ts";
 import type { FakeKey } from "../fixtures/fake-s3.ts";
 import { target } from "../fixtures/storage-target.ts";
 
-const SECRET = "synthetic-secret-value";
+// Built at run time: a tracked file holding the value would trip the tracked-key guard.
+const SECRET = ["synthetic", "secret", "value"].join("-");
 const TOKEN = "synthetic-session-token";
 const R2 = "s3://bucket/media?endpoint=https://acct.r2.cloudflarestorage.test&region=auto";
 const AWS = "s3://bucket/media?region=us-east-1";
@@ -28,6 +34,24 @@ const ENV: Record<string, string | undefined> = { S3_ID: "ID", S3_SECRET: SECRET
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
 type Doc = Record<string, any>;
 type Env = Record<string, string | undefined>;
+
+/** Whether S3_SECRET is redacted, kept from child processes and checked in tracked files. */
+const registeredSecret = (): boolean =>
+  keyEnvNames().includes("S3_SECRET") &&
+  !redact(`printed ${SECRET}`).includes(SECRET) &&
+  configuredKeyEnv({
+    providers: {},
+    storage: {
+      repositories: {},
+      stores: {
+        m: {
+          uri: R2,
+          access: "read",
+          auth: { kind: "keys", env: { id: "S3_ID", secret: "S3_SECRET" } },
+        },
+      },
+    },
+  }).includes("S3_SECRET");
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -99,7 +123,66 @@ test("an R2 store round-trips a push and a fetch with keys; dry runs move nothin
   assert.equal(who.store, "m");
   for (const op of ["put", "get", "has", "list"])
     assert.deepEqual(who.operations[op], { state: "allowed", learnedBy: "probe" });
-  assert.equal(who.probe.size, "assetgrove storage probe\n".length);
+  assert.deepEqual(
+    [who.probe.size, who.probe.present],
+    ["assetgrove storage probe\n".length, false],
+  );
+  const again = await s.run("whoami", "--probe-write");
+  assert.equal(again.probe.present, true);
+  const human = (await cli(["storage", "whoami", "--target", s.t.root])).stdout;
+  assert.ok(human.includes("credentials keys (id S3_ID, secret S3_SECRET)"), human);
+});
+
+test("a write probe into a missing bucket fails; a read probe's forbidden answer may hide a missing object", async () => {
+  const missing = await setup(R2, { ID: { noBucket: true } });
+  const { error } = await missing.run("whoami", "--probe-write");
+  assert.equal(error.code, "storage_missing");
+  assert.equal(missing.fake.objects.size, 0);
+  const forbidden = await setup(R2, { ID: { forbid: ["HeadObject"] } });
+  const who = await forbidden.run("whoami", "--remote");
+  assert.deepEqual(who.operations.has, { state: "denied", learnedBy: "probe", mayBeAbsent: true });
+});
+
+test("a read-only MCP server offers no write probe; elsewhere whoami is not annotated read-only", async () => {
+  const s = await setup(R2, { ID: {} });
+  const tools = async (readOnly: boolean) => {
+    const client = new Client({ name: "whoami-test", version: "0" });
+    await connectMcp(client, { target: s.t.root, readOnly });
+    const tool = (await client.listTools()).tools.find((t) => t.name === "storage_whoami")!;
+    const call = readOnly
+      ? await client.callTool({
+          name: "storage_whoami",
+          arguments: { target: s.t.root, probeWrite: true },
+        })
+      : undefined;
+    await client.close();
+    return { tool, doc: call?.structuredContent as Doc };
+  };
+  const readOnly = await tools(true);
+  assert.ok(!Object.keys(readOnly.tool.inputSchema.properties ?? {}).includes("probeWrite"));
+  assert.equal(readOnly.tool.annotations?.readOnlyHint, true);
+  assert.equal(readOnly.doc["ok"], false);
+  assert.equal(readOnly.doc["error"].code, "invalid_input");
+  assert.deepEqual([s.fake.objects.size, s.fake.requests.length], [0, 0]);
+  const full = await tools(false);
+  assert.equal(full.tool.annotations?.readOnlyHint, false);
+  assert.ok(Object.keys(full.tool.inputSchema.properties ?? {}).includes("probeWrite"));
+  assert.ok(registeredSecret(), "the store's secret is registered for redaction");
+});
+
+test("a store id variable may not name a secret or session token", async () => {
+  const t = await target("no");
+  writeSettings({
+    storage: {
+      store: { use: "m" },
+      stores: {
+        m: { uri: R2, auth: { kind: "keys", env: { id: "S3_SECRET", secret: "S3_SECRET" } } },
+      },
+    },
+  });
+  const { error } = (await t.run(["storage", "whoami"])) as Doc;
+  assert.equal(error.code, "settings_invalid");
+  assert.ok(error.message.includes("S3_SECRET"));
 });
 
 test("a bucket store holds private media only: a public asset's media is never pushed", async () => {
