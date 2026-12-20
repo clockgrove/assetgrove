@@ -51,10 +51,11 @@ permissions:
 # - pack: every leg runs both its check and its tests, on all three systems.
 # - search-bench: the search bench with the real SigLIP2 model, 10 to 12 minutes, which has never failed a
 #   change.
+# - node-floor: the five packed tarballs installed and run on Node 24.0.0, the floor `engines.node` names.
 # - reuse: the REUSE licence lint, which has never failed a change.
 #
 # The roll-up `ci`, the one required check, needs check, test, packs, every pack leg and, with full: true,
-# the search bench. The release suite's result also requires reuse.
+# the search bench and the Node 24 floor job. The release suite's result also requires reuse.
 #
 # The pnpm store is cached per system and lockfile. Only a push to main and the release suite save it; pull
 # requests and the merge queue restore it read-only, so a pull request can't plant a cache that main would
@@ -72,7 +73,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 26.15.0
           package-manager-cache: false
 
       - name: Enable pnpm from packageManager
@@ -123,7 +124,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 26.15.0
           package-manager-cache: false
 
       - name: Enable pnpm from packageManager
@@ -192,7 +193,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 26.15.0
           package-manager-cache: false
 
       - name: Enable pnpm from packageManager
@@ -241,7 +242,7 @@ jobs:
         if: matrix.pack.touched
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 26.15.0
           package-manager-cache: false
 
       - name: Enable pnpm from packageManager
@@ -319,7 +320,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.21.0
+          node-version: 26.15.0
           package-manager-cache: false
 
       - name: Enable pnpm from packageManager
@@ -366,14 +367,64 @@ jobs:
             ${{ runner.temp }}/models
           key: search-bench-${{ hashFiles('bench/search/manifest.json', 'bench/search/inventory-full.csv', 'packages/assetgrove-search/src/model-manifest.json') }}
 
+  # node-floor: proves the five packed tarballs install and run on the floor `engines.node` (>=24) names:
+  # the CLI's --version, doctor --json, a scripted dry run and each pack's entry point (scripts/node-floor.ts).
+  # Development and CI run Node 26.15.0; this job packs there, then switches to 24.0.0. In the release suite
+  # only (full: true), as search-bench: adding it to every change is an owner decision.
+  node-floor:
+    if: inputs.full
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          package-manager-cache: false
+
+      - name: Enable pnpm from packageManager
+        run: corepack enable
+
+      - name: Install the locked dependencies
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          for dir in packages/*/; do
+            if [ -f "$dir/package.json" ]; then pnpm --dir "$dir" install --frozen-lockfile --ignore-scripts; fi
+          done
+
+      - name: Pack core and every pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          pnpm pack --pack-destination "$RUNNER_TEMP/release"
+          for dir in packages/*/; do
+            if [ -f "$dir/package.json" ]; then (cd "$dir" && pnpm pack --pack-destination "$RUNNER_TEMP/release"); fi
+          done
+          ls -l "$RUNNER_TEMP/release"
+
+      - name: Switch to Node 24.0.0, the published floor
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.0.0
+          package-manager-cache: false
+
+      - name: Run the packed release on the floor
+        run: |
+          node --version
+          node scripts/node-floor.ts --release "$RUNNER_TEMP/release"
+
   ci:
-    needs: [check, test, packs, pack, search-bench]
+    needs: [check, test, packs, pack, search-bench, node-floor]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       # With no pack, the pack job is skipped; once the list holds one, every leg must succeed.
-      - name: Require check, every test leg, every pack leg and, in the release suite, the search bench
+      - name: Require check, every test leg, every pack leg and, in the release suite, the search bench and the Node 24 floor
         shell: bash
         env:
           CHECK: ${{ needs.check.result }}
@@ -382,15 +433,17 @@ jobs:
           PACK: ${{ needs.pack.result }}
           LIST: ${{ needs.packs.outputs.list }}
           BENCH: ${{ needs.search-bench.result }}
+          FLOOR: ${{ needs.node-floor.result }}
           BENCH_REQUIRED: ${{ inputs.full == true }}
         run: |
-          echo "check: $CHECK, test: $TEST, packs: $PACKS, pack: $PACK, search-bench: $BENCH"
+          echo "check: $CHECK, test: $TEST, packs: $PACKS, pack: $PACK, search-bench: $BENCH, node-floor: $FLOOR"
           test "$CHECK" = success
           test "$TEST" = success
           test "$PACKS" = success
           if [ "$LIST" = "[]" ] || [ "$GITHUB_EVENT_NAME" = push ]; then test "$PACK" = skipped; else test "$PACK" = success; fi
           # The search-bench job runs only with full: true; there it must succeed.
           [[ "$BENCH" == success || ( "$BENCH" == skipped && "$BENCH_REQUIRED" == false ) ]]
+          [[ "$FLOOR" == success || ( "$FLOOR" == skipped && "$BENCH_REQUIRED" == false ) ]]
 
   # Licence metadata: every file must have a licence and copyright under REUSE 3.3, which the root
   # REUSE.toml assigns by path. In the release suite only (full: true), whose result requires it; `ci`
