@@ -1,5 +1,5 @@
 /**
- * The search-only commands (issue #237, design section 7.1): core declares find, search index,
+ * The search-only commands (design section 7.1): core declares find, search index,
  * and search status with `requires: "search"`. With no loaded extension filling the
  * search slot, help and the tool list omit them and a call exits 2 extension_unavailable naming
  * the settings line; with one listed, find returns the same JSON on the CLI and as a tool, card
@@ -228,7 +228,7 @@ test("find by words, --like and --where returns the same JSON on the CLI and as 
   assert.equal(unknown.code, 2);
   assert.equal(doc(unknown).error.code, "invalid_input");
 
-  // An image file for --like reaches the slot, which embeds it, without its metadata (#1088).
+  // An image file for --like reaches the slot, which embeds it, without its metadata.
   const clean = encodePng(drawSubject(16));
   writeFileSync(join(lib.dir, "like.png"), withComment(clean));
   const liked = await cli(["find", "--like", "like.png", "--json"]);

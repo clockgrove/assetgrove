@@ -1,5 +1,5 @@
 /**
- * The pack test kit, `@clockgrove/assetgrove/testing` (#414): the conformance suite passes a
+ * The pack test kit, `@clockgrove/assetgrove/testing`: the conformance suite passes a
  * conforming pack, fails an `exact` QA check that calls the `Caller` (even one that catches the
  * refusal) or answers differently the second time, and fails a pack that reaches the global
  * `fetch`; core runs a kind's exact checks under a refusing `Caller` too. The temporary project

@@ -1,5 +1,5 @@
 /**
- * `review` anchors a note to part of a version (issue #476): a frame range, an atlas cell or a time
+ * `review` anchors a note to part of a version: a frame range, an atlas cell or a time
  * range, stored against the version's sha256 and refused, naming the valid range, when it falls
  * outside what the version's own bytes hold.
  */

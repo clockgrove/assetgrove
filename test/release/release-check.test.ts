@@ -1,4 +1,4 @@
-/** The release check (#1207): each failure it names, and the five real packages. */
+/** The release check: each failure it names, and the five real packages. */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";

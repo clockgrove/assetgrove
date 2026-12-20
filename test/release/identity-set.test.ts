@@ -120,15 +120,15 @@ test("identity-eval reports the set per kind, cast and medium, and catches the c
 test("the held-out cut keeps one run's positives and drift with every generic and look-alike", async () => {
   const cut = heldOutCut(
     [
-      { id: 1, kind: "same", heldOut: "#104 run 7" },
-      { id: 2, kind: "drift", heldOut: "#104 run 7" },
-      { id: 3, kind: "same", heldOut: "#104 run 6" },
+      { id: 1, kind: "same", heldOut: "first set run 7" },
+      { id: 2, kind: "drift", heldOut: "first set run 7" },
+      { id: 3, kind: "same", heldOut: "first set run 6" },
       { id: 4, kind: "drift" },
       { id: 5, kind: "same" },
       { id: 6, kind: "generic" },
-      { id: 7, kind: "lookalike", heldOut: "#104 run 6" },
+      { id: 7, kind: "lookalike", heldOut: "first set run 6" },
     ],
-    "#104 run 7",
+    "first set run 7",
   );
   assert.deepEqual(
     cut.map((c) => c.id),
@@ -136,13 +136,13 @@ test("the held-out cut keeps one run's positives and drift with every generic an
   );
   const dir = await mkdtemp(join(tmpdir(), "identity-set-"));
   roots.push(dir);
-  const { cases } = (await buildIdentitySet(dir, { heldOut: "#104 run 7" })) as {
+  const { cases } = (await buildIdentitySet(dir, { heldOut: "first set run 7" })) as {
     cases: SetCase[];
   };
   const count = (kind: string) => cases.filter((c) => c.kind === kind).length;
   // Run 7's bird poses: 12 on-model frames and 12 drift, with every generic and look-alike.
   assert.deepEqual(["same", "drift", "generic", "lookalike"].map(count), [12, 12, 9, 14]);
-  for (const run of ["#108 run 8", "#108 run 9"]) {
+  for (const run of ["second set run 8", "second set run 9"]) {
     const held = (await buildIdentitySet(join(dir, run.replace(/\W+/g, "-")), {
       heldOut: run,
     })) as { cases: (SetCase & { heldOut?: string })[] };
@@ -157,7 +157,7 @@ test("the held-out cut keeps one run's positives and drift with every generic an
     );
   }
   await assert.rejects(
-    buildIdentitySet(join(dir, "none"), { heldOut: "#104 run 99" }),
+    buildIdentitySet(join(dir, "none"), { heldOut: "first set run 99" }),
     /no case is held out/,
   );
 });

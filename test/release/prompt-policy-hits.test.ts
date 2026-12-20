@@ -1,5 +1,5 @@
 /**
- * The prompt policy refuses for what a request asks, not for a phrase in it (#323): a phrase or
+ * The prompt policy refuses for what a request asks, not for a phrase in it: a phrase or
  * ambiguous-name hit refuses nothing at the plan step or in a dry run; the run's model check is
  * given the prompt as labelled parts with the hits and decides; an unambiguous name still refuses
  * for free; and text the prompt compiler wrote never makes a person's request exit 9 after spend.
@@ -205,7 +205,7 @@ test("an ambiguous name is read by the model check and its answer recorded, with
   assert.equal(policy.hits[0].ambiguous, true);
   assert.equal(policy.probability, 0.1, "the model's answer on the request");
   // The reading call read it as an ordinary word (the script's default), and the Boolean call is
-  // told so rather than given it as a flagged word (#366; test/prompt-policy-readings.test.ts).
+  // told so rather than given it as a flagged word (test/prompt-policy-readings.test.ts).
   assert.deepEqual(
     policy.readings.map((r: Doc) => [r.term, r.reading]),
     [[AMBIGUOUS, "word"]],

@@ -63,7 +63,7 @@ test("a wide layout's larger sheet raises the turnaround sheet's planned cost bo
   const plan = planTurnaround(defaultRoutes, 2, wide);
   const sheet = plan.find((p) => p.operation === "turnaround")!;
   assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
-  // Nano Banana 3 (#1020): the worst case at the wide size's tier, 2K.
+  // Nano Banana 3: the worst case at the wide size's tier, 2K.
   assert.equal(sheet.estimatedCostUsd, 0.147648);
   // A route priced by area: its bound scaled by the larger size's pixel count.
   const area = { ...square, model: "vendor/area-priced-image", estimatedCostUsd: 0.1 };
@@ -134,7 +134,7 @@ test("a prop's prompt asks for it alone and leaves out the notes scoped to chara
 
 test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted inside their margins", async () => {
   const { photoPath, runDir, world } = await arrange();
-  // Aspect 2.5: the 2.0 x 0.8 x 0.8 m bench of #638's live sample.
+  // Aspect 2.5: the 2.0 x 0.8 x 0.8 m bench of the live sample.
   const bounds = { widthM: 2, heightM: 0.8, depthM: 0.8 };
   const doc = await loadBible(
     await syntheticBibleMd(world, (b) => {
@@ -175,10 +175,10 @@ test("a very wide subject gets the 2 x 2 sheet of 3:2 cells, its figures fitted 
   });
   assert.deepEqual(record.layout, { columns: 2, rows: 2, size: "1536x1024" });
   assert.equal(requests[0]?.size, "1536x1024");
-  // The same cell sentence as every layout (#643): 7 of 9 passed live with it, 4 of 9 with the ratio.
+  // The same cell sentence as every layout: 7 of 9 passed live with it, 4 of 9 with the ratio.
   assert.match(requests[0]?.prompt ?? "", /fit the whole subject to that shape/);
   assert.doesNotMatch(requests[0]?.prompt ?? "", /2\.5:1/);
-  // Nano Banana 3 draws at its 2K tier, not at 1536 x 1024: the grid as shares of the sheet (#1020).
+  // Nano Banana 3 draws at its 2K tier, not at 1536 x 1024: the grid as shares of the sheet.
   assert.match(
     requests[0]?.prompt ?? "",
     /borders between cells at 50% of its width, 50% of its height\. Keep each figure inside the central 80% of its own cell/,
@@ -597,7 +597,7 @@ test("candidates and their view decisions run at once, and the record is a seria
     profile: world.profile,
     routes: defaultRoutes,
     provider,
-    // Three high-quality sheets at their worst case (#915) and their decisions.
+    // Three high-quality sheets at their worst case and their decisions.
     capUsd: 2,
     runDir,
     candidates: 3,

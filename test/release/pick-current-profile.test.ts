@@ -1,5 +1,5 @@
 /**
- * Pick with the target's current profile (#659), on the scripted 3D provider: a prop staged under
+ * Pick with the target's current profile, on the scripted 3D provider: a prop staged under
  * a manifest template that reads `{{output.clips}}` picks once the target makes it optional; a
  * change outside the hand-off fields exits 2 plan_changed naming it; and a template value missing
  * at pick exits 2 invalid_input naming it, writing nothing.

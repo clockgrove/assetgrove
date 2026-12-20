@@ -1,4 +1,4 @@
-/** A candidate of a request_change run answers its requests when picked (issue #238). */
+/** A candidate of a request_change run answers its requests when picked. */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

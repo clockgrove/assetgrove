@@ -35,7 +35,7 @@ export default {
         : drawSubject(96);
     return { images: [{ mediaType: "image/png", bytes: encodePng(raster) }] };
   },
-  // Stage's `holes` check on a cut-out still (#1013) is a Boolean: nothing is missing.
+  // Stage's `holes` check on a cut-out still is a Boolean: nothing is missing.
   decide: (request: { operation?: string }) =>
     request.operation === "holes"
       ? { answer: { type: "boolean", probability: 0 } }

@@ -245,7 +245,7 @@ test("the tripo adapter prices credits with the settings' usdPerCredit in its ba
     source: "tripo balance",
   });
   assert.equal(tripo.billing.paid, true);
-  // The API host, then the host its models download from (#1145).
+  // The API host, then the host its models download from.
   assert.deepEqual(tripo.billing.hosts, ["api.tripo3d.ai", "tripo-data.rg1.data.tripo3d.com"]);
 });
 

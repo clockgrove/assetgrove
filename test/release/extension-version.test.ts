@@ -1,5 +1,5 @@
 /**
- * Pack versioning (#414): core reads a pack's `assetgrove.api` and its peer range on
+ * Pack versioning: core reads a pack's `assetgrove.api` and its peer range on
  * `@clockgrove/assetgrove` from package.json before importing it, checks the range against its own
  * version with semver (pre-releases included), and refuses a pack it cannot load, naming the api
  * versions it speaks. Nothing refused is imported.

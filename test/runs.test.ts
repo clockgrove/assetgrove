@@ -301,7 +301,7 @@ test("a run stopped after k of n calls resumes making only n-k calls, and the le
   // The ledger counts each call once: every answered call has one settled reservation naming its
   // provider, run and call. The calls the kill interrupted may have been billed, so their
   // reservations stay at their estimates and each retry reserved again rather than reusing one.
-  // The kill comes at the cutout, which runs together with the vision QA (#879): both are reserved.
+  // The kill comes at the cutout, which runs together with the vision QA: both are reserved.
   const interrupted = 2;
   const runId = doc(resumed).runId as string;
   const { reserves, settled } = await ledgerOf(runId);
@@ -319,7 +319,7 @@ test("a run stopped after k of n calls resumes making only n-k calls, and the le
 
 test("a run killed with every frame in flight resumes making only the unanswered calls; each interrupted reservation stays open once", async () => {
   const { world, flags } = await stageRequest();
-  // Killed once the two candidates' frames are all in flight, none answered (#878).
+  // Killed once the two candidates' frames are all in flight, none answered.
   const frames = 12;
   const held = `new Promise(() => { if ((globalThis.held = (globalThis.held ?? 0) + 1) === ${frames}) process.kill(process.pid, "SIGKILL"); })`;
   const image = `existsSync(stop) ? ${held} : base.image(r, i)`;
@@ -352,7 +352,7 @@ test("a resumed run is checked against the spend limit for its missing calls onl
   const { world, spec, bible, runs } = await stageRequest();
   const provider = await countingScript(world.dir);
   const base = ["stage", "--spec", spec, "--bible", bible, "--runs", runs];
-  // One candidate, killed at the cutout call after its frames, which are sent together (#878).
+  // One candidate, killed at the cutout call after its frames, which are sent together.
   const args = [...base, "--candidates", "1", "--provider-script", provider.script];
   const probe = doc(
     await cli([...args, "--profile", join(world.dir, "profile.json"), "--dry-run", "--json"]),

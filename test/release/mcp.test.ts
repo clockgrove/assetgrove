@@ -157,7 +157,7 @@ function normalise(value: unknown): unknown {
       .replace(/("version":\d+,"sha256":)"[0-9a-f]{64}"/g, '$1"<signed>"')
       // An annotation's id hashes its creation time.
       .replace(/#[0-9a-f]{16}/g, "#<annotation>")
-      // A scripted request's index is its arrival order, which concurrent calls (#887) may swap
+      // A scripted request's index is its arrival order, which concurrent calls may swap
       // between two runs, as identity eval's two identical cases do; the kind of request stays.
       .replace(/"requestId":"(scripted-[a-z-]+)-\d+"/g, '"requestId":"$1-<n>"')
       // doctor's server says which process answered: "server" over MCP, "cli" from the shell.
@@ -1396,7 +1396,7 @@ export default {
   { tool: "extensions", prepare: async () => ({}) },
   {
     tool: "doctor",
-    // The target has no Git LFS hooks set, which blocks only a push (#1199): doctor is ready, exit 0.
+    // The target has no Git LFS hooks set, which blocks only a push: doctor is ready, exit 0.
     exitCode: 0,
     prepare: async () => {
       const profile = join(work, "library-profile.json");
@@ -1520,7 +1520,7 @@ async function compareRow(row: Row): Promise<void> {
     );
     assert.deepEqual(carried, contents, label);
   } else if (row.tool === "doctor") {
-    // doctor reports which process it ran in (#940): the server over MCP, the CLI otherwise;
+    // doctor reports which process it ran in: the server over MCP, the CLI otherwise;
     // every other field is the same.
     const server = (result.structuredContent as { server: Doc }).server;
     assert.equal(server["from"], "server", label);
@@ -1592,7 +1592,7 @@ test("the requiresUserInteraction mark follows confirm, and headless settings li
   );
   for (const tool of (await headless.listTools()).tools) {
     const command = spec(tool.name);
-    // A tool whose every call is person-only stays marked under headless settings (#1194).
+    // A tool whose every call is person-only stays marked under headless settings.
     if (command.personOnly === true) assert.equal(tool._meta?.[MARK], true, tool.name);
     else if (
       command.confirm === "spend" ||

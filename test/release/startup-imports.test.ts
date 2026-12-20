@@ -1,4 +1,4 @@
-// Short commands start fast (#583): --help, --version and ls load no provider or codec SDK, which
+// Short commands start fast: --help, --version and ls load no provider or codec SDK, which
 // load at their use sites instead. A module-load hook in each child process records every package
 // a module resolves to.
 import "../fixtures/env.ts";

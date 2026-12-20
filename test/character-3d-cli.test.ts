@@ -164,7 +164,7 @@ test("--dry-run forecasts every 3D call with no key, within $5 for 4 candidates"
   assert.equal(doc(over)["error"].code, "cap_refused");
 });
 
-test("the 3D generators read the schema the skill's spec guide is rendered from, and its examples stage (#1212)", async () => {
+test("the 3D generators read the schema the skill's spec guide is rendered from, and its examples stage", async () => {
   const guide = (
     await readFile(
       fileURLToPath(new URL("../skills/assetgrove/references/specs-3d.md", import.meta.url)),
@@ -208,7 +208,7 @@ test("the 3D generators read the schema the skill's spec guide is rendered from,
   }
 });
 
-test("--dry-run says of each requested clip family whether it is delivered, mapped or missing (#1090)", async () => {
+test("--dry-run says of each requested clip family whether it is delivered, mapped or missing", async () => {
   const planOf = async (w: { base: string[] }) => {
     const r = await cli(["stage", ...w.base, "--dry-run", "--candidates", "2", "--json"]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -305,7 +305,7 @@ test("enforce never filters a 3D character on identity: it scores in shadow and 
     ["model3d", "model3d-facing", "rig3d", "clips3d", "identity"],
   );
   // The side-by-side picture shows both candidates; once c1's staged bytes change it shows what is
-  // no longer there, so the run lists it no more (#1197).
+  // no longer there, so the run lists it no more.
   const runDir = join(w.runs, run["runId"]);
   const shared = async () => {
     const found = await runPreviews(runDir);
@@ -429,7 +429,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
   );
   assert.equal(p.calls[0].parameters.maxTriangles, 40000, "the triangle budget is sent");
 
-  // What the run paid for and cannot use (#1090): the one decision that left moonwalk missing,
+  // What the run paid for and cannot use: the one decision that left moonwalk missing,
   // made once by the first candidate and listed by all four.
   const paid = { operation: "clip-map", model: p.calls[3].model, requestId: p.calls[3].requestId };
   assert.deepEqual(p.parameters.missingClips[0].decision, { ...paid, costUsd: 0.00003 });
@@ -455,9 +455,9 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
     assert.ok(renders.includes(view), view);
   }
   assert.equal(renders.filter((n) => n.startsWith("clip-idle-")).length, 4);
-  // The phone preview (#1087): in the stage result's artifacts, and in the pick form's previews
+  // The phone preview: in the stage result's artifacts, and in the pick form's previews
   // after the candidate's turntable beside its references and before its clip as a loop to play
-  // (#1079); the stage result lists every candidate's.
+  //; the stage result lists every candidate's.
   assert.ok(c1.artifacts.includes("c1-character-3d/fern-c1.usdz"));
   const dir = join(w.runs, run["runId"], "c1-character-3d");
   const form = await pickRequest({
@@ -709,7 +709,7 @@ test("over budget fails with the measured value, and the rejection keeps its cos
   assert.match(failed.reason, /^triangles \d+ over the budget of 100$/);
   assert.ok(run["rejections"][0].costUsd > 0);
   assert.ok(existsSync(join(w.runs, run["runId"], run["rejections"][0].artifacts[0])));
-  // The failed run's cost, totalled (#1090): both rejected candidates, and the missing family's
+  // The failed run's cost, totalled: both rejected candidates, and the missing family's
   // decision counted once, inside the rejected candidate that made it.
   const unusable = run["unusableSpend"];
   const costs = run["rejections"].map((x: { costUsd: number }) => x.costUsd);
@@ -842,7 +842,7 @@ test("a profile without model3d, or a spec without a gait, is refused before any
   assert.match(doc(t)["error"].message, /tier "phone" is not declared in model3d\.tiers/);
 });
 
-test("a subject the bible shows no front view of is refused at the plan step, dry run and run alike (#1082)", async () => {
+test("a subject the bible shows no front view of is refused at the plan step, dry run and run alike", async () => {
   // The world's references declare front, left and back; each case keeps or changes some.
   const withReferences = async (edit: (refs: BibleReference[]) => BibleReference[]) => {
     const w = await world();
@@ -884,7 +884,7 @@ test("a subject the bible shows no front view of is refused at the plan step, dr
   );
 });
 
-test("a character-3d spec that names a tier sends the profile's triangle budget, not the tier's (#662)", async () => {
+test("a character-3d spec that names a tier sends the profile's triangle budget, not the tier's", async () => {
   const model3d = profile3d().model3d;
   const w = await world(
     { tier: "desktop" },

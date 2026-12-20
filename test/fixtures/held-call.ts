@@ -1,6 +1,6 @@
 /**
  * A `stage` call on a synthetic world that answers running through the real early-answer path
- * (#1184): its scripted provider is held past ANSWER_WITHIN_MS under a mocked clock. `beforeStart`
+ *: its scripted provider is held past ANSWER_WITHIN_MS under a mocked clock. `beforeStart`
  * runs once the server is up, before the call; `beforeEnd` runs before the provider is released;
  * `runs_result` then collects the call.
  */

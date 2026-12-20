@@ -1,5 +1,5 @@
 /**
- * Route provider options in a call's identity (issue #402): they enter the call key and the
+ * Route provider options in a call's identity: they enter the call key and the
  * request digest only where they differ from the default route of the route's own provider, so
  * core's own Tripo and look-dev routes keep the keys they always had.
  */

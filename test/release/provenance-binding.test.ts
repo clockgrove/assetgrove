@@ -1,5 +1,5 @@
 /**
- * A provenance file named with media is the record of that media (assetgrove#286): hand-off binds
+ * A provenance file named with media is the record of that media: hand-off binds
  * the record to the bytes it writes, and `lod`, `rig`, `look-dev` and `fix-frame` refuse a record
  * that is not the media's own.
  */

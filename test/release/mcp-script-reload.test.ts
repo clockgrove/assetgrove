@@ -1,7 +1,7 @@
 /**
  * A long-lived `assetgrove mcp --provider-script <file>` session runs the script's current approved
  * code: after the file is rewritten and approved again, the next call in the same session runs the
- * new code, not the module the process imported first (issue #584).
+ * new code, not the module the process imported first.
  */
 import "../fixtures/env.ts";
 import { approve } from "../fixtures/env.ts";

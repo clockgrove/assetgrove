@@ -1,4 +1,4 @@
-// The timed quick start (issue #549, scripts/quick-start.ts): the doc and the marker list agree, so
+// The timed quick start (scripts/quick-start.ts): the doc and the marker list agree, so
 // the release run executes the doc as written. The run itself needs the packed release and Godot,
 // so quick-start.yml runs it; this checks what it reads from the doc on every pull request.
 import assert from "node:assert/strict";

@@ -1,5 +1,5 @@
 /**
- * The built CLI bundled into one file (#1041): esbuild bundles `dist/cli.js`, and `look sample` run
+ * The built CLI bundled into one file: esbuild bundles `dist/cli.js`, and `look sample` run
  * from that bundle, where no `node_modules` holds colorjs.io, prints the tokens of the unbundled
  * CLI. A dependency loaded by a specifier a bundler cannot follow is missing from the bundle.
  */

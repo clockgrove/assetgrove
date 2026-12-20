@@ -1,5 +1,5 @@
 /**
- * Reading Aseprite files (#470): frames are composited from visible normal image layers with layer
+ * Reading Aseprite files: frames are composited from visible normal image layers with layer
  * and cel opacity, indexed and grayscale files decode, and layers the reader cannot honour are
  * refused by name with exit 2.
  */

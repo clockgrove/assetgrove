@@ -1,5 +1,5 @@
 /**
- * A synthetic asset library for the asset tree tests (issue #234): a Git repository with the
+ * A synthetic asset library for the asset tree tests: a Git repository with the
  * profile `init` writes, a library root `assets/` holding cards, review records, provenance and
  * media, and a runs directory. Every image is drawn here; nothing is private.
  *

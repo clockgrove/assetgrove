@@ -505,7 +505,7 @@ test("attended pick: no TTY exits 8 pending; confirm <id> chooses the candidate 
   assert.equal(doc(picked)["confirmation"].choice, "c1");
 });
 
-test("attended pick with --profile and a manifest-only change: confirm <id> rebuilds the same request (#659)", async () => {
+test("attended pick with --profile and a manifest-only change: confirm <id> rebuilds the same request", async () => {
   const { world, flags } = await stageRequest();
   approve(passingScript);
   gitTarget(world.targetDir);

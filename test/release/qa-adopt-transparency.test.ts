@@ -1,5 +1,5 @@
 /**
- * `library adopt`'s transparency check (issue #321): a hand edit is held to the alpha rule of the
+ * `library adopt`'s transparency check: a hand edit is held to the alpha rule of the
  * asset's own style and to the transparency of the version it replaces, while a generated
  * candidate is checked as before.
  */

@@ -191,7 +191,7 @@ test("the facing decision is forecast for every candidate", async () => {
   assert.equal(plan.calls, plan.perCandidate.length * 2);
 });
 
-test("the clip calls of one candidate run together after the facing gate and still land in plan order (#878)", async () => {
+test("the clip calls of one candidate run together after the facing gate and still land in plan order", async () => {
   const p = provider("90");
   const seen = overlapPeak(p, "animateModel");
   const clips = { ...spec, clips: ["walk", "run"] } as AssetSpec;

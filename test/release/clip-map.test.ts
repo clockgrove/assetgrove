@@ -98,7 +98,7 @@ test("an answer outside the options is a provider error", async () => {
   );
 });
 
-test("concurrent candidates' decision is made by the lowest-indexed that asks, whichever asks first (#878)", async () => {
+test("concurrent candidates' decision is made by the lowest-indexed that asks, whichever asks first", async () => {
   const spec = character("biped", ["attack"]);
   const answers = { attack: { choice: "slash", probability: 0.8 } };
   const [first, second] = [fake(answers, 0), fake(answers, 1)];

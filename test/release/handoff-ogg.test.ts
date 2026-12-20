@@ -1,5 +1,5 @@
 /**
- * Ogg renditions for packs (#521): `context.audio.oggRendition` builds the deterministic, marked
+ * Ogg renditions for packs: `context.audio.oggRendition` builds the deterministic, marked
  * Ogg a rendition makes, and a hand-off gives an Ogg a preset writes a C2PA sidecar beside it.
  */
 import "../fixtures/env.ts";

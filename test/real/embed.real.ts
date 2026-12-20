@@ -1,5 +1,5 @@
 /**
- * Real check of hosted search embeddings (issue #242, design section 7.7): a few images and one
+ * Real check of hosted search embeddings (design section 7.7): a few images and one
  * query embedded through the gateway's embeddings route, `google/gemini-embedding-2`, which puts
  * images and text in one space, under the shared budget of test/real/budget.ts. Every call goes
  * through `Caller.embed`, so each is reserved against the run cap and the ledger. Skips without

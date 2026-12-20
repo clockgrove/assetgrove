@@ -394,8 +394,8 @@ test("the settings_change input schema names no adapter, route, pack-settings or
     "environment",
     "commands",
   ];
-  // extensions only proposes packages for a person to confirm (#933), and allowEnvironment only the
-  // refused variables a cloud session's proxy sets (#1089); pack settings stay hand edits.
+  // extensions only proposes packages for a person to confirm, and allowEnvironment only the
+  // refused variables a cloud session's proxy sets; pack settings stay hand edits.
   assert.ok(names.includes("allowEnvironment"));
   for (const name of names.filter((n) => n !== "extensions" && n !== "allowEnvironment")) {
     assert.ok(!forbidden.includes(name), name);

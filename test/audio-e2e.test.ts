@@ -1,5 +1,5 @@
 /**
- * Core's audio kinds end to end (#481, acceptance 4, 5 and 8), on the scripted audio provider
+ * Core's audio kinds end to end (acceptance 4, 5 and 8), on the scripted audio provider
  * (test/fixtures/audio-script.ts) in a temporary Git repository: an `sfx`, an `ambience` loop, a
  * music loop, a track and a cue each go through staging, preview, a person's pick and library check,
  * once through the CLI and once through the MCP server. The `stage` JSON carries each candidate's
@@ -372,7 +372,7 @@ const stopping = () => {
   appendFileSync(events, "audio\\n");
   return false;
 };
-// Candidates' calls are made together (#878): the stopping call fails, and the run is killed on
+// Candidates' calls are made together: the stopping call fails, and the run is killed on
 // the next turn, once the first call's answer is journaled and before anything is staged.
 export default { ...base, paid: true, audio: (r, i) => {
   if (!stopping()) return base.audio(r, i);

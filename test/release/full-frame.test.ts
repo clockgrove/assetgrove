@@ -1,5 +1,5 @@
 /**
- * A still can be a whole opaque scene (#954): `fullFrame` in the plan and the request digest, the
+ * A still can be a whole opaque scene: `fullFrame` in the plan and the request digest, the
  * opaque request, the delivered file with no background removal, its QA record and provenance, the
  * composition default, and a plain still pinned byte for byte to the base commit.
  */
@@ -95,7 +95,7 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
   const pins = async (profile: TargetProfile | undefined, routes: Routes) => {
     const { run, provider } = await stageOne(plain, profile, { routes });
     const c = run.candidates[0]!;
-    // #1013's records are Nano Banana 3's one addition, as it draws transparency and is asked for
+    // The records are Nano Banana 3's one addition, as it draws transparency and is asked for
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
     // cut-out beside `cutout`. gpt-image-2, which cannot, records, asks and calls exactly as before.
     const native = routes !== gpt;
@@ -121,8 +121,8 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
     style: { alpha: { mode: "binary" }, color: { rule: "palette" } },
   });
   assert.deepEqual(
-    // The flat layout (gpt-image-2) on both profiles, pinned on 90889ec, and the labelled layout
-    // (Nano Banana 3), pinned on main at a7d469a, after #918 changed it.
+    // The flat layout (gpt-image-2) on both profiles and the labelled layout (Nano Banana 3), as
+    // pinned.
     [await pins(undefined, gpt), await pins(styled, gpt), await pins(undefined, nb3)],
     [
       [

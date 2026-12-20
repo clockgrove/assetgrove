@@ -1,5 +1,5 @@
 /**
- * A card's model-written summary (#432): parsed from a model's reply as plain data, recorded in
+ * A card's model-written summary: parsed from a model's reply as plain data, recorded in
  * `verified` as a `process:` entry naming the operation and model, kept on machine-field rewrites
  * only while the card still holds its text, and a person's text is never taken for a summary.
  */

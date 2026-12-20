@@ -1,5 +1,5 @@
 /**
- * settings change --extension (issue #933): a person's confirmation adds an extension package to
+ * settings change --extension: a person's confirmation adds an extension package to
  * the developer settings' extensions list. The package is checked from the project before anything
  * is asked, the confirmation names it with its version, an already-listed package is unchanged, and
  * the pack then loads and its setup runs.

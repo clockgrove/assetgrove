@@ -1,6 +1,6 @@
 /**
  * Writes order after the record's latest stamp, a pick re-checks under the lock, one lock guards a
- * library outside Git, and candidate annotations queue (issue #348).
+ * library outside Git, and candidate annotations queue.
  */
 import { stateDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

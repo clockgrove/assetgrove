@@ -1,5 +1,5 @@
 /**
- * Synthetic matted frames for the edge-halo check's fringe measure (#548), each with its label and
+ * Synthetic matted frames for the edge-halo check's fringe measure, each with its label and
  * why beside it. Every case is a figure on a known backdrop, as a matte leaves it, with the
  * provenance transforms a matte records, so the check reads the background as it does in use.
  * The pixels are made by arithmetic alone (no randomness), so every run sees the same bytes.
@@ -201,7 +201,7 @@ export function fringedStill(size: number, withRim = true): Raster {
 /**
  * Pixel art as a model draws it for a binary-alpha, palette profile: a 32-pixel figure, each art
  * pixel `cell` px square, with a one-pixel outline darker than its body, on an opaque `backdrop`
- * (#779). Nothing of the backdrop is left on the figure; on a dark backdrop the outline is closer
+ *. Nothing of the backdrop is left on the figure; on a dark backdrop the outline is closer
  * to it than to the body, as a drawn outline is.
  */
 export function outlinedSprite(cell: number, backdrop: Rgb): Raster {

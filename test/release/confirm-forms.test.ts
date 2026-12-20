@@ -1,5 +1,5 @@
 /**
- * Issue #1186: every kind of confirmation reads in a form as one plain decision. The requests come
+ * Every kind of confirmation reads in a form as one plain decision. The requests come
  * from the real commands (stage, pick, pick --batch, approve, settings change and an unapproved
  * validator), each asked of an injected port that records it and answers yes.
  */
@@ -141,7 +141,7 @@ test("every kind of confirmation form opens with one plain question within the f
   assert.deepEqual([...kinds].sort(), ["approve", "batch", "command", "pick", "settings", "spend"]);
 });
 
-test("review of #1186: records and settings tokens are unchanged by what a form shows", async () => {
+test("records and settings tokens are unchanged by what a form shows", async () => {
   const base = { kind: "command" as const, id: "f".repeat(64), summary: "run a validator" };
   const odd: ConfirmRequest = {
     ...base,
@@ -170,7 +170,7 @@ test("review of #1186: records and settings tokens are unchanged by what a form 
   assert.equal(editedChange(proposed, { acknowledgeBlobs: "abcdef0" }).acknowledgeBlobs, undefined);
 });
 
-test("review of #1190: labels and supplier terms show whole; a Windows certificate shows its file name", async () => {
+test("labels and supplier terms show whole; a Windows certificate shows its file name", async () => {
   writeSettings({ headless: undefined });
   const asked: ConfirmRequest[] = [];
   const port = recordingPort(asked);

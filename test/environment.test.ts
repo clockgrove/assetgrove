@@ -221,7 +221,7 @@ test("the server starts with HTTPS_PROXY set and not allowed; a command that sen
   assert.equal(server.code, 0, server.stderr);
   assert.equal(server.stdout, "");
 
-  // A dry run sends no key (#1140): its forecast comes with the refusal as a notice.
+  // A dry run sends no key: its forecast comes with the refusal as a notice.
   const dry = await cli(await stageArgs(), { env });
   assert.equal(dry.code, 0, dry.stdout);
   const forecast = JSON.parse(dry.stdout) as {

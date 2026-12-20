@@ -1,5 +1,5 @@
 /**
- * Loop points in an audio master (#521): `encodeWav` writes a RIFF `smpl` chunk, `readWavLoop`
+ * Loop points in an audio master: `encodeWav` writes a RIFF `smpl` chunk, `readWavLoop`
  * reads it back, the ambience and music-loop kinds carry it, and the mark and the C2PA signature
  * keep it.
  */

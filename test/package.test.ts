@@ -232,7 +232,7 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     assert.equal(doc.ok, true);
     assert.ok(doc.plan.calls > 0);
 
-    // A profile names a shipped rig template and walk (#1083): the installed bin resolves both
+    // A profile names a shipped rig template and walk: the installed bin resolves both
     // inside its own package and rigs a model with them, with no template file in the project.
     const rigged = join(install, "rigged");
     await mkdir(rigged);

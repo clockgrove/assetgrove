@@ -1,4 +1,4 @@
-/** Tripo spend in credits (#1195): the #1070 replay, three tasks that consumed 390 credits in all. */
+/** Tripo spend in credits: the replay, three tasks that consumed 390 credits in all. */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";

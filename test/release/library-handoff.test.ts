@@ -1,6 +1,5 @@
 /**
- * Every hand-off writes the library beside the media, under the one library write lock (issue
- * #231; docs/library.md): the review record, the card, each index.md and the folder's log.md.
+ * Every hand-off writes the library beside the media, under the one library write lock (docs/library.md): the review record, the card, each index.md and the folder's log.md.
  * These run the real CLI and the real write-families into temporary Git repositories.
  */
 import "../fixtures/env.ts";

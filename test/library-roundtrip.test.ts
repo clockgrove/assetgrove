@@ -1,5 +1,5 @@
 /**
- * The Phase 2 gate's round trip (issue #244), run through the real CLI on the scripted provider in
+ * The Phase 2 gate's round trip, run through the real CLI on the scripted provider in
  * a temporary Git repository. A library is built by real stages and picks (two stills, a sprite
  * strip, a 3D asset); a person's change is requested on a box region and a mask file of a still,
  * on a frame of the strip and on a view of the 3D asset; each request's answer is picked and each

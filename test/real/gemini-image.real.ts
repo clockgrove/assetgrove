@@ -1,10 +1,10 @@
 /**
- * The gateway's Gemini image models (#862): one real call per image operation on Nano Banana 3,
+ * The gateway's Gemini image models: one real call per image operation on Nano Banana 3,
  * and one each on Nano Banana 2.1 and Gemini 3 Pro Image, through the product's Caller under the
  * shared budget of test/real/budget.ts. Each call must produce a candidate. Each also measures
  * whether the gateway honours the options sent: the output's aspect ratio and size tier, and on
  * one `still` row a transparent background asked for through the route's `providerOptions`. Each
- * call settles at or under its own reservation and records its reported token counts (#869).
+ * call settles at or under its own reservation and records its reported token counts.
  * Skips without VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay).
  */
 import assert from "node:assert/strict";
@@ -44,10 +44,10 @@ const red = () => disc("reference", [220, 30, 30]);
 const prop = "a small round wooden stool, simple game prop illustration, plain background";
 
 // The 2K sheet row runs first: each Nano Banana 3 row forecasts about $0.53 against the run cap
-// (thinking at its output maximum, #869), so the acceptance row is the one least exposed to it.
+// (thinking at its output maximum), so the acceptance row is the one least exposed to it.
 const rows: Row[] = [
   {
-    // A 2K sheet with references, as the #867 bench sent: its thinking ran past the cap (#869).
+    // A 2K sheet with references, as the bench sent: its thinking ran past the cap.
     model: NB3,
     operation: "sheet",
     size: "1536x1024",
@@ -132,7 +132,7 @@ for (const row of rows) {
     assert.ok(record);
     assert.equal(record.requestIdSource, "provider");
     assert.equal(record.costSource, "provider");
-    // Settled at or under the call's own reservation, so it leaves no spend hold (#869).
+    // Settled at or under the call's own reservation, so it leaves no spend hold.
     assert.equal(reserved.length, 1);
     assert.ok(record.costUsd <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
     if (row.operation === "sheet")

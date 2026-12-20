@@ -136,7 +136,7 @@ test("edgeFringeShare is validated as a share", () => {
 });
 
 test("on a styled binary-alpha strip, as qa and fix-frame read it, a drawn outline is not a fringe", () => {
-  // The 32 × 32 sprite as the style left it: the dark backdrop cut out, the outline kept (#779).
+  // The 32 × 32 sprite as the style left it: the dark backdrop cut out, the outline kept.
   const frame = outlinedSprite(1, [40, 40, 40]);
   for (let i = 0; i < frame.data.length; i += 4) {
     if (frame.data[i] === 40 && frame.data[i + 1] === 40) frame.data.fill(0, i, i + 4);

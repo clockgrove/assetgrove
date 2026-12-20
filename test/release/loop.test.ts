@@ -105,7 +105,7 @@ async function exists(path: string): Promise<boolean> {
 test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, the pick lands pending with provenance and the target validator accepts it", async () => {
   const world = await syntheticWorld();
 
-  // Key pose first (owner decision): the author stages a still of the pose and chooses one.
+  // Key pose first: the author stages a still of the pose and chooses one.
   const poseProvider = scriptedProvider({ imageCostUsd: 0.04, visionCostUsd: 0.01 });
   const poseSpec: AssetSpec = {
     kind: "still",
@@ -157,7 +157,7 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   }
 
   // Only passing candidates are staged, each with the reason it passed. The second vision verdict
-  // fails, and candidates finish in any order (#878).
+  // fails, and candidates finish in any order.
   const rejected = run.rejections?.[0]?.id as string;
   const ids = ["c1", "c2", "c3", "c4"].filter((id) => id !== rejected);
   assert.deepEqual(
@@ -165,7 +165,7 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
     ids,
   );
   assert.equal(run.filtered, 1);
-  // The filtered candidate is not staged, but the run keeps its strip and reasons (#779).
+  // The filtered candidate is not staged, but the run keeps its strip and reasons.
   assert.deepEqual(
     run.rejections?.map((r) => [r.id, r.file]),
     [[rejected, `${rejected}.png`]],
@@ -253,20 +253,20 @@ test("each call reserves before it is made, so spend reported above the estimate
   assert.match(run.stopped ?? "", /refused/);
   assert.ok(provider.calls.length < 32);
   // Every call made fitted its estimate in the cap; only the overruns above the estimate of the
-  // calls in flight together can show (#878, the owner's decision in docs/decisions.md).
+  // calls in flight together can show (docs/decisions.md, "Concurrent provider calls: no pool cap without a measured rate").
   assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
   const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });
   await call.image("still", "p", []);
   const { model } = defaultRoutes.still;
-  // A Nano Banana 3 call reserves its own forecast at its size tier and references (#1020).
+  // A Nano Banana 3 call reserves its own forecast at its size tier and references.
   const reservedUsd = imageForecastUsd(defaultRoutes.still.imageModel!, {
     promptBytes: 1,
     references: 0,
     imageSize: "1K",
   });
   const { edit } = defaultRoutes; // the strip's frames
-  // Each edit reserves its own forecast from the prompt and references it sends (#1020).
+  // Each edit reserves its own forecast from the prompt and references it sends.
   const forecasts = provider.calls
     .map((c) => c.request as ImageRequest)
     .filter((r) => r.model === edit.model && r.prompt.includes("frame "))
@@ -590,7 +590,7 @@ test("a stopped job ends the run: no other candidate submits a new paid job", as
     assert.match(error.message, /unknown state/);
     return true;
   });
-  // Only the jobs submitted together with the stopped one were submitted, each once (#878).
+  // Only the jobs submitted together with the stopped one were submitted, each once.
   assert.equal(new Set(submitted).size, submitted.length);
   assert.equal(submitted.length, seen.peak);
 });
@@ -636,7 +636,7 @@ test("stage held by a spend hold collects its submitted job, then exits 3 spend_
         },
         status: () => Promise.resolve(status),
         result: async (handle: string, request: ImageRequest) => {
-          // Answers once candidate 2 has met the hold, so candidate 1 is stopped by it (#1023).
+          // Answers once candidate 2 has met the hold, so candidate 1 is stopped by it.
           for (let turn = 0; ; turn++) {
             assert.ok(turn < 10_000, "candidate 2 met the hold");
             await new Promise((resolve) => setImmediate(resolve));
@@ -741,7 +741,7 @@ test("candidates generate in parallel, and their results, order and call records
   assert.equal(new Set(ids).size, 16, "each candidate records its own calls");
 });
 
-test("a fatal candidate's refused run records the earlier candidates: staged, or stopped mid-generation (#878)", async () => {
+test("a fatal candidate's refused run records the earlier candidates: staged, or stopped mid-generation", async () => {
   const world = await syntheticWorld();
   const provider = scriptedProvider();
   // c1 finishes its calls before c3's job stops; c2 is still generating then. Each still call

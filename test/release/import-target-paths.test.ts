@@ -1,5 +1,5 @@
 /**
- * An import's provenance never records a path that leaves the target (#802): a sheet from outside
+ * An import's provenance never records a path that leaves the target: a sheet from outside
  * it is named by its file name and sha256, and `library check` flags a record that climbs out.
  */
 import "../fixtures/env.ts";
@@ -96,7 +96,7 @@ test("library check reports a committed provenance whose source path leaves the 
     return problems.map((p) => p.code);
   };
   assert.deepEqual(await codes(), []);
-  // A record written before #802: the sheet named by a path that climbs out of the target.
+  // A record written before the target-path rule: the sheet named by a path that climbs out of the target.
   const path = join(target, "assets/source/fern/walk-right.provenance.json");
   const record = JSON.parse(await readFile(path, "utf8"));
   const { name, ...sheet } = record.sheet;
@@ -113,7 +113,7 @@ test("a hand-off names a bible reference from the record's folder, and a source 
       // A bible reference inside the target, resolved against the bible's folder.
       referenceLicenses: [
         { path: join(target, "art/refs/hero.png"), role: "turnaround", license: "CC0-1.0" },
-        // Records from before #802: relative to the bible's folder, or the working directory.
+        // Records from before the target-path rule: relative to the bible's folder, or the working directory.
         { path: "../../../shared/hero.png", role: "anchor", license: "CC0-1.0" },
       ],
       sheet: { path: "../sheets/sheet.png", sha256: "ab", mediaType: "image/png", tool: "pen" },

@@ -1,5 +1,5 @@
 /**
- * Image calls state every output option and are checked against what came back (#915): one real
+ * Image calls state every output option and are checked against what came back: one real
  * call per image route that states options, through the product's Caller under the shared budget of
  * test/real/budget.ts. Each call's provenance must hold the asked settings beside what the provider
  * reports and what the image is, with no mismatch, and settle within its own reservation. One
@@ -175,7 +175,7 @@ for (const row of rows) {
     // Provenance keeps the mismatch with both values.
     if (row.mismatch !== undefined)
       assert.deepEqual(named(record.output.mismatches), [row.mismatch]);
-    // Settled at or under the call's own reservation, so the run's cap holds (#869).
+    // Settled at or under the call's own reservation, so the run's cap holds.
     assert.equal(reserved.length, 1);
     assert.ok(record.costUsd <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
   });

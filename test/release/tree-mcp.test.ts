@@ -1,5 +1,5 @@
 /**
- * The asset tree over the official MCP client on stdio (issue #234, design section 2): every folder
+ * The asset tree over the official MCP client on stdio (design section 2): every folder
  * address of a fixture library reads as JSON children (at most 200 per read, with a next address)
  * plus the root's index.md; resources/list paginates folder and card addresses; ls and cat as
  * tools return the documents resources/read returns; a subscribed run folder gets

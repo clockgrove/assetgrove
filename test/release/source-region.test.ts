@@ -1,5 +1,5 @@
 /**
- * A source image's region named with its path (#926): `<file>#xywh=…` crops the file, the command
+ * A source image's region named with its path: `<file>#xywh=…` crops the file, the command
  * sees only the box, records name the file's sha256 with the region, a bad region exits 2 naming
  * the option before anything is spent or written, and a file named exactly as written wins.
  */

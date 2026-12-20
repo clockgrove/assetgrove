@@ -1,5 +1,5 @@
 /**
- * The `video` call kind (#821): one image-to-video call reserves the route's estimate and records
+ * The `video` call kind: one image-to-video call reserves the route's estimate and records
  * the first frame's hash; a budget under the estimate refuses before the provider is called.
  */
 import assert from "node:assert/strict";

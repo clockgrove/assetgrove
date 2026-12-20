@@ -1,5 +1,5 @@
 /**
- * `library check`, `library rebuild`, `library stats` and `library drift` (issue #233), run through
+ * `library check`, `library rebuild`, `library stats` and `library drift`, run through
  * the real CLI on libraries built by real picks in temporary Git repositories.
  */
 import "../fixtures/env.ts";
@@ -285,7 +285,7 @@ test("a check on an empty library, a hand-edited resource and a deleted provenan
   assert.equal((await l.lib("check")).code, 0);
 });
 
-test("check reports an earlier review record and credits report instead of reading them forward, and rebuild rewrites only the credits report (#799)", async () => {
+test("check reports an earlier review record and credits report instead of reading them forward, and rebuild rewrites only the credits report", async () => {
   const l = await library(["lantern"]);
   const review = join(dir(l), "lantern.review.json");
   const reviewText = await text(review);
@@ -453,7 +453,7 @@ test("library stats counts by kind and state and gives the share of change reque
   await mkdir(join(l.world.dir, "unused"), { recursive: true });
 });
 
-test("a pick whose profile embeds provenance in the manifest, over a version with a provenance file of its own, needs no rebuild and keeps the current version's bible and time (#349)", async () => {
+test("a pick whose profile embeds provenance in the manifest, over a version with a provenance file of its own, needs no rebuild and keeps the current version's bible and time", async () => {
   const l = await library(["lantern"]);
   const beside = join(dir(l), "lantern.png.provenance.json");
   const stale = JSON.parse(await text(beside)) as Doc;
@@ -489,7 +489,7 @@ test("a pick whose profile embeds provenance in the manifest, over a version wit
   }
 });
 
-test("rebuild run twice on the round-trip fixture library changes nothing the second time (#349)", async () => {
+test("rebuild run twice on the round-trip fixture library changes nothing the second time", async () => {
   const fixture = fixtureLibrary();
   const rebuild = () =>
     cli([
@@ -521,7 +521,7 @@ test("rebuild run twice on the round-trip fixture library changes nothing the se
   assert.deepEqual(doc(second)["problems"], doc(first)["problems"]);
 });
 
-test("a neighbour's card or review record with conflict markers keeps the folder's index and log rows through rebuild and through a pick of another asset, and is named (#349)", async () => {
+test("a neighbour's card or review record with conflict markers keeps the folder's index and log rows through rebuild and through a pick of another asset, and is named", async () => {
   const l = await library();
   // The library root is the asset folder: its log also carries the bible lines.
   const indexPath = join(dir(l), "index.md");
@@ -609,7 +609,7 @@ test("a neighbour's card or review record with conflict markers keeps the folder
   }
 });
 
-test("an unreadable card whose folder's index.md does not parse either leaves that index as it is, reported, through rebuild and a pick of another asset (#349)", async () => {
+test("an unreadable card whose folder's index.md does not parse either leaves that index as it is, reported, through rebuild and a pick of another asset", async () => {
   const l = await library();
   const indexPath = join(dir(l), "index.md");
   const cardPath = join(dir(l), "torch.md");
@@ -657,7 +657,7 @@ test("an unreadable card whose folder's index.md does not parse either leaves th
   assert.equal((await l.lib("check")).code, 0);
 });
 
-test("a notes file whose front matter only mentions Game Asset is not a card, and does not hide a folder's mismatch (#375)", async () => {
+test("a notes file whose front matter only mentions Game Asset is not a card, and does not hide a folder's mismatch", async () => {
   const l = await library(["lantern"]);
   await writeFile(
     join(dir(l), "naming.md"),

@@ -1,5 +1,5 @@
 /**
- * Generated pixel art is resampled onto its true pixel grid before the checks (#823): `regrid`
+ * Generated pixel art is resampled onto its true pixel grid before the checks: `regrid`
  * detects the art-pixel size and offset and samples one colour per art pixel, an image with no grid
  * passes unchanged with the reason recorded, and `stage` under `style.rendering: "pixel"` runs it
  * before `apply-style`, records it, and judges the strip with the `pixel-grid` check.
@@ -154,7 +154,7 @@ test("pixel-grid fails a frame whose grid was found and refused, and names why a
   assert.ok(refused.reason.includes("12 image pixels wide but 20 tall"), refused.reason);
 });
 
-test("pixel art at the frame's size or under is placed whole at scale 1; one pixel over fails pixel-fit, not pixel-grid (#872)", () => {
+test("pixel art at the frame's size or under is placed whole at scale 1; one pixel over fails pixel-fit, not pixel-grid", () => {
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 32, height: 32 };
   for (const side of [31, 32, 33]) {
@@ -193,7 +193,7 @@ function squareArt(side: number, pad = 4) {
   return art;
 }
 
-test("stage fits art drawn finer than the asked art height onto the asked grid, recorded as fit-art (#913)", async () => {
+test("stage fits art drawn finer than the asked art height onto the asked grid, recorded as fit-art", async () => {
   const w = await syntheticWorld();
   const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
   approveProfile(profile, { targetDir: w.targetDir });
@@ -229,7 +229,7 @@ test("stage fits art drawn finer than the asked art height onto the asked grid, 
   assert.equal((candidate.fields["bounds"] as { height: number }).height, 24);
 });
 
-test("the asked art height's band holds whole heights within a sixth, rounded inward (#913)", () => {
+test("the asked art height's band holds whole heights within a sixth, rounded inward", () => {
   assert.deepEqual(artHeightBand(24), [20, 28]);
   assert.deepEqual(artHeightBand(48), [40, 56]);
   // One sixth of 16 is 2.67: 13 and 19 are more than a sixth off.
@@ -243,7 +243,7 @@ test("the asked art height's band holds whole heights within a sixth, rounded in
   }
 });
 
-test("the asked art height's band is a sixth either side: art inside it is kept, finer is resampled, coarser fails pixel-fit naming both sizes (#913)", () => {
+test("the asked art height's band is a sixth either side: art inside it is kept, finer is resampled, coarser fails pixel-fit naming both sizes", () => {
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 48, height: 48 };
   const anchor = { x: 24, y: 47 };
@@ -270,7 +270,7 @@ test("the asked art height's band is a sixth either side: art inside it is kept,
   }
 });
 
-test("a strip's frames share one fit factor, from the tallest, and art still in 2x2 blocks is recovered before it is measured (#913)", () => {
+test("a strip's frames share one fit factor, from the tallest, and art still in 2x2 blocks is recovered before it is measured", () => {
   const style = resolveStyle({ rendering: "pixel" });
   const frame = { width: 48, height: 48 };
   const strip = styleFrames([griddedArt(40), griddedArt(36)], {
@@ -297,7 +297,7 @@ test("a strip's frames share one fit factor, from the tallest, and art still in 
   assert.equal(pixelFitReason(coarse.grid!).passed, false);
 });
 
-test("art with no recovered grid is never resampled to the asked art height: pixel-fit refuses it when too tall (#913)", () => {
+test("art with no recovered grid is never resampled to the asked art height: pixel-fit refuses it when too tall", () => {
   const style = resolveStyle({ rendering: "pixel" });
   // A painted subject (not pixel art) and art already one image pixel per art pixel: no grid found.
   for (const [raster, frame] of [
@@ -321,7 +321,7 @@ test("art with no recovered grid is never resampled to the asked art height: pix
   }
 });
 
-test("a still drawn coarser than asked is redrawn finer, at most twice, then refused by pixel-fit naming both sizes (#913)", async () => {
+test("a still drawn coarser than asked is redrawn finer, at most twice, then refused by pixel-fit naming both sizes", async () => {
   const w = await syntheticWorld();
   const profile: TargetProfile = { ...w.profile, style: { rendering: "pixel" } };
   approveProfile(profile, { targetDir: w.targetDir });

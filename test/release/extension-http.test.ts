@@ -1,5 +1,5 @@
 /**
- * The pack's `http` (#414): a `fetch` that refuses any host outside the adapter's declared hosts
+ * The pack's `http`: a `fetch` that refuses any host outside the adapter's declared hosts
  * and its settings endpoint, re-checking every redirect hop, so a provider-steered URL cannot send
  * a request anywhere else. The test serves two loopback hosts that differ by port.
  */

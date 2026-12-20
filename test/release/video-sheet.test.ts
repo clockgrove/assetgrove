@@ -1,5 +1,5 @@
 /**
- * The video route of generate-sheet (#821): its plan prices the video call; end to end, a scripted
+ * The video route of generate-sheet: its plan prices the video call; end to end, a scripted
  * image-to-video clip of a synthetic figure is decoded by the approved FFmpeg, one loop of the
  * spec's frame count is chosen and imported as a generated sheet is, with its provenance. The end
  * to end test skips without `ffmpeg` on PATH, as the AAC tests do.
@@ -290,7 +290,7 @@ test("--first-frame and --last-frame regions send the boxes and record the file'
   const { keyPose: _keyPose, ...spec } = shelterSpec;
   const { world, base } = await files(spec);
   const clip = await syntheticClip(world.dir);
-  // Two figures side by side (#926): the first frame is the left box, the last frame the right.
+  // Two figures side by side: the first frame is the left box, the last frame the right.
   const poses = createRaster(80, 40);
   for (let y = 10; y < 30; y++)
     for (let x = 0; x < 80; x++)

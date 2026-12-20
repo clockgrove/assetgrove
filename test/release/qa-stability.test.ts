@@ -221,7 +221,7 @@ test("coverage: removing a check from the list while it has no entry fails", () 
   // A copy of src/qa/advisory.json with `holes` taken out of the list.
   const without = ADVISORY_CHECKS.filter((id) => id !== "holes");
   assert.deepEqual(coverageGaps(without, { entries: [] }), ["holes"]);
-  // A qualifying entry for the check's version (2, the typed decision, #376) on the core default
+  // A qualifying entry for the check's version (2, the typed decision) on the core default
   // vision model covers it instead.
   const holes = { checkId: "holes", version: "2" };
   assert.deepEqual(
@@ -275,7 +275,7 @@ test("stage: a failing vision verdict filters only with a qualifying entry for t
 
   const measured = VISION_CHECKS.map((checkId) => entry({ checkId }));
   const filtered = await run(measured);
-  // The first vision verdict fails; candidates finish in any order (#878).
+  // The first vision verdict fails; candidates finish in any order.
   const rejected = filtered.run.rejections?.map((r) => r.id) ?? [];
   assert.equal(rejected.length, 1);
   assert.deepEqual(

@@ -340,7 +340,7 @@ test("the settings step needs a person and the key recipe steps follow per harne
     );
     for (const step of keySteps) assert.equal(step.status, "needs-person", step.id);
     assert.deepEqual(result.json.providers, JSON.parse(JSON.stringify(providerFacts(settings))));
-    // The data-flow notice says how a reference image leaves (#1088).
+    // The data-flow notice says how a reference image leaves.
     const retention = result.json.steps.find((s) => s.id === "notice.retention");
     assert.deepEqual((retention as { referenceImages?: unknown }).referenceImages, {
       orientation: "applied",
@@ -381,7 +381,7 @@ const APPLIED: Record<string, string> = {
   unchanged: "unchanged",
 };
 
-test("init --preview writes nothing, and the same call without it changes exactly the files it listed (#1073)", async () => {
+test("init --preview writes nothing, and the same call without it changes exactly the files it listed", async () => {
   const machine = freshMachine();
   const dir = tempDir();
   await writeFile(join(dir, ".gitignore"), "node_modules/\n");
@@ -474,7 +474,7 @@ test("over MCP with no settings file, init previews and its apply arguments writ
   }
 });
 
-test("with no settings file, init --providers lists each provider's account, key and what it receives, and doctor reports each key (#1074)", async () => {
+test("with no settings file, init --providers lists each provider's account, key and what it receives, and doctor reports each key", async () => {
   const machine = { ...freshMachine(), [TRIPO]: KEY_VALUE };
   const dir = tempDir();
   const asked = ["--providers", "vercel-ai-gateway,tripo"];
@@ -537,7 +537,7 @@ async function confirmOn(machine: Record<string, string>, id: string) {
   }
 }
 
-test("with no settings file, the README's settings change and init's settings step name one provider id, and following them declares its limit with no refused call (#1076)", async () => {
+test("with no settings file, the README's settings change and init's settings step name one provider id, and following them declares its limit with no refused call", async () => {
   const machine = freshMachine();
   const settingsStep = async (more: string[] = []) => {
     const result = await cli(initArgs(tempDir(), "Synthetic world", more), machine);

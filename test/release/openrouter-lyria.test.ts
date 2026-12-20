@@ -1,5 +1,5 @@
 /**
- * Full music tracks from Lyria 4 through OpenRouter (#1115), without a key: the adapter against a
+ * Full music tracks from Lyria 4 through OpenRouter, without a key: the adapter against a
  * scripted stream, core's call against the same, and stage, pick and `library check` on the
  * scripted stand-in serving the Lyria route with a vendor-signed MP3 (a synthetic tone).
  */

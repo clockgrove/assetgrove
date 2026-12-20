@@ -118,7 +118,7 @@ test("hash and array outputs pass the checks; the animation and frameTags cover 
   assert.equal(Array.isArray(b.frames), true);
 });
 
-/** The sha256 of each atlas file this fixture wrote before presets became async (#420). */
+/** The sha256 of each atlas file this fixture wrote before presets became async. */
 const BASE_ATLAS = {
   "atlas-json hash": "6dadf28fd6adcc128e806606a92891735b808eb346a99001226f4041dd67a86c",
   "atlas-json array": "6a128eafbd965bcd9629cc3d4578bfd1709adb449ef6a7d7bf1074d87300e884",

@@ -1,5 +1,5 @@
 {
-  "_source": "GitHub REST responses from assetgrove#1120's end-to-end proof (pull request 3 of a throwaway repository, logins and repository renamed), plus a ChatGPT Codex connector comment's app and user type as GitHub returned them on a public pull request, and a review with its state set to CHANGES_REQUESTED; the write probe's answers (status, message, rate-limit headers) recorded 2026-12-17 from a GitHub Actions job token with and without issues and pull requests write",
+  "_source": "GitHub REST responses from an end-to-end proof (pull request 3 of a throwaway repository, logins and repository renamed), plus a ChatGPT Codex connector comment's app and user type as GitHub returned them on a public pull request, and a review with its state set to CHANGES_REQUESTED; the write probe's answers (status, message, rate-limit headers) recorded from a GitHub Actions job token with and without issues and pull requests write",
   "digest": "908e025ea37967fa342e0b1abfa652c79651cc782ecd79f4af5e6fd9288ba289",
   "other": "9d94633d0be56e8e6707596109e2108a2e8de84e485f4995560d5ad324e071bd",
   "pushes": {

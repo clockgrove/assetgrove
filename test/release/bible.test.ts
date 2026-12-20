@@ -343,7 +343,7 @@ test("switch target-owned presets preserves world palette, locks, anchors and un
   }
 });
 
-// --- Reference licences and the project root (issue #167) ---
+// --- Reference licences and the project root ---
 
 const CLI = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const exec = promisify(execFile);

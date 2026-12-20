@@ -1,5 +1,5 @@
 /**
- * Real check of one set-level audit (issue #243): a three-asset synthetic set with an identity
+ * Real check of one set-level audit: a three-asset synthetic set with an identity
  * lock, audited through the product (`runCommand`, its plan step, confirmation, executor and
  * journal) on the gateway's default routes, under the shared budget of test/real/budget.ts. Before
  * the run the check forecasts the audit's spend from its free plan step and refuses when it does not

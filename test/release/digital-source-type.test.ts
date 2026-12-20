@@ -182,11 +182,11 @@ test("generated Fern strip and model-edited human prop disclose origin through s
     const picked = await pick({ runDir, candidateId: candidate.id, targetDir: world.targetDir });
     assert.equal(picked.validator?.accepted, true);
     // The handed-off file is the staged bytes with the record's calls sha256 added to the mark
-    // (assetgrove#286) and signed C2PA credentials over exactly those.
+    // and signed C2PA credentials over exactly those.
     const handed = await readFile(picked.mediaPath);
     const credentials = await readCredentials(handed, "image/png");
-    // The mark hashes the calls as the written provenance records them, its paths relative (#789)
-    // and a file outside the target by its name (#802).
+    // The mark hashes the calls as the written provenance records them, its paths relative
+    // and a file outside the target by its name.
     const recordDir = dirname(picked.provenancePath ?? picked.manifestPath);
     const written = targetPaths(candidate.provenance, recordDir, world.targetDir);
     const marked = embedDigitalSourceType(staged, "image/png", expected, {

@@ -214,7 +214,7 @@ test("no decisions route exits 2 route_unavailable and no call runs", async () =
   assert.equal(r.code, 2, r.stderr);
   const error = doc(r)["error"];
   assert.equal(error.code, "route_unavailable");
-  // The stage's `cutout` decision (#364) is planned on the same role and resolves before the
+  // The stage's `cutout` decision is planned on the same role and resolves before the
   // prompt policy's, so the refusal names it.
   assert.match(error.message, /cutout operation \(role decisions\)/);
   assert.deepEqual(await events(), []);
@@ -331,7 +331,7 @@ test("import --no-propose --bible makes the one prompt-policy call, and without 
   ];
 
   const bare = doc(await cli([...base, "--dry-run"]));
-  // No prompt text, no check; the sheet's 16 number labels are each one sheet-blob decision (#364).
+  // No prompt text, no check; the sheet's 16 number labels are each one sheet-blob decision.
   assert.deepEqual(
     (bare["jobs"] as PlanJob[]).map((j) => [j.operation, j.count]),
     [["sheet-blob", 16]],

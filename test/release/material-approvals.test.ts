@@ -223,7 +223,7 @@ test("a command run outside its profile's directory runs the approved program an
 }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-material-program-"));
   const work = await mkdtemp(join(tmpdir(), "assetgrove-material-work-"));
-  // A file named after the program the approved argv shows must not run in its place (#768 review).
+  // A file named after the program the approved argv shows must not run in its place.
   await writeFile(join(dir, "node"), "#!/bin/sh\necho planted\n", { mode: 0o755 });
   const ran = await targetCommand(
     ["node", "-e", "console.log(process.argv[1])", "."],

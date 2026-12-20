@@ -1,5 +1,5 @@
 /**
- * Compressed 3D hand-off (#732): meshopt geometry and KTX2 textures, each asked for on its own in
+ * Compressed 3D hand-off: meshopt geometry and KTX2 textures, each asked for on its own in
  * `model3d.handoff`; core's checks measure a compressed `.glb` as the uncompressed one; the output
  * passes the Khronos validator and the same input gives the same bytes.
  */

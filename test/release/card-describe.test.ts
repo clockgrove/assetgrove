@@ -1,5 +1,5 @@
 /**
- * `card describe` (#432): a vision model writes a card's description and tags, recorded as
+ * `card describe`: a vision model writes a card's description and tags, recorded as
  * machine-written in `verified`, never over a person's words. A paid command: plan step, forecast
  * and confirmation, and every call reaches the spend ledger.
  */

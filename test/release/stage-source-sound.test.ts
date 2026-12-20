@@ -1,5 +1,5 @@
 /**
- * A sound the developer already has (#755): synthetic test tones as a WAV, an Ogg and an M4A,
+ * A sound the developer already has: synthetic test tones as a WAV, an Ogg and an M4A,
  * staged with `stage-source` for `sfx`, `ambience` and `music` with no provider and no key, made
  * the kind's master and judged by its exact checks, picked with one `pick --batch` confirmation into
  * the audio hand-off and credited with their declared source type and origin. The Ogg and M4A are

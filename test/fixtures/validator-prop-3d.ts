@@ -1,5 +1,5 @@
 /**
- * A synthetic target validator for static 3D props (#543), standing in for a target repository's
+ * A synthetic target validator for static 3D props, standing in for a target repository's
  * own. It checks only what the game owns: core has already checked the model itself, and a prop
  * carries no clips or rig.
  * Usage: node validator-3d.ts <manifest path relative to the cwd>. Exit 0 accepts; 1 lists failures.

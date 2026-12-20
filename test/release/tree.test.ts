@@ -1,5 +1,5 @@
 /**
- * The asset tree's resolver over a fixture library (issue #234, design section 2): every folder
+ * The asset tree's resolver over a fixture library (design section 2): every folder
  * address returns JSON children (at most 200 per read, with a next address) plus the root's
  * index.md; files return their documents; images read as thumbnails of at most 512 px; no read's
  * encoded content exceeds 64 KB; card text appears only under sharedText; a card naming a path

@@ -1,4 +1,4 @@
-/** Three.js load test (#745): a hand-off loads with Three.js's own loaders (scripts/three-load.ts). */
+/** Three.js load test: a hand-off loads with Three.js's own loaders (scripts/three-load.ts). */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";

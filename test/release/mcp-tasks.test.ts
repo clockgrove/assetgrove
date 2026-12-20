@@ -121,7 +121,7 @@ test("a client that offers tasks gets a task for stage, and its result is the fi
   assert.equal(await w.journaled(), w.total);
 });
 
-test("a client without tasks gets #1184's running answer, and collects the call's result", async (t) => {
+test("a client without tasks gets the running answer, and collects the call's result", async (t) => {
   const w = await held();
   const client = await w.connect();
   t.mock.timers.enable({ apis: ["setTimeout"] });

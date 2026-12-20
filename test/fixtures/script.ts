@@ -26,7 +26,7 @@ export default {
     };
   },
   decide: (request: { operation?: string }) => {
-    // Stage's `holes` check on a cut-out still (#1013): nothing is missing.
+    // Stage's `holes` check on a cut-out still: nothing is missing.
     if (request.operation === "holes")
       return { answer: { type: "boolean", probability: 0 }, costUsd: 0.001 };
     if (request.operation !== "fix-scale")

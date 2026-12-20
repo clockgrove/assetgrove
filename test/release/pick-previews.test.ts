@@ -1,5 +1,5 @@
 /**
- * What a person looks at before confirming a pick (#1079): a turnaround run's result lists each
+ * What a person looks at before confirming a pick: a turnaround run's result lists each
  * passing candidate's comparison picture, the candidate's views above the photos it was made
  * from; a pick's form, and a batch pick's one form, name those of what it picks by the caption and
  * file name the run's result gave them.
@@ -219,7 +219,7 @@ test("a batch pick of named candidates names, of every preview sent, those it pi
   );
 });
 
-test("review of #1190: a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
+test("a batch of turnaround picks shows each entry's style-bible rewrite; the rejection counts fold first", async () => {
   const w = await world();
   const fern = await turnaround(w, "fern");
   const moss = await turnaround(w, "moss");
@@ -239,7 +239,7 @@ test("review of #1190: a batch of turnaround picks shows each entry's style-bibl
   assert.ok(rewrites[1]!.startsWith("- Entry 2: ") && rewrites[1]!.includes("moss"));
 });
 
-test("review of #1219: a turnaround batch with no final field says once, in the form or its formUnshown, that its entries set an identity lock", async () => {
+test("a turnaround batch with no final field says once, in the form or its formUnshown, that its entries set an identity lock", async () => {
   const w = await world();
   const fern = await turnaround(w, "fern");
   const moss = await turnaround(w, "moss");

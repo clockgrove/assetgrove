@@ -318,7 +318,7 @@ test("the disclosure summary lists the development certificate's assets", async 
   assert.match(summary.contentCredentials.note ?? "", /development certificate/);
 });
 
-// COSE_Sign1 bytes pinned as `@auth0/cose` 1.0.2 wrote them (#985): Ed25519 signs deterministically,
+// COSE_Sign1 bytes pinned as `@auth0/cose` 1.0.2 wrote them: Ed25519 signs deterministically,
 // so its whole output is pinned; ECDSA and RSA-PSS sign randomly, so all but the signature is.
 test("COSE_Sign1 bytes are unchanged for the same key, chain and claim", async () => {
   const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");

@@ -1,5 +1,5 @@
 /**
- * Images marked local never reach a provider (#939): the bible's `use` and the `#use=local`
+ * Images marked local never reach a provider: the bible's `use` and the `#use=local`
  * suffix, the plan step's refusal before any reservation, the Caller's backstop, and the record of
  * each local image read.
  */

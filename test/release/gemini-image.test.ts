@@ -1,5 +1,5 @@
 /**
- * Image operations routed to the gateway's Gemini image models (#862): the route carries the
+ * Image operations routed to the gateway's Gemini image models: the route carries the
  * model's limits and prices, refuses what it would reject before any spend, and sends each call as
  * a language-model request that asks for an image at the route's ratio and size tier.
  */
@@ -50,7 +50,7 @@ test("a route to a Gemini image model carries Google's grant and the forecast at
   }
 });
 
-test("Nano Banana 3 sends a 4,096-token cap and forecasts thinking at 8,192 (#1000)", () => {
+test("Nano Banana 3 sends a 4,096-token cap and forecasts thinking at 8,192", () => {
   const model = resolve(NB3).imageModel!;
   assert.deepEqual([model.maxOutputTokens, model.forecastOutputTokens], [4096, 8192]);
   const at = (promptBytes: number, references: number, imageSize: string) =>
@@ -60,14 +60,14 @@ test("Nano Banana 3 sends a 4,096-token cap and forecasts thinking at 8,192 (#10
     (input * 1.5 + 8192 * 7.5) / 1e6 + tier[t];
   assert.equal(at(8192, 14, "1K"), forecast(8192 + 14 * 1120, "1K"));
   // Every call measured, at its own tier and reference count, at or under its reservation:
-  // #869's 2K sheet past the cap ($0.1203), #914's costliest single call ($0.116372) and its
+  // a 2K sheet past the cap ($0.1203), the costliest single call ($0.116372) and its
   // two-call 1K candidate ($0.176453 together).
   assert.ok(at(2300, 3, "2K") >= 0.1203);
   assert.ok(at(8192, 3, "2K") >= 0.116372);
   assert.ok(2 * at(8192, 5, "1K") >= 0.176453);
 });
 
-test("the other Gemini image models still forecast output at their 4,096-token cap (#1000)", () => {
+test("the other Gemini image models still forecast output at their 4,096-token cap", () => {
   const empty = { promptBytes: 0, references: 0, imageSize: "2K" };
   const pro = resolve(PRO).imageModel!;
   assert.equal(pro.forecastOutputTokens, undefined);
@@ -262,7 +262,7 @@ test("the gateway sends a labelled Gemini image request's parts in order, each i
   });
 });
 
-test("through the gateway, a reported thinking level other than the one asked fails output-settings on lookdev and turnaround (#1020)", async () => {
+test("through the gateway, a reported thinking level other than the one asked fails output-settings on lookdev and turnaround", async () => {
   let level = "high";
   const answer = () => ({
     bytes: encodePng(createRaster(1024, 1024)),

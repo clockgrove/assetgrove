@@ -1,5 +1,5 @@
 /**
- * `request-change` on a framed still (#999): an edit that comes back at the model's size is fitted
+ * `request-change` on a framed still: an edit that comes back at the model's size is fitted
  * back to the frame by the still's own matte, fit and style steps, and a profile with no frame size
  * keeps the edit as it came back.
  */
@@ -124,7 +124,7 @@ const ROUTES = [
   },
 ];
 
-// On a route that takes a mask (#1014), the fitted cut-out is delivered in place, its own alpha
+// On a route that takes a mask, the fitted cut-out is delivered in place, its own alpha
 // inside the region, and the staged bounds are the delivered figure's.
 for (const route of ROUTES)
   for (const opaque of [true, false])

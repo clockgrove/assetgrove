@@ -1,5 +1,5 @@
 /**
- * The audio call kind through core (#520): `Caller.audio`'s closed parameter set, the prompt
+ * The audio call kind through core: `Caller.audio`'s closed parameter set, the prompt
  * policy, the WAV intake check, the terms, grant and declared training opt-out on each call
  * record, the refused audio routes, the account check at plan and at `doctor`, and the two audio
  * adapters as core makes them from settings, over scripted HTTP. No key, no network.

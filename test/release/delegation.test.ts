@@ -19,7 +19,7 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 
-// The base settings are headless: a person is present but delegated, as in issue #657.
+// The base settings are headless: a person is present but delegated.
 const SCRIPT = fileURLToPath(new URL("../fixtures/turnaround-script.ts", import.meta.url));
 const PASSING = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(SCRIPT, PASSING);

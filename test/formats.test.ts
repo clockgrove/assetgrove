@@ -73,7 +73,7 @@ test("an older format is refused with reason too_old", () => {
   );
 });
 
-// --- Shared files through the CLI and the loaders (issue #167) ---
+// --- Shared files through the CLI and the loaders ---
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 

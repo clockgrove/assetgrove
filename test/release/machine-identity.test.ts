@@ -1,5 +1,5 @@
 /**
- * No record names the machine's account (#768): `stage-source` and `pick` write the declarer as the
+ * No record names the machine's account: `stage-source` and `pick` write the declarer as the
  * settings name it, and `library check` flags a record written before that holds the user name.
  */
 import { approve } from "../fixtures/env.ts";
@@ -126,7 +126,7 @@ test("stage-source and pick write no OS user name, home path or host name; libra
     assert.equal(await check(), 1);
     record.sourceDeclaration.declaredBy = kept;
     await writeFile(provenance, JSON.stringify(record));
-    // A card written before #768 holds the name in its evidence, `Declared <type> by <name>`.
+    // A card from an earlier version holds the name in its evidence, `Declared <type> by <name>`.
     assert.ok(card, "pick wrote a card into the target");
     const text = await readFile(card, "utf8");
     assert.ok(text.includes(` by ${kept}`), text);
@@ -208,8 +208,8 @@ async function handOffUnderFakeHome(
   await writeFile(profile, JSON.stringify(world.profile));
   const bible = join(world.bibleDir, "BIBLE.md");
   await writeStyleBible(bible, world.bible);
-  // Inside the target, so the record names it by a path (#789); one outside is named by its file
-  // name (#802).
+  // Inside the target, so the record names it by a path; one outside is named by its file
+  // name.
   const keyPose = join(target, "refs", "key-pose.png");
   await mkdir(dirname(keyPose), { recursive: true });
   await writeFile(keyPose, encodePng(drawSubject(96, 0)));

@@ -1,5 +1,5 @@
 /**
- * Core's audio kinds `sfx`, `ambience` and `music` (#481), staged through the scripted provider's
+ * Core's audio kinds `sfx`, `ambience` and `music`, staged through the scripted provider's
  * `audio` route from a synthetic stereo tone: the default recipe makes a master every exact check
  * passes, the spec schemas refuse what a kind cannot make, and a profile without `audio.loudness`
  * is refused before any spend unless the developer settings carry it.

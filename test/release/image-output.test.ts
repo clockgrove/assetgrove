@@ -61,7 +61,7 @@ test("every image route states each output option its model takes, or names why 
 });
 
 test("gpt-image-2 forecasts cover what high quality was billed, and an unstated quality is forecast as high", () => {
-  // Bills measured on 2026-12-11 through the gateway: two 1024x1024 references and a 15-byte
+  // Bills measured through the gateway: two 1024x1024 references and a 15-byte
   // prompt at 1024x1024, and one 2048x2048 reference at 1536x1024, both at high.
   const square = { promptBytes: 15, references: 2, size: "1024x1024", quality: "high" };
   assert.ok(imagePricingForecastUsd(GPT_IMAGE_2_PRICING, square) >= 0.227179);
@@ -221,7 +221,7 @@ test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async 
   );
 });
 
-test("a low-thinking call sends and records its level beside the thinking tokens reported, and a reported other level fails output-settings (#1020)", async () => {
+test("a low-thinking call sends and records its level beside the thinking tokens reported, and a reported other level fails output-settings", async () => {
   let level: string | undefined;
   const provider = new ScriptedProvider({
     outputChecked: true,

@@ -684,7 +684,7 @@ test("a job record left beside its journaled answer is no open job, and the jour
   assert.deepEqual(await jobRecords(dir), [], "the journal hit removed the leftover record");
 });
 
-test("a paid run whose profile cannot be read reports that error and starts no paid work (#1211)", async () => {
+test("a paid run whose profile cannot be read reports that error and starts no paid work", async () => {
   const dir = await runDir();
   let ran = false;
   const outcome = await executeRun({
@@ -740,7 +740,7 @@ test("a job finished at 47 s is collected within 3 s on the default schedule, th
   assert.ok(clock >= 47_000 && clock - 47_000 <= 3000, `collected at ${clock}`);
 });
 
-test("a run stopped after its paid jobs resumes under its own cap, collecting them with no new reservation (#1148)", async () => {
+test("a run stopped after its paid jobs resumes under its own cap, collecting them with no new reservation", async () => {
   const runs = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-jobs-resume-")));
   temporary.push(runs);
   // Its own run id: the settings' ledger holds the other runs' calls.

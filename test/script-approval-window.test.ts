@@ -1,6 +1,6 @@
 /**
  * A provider script edited while its approval is pending (an MCP elicitation form left open) is
- * refused before it is imported: none of the edited module's top-level code runs (issue #584).
+ * refused before it is imported: none of the edited module's top-level code runs.
  */
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

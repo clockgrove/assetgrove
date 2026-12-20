@@ -1,5 +1,5 @@
 /**
- * A target project for audio CLI tests (#481): a temporary Git repository with a library, an audio
+ * A target project for audio CLI tests: a temporary Git repository with a library, an audio
  * profile and a style bible, the scripted audio provider (test/fixtures/audio-script.ts), and
  * helpers that stage a spec and pick its candidate through the CLI, a person confirming at the
  * terminal. Synthetic only: no key, no recorded audio.

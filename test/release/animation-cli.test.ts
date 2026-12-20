@@ -441,7 +441,7 @@ test("animation-qa: --spec declares the gait; a four-legged walk is measured and
     ...["--profile", join(root, "profile.json"), "--out", join(root, "qa")],
     ...["--anchor", "80,70", "--no-vision", "--json"],
   ];
-  // No gait declared: the two-legged rule measures stride to stride over the bottom 15% (#912).
+  // No gait declared: the two-legged rule measures stride to stride over the bottom 15%.
   const without = await cli(args);
   const plain = doc(without).families[0];
   assert.equal(plain.gait, undefined);

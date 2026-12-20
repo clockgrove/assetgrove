@@ -1,6 +1,6 @@
 /**
- * `look segment` (#932) on generated images: the background field and a frame band are left out of
- * the mask, marks override detection, the preview and boxes, `source` read through #931's suffix,
+ * `look segment` on generated images: the background field and a frame band are left out of
+ * the mask, marks override detection, the preview and boxes, `source` read through its suffix,
  * determinism, refusals and the MCP tool.
  */
 import "../fixtures/env.ts";

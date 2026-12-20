@@ -1,5 +1,5 @@
 /**
- * Audio candidate previews over MCP (#481): a staged master under the read cap is `audio`
+ * Audio candidate previews over MCP: a staged master under the read cap is `audio`
  * content, a longer one a `file://` link, the pick form names the same file and sha256 the digest
  * covers, and changing a candidate's bytes leaves it without a preview and refuses its pick.
  */

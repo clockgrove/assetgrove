@@ -1,5 +1,5 @@
 /**
- * A person reviews, approves, adopts hand edits and edits cards (issue #235; docs/library.md,
+ * A person reviews, approves, adopts hand edits and edits cards (docs/library.md,
  * "Review actions"). These run the real CLI against a still picked into a temporary Git repository.
  */
 import "../fixtures/env.ts";
