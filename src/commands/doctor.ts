@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { shellWord } from "../bible-edit.ts";
 import { PRESETS } from "../handoff/presets/index.ts";
 import { projectDoctor, sortFindings } from "../handoff/doctor.ts";
 import { loadProfile } from "../inputs.ts";
+import { PROFILE_PATH } from "../init.ts";
+import { readLibrary } from "../library/maintain.ts";
+import { storageStatus } from "../storage-status.ts";
+import { EMPTY_STORAGE } from "../storage.ts";
 import type { DoctorFinding } from "../handoff/presets/index.ts";
 import { createProviders } from "../providers/adapter.ts";
 import { EXIT } from "../errors.ts";
@@ -25,6 +30,7 @@ interface DoctorArgs {
   profile?: string;
   target?: string;
   offline?: boolean;
+  remote?: boolean;
   harness?: string;
   providers?: string;
 }
@@ -63,6 +69,10 @@ its documentation names, such as CLAUDE_CODE_REMOTE=true for claude-code-cloud, 
 harness {id, source} says which, source "argument", "environment", "client" or "default". paidRuns lists the
 paid-runs check of a harness where paid runs are unsupported with a key in the environment (as init's
 paid-runs step): refused, naming each key variable set (AI_GATEWAY_API_KEY included), else a notice.
+With --remote it also asks each asset's store whether it holds the current version (network),
+reading the library of --profile (default: the target's profile): each version it lacks is a
+storage-cold finding, one it refuses to answer for a storage-denied finding; a library that
+cannot be read, or no storage setting, is one storage-remote-failed finding. Without it nothing goes to the network.
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
@@ -73,7 +83,7 @@ restricted-media-tracked finding.
 Each configured provider whose adapter reads its account's plan (ElevenLabs' tier) is read, and a
 plan it refuses, or a reading that fails, is a provider-account finding.
 Read-only: it never writes the target, the settings or Git, and reads nothing in .git but the
-repository's hooks/pre-push file, and nothing in the settings and state directories. It exits 2 (not_ready) when ready.now is false,
+repository's hooks/pre-push file, and in the state directory only the storage cache's sizes. It exits 2 (not_ready) when ready.now is false,
 else 0, with or without findings. A preset
 whose doctor fails is listed as unknown and does not stop the others. A provider-account finding's
 path is the settings file as given, not a target path. No model call, no spend: the account read is
@@ -89,6 +99,11 @@ the vendor's free subscription endpoint.`,
       offline: {
         type: "boolean",
         description: "skip the check that each host a listed pack downloads from answers",
+      },
+      remote: {
+        type: "boolean",
+        description:
+          "ask each asset's store whether it holds the current version (network); a version it lacks is a storage-cold finding",
       },
       harness: {
         type: "string",
@@ -152,6 +167,26 @@ the vendor's free subscription endpoint.`,
       const full = `${delegation ? `${text}\n${delegationLine(delegation)}` : text}\n${processLines.join("\n")}`;
       return ready.now ? full : `${blockedLine}\n${full}`;
     };
+    if (args.profile === undefined && args.remote) {
+      const findings = await remoteFindings(args, ctx, targetDir);
+      return {
+        ...outcome,
+        fields: {
+          server,
+          harness,
+          keys,
+          paidRuns,
+          prerequisites,
+          ready,
+          later,
+          findings,
+          ...(delegation && { delegation }),
+        },
+        human: withDelegation(
+          `${findings.map((f) => `${f.path}  ${f.code}\n  problem: ${f.problem}\n  correction: ${f.correction}`).join("\n") || "no findings"}\n${listed.join("\n")}`,
+        ),
+      };
+    }
     if (args.profile === undefined)
       return {
         ...outcome,
@@ -177,6 +212,7 @@ the vendor's free subscription endpoint.`,
       ...(ctx.settings.storage !== undefined && { storage: ctx.settings.storage }),
     });
     report.findings.push(...(await accountFindings(ctx)));
+    if (args.remote) report.findings.push(...(await remoteFindings(args, ctx, targetDir)));
     sortFindings(report.findings);
     const blocks = report.findings.map(
       (f) =>
@@ -302,6 +338,68 @@ async function accountFindings(ctx: RunContext): Promise<CoreFinding[]> {
     }
   }
   return findings;
+}
+
+/**
+ * A finding for each current version the asset's store does not hold (storage-cold) or will not
+ * answer for (storage-denied); one finding when the library or the storage setting cannot be used.
+ */
+async function remoteFindings(
+  args: DoctorArgs,
+  ctx: RunContext,
+  targetDir: string,
+): Promise<CoreFinding[]> {
+  const profilePath = resolve(args.profile ?? join(targetDir, PROFILE_PATH));
+  try {
+    const profile = (await loadProfile(profilePath)).value;
+    const state = await readLibrary(profile, targetDir);
+    const status = await storageStatus(state, {
+      targetDir,
+      settings: ctx.settings.storage ?? EMPTY_STORAGE,
+      stateDir: ctx.settings.stateDir,
+      remote: true,
+    });
+    return status.assets.flatMap((asset) =>
+      asset.files.flatMap((f): CoreFinding[] => {
+        const where = `${f.path} (asset ${asset.id}, sha256 ${f.sha256})`;
+        if (f.remote === "missing")
+          return [
+            {
+              code: "storage-cold",
+              presets: ["core"],
+              path: f.path,
+              problem: `the store does not hold the current version of ${where}`,
+              correction:
+                asset.level === "public"
+                  ? "push it to the Git host's LFS: git lfs push --all origin"
+                  : `push it: assetgrove storage push --target ${shellWord(targetDir)}`,
+            },
+          ];
+        if (f.remote === "denied")
+          return [
+            {
+              code: "storage-denied",
+              presets: ["core"],
+              path: f.path,
+              problem: `the store refused to say whether it holds the current version of ${where}`,
+              correction: "check the store's credentials and rights in the developer settings",
+            },
+          ];
+        return [];
+      }),
+    );
+  } catch (error) {
+    return [
+      {
+        code: "storage-remote-failed",
+        presets: ["core"],
+        path: profilePath,
+        problem: `the remote check could not run: ${redact(error instanceof Error ? error.message : String(error))}`,
+        correction:
+          "pass --profile for the target's profile, and set storage in the developer settings",
+      },
+    ];
+  }
 }
 
 function startedAt(): string {
