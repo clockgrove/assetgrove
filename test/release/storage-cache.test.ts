@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
+import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { cachePut } from "../../src/storage-cache.ts";
 import {
@@ -83,7 +84,7 @@ async function importAsset(root: string, assetId: string, redistribution: "yes" 
         wording: "Synthetic supplier wording.",
       },
     },
-    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+    digitalSourceType: DIGITAL_SOURCE_TYPES.human,
   });
   await writeFamilies({
     importDir,
