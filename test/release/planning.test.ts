@@ -19,11 +19,11 @@ import type { CreatePlanOptions, SavedPlan } from "../../src/planning.ts";
 import { InputError, ProviderError } from "../../src/errors.ts";
 import { packageBlocklist } from "../../src/policy/blocklist.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
-import { imagePricingForecastUsd } from "../../src/image-output.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
+import { imageForecastUsd } from "../../src/image-model.ts";
 import { STYLE_SCORE_CHECK } from "../../src/qa/stability.ts";
 import {
   BRIEF_CLAMP_OPERATION,
+  defaultRoutes,
   STYLE_VERDICT_OPERATION,
   UI_ASSET_OPERATION,
 } from "../../src/routes.ts";
@@ -46,7 +46,7 @@ import { animationQa } from "../../src/animation/qa.ts";
 import { splitStrip } from "../../src/animation/strip.ts";
 
 /** A qualifying style-score entry for the QA model, so its verdict filters. */
-function stableStyle(model: string = oldRoutes[STYLE_VERDICT_OPERATION]!.model) {
+function stableStyle(model: string = defaultRoutes[STYLE_VERDICT_OPERATION]!.model) {
   return [
     {
       checkId: STYLE_SCORE_CHECK.id,
@@ -463,22 +463,29 @@ test("a journaled compiler answer that does not parse is not replayed: the retry
   assert.ok(Math.abs(created.compiler.spentUsd - (once.spentUsd + compilerUsd)) < 1e-9);
 });
 
+/** A prompt sent on a Gemini route, less the label ahead of each reference image. */
+const unlabelled = (prompt: string) =>
+  prompt.replace(
+    /^(Reference image \([^)]*\): use it as the instructions below describe\.\n)+/,
+    "",
+  );
+
 test("apply sends exact planned inputs and preserves provenance; a plan has no approved field", async () => {
   const f = await fixture();
   const provider = scripted();
-  const { plan, forecast } = await create(f, {}, { provider, routes: oldRoutes });
+  const { plan, forecast } = await create(f, {}, { provider, routes: defaultRoutes });
   const path = join(f.root, "plan.json");
   await savePlan(plan, path);
   assert.equal("approved" in plan, false);
   const result = await applyPlan(path, {
     provider,
-    routes: oldRoutes,
+    routes: defaultRoutes,
     outDir: join(f.root, "runs"),
   });
   assert.equal(result.run.requested, 1);
   assert.equal(result.run.candidates.length, 1);
   assert.equal(
-    provider.calls.find((c) => c.kind === "image")?.request.prompt,
+    unlabelled(provider.calls.find((c) => c.kind === "image")!.request.prompt),
     plan.prompts.images[0],
   );
   const candidate = result.run.candidates[0]!;
@@ -495,12 +502,10 @@ test("apply sends exact planned inputs and preserves provenance; a plan has no a
   // The plan forecasts each generation at its route's worst case; the call reserves, and with no
   // reported cost settles at, its own forecast from what it sent (#915), within the plan's.
   const generated = candidate.provenance.calls.find((c) => c.output !== undefined)!;
-  const route = oldRoutes.still;
-  const own = imagePricingForecastUsd(route.imagePricing!, {
+  const route = defaultRoutes.still;
+  const own = imageForecastUsd(route.imageModel!, {
     promptBytes: Buffer.byteLength(generated.prompt),
     references: generated.referenceHashes.length,
-    size: route.size!,
-    quality: "high",
   });
   assert.equal(generated.costUsd, own);
   const others = result.run.spentUsd - own;
@@ -564,7 +569,7 @@ test("plan reserves compiler plus candidate QA cost before calls and filters on 
   const f = await fixture();
   const provider = scripted({ violation: 0.8 });
   await assert.rejects(
-    create(f, { runOptions: { candidates: 3 } }, { provider, runCapUsd: 0.1 }),
+    create(f, { runOptions: { candidates: 3 } }, { provider, runCapUsd: 0.2 }),
     /refused/,
   );
   assert.equal(provider.calls.length, 0);
@@ -646,30 +651,34 @@ test("the forecast lists a style-verdict job of one call per candidate at the ro
   const forecast = await applyJobs(plan, { provider });
   const job = forecast.jobs.find((j) => j.operation === STYLE_VERDICT_OPERATION);
   assert.equal(job?.count, 3);
-  assert.equal(job?.estimatedCostUsd, oldRoutes[STYLE_VERDICT_OPERATION]!.estimatedCostUsd);
+  assert.equal(job?.estimatedCostUsd, defaultRoutes[STYLE_VERDICT_OPERATION]!.estimatedCostUsd);
 });
 
 test("sprite-strip compiles and applies each exact frame prompt with approved key pose and full colour rule", async () => {
   const f = await fixture();
   const provider = scripted();
-  const { plan } = await create(f, { spec: await keyedStrip(f) }, { provider, routes: oldRoutes });
+  const { plan } = await create(
+    f,
+    { spec: await keyedStrip(f) },
+    { provider, routes: defaultRoutes },
+  );
   assert.equal(plan.prompts.images.length, 2);
   assert.deepEqual(plan.operations, ["edit", STYLE_VERDICT_OPERATION]);
   assert.ok(plan.prompts.images[1]!.includes("a leaning pose"));
   assert.ok(Object.values(plan.inputs).some((input) => input.path === join(f.root, "key.png")));
   const { run, runDir } = await applyPlan(plan, {
     provider,
-    routes: oldRoutes,
+    routes: defaultRoutes,
     outDir: join(f.root, "runs"),
   });
   assert.equal(run.candidates.length, 1);
   assert.equal((run.candidates[0]!.fields["frames"] as { durationMs: number }).durationMs, 120);
   const images = provider.calls.filter((c) => c.kind === "image");
   assert.deepEqual(
-    images.map((c) => c.request.prompt),
+    images.map((c) => unlabelled(c.request.prompt)),
     plan.prompts.images,
   );
-  assert.ok(images.every((c) => c.request.model === oldRoutes.edit.model));
+  assert.ok(images.every((c) => c.request.model === defaultRoutes.edit.model));
   assert.equal(
     decodeImage(new Uint8Array(await readFile(join(runDir, run.candidates[0]!.file)))).width,
     8,
@@ -683,12 +692,12 @@ test("a planned run generates its candidates and their frames together, results 
   const { plan } = await create(
     f,
     { spec, runOptions: { candidates: 3 } },
-    { provider, routes: oldRoutes },
+    { provider, routes: defaultRoutes },
   );
   const seen = overlapPeak(provider, "generateImage");
   const { run } = await applyPlan(plan, {
     provider,
-    routes: oldRoutes,
+    routes: defaultRoutes,
     outDir: join(f.root, "runs"),
   });
   assert.equal(seen.peak, 3 * plan.prompts.images.length);
@@ -697,7 +706,10 @@ test("a planned run generates its candidates and their frames together, results 
     ["c1", "c2", "c3"],
   );
   for (const { provenance } of run.candidates) {
-    assert.deepEqual(provenance.calls.map((c) => c.prompt).slice(0, 2), plan.prompts.images);
+    assert.deepEqual(
+      provenance.calls.map((c) => unlabelled(c.prompt)).slice(0, 2),
+      plan.prompts.images,
+    );
     assert.equal(provenance.calls[2]!.operation, STYLE_VERDICT_OPERATION);
   }
 });
@@ -1006,11 +1018,11 @@ test("recorded model routes, seed sequence and exploration settings reach the ex
   const f = await fixture();
   const provider = scripted();
   const routes = {
-    ...oldRoutes,
-    still: { ...oldRoutes.still, model: "scripted/image", supportsSeed: true },
-    compiler: { ...oldRoutes.vision, model: "scripted/compiler" },
+    ...defaultRoutes,
+    still: { ...defaultRoutes.still, model: "scripted/image", supportsSeed: true },
+    compiler: { ...defaultRoutes.vision, model: "scripted/compiler" },
     [STYLE_VERDICT_OPERATION]: {
-      ...oldRoutes[STYLE_VERDICT_OPERATION]!,
+      ...defaultRoutes[STYLE_VERDICT_OPERATION]!,
       model: "scripted/qa",
     },
   };
@@ -1054,7 +1066,7 @@ test("a run options file holds candidates, seed, strictness, exploration and cap
   const f = await fixture();
   const provider = scripted();
   for (const extra of [
-    { modelRoute: { ...oldRoutes.still, model: "x/y" } },
+    { modelRoute: { ...defaultRoutes.still, model: "x/y" } },
     { capUsd: -1 },
     { capUsd: "2" },
   ]) {
@@ -1078,7 +1090,7 @@ test("a run options capUsd lowers the run's cap, never raises it", async () => {
   const provider = scripted();
   const three = { candidates: 3 };
   await assert.rejects(
-    create(f, { runOptions: { ...three, capUsd: 0.1 } }, { provider, runCapUsd: 5 }),
+    create(f, { runOptions: { ...three, capUsd: 0.2 } }, { provider, runCapUsd: 5 }),
     (error) => error instanceof BudgetExceededError && /refused/.test(error.message),
   );
   assert.equal(provider.calls.length, 0);
@@ -1204,7 +1216,7 @@ test("a plan edited to lower an estimate, add an outputGrant or change a route, 
     "estimatedCostUsd in prompts": (c) => (c.prompts["estimatedCostUsd"] = 0),
     "top-level outputGrant": (c) => (c["outputGrant"] = grant),
     "outputGrant in inputs": (c) => (c.inputs["bible"]!["outputGrant"] = grant),
-    "top-level route": (c) => (c["route"] = { ...oldRoutes.still, estimatedCostUsd: 0 }),
+    "top-level route": (c) => (c["route"] = { ...defaultRoutes.still, estimatedCostUsd: 0 }),
     "route in prompts": (c) => (c.prompts["route"] = { model: "x/y", estimatedCostUsd: 0 }),
     "operation renamed": (c) => (c["operations"] = ["still", "identity"]),
     "resolutionSha256 altered": (c) => (c["resolutionSha256"] = "0".repeat(64)),
@@ -1237,8 +1249,8 @@ test("changing a settings route or the run cap between plan and apply exits 2 pl
   const f = await fixture();
   const provider = scripted();
   const routesWith = (override: object) => ({
-    ...oldRoutes,
-    still: { ...oldRoutes.still, ...override },
+    ...defaultRoutes,
+    still: { ...defaultRoutes.still, ...override },
   });
   const { plan } = await create(f, {}, { provider, routes: routesWith({ model: "a" }) });
   const forApply = {
@@ -1374,8 +1386,8 @@ test("apply with a template fallback generates from the template's prompt and re
       clamps: [],
     }),
   });
-  const { plan, promptPolicy } = await create(f, {}, { provider, routes: oldRoutes });
-  const template = await create(f, {}, { routes: oldRoutes });
+  const { plan, promptPolicy } = await create(f, {}, { provider, routes: defaultRoutes });
+  const template = await create(f, {}, { routes: defaultRoutes });
   assert.notEqual(plan.prompts.generation, template.plan.prompts.generation);
   const checked = {
     ...promptPolicy,
@@ -1385,14 +1397,14 @@ test("apply with a template fallback generates from the template's prompt and re
   };
   const { run } = await applyPlan(plan, {
     provider,
-    routes: oldRoutes,
+    routes: defaultRoutes,
     outDir: join(f.root, "runs"),
     promptPolicy: checked,
   });
   assert.deepEqual(run.promptPolicy, checked, "the run's checked record, not the free one");
   assert.deepEqual(run.candidates[0]?.provenance.promptPolicy, checked);
   const image = provider.calls.filter((c) => c.kind === "image").at(-1);
-  assert.equal(image?.request.prompt, template.plan.prompts.images[0]);
+  assert.equal(unlabelled(image!.request.prompt), template.plan.prompts.images[0]);
   assert.equal(run.candidates[0]?.provenance.prompt, template.plan.prompts.generation);
 });
 
