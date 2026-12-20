@@ -3,7 +3,7 @@
  * whether it holds an object; only `lfsFetch` downloads, and only through `git lfs pull`.
  */
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   mkdirSync,
   readFileSync,
@@ -14,13 +14,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitReadOnlyEnv, gitStoreEnv } from "./env.ts";
 import {
-  findGitDir,
   lfsMediaDir,
   lfsObjectPath,
+  localLfsObjectPath,
   parseLfsPointer,
   readMedia,
 } from "./library/lfs.ts";
@@ -108,12 +108,10 @@ export async function lfsPathState(abs: string): Promise<{
     return { state: "pointer", ...pointer, cached: read.kind === "lfs-object" };
   }
   const oid = createHash("sha256").update(bytes).digest("hex");
-  const gitDir = findGitDir(dirname(abs));
+  const path = localLfsObjectPath(dirname(abs), oid);
   let cached = false;
-  if (gitDir !== undefined) {
-    const object = await readFile(lfsObjectPath(gitDir, oid, lfsMediaDir(gitDir))).catch(
-      () => undefined,
-    );
+  if (path !== undefined) {
+    const object = await readFile(path).catch(() => undefined);
     cached = object !== undefined && createHash("sha256").update(object).digest("hex") === oid;
   }
   return { state: "hydrated", oid, size: bytes.length, cached };
@@ -121,11 +119,10 @@ export async function lfsPathState(abs: string): Promise<{
 
 /** The size of this clone's LFS object `oid` when it is here and hashes to `oid`; undefined otherwise. */
 export async function lfsLocalObject(dir: string, oid: string): Promise<number | undefined> {
-  const gitDir = findGitDir(dir);
-  if (gitDir === undefined || !/^[0-9a-f]{64}$/.test(oid)) return undefined;
-  const object = await readFile(lfsObjectPath(gitDir, oid, lfsMediaDir(gitDir))).catch(
-    () => undefined,
-  );
+  if (!/^[0-9a-f]{64}$/.test(oid)) return undefined;
+  const path = localLfsObjectPath(dir, oid);
+  if (path === undefined) return undefined;
+  const object = await readFile(path).catch(() => undefined);
   return object !== undefined && createHash("sha256").update(object).digest("hex") === oid
     ? object.length
     : undefined;
@@ -385,28 +382,52 @@ function lfsFailed(command: string, result: ReturnType<typeof git>, rels: string
 export interface LfsObjectRef {
   rel: string;
   oid: string;
+  /** The object's size, as its pointer records it; read from the pointer at `rel` when not given. */
+  size?: number;
 }
 
-/** Exits 6 `storage_checksum` when this clone's LFS store holds a copy of an object that does not hash to its oid. */
-function checkLocalObjects(repoDir: string, objects: LfsObjectRef[]): void {
-  const gitDir = findGitDir(repoDir);
-  if (gitDir === undefined) return;
-  const media = lfsMediaDir(gitDir);
-  for (const { rel, oid } of objects) {
+/** The pointer in the file at `path` when it points to `oid`; undefined otherwise. */
+function pointerAt(path: string, oid: string) {
+  try {
+    const pointer = parseLfsPointer(readFileSync(path));
+    return pointer?.oid === oid ? pointer : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The text of the Git LFS spec v1 pointer to `oid` of `size` bytes. */
+export function lfsPointerText(oid: string, size: number): string {
+  return `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${size}\n`;
+}
+
+/**
+ * Exits 6 `storage_checksum` when this clone's LFS store (where Git LFS keeps it for this work tree,
+ * `lfsMediaDir`) holds a copy of an object that does not hash to its oid. Returns the objects it
+ * holds no copy of.
+ */
+function checkLocalObjects(repoDir: string, objects: LfsObjectRef[]): LfsObjectRef[] {
+  const media = lfsMediaDir(repoDir);
+  if (media === undefined) return [...objects];
+  const absent: LfsObjectRef[] = [];
+  for (const o of objects) {
+    const path = lfsObjectPath("", o.oid, media);
     let bytes: Buffer;
     try {
-      bytes = readFileSync(lfsObjectPath(gitDir, oid, media));
+      bytes = readFileSync(path);
     } catch {
+      absent.push(o);
       continue;
     }
-    if (createHash("sha256").update(bytes).digest("hex") !== oid) {
+    if (createHash("sha256").update(bytes).digest("hex") !== o.oid) {
       throw new StorageError(
         "storage_checksum",
-        `the local LFS object of ${rel} does not match sha256 ${oid}: ${lfsObjectPath(gitDir, oid, media)}`,
-        [rel],
+        `the local LFS object of ${o.rel} does not match sha256 ${o.oid}: ${path}`,
+        [o.rel],
       );
     }
   }
+  return absent;
 }
 
 /**
@@ -419,15 +440,35 @@ export function lfsFetchObjects(repoDir: string, objects: LfsObjectRef[]): void 
   const rels = objects.map((o) => o.rel);
   const paths = workTreePaths(repoDir, rels);
   refuseCommas(paths);
-  const check = () => checkLocalObjects(repoDir, objects);
-  check();
+  checkLocalObjects(repoDir, objects);
   const result = git(
     repoDir,
     ["lfs", "fetch", `--include=${paths.map(lfsLiteral).join(",")}`, "--exclude="],
     gitStoreEnv(),
   );
   if (result.status !== 0) throw lfsFailed("fetch", result, rels);
-  check();
+  // `git lfs fetch` takes the objects of the checked-out commit only: a pointer staged apart from
+  // it is downloaded by oid, through the smudge filter, with the path's exclusion lifted for it.
+  for (const o of checkLocalObjects(repoDir, objects)) {
+    const size = o.size ?? pointerAt(join(repoDir, o.rel), o.oid)?.size;
+    if (size === undefined) continue;
+    const smudged = spawnSync("git", ["-c", `${FETCH_EXCLUDE}=`, "lfs", "smudge", o.rel], {
+      cwd: repoDir,
+      env: gitStoreEnv(),
+      input: lfsPointerText(o.oid, size),
+      stdio: ["pipe", "ignore", "pipe"],
+      encoding: "utf8",
+    });
+    if (smudged.status !== 0) throw lfsFailed("smudge", smudged as ReturnType<typeof git>, [o.rel]);
+  }
+  const absent = checkLocalObjects(repoDir, objects);
+  if (absent.length > 0) {
+    throw new StorageError(
+      "storage_failed",
+      `git lfs fetch brought no copy of ${absent.map((o) => `${o.rel} (${o.oid})`).join(", ")}`,
+      absent.map((o) => o.rel),
+    );
+  }
 }
 
 /**
@@ -453,6 +494,32 @@ export function lfsFetch(repoDir: string, objects: LfsObjectRef[]): void {
     if (kept.length !== current.length) writeFetchExclude(repoDir, current);
     throw lfsFailed("pull", result, rels);
   }
+  // `git lfs pull` checks out the checked-out commit's objects: a pointer staged apart from it stays
+  // a pointer, so it gets the verified object here. Success means every path now holds its bytes.
+  const media = lfsMediaDir(repoDir);
+  const left: string[] = [];
+  for (const o of objects) {
+    const path = join(repoDir, o.rel);
+    if (media !== undefined && pointerAt(path, o.oid) !== undefined) {
+      const bytes = readFileSync(lfsObjectPath("", o.oid, media));
+      if (digest(bytes) === o.oid)
+        replaceAtomic(path, bytes, () => pointerAt(path, o.oid) !== undefined);
+    }
+    let here: Buffer | undefined;
+    try {
+      here = readFileSync(path);
+    } catch {
+      here = undefined;
+    }
+    if (here === undefined || digest(here) !== o.oid) left.push(o.rel);
+  }
+  if (left.length > 0) {
+    throw new StorageError(
+      "storage_failed",
+      `git lfs pull left ${left.join(", ")} without its bytes`,
+      left,
+    );
+  }
 }
 
 /** A hydrated work tree file whose bytes hash to `oid`. */
@@ -462,10 +529,29 @@ export interface LfsEvictFile {
   bytes: Buffer;
 }
 
-function replaceAtomic(path: string, data: string | Uint8Array): void {
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, data);
-  renameSync(temp, path);
+/**
+ * A temporary file beside `path` holding `data`, created exclusively under a random name: an
+ * existing file or symbolic link there is refused, never followed or overwritten.
+ */
+function writeTemp(path: string, data: string | Uint8Array): string {
+  const temp = join(dirname(path), `.${basename(path)}.${randomBytes(8).toString("hex")}.tmp`);
+  writeFileSync(temp, data, { flag: "wx" });
+  return temp;
+}
+
+/**
+ * Puts `data` at `path` through an exclusive temporary file and a rename. With `still`, the rename
+ * happens only when it answers true right before it; returns whether `path` was replaced.
+ */
+function replaceAtomic(path: string, data: string | Uint8Array, still?: () => boolean): boolean {
+  const temp = writeTemp(path, data);
+  try {
+    if (still !== undefined && !still()) return false;
+    renameSync(temp, path);
+    return true;
+  } finally {
+    rmSync(temp, { force: true });
+  }
 }
 
 const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -508,11 +594,10 @@ export async function lfsEnsureHeld(
     }
     return;
   }
-  const gitDir = findGitDir(repoDir);
-  if (gitDir === undefined) throw new StorageError("storage_failed", "not a Git repository");
-  const media = lfsMediaDir(gitDir);
+  const media = lfsMediaDir(repoDir);
+  if (media === undefined) throw new StorageError("storage_failed", "not a Git repository");
   for (const f of files) {
-    const path = lfsObjectPath(gitDir, f.oid, media);
+    const path = lfsObjectPath("", f.oid, media);
     mkdirSync(dirname(path), { recursive: true });
     let here: Buffer | undefined;
     try {
@@ -534,8 +619,9 @@ export async function lfsEnsureHeld(
  * Writes the LFS pointer of each file in its place, stages it and adds its path to
  * `lfs.fetchexclude`. The caller has made sure the server holds each object (`lfsEnsureHeld`).
  * A file with `unchanged` is replaced only when it answers true, asked right before the pointer is
- * renamed into place; one that answers false is left as it is. When staging fails, each replaced
- * file given `bytes` gets them back. Returns the paths replaced.
+ * renamed into place; one that answers false is left as it is. When staging or the exclusion
+ * fails, each replaced file given `bytes` gets them back while it still holds the pointer written
+ * here (a save made since stays). Temporary files are created exclusively. Returns the paths replaced.
  */
 export function lfsWritePointers(
   repoDir: string,
@@ -557,26 +643,31 @@ export function lfsWritePointers(
   const written: typeof files = [];
   for (const f of files) {
     const path = join(repoDir, f.rel);
-    const temp = `${path}.${process.pid}.tmp`;
-    writeFileSync(
-      temp,
-      `version https://git-lfs.github.com/spec/v1\noid sha256:${f.oid}\nsize ${f.size}\n`,
-    );
-    if (f.unchanged !== undefined && !f.unchanged()) {
-      rmSync(temp, { force: true });
-      continue;
-    }
-    renameSync(temp, path);
-    written.push(f);
+    if (replaceAtomic(path, lfsPointerText(f.oid, f.size), f.unchanged)) written.push(f);
   }
   const rels = written.map((f) => f.rel);
   if (rels.length === 0) return [];
-  const added = git(repoDir, ["--literal-pathspecs", "add", "--", ...rels], gitStoreEnv());
-  if (added.status !== 0) {
-    for (const f of written)
-      if (f.bytes !== undefined) replaceAtomic(join(repoDir, f.rel), f.bytes);
-    throw lfsFailed("add", added, rels);
+  try {
+    const added = git(repoDir, ["--literal-pathspecs", "add", "--", ...rels], gitStoreEnv());
+    if (added.status !== 0) throw lfsFailed("add", added, rels);
+    addFetchExclude(repoDir, rels);
+  } catch (error) {
+    // Each file given its bytes gets them back, but only while it still holds the pointer written
+    // here: a save made since then is the user's and stays.
+    for (const f of written) {
+      if (f.bytes === undefined) continue;
+      const path = join(repoDir, f.rel);
+      const pointer = lfsPointerText(f.oid, f.size);
+      const holdsPointer = () => {
+        try {
+          return readFileSync(path, "utf8") === pointer;
+        } catch {
+          return false;
+        }
+      };
+      replaceAtomic(path, f.bytes, holdsPointer);
+    }
+    throw error;
   }
-  addFetchExclude(repoDir, rels);
   return rels;
 }

@@ -114,14 +114,30 @@ export function lfsPullCommand(target: string): string {
 }
 
 /**
- * The folder Git LFS keeps this clone's objects in, as Git LFS resolves it: `<lfs.storage>/objects`
- * when `lfs.storage` is set (a relative path is inside `gitDir`), else `<gitDir>/lfs/objects`.
+ * The folder Git LFS keeps the objects of the work tree holding `start` in, as Git LFS resolves it:
+ * `<lfs.storage>/objects` when `lfs.storage` is set (read in that work tree, so a linked worktree's
+ * own `git config --worktree` value counts; kept verbatim; a relative path is inside the common
+ * Git directory), else `<gitDir>/lfs/objects`. Undefined outside any Git repository.
  */
-export function lfsMediaDir(gitDir: string): string {
-  const set = spawnSync("git", ["--git-dir", gitDir, "config", "--get", "lfs.storage"], {
+export function lfsMediaDir(start: string, gitDir = findGitDir(start)): string | undefined {
+  if (gitDir === undefined) return undefined;
+  let cwd = resolve(start);
+  while (!existsSync(cwd) || !statSync(cwd).isDirectory()) {
+    const parent = dirname(cwd);
+    if (parent === cwd) break;
+    cwd = parent;
+  }
+  const env = { ...process.env };
+  delete env["GIT_DIR"];
+  delete env["GIT_WORK_TREE"];
+  delete env["GIT_COMMON_DIR"];
+  const set = spawnSync("git", ["config", "-z", "--get", "lfs.storage"], {
+    cwd,
+    env,
     encoding: "utf8",
   });
-  const storage = set.status === 0 ? set.stdout.trim() : "";
+  // `-z` ends the value with NUL and leaves it as configured, spaces and all.
+  const storage = set.status === 0 && set.stdout.endsWith("\0") ? set.stdout.slice(0, -1) : "";
   return join(storage === "" ? join(gitDir, "lfs") : resolve(gitDir, storage), "objects");
 }
 
@@ -132,6 +148,12 @@ export function lfsObjectPath(
   mediaDir = join(gitDir, "lfs", "objects"),
 ): string {
   return join(mediaDir, oid.slice(0, 2), oid.slice(2, 4), oid);
+}
+
+/** Where Git LFS keeps `oid` for the work tree holding `start` (`lfsMediaDir`); undefined outside Git. */
+export function localLfsObjectPath(start: string, oid: string): string | undefined {
+  const media = lfsMediaDir(start);
+  return media === undefined ? undefined : join(media, oid.slice(0, 2), oid.slice(2, 4), oid);
 }
 
 const sha256Of = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -182,9 +204,9 @@ export async function readMedia(
   }
   if (!pointer) return withMatch({ kind: "file", bytes, sha256: sha256Of(bytes) });
 
-  const gitDir = options.gitDir ?? findGitDir(dirname(abs));
-  if (gitDir !== undefined) {
-    const object = await readFile(lfsObjectPath(gitDir, pointer.oid)).catch(() => undefined);
+  const media = lfsMediaDir(dirname(abs), options.gitDir ?? findGitDir(dirname(abs)));
+  if (media !== undefined) {
+    const object = await readFile(lfsObjectPath("", pointer.oid, media)).catch(() => undefined);
     if (object && object.length === pointer.size && sha256Of(object) === pointer.oid) {
       return withMatch({ kind: "lfs-object", bytes: object, sha256: pointer.oid, pointer });
     }

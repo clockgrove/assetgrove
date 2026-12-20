@@ -23,7 +23,7 @@ import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { machineFieldsOf, rewriteMachineFields, writeCard } from "../library/card.ts";
-import { findGitDir, lfsMediaDir, lfsObjectPath } from "../library/lfs.ts";
+import { lfsMediaDir, lfsObjectPath } from "../library/lfs.ts";
 import { readLibrary } from "../library/maintain.ts";
 import { insideLibrary } from "../library/paths.ts";
 import type { LibraryState } from "../library/maintain.ts";
@@ -546,21 +546,18 @@ interface EvictArgs extends StorageArgs {
  * Git LFS knows nothing of this machine's pins, so each pinned object here is linked aside first
  * and put back after the prune, in the object folder Git LFS uses (`lfs.storage` when set).
  */
-function lfsPrune(dir: string, pins: ReadonlySet<string>): boolean {
-  const top = lfsWorkTree(dir);
+function lfsPrune(top: string | undefined, pins: ReadonlySet<string>): boolean {
   if (top === undefined) return false;
   const run = (args: string[]) =>
     spawnSync("git", args, { cwd: top, encoding: "utf8", env: gitStoreEnv() });
-  if (run(["config", "--get", "filter.lfs.clean"]).status !== 0) return false;
-  const gitDir = findGitDir(top);
-  // Where Git LFS keeps the objects (lfs.storage honoured); the copies sit beside them, on the same disk.
-  const media = gitDir === undefined ? undefined : lfsMediaDir(gitDir);
+  // Where Git LFS keeps this work tree's objects (lfs.storage honoured); the copies sit beside them, on the same disk.
+  const media = lfsMediaDir(top);
   const aside =
     media === undefined ? undefined : join(dirname(media), "tmp", `pins-${process.pid}`);
   const kept: Array<{ object: string; copy: string }> = [];
-  if (aside !== undefined && gitDir !== undefined) {
+  if (aside !== undefined && media !== undefined) {
     for (const oid of pins) {
-      const object = lfsObjectPath(gitDir, oid, media);
+      const object = lfsObjectPath("", oid, media);
       if (!existsSync(object)) continue;
       mkdirSync(aside, { recursive: true });
       const copy = join(aside, oid);
@@ -593,10 +590,41 @@ function lfsPrune(dir: string, pins: ReadonlySet<string>): boolean {
   return true;
 }
 
+/** The oldest Git LFS whose `git lfs prune` takes `--verify-unreachable`. */
+const PRUNE_VERIFY_UNREACHABLE = [3, 5, 0] as const;
+
+/**
+ * The root of the work tree holding `dir` when it is set up for Git LFS, so `lfsPrune` runs there;
+ * undefined when there is none. Exits 2 storage_failed, before anything is released, when that Git
+ * LFS is older than 3.5.0 and its prune lacks `--verify-unreachable`.
+ */
+function lfsPruneTarget(dir: string): string | undefined {
+  const top = lfsWorkTree(dir);
+  if (top === undefined) return undefined;
+  const run = (args: string[]) =>
+    spawnSync("git", args, { cwd: top, encoding: "utf8", env: gitStoreEnv() });
+  if (run(["config", "--get", "filter.lfs.clean"]).status !== 0) return undefined;
+  const version = /git-lfs\/(\d+)\.(\d+)\.(\d+)/.exec(run(["lfs", "version"]).stdout ?? "");
+  const found = version?.slice(1, 4).map(Number);
+  const older =
+    found === undefined ||
+    found[0]! * 1e6 + found[1]! * 1e3 + found[2]! <
+      PRUNE_VERIFY_UNREACHABLE[0] * 1e6 + PRUNE_VERIFY_UNREACHABLE[1] * 1e3;
+  if (older) {
+    throw new StorageError(
+      "storage_failed",
+      `storage evict --cache needs Git LFS ${PRUNE_VERIFY_UNREACHABLE.join(".")} or later, whose git lfs prune takes --verify-unreachable; found ${version?.[0] ?? "no git-lfs version"}. Upgrade Git LFS and run it again; nothing was released.`,
+    );
+  }
+  return top;
+}
+
 /** `storage evict --cache`: frees the machine's copies that the store holds, prunes LFS, drops the git clone. */
 async function evictCache(args: EvictArgs, ctx: RunContext) {
   const { targetDir } = await openTarget(args);
   const stateDir = ctx.settings.stateDir;
+  // Checked first, so an unsupported Git LFS refuses before the cache loses anything.
+  const pruneAt = lfsPruneTarget(targetDir);
   const candidates = cacheUnpinned(stateDir);
   const held: string[] = [];
   const kept: string[] = [];
@@ -610,7 +638,7 @@ async function evictCache(args: EvictArgs, ctx: RunContext) {
   }
   const released = cacheRelease(stateDir, held);
   // Under the state lock storage pin writes under, so no pin lands between the read and the prune.
-  const pruned = withStateLock(stateDir, () => lfsPrune(targetDir, readPins(stateDir)));
+  const pruned = withStateLock(stateDir, () => lfsPrune(pruneAt, readPins(stateDir)));
   const gitDir = join(stateDir, "storage", "git");
   const gitClone = existsSync(gitDir);
   await rm(gitDir, { recursive: true, force: true });
@@ -700,34 +728,52 @@ async function requireStoreCopies(
   }
 }
 
-/** A file `storage evict` checked: the size and mtime it had when its bytes hashed to its sha256. */
+/** A file `storage evict` checked: its identity, size and times when its bytes hashed to its sha256. */
 export interface VerifiedFile extends EvictCandidate {
   size: number;
   mtimeMs: number;
+  ctimeMs: number;
+  ino: number;
+  dev: number;
 }
 
+type Identity = Pick<VerifiedFile, "size" | "mtimeMs" | "ctimeMs" | "ino" | "dev">;
+
+const sameFile = (a: Identity, b: Identity) =>
+  a.dev === b.dev &&
+  a.ino === b.ino &&
+  a.size === b.size &&
+  a.mtimeMs === b.mtimeMs &&
+  a.ctimeMs === b.ctimeMs;
+
 /**
- * The file as it is now, when it is a regular file whose bytes, read between two stats that agree,
- * hash to `f.sha256`; undefined otherwise.
+ * The file as it is now, when it is a regular file whose bytes hash to `f.sha256` and which is the
+ * same file (device, inode, size, mtime and ctime) before the read and after the hash; undefined
+ * otherwise.
  */
 function verifyFile(f: EvictCandidate): { file: VerifiedFile; bytes: Buffer } | undefined {
   try {
     const before = lstatSync(f.abs);
     if (!before.isFile()) return undefined;
     const bytes = readFileSync(f.abs);
+    const matches = sha256Of(bytes) === f.sha256;
+    // Taken after the hash, so a save while it ran is seen.
     const after = lstatSync(f.abs);
-    if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) return undefined;
-    if (sha256Of(bytes) !== f.sha256) return undefined;
-    return { file: { ...f, size: after.size, mtimeMs: after.mtimeMs }, bytes };
+    if (!matches || !after.isFile() || !sameFile(before, after)) return undefined;
+    const { size, mtimeMs, ctimeMs, ino, dev } = after;
+    return { file: { ...f, size, mtimeMs, ctimeMs, ino, dev }, bytes };
   } catch {
     return undefined;
   }
 }
 
-/** Whether the file is still the one verified: its size, its mtime and the hash of its bytes. */
+/**
+ * Whether the file is still the one verified: the same file, size and times, its bytes hashing to
+ * its sha256, the last stat taken after the hash. The caller writes right after it answers true.
+ */
 function stillVerified(v: VerifiedFile): boolean {
   const now = verifyFile(v);
-  return now !== undefined && now.file.size === v.size && now.file.mtimeMs === v.mtimeMs;
+  return now !== undefined && sameFile(now.file, v);
 }
 
 /**
@@ -799,7 +845,7 @@ and skipped (paths relative to the target). An unknown asset exits 2. No model c
 deletes each unpinned object of the machine cache that the store holds (pinned ones stay; one the store
 lacks stays, listed in kept; with unpinned objects and no store named it exits 2 storage_unset), runs
 git lfs prune --verify-remote --verify-unreachable (pinned objects kept) in the target when it is a Git work tree (pruned; a failure exits 2
-storage_failed), and deletes the git store's partial clone (gitClone), which the next use re-clones.
+storage_failed, and a Git LFS older than 3.5.0 exits 2 storage_failed before anything is released), and deletes the git store's partial clone (gitClone), which the next use re-clones.
 Returns released (sha256 hex), kept, pruned and gitClone.`,
   input: {
     type: "object",
@@ -859,7 +905,9 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
           );
         }
         for (const f of card.files) {
-          privateFiles.push({ path: relPosix(targetDir, f.abs), abs: f.abs, sha256: f.sha256 });
+          const path = relPosix(targetDir, f.abs);
+          if (privateFiles.some((p) => p.path === path && p.sha256 === f.sha256)) continue;
+          privateFiles.push({ path, abs: f.abs, sha256: f.sha256 });
         }
       }
       const candidates: EvictCandidate[] = [
@@ -895,13 +943,16 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
         targetDir,
         publicHere.map((f) => f.path),
       );
+      // One answer per recorded hash of a path: two records of one path with different hashes
+      // cannot both match, so the one that does not is refused below.
+      const key = (f: { path: string; sha256: string }) => `${f.sha256}:${f.path}`;
       const checked = new Map<string, { file: VerifiedFile; bytes: Buffer }>();
       for (const f of [
         ...publicHere.map((f) => ({ ...f, abs: join(targetDir, f.path) })),
         ...privateHere,
       ]) {
         const v = verifyFile({ path: f.path, abs: f.abs, sha256: f.sha256 });
-        if (v !== undefined) checked.set(f.path, v);
+        if (v !== undefined) checked.set(key(f), v);
       }
       const differ = [
         ...publicHere.filter(
@@ -909,9 +960,9 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
             f.matches === false ||
             f.sha256 === "" ||
             indexed.get(f.path) !== f.sha256 ||
-            !checked.has(f.path),
+            !checked.has(key(f)),
         ),
-        ...privateHere.filter((f) => !checked.has(f.path)),
+        ...privateHere.filter((f) => !checked.has(key(f))),
       ].map((f) => f.path);
       if (differ.length > 0) {
         throw new StorageError(
@@ -920,8 +971,8 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
           differ,
         );
       }
-      const publicChecked = publicHere.map((f) => checked.get(f.path)!);
-      const privateChecked = privateHere.map((f) => checked.get(f.path)!.file);
+      const publicChecked = publicHere.map((f) => checked.get(key(f))!);
+      const privateChecked = privateHere.map((f) => checked.get(key(f))!.file);
       if (privateChecked.length > 0)
         await requireStoreCopies(settings, stateDir, targetDir, privateChecked);
       const evict: LfsEvictFile[] = publicChecked.map(({ file, bytes }) => ({

@@ -22,7 +22,7 @@ import { machineFieldsOf } from "../library/card.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { logEntriesFromReview, renderLog } from "../library/folder.ts";
 import { bibleVersionOf } from "../library/maintain.ts";
-import { findGitDir, lfsObjectPath, readMedia } from "../library/lfs.ts";
+import { localLfsObjectPath, readMedia } from "../library/lfs.ts";
 import { versionStatus } from "../library/review.ts";
 import type { ReviewRecord } from "../library/review.ts";
 import { sniffMediaType } from "../request.ts";
@@ -443,9 +443,9 @@ async function versionBytes(
       if (bytes && sha256Hex(bytes) === sha256) return { bytes, from: "run" };
     }
   }
-  const gitDir = findGitDir(asset.dir);
-  if (gitDir !== undefined) {
-    const bytes = readBytes(lfsObjectPath(gitDir, sha256));
+  const object = localLfsObjectPath(asset.dir, sha256);
+  if (object !== undefined) {
+    const bytes = readBytes(object);
     if (bytes && sha256Hex(bytes) === sha256) return { bytes, from: "lfs" };
   }
   return undefined;
