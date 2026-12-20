@@ -82,19 +82,20 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--rate <provider=id[,usdPerCredit=usd]>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--ffmpeg <path>] [--extension <package>...] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--rate <provider=id[,usdPerCredit=usd]>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--ffmpeg <path>] [--extension <package>...] [--store <name>=<json>...] [--use-store <name>] [--json]
 ```
 
 Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions` packages.
 
 - `--rate`: `provider=<id>[,usdPerCredit=<usd>]` (tool: `rates`) writes `providers.<id>.usdPerCredit`; blank: `notWritten`, spend stays in credits.
 - `--extension`: shows each package's version; listed ones are `unchanged`.
+- `--store`: `<name>=<json definition>` (tool: `stores`, entries `{name, uri, access?, auth}`) writes `storage.stores.<name>`; `--use-store <name>` (tool: `useStore`) writes `storage.store` as `{ "use": "<name>" }`. A definition without a fitting `auth` exits 2 before asking.
 - `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
 - An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
 - An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`, `stores`, `useStore`.
 
 ### `extensions`
 
@@ -742,32 +743,36 @@ MCP tool: `storage_set`, arguments `asset`, `level`, `target`, `profile`.
 ### `storage push`
 
 ```text
-storage push [--target <target directory>] [--profile <profile.json>] [--json]
+storage push [--target <target directory>] [--profile <profile.json>] [--dry-run] [--json]
 ```
 
 Copies each private asset's media to the store `storage.store` names (a Git address, or `{ "use": "<name>" }` of an entry of `storage.stores`), as `sha256/<hex>`, after checking it against the card; local assets are skipped. No store exits 2 `storage_unset`; a store declared `"access": "read"` exits 2 `storage_denied` before it is touched; nested storage folders or an unknown scheme exit 2 `settings_invalid`. A missing file exits 6 `storage_missing`, differing bytes 6 `storage_checksum`.
+
+Returns `store`, `objects` and `present` (each `{sha256, size}`), `bytes`, `pushed` and `assets`. `--dry-run` asks the store only `has` and moves nothing.
 
 MCP tool: `storage_push`, arguments `target`, `profile`.
 
 ### `storage fetch`
 
 ```text
-storage fetch [--target <target directory>] [--profile <profile.json>] [--json]
+storage fetch [--target <target directory>] [--profile <profile.json>] [--dry-run] [--json]
 ```
 
 Writes each private asset's media missing or differing here, from the store, after checking the copy (else exit 6, writing nothing). A store that refuses exits 2 `storage_denied`, `storage_unauthenticated` or `storage_expired`. Local assets go under `local`. Run it before a build needing the media.
+
+Returns `store`, `objects` (`{path, sha256, size}`), `bytes`, `fetched`, `present`. `--dry-run` reads only local files and moves nothing.
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
 ### `storage whoami`
 
 ```text
-storage whoami [--target <target directory>] [--json]
+storage whoami [--target <target directory>] [--remote] [--probe-write] [--json]
 ```
 
-Shows the identity the store uses and what it may do: `uri` (any password removed), `scheme`, `identity`, `auth`, `access`, and each operation's state with how it was learned.
+Shows the identity the store uses and what it may do: `uri` (any password removed), `scheme`, `identity`, `auth`, `access`, `store`, `credentialSource` (variable names only), and each operation's state with how it was learned. `--remote` probes `has`, `get` and `list`; `--probe-write` writes one fixed object (`probe`).
 
-MCP tool: `storage_whoami`, arguments `target`.
+MCP tool: `storage_whoami`, arguments `target`, `remote`, `probeWrite`.
 
 ## Transform and deliver
 
