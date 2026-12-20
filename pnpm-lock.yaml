@@ -193,6 +193,9 @@ importers:
       '@audio/weighting-k':
         specifier: 1.3.1
         version: 1.3.1
+      '@clockgrove/grovestore':
+        specifier: 0.1.0
+        version: 0.1.0
       '@contentauth/c2pa-wasm':
         specifier: 0.15.3
         version: 0.15.3
@@ -625,6 +628,18 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
+
+  '@clockgrove/grovestore@0.1.0':
+    resolution: {integrity: sha512-n4oe8sw5hNNcgA7+UyqKqBnPo1q7Ziu7wImRX6Ixx43Im3pFFCgJEbGMJnZRsvT10diKWVyN0Tkw3HS71UpWJg==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@aws-sdk/client-s3': 3.1194.0
+      '@aws-sdk/lib-storage': 3.1194.0
+    peerDependenciesMeta:
+      '@aws-sdk/client-s3':
+        optional: true
+      '@aws-sdk/lib-storage':
+        optional: true
 
   '@contentauth/c2pa-wasm@0.15.3':
     resolution: {integrity: sha512-ofUQHLXjarGf7xd14+9PqiMAO8Loj1x50rjcnlwF4zRObedwd3894heH1LpiLvJkO5+g9KmaiZYlIewiZLa+Ew==}
@@ -1647,6 +1662,8 @@ snapshots:
     optional: true
 
   '@borewit/text-codec@0.2.3': {}
+
+  '@clockgrove/grovestore@0.1.0': {}
 
   '@contentauth/c2pa-wasm@0.15.3': {}
 
