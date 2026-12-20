@@ -14,17 +14,15 @@ import type { StoreAdapter } from "@clockgrove/grovestore";
 import { Client } from "@modelcontextprotocol/client";
 import { configuredKeyEnv } from "../../src/guard.ts";
 import { keyEnvNames, redact } from "../../src/redact.ts";
+import { EMPTY_STORAGE } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
-import { fakeS3 } from "../fixtures/fake-s3.ts";
+import { KEYS, R2, SECRET, fakeS3 } from "../fixtures/fake-s3.ts";
 import type { FakeKey } from "../fixtures/fake-s3.ts";
 import { target } from "../fixtures/storage-target.ts";
 
-// Built at run time: a tracked file holding the value would trip the tracked-key guard.
-const SECRET = ["synthetic", "secret", "value"].join("-");
 const TOKEN = "synthetic-session-token";
-const R2 = "s3://bucket/media?endpoint=https://acct.r2.cloudflarestorage.test&region=auto";
 const AWS = "s3://bucket/media?region=us-east-1";
 const MEDIA = "assets/fern-idle.png";
 // The fake takes plain bodies, not the SDK's aws-chunked checksum framing.
@@ -42,16 +40,8 @@ const registeredSecret = (): boolean =>
   configuredKeyEnv({
     providers: {},
     storage: {
-      repositories: {},
-      fetch: "explicit",
-      cache: {},
-      stores: {
-        m: {
-          uri: R2,
-          access: "read",
-          auth: { kind: "keys", env: { id: "S3_ID", secret: "S3_SECRET" } },
-        },
-      },
+      ...EMPTY_STORAGE,
+      stores: { m: { uri: R2, access: "read", auth: { kind: "keys", env: KEYS } } },
     },
   }).includes("S3_SECRET");
 
@@ -79,11 +69,7 @@ async function setup(
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
   set(env);
   cleanups.push(restore, () => set(saved));
-  const names = {
-    id: "S3_ID",
-    secret: "S3_SECRET",
-    ...(env["S3_TOKEN"] && { sessionToken: "S3_TOKEN" }),
-  };
+  const names = { ...KEYS, ...(env["S3_TOKEN"] && { sessionToken: "S3_TOKEN" }) };
   writeSettings({
     storage: { store: { use: "m" }, stores: { m: { uri, auth: { kind: "keys", env: names } } } },
   });
@@ -118,10 +104,7 @@ test("an R2 store round-trips a push and a fetch with keys; dry runs move nothin
   assert.ok(s.fake.requests.every((r) => r.host.endsWith("r2.cloudflarestorage.test")));
 
   const who = await s.run("whoami", "--remote", "--probe-write");
-  assert.deepEqual(who.credentialSource, {
-    kind: "keys",
-    env: { id: "S3_ID", secret: "S3_SECRET" },
-  });
+  assert.deepEqual(who.credentialSource, { kind: "keys", env: KEYS });
   assert.equal(who.store, "m");
   for (const op of ["put", "get", "has", "list"])
     assert.deepEqual(who.operations[op], { state: "allowed", learnedBy: "probe" });

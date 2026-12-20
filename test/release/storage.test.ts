@@ -25,7 +25,7 @@ import type { StorageField } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { GAME } from "../fixtures/library.ts";
 import { git } from "../fixtures/git.ts";
-import { target } from "../fixtures/storage-target.ts";
+import { fileStore, sha, target } from "../fixtures/storage-target.ts";
 
 const MEDIA = "assets/fern-idle.png";
 const LOCAL = { kind: "local" as const };
@@ -219,20 +219,6 @@ test("search, review, the asset tree and delivery read a restricted asset's medi
   assert.deepEqual(delivered.problems, []);
   assert.equal(delivered.manifest.items[0]?.mezzanine.sha256, hex);
 });
-
-/** Settings for a `file` store in a fresh folder beside the target, named `media`. */
-function fileStore(root: string, extra: { access?: "read" } = {}) {
-  const dir = `${root}-media-store`;
-  return {
-    dir,
-    storage: {
-      store: { use: "media" },
-      stores: { media: { uri: pathToFileURL(dir).href, auth: LOCAL, ...extra } },
-    },
-  };
-}
-
-const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 test("private media round-trips through a file store and a Git-address store, writing the same card, review record and .gitignore", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });

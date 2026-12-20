@@ -4,13 +4,22 @@ import { test } from "node:test";
 import { S3_SDK_PACKAGES, S3_SDK_VERSION, createS3Adapter } from "@clockgrove/grovestore";
 import { checkPrerequisites } from "../../src/prerequisites.ts";
 import type { PrerequisiteInput } from "../../src/prerequisites.ts";
+import { EMPTY_STORAGE } from "../../src/storage.ts";
+import type { StoreAuth } from "../../src/storage.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
-import { fakeS3 } from "../fixtures/fake-s3.ts";
+import { KEYS, R2, SECRET, fakeS3 } from "../fixtures/fake-s3.ts";
 
-// Built at run time: a tracked file holding the value would trip the tracked-key guard.
-const SECRET = ["synthetic", "secret", "value"].join("-");
-const R2 = "s3://bucket/media?endpoint=https://acct.r2.cloudflarestorage.test&region=auto";
 const ENV = { S3_ID: "FAKEID", S3_SECRET: SECRET };
+
+/** Settings with the one store `name`, chosen, at `uri` with `auth`. */
+const withStore = (name: string, uri: string, auth: StoreAuth) => ({
+  stateDir,
+  storage: {
+    ...EMPTY_STORAGE,
+    store: { use: name },
+    stores: { [name]: { uri, access: "read-write" as const, auth } },
+  },
+});
 
 /** Doctor's prerequisites for an R2 store `m` served by a fake that knows key FAKEID. */
 async function doctor(
@@ -21,19 +30,9 @@ async function doctor(
   const fake = fakeS3(keys);
   const restore = useStoreAdapters([createS3Adapter({ requestHandler: fake })]);
   try {
-    const auth = { kind: "keys" as const, env: { id: "S3_ID", secret: "S3_SECRET" } };
     const list = await checkPrerequisites({
       targetDir: stateDir,
-      settings: {
-        stateDir,
-        storage: {
-          repositories: {},
-          fetch: "explicit",
-          cache: {},
-          store: { use: "m" },
-          stores: { m: { uri: R2, access: "read-write", auth } },
-        },
-      },
+      settings: withStore("m", R2, { kind: "keys", env: KEYS }),
       env,
       ...extra,
     });
@@ -96,16 +95,7 @@ test("a git store is asked without a clone, and its address is shown without a p
   const uri = "git:https://user:example-pass@unreachable.invalid/a.git";
   const input = (offline: boolean): PrerequisiteInput => ({
     targetDir: stateDir,
-    settings: {
-      stateDir,
-      storage: {
-        repositories: {},
-        fetch: "explicit",
-        cache: {},
-        store: { use: "g" },
-        stores: { g: { uri, access: "read-write", auth: { kind: "git" } } },
-      },
-    },
+    settings: withStore("g", uri, { kind: "git" }),
     env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
     offline,
     hostTimeoutMs: 5_000,

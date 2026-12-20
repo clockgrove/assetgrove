@@ -1,5 +1,11 @@
 import { Readable } from "node:stream";
 
+// Built at run time: a tracked file holding the value would trip the tracked-key guard.
+export const SECRET = ["synthetic", "secret", "value"].join("-");
+export const R2 = "s3://bucket/media?endpoint=https://acct.r2.cloudflarestorage.test&region=auto";
+/** The variables a `keys` store names for its id and secret. */
+export const KEYS = { id: "S3_ID", secret: "S3_SECRET" };
+
 /** What a fake key needs or is refused: a session token, expiry, operations. */
 export interface FakeKey {
   sessionToken?: string;

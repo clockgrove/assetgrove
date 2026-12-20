@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { realpathSync, mkdirSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { DigitalSourceType } from "../../src/metadata.ts";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { parseCard } from "../../src/library/card.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
@@ -10,23 +13,28 @@ import { git, gitTarget } from "./git.ts";
 import { libraryProfile } from "./library.ts";
 import { syntheticSheet } from "./sheet.ts";
 
-/** A Git target with a synthetic third-party sheet imported under terms giving `redistribution`. */
-export async function target(redistribution: "yes" | "no", remote?: string) {
-  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-storage-")));
-  gitTarget(root);
-  if (remote !== undefined) git(root, ["remote", "add", "origin", remote]);
+/** The library profile the storage targets use: media and manifests under assets/ and manifests/. */
+export function storageProfile() {
   const profile = libraryProfile();
   profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
   profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
-  mkdirSync(join(root, ".assetgrove"), { recursive: true });
-  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
+  return profile;
+}
+
+/** Imports the synthetic sheet as `assetId` into `root`; the function returned hands off its idle family. */
+export async function importAsset(
+  root: string,
+  assetId: string,
+  redistribution: "yes" | "no",
+  digitalSourceType: DigitalSourceType = "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+) {
   const { importDir, grouping } = await importSheet({
     sheet: syntheticSheet().png,
     sheetPath: "synthetic.png",
     tool: "synthetic-editor",
-    assetId: "fern",
+    assetId,
     importsDir: join(root, "imports"),
-    profile,
+    profile: storageProfile(),
     origin: {
       kind: "third-party",
       evidence: "Synthetic download page.",
@@ -39,9 +47,9 @@ export async function target(redistribution: "yes" | "no", remote?: string) {
         wording: "Synthetic supplier wording.",
       },
     },
-    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+    digitalSourceType,
   });
-  const handOff = () =>
+  return () =>
     writeFamilies({
       importDir,
       targetDir: root,
@@ -52,6 +60,21 @@ export async function target(redistribution: "yes" | "no", remote?: string) {
         unassigned: [],
       },
     });
+}
+
+/** A Git target with a synthetic third-party sheet imported under terms giving `redistribution`. */
+export async function target(
+  redistribution: "yes" | "no",
+  remote?: string,
+  digitalSourceType?: DigitalSourceType,
+) {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-storage-")));
+  gitTarget(root);
+  if (remote !== undefined) git(root, ["remote", "add", "origin", remote]);
+  const profile = storageProfile();
+  mkdirSync(join(root, ".assetgrove"), { recursive: true });
+  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
+  const handOff = await importAsset(root, "fern", redistribution, digitalSourceType);
   const card = async () => {
     const path = join(root, "assets", "fern-idle.md");
     return parseCard(await readFile(path, "utf8"), path).data;
@@ -61,4 +84,13 @@ export async function target(redistribution: "yes" | "no", remote?: string) {
     return JSON.parse(r.stdout) as Record<string, unknown> & { error?: { code: string } };
   };
   return { root, profile, handOff, card, run };
+}
+
+export const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/** Settings for a `file` store in a fresh folder beside the target, named `media`. */
+export function fileStore(root: string, extra: { access?: "read" } = {}) {
+  const dir = `${root}-media-store`;
+  const media = { uri: pathToFileURL(dir).href, auth: { kind: "local" as const }, ...extra };
+  return { dir, storage: { store: { use: "media" }, stores: { media } } };
 }
