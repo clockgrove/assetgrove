@@ -785,7 +785,7 @@ MCP tool: `storage_status`, arguments `remote`, `target`, `profile`.
 storage pin <asset> [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Pins the asset's media on this machine so cache eviction keeps it.
+Marks the asset's media objects (each sha256) to stay on this machine, in `<stateDir>/storage/pins.json`.
 
 MCP tool: `storage_pin`, arguments `asset`, `target`, `profile`.
 
@@ -795,7 +795,7 @@ MCP tool: `storage_pin`, arguments `asset`, `target`, `profile`.
 storage unpin <asset> [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Removes the pin of the asset's media on this machine, so cache eviction may drop it.
+Removes the marks `storage pin` set for the asset's media.
 
 MCP tool: `storage_unpin`, arguments `asset`, `target`, `profile`.
 

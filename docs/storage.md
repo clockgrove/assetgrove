@@ -39,11 +39,13 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 ```jsonc
 "storage": {
   "store": "git@git.example.test:studio/game-art-private.git",
-  "repositories": { "github.com/example/game": "public" }
+  "repositories": { "github.com/example/game": "public" },
+  "fetch": "explicit",
+  "cache": { "maxBytes": 5368709120 }
 }
 ```
 
-`repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked.
+`repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked. `fetch` is `explicit` (the default) or `on-demand` ([below](#fetching-on-demand)). `cache.maxBytes` is the limit `doctor` and `storage status` report the cache against.
 
 `storage.store` is a Git address (an absolute path, `file://`, an SSH or HTTPS Git URL), served by Assetgrove's `git` adapter, or `{ "use": "<name>" }` naming an entry of `storage.stores`.
 
@@ -86,6 +88,9 @@ No storage command calls a model or spends.
 - `storage fetch` asks the store only for the objects it needs and writes nothing unless every file verifies. It writes each private file that is missing here or differs from the card. Local assets are listed under `local` and not fetched.
 - `storage whoami` prints the store's URI (any password in it removed), identity, auth kind and access, and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`).
 
+- `storage status [--remote]` lists each asset's files with `state` (`hydrated`, `pointer` or `missing`), `cached` and `pinned`, and `matches: false` for a file here whose bytes differ from the recorded sha256. It also gives the cache's bytes, objects and `maxBytes`. With `--remote` each file gets `remote`: `held`, `missing`, `denied`, `unknown` or `none` (local). It is the only form that asks the network.
+- `storage pin <asset>` and `storage unpin <asset>` pin or unpin the asset's media in the cache. MCP tools: `storage_status`, `storage_pin`, `storage_unpin`.
+
 A build with access runs `storage fetch` first, then reads the media as usual.
 
 ### Refusals
@@ -102,6 +107,20 @@ A build with access runs `storage fetch` first, then reads the media as usual.
 - exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
 A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.
+
+## Cache and pins
+
+Private media is cached at `<stateDir>/storage/cache/sha256/<hex>`, shared by every clone on the machine. `storage fetch` reads through it and opens the store only for objects the cache lacks. Bytes are hashed before they enter the cache or the working tree; a mismatch exits 6 `storage_checksum` and writes nothing.
+
+`<stateDir>/storage/cache/index.json` records each object's size and last use; last use is not read from file access times. A pin, in `<stateDir>/storage/pins.json`, marks a sha256 this machine keeps. Pins are local to this machine and never enter the library.
+
+`doctor`'s `storage-cache` prerequisite reports the cache's size against `storage.cache.maxBytes`. `doctor --remote` asks each asset's store whether it holds the current version and reports `storage-cold` (it does not), `storage-denied` (it will not answer) or `storage-remote-failed` (the library or storage setting cannot be used).
+
+### Fetching on demand
+
+A public asset's media is a Git LFS pointer until fetched. The Git host's LFS is its store: presence is asked through the LFS batch API, a download request that transfers no bytes, with credentials from `git credential fill`. A `file://` endpoint is looked up in its folder, and an ssh-only endpoint is `unknown`.
+
+With `storage.fetch` `explicit`, no command reaches the network unasked. With `on-demand`, `deliver` fetches a selected version whose media is an LFS pointer, by removing its path from `lfs.fetchexclude` and running `git lfs pull --include=<path> --exclude=`, and lists it under `fetched`. A preview fetches nothing.
 
 ## Public repositories
 

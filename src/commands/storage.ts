@@ -335,7 +335,7 @@ export const storageStatusCommand = defineCommand<StatusArgs>({
 hydrated (the real bytes are here; matches false when they differ from the card's sha256), pointer
 (a Git LFS pointer, bytes not fetched) or missing; whether the machine cache holds the object
 (cached; a public asset's cached is .git/lfs/objects holding it); and whether it is pinned
-(\`storage pin\`, kept out of cache eviction). Also returns cache: bytes, objects and maxBytes (settings
+(\`storage pin\`, marked to stay on this machine). Also returns cache: bytes, objects and maxBytes (settings
 storage.cache.maxBytes, null when unset). --remote also asks the store the asset's level sends it to
 (storage.store for private, the Git host's LFS for public; none for local) and adds remote: held,
 missing, denied (the store refused the read), unknown (not reachable or not asked) or none. That
@@ -411,7 +411,7 @@ const PIN_INPUT: JsonSchemaObject = {
 export const storagePinCommand = defineCommand<PinArgs>({
   name: "storage pin",
   tool: "storage_pin",
-  summary: "pin an asset's media in the machine cache so eviction keeps it",
+  summary: "pin an asset's media: mark its objects to stay on this machine",
   details: `Marks the sha256 of each media file of the picked asset <asset> (its id) as pinned in
 <stateDir>/storage/pins.json. A pin is local to this machine and is not in the library. Returns asset
 and pinned (the sha256 newly pinned). An unknown asset exits 2. No model call, no spend.`,
@@ -431,7 +431,7 @@ and pinned (the sha256 newly pinned). An unknown asset exits 2. No model call, n
 export const storageUnpinCommand = defineCommand<PinArgs>({
   name: "storage unpin",
   tool: "storage_unpin",
-  summary: "unpin an asset's media so the cache may evict it",
+  summary: "unpin an asset's media: drop the mark storage pin set",
   details: `Removes the pin of each media file of the picked asset <asset> (its id) from
 <stateDir>/storage/pins.json. Returns asset and unpinned (the sha256 that were pinned). An unknown
 asset exits 2. No model call, no spend.`,
