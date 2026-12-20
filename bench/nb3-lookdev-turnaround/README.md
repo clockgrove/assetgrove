@@ -6,7 +6,7 @@
 - `nb3`: `google/gemini-nano-banana-3` as a `settings.routes` entry would route it (1:1 at 1K, thinking level unset).
 - `nb3-low`: the same route with `providerOptions.google.thinkingConfig.thinkingLevel: "low"`, recorded as sent in each call's `settings`.
 
-`node scripts/nb3-lookdev-turnaround.ts <lookdev|turnaround> [generate|check|graded|report|all]` re-runs it. Each step resumes from `results.json`. Every paid call reserved against the bench's cap and ledger (`openBench` in `scripts/best-vs-best-lib.ts`). Image calls ran one at a time, the three arms in turn for each subject. The ledger settled $8.032 for the whole bench: image calls, checks and head-to-heads.
+Every paid call reserved against the bench's cap and ledger. Image calls ran one at a time, the three arms in turn for each subject. The ledger settled $8.032 for the whole bench: image calls, checks and head-to-heads.
 
 ## Subjects and checks
 

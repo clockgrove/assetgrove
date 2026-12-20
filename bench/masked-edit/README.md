@@ -4,11 +4,11 @@ Nano Banana 3 (the default `edit` route) takes the region as a binary mask, and 
 
 ## Live run (`live/`)
 
-`node scripts/masked-edit-live.ts`: #999's request again, `request-change <card> --region "0%,0%,100%,40% : make the cap red" --candidates 1` on a picked 128x128 cut-out mushroom, as shipped, through Pendulum's relay. Run 2026-12-11: job `masked-edit`, $0.0416595 ([results](live/results.json)). The edit came back 1024x1024 and was fitted to the frame (#999). Then the masked pixels were taken: 0 of the 9,856 pixels outside the region differ from the still, alpha included, all 8,047 transparent ones stay transparent, and `outsideChange` is 0. Inside it the fitted cut-out keeps its own alpha, and the staged bounds are the delivered figure's. #991's whole-image edit of the same request changed 15.6% of the figure outside it.
+From `scripts/masked-edit-live.ts`: #999's request again, `request-change <card> --region "0%,0%,100%,40% : make the cap red" --candidates 1` on a picked 128x128 cut-out mushroom, as shipped, through Pendulum's relay. Run 2026-12-11: job `masked-edit`, $0.0416595 ([results](live/results.json)). The edit came back 1024x1024 and was fitted to the frame (#999). Then the masked pixels were taken: 0 of the 9,856 pixels outside the region differ from the still, alpha included, all 8,047 transparent ones stay transparent, and `outsideChange` is 0. Inside it the fitted cut-out keeps its own alpha, and the staged bounds are the delivered figure's. #991's whole-image edit of the same request changed 15.6% of the figure outside it.
 
 ## Measured sample (`sample/`)
 
-`node scripts/masked-edit-sample.ts`, run 2026-12-11 on `google/gemini-nano-banana-3`, judge `perplexity/pplx-decider-v1.2` ([results](sample/results.json)).
+From `scripts/masked-edit-sample.ts`, run 2026-12-11 on `google/gemini-nano-banana-3`, judge `perplexity/pplx-decider-v1.2` ([results](sample/results.json)).
 
 **Edits:** #914's test 5, 20 edits of test 1's default stills, each with its hand-set box. The masked arm runs `request-change` as shipped (`sample/edit-<subject>.png`). The whole-image arm is test 5's committed Nano Banana 3 candidates, made through the same route without a mask. Both get test 5's checks.
 

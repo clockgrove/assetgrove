@@ -1,6 +1,6 @@
 # Decision models: what one call takes
 
-`scripts/decision-model-probe.ts` asks each model typed questions about images drawn in code (a red disc or a blue square on white), so every answer can be checked. It writes `results.json`; this file is generated from it. A model counts as reading a question type when its answer names the shape drawn: the Boolean is over 0.5 on the disc and under 0.5 on the square, the Choice picks the disc, the Score puts the disc's cover (about 28%) at level 2 of 5.
+Each model was asked typed questions about images drawn in code (a red disc or a blue square on white), so every answer can be checked. `results.json` holds the answers; this file is generated from it. A model counts as reading a question type when its answer names the shape drawn: the Boolean is over 0.5 on the disc and under 0.5 on the square, the Choice picks the disc, the Score puts the disc's cover (about 28%) at level 2 of 5.
 
 Images per call: N images, all squares but the last; the model saw image N when a disc there gets a higher probability than a square. The count climbs 1, 8, 9, 16, 32, 64 until a call is refused, then halves the gap. Small images: one disc at each side, sent as drawn.
 

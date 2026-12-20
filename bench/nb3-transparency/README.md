@@ -1,6 +1,6 @@
 # Nano Banana 3 transparency probe (#1013)
 
-`node scripts/nb3-transparency-probe.ts` sends `google/gemini-nano-banana-3` the request the product's Gemini route sends: a `responseFormat` image entry asking PNG at 1:1 and 1K, with thinking capped at 4,096. It sends that entry with Google's `background` setting and without it. Each call is reserved against the probe's own cap and ledger first.
+The probe sent `google/gemini-nano-banana-3` the request the product's Gemini route sends: a `responseFormat` image entry asking PNG at 1:1 and 1K, with thinking capped at 4,096. It sent that entry with Google's `background` setting and without it. Each call was reserved against the probe's own cap and ledger first.
 
 | Variant                     | Calls | RGBA PNG with real transparency | Answer            |
 | --------------------------- | ----- | ------------------------------- | ----------------- |

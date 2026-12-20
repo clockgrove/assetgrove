@@ -1,6 +1,6 @@
 # Style references on both arms, before and after #886
 
-`scripts/style-references-bench.ts` staged 4 `still` candidates per subject from the seed art in [`seed/`](seed/): the six linocut cells (`art-1`, `art-2` and `art-4` are the style references, the other three are the judge's anchors) and one grey clay render per subject as its subject reference. Each candidate is scored by the set audit's style check on `google/gemini-3-flash`, and it passes at 0.7 or more. The two arms are the `still` route's default (`openai/gpt-image-2`) and `--model google/gemini-nano-banana-3`.
+The bench staged 4 `still` candidates per subject from the seed art in [`seed/`](seed/): the six linocut cells (`art-1`, `art-2` and `art-4` are the style references, the other three are the judge's anchors) and one grey clay render per subject as its subject reference. Each candidate is scored by the set audit's style check on `google/gemini-3-flash`, and it passes at 0.7 or more. The two arms are the `still` route's default (`openai/gpt-image-2`) and `--model google/gemini-nano-banana-3`.
 
 #886 gave Gemini image routes a labelled prompt layout. The default arm's request did not change, so its "before" and "after" are two runs of the same request.
 
@@ -41,13 +41,3 @@ Without style references:
 | all          | 2/16, 0.47     | 10/24, 0.56   | 3/24, 0.45                  | 7/24, 0.47                     |
 
 Stage spend after the change, with style references: default $1.652 for 24 candidates; Nano Banana 3 $1.641 for 24.
-
-## Re-measure
-
-Copy `seed/*.png` into a work directory. Set `AI_GATEWAY_BASE_URL` when a relay fronts the gateway. Then, for each kind and each `--subjects` pair, run:
-
-```sh
-node scripts/style-references-bench.ts measure prop --subjects lantern,bucket --work <dir> --keep bench/nano-banana-3/style-references/default
-```
-
-Add `--model google/gemini-nano-banana-3` for the other arm and keep its images in `nano-banana-3/`. A `--subjects` run replaces a re-run subject's scores, spend and time in the results file and keeps the others'. The committed results record no spend per subject, so the script refuses to re-run one of their subjects into them: write to a new file with `--results <file>`. Run one process at a time on a ledger directory (`ASSETGROVE_REAL_LEDGER`): the real checks' $1.50 run cap counts all spend on that ledger since the process started, so two processes on one ledger use up each other's cap.

@@ -26,9 +26,7 @@ Decision 2's per-case handedness answers are in [`../handedness/results-google-g
 ## Re-measure
 
 ```
-node scripts/turnaround-subject-set.ts measure --decider <model>
 node scripts/handedness-set.ts measure --decider <model>
-node scripts/prop-facing-set.ts measure --decider <model>
 node test/fixtures/identity-set/build.ts <dir>
 assetgrove identity-eval --cases <dir>/cases.json --log <file>   # with routes.identity on <model>
 ```
