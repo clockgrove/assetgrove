@@ -10,7 +10,6 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { measureMedia } from "../../src/library/media-metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { cacheIndex, cachePut, pin } from "../../src/storage-cache.ts";
 import {
@@ -126,6 +125,7 @@ async function publicAsset() {
   const remote = `${t.root}-remote.git`;
   git(t.root, ["init", "-q", "--bare", remote]);
   git(t.root, ["remote", "add", "origin", pathToFileURL(remote).href]);
+  assert.equal((await t.run(["library", "rebuild"])).error, undefined);
   git(t.root, ["lfs", "install", "--local"]);
   git(t.root, ["add", "-A"]);
   git(t.root, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "x"]);
@@ -598,18 +598,23 @@ test("an evicted public file stays a pointer through lfs pull and a branch switc
   const p = await publicAsset();
   assert.equal((await p.run(["storage", "evict", "fern-idle"])).error, undefined);
   await rm(join(p.root, ".git", "lfs", "objects"), { recursive: true, force: true });
-  const measured = async () =>
-    (await measureMedia(join(p.root, MEDIA), p.hex)) as { reason?: string };
-  assert.equal((await measured()).reason, "lfs_pointer");
+  const pointers = async () => {
+    const r = await p.run(["library", "check"]);
+    assert.equal(r.error, undefined);
+    return r["pointers"];
+  };
+  // Relative to the library root (assets/), as problems' files are.
+  const expected = [{ file: "fern-idle.png", code: "lfs_pointer" }];
+  assert.deepEqual(await pointers(), expected);
   git(p.root, ["lfs", "pull"]);
   git(p.root, ["checkout", "-q", "-b", "other"]);
   git(p.root, ["checkout", "-q", "-"]);
-  assert.equal((await measured()).reason, "lfs_pointer");
+  assert.deepEqual(await pointers(), expected);
   const r = await p.run(["storage", "fetch"]);
   assert.deepEqual(r["fetched"], [MEDIA]);
   assert.equal(sha(await readFile(join(p.root, MEDIA))), p.hex);
   assert.deepEqual(readFetchExclude(p.root), []);
-  assert.equal((await measured()).reason, undefined);
+  assert.equal((await p.run(["library", "check"]))["pointers"], undefined);
   assert.ok(clean(p.root));
 });
 

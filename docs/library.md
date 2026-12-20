@@ -288,7 +288,7 @@ A failing check writes nothing for the batch and names the `entry`. After that e
 - `lineage_invalid`, `lineage_cycle`: see [Typed asset relationships](#typed-asset-relationships);
 - `layer_set_length`: a [layer set](audio.md)'s members differ in frames, each named with its `frames`; re-pick the edit.
 
-A Markdown file is a card when its `type` is `Game Asset`, or when a review record of its id sits beside it. Indexes, logs and review records are compared after normalising order and duplicates. A file differing only in layout is listed under `needsRebuild`, not a problem.
+A Markdown file is a card when its `type` is `Game Asset`, or when a review record of its id sits beside it. Indexes, logs and review records are compared after normalising order and duplicates. A file differing only in layout is listed under `needsRebuild`, not a problem. Media that is a Git LFS pointer (after `storage evict`) is listed under `pointers: [{file, code: "lfs_pointer"}]`, not a problem.
 
 **`library rebuild`** rewrites machine fields, every `index.md` and `log.md`, the credits report and the canonical layout of review records, under the library write lock. A second run changes nothing. The root log's `bible` lines are kept from the existing file, so a deleted root log loses them. An unreadable card or review record keeps its asset's index and log rows and is reported by name. Picks in that folder list it under `library.unreadable`.
 
