@@ -25,6 +25,7 @@ import { barProblem } from "./policy/cuts.ts";
 import { routeOptionsFieldsSchema } from "./routes.ts";
 
 export { SettingsError } from "./env.ts";
+import { isInside, realIfExists, realPathOf } from "./real-path.ts";
 import { storageSettingsSchema } from "./storage.ts";
 import type { StorageSettings } from "./storage.ts";
 
@@ -881,37 +882,4 @@ export function projectHolding(path: string, options: LoadOptions = {}): string 
   return projectRoots({ ...options, inputs }).find((root) => isInside(real, root, platform));
 }
 
-/** True when `child` is `parent` or inside it; case-insensitive on win32 and darwin. */
-export function isInside(
-  child: string,
-  parent: string,
-  platform: string = process.platform,
-): boolean {
-  const fold = (path: string) => {
-    let normal = platform === "win32" || sep === "\\" ? path.replace(/\\/g, "/") : path;
-    normal = normal.replace(/\/+$/, "");
-    return platform === "win32" || platform === "darwin" ? normal.toLowerCase() : normal;
-  };
-  const c = fold(child);
-  const p = fold(parent);
-  return c === p || c.startsWith(`${p}/`) || (p === "" && c.startsWith("/"));
-}
-
-/**
- * The real path of `path` (resolved against the cwd), or of its nearest existing ancestor joined
- * with the rest, so that a symlink resolves to its target.
- */
-export function realPathOf(path: string): string {
-  return realIfExists(resolve(path));
-}
-
-/**
- * The real path of `path`, or of its nearest existing ancestor joined with the rest. The native
- * realpath expands Windows 8.3 short names, which the JavaScript one leaves as they are.
- */
-function realIfExists(path: string): string {
-  if (existsSync(path)) return realpathSync.native(path);
-  const parent = dirname(path);
-  if (parent === path) return path;
-  return join(realIfExists(parent), path.slice(parent.length).replace(/^[\\/]+/, ""));
-}
+export { isInside, realPathOf };

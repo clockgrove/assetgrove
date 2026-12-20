@@ -26,7 +26,7 @@ import type { BlobStore, StoreAdapter, StoreErrorKind } from "@clockgrove/groves
 import { z } from "zod";
 import { gitReadOnlyEnv } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
-import { isInside, realPathOf } from "./settings.ts";
+import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
