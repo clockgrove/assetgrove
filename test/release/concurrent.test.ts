@@ -15,8 +15,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
-import { defaultRoutes } from "../../src/routes.ts";
+import { GATEWAY_MODEL_ROUTES, defaultRoutes } from "../../src/routes.ts";
 import type { Route } from "../../src/routes.ts";
 import { DEFAULT_CAPS } from "../../src/settings.ts";
 import { SpendLedger, SpendLimitError } from "../../src/spend.ts";
@@ -127,8 +126,11 @@ const fiveCalls = (caller: Caller) =>
     ),
   );
 
-test("the gated caller reserves exactly its flat estimate on the default and the former still route", async () => {
-  for (const still of [defaultRoutes["still"]!, oldRoutes["still"]!]) {
+test("the gated caller reserves exactly its flat estimate on the default and a second Gemini still route", async () => {
+  for (const still of [
+    defaultRoutes["still"]!,
+    GATEWAY_MODEL_ROUTES["google/gemini-nano-banana-2.1"]!,
+  ]) {
     const gate = gates();
     const { budget, caller } = gatedCaller(gate, 0.3, 5, undefined, still);
     const run = caller.image("still", "call 0", []);

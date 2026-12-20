@@ -5,7 +5,6 @@ import { dirname } from "node:path";
 import { test } from "node:test";
 import { refusedVariables } from "../../src/env.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { FORMER_IMAGE_ROUTES } from "../fixtures/former-routes.ts";
 import {
   HEADLESS_OPERATOR,
   approveCommand,
@@ -43,6 +42,5 @@ test("the next test starts from the base settings", () => {
     stateDir,
     headless: { operator: HEADLESS_OPERATOR },
     providers: { scripted: { limit: { kind: "prepaid", usd: 100 } } },
-    routes: FORMER_IMAGE_ROUTES,
   });
 });

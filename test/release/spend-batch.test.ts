@@ -11,7 +11,6 @@ import {
   stateDir,
   writeSettings,
 } from "../fixtures/env.ts";
-import { FORMER_IMAGE_ROUTES } from "../fixtures/former-routes.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -22,6 +21,7 @@ import { Client } from "@modelcontextprotocol/client";
 import type { ElicitResult } from "@modelcontextprotocol/client";
 import { loadBible } from "../../src/bible.ts";
 import { commands } from "../../src/commands/registry.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import { parseCommandLine, runCommand, toolInputSchema } from "../../src/commands/runner.ts";
 import { spendBatchCommand } from "../../src/commands/spend-batch.ts";
 import { digestOf } from "../../src/confirm/records.ts";
@@ -285,8 +285,9 @@ test("at a terminal: confirm <id> plans the list again, and an edited pending li
   await alone("another cap", two, { cap: 1 });
   await alone("another round", two, { round: 2 });
   // The developer settings changed after the answer: a re-priced route, then a lower run cap.
-  const turnaround = { ...FORMER_IMAGE_ROUTES.turnaround, estimatedCostUsd: 0.9 };
-  attended({ routes: { ...FORMER_IMAGE_ROUTES, turnaround } });
+  const { model } = defaultRoutes["turnaround"]!;
+  const turnaround = { provider: "scripted", model, estimatedCostUsd: 0.9 };
+  attended({ routes: { turnaround } });
   await alone("a re-priced route", w.moss);
   attended({ caps: { runUsd: 2 } });
   await alone("a lower run cap in the settings", w.moss);
@@ -371,9 +372,9 @@ test("every cap applies to each run when it runs: the list reserves nothing, and
 
   const earlier = await spent();
   // Each run alone fits what the daily limit has left; the three together do not.
-  attended({ caps: { dailyUsd: earlier + 0.9 } });
+  attended({ caps: { dailyUsd: earlier + 0.2 } });
   const proposed = await ran(propose(w, list, port(true, asked)));
-  assert.ok((proposed.fields["totalUsd"] as number) > 0.9);
+  assert.ok((proposed.fields["totalUsd"] as number) > 0.2);
   assert.equal(typeof asked[0]?.details["limit"], "string");
   assert.equal(await spent(), earlier);
   await ran(start(w, w.fern));
