@@ -176,6 +176,16 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 - What the terms do not allow is refused: exit 7 `license_refused` at hand-off, `origin_terms` at delivery. Each refused permission has an outcome: `forbidden`, `unstated-no` or `question`.
 - Not stated is no for redistribution and reference use. For commercial use and modification it is a question for the developer, refused until they record an answer.
 
+### Storage lives in GroveStore
+
+Private media goes through GroveStore (`@clockgrove/grovestore`), one store API over folders, HTTPS, buckets and Git, so anyone can write an adapter. Assetgrove uses only its public API and has no private hooks; it keeps the storage levels, cards, the `.gitignore` block and its `git` adapter. Core pins GroveStore to one exact version and never imports GroveIndex. A store is opt-in per repository; the Git host's LFS stays the default for media.
+
+### The git store never hydrates a blob it was not asked for
+
+A store repository grows without bound, and a full clone would download every asset. The `git` store keeps a blobless partial clone and fetches a blob only to read it; every other Git call runs with `GIT_NO_LAZY_FETCH=1`, and a push builds its commit in a temporary index with `write-tree --missing-ok`. That is why it needs Git 2.45.0 or later.
+
+- The adapter shells out to the `git` program. This is the recorded exception to "Dependencies": no Node Git library does partial clone (isomorphic-git has no `--filter`, and others wrap `git` itself), so a library would force a full clone.
+
 ### Licence windows use the licence's time zone and fail closed
 
 The release gate's licence windows ([transform.md](transform.md#the-release-gate)):

@@ -43,7 +43,8 @@ the steps to run, in order, without repeats; and later [{id, blocks, fix}] for t
 that block only a later feature. With ready.now false the first line of the text output says what
 blocks init and the first fix. It checks a Git work tree at the target (git-repository),
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks, which blocks
-only a push: init --lfs-hooks sets it), the Node
+only a push: init --lfs-hooks sets it), a Git new enough for the git store (git, blocks storage:git),
+storage folders that do not share or nest (storage-roots, when storage is set), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
 (provider-key:<id>), for each provider with keyAttached whether its requests go through the proxy

@@ -15,19 +15,21 @@ import { libraryOriginSchema } from "../origin.ts";
 import { acquireLibraryLock } from "../runs/lock.ts";
 import {
   STORAGE_LEVELS,
+  EMPTY_STORAGE,
   StorageError,
+  storeErrorOf,
   assetFiles,
   cardFiles,
   defaultLevel,
   fetchFromStore,
   ignoreRestricted,
   isRestricted,
+  openStore,
   pushToStore,
+  resolveStore,
   readStorageField,
   relPosix,
   requireNotPublic,
-  requirePrivateStore,
-  requireStore,
   stricter,
   trackedOf,
 } from "../storage.ts";
@@ -62,7 +64,7 @@ const LIBRARY_INPUT: JsonSchemaObject = {
   additionalProperties: false,
 };
 
-async function open(args: StorageArgs) {
+async function openTarget(args: StorageArgs) {
   const targetDir = resolve(args.target ?? ".");
   const profilePath = resolve(args.profile ?? join(targetDir, PROFILE_PATH));
   const profile = (await loadProfile(profilePath)).value;
@@ -90,7 +92,7 @@ function restricted(state: LibraryState): Array<{
 }
 
 function storageSettings(ctx: RunContext) {
-  return ctx.settings.storage ?? { repositories: {} };
+  return ctx.settings.storage ?? EMPTY_STORAGE;
 }
 
 export const storageSetCommand = defineCommand<SetArgs>({
@@ -128,7 +130,7 @@ call, no spend.`,
     if (wanted === undefined || !STORAGE_LEVELS.includes(wanted)) {
       throw new InputError(`--level must be one of ${STORAGE_LEVELS.join(", ")}`);
     }
-    const { targetDir, profile } = await open(args);
+    const { targetDir, profile } = await openTarget(args);
     const lock = acquireLibraryLock(libraryConfig(profile, targetDir).root, ctx.settings.stateDir);
     try {
       const state = await readLibrary(profile, targetDir);
@@ -197,29 +199,28 @@ export const storagePushCommand = defineCommand<StorageArgs>({
   tool: "storage_push",
   summary: "copy every private asset's media to the store the developer settings name",
   details: `For each private asset of the library of --target's profile, checks each file its card's
-storage.files lists against its sha256 and copies it to the store (settings storage.store, a Git
-repository's address) as sha256/<hex> on the store's main branch, then commits and pushes; a clone
-is kept under <stateDir>/storage. Local assets are never copied. With private media and no store
-named it exits 2 storage_unset; a store the settings' storage.repositories call public, or one that
-is a remote of the target's repository, exits 2 restricted_media_public; a file missing here exits 6 storage_missing, one whose bytes differ from the card
-exits 6 storage_checksum, both before the store is touched; a git step that fails exits 2
-storage_failed. Returns pushed (the sha256 of each new object) and assets. No model call, no spend.`,
+storage.files lists against its sha256 and copies it to the store as sha256/<hex>. The store is
+settings storage.store: a Git address (a clone is kept under <stateDir>/storage/git), or { "use": name }
+of an entry of storage.stores, a GroveStore URI (file:, https:, s3: or git:) with an access of read or
+read-write. Local assets are never copied. With private media and no store named it exits 2
+storage_unset; a store the settings' storage.repositories call public, or one that is a remote of the
+target's repository, exits 2 restricted_media_public; a store with access read exits 2 storage_denied
+before it is touched; two storage folders that are the same or nested, or an unknown store name or
+scheme, exit 2 settings_invalid. A file missing here exits 6 storage_missing and one whose bytes
+differ from the card exits 6 storage_checksum, both before the store is touched. A store that refuses
+exits 2 storage_denied, storage_unauthenticated or storage_expired, and one that fails storage_failed.
+Returns pushed (the sha256 of each new object) and assets. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const { targetDir, profile } = await open(args);
+    const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
-    const store = () => {
-      const address = requireStore(settings);
-      requirePrivateStore(address, targetDir, settings);
-      return address;
-    };
+    const resolveTarget = () => resolveStore(settings, ctx.settings.stateDir, targetDir);
     const assets = restricted(await readLibrary(profile, targetDir)).filter(
       (a) => a.level === "private",
     );
-    const pushed = pushToStore(
-      store,
-      ctx.settings.stateDir,
+    const pushed = await pushToStore(
+      resolveTarget,
       assets.flatMap((a) => a.files),
     );
     return {
@@ -236,21 +237,21 @@ export const storageFetchCommand = defineCommand<StorageArgs>({
   summary: "fetch and verify every private asset's media from the store",
   details: `For each private asset of the library of --target's profile, writes each file its card's
 storage.files lists that is missing here, or here with other bytes, from the store (settings
-storage.store), after checking the store's copy against the card's sha256. A copy that does not
-match exits 6 storage_checksum, a file the store lacks exits 6 storage_missing, and either writes
-nothing. Local assets are listed under local and not fetched: only the machine that made them has
+storage.store: a Git address, or { "use": name } of storage.stores), after checking the store's copy
+against the card's sha256. A copy that does not match exits 6 storage_checksum, a file the store lacks
+exits 6 storage_missing, and either writes nothing; a store that refuses exits 2 storage_denied,
+storage_unauthenticated or storage_expired, and one that fails storage_failed. Local assets are listed under local and not fetched: only the machine that made them has
 them. Media to fetch with no store named exits 2 storage_unset, and into a repository the settings
 call public exits 2 restricted_media_public, before anything is written. Returns fetched and present (paths relative to the
 target), and local. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "target" },
   async run(args, ctx) {
-    const { targetDir, profile } = await open(args);
+    const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
     const assets = restricted(await readLibrary(profile, targetDir));
-    const result = fetchFromStore(
-      () => requireStore(settings),
-      ctx.settings.stateDir,
+    const result = await fetchFromStore(
+      () => openStore(settings, ctx.settings.stateDir, targetDir),
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
       (paths) => requireNotPublic(targetDir, settings, paths),
     );
@@ -260,6 +261,61 @@ target), and local. No model call, no spend.`,
       exitCode: 0,
       fields: { fetched: result.fetched.map(rel), present: result.present.map(rel), local },
       human: `fetched ${result.fetched.length} file(s), ${result.present.length} already here`,
+    };
+  },
+});
+
+interface WhoamiArgs {
+  target?: string;
+}
+
+export const storageWhoamiCommand = defineCommand<WhoamiArgs>({
+  name: "storage whoami",
+  tool: "storage_whoami",
+  summary: "show the identity the store uses and what it may do",
+  details: `Opens the store settings storage.store names and asks it who it is acting as. Returns uri
+(any password in it removed), scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
+read-write), operations (put, get, has, list, remove and share, each with its state, allowed,
+denied, unsupported or unknown, and learnedBy: adapter, probe or credential) and, when the store
+knows it, versioning. --target is only where a Git store is checked against the repository's
+remotes. No model call, no spend.`,
+  input: {
+    type: "object",
+    properties: { target: TARGET },
+    additionalProperties: false,
+  },
+  effect: { readOnly: true, spends: "never", writes: "none" },
+  async run(args, ctx) {
+    const { store, uri, access } = await openStore(
+      storageSettings(ctx),
+      ctx.settings.stateDir,
+      resolve(args.target ?? "."),
+    );
+    let described: Awaited<ReturnType<typeof store.describe>>;
+    try {
+      described = await store.describe();
+    } catch (error) {
+      throw storeErrorOf(error);
+    }
+    const { scheme, identity, auth, operations, versioning } = described;
+    return {
+      exitCode: 0,
+      fields: {
+        uri,
+        scheme,
+        identity,
+        auth,
+        access,
+        operations,
+        ...(versioning !== undefined && { versioning }),
+      },
+      human: [
+        `store ${uri}`,
+        `identity ${identity}`,
+        `auth ${auth}`,
+        `access ${access}`,
+        ...Object.entries(operations).map(([op, r]) => `${op}  ${r.state} (${r.learnedBy})`),
+      ].join("\n"),
     };
   },
 });

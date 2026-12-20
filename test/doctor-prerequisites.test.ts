@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { loadExtensions } from "../src/extensions/registry.ts";
 import { keyFix } from "../src/commands/doctor.ts";
@@ -109,8 +109,8 @@ test("doctor without a profile lists every prerequisite; a fresh repository's mi
   const list = doc.prerequisites as Prerequisite[];
   assertShape(list);
   assert.deepEqual(
-    list.slice(0, 4).map((p) => p.id),
-    ["git-repository", "git-lfs", "git-lfs-hooks", "node"],
+    list.slice(0, 5).map((p) => p.id),
+    ["git-repository", "git-lfs", "git-lfs-hooks", "git", "node"],
   );
   assert.equal(byId(list, "git-repository")!.status, "ok");
   assert.equal(byId(list, "node")!.status, "ok");
@@ -413,6 +413,35 @@ test("Git LFS installed does not depend on the target directory existing", async
     settings: {},
   });
   assert.deepEqual(byId(absent, "git-lfs"), byId(present, "git-lfs"));
+});
+
+test("doctor checks the Git version for the git store and refuses store folders that share or nest", async () => {
+  const S = await temp("assetgrove-doctor-roots-");
+  const storage = (folder: string) => ({
+    repositories: {},
+    stores: { m: { uri: pathToFileURL(folder).href, access: "read-write" as const } },
+    store: { use: "m" },
+  });
+  const check = (folder: string) =>
+    checkPrerequisites({
+      targetDir: S,
+      settings: { stateDir: S, storage: storage(folder) },
+      offline: true,
+    });
+  const list = await check(join(S, "m"));
+  const gitCheck = byId(list, "git")!;
+  assert.deepEqual([gitCheck.status, gitCheck.blocks], ["ok", "storage:git"]);
+  const nested = byId(list, "storage-roots")!;
+  assert.deepEqual([nested.status, nested.blocks], ["unsupported", "storage"]);
+  assert.ok(nested.detail.includes("stores.m"), nested.detail);
+  assert.equal(
+    byId(await check(await temp("assetgrove-doctor-store-")), "storage-roots")!.status,
+    "ok",
+  );
+  assert.equal(
+    byId(await checkPrerequisites({ targetDir: S, settings: {} }), "storage-roots"),
+    undefined,
+  );
 });
 
 test("init's LFS hook install leaves a core.hooksPath outside the repository alone, failing hooks-path-shared", () => {

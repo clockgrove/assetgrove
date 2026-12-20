@@ -11,7 +11,9 @@ import { shellWord } from "./bible-edit.ts";
 import type { Env } from "./env.ts";
 import { gitReadOnlyEnv, keyValue } from "./env.ts";
 import type { ExtensionRegistry } from "./extensions/registry.ts";
+import { GIT_MIN_VERSION, gitVersionSupported } from "./git-store.ts";
 import { adapterOf, CORE_ADAPTERS } from "./providers/adapter.ts";
+import { overlappingRoots } from "./storage.ts";
 import type { Settings } from "./settings.ts";
 
 const execGit = promisify(execFile);
@@ -37,7 +39,7 @@ export interface Prerequisite {
 export interface PrerequisiteInput {
   targetDir: string;
   /** A context built without them (a preset's own doctor run) checks no packs or keys. */
-  settings: Partial<Pick<Settings, "extensions" | "providers">>;
+  settings: Partial<Pick<Settings, "extensions" | "providers" | "storage" | "stateDir">>;
   extensions?: Pick<ExtensionRegistry, "extensions" | "unloaded" | "adapters">;
   env?: Env;
   /** Skip the download-host checks. */
@@ -125,6 +127,35 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
           ? `assetgrove init --directory ${shellWord(resolve(input.targetDir))} --lfs-hooks`
           : `git init${FIX_STEP_SEPARATOR}git lfs install`,
   });
+
+  const gitVersion = await git(["--version"], null);
+  const gitOk = gitVersion !== undefined && gitVersionSupported(gitVersion);
+  add({
+    id: "git",
+    status: gitOk ? "ok" : gitVersion === undefined ? "missing" : "unsupported",
+    blocks: "storage:git",
+    detail:
+      gitVersion === undefined
+        ? `git cannot run (git --version fails); the git store needs Git ${GIT_MIN_VERSION} or later`
+        : gitOk
+          ? gitVersion
+          : `${gitVersion}; the git store needs Git ${GIT_MIN_VERSION} or later`,
+    fix: `install Git ${GIT_MIN_VERSION} or later (https://git-scm.com/downloads)`,
+  });
+
+  if (input.settings.storage !== undefined) {
+    const overlaps = overlappingRoots(input.settings.storage, input.settings.stateDir ?? "");
+    add({
+      id: "storage-roots",
+      status: overlaps.length === 0 ? "ok" : "unsupported",
+      blocks: "storage",
+      detail:
+        overlaps.length === 0
+          ? "every store and the state directory have their own folder"
+          : overlaps.map(([a, b]) => `${a} and ${b} are the same folder or nested`).join("; "),
+      fix: "give each store and the state directory its own folder, none inside another, in the developer settings",
+    });
+  }
 
   list.push(nodePrerequisite(process.versions.node, packageEngines()));
 

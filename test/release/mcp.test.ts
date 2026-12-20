@@ -8,7 +8,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { commands } from "../../src/commands/registry.ts";
@@ -1428,6 +1428,18 @@ export default {
         : { target, profile };
     },
   })),
+  {
+    tool: "storage_whoami",
+    prepare: async () => {
+      writeSettings({
+        storage: {
+          store: { use: "m" },
+          stores: { m: { uri: pathToFileURL(join(work, "store")).href } },
+        },
+      });
+      return { target: join(work, "target") };
+    },
+  },
   { tool: "spend", prepare: async () => ({ action: "status", workItem: "mcp-row" }) },
   { tool: "spend_reconcile", prepare: async () => ({}) },
   { tool: "disclosure", prepare: async () => ({ root: work }) },
