@@ -1,5 +1,5 @@
 /**
- * Review records /2 (#476): anchors on a version (a frame range, an atlas cell, a time range), their
+ * Review records /2: anchors on a version (a frame range, an atlas cell, a time range), their
  * structural checks and the bounds check against a version's extent.
  */
 import assert from "node:assert/strict";

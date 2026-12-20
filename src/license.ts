@@ -1,6 +1,6 @@
 /**
  * Output grants: what a provider grants for an output, and which licence the output may be declared
- * under in a target (issue #47; the field names are shared with the target's asset manifest).
+ * under in a target (the field names are shared with the target's asset manifest).
  */
 import { InputError } from "./errors.ts";
 import { termsProblems } from "./origin.ts";

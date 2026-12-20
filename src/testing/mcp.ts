@@ -1,5 +1,5 @@
 /**
- * The tests' MCP session (issue #574): an official MCP client connected to core's `serveMcp` in
+ * The tests' MCP session: an official MCP client connected to core's `serveMcp` in
  * this process, over a pair of in-memory streams framed as stdio frames them, so a test reaches
  * every tool and resource `assetgrove mcp` serves without starting a process. Tests only: core's
  * CLI and MCP server never load it.

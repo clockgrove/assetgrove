@@ -21,7 +21,7 @@ import type {
 } from "./types.ts";
 
 /**
- * The request line that replaces the still's subject-on-a-plain-background line (#954). It lives
+ * The request line that replaces the still's subject-on-a-plain-background line. It lives
  * here, not in full-frame.ts, which imports the transform core: request.ts importing it closed a
  * cycle (material/engine → request → full-frame → transform/run → material/engine).
  */
@@ -163,9 +163,9 @@ export interface BibleInputs {
   subject: LoadedReference[];
   perspective: LoadedReference;
   palette: LoadedReference;
-  /** A still's composition reference (#916), sent after the subject references; absent without one. */
+  /** A still's composition reference, sent after the subject references; absent without one. */
   composition?: LoadedComposition;
-  /** A full-frame still (#954): asked as a whole opaque scene, edge to edge. */
+  /** A full-frame still: asked as a whole opaque scene, edge to edge. */
   fullFrame?: boolean;
 }
 
@@ -218,7 +218,7 @@ export interface FrameGrid {
   /** The asked art height in art pixels, set only under pixel rendering. */
   artHeight?: number;
   /**
-   * A full-frame still with no frame size from the spec or the profile (#954): it keeps the
+   * A full-frame still with no frame size from the spec or the profile: it keeps the
    * model's own size, so its request names none. `frame` is a placeholder until the image returns.
    */
   unsized?: true;
@@ -226,7 +226,7 @@ export interface FrameGrid {
 
 /**
  * The still prompt asks pixel art this many times the asked art height, so a model's size miss is
- * finer than asked and can be resampled onto the asked grid (#913, docs/decisions.md).
+ * finer than asked and can be resampled onto the asked grid (docs/decisions.md).
  */
 export const PIXEL_ASK_FACTOR = 2;
 
@@ -335,7 +335,7 @@ export function buildFramePrompt(
 }
 
 /**
- * The labelled layout of an image request (#886), used only on a route to a Gemini image model
+ * The labelled layout of an image request, used only on a route to a Gemini image model
  * (`Route.imageModel`): the look and style text first, then each image with its role beside it,
  * then the subject and pose text. `Caller.image` puts the chosen style references, each with
  * `STYLE_REFERENCE_LABEL`, before the call's own references. Its own words never ask for pixel art
@@ -365,7 +365,7 @@ export const STYLE_REFERENCE_LEAD =
   "The style reference images that follow show this look: the new image must look as if it were drawn by the same hand.";
 
 /**
- * Closes the labelled layout's text when the call sends style references (#918): the rendering
+ * Closes the labelled layout's text when the call sends style references: the rendering
  * comes from the style references alone, whatever the other references look like.
  */
 export const STYLE_REFERENCE_CLOSE =
@@ -388,7 +388,7 @@ export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutL
 }
 
 /**
- * The labelled layout of an image call that brings none of its own (#886 review): its prompt last,
+ * The labelled layout of an image call that brings none of its own : its prompt last,
  * each reference after a label naming its role.
  */
 export function plainLayout(prompt: string, references: LoadedReference[]): PromptLayout {
@@ -460,7 +460,7 @@ export function stillLayout(
           : grid.artHeight === undefined
             ? [scaledLine(grid)]
             : pixelAskLines(grid)),
-        // The palette restated beside the subject (#918): Nano Banana 3 drew the subject's own
+        // The palette restated beside the subject: Nano Banana 3 drew the subject's own
         // colours when the palette was named only in the look text before the images.
         `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
       ].join("\n"),

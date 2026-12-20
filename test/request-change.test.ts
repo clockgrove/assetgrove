@@ -1,5 +1,5 @@
 /**
- * `request-change` (issue #238, design section 3.4): regions on a picked asset's current version
+ * `request-change` (design section 3.4): regions on a picked asset's current version
  * become a run of candidates through a masked edit, a whole-image edit, fix-frame's path or another
  * 3D round; picking one appends the version with answers naming the requests.
  */
@@ -457,7 +457,7 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
     assert.equal(target["ag:version"], v1);
     // The 10 px box on the 40×40 still is recorded in percent, so it fits a version of another size.
     assert.equal((target["selector"] as { value: string }).value, "xywh=percent:0,0,25,25");
-    // The reference is copied beside the record without its text chunk (#1088), under that sha256.
+    // The reference is copied beside the record without its text chunk, under that sha256.
     const refSha = sha(clean);
     const copied = join(p.dir, "assets", "lamp.review", `${refSha}.png`);
     assert.ok(existsSync(copied), copied);
@@ -469,7 +469,7 @@ test("a box region on a still with a mask-capable route makes masked edits; the 
       version: v1,
       answers: editing.map((a) => a.id),
     });
-    // The reference left without its text chunk (#1088): the calls name the clean bytes.
+    // The reference left without its text chunk: the calls name the clean bytes.
     for (const c of run.candidates) assert.equal(c.provenance.referenceHashes[1], sha(clean));
 
     // The same request again: the finished run, no call, no new annotation.
@@ -520,7 +520,7 @@ test("a mask=PATH region sends that file without its metadata; changing a region
     );
     assert.equal(done.exitCode, 0, done.error?.message);
     const [call] = await s.calls();
-    // Sent and kept beside the record without its text chunk (#1088), its pixels as they are.
+    // Sent and kept beside the record without its text chunk, its pixels as they are.
     const maskSha = sha(encodePng(mask));
     assert.equal(call!.mask, maskSha);
     const record = parseReview(await readFile(p.review, "utf8"), p.review);
@@ -1025,7 +1025,7 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
     const named = JSON.parse(kept);
     named.spec.subject = term;
     await writeFile(sourceRunFile, JSON.stringify(named));
-    // The bible's references name that subject too: a subject with none is refused first (#1082).
+    // The bible's references name that subject too: a subject with none is refused first.
     const namedBible = join(dir, "bible-named.md");
     await writeStyleBible(namedBible, {
       ...view,

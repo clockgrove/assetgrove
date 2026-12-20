@@ -142,7 +142,7 @@ export interface ImportedFrame {
   quality: MatteQuality;
   /**
    * The halo and leftover-background checks; under pixel rendering with an asked art height
-   * (#913), also `pixel-grid` and `pixel-fit`.
+   *, also `pixel-grid` and `pixel-fit`.
    */
   checks: Reason[];
 }
@@ -223,7 +223,7 @@ export interface ImportRecord {
   frame: Size;
   anchor: Point;
   /**
-   * Under pixel rendering, the asked art height in art pixels (#913): each frame's art was fitted
+   * Under pixel rendering, the asked art height in art pixels: each frame's art was fitted
    * to it at import, one art pixel per image pixel, and every family is registered at scale 1.
    */
   artHeight?: number;
@@ -233,7 +233,7 @@ export interface ImportRecord {
     grid?: unknown;
     background: string;
     /**
-     * The blobs slicing could not tell by area that a `sheet-blob` decision judged (#364): each
+     * The blobs slicing could not tell by area that a `sheet-blob` decision judged: each
      * blob's box on the sheet and what it is. Absent when the sheet had none or no caller judged.
      */
     blobs?: Array<{ box: Box; kind: BlobKind }>;
@@ -336,7 +336,7 @@ export interface ImportOptions {
   /** Defaults to the bottom centre of the frame. */
   anchor?: Point;
   /**
-   * The asked art height in art pixels (#913), under the profile's pixel rendering only: each
+   * The asked art height in art pixels, under the profile's pixel rendering only: each
    * frame's art is fitted to it and judged by `pixel-grid` and `pixel-fit`, and families are
    * registered at scale 1. A whole number from 1 to the frame's height.
    */
@@ -576,7 +576,7 @@ export async function importSheet(
 
   // Fitted pixel art is previewed as write-families places it, at scale 1; a frame that failed
   // pixel-fit (art larger than the frame, say) may not show at scale 1, so a sheet with one is
-  // previewed at the fitted scale and its refusal reasons are kept in the record (#913).
+  // previewed at the fitted scale and its refusal reasons are kept in the record.
   const atScale1 =
     asked !== undefined &&
     cleaned.every((item) =>
@@ -701,7 +701,7 @@ export async function importSheet(
 }
 
 /**
- * Fits each matted frame of a pixel-rendered sheet to the asked art height (#913), as a still's
+ * Fits each matted frame of a pixel-rendered sheet to the asked art height, as a still's
  * art is: `fit-art` recovers a grid left in the art and resamples art finer than asked onto the
  * asked grid, by one factor for the whole sheet from its tallest frame, so the frames keep their
  * relative sizes. Each frame then carries `pixel-grid` and `pixel-fit` beside its matte checks:
@@ -1145,7 +1145,7 @@ export async function writeFamilies(
   });
 
   // Families whose frame the grouping states are registered alone at scale 1; the rest share one
-  // registration, one anchor and one common scale. Pixel art fitted to its asked art height (#913)
+  // registration, one anchor and one common scale. Pixel art fitted to its asked art height
   // is placed one art pixel per frame pixel: scale 1, with no per-family normalisation.
   const pixelArt = record.artHeight !== undefined;
   const shared = prepared.filter((p) => p.family.frame === undefined);
@@ -1177,7 +1177,7 @@ export async function writeFamilies(
       if ((r.data[i] as number) > 0) n++;
     return n;
   };
-  // Pixel art is never shrunk to fit (#872): a frame its placement at scale 1 would clip is refused.
+  // Pixel art is never shrunk to fit: a frame its placement at scale 1 would clip is refused.
   if (pixelArt && sharedRegistration) {
     const sources = shared.flatMap((p) => p.items.map((item, i) => ({ item, id: p.frames[i] })));
     const clipped = sources.filter(

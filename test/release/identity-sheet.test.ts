@@ -45,7 +45,7 @@ const record: IdentityRecord = {
 function setup(score: number) {
   const provider = new ScriptedProvider({
     image: () => ({ images: [], costUsd: 0 }),
-    // Enforce mode first checks the record against its references (#92); this one agrees.
+    // Enforce mode first checks the record against its references; this one agrees.
     vision: (request) => ({
       text: request.prompt.includes("For each written claim")
         ? JSON.stringify({ consistent: true, conflicts: [] })

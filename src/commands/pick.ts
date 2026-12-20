@@ -103,10 +103,10 @@ export function confirmedHead(body: Record<string, unknown>): RecordHead | null 
  * lists each preset's known usage of the replaced asset (`details.usage`), outside the digest.
  * When the target's current profile differs from the run's snapshot only in hand-off fields, the
  * request uses it and its path and hash enter the digest; any other difference throws a
- * ProfileChangedError (exit 2 `plan_changed`, issue #659). `loudness` is the developer settings'
+ * ProfileChangedError (exit 2 `plan_changed`). `loudness` is the developer settings'
  * `audio.loudness`, merged into the current profile only where the run's snapshot carries it.
  * A candidate from third-party media shows its origin's terms, and the digest covers them, so the
- * person who confirms the pick confirms the terms (issue #683).
+ * person who confirms the pick confirms the terms.
  */
 export async function pickRequest(
   args: PickArgs,

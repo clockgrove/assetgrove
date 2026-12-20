@@ -1,5 +1,5 @@
 /**
- * A dense, textured, optionally rigged ellipsoid for the detail-level chain (assetgrove#136): a UV
+ * A dense, textured, optionally rigged ellipsoid for the detail-level chain: a UV
  * sphere with a UV seam and per-pole vertices, one scene root, a 256 px checker base colour
  * embedded in the file and, optionally, a look-dev-style external side image by `uri`.
  */

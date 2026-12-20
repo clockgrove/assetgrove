@@ -1,5 +1,5 @@
 /**
- * A cloud session's first run (#1191): on a checkout with no LFS hooks, the steps the skill
+ * A cloud session's first run: on a checkout with no LFS hooks, the steps the skill
  * prescribes all succeed, then a turnaround dry run samples a short video with the FFmpeg on PATH.
  * Skips without `ffmpeg` on PATH and `git lfs`.
  */

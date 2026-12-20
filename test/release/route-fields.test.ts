@@ -1,8 +1,8 @@
 /**
- * Route fields in settings routes (issue #547): a settings route or role sets `size`,
+ * Route fields in settings routes: a settings route or role sets `size`,
  * `supportsSeed`, `forward`, `library` and `rigTypes`, each validated by the route field schema
  * and kept on override; a changed field enters the call key and the request digest only where it
- * differs from the default route of the route's own provider (#402's rule).
+ * differs from the default route of the route's own provider (the rule that route options enter a call's identity).
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";

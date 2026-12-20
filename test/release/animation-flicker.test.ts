@@ -202,7 +202,7 @@ test("the images sent are the two frames as PNG, flattened over the preview back
         .bytes;
     }),
   );
-  // A 4 px frame goes as 384 px (some decision models reject small images, #27), crisp-edged.
+  // A 4 px frame goes as 384 px (some decision models reject small images), crisp-edged.
   for (const image of sent.images) {
     const r = decodePng(image.bytes);
     assert.deepEqual([r.width, r.height], [MIN_DECISION_EDGE, MIN_DECISION_EDGE]);

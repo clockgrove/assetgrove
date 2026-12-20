@@ -1,5 +1,5 @@
 /**
- * Embedding calls (issue #242, design section 7.7): the `embed` operation on the `embeddings`
+ * Embedding calls (design section 7.7): the `embed` operation on the `embeddings`
  * role, served only by an adapter with the `embed` capability; `Caller.embed` journals each call,
  * so a resumed run pays for none twice; the gateway embeds an image only on a model that puts
  * images and text in one space.

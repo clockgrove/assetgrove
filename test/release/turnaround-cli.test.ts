@@ -107,7 +107,7 @@ test("--dry-run plans one sheet per candidate and one subject decision per view,
   assert.equal(jobs.find((j) => j.operation === "turnaround")?.count, 2);
   assert.equal(jobs.find((j) => j.operation === "turnaround-subject")?.count, 8);
   assert.equal(existsSync(w.runs), false);
-  // The shot list (#1080), and what checking the two photos against it first would cost.
+  // The shot list, and what checking the two photos against it first would cost.
   const plan = doc(r)["plan"];
   assert.deepEqual(plan.shots, shotList());
   assert.equal(plan.photoCheck.flag, "--check-photos");

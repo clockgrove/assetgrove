@@ -1,4 +1,4 @@
-/** Tripo's USD price of a credit: asked once in the settings form, or left unset (issue #1195). */
+/** Tripo's USD price of a credit: asked once in the settings form, or left unset. */
 import "../fixtures/env.ts";
 import { git } from "../fixtures/git.ts";
 import { resetSettings, settingsPath, useAttended, writeSettings } from "../fixtures/env.ts";

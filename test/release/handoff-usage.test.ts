@@ -1,5 +1,5 @@
 /**
- * The replacement preview lists each preset's known usage of the asset it replaces (issue #469):
+ * The replacement preview lists each preset's known usage of the asset it replaces:
  * `details.usage` and the summary, outside the digest, with the context a preset's `usage` gets.
  */
 import "../fixtures/env.ts";

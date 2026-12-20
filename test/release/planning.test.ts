@@ -500,7 +500,7 @@ test("apply sends exact planned inputs and preserves provenance; a plan has no a
     64,
   );
   // The plan forecasts each generation at its route's worst case; the call reserves, and with no
-  // reported cost settles at, its own forecast from what it sent (#915), within the plan's.
+  // reported cost settles at, its own forecast from what it sent, within the plan's.
   const generated = candidate.provenance.calls.find((c) => c.output !== undefined)!;
   const route = defaultRoutes.still;
   const own = imageForecastUsd(route.imageModel!, {
@@ -714,7 +714,7 @@ test("a planned run generates its candidates and their frames together, results 
   }
 });
 
-test("a planned run whose second candidate's frame fails keeps the first candidate, as a serial run did (#878)", async () => {
+test("a planned run whose second candidate's frame fails keeps the first candidate, as a serial run did", async () => {
   const f = await fixture();
   const provider = scripted();
   const { plan } = await create(f, { runOptions: { candidates: 3 } }, { provider });
@@ -1263,7 +1263,7 @@ test("changing a settings route or the run cap between plan and apply exits 2 pl
       }),
     },
     "a different run cap": { routes: routesWith({ model: "a" }), runCapUsd: 3 },
-    // Issue #402: options off the default route are part of the call's identity.
+    // Options off the default route are part of the call's identity.
     "changed provider options": {
       routes: routesWith({
         model: "a",
@@ -1483,7 +1483,7 @@ test("apply under pixel rendering regrids each planned frame and records the pix
   assert.equal(check?.passed, true, JSON.stringify(candidate.reasons));
 });
 
-test("apply fits each planned frame to the spec's asked art height, as stage does (#913)", async () => {
+test("apply fits each planned frame to the spec's asked art height, as stage does", async () => {
   const f = await fixture();
   const { plan } = await create(f, {
     spec: { ...spec, frames: { width: 32, height: 32, artHeight: 12 } },

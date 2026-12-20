@@ -1,5 +1,5 @@
 /**
- * The `map-flicker` decision (#364): whether a material map changes between two frames where the
+ * The `map-flicker` decision: whether a material map changes between two frames where the
  * figure did not move. Pixel comparison (`temporalPairs`, src/material/core.ts) clears every pair
  * whose map holds still where the albedo is unchanged; each pair it cannot clear is shown to a
  * decision model, and only a `flickers` answer fails the channel.
@@ -49,7 +49,7 @@ function frameReference(
   const bytes = encodeModelPng(
     cropRaster(raster, { x: frame * grid.width, y: 0, width: grid.width, height: grid.height }),
   );
-  // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images (#27).
+  // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images.
   return forDecision(
     {
       role,

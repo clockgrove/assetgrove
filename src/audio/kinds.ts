@@ -35,7 +35,7 @@ const MUSIC_CROSSFADE = { ms: 100, curve: "equal-gain" } as const;
 const OVERHANG_MARGIN_S = 0.01;
 
 /**
- * A provider's MP3 as received (Lyria 4, #1115), kept beside the candidate it was decoded for and
+ * A provider's MP3 as received (Lyria 4), kept beside the candidate it was decoded for and
  * named with its hash in `fields.audio.source`; pick checks the hash and names the MP3's embedded
  * C2PA manifest as an ingredient of the master's credentials (src/handoff.ts).
  */

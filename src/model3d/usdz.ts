@@ -1,5 +1,5 @@
 /**
- * A 3D candidate as a USDZ for a phone (#1087): the `.glb` at rest, at the subject's real size in
+ * A 3D candidate as a USDZ for a phone: the `.glb` at rest, at the subject's real size in
  * metres, Y up, its front towards the viewer, with UsdPreviewSurface materials. An iPhone opens
  * the file in its own viewer, and from the Files app in AR. The scene is written as one USDA
  * layer and packed with `fflate`, loaded only when a preview is written (docs/decisions.md).

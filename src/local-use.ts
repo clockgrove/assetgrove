@@ -1,5 +1,5 @@
 /**
- * Images marked `use: local` (#939): a person may look at and measure them, never send them to a
+ * Images marked `use: local`: a person may look at and measure them, never send them to a
  * provider. A bible marks an anchor, a style reference or an identity lock; a source option marks
  * its image with the suffix `#use=local`. Assetgrove records the statement and enforces it; it
  * does not judge rights.

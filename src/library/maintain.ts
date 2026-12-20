@@ -291,7 +291,7 @@ async function expectedFields(
     // A music card's form and requested tempo come from its spec, which only the card keeps.
     ...(data["kind"] === "music" && typeof data["form"] === "string" && { form: data["form"] }),
     ...(data["kind"] === "music" && typeof data["tempo"] === "number" && { tempo: data["tempo"] }),
-    // An edit's parent and a reference (#1116): the provenance's parameters record them; a card
+    // An edit's parent and a reference: the provenance's parameters record them; a card
     // whose provenance cannot be read is their only record, and keeps them.
     ...(data["kind"] === "music" && musicInputs(current.fields?.parameters, data)),
     assetgrove: byMatch?.[1] ?? assetgroveVersion(),
@@ -311,7 +311,7 @@ async function expectedFields(
 }
 
 /**
- * A music card's `edit` and `reference` (#1116): from the provenance's parameters when it is read,
+ * A music card's `edit` and `reference`: from the provenance's parameters when it is read,
  * else as the card has them, for then the card is their only record.
  */
 function musicInputs(
@@ -488,7 +488,7 @@ export async function readLibrary(
   );
   for (const asset of assets) {
     const findingStart = ruleFindings.length;
-    // A record that names this machine's account, home or host (#768) is flagged for a rewrite.
+    // A record that names this machine's account, home or host is flagged for a rewrite.
     if (asset.review && holdsMachineIdentity(asset.review.record, identity))
       problem(asset.reviewPath, "machine_identity");
     if (asset.card && holdsMachineIdentity(asset.card.parsed.data, identity))
@@ -532,7 +532,7 @@ export async function readLibrary(
           problem(path, "provenance_unrecorded");
         }
         if (holdsMachineIdentity(value, identity)) problem(path, "machine_identity");
-        // A source path that climbs out of the target spells the machine's folders (#802).
+        // A source path that climbs out of the target spells the machine's folders.
         if (leavingPaths(value, dirname(path), resolve(targetDir)).length > 0)
           problem(path, "path_leaves_target");
       }

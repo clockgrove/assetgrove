@@ -1,4 +1,4 @@
-/** Input audio on the audio call (#1116): the openrouter request, the refusal, and the journaled edit. */
+/** Input audio on the audio call: the openrouter request, the refusal, and the journaled edit. */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

@@ -1,5 +1,5 @@
 /**
- * Variant sets of `sfx` (#481, plan assumptions 21 and 22): the ids a set's members must have, and
+ * Variant sets of `sfx` (plan assumptions 21 and 22): the ids a set's members must have, and
  * `audit`'s free `audio:set-loudness` check over the members sharing a subject, run through the
  * CLI in a temporary Git repository on the scripted audio provider.
  */

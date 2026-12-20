@@ -20,7 +20,7 @@ const SEAM_SLACK = 0.002;
 const SEAM_SLACK_SHARE = 0.05;
 /**
  * How far a loop must move from its start pose before it returns: image-to-video clips hold the
- * key pose still for a few frames, and that stillness is no loop (live Kling clips, 2026-12-04).
+ * key pose still for a few frames, and that stillness is no loop.
  */
 const DEPARTURE = 0.01;
 

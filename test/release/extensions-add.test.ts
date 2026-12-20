@@ -1,5 +1,5 @@
 /**
- * extensions add (issue #935): the version whose api core loads, installed with the lockfile's
+ * extensions add: the version whose api core loads, installed with the lockfile's
  * package manager, one settings change folding the cap options, and the pack's setup once that is
  * accepted; refusals before anything is installed, and an unlisted install when no one accepts.
  */

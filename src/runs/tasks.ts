@@ -1,5 +1,5 @@
 /**
- * Calls that answered before they ended (#1184). A call still going after ANSWER_WITHIN_MS
+ * Calls that answered before they ended. A call still going after ANSWER_WITHIN_MS
  * answers with one id of its own (`t-<16 hex>`, never a run's id: the same request under another
  * runs directory has the same run id); `runs status` says where it stands and `runs result` returns exactly what
  * the finished call returned, the shape of the MCP tasks extension's taskId, tasks/get and
@@ -15,7 +15,7 @@ import type { Outcome } from "../commands/types.ts";
 
 /**
  * How long a call may run before the server answers that it is still going. Under the 60 s wait a
- * request had in a Claude cloud session (#1184), with margin; that client sends no progressToken.
+ * request had in a Claude cloud session, with margin; that client sends no progressToken.
  */
 export const ANSWER_WITHIN_MS = 45_000;
 

@@ -1037,7 +1037,7 @@ export function renderTurntable(
 /** Frames per second of a looping preview. */
 export const PREVIEW_FPS = 10;
 
-/** A loop preview's file name: an H.264 MP4, what the Claude iPhone app plays (#1079). */
+/** A loop preview's file name: an H.264 MP4, what the Claude iPhone app plays. */
 export const loopFile = (name: string): string => `${name}-preview.mp4`;
 
 /** A loop's frames sheet: a PNG of its frames in order, numbered, which any phone shows. */
@@ -1126,7 +1126,7 @@ export function clipFrames(
 /**
  * `<clip>-preview.mp4` and `<clip>-frames.png` for each of the model's clips, from the
  * three-quarter camera at half the turntable's size: what a person plays before picking a
- * candidate whose provider made its clips (#1079). The shared rig writes its own beside each
+ * candidate whose provider made its clips. The shared rig writes its own beside each
  * generated clip (src/model3d/rig/rig.ts).
  */
 export function clipPreviews(

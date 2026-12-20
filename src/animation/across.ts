@@ -1,5 +1,5 @@
 /**
- * Consistency across the directions of one action (#820): the frame size, figure height, ground
+ * Consistency across the directions of one action: the frame size, figure height, ground
  * line and footprint centre measured the way a strip's own QA measures them, then identity
  * between neighbouring directions and against the identity lock, judged by models and advisory
  * until measured stable (src/qa/stability.ts).

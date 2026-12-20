@@ -336,7 +336,7 @@ test("a judged view whose model reports no probability records none, not certain
   assert.equal(decision.raw, undefined);
 });
 
-test("concurrent candidates share one view decision, made by index 0 and recorded judged, the other cached (#878)", async () => {
+test("concurrent candidates share one view decision, made by index 0 and recorded judged, the other cached", async () => {
   const bytes = encodePng(drawSubject(32, 3));
   const ref = { role: "hero", path: "c.png", mediaType: "image/png", bytes, sha256: sha256(bytes) };
   const p = provider({ hero: "front" });

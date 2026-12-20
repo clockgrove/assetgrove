@@ -1,5 +1,5 @@
 /**
- * The `unity` preset (#824): a Unity project imports the hand-off with no import options set by
+ * The `unity` preset: a Unity project imports the hand-off with no import options set by
  * hand. For an image (a strip, a still or a tile sheet) it writes the `.meta` beside the media, a
  * TextureImporter that makes it a Sprite in Multiple mode with one sprite per frame or grid cell,
  * Pixels Per Unit from the profile, Point filtering and no compression for pixel art, and each

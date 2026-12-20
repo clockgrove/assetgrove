@@ -1,5 +1,5 @@
 /**
- * A masked edit changes only the pixels inside its region (#1014): the composite keeps every pixel
+ * A masked edit changes only the pixels inside its region: the composite keeps every pixel
  * outside the mask, the gateway sends Nano Banana 3 an opaque base and a binary mask, and a run
  * delivers a candidate that differs from the version only inside the region.
  */
@@ -95,7 +95,7 @@ test("a masked composite keeps every pixel outside the mask and takes only drawn
 test("a masked composite of an already cut-out result keeps the result's alpha inside the mask", () => {
   const before = cutOut(8);
   const mask = boxMask(8, [2, 0, 6, 4]);
-  // A fitted edit (#999): a cut-out that removed an opaque pixel and softened another.
+  // A fitted edit: a cut-out that removed an opaque pixel and softened another.
   const fitted = cutOut(8);
   setPixel(fitted, 4, 2, [0, 0, 0, 0]);
   setPixel(fitted, 5, 3, [250, 10, 10, 128]);

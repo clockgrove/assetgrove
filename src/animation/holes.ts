@@ -169,7 +169,7 @@ export function buildBeforeAfterPrompt(input: {
   ].join("\n");
 }
 
-/** The before-and-after view's question (#376). */
+/** The before-and-after view's question. */
 export const BEFORE_AFTER_QUESTION: DecisionQuestion = {
   type: "boolean",
   instructions: "Is any part of the character missing after background removal?",
@@ -237,7 +237,7 @@ export function planHoles(
 /**
  * A view as the model receives it: `holeView` enlarges by the longer side, so a tall narrow crop
  * is still enlarged (crisp edges) until its shorter side reaches `MIN_DECISION_EDGE`, as the
- * identity call does: some decision models reject small images (#27).
+ * identity call does: some decision models reject small images.
  */
 export function viewReference(view: Raster, role: string, path: string): LoadedReference {
   const bytes = encodeModelPng(view);

@@ -1,5 +1,5 @@
 /**
- * The library's credits report (issue #701): `credits.report.json` and `credits.report.md` at the library root,
+ * The library's credits report: `credits.report.json` and `credits.report.md` at the library root,
  * one entry per asset with its origin, its provider or supplier, its licence and terms and the
  * attribution it requires, and every required credit line once. Like `index.md` it is a projection
  * of the records: each library write rewrites it, `library rebuild` rebuilds it and `library check`

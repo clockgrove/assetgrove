@@ -1,12 +1,12 @@
 /**
- * HEIC and HEIF reference images (#1068). The fixtures are synthetic: a 64x48 image of four flat
+ * HEIC and HEIF reference images. The fixtures are synthetic: a 64x48 image of four flat
  * quadrants (red, green / blue, white), HEVC-coded by x265 4.3 through libheif 1.23.7 with
  * pillow-heif 1.9.0 (`image.save(path, format="HEIF", quality=90, exif=<orientation>)`). libheif
  * writes the orientation as the file's `irot` and `imir` boxes and keeps the EXIF tag, as a phone
  * does. `rotated.heic` is orientation 6, a portrait phone photo, shown a quarter turn clockwise;
  * `mirrored.heic` is orientation 5, mirrored and turned.
  *
- * Photo metadata and EXIF orientation (#1088). These fixtures are made here, never from a real
+ * Photo metadata and EXIF orientation. These fixtures are made here, never from a real
  * photo: the same quadrants, 64x48, encoded by jpeg-js, pngjs and core's WebP encoder. exiftool
  * then writes a made-up position in the South Pacific (48.875 S, 123.375 W), a made-up device,
  * date, creator and IPTC city, and an orientation. `portrait.jpg` is the shape a phone's portrait
@@ -399,7 +399,7 @@ test("look sample and bible anchor add read a photo with an orientation tag as d
 
 test("turnaround reads photos committed to the repository from a checkout, as any photo; one left as a Git LFS pointer exits 2 before anything is spent", async () => {
   const { runs, turnaround } = await world();
-  // The repository a person uploaded the photos to from GitHub (#1121), and a checkout of it.
+  // The repository a person uploaded the photos to from GitHub, and a checkout of it.
   const upstream = bareGitTarget(realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-upload-"))));
   const folder = join(".assetgrove", "photos", "fern");
   await mkdir(join(upstream, folder), { recursive: true });

@@ -1,5 +1,5 @@
 /**
- * The `godot:audio` preset with a real Godot (issue #521): an ambience loop and a music loop handed
+ * The `godot:audio` preset with a real Godot: an ambience loop and a music loop handed
  * off as WAV and as Ogg, and a variant set's members handed off into one randomizer. The preset's
  * `write` and `check` run as core runs them, with a tool runner that does what core's does (a fresh
  * scratch directory, the files written in, Godot run there, every new or changed file back) and
@@ -117,7 +117,7 @@ async function runIn(
 function target(): string {
   const dir = realpathSync(mkdtempSync(join(stage, "target-")));
   mkdirSync(join(dir, "game"));
-  // Threaded import of two new WAVs can crash Godot 4.7.2 in inProject's --import (#598, scratch.ts).
+  // Threaded import of two new WAVs can crash Godot 4.7.2 in inProject's --import (see scratch.ts).
   writeFileSync(
     join(dir, "game", "project.godot"),
     'config_version=5\n\n[application]\n\nconfig/name="fixture"\n\n[editor]\n\nimport/use_multiple_threads=false\n',
@@ -394,7 +394,7 @@ test("a variant set gets one AudioStreamRandomizer per subject, built by Godot, 
   assert.equal(seen["MIXED"], "512");
 });
 
-// Issue #598: Godot 4.7.2 imports two or more new files of one importer on worker threads unless
+// Godot 4.7.2 imports two or more new files of one importer on worker threads unless
 // the project sets `editor/import/use_multiple_threads=false`, and that threaded import can crash
 // the editor before the build, leaving no result. A variant set's second hand-off is such a run:
 // its scratch project holds both members' WAVs, and neither has an `.import`. Each member is 30 s

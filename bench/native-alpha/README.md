@@ -12,7 +12,7 @@ Each image is delivered as stage delivers a pixel-profile still (`styleFrames`: 
 | native  | 40/40             | 0              | 2             | 38/40  | $1.6836 | $0.0016 | $0.044346     |
 | matting | 0/40              | 1              | 4             | 36/40  | $1.7653 | $0.0016 | $0.049082     |
 
-Native alpha's two failures: the stone lantern (both repeats). Matting's four: red mushroom and brass key (repeat 1), campfire and lit candle (repeat 2, the candle failing `cutout` too). `holes` flagged each as missing part of the subject. Native alpha fails less, so it becomes the default ([decision](../../docs/decisions.md#stage-keeps-nano-banana-3s-own-transparency-1013-2026-12-12)).
+Native alpha's two failures: the stone lantern (both repeats). Matting's four: red mushroom and brass key (repeat 1), campfire and lit candle (repeat 2, the candle failing `cutout` too). `holes` flagged each as missing part of the subject. Native alpha fails less, so it becomes the default ([decision](../../docs/decisions.md#stage-keeps-nano-banana-3s-own-transparency)).
 
 Files: `results.json` holds each candidate's call, asked and returned output, alpha path, check verdicts and costs. `<arm>-<repeat>-<subject>.png` is the delivered frame; `.made.png` is the model's image scaled to 256 px.
 

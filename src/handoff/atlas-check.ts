@@ -1,5 +1,5 @@
 /**
- * `atlas check` (#731): a target's committed `atlas-pack` atlases read back against their indexes
+ * `atlas check`: a target's committed `atlas-pack` atlases read back against their indexes
  * and the library's picked sprites, offline. Every page file must hash to the index's `checksums`,
  * every KTX2 page must decode within the error of its PNG page, every frame must hash to its
  * `sha256`, and every picked sprite (a card of a kind with a `frames` trait whose media is a PNG or

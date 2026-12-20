@@ -1,5 +1,5 @@
 /**
- * A kind's media trait (#518): core's image, model and audio kinds declare it, a pack kind that
+ * A kind's media trait: core's image, model and audio kinds declare it, a pack kind that
  * declares none is an image kind, and the features that need a raster ask the trait. A fixture
  * pack's `fx:sound` (audio) is staged from a synthetic WAV: its checks read the decoded PCM, sample
  * rate and channel layout, the candidate carries the AI mark in its `_PMX` chunk, it gets no
@@ -130,7 +130,7 @@ test("decodeWav gives the PCM per channel from -1 to 1, the sample rate and the 
   assert.equal(stereo.channels[0]!.length, 960);
   assert.ok(Math.max(...stereo.channels[0]!.map(Math.abs)) <= 1);
   // Every sample equals wavefile's own conversion to 32-bit float, for unsigned 8-bit, signed and
-  // 64-bit float files alike, though decodeWav no longer converts the file (#1232).
+  // 64-bit float files alike, though decodeWav no longer converts the file.
   const files = [
     SOUND,
     toneWav({ length: 100 }),

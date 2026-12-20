@@ -10,7 +10,7 @@ import { CHARACTER_3D_SPEC_SCHEMA, GAITS } from "./spec-schema.ts";
 import type { Axis } from "./scene.ts";
 
 export const CHARACTER_3D_KIND = "character-3d";
-/** Static 3D props and structures (#543; docs/props-3d.md). */
+/** Static 3D props and structures (docs/props-3d.md). */
 export const PROP_3D_KIND = "prop-3d";
 /** The detail-level class a `prop-3d` spec's budgets are read under when it names none. */
 export const PROP_TIER_CLASS = "prop";
@@ -51,34 +51,34 @@ export interface Model3dProfile {
    */
   loopTolerance?: { rotationDeg?: number; translationFraction?: number };
   /**
-   * A skeleton template for this kind of character (assetgrove#84). When set, Assetgrove fits the
+   * A skeleton template for this kind of character. When set, Assetgrove fits the
    * template and generates the clips that `gaits` declares instead of the provider's auto-rig and
    * clip library.
    */
   rig?: import("./rig/template.ts").RigProfile;
   /**
-   * Gait profiles per clip family, for example `walk` (assetgrove#84). A string names a gait
+   * Gait profiles per clip family, for example `walk`. A string names a gait
    * shipped in the package's `rig/gaits/`, as `assetgrove:<name>`.
    */
   gaits?: Record<string, import("./rig/template.ts").GaitProfile | string>;
-  /** Clip families besides locomotion: idles, gestures and interactions (assetgrove#135). */
+  /** Clip families besides locomotion: idles, gestures and interactions. */
   motions?: Record<string, import("./rig/template.ts").MotionProfile>;
-  /** Fur groom maps per season (assetgrove#82; docs/look-dev.md). */
+  /** Fur groom maps per season (docs/look-dev.md). */
   groom?: import("./lookdev/settings.ts").GroomProfile;
-  /** Look-dev settings (assetgrove#82; docs/look-dev.md). */
+  /** Look-dev settings (docs/look-dev.md). */
   lookdev?: import("./lookdev/settings.ts").LookdevProfile;
-  /** How the hand-off carries clips and side images (assetgrove#137; docs/characters-3d.md). */
+  /** How the hand-off carries clips and side images (docs/characters-3d.md). */
   handoff?: import("./handoff.ts").Model3dHandoffProfile;
-  /** The detail-level chain, level 0 first (assetgrove#136). `budgets.lods` stays the count. */
+  /** The detail-level chain, level 0 first. `budgets.lods` stays the count. */
   lods?: Array<{ level: number; triangleRatio: number; minScreenHeight: number }>;
-  /** Texture and budget tiers, flat or nested by tier class (assetgrove#136). */
+  /** Texture and budget tiers, flat or nested by tier class. */
   tiers?: Record<string, unknown>;
   /**
-   * How far the model's height may differ from the spec's `heightM`, as a fraction of it (#542);
+   * How far the model's height may differ from the spec's `heightM`, as a fraction of it;
    * 0.01 by default.
    */
   boundsTolerance?: number;
-  /** Detail-level QA tolerances (assetgrove#136). */
+  /** Detail-level QA tolerances. */
   lodQa?: { silhouette?: number };
 }
 

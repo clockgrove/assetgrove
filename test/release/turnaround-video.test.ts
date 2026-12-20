@@ -1,5 +1,5 @@
 /**
- * A turnaround from a walk-around video (#1081): frames are ranked by sharpness where the circle
+ * A turnaround from a walk-around video: frames are ranked by sharpness where the circle
  * passes each view and judged in turn, so a frame that cuts the subject off is never chosen; the
  * video is sampled as displayed by the developer's approved FFmpeg; a chosen frame is sent and
  * recorded as a photo. The FFmpeg tests skip without `ffmpeg` on PATH, as the AAC tests do; the

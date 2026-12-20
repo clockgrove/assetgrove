@@ -1,5 +1,5 @@
 /**
- * The still-generating commands refuse exactly the local images they would send (#939): a mark on
+ * The still-generating commands refuse exactly the local images they would send: a mark on
  * another subject's anchor does not refuse, a marked style reference or a `#use=local` source does.
  */
 import "../fixtures/env.ts";

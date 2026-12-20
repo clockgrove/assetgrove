@@ -1,5 +1,5 @@
 /**
- * A run journaled before model-input images were encoded fast (#881): a call key hashes the bytes
+ * A run journaled before model-input images were encoded fast: a call key hashes the bytes
  * sent, so a resumed run pays again for a call whose image was a level-9 crop, and reuses every
  * call whose inputs are unchanged (docs/decisions.md, "The journal").
  */
@@ -51,7 +51,7 @@ test("a run resumed from a journal of level-9 crops pays again for those calls a
         question,
       );
     });
-  await run(encodePng); // the journal as a run before #881 wrote it
+  await run(encodePng); // the journal as a run as an earlier run wrote it
   assert.equal(calls, 2);
   await run(encodeModelPng); // resumed after it: the crop's bytes, so its key, changed
   assert.equal(calls, 3, "only the crop's call is paid again; the file's is reused");

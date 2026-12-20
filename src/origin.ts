@@ -75,7 +75,7 @@ const PERMISSION_TEXT: Record<TermsPermission, string> = {
  * The permissions in `needed` the terms of a third-party origin do not give, each with its outcome
  * and reason; empty when they give all of it or the origin is not third-party. A third-party origin
  * without terms states nothing. Not stated is no for redistribution and reference use, and a
- * question for the developer for commercial use and modification (issue #683).
+ * question for the developer for commercial use and modification.
  */
 export function termsProblems(
   origin: Pick<LibraryOrigin, "declaredKind" | "kind" | "terms"> | undefined,

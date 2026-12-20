@@ -1,5 +1,5 @@
 /**
- * Which motion template describes an animation family (#364). A template declared for the family
+ * Which motion template describes an animation family. A template declared for the family
  * (the asset spec's `template`, or a grouping family's) wins and needs no call; so does a template
  * named exactly like the family. Any other family is asked once per run: one `motion-template`
  * choice decision, given the family name, the subject and each template's name and description,

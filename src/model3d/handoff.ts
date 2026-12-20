@@ -1,5 +1,5 @@
 /**
- * The target-declared shape of a 3D hand-off (assetgrove#137; docs/characters-3d.md, "Hand-off
+ * The target-declared shape of a 3D hand-off (docs/characters-3d.md, "Hand-off
  * shape"): how `output.clips` reaches the manifest, and whether look-dev's side images are written
  * beside the `.glb` or embedded in it. Without a declaration both go as produced.
  */
@@ -29,11 +29,11 @@ export interface Model3dHandoffProfile {
   clipFields?: Record<string, string>;
   /** `beside` (default): side images are files next to the `.glb`. `embedded`: inside it. */
   sideImages?: SideImageMode;
-  /** `embedded` (default): the detail levels are in the `.glb`. `files`: one `.glb` per level (assetgrove#136). */
+  /** `embedded` (default): the detail levels are in the `.glb`. `files`: one `.glb` per level. */
   lods?: LodPackaging;
-  /** Geometry compressed with `EXT_meshopt_compression`, losslessly; `false` by default (#732). */
+  /** Geometry compressed with `EXT_meshopt_compression`, losslessly; `false` by default. */
   meshopt?: boolean;
-  /** Textures a material uses encoded as KTX2: `true` for the defaults, or the settings (#732). */
+  /** Textures a material uses encoded as KTX2: `true` for the defaults, or the settings. */
   ktx2?: boolean | { mode?: "uastc" | "etc1s"; mipmaps?: boolean; maxRmse?: number };
 }
 
@@ -136,7 +136,7 @@ function embedInto(bytes: Uint8Array, byName: Map<string, ModelHandoff["sidecars
  * Embeds every side image the `.glb` references by `uri` into its binary chunk, and drops every
  * side file: the ones it references are now inside it, and the others (the base colour) already
  * were. `asset.extras.lookdev.images` keeps each field's image index, without the `uri`. The
- * chain's other `.glb` files (detail levels and tiers, assetgrove#136) are kept beside it, each
+ * chain's other `.glb` files (detail levels and tiers) are kept beside it, each
  * with its own side images embedded the same way.
  */
 function embedSideImages(output: ModelHandoff): ModelHandoff {
@@ -166,7 +166,7 @@ function measuredDurations(glb: Glb, clipList: unknown): unknown {
  * The output as the target declares it (see `handoffSettings`). Every clip's `durationMs` and the
  * `bounds` are measured on the file handed off, unrounded (the rest-pose bounds, as at staging);
  * nothing else changes without a declaration. A compressed input (an adopted edit of a compressed
- * hand-off) is shaped as it decodes, and the files are compressed last, as declared (#732).
+ * hand-off) is shaped as it decodes, and the files are compressed last, as declared.
  */
 export async function shapeModelHandoff(
   profile: TargetProfile,

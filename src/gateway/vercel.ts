@@ -62,7 +62,7 @@ function requestId(...candidates: unknown[]): {
 const RATE_LIMIT_BACKOFF_MS = [2000, 4000, 8000, 16000];
 
 /**
- * Decision providers rate-limit tightly (#27): a call refused with HTTP 429 did no work, so it is
+ * Decision providers rate-limit tightly: a call refused with HTTP 429 did no work, so it is
  * sent again after a back-off. Any other failure may have been billed and is never resent here:
  * the run's resume is its retry, under a reservation of its own. A quota 429 is not resent.
  */
@@ -79,7 +79,7 @@ async function retryRateLimited<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The token counts a call reported (#869), reasoning included, each kept only when reported. */
+/** The token counts a call reported, reasoning included, each kept only when reported. */
 function reportedTokens(usage: {
   inputTokens?: number;
   outputTokens?: number;
@@ -243,11 +243,11 @@ export class VercelGateway implements GenerationProvider {
   }
 
   /**
-   * An image from a model the gateway serves as a language model (#862, Google's Gemini image
+   * An image from a model the gateway serves as a language model (Google's Gemini image
    * models): the prompt and references as one user message (in the order of `parts` on the
-   * labelled layout, #886, each image beside its label), the answer's image files kept. The
-   * output's aspect ratio and size tier go in the form the model's Google API takes (measured
-   * 2026-12-09): a `responseFormat` image entry, asking for PNG, for a model on the Interactions API
+   * labelled layout, each image beside its label), the answer's image files kept. The
+   * output's aspect ratio and size tier go in the form the model's Google API takes: a
+   * `responseFormat` image entry, asking for PNG, for a model on the Interactions API
    * (`INTERACTIONS_IMAGE_MODELS`), else `imageConfig`; each over what the route's own options give.
    * Thinking is capped by `maxOutputTokens`, which does not count the image itself. A mask goes
    * only to a model that takes one (`MASKED_IMAGE_MODELS`), last, after its label, with the image
@@ -322,7 +322,7 @@ export class VercelGateway implements GenerationProvider {
       );
     const gw = gatewayMeta(result.providerMetadata as Metadata);
     const cost = toNumber(gw["cost"]);
-    // The settings the provider reports it used (#915), its thinking level among them (#1020).
+    // The settings the provider reports it used, its thinking level among them.
     const reported = reportedImageSettings(result.providerMetadata);
     return {
       images: images.map((f) => ({ mediaType: f.mediaType, bytes: f.uint8Array })),
@@ -607,7 +607,7 @@ export class VercelGateway implements GenerationProvider {
 }
 
 /**
- * What a model that takes a mask is sent (#1014): the image it edits flattened opaque on the matte
+ * What a model that takes a mask is sent: the image it edits flattened opaque on the matte
  * (only when it has transparency; an opaque image goes as given), and the mask, in Assetgrove's
  * region convention, as an opaque binary PNG of the image's size: white inside, black outside.
  */

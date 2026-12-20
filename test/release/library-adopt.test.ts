@@ -1,7 +1,7 @@
 import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
 import { parseCard } from "../../src/library/card.ts";
 /**
- * `library adopt` (issues #251 and #235): a hand edit becomes the next version, handed off as a pick
+ * `library adopt` : a hand edit becomes the next version, handed off as a pick
  * is, with credentials naming its original.
  */
 import { resetSettings, stateDir, useAttended } from "../fixtures/env.ts";

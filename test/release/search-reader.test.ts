@@ -1,4 +1,4 @@
-/** The library reader core supplies to search, and find's numbered sheet (issue #237, design 7.1). */
+/** The library reader core supplies to search, and find's numbered sheet (design 7.1). */
 import "../fixtures/env.ts";
 import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";

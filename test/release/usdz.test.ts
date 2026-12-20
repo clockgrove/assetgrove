@@ -1,5 +1,5 @@
 /**
- * A 3D candidate's phone preview (#1087): the sample robot becomes a USDZ package (stored entries
+ * A 3D candidate's phone preview: the sample robot becomes a USDZ package (stored entries
  * on 64-byte boundaries, the USDA layer first, every texture it names inside) whose points stand
  * at the requested real size, Y up in metres; and the size comes from the spec, else the look.
  */

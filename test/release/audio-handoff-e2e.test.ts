@@ -1,5 +1,5 @@
 /**
- * The audio hand-off end to end (#553, docs/audio.md "Contract"): three sfx variants and a stereo
+ * The audio hand-off end to end (docs/audio.md "Contract"): three sfx variants and a stereo
  * music loop go through `pick` on the scripted provider to a generic profile that asks for Opus and
  * AAC with the master in source only, and every documented field is read back and checked against
  * the files themselves. Skips without `ffmpeg` on PATH, which the AAC rendition runs.

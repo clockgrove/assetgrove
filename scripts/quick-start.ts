@@ -1,4 +1,4 @@
-// The timed quick start (issue #549): runs docs/quick-start.md's shell blocks, in order and as
+// The timed quick start: runs docs/quick-start.md's shell blocks, in order and as
 // written, in a fresh Godot game repository, against core installed from its release tarball, and times them against the bar of a first committed asset in 10 minutes.
 //
 //   node scripts/quick-start.ts --release <dir> [--out <timing.json>] [--godot <path>]

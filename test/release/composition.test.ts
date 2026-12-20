@@ -1,5 +1,5 @@
 /**
- * A still keeps a caller's layout and landmarks (#916): the composition reference and its
+ * A still keeps a caller's layout and landmarks: the composition reference and its
  * landmarks in the plan and the request digest, the reference in the image request on both
  * layouts, and the landmark check's results in the candidate's QA reasons and provenance.
  */
@@ -167,7 +167,7 @@ test("Gemini route: the composition reference comes after the subject references
   const sent = await stillRequest(nb3, spec());
   const shape = sent.parts!.map((p) => ("text" in p ? "t" : p.reference));
   // Look, two subject references, the composition, perspective, palette, the style reference
-  // last (#918), subject.
+  // last, subject.
   assert.deepEqual(shape, ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t", 5, "t"]);
   const texts = sent.parts!.flatMap((p) => ("text" in p ? [p.text] : []));
   assert.match(texts[1]!, /^Subject reference \(character sheet\)/);
@@ -202,9 +202,9 @@ const pin = (request: ImageRequest) =>
     ),
   );
 
-test("without a composition reference the still request is byte-for-byte #918's (4de99a3) on both routes", async () => {
+test("without a composition reference the still request is byte-for-byte what it was before the composition reference, on both routes", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
-  // #1013 adds one setting on Nano Banana 3: an image entry that asks a transparent background.
+  // One setting is added on Nano Banana 3: an image entry that asks a transparent background.
   const asked = await stillRequest(nb3, plain);
   assert.deepEqual(asked.providerOptions, {
     google: { responseFormat: [{ type: "image", background: "transparent" }] },

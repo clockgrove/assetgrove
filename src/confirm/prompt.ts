@@ -174,7 +174,7 @@ function detailLines(name: string, value: unknown): string[] {
 }
 
 /**
- * A pick's `previews` as a person reads them (#1079): how many of those the agent sent above are
+ * A pick's `previews` as a person reads them: how many of those the agent sent above are
  * of what it picks, then each one's caption and file name, as the run's result gave them; no
  * position, since the agent sent every candidate's. Undefined when the value is not a list of
  * captioned files.

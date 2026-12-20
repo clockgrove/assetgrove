@@ -86,7 +86,7 @@ async function write(
   const fresh: string[] = [];
   const animations: BuildInput["animations"] = [];
   const named = new Map<string, string>();
-  // A painted profile has no frame size (#936); a SpriteFrames resource needs one.
+  // A painted profile has no frame size; a SpriteFrames resource needs one.
   const frames = ctx.profile.frames;
   if (frames === undefined)
     throw new GodotInputError(

@@ -1,5 +1,5 @@
 /**
- * H.264 MP4 for looping previews (#1079): the Claude iPhone app plays an MP4 (H.264, yuv420p, its
+ * H.264 MP4 for looping previews: the Claude iPhone app plays an MP4 (H.264, yuv420p, its
  * index first) when tapped, and no animated WebP, GIF or APNG. The encoder is `h264-mp4-encoder`
  * (MIT; minih264 and minimp4 in WebAssembly, no native binary, no WebCodecs), an optional peer
  * dependency, so the default install does not carry it.

@@ -1,5 +1,5 @@
 /**
- * The `godot:gltf` preset with a real Godot (issue #460): a synthetic skinned `.glb` handed off to
+ * The `godot:gltf` preset with a real Godot: a synthetic skinned `.glb` handed off to
  * a Godot project. The preset's `write` and `check` run as core runs them, with a tool runner that
  * does what core's does (a fresh scratch directory, the files written in, Godot run there, every
  * new or changed file back), and a headless Godot then loads what was written in the project.

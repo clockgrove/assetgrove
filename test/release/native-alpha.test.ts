@@ -1,5 +1,5 @@
 /**
- * #1013: stage's cut-out still asks a route whose model draws transparency for it and keeps the
+ * Stage's cut-out still asks a route whose model draws transparency for it and keeps the
  * returned alpha, matting only an opaque answer; each candidate records its path. A route that
  * cannot draw transparency asks exactly what it asked before.
  */
@@ -54,7 +54,7 @@ async function staged(
   const w = await syntheticWorld();
   const profile: TargetProfile = { ...w.profile, ...(options.style && { style: options.style }) };
   approveProfile(profile, { targetDir: w.targetDir });
-  // Each image is checked against what its call asked (#915).
+  // Each image is checked against what its call asked.
   const provider = scriptedProvider({
     drawFrame: (_f, q) => draw(q),
     cutout: () => 0.1,
@@ -169,7 +169,7 @@ test("gpt-image-2, which refuses a transparent background, asks exactly as befor
   });
   const before = await staged(gpt(), () => drawSubject(SIZE));
   const asked = await staged(gpt(true), () => drawSubject(SIZE));
-  // As before #1013: no `holes` call planned or made, no alpha-path record (Nano Banana 3 plans one).
+  // As without native alpha: no `holes` call planned or made, no alpha-path record (Nano Banana 3 plans one).
   const ops = (r: Routes) =>
     stillGenerator.planCandidate(still, before.profile, r).map((p) => p.operation);
   assert.deepEqual(ops(gpt(true)), ["still", "cutout", "vision"]);

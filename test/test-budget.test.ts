@@ -77,7 +77,7 @@ test("an owner-decision exception in test-budget.json leaves its paths uncounted
   assert.equal(budget(dir, base).status, 1);
   const write = (entry: object) =>
     writeFileSync(join(dir, "test-budget.json"), JSON.stringify({ exceptions: [entry] }));
-  write({ decision: "#999 owner decision", paths: ["test/fixtures/"] });
+  write({ decision: "a synthetic owner decision", paths: ["test/fixtures/"] });
   assert.equal(budget(dir, base).status, 0);
   write({ paths: ["test/fixtures/"] });
   assert.match(budget(dir, base).output, /exception 0 names no owner decision/);

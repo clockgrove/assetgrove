@@ -195,7 +195,7 @@ test("an unknown field is refused, at the top level and nested", () => {
   );
 });
 
-test("an environment.allow entry that names a variable without its value is refused (#1089)", () => {
+test("an environment.allow entry that names a variable without its value is refused", () => {
   for (const allow of [["HTTPS_PROXY"], [{ name: "HTTPS_PROXY" }]])
     assert.throws(() => load({ format: FORMAT, environment: { allow } }), invalid(/allow/));
 });
@@ -216,7 +216,7 @@ test("a missing, unknown or newer format is refused", () => {
   assert.throws(() => load("{not json"), invalid(/not valid JSON/));
 });
 
-test("a /1 settings file is refused as too_old, naming the /2 format line (#799)", () => {
+test("a /1 settings file is refused as too_old, naming the /2 format line", () => {
   assert.throws(
     () => load({ format: "assetgrove-settings/1" }),
     (error: unknown) => {

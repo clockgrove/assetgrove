@@ -1,5 +1,5 @@
 /**
- * The contact sheet's waveform cell for an audio candidate (#481): one lane per channel, and the
+ * The contact sheet's waveform cell for an audio candidate: one lane per channel, and the
  * staged run of an ambience (stereo) and an sfx (mono) shows it on contact.png.
  */
 import "../fixtures/env.ts";

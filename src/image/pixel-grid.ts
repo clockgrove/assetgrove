@@ -1,5 +1,5 @@
 /**
- * Recovers the art-pixel grid of generated pixel art (#823). Image models draw "pixel art" at high
+ * Recovers the art-pixel grid of generated pixel art. Image models draw "pixel art" at high
  * resolution with uneven pixel sizes, so each art pixel spans a varying block of image pixels.
  *
  * Detection and sampling are `@xprite/pixelate`'s (MIT; docs/decisions.md): its Auto detector
@@ -190,7 +190,7 @@ export function detectPixelGrid(src: Raster): GridDetection {
 
 /**
  * The art heights counted as the asked height `asked`: whole heights within one sixth either side
- * (#913), rounded inward so no height more than a sixth off counts (16 gives 14 to 18).
+ *, rounded inward so no height more than a sixth off counts (16 gives 14 to 18).
  */
 export function artHeightBand(asked: number): [number, number] {
   return [Math.ceil((asked * 5) / 6), Math.floor((asked * 7) / 6)];
@@ -241,7 +241,7 @@ export interface FittedArt {
 }
 
 /**
- * Fits pixel art to the asked art height (#913). Each item is one frame's art, cropped to its
+ * Fits pixel art to the asked art height. Each item is one frame's art, cropped to its
  * subject, one art pixel per image pixel as `regrid` left it. Art still on a grid of several image
  * pixels per art pixel is recovered once more. Only art on a recovered grid is resampled: a frame
  * `gridded` marks (its grid recovered before, by `regrid`) or one whose grid is recovered here. When

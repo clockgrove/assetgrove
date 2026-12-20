@@ -1,5 +1,5 @@
 /**
- * The set-level audit (issue #243, design section 8): a tree folder's members scored for style
+ * The set-level audit (design section 8): a tree folder's members scored for style
  * and, where the subject has a lock, for identity; one spend confirmation, a repeat reused with no
  * call; each score's spread and the members beyond the set-consistency bar; advisory scores; search
  * ranking at no cost when the slot is loaded; nothing written into the target.
@@ -50,7 +50,7 @@ const OFF = `asset://${GAME}/bulk-005`;
 
 // The off-style member: a larger image, which the scripted style answer scores low when it
 // arrives as these bytes. Its library file also carries a made-up text chunk, as a file
-// `import --spec` took with its bytes as given can: the provider is sent it without (#1088).
+// `import --spec` took with its bytes as given can: the provider is sent it without.
 const offBytes = encodePng(drawSubject(64, 2));
 writeFileSync(join(lib.root, "bulk", "bulk-005.png"), withComment(offBytes));
 

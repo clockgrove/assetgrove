@@ -1,5 +1,5 @@
 /**
- * The model-3d profile preset (#1072) and a starter bible for real subjects (#1086): a project
+ * The model-3d profile preset and a starter bible for real subjects: a project
  * fresh from init forecasts, stages and picks a 3D character and a prop with no edit to its
  * profile, and its bible keeps each real subject's own forms.
  */
@@ -83,7 +83,7 @@ test("a project from init's model-3d preset forecasts, stages and picks a 3D cha
   const bible = file("bible");
   const base = ["--bible", bible, "--profile", file("profile")];
 
-  // #1086: the bible and its presets carry the real subjects' realism, and the result says why.
+  // The bible and its presets carry the real subjects' realism, and the result says why.
   const front = await frontMatter(bible);
   assert.ok(!FICTIONAL.includes(front["axes"].realism), front["axes"].realism);
   assert.deepEqual(init["realism"], {
@@ -109,7 +109,7 @@ test("a project from init's model-3d preset forecasts, stages and picks a 3D cha
     const specPath = join(dir, `${spec.assetId}.json`);
     await writeFile(specPath, JSON.stringify(spec));
 
-    // #1072: the first price check passes on the profile as init wrote it.
+    // The first price check passes on the profile as init wrote it.
     const dry = await json(["stage", "--spec", specPath, ...base, "--dry-run"]);
     assert.equal(dry["plan"].kind, spec.kind);
     assert.ok(dry["plan"].estimateUsd > 0);

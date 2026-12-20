@@ -1,5 +1,5 @@
 /**
- * A pack's tools (issue #421): declared as `<name>:<id>` and run only through the runner core hands
+ * A pack's tools: declared as `<name>:<id>` and run only through the runner core hands
  * a preset, identified by the bytes of the executable and of every script the argv names, approved
  * by the command rules (headless honours only settings), run in scratch outside the game project
  * without key variables, its outputs returned as data the hand-off checks like any preset file.

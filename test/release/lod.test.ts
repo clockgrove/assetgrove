@@ -1,5 +1,5 @@
 /**
- * `assetgrove lod` end to end (assetgrove#136): the detail-level chain and tier renditions a target
+ * `assetgrove lod` end to end: the detail-level chain and tier renditions a target
  * profile declares, made from a synthetic `.glb`, checked, staged, and handed off by `pick`. No
  * model is called.
  */

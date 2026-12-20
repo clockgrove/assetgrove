@@ -197,7 +197,7 @@ test("import in the default shadow mode records the score and filters nothing; u
     ).stdout,
   );
   assert.equal(unlocked.identity, undefined);
-  // No identity call; the sheet's number labels are each one sheet-blob decision (#364).
+  // No identity call; the sheet's number labels are each one sheet-blob decision.
   assert.deepEqual(
     unlocked.calls.filter((c: { operation: string }) => c.operation !== "sheet-blob"),
     [],

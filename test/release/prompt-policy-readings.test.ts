@@ -1,5 +1,5 @@
 /**
- * A protected name that is also an ordinary word or a given name is read, not matched (#366): the
+ * A protected name that is also an ordinary word or a given name is read, not matched: the
  * run's prompt-policy job makes one Choice call per such name a person wrote (the protected name,
  * an ordinary word or an unrelated name), records the answer in the request's policy record and
  * refuses only on the protected reading, with no allow entry anywhere.

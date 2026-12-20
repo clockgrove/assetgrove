@@ -11,7 +11,7 @@ import { writeSettings } from "../fixtures/env.ts";
 import { OVERLAP_TIMEOUT, overlap } from "../fixtures/overlap.ts";
 import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
 
-/** Two candidates of a change on `lamp`, its image calls held until two are in flight (#878). */
+/** Two candidates of a change on `lamp`, its image calls held until two are in flight. */
 async function change(region: string[], strip: boolean) {
   const spec = strip
     ? { kind: "sprite-strip", assetId: "lamp", animationFamily: "trot" }

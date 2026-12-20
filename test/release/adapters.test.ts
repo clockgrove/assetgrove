@@ -211,7 +211,7 @@ test("a provider error whose response body holds text never shows that body in t
   }
 });
 
-test("the openai and scripted adapters declare mask; the gateway adapter for Nano Banana 3 only (#1014)", () => {
+test("the openai and scripted adapters declare mask; the gateway adapter for Nano Banana 3 only", () => {
   assert.ok(openaiAdapter.capabilities.includes("mask"));
   assert.ok(scriptedAdapter.capabilities.includes("mask"));
   assert.ok(gatewayAdapter.capabilities.includes("mask"));

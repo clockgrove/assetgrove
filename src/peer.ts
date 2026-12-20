@@ -1,5 +1,5 @@
 /**
- * Optional peer dependencies: packages too large for every install (#1122), imported on first use.
+ * Optional peer dependencies: packages too large for every install, imported on first use.
  * Not installed, the import is a `NotReadyError` naming the install line at the peer's version.
  */
 import { readFileSync } from "node:fs";

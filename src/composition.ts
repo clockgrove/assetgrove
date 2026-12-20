@@ -1,5 +1,5 @@
 /**
- * A still's composition reference (#916): the caller's image of a scene's layout and the named
+ * A still's composition reference: the caller's image of a scene's layout and the named
  * landmarks in it. The image goes to the image model as a reference to keep the layout of and take
  * no rendering from; each candidate is then checked, on the decision model, for where each landmark
  * landed. The results are recorded and shown; they never filter or approve a candidate.
@@ -76,7 +76,7 @@ export async function loadComposition(
 }
 
 /**
- * Refuses a composition on any kind but a single-frame one, the still (#916: edits are out of
+ * Refuses a composition on any kind but a single-frame one, the still (edits are out of
  * scope). It asks the kind's `frames` trait, never its name.
  */
 export function requireComposable(spec: AssetSpec, frames: FramesTrait | undefined): void {

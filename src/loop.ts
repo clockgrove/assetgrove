@@ -124,13 +124,13 @@ export interface StagePlan {
   /** The budget a 3D candidate is generated and checked against. */
   budget?: { limits: Record<BudgetKey, number>; tier?: string; tierClass?: string };
   /**
-   * A 3D character's requested clip families (#1090): whether each is delivered, may be missing or
+   * A 3D character's requested clip families: whether each is delivered, may be missing or
    * will be, and what it adds to the forecast.
    */
   clips?: ClipDelivery[];
-  /** A still's composition reference and landmarks (#916), as the spec gives them. */
+  /** A still's composition reference and landmarks, as the spec gives them. */
   composition?: Composition;
-  /** A full-frame still (#954): why it is kept whole and opaque, with no background removal. */
+  /** A full-frame still: why it is kept whole and opaque, with no background removal. */
   fullFrame?: { reason: string };
 }
 
@@ -479,7 +479,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   };
 
   // Which view each reference shows is judged once for the run, whatever its candidate count, by
-  // the first candidate that asks in candidate order, as in a serial run (#878).
+  // the first candidate that asks in candidate order, as in a serial run.
   const order = new AskOrder(requested);
   const referenceViews = new ReferenceViewCache(options.stateDir, order);
   // Which library clip a requested family is, likewise decided once per family for the run.
@@ -549,7 +549,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       calls.map((call, index) => async () => {
         try {
           // A call that returned other settings than it asked fails the candidate's
-          // `output-settings` check rather than its generation (#915).
+          // `output-settings` check rather than its generation.
           const { value: made, mismatches } = await collectOutputMismatches(() =>
             generator.generate({
               spec,
@@ -580,7 +580,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
             return;
           }
           // A spend hold refuses every new paid call of the run, so a candidate stopped by
-          // another's hold would have met it too; it is recorded once, for the lowest index (#1023).
+          // another's hold would have met it too; it is recorded once, for the lowest index.
           const own =
             stoppedByHold(error) ?? (error instanceof ConcurrentStopError ? undefined : error);
           if (own !== undefined && !(fatal && fatal.index < index)) fatal = { index, error: own };
@@ -739,7 +739,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       if (!passed) {
         run.filtered++;
         // A filtered candidate keeps its media, provenance and reasons as a staged one does, so a
-        // person can see what failed and why (#779), and `rig` can re-rig a rejected 3D character.
+        // person can see what failed and why, and `rig` can re-rig a rejected 3D character.
         // `pick` still takes only staged candidates.
         const kept = await finish();
         await writeFile(join(runDir, file), kept.bytes);

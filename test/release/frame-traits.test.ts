@@ -1,5 +1,5 @@
 /**
- * A kind's `frames` trait drives core's frame features (#417): a fixture pack's `fx:strip` gets
+ * A kind's `frames` trait drives core's frame features: a fixture pack's `fx:strip` gets
  * what core's `sprite-strip` gets, and its `fx:single` gets what a still gets, each through the
  * function core uses (plan, stage, contact sheet, thumbnails, staleness, the atlas hand-off).
  */

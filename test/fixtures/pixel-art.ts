@@ -1,5 +1,5 @@
 /**
- * Synthetic pixel art (#823): a small sprite drawn one image pixel per art pixel, and the same
+ * Synthetic pixel art: a small sprite drawn one image pixel per art pixel, and the same
  * sprite as an image model draws "pixel art", each art pixel a block of uneven size with a little
  * colour noise. Neutral and generated here; no game's art.
  */

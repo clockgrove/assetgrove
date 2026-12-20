@@ -1,5 +1,5 @@
 /**
- * Typed per-call parameters (issue #416): size, tiling and a palette file enter the call key and
+ * Typed per-call parameters: size, tiling and a palette file enter the call key and
  * the request digest only when passed, reach a provider that maps them, and are refused before any
  * spend by one that does not.
  */

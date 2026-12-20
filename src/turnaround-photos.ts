@@ -1,5 +1,5 @@
 /**
- * The photos a turnaround wants of its subject (#1080): the shot list, one shot per view the
+ * The photos a turnaround wants of its subject: the shot list, one shot per view the
  * subject's sheet holds with one line of guidance, and the check that reports each of those views
  * as covered or missing by the photos given. The check is one `reference-view` decision per photo,
  * made through the run's `Caller`, so it is forecast, confirmed, reserved against the cap and

@@ -1,6 +1,6 @@
 /**
  * `stage`'s core image kinds apply the target profile's style through the raster engine's
- * `apply-style` operation (#545): the staged candidate is styled, QA judges the styled image, the
+ * `apply-style` operation: the staged candidate is styled, QA judges the styled image, the
  * contact sheet shows it, the provenance records the step, and a pick copies the bytes unchanged.
  * A profile with no style keeps the plain post-process path and records nothing of the sort.
  */
@@ -207,7 +207,7 @@ test("a profile with no style keeps the plain post-process path and records no s
   );
 });
 
-test("a styled stage mattes an opaque image with one stray semi-transparent pixel as opaque (#364)", () => {
+test("a styled stage mattes an opaque image with one stray semi-transparent pixel as opaque", () => {
   // A red block on a light grey background, one alpha-100 pixel near the corner.
   const make = (stray: boolean) => {
     const img = createRaster(64, 64);

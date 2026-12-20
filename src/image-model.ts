@@ -1,5 +1,5 @@
 /**
- * Image models a provider serves as language models that return images as files (#862): the
+ * Image models a provider serves as language models that return images as files: the
  * gateway's Gemini image models. A route to one carries its limits and prices (`Route.imageModel`),
  * so a size, ratio, seed or reference count it would reject is refused before any reservation, and
  * each call is forecast at its worst case from the provider's listed prices.
@@ -25,12 +25,12 @@ export interface ImageModel {
   maxOutputTokens: number;
   /**
    * The thinking and text tokens the forecast prices at the output price, when the model can think
-   * past `maxOutputTokens` (#869, #1000). Absent, the forecast prices `maxOutputTokens`.
+   * past `maxOutputTokens`. Absent, the forecast prices `maxOutputTokens`.
    */
   forecastOutputTokens?: number;
   /**
    * The model draws a transparent background, an RGBA PNG, when its `responseFormat` image entry
-   * asks `background: "transparent"` (#1013's probe, `bench/nb3-transparency/`). Only a model on
+   * asks `background: "transparent"` (`bench/nb3-transparency/`). Only a model on
    * the Interactions API (`INTERACTIONS_IMAGE_MODELS`) takes that entry.
    */
   transparentBackground?: true;
@@ -59,13 +59,13 @@ export const INTERACTIONS_IMAGE_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The Gemini image models that take a mask (#1014): one opaque base image and one binary mask of its
+ * The Gemini image models that take a mask: one opaque base image and one binary mask of its
  * size per turn. Measured through the gateway on Nano Banana 3 (`bench/nb3-mask/`).
  */
 export const MASKED_IMAGE_MODELS: ReadonlySet<string> = new Set(["google/gemini-nano-banana-3"]);
 
 /**
- * The label a masked edit on such a model sends before the mask (#1014, the wording
+ * The label a masked edit on such a model sends before the mask (the wording
  * `bench/nb3-mask/` measured): one more text part, so the call's recorded prompt and its forecast
  * carry it too.
  */
@@ -78,7 +78,7 @@ export function sendsMask(model: string, references: number, mask: boolean): boo
 }
 
 /**
- * A setting a route's own `providerOptions.google` image entry asks for (#862): from the form the
+ * A setting a route's own `providerOptions.google` image entry asks for: from the form the
  * model reads first, else from the other form, which the call moves into the model's form.
  */
 function ownImageOption(
@@ -129,7 +129,7 @@ function parseRatio(ratio: string): [number, number] | undefined {
  * The settings a route's `size` (`WxH` in px) is sent as: its ratio in lowest terms and the smallest
  * size tier whose area holds it. Without a size, the ratio and tier the route's own
  * `providerOptions` ask for, the ratio else the model's nearest to `inputShape` (the image an edit
- * changes) else 1:1, and the tier else 1K: both are always sent (#915),
+ * changes) else 1:1, and the tier else 1K: both are always sent,
  * so the call is forecast at the tier it gets and never shaped by the model's own default. Returns the reason when the model does not take that ratio or that tier.
  */
 export function languageImageSettings(
@@ -150,7 +150,7 @@ export function languageImageSettings(
     const ownRatio = ownImageOption(modelId, own, "aspectRatio");
     const parsed = ownRatio === undefined ? undefined : parseRatio(ownRatio);
     // Neither asks one: the edited image's nearest ratio, else 1:1, is sent rather than left to
-    // the model's own default (#915).
+    // the model's own default.
     const aspectRatio =
       ownRatio === undefined
         ? inputShape !== undefined

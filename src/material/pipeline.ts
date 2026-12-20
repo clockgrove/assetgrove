@@ -142,7 +142,7 @@ export async function runMaterials(options: {
   const commands = [compressionStep, previewStep].filter((s) => s !== undefined);
   const steps: TransformStep[] = [];
   const commandResults: unknown[] = [];
-  // A command's record names its directory and paths from the report's directory (#768), in its
+  // A command's record names its directory and paths from the report's directory, in its
   // arguments, output and failure message alike, wherever a path is embedded in the text.
   const portable = (text: string): string =>
     portableText(text, outDir, [resolve(outDir), resolve(commandDir)]);
@@ -188,7 +188,7 @@ export async function runMaterials(options: {
     throw new InputError("invalid material frame grid");
   const albedoBytes = new Uint8Array(await readFile(options.albedoPath));
   const albedoType = sniffMediaType(albedoBytes);
-  // As displayed, like the copy `material-qa` is sent (#1088).
+  // As displayed, like the copy `material-qa` is sent.
   const albedo = await decodeAs(albedoBytes, albedoType, options.albedoPath);
   origins.set(
     albedo,
@@ -318,7 +318,7 @@ export async function runMaterials(options: {
         : config.flickerBound?.[channel];
     if (bound === undefined) throw new InputError(`missing flicker bound for ${channel}`);
     // Pixels clear each frame pair whose map holds still where the albedo is unchanged; a pair they
-    // cannot clear is judged by one map-flicker decision, and only "flickers" fails (#364).
+    // cannot clear is judged by one map-flicker decision, and only "flickers" fails.
     const temporal: Reason[] = [];
     for (const pair of temporalPairs(albedo, map, nativeGrid, bound)) {
       temporal.push(

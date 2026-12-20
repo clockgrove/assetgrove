@@ -5,7 +5,7 @@
  * whose excluded pixels become transparent. Every option that takes a source image reads it through
  * here, so the command sees only the region's included pixels. A file that exists exactly as
  * written, `#` included, is that file. The part `use=local`, alone or joined with `&` to the
- * others (`<file>#use=local`, `<file>#xywh=…&use=local`), marks the image local (#939): it may be
+ * others (`<file>#use=local`, `<file>#xywh=…&use=local`), marks the image local: it may be
  * read, never sent to a provider (src/local-use.ts).
  */
 import { existsSync } from "node:fs";
@@ -166,7 +166,7 @@ export interface SourceImage {
   bytes: Uint8Array;
   mediaType: string;
   region?: SourceRegion;
-  /** Set when the image is marked local, by the option's suffix or a loaded bible (#939). */
+  /** Set when the image is marked local, by the option's suffix or a loaded bible. */
   local?: LocalImage;
 }
 

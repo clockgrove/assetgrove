@@ -1,5 +1,5 @@
 /**
- * `atlas check` (#731): re-reads a target's committed `atlas-pack` atlases against their indexes and
+ * `atlas check`: re-reads a target's committed `atlas-pack` atlases against their indexes and
  * the library's picked sprites, offline, so a game's CI can run it on every pull request.
  */
 import { join, resolve } from "node:path";

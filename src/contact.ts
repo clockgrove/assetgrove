@@ -6,7 +6,7 @@
  * request input is drawn (a filtered row's label is a check id fixed by code, in small type under
  * the row), so the sheet changes only when an image or a sample does. It reuses the raster code of
  * the sheet import (src/sheet/import.ts). Beside it, with references, each passing candidate gets
- * `compare-c<n>.png`: its images larger, the references on the row below, to read on a phone (#1079).
+ * `compare-c<n>.png`: its images larger, the references on the row below, to read on a phone.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -31,7 +31,7 @@ export const CONTACT_SHEET_FILE = "contact.png";
 /** The edge of the square each image fits in on a candidate's comparison picture. */
 export const COMPARE_CELL_PX = 256;
 
-/** The least edge, in pixels, of every image preview a result lists: phone-sized (#1197). */
+/** The least edge, in pixels, of every image preview a result lists: phone-sized. */
 export const PREVIEW_MIN_PX = 256;
 
 /** A staged 3D run's picture of its candidates side by side, one row per turntable angle. */
@@ -39,7 +39,7 @@ export const VIEWS_COMPARISON_FILE = "compare-views.png";
 const COMPARE_DIGIT_SCALE = 8;
 
 /**
- * The file name, in its run's directory, of candidate `number`'s comparison picture (#1079): the
+ * The file name, in its run's directory, of candidate `number`'s comparison picture: the
  * candidate on top, beside nothing else, and below it the references or photos it was made from.
  */
 export function comparisonFile(number: number): string {

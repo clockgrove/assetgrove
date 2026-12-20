@@ -1,5 +1,5 @@
 /**
- * The fields of a `character-3d` and a `prop-3d` spec, declared once (#1212). `characterSpec` and
+ * The fields of a `character-3d` and a `prop-3d` spec, declared once. `characterSpec` and
  * `propSpec` parse through these schemas, the generators declare them as `specSchema`, and
  * `specFieldsMarkdown` renders the field tables of skills/assetgrove/references/specs-3d.md.
  * Unknown keys stay accepted, as for every core kind.

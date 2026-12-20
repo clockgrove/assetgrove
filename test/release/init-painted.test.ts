@@ -1,5 +1,5 @@
 /**
- * The painted profile preset (#936): a profile with no sprite frame size, written by init, stages a
+ * The painted profile preset: a profile with no sprite frame size, written by init, stages a
  * still at its own size and picks it into the files its layout names.
  */
 import "../fixtures/env.ts";

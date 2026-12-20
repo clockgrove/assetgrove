@@ -23,7 +23,7 @@ import type { CallRecord } from "../../src/types.ts";
 
 /**
  * Calls that wait at `wait()` until the test opens them, in any order. Waiting on the gate never
- * hangs: past `deadlineMs` it opens every call and throws, naming how many calls arrived (#996).
+ * hangs: past `deadlineMs` it opens every call and throws, naming how many calls arrived.
  */
 function gates(deadlineMs = 5000) {
   const open: Array<() => void> = [];
@@ -74,7 +74,7 @@ function gates(deadlineMs = 5000) {
 
 /**
  * `route` with a flat estimate: without an image model or token prices to forecast from, each call
- * reserves exactly `estimatedCostUsd` (#915, #996).
+ * reserves exactly `estimatedCostUsd`.
  */
 function flatRoute(route: Route, estimatedCostUsd: number): Route {
   const { imagePricing: _p, imageModel: _m, ...flat } = route;

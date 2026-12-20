@@ -1,5 +1,5 @@
 /**
- * `request_change` on an audio asset (#481): a `t=<start>,<end> : <note>` region regenerates the
+ * `request_change` on an audio asset: a `t=<start>,<end> : <note>` region regenerates the
  * asset from its brief with the note, on the scripted audio provider in a temporary Git repository.
  * The annotation carries the media-fragment time selector, a pick of the new candidate appends
  * version 2 with `answers`, and a box region or a span past the duration is refused (exit 2).

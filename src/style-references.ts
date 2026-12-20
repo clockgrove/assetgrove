@@ -332,7 +332,7 @@ export function routesFor(
 }
 
 /**
- * The library assets a bible's style references mark `use: local` (#939), each as the local image
+ * The library assets a bible's style references mark `use: local`, each as the local image
  * it is (the asset id as its path, the sha256 of its file): what planning leaves out and lists.
  * An asset that cannot be found is skipped; choosing references reports it.
  */

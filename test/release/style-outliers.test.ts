@@ -1,5 +1,5 @@
 /**
- * Style outliers are judged, not cut by a z-score (#366). The search slot ranks every member of a
+ * Style outliers are judged, not cut by a z-score. The search slot ranks every member of a
  * set by its image's mean distance to the rest, free and uncut (the package's own tests prove the
  * order); core then makes one `style-outlier` decision for each of the five most distant members,
  * shown the member's image, a contact sheet of up to eight typical members and the bible's style

@@ -295,7 +295,7 @@ test("look-dev forecasts its calls, refuses over the cap and needs a model3d pro
   assert.equal(refused.code, 2, refused.stdout + refused.stderr);
 });
 
-test("with no route settings, look-dev's dry run plans each restyle on Nano Banana 3 at low thinking, at #1000's reservation (#1020)", async () => {
+test("with no route settings, look-dev's dry run plans each restyle on Nano Banana 3 at low thinking, at the Nano Banana 3 reservation", async () => {
   writeSettings({ routes: {} });
   const w = await world();
   const r = await cli([...lookDevArgs(w, await unreadInputs(w)), "--dry-run"]);

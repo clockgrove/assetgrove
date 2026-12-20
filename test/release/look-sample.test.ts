@@ -1,5 +1,5 @@
 /**
- * `look sample` (#923) on generated images: roles and a 0.5% accent, white-point recovery of a warm
+ * `look sample` on generated images: roles and a 0.5% accent, white-point recovery of a warm
  * cast, seeded noise, the HSV ranges, swatches, what was measured, determinism, refusals,
  * self-segmentation against `look segment`'s source, and the look through `init --look`.
  */

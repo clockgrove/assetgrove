@@ -294,7 +294,7 @@ test("release builds core and every pack whose version is not on the registry", 
 });
 
 // Release's verify job runs `node --test test/package.test.ts` in each target's directory, and the
-// gate's publish entry names each tarball the owner publishes (docs/release.md, issue #422).
+// gate's publish entry names each tarball the owner publishes (docs/release.md).
 test("every pack in this repository has its own test/package.test.ts and its tarball in the publish entry", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const { entries } = JSON.parse(readFileSync(join(root, "scripts/gate-entries.json"), "utf8")) as {

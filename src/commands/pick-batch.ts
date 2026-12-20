@@ -125,15 +125,14 @@ function entryRefusal(error: EntryError, written: unknown[] = [], left?: Leftove
     },
     written.length > 0 ? `wrote ${written.length} entries before entry ${index + 1} failed` : "",
   );
-  // A template value missing at pick names the template and the field (#659).
+  // A template value missing at pick names the template and the field.
   if (failure.template !== undefined && outcome.error !== undefined)
     outcome.error = { ...outcome.error, template: failure.template };
   return outcome;
 }
 
 /**
- * Entries of a batch that stopped part-way whose sprites the shared `atlas-pack` files already hold
- * (#755): `writer` (from 1) wrote `files` with them, and `entries` (from 1) were not written.
+ * Entries of a batch that stopped part-way whose sprites the shared `atlas-pack` files already hold: `writer` (from 1) wrote `files` with them, and `entries` (from 1) were not written.
  */
 interface Leftover {
   writer: number;
@@ -194,7 +193,7 @@ async function stagedBytes(entry: BatchEntry): Promise<string> {
 }
 
 /**
- * The batch's request (issue #614): every entry planned as `pick` plans it, then one request whose
+ * The batch's request: every entry planned as `pick` plans it, then one request whose
  * body lists each entry's pick body and the digest of its staged bytes as they are now, so its
  * digest covers each run, candidate, candidate bytes, target and replaced version. Its details give each entry its own line, and list every entry's previews. An entry that fails its
  * plan, or whose candidate exactly matches a tracked version, throws an EntryError.
@@ -206,7 +205,7 @@ export async function pickBatchRequest(
 ): Promise<{ request: KindRequest; picks: KindRequest[] }> {
   const picks: KindRequest[] = [];
   const lines: Record<string, string> = {};
-  // Each entry's previews, as its run's result captions them (#1079): the agent sent those.
+  // Each entry's previews, as its run's result captions them: the agent sent those.
   const previews: Array<PickPreview & { entry: number }> = [];
   const previewsSkipped: Array<SkippedPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {

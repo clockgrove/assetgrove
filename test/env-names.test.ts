@@ -62,9 +62,9 @@ const ALLOWED = [
   "AWS_CONFIG_FILE",
   "AWS_SHARED_CREDENTIALS_FILE",
   "AWS_ALLOW_HTTP",
-  // The hosts the allowed proxy is skipped for, as undici's EnvHttpProxyAgent reads it (#1139).
+  // The hosts the allowed proxy is skipped for, as undici's EnvHttpProxyAgent reads it.
   "NO_PROXY",
-  // Counted as a key in the environment by the paid-runs check (#1089).
+  // Counted as a key in the environment by the paid-runs check.
   "AI_GATEWAY_API_KEY",
   // Marks a Claude cloud session (https://code.claude.com/docs/en/env-vars).
   "CLAUDE_CODE_REMOTE",

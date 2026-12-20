@@ -141,7 +141,7 @@ export class Budget {
    * not fit the cap beside what is spent and reserved, or would cross a ledger limit. Records nothing.
    * Inside a resumed run, the calls its journal already holds (answered, or submitted jobs it
    * adopts) are collected without a new reservation and are in the ledger already: they count as
-   * used, and the forecast asks the cap and the ledger only for the calls the journal lacks (#1148).
+   * used, and the forecast asks the cap and the ledger only for the calls the journal lacks.
    */
   check(amountUsd: number, what: string): void {
     const run = currentRunScope();
@@ -183,7 +183,7 @@ export class Budget {
    * for the call when it gave one. With a `ceiling`, a ledger reservation that settles above the
    * route's estimate is recorded and counted against the caps. With a `ceiling` (a paid call), the
    * settle appends a spend hold, and returns it, when it takes the settled spend past a confirmed
-   * cap the spend was within before it (the run's, or a ledger limit, #1192); open reservations
+   * cap the spend was within before it (the run's, or a ledger limit); open reservations
    * are not spend. An overshoot within the caps settles with no hold.
    */
   settle(
@@ -206,7 +206,7 @@ export class Budget {
     this.ledger.settle(reservation.ledgerId, actualUsd, { requestId, credits });
     if (ceiling === undefined) return undefined;
     // Every paid settle is checked, one at or under its estimate too: calls settling in any order
-    // after an overshoot elsewhere can be the one that takes the spend past a cap (#1192).
+    // after an overshoot elsewhere can be the one that takes the spend past a cap.
     const broken = this.ledger.brokenCap(this.spent, this.capUsd, actualUsd);
     if (broken === undefined) return undefined;
     return this.ledger.hold({

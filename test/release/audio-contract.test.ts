@@ -1,5 +1,5 @@
 /**
- * The audio hand-off contract (#553, docs/audio.md): `pick` of an audio candidate writes the
+ * The audio hand-off contract (docs/audio.md): `pick` of an audio candidate writes the
  * engine-neutral `output` fields, makes the renditions the profile's `audio.delivery` asks for
  * beside the master, and checks a variant set's members against the kind's loudness. Through the
  * CLI in a temporary Git repository on the scripted audio provider; every Opus is decoded by an

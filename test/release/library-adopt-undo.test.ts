@@ -1,5 +1,5 @@
 /**
- * A failed `library adopt` leaves every file as it was (docs/library.md, assetgrove#347), shown in
+ * A failed `library adopt` leaves every file as it was (docs/library.md), shown in
  * a real Git repository: whatever step fails after the first write, `git status` shows only the
  * person's own edit.
  */

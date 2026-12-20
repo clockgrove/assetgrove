@@ -1,4 +1,4 @@
-// The one list of packs (issue #415): a pack is a directory under packages/ whose package.json has
+// The one list of packs: a pack is a directory under packages/ whose package.json has
 // an `assetgrove` field. CI, release and the gate read this list; none of them names a pack by path.
 //
 //   node scripts/packs.ts list [<base>]         the packs, one JSON line (CI's matrix); with <base>,

@@ -176,7 +176,7 @@ test("templatesFor rejects an invalid template", () => {
 });
 
 /**
- * A strip shaped like Bram's real walk (#38): a body over the anchor and two paws, one planted
+ * A strip shaped like Bram's real walk: a body over the anchor and two paws, one planted
  * on the ground line and one lifted, the planted paw jumping 40–60 px between frames as the legs
  * alternate. `planted[k]` is the planted paw's left x in frame k + 1.
  */
@@ -286,7 +286,7 @@ test("footprint drift: a front-view walk whose planted foot alternates sides pas
 });
 
 /**
- * An asymmetric hop like Bram's crouch-hop (#38): the paw crouches at one x early in the cycle
+ * An asymmetric hop like Bram's crouch-hop: the paw crouches at one x early in the cycle
  * and lands at another x late, 9 frames, so the cycle does not split into two like halves.
  */
 test("footprint drift: an asymmetric 9-frame hop is held to the loop's mean, frame by frame", () => {
@@ -461,7 +461,7 @@ test("gait: a four-legged walk is held to the quadruped rule once a gait declare
   const walk = quadrupedWalk(8);
   const footRule = (r: ReturnType<typeof animationQa>) =>
     r.reasons.find((x) => x.check === "footprint-drift")!.reason;
-  // No gait declared: the walk template's own two-stride rule (#45).
+  // No gait declared: the walk template's own two-stride rule.
   const own = animationQa({ ...walk, family: "walk" }, {}, style("flat"));
   assert.equal(own.gait, undefined);
   assert.match(footRule(own), /one stride/);

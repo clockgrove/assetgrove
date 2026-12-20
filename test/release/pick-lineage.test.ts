@@ -1,6 +1,6 @@
 /**
  * A pick of a strip staged from an editable source records `lineage` on the version it appends
- * (#470): a `derived-from` edge to the source file, library-relative with its sha256. A source
+ *: a `derived-from` edge to the source file, library-relative with its sha256. A source
  * outside the library root refuses the pick before anything is written.
  */
 import "../fixtures/env.ts";

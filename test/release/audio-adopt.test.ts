@@ -1,5 +1,5 @@
 /**
- * `library adopt` takes a WAV (#481, acceptance 8): a hand edit of a picked audio asset's working
+ * `library adopt` takes a WAV (acceptance 8): a hand edit of a picked audio asset's working
  * media becomes its next version, judged on its own bytes by the kind's master checks, its
  * `human-edit` step recording sample hashes.
  */

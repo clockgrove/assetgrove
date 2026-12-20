@@ -1,7 +1,7 @@
 /**
  * Decodes an image the developer already has by the media type its own signature names
  * (`sniffMediaType`), as displayed: a JPEG's, PNG's or WebP's EXIF orientation is applied
- * (#1088), as libheif applies a HEIC's. The one table of the image types Assetgrove reads: a
+ *, as libheif applies a HEIC's. The one table of the image types Assetgrove reads: a
  * refusal names them from here, so no caller keeps its own list.
  */
 import { InputError } from "../errors.ts";

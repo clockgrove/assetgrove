@@ -1,6 +1,6 @@
 /**
  * The one way a bible or an asset spec is edited: plan the change, show it, write it only after a
- * person says yes (#1194). `confirmedEdit` hashes nothing itself: the plan holds the file's hash,
+ * person says yes. `confirmedEdit` hashes nothing itself: the plan holds the file's hash,
  * and the file is hashed again after the yes, so a file that changed meanwhile is never overwritten.
  */
 import { existsSync, realpathSync } from "node:fs";

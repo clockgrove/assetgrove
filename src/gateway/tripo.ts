@@ -23,7 +23,7 @@ export const TRIPO_BASE_URL = "https://api.tripo3d.ai/v2/openapi";
 /**
  * The hosts Tripo's task output URLs (the model to download) have been seen on, beside the API:
  * the signed links carry no key. Tripo documents no list; a download from a host not named here
- * fails naming its host (#1145), which then goes here.
+ * fails naming its host, which then goes here.
  */
 export const TRIPO_DOWNLOAD_HOSTS: readonly string[] = ["tripo-data.rg1.data.tripo3d.com"];
 const FILE_TYPES: Record<string, string> = {

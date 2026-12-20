@@ -1,6 +1,5 @@
 /**
- * Commands that change a bible's reference images, and the palette swatch as image models get it
- * (#925). The front matter is edited in place (comments and key order kept), the edited bible is
+ * Commands that change a bible's reference images, and the palette swatch as image models get it. The front matter is edited in place (comments and key order kept), the edited bible is
  * validated before anything is written, and `version` is never touched: bumping it is the caller's.
  */
 import { existsSync, realpathSync } from "node:fs";
@@ -362,7 +361,7 @@ async function anchorAdd(
     ...(look !== undefined && { look }),
     ...(view !== undefined && { view }),
     ...(license !== undefined && data.referenceLicense !== undefined && { license }),
-    // `#use=local` on --image (or a mark the bible already holds) stays on the entry (#939).
+    // `#use=local` on --image (or a mark the bible already holds) stays on the entry.
     ...(image.local !== undefined && { use: "local" as const }),
   };
   const listed = [...data.anchors.positive, ...data.anchors.negative].filter(

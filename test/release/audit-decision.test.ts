@@ -1,5 +1,5 @@
 /**
- * The set audit's style check on a decision model (issue #871): a route naming one is asked the
+ * The set audit's style check on a decision model: a route naming one is asked the
  * Score question and its probabilities are kept; a vision model keeps its own call; a call that
  * would send more images than the model takes is refused before any call.
  */

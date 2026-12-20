@@ -40,7 +40,7 @@ const all: Only = () => true;
 // look-dev's groom-and-markings test takes ~8 s on Linux and passed 20 s on a loaded Windows one.
 export const OVERLAP_TIMEOUT = { timeout: 60_000 };
 // Holds the first `count` answered calls of `method` that `only` accepts until all are in flight,
-// then releases them last first (#879): a serial caller times out; a concurrent one does not.
+// then releases them last first: a serial caller times out; a concurrent one does not.
 export function overlapCalls(p: ScriptedProvider, method: Method, count: number, only?: Only) {
   const original = p[method].bind(p) as (request: unknown) => Promise<unknown>;
   const [waiting, state]: [Array<() => void>, Held] = [[], { held: 0 }];
@@ -79,7 +79,7 @@ export function assertSerialOrder(p: P, rs: Records, o: Held, count: number, onl
 
 /**
  * Wraps `target[method]` (a scripted provider's `generateImage`, say) so calls in flight together
- * finish in reverse order (#878): each waits fewer event-loop turns the later it starts. `peak` is
+ * finish in reverse order: each waits fewer event-loop turns the later it starts. `peak` is
  * the most in flight at once (1 for a serial loop); `started` counts the calls.
  */
 export function overlapPeak<T extends object>(target: T, method: keyof T, turns = 20) {

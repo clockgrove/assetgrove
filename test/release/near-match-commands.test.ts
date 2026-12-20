@@ -1,5 +1,5 @@
 /**
- * Near matches through the plan step of plan, stage, apply and generate-sheet (issue #240, design
+ * Near matches through the plan step of plan, stage, apply and generate-sheet (design
  * section 7.6): with a stub search slot listed, each command's `--dry-run` plan lists the pick the
  * slot returns in `nearMatches.matches` with a sheet, and plan and apply hand the slot the same reference
  * images. The real slot has its own tests in the search package.

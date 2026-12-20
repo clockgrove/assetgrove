@@ -204,7 +204,7 @@ the vendor's free subscription endpoint.`,
 
 /**
  * One prerequisite per provider whose key the platform attaches (`keyAttached`), blocking now:
- * whether its requests go through the proxy that attaches the key (#1139). They do once
+ * whether its requests go through the proxy that attaches the key. They do once
  * `HTTPS_PROXY` (or `HTTP_PROXY`) is set and not refused: no key is held, or `environment.allow`
  * allows it (`proxyRoute`, the route every command takes). With it refused, every command that
  * sends a held key exits 2 `settings_invalid`; with neither set, no proxy sees the request.

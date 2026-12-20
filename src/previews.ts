@@ -1,5 +1,5 @@
 /**
- * What a person looks at before confirming a pick (#1079). A confirmation form holds no image, so
+ * What a person looks at before confirming a pick. A confirmation form holds no image, so
  * a run's result lists the files the agent sends into the chat just before the form, in order: per
  * candidate, its comparison picture (the candidate beside the photos or references it was made
  * from), a 3D candidate's USDZ to turn and its clips as loops, and an audio candidate's master.

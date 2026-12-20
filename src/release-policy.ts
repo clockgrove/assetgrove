@@ -1,8 +1,8 @@
 /**
- * The release gate of a delivery (issue #479): what each selected version must meet before a
+ * The release gate of a delivery: what each selected version must meet before a
  * release delivery writes it. A version a person marked as a placeholder never passes, nor does a
  * third-party asset whose supplier's terms do not allow commercial use, modification and
- * redistribution of the files, or whose card's origin does not parse (issue #683). A target profile's `release` section can also require
+ * redistribution of the files, or whose card's origin does not parse. A target profile's `release` section can also require
  * an approved version (`requireApproval`) and list licence windows (`licenseWindows`) the delivery
  * date, the calendar date in its `timeZone`, must fall inside for the licences they name. The
  * card's licence is parsed as an SPDX expression and fails closed: no licence or one that does not

@@ -1,5 +1,5 @@
 /**
- * An editable Aseprite source through a Godot re-export (issue #470): the developer's `.aseprite`
+ * An editable Aseprite source through a Godot re-export: the developer's `.aseprite`
  * file is staged with `stage-source` and picked with `godot:sprite-frames`; in Godot they add an
  * animation, a scene and an import option; then they edit the source, and a new stage and pick of
  * it is a new version of the same asset, with lineage naming the edited source, while their

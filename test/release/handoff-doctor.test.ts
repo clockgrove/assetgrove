@@ -1,5 +1,5 @@
 /**
- * The doctor report (issue #483): a preset's read-only `doctor` hook, the context core gives it
+ * The doctor report: a preset's read-only `doctor` hook, the context core gives it
  * (`tracked`, `lfs`, the guarded read), the merge of presets' findings and the `doctor` command.
  */
 import "../fixtures/env.ts";

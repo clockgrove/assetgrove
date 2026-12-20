@@ -2,7 +2,7 @@
  * Format-keeping edits to YAML and JSON text. A change is computed as a list of range edits, so
  * every byte it does not touch (comments, quoting, blank lines, indentation, line endings) stays.
  * YAML is parsed by `yaml` and JSON edited by `jsonc-parser`; the splice is written here because
- * no library keeps a YAML round trip byte-stable (docs/decisions.md, #1194).
+ * no library keeps a YAML round trip byte-stable (docs/decisions.md).
  */
 import { isDeepStrictEqual } from "node:util";
 import { type Node as JsonNode, findNodeAtLocation, parseTree } from "jsonc-parser";
@@ -128,7 +128,7 @@ function render(node: Node, flow: boolean): string {
   copy.spaceBefore = undefined;
   if (flow && (isMap(copy) || isSeq(copy))) copy.flow = true;
   // A block scalar's indentation is relative to where it lands, so every scalar is written on one
-  // line (quoted when it must be) and keeps its parsed value wherever it is spliced (#1194).
+  // line (quoted when it must be) and keeps its parsed value wherever it is spliced.
   return new Document(copy).toString({ lineWidth: 0, blockQuote: false });
 }
 
@@ -394,7 +394,7 @@ function oneLine(value: unknown): string {
  * The edits that set the JSON value at `path` (undefined removes it). Only the value, the property
  * or the element changes, with the comma that goes with it: a container on one line stays on one
  * line, and one over several lines gets the new entry on its own line, indented like its siblings.
- * The result is parsed again and must equal the source with exactly that change (#1194). A path
+ * The result is parsed again and must equal the source with exactly that change. A path
  * whose parent is missing, or whose index is past an array's end, is an Error.
  */
 export function jsonEdits(

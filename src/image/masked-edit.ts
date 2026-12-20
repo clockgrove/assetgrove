@@ -1,5 +1,5 @@
 /**
- * A masked edit in place (#1014): the model is sent an opaque base and a mask, and the delivered
+ * A masked edit in place: the model is sent an opaque base and a mask, and the delivered
  * image takes only the masked pixels from what it returns, so every pixel outside the mask, its
  * alpha included, is the version's own.
  */
@@ -69,7 +69,7 @@ export function sameShape(before: Raster, result: Raster): boolean {
  * on, or the one it drew where `before` is transparent outside the mask), `before`'s pixel is
  * kept, so a cut-out keeps its transparency where the model left the background; any other masked
  * pixel is the result's, opaque. A result that is already a cut-out (one with transparency, as a
- * still's edit fitted to its frame is, #999) is taken as it is inside the mask, alpha included.
+ * still's edit fitted to its frame is) is taken as it is inside the mask, alpha included.
  */
 export function compositeMasked(before: Raster, result: Raster, mask: Raster): Raster {
   const edited = sizedTo(result, before);

@@ -1,11 +1,11 @@
 /**
- * Builds #92's identity acceptance set: the synthetic bird cast drawn in code (birds.ts), with one
+ * Builds the identity acceptance set: the synthetic bird cast drawn in code (birds.ts), with one
  * cases file for `assetgrove identity-eval --cases <out>/cases.json`. Nothing it writes belongs in
  * the repository.
  *
  *   node test/fixtures/identity-set/build.ts <out-dir> [--held-out <run>]
  *
- * With `--held-out "#104 run 7"`, cases.json holds only that run's held-out cut (see heldOutCut).
+ * With `--held-out "first set run 7"`, cases.json holds only that run's held-out cut (see heldOutCut).
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";

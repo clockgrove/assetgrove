@@ -249,12 +249,12 @@ test("material pipeline emits aligned native 1x/2x maps, provenance and lit revi
   assert.equal(record.costUsd, 0.1);
   const vision = f.provider.calls.find((c) => c.kind === "vision");
   assert.equal(vision?.request.images.length, 3);
-  // material-qa is sent the albedo without the text chunk, its mark kept (#1088).
+  // material-qa is sent the albedo without the text chunk, its mark kept.
   assert.deepEqual(Buffer.from(vision!.request.images[0]!.bytes), albedo);
   assert.match(await readFile(join(f.dir, "out", "preview.html"), "utf8"), /dusk-rain.png/);
   const report = JSON.parse(await readFile(result.reportPath, "utf8"));
   assert.equal(report.calls[0].operation, "material-qa");
-  // #768: the report and records name paths from their own directory, never the machine's; the
+  // The report and records name paths from their own directory, never the machine's; the
   // synthetic preview reads the report's relative paths from its working directory, the report's.
   assert.equal(report.source.path, "../albedo.png");
   assert.equal(report.outputs[0].path, "albedo@1x.png");
@@ -381,7 +381,7 @@ test("model-assisted maps reserve spend and record actual model calls", async ()
 
 test("fake-only KTX2 compressor exercises external container validation per rendition", async () => {
   const f = await setup({ compression: true });
-  // A path embedded in a longer argument is recorded from the report's directory too (#768 review).
+  // A path embedded in a longer argument is recorded from the report's directory too.
   f.config.compression!.command = [
     ...f.config.compression!.command.slice(0, -1),
     "--output={{output}}",

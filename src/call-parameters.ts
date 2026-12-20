@@ -1,5 +1,5 @@
 /**
- * The typed per-call parameters a kind may pass on an image call (#416): output size, tiling and
+ * The typed per-call parameters a kind may pass on an image call: output size, tiling and
  * a palette file. Core validates them, checks the palette with the reference-path rule and hashes
  * it, records them in provenance and puts them in the call key and the request digest; with none
  * passed, both are byte-identical to a call that never knew of them. The serving adapter maps them

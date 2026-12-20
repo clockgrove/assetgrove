@@ -1,7 +1,7 @@
 /**
- * The prompt layout of an image request (#886). A Gemini image route gets the labelled layout: the
+ * The prompt layout of an image request. A Gemini image route gets the labelled layout: the
  * look first, each image with its role beside it, the subject last. Every other route keeps the
- * flat layout, pinned byte for byte against the requests the base commit built.
+ * flat layout, pinned byte for byte.
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -36,9 +36,8 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 
 /**
  * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
- * order they were sent. test/fixtures/flat-requests.json holds the flat-layout pins of the base
- * commit (aa962fc, re-pinned by #918 before its Gemini-route changes, which leave them unchanged)
- * and the pins of today's default routes.
+ * order they were sent. test/fixtures/flat-requests.json holds the flat layout's pins, which the
+ * Gemini route's rules leave unchanged, and the pins of the default routes.
  */
 function pinned(request: ImageRequest): string {
   return hash(
@@ -158,7 +157,7 @@ const texts = (r: ImageRequest) => r.parts!.flatMap((p) => ("text" in p ? [p.tex
 test("Gemini route: the look, each subject reference, the perspective sample, the palette swatch and each style reference with its label, the subject last", async () => {
   const { sent, style } = await requests(nb3, undefined, "gw");
   const [still, edit, sheet] = sent as [ImageRequest, ImageRequest, ImageRequest];
-  // The call's own references first, the style references nearest the subject (#918).
+  // The call's own references first, the style references nearest the subject.
   assert.deepEqual(shape(still), ["t", "t", 0, "t", 1, "t", 2, "t", 3, "t", 4, "t"]);
   assert.equal(still.references[4]!.bytes, style.bytes);
   const t = texts(still);
@@ -255,7 +254,7 @@ test("a file's provenance prompt is the text the call sent on the labelled layou
   assert.deepEqual(prompts, ["look\nsubject\na den", "flat den"]);
 });
 
-test("Gemini route: a faced sheet states its facing, the view to take and each frame's beat (#918)", async () => {
+test("Gemini route: a faced sheet states its facing, the view to take and each frame's beat", async () => {
   const walk = BUILTIN_TEMPLATES.find((t) => t.name === "walk")!;
   const guide = frameGuidance(walk, 6);
   assert.equal(guide.length, 7);

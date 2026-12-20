@@ -342,7 +342,7 @@ test("a choice decision through structured output answers one option with its pr
 });
 
 test("each direct route carries its own model's estimate, not another model's", () => {
-  // gpt-image-2 at high is bounded at its worst case (#915): 0.48576 at 1024x1024, 0.60576 for a
+  // gpt-image-2 at high is bounded at its worst case: 0.48576 at 1024x1024, 0.60576 for a
   // 1536x1024 sheet; an edit on it is the same model at the still size.
   assert.equal(OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd, 0.48576);
   assert.equal(OPENAI_DEFAULT_ROUTES["edit"]!.estimatedCostUsd, 0.48576);

@@ -1,5 +1,5 @@
 /**
- * The schemas core's own kinds declare (#416), through the same `specSchema` and `profileSchema`
+ * The schemas core's own kinds declare, through the same `specSchema` and `profileSchema`
  * fields a pack's kind uses. They are permissive on purpose: every spec and profile block core's
  * kinds accepted before still passes, and each kind keeps its own checks where it reads a field.
  */

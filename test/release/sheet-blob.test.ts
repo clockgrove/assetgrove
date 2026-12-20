@@ -271,7 +271,7 @@ test("sheet-blob: import's plan forecasts one call per ambiguous blob on the she
 test("sheet-blob: the outlined crop is enlarged to MIN_DECISION_EDGE before it is sent", async () => {
   const { call, asked } = caller(() => "figure");
   await judgeBlobs(call, crouchSheet(), { count: 4 }, "fern");
-  // The cell is 64 px; some decision models reject images under about 300 px a side (#27).
+  // The cell is 64 px; some decision models reject images under about 300 px a side.
   assert.equal(asked.length, 1);
   assert.ok(asked[0]!.edge >= MIN_DECISION_EDGE, String(asked[0]!.edge));
 });

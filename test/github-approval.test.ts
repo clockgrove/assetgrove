@@ -1,5 +1,5 @@
 // The GitHub approval's binding rules (src/confirm/github.ts), decided over GitHub's own REST
-// responses recorded in assetgrove#1120's end-to-end proof: no fake GitHub. The CLI refusals need no
+// responses recorded in an end-to-end proof: no fake GitHub. The CLI refusals need no
 // network: each is decided before GitHub is read.
 import { resetSettings, settingsPath, useAttended, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";

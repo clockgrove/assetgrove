@@ -1,4 +1,4 @@
-// The release check (issue #1207): what a package must hold before `pnpm pack` may produce its
+// The release check: what a package must hold before `pnpm pack` may produce its
 // tarball. Each package's `prepack` runs it after the build, so the release dry run fails on a
 // missing manifest field, a long description, a relative README link, a stray file in the tarball
 // or a publint error.

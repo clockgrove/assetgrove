@@ -1,5 +1,5 @@
 /**
- * The video route of an animation family (#821): an image-to-video model animates the character
+ * The video route of an animation family: an image-to-video model animates the character
  * from its key pose (optionally to a last frame), which keeps identity across motion better than
  * an image model drawing frame by frame. Assetgrove keeps only frames: the approved FFmpeg decodes
  * the clip, one loop of the motion template's frame count is chosen (no repeated first frame, the
@@ -67,7 +67,7 @@ export const VIDEO_BACKGROUND: [number, number, number] = [0xe8, 0xe8, 0xe8];
 /**
  * The base64 the frames of one request may take inline, in bytes: the AI Gateway refuses an async
  * video job over 300 KB ("too large to persist", HTTP 413), and the frames go inline, as no hosted
- * URL is at hand. Measured live (2026-12-04): a 160 KB frame was still refused, as the job keeps
+ * URL is at hand. Measured live: a 160 KB frame was still refused, as the job keeps
  * the frame more than once; 120 KB leaves room for two copies, the prompt and the options.
  */
 export const VIDEO_INLINE_LIMIT = 120_000;

@@ -167,7 +167,7 @@ test("stage --dry-run plans without a key, a provider or writing anything", asyn
   assert.match(human.stdout, /forecast/);
 });
 
-test("a dry run's text marks its run directory as not created, and --json keeps runDir (#853)", async () => {
+test("a dry run's text marks its run directory as not created, and --json keeps runDir", async () => {
   const { base } = await files();
   const env = noKey();
   const json = await kitCli(["stage", ...base, "--dry-run", "--json"], { env });
@@ -391,11 +391,11 @@ test("generate-sheet --dry-run forecasts the sheet and grouping calls without a 
   assert.equal(d.command, "generate-sheet");
   assert.deepEqual(
     d.plan.perCall.map((c: { operation: string }) => c.operation),
-    // Up to 24 sheet-blob decisions on blobs slicing cannot tell by area (#364): an upper bound.
+    // Up to 24 sheet-blob decisions on blobs slicing cannot tell by area: an upper bound.
     ["sheet", ...Array<string>(24).fill("sheet-blob"), "vision"],
   );
   // The grouping proposal is forecast at the most a capped call within the plan's allowance can
-  // cost (#839), not at the vision route's flat estimate.
+  // cost, not at the vision route's flat estimate.
   const prices = defaultRoutes.vision.tokenPricing!;
   const grouping =
     ((GROUPING_PLAN_PROMPT_BYTES + GROUPING_PLAN_IMAGES * prices.imageTokens) *

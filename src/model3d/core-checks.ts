@@ -1,11 +1,11 @@
 /**
- * Core's own checks of a 3D model (#542), run on every `.glb` a candidate is written as, before any
+ * Core's own checks of a 3D model, run on every `.glb` a candidate is written as, before any
  * target validator: the container, the budgets of the spec's tier and class, the bounds against the
  * spec's size, the bones against the rig template, and each declared clip. Each check is one reason
  * naming the field, the measured value and the limit. The model is read through glTF-Transform and
  * measured with the measures QA and the detail levels already use (`measure`, `imageSize`,
  * `clips`); no model is called, and the same bytes give the same reasons. A compressed model
- * (meshopt geometry, KTX2 textures; #732) is measured as it decodes.
+ * (meshopt geometry, KTX2 textures) is measured as it decodes.
  */
 import type { JSONDocument } from "@gltf-transform/core";
 import { InputError } from "../errors.ts";
@@ -31,7 +31,7 @@ export const DEFAULT_BOUNDS_TOLERANCE = 0.01;
 /**
  * The shape floor of a `bounds` box: a model fitted into it fails when any extent is under this
  * share of its bound, so a box-shaped model fitted to a panel's depth is not passed for fitting
- * one side (#654). Measured: docs/decisions.md.
+ * one side. Measured: docs/decisions.md.
  */
 export const MIN_BOUNDS_SHARE = 0.2;
 
@@ -137,7 +137,7 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
         `the header gives a length of ${header.getUint32(8, true)} bytes, the file has ${input.bytes.byteLength}`,
       );
     }
-    // A compressed model (meshopt, #732) is measured as it decodes.
+    // A compressed model (meshopt) is measured as it decodes.
     files.set(MODEL, await uncompressedGlb(input.bytes));
     // glTF-Transform reads the chunks, the JSON and the resources it names.
     read = await new MemoryIO(files).readAsJSON(MODEL);

@@ -1,5 +1,5 @@
 /**
- * #324: whether a brief overrides the style bible is judged by a model reading it against the
+ * Whether a brief overrides the style bible is judged by a model reading it against the
  * bible's protected fields, never by word patterns. Each sentence below runs on the scripted
  * provider with the scripted decision's answer for it.
  */

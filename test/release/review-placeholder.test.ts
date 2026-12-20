@@ -1,5 +1,5 @@
 /**
- * `review --placeholder` marks one exact version as a placeholder (issue #479): one `tagging`
+ * `review --placeholder` marks one exact version as a placeholder: one `tagging`
  * annotation with the tag body, against that version only, so a release delivery can refuse it.
  */
 import "../fixtures/env.ts";

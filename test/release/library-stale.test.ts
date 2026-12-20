@@ -1,5 +1,5 @@
 /**
- * Staleness is judged, not read from a version sort (#366): "made under another bible version" is
+ * Staleness is judged, not read from a version sort: "made under another bible version" is
  * an exact count by equality, so a rollback or a renamed version counts; which of those should be
  * redone is one `bible-staleness` decision per asset and version pair, made only by `library
  * judge-stale` (a paid command: plan step, confirmation, spend ledger), given the bible's diff from

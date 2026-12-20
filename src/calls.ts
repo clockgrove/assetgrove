@@ -178,9 +178,9 @@ export class Caller {
     styleSent?: LoadedReference[],
     /** The call's own forecast, in place of its route's estimate (`visionForecastUsd`). */
     forecastUsd?: number,
-    /** An image call's prompt layout, recorded in its provenance (#886). */
+    /** An image call's prompt layout, recorded in its provenance. */
     promptLayout?: "flat" | "labelled",
-    /** An image call's asked, reported and returned output settings (#915), recorded likewise. */
+    /** An image call's asked, reported and returned output settings, recorded likewise. */
     outputOf?: (result: CallTypes[K][1]) => OutputRecord,
     /** An audio call's input audio and edit: keyed and recorded, never sent as images. */
     audioInputs?: { files: AudioInputFile[]; edit?: Record<string, unknown> },
@@ -203,7 +203,7 @@ export class Caller {
       this.provider.checkPrompt(prompt, operation);
     const served = this.serve(route, operation);
     const name = `${served.id}:${operation}:${route.model}`;
-    // The backstop for an image no plan step declared (#939): refused before it is reserved.
+    // The backstop for an image no plan step declared: refused before it is reserved.
     const local = new Map(
       [...references, ...(styleSent ?? [])].flatMap((r) =>
         r.local ? [[`${r.local.sha256}\0${r.local.path}`, r.local] as const] : [],
@@ -270,7 +270,7 @@ export class Caller {
       );
     // The route's estimate, or the call's own forecast, is the ceiling: the most one call may cost.
     const ceilingUsd = forecastUsd ?? route.estimatedCostUsd;
-    // The one place a request is built: no image reaches it but through `leaving` (#1088), which
+    // The one place a request is built: no image reaches it but through `leaving`, which
     // is waited for only when an image must be decoded, so calls keep the order they start in.
     const leave = references.map(leaving);
     const sent = request(
@@ -391,7 +391,7 @@ export class Caller {
       this.log(
         `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
       );
-    // Settled above its reservation: the route's forecast is wrong (docs/decisions.md, #878).
+    // Settled above its reservation: the route's forecast is wrong (docs/decisions.md).
     const overrun =
       costUsd > reservation.amountUsd + 1e-9
         ? { model: route.model, reservedUsd: reservation.amountUsd, settledUsd: costUsd }
@@ -541,7 +541,7 @@ export class Caller {
         if (refusedSubmit(error)) {
           // The provider answered and refused it: no job was made. It may still bill a refusal,
           // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
-          // limit, #1148), which did no work; the next attempt has a new key.
+          // limit), which did no work; the next attempt has a new key.
           this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
           save({ ...intent, failed: true });
           throw providerError(operation, error);
@@ -781,7 +781,7 @@ export class Caller {
   }
 
   /**
-   * `image`, with the prompt the file's provenance records: on the labelled layout (#886) the text
+   * `image`, with the prompt the file's provenance records: on the labelled layout the text
    * the call sent, else `prompt` as given.
    */
   async imageSent(
@@ -803,15 +803,15 @@ export class Caller {
       mask?: LoadedReference;
       parameters?: CallParameters;
       /**
-       * The labelled layout (#886), one label per reference: used only on a route to a Gemini
+       * The labelled layout, one label per reference: used only on a route to a Gemini
        * image model (`Route.imageModel`), where a call without one gets `plainLayout`; every other
        * route sends `prompt` and `references` flat.
        */
       layout?: PromptLayout;
-      /** A full-frame still (#954): the route's `background` options ask `opaque` for this call. */
+      /** A full-frame still: the route's `background` options ask `opaque` for this call. */
       opaque?: boolean;
       /**
-       * A cut-out still (#1013): on a route with `nativeAlpha` whose model draws a transparent
+       * A cut-out still: on a route with `nativeAlpha` whose model draws a transparent
        * background, ask for one (`nativeAlphaRoute`); any other route asks as it always did. An
        * opaque answer is no mismatch: stage removes the background itself.
        */
@@ -855,8 +855,7 @@ export class Caller {
     if (layout !== undefined) {
       // The look first, each image just after its label, the subject last; the prompt is the
       // text parts joined. The call's own references go before the style references, so the
-      // images nearest the subject text are the game's art, not a subject reference's rendering
-      // (#918), and a styled call closes by restating where the rendering comes from.
+      // images nearest the subject text are the game's art, not a subject reference's rendering, and a styled call closes by restating where the rendering comes from.
       const own = references;
       references = [...own, ...styleSent];
       const intro = layout.style === "" ? STYLE_REFERENCE_PLAIN_LEAD : STYLE_REFERENCE_LEAD;
@@ -884,14 +883,14 @@ export class Caller {
       prompt = `${prompt}\n${which} the game's approved art: match their style (rendering, line, shading, palette and detail), never their subjects.`;
       references = [...references, ...styleSent];
     }
-    // A model that takes a mask is sent it after one more text part, its label (#1014): the prompt
+    // A model that takes a mask is sent it after one more text part, its label: the prompt
     // recorded and forecast is every text part the call sends; the provider adds the label itself.
     const sentPrompt = prompt;
     if (sendsMask(route.model, references.length, mask !== undefined))
       prompt = `${prompt}\n${MASK_LABEL}`;
     const output = await this.output(operation, route, options.parameters);
     const sendSeed = route.supportsSeed ? seed : undefined;
-    // A language-served image model (#862): its settings and the call's own worst-case forecast.
+    // A language-served image model: its settings and the call's own worst-case forecast.
     let languageImage: LanguageImageSettings | undefined;
     let forecastUsd: number | undefined;
     if (route.imageModel !== undefined) {
@@ -908,7 +907,7 @@ export class Caller {
           operation,
           `route unavailable: route ${name} ${sent.refused}`,
         );
-      // A mask is one more input image (#1014).
+      // A mask is one more input image.
       const images = references.length + (mask !== undefined ? 1 : 0);
       if (images > route.imageModel.maxReferences)
         throw new RouteUnavailableError(
@@ -922,7 +921,7 @@ export class Caller {
         ...(languageImage.imageSize !== undefined && { imageSize: languageImage.imageSize }),
       });
     }
-    // What the call asks of its output, compared after it with what came back (#915).
+    // What the call asks of its output, compared after it with what came back.
     const requested = requestedOutput(route, languageImage);
     const compared = this.serve(route, operation).provider.outputChecked !== false;
     // Never above the route's estimate, which `resolveRoute` holds at or above the worst case.
@@ -992,7 +991,7 @@ export class Caller {
     );
     const image = result.images[0];
     if (!image) throw new ProviderError(`the ${operation} call returned no image`);
-    // Recorded and settled above; a mismatch is never silently kept (#915).
+    // Recorded and settled above; a mismatch is never silently kept.
     raiseOutputMismatches(operation, record.route, record.output?.mismatches ?? []);
     return image;
   }
@@ -1111,7 +1110,7 @@ export class Caller {
   }
 
   /**
-   * One image-to-video generation (#821) from a first frame and, optionally, the frame the clip
+   * One image-to-video generation from a first frame and, optionally, the frame the clip
    * ends on. `seed` is sent only on a route that has one. Returns the clip as the provider made it.
    */
   async video(
@@ -1322,7 +1321,7 @@ export class Caller {
       /**
        * The most output tokens (thinking included) the call may return. On a route with token
        * prices it is sent, and the call is forecast from what it sends and this cap rather than at
-       * the route's estimate (#839); on any other route it is not sent.
+       * the route's estimate; on any other route it is not sent.
        */
       maxOutputTokens?: number;
     },
@@ -1455,7 +1454,7 @@ const collecting = new AsyncLocalStorage<CallSink>();
  * Runs independent tasks concurrently through `runConcurrently` (src/concurrent.ts) and keeps the
  * call records as a serial run makes them: each task's records reach its `Caller`'s `records` and
  * the `collectCalls` scopes enclosing this call in input order (all of the first task's, then the
- * second's), whatever order the calls finish in (#879). Results come back in input order, and the
+ * second's), whatever order the calls finish in. Results come back in input order, and the
  * helper stops as `runConcurrently` does on the first error; the records of the tasks that ran are
  * released before it is thrown.
  *
@@ -1483,7 +1482,7 @@ export async function concurrentCalls<T>(
  * early (with `runConcurrently`) and wants their records where a serial run would have put them.
  * Until released they reach only the `collectCalls` scopes inside `run`. Released records go to
  * their `Caller` and to the `collectCalls` scopes enclosing the `release` call, in the order the
- * calls finished. A site releases every hold it made, on failure too (#879).
+ * calls finished. A site releases every hold it made, on failure too.
  */
 export class HeldCalls {
   readonly #held: Array<() => void> = [];
@@ -1505,7 +1504,7 @@ export class HeldCalls {
  *
  * A call site takes its own call records from here, never the last record of a shared `Caller`
  * or a slice of its `records` by a counter: with calls running concurrently those belong to
- * other calls (#877).
+ * other calls.
  */
 export function collectCalls<T>(into: CallRecord[], run: () => Promise<T>): Promise<T> {
   return collecting.run({ into, outer: collecting.getStore() }, run);
@@ -1513,7 +1512,7 @@ export function collectCalls<T>(into: CallRecord[], run: () => Promise<T>): Prom
 
 /** Whether an audio file is a WAV: by its media type and its RIFF/WAVE header. */
 /**
- * The pixel shape of the image an edit changes (#915), so the call asks its nearest ratio; none
+ * The pixel shape of the image an edit changes, so the call asks its nearest ratio; none
  * when the call sends no reference or its image cannot be decoded, and the call then asks 1:1.
  */
 function editedShape(

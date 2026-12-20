@@ -110,7 +110,7 @@ export const IMAGE_QA_CHECKS: readonly QaCheck[] = [
   image("edge-halo"),
   image("pixel-grid"),
   image("pixel-fit"),
-  // An image call returned other settings than it asked (#915, src/image-output.ts).
+  // An image call returned other settings than it asked (src/image-output.ts).
   image("output-settings"),
   vision("transparency", "vision"),
   vision("frame-count", "vision"),
@@ -120,8 +120,7 @@ export const IMAGE_QA_CHECKS: readonly QaCheck[] = [
 
 /**
  * Animation QA's model-backed checks (src/animation/flicker.ts, src/animation/holes.ts): typed
- * Boolean decisions (version 2, #376; version 1 read a label and a self-reported confidence from a
- * vision model's text).
+ * Boolean decisions.
  */
 export const ANIMATION_VISION_CHECKS: readonly QaCheck[] = [
   {
@@ -135,7 +134,7 @@ export const ANIMATION_VISION_CHECKS: readonly QaCheck[] = [
 ];
 
 /**
- * Stage's cut-out (src/generators/image.ts, #364): a typed Boolean decision on whether background
+ * Stage's cut-out (src/generators/image.ts): a typed Boolean decision on whether background
  * removal cut part of the subject away or left background attached.
  */
 export const CUTOUT_CHECK: QaCheck = {
@@ -147,7 +146,7 @@ export const CUTOUT_CHECK: QaCheck = {
 };
 
 /**
- * `fill-facings`' handedness check (src/animation/handedness.ts, #820): a typed choice decision on
+ * `fill-facings`' handedness check (src/animation/handedness.ts): a typed choice decision on
  * which side of the character a locked one-sided feature is on in a filled facing.
  */
 export const HANDEDNESS_CHECK: QaCheck = {
@@ -164,7 +163,7 @@ export const HANDEDNESS_CHECK: QaCheck = {
 export const MIRROR_HANDEDNESS_CHECK: QaCheck = image("handedness");
 
 /**
- * The across-directions checks (src/animation/across.ts, #820): a typed Boolean decision on
+ * The across-directions checks (src/animation/across.ts): a typed Boolean decision on
  * whether neighbouring directions of one action keep the character's identity, and the identity
  * lock's score of each direction's first frame.
  */
@@ -184,9 +183,8 @@ export const DIRECTION_IDENTITY_CHECK: QaCheck = {
 };
 
 /**
- * Turnaround's subject check (src/turnaround.ts, #627): a typed choice decision on whether a view
- * shows its subject alone, or what else it shows, asked of each of a candidate's views on its own
- * (version 2, #638; version 1 asked once of all four views together).
+ * Turnaround's subject check (src/turnaround.ts): a typed choice decision on whether a view
+ * shows its subject alone, or what else it shows, asked of each of a candidate's views on its own.
  */
 export const TURNAROUND_SUBJECT_CHECK: QaCheck = {
   id: "turnaround:not-subject",
@@ -197,7 +195,7 @@ export const TURNAROUND_SUBJECT_CHECK: QaCheck = {
 };
 
 /**
- * A prop's facing (src/model3d/prop.ts, #649): a typed choice decision on which yaw render of the
+ * A prop's facing (src/model3d/prop.ts): a typed choice decision on which yaw render of the
  * raw mesh shows the side the subject's approved front reference shows, or unclear. It never fails
  * a candidate; once it qualifies, its answer turns the model, and until then the route's facing holds.
  */
@@ -211,8 +209,7 @@ export const PROP_FACING_CHECK: QaCheck = {
 
 /**
  * Look-dev markings (src/model3d/lookdev/markings.ts): a typed decision judges each marking kept,
- * drifted or missing on the reference crop and the render crop (version 2, #365; version 1
- * measured pixels in boxes a vision model drew).
+ * drifted or missing on the reference crop and the render crop..
  */
 export const LOOKDEV_MARKINGS_CHECK: QaCheck = {
   id: "lookdev-markings",
@@ -224,8 +221,7 @@ export const LOOKDEV_MARKINGS_CHECK: QaCheck = {
 
 /**
  * The planned run's style verdict (src/planning.ts): a typed Boolean decision on whether each
- * candidate violates the constitution or asset spec (version 2, #378; version 1 read a
- * self-reported styleScore from a vision model's JSON).
+ * candidate violates the constitution or asset spec..
  */
 export const STYLE_SCORE_CHECK: QaCheck = {
   id: "style-score",
@@ -253,7 +249,7 @@ export const MATERIAL_LIT_CHECKS: readonly QaCheck[] = [
 ].map((id) => vision(id, "material-qa"));
 
 /**
- * Material map flicker (src/material/flicker.ts, #364): a typed choice decision judges each frame
+ * Material map flicker (src/material/flicker.ts): a typed choice decision judges each frame
  * pair the pixel comparison could not clear; only `flickers` fails. Its deterministic twin (pairs
  * cleared by pixels, or with no corresponding pixels) is not model-backed.
  */

@@ -68,11 +68,11 @@ test("every image decodes and none is byte-identical to a reference", async () =
 test("held-out animation poses: each bird has on-model frames and drifts per pose, the pose named and the drift not", async () => {
   const { set } = await build();
   const counts: Record<string, [number, number]> = {
-    "#104 run 6": [4, 4],
-    "#104 run 7": [4, 4],
+    "first set run 6": [4, 4],
+    "first set run 7": [4, 4],
     // Run 8's "scratch" pose draws the eye inside the raised wing: its frame is drift by construction.
-    "#108 run 8": [4, 11],
-    "#108 run 9": [5, 10],
+    "second set run 8": [4, 11],
+    "second set run 9": [5, 10],
   };
   for (const [run, [same, drift]] of Object.entries(counts)) {
     const held = set.cases.filter((c) => c.heldOut === run);
@@ -88,7 +88,7 @@ test("held-out animation poses: each bird has on-model frames and drifts per pos
         else if (!/; defect: /.test(c.note ?? ""))
           assert.notDeepEqual(paramsOf(c.note), BIRDS[name]);
       }
-      if (run.startsWith("#108")) {
+      if (run.startsWith("second set")) {
         const stretched = mine.filter(
           (c) =>
             c.kind === "drift" &&
@@ -183,7 +183,7 @@ test("the cast prompt excuses only what the pose and the named animation imply, 
   assert.match(prompt, /is NOT a deviation/);
   assert.match(prompt, /do not let them lower onModel/);
   assert.match(prompt, /Nothing else is excused/);
-  // #104's excuses beyond the pose are gone: same-hue tones, texture, one mark, a third.
+  // The excuses beyond the pose are gone: same-hue tones, texture, one mark, a third.
   assert.doesNotMatch(prompt, /variation between two drawings/);
   assert.doesNotMatch(prompt, /lighter or more muted tones of the same hue/);
   assert.doesNotMatch(prompt, /texture/);

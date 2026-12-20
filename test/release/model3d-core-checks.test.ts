@@ -221,7 +221,7 @@ test("a bounds box is checked on a prop-3d spec only, never on a character-3d sp
   assert.deepEqual(failing(prop), ["bounds"]);
 });
 
-test("a bounds box's shape floor holds at a fifth of a bound and fails just under it (#654)", async () => {
+test("a bounds box's shape floor holds at a fifth of a bound and fails just under it", async () => {
   const prop = (heightShare: number) => {
     const spec = specOf({ kind: "prop-3d", heightM: undefined });
     const axes = boxAxes(coreModelSettings(profileOf(), spec).forward);

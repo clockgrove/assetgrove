@@ -1,5 +1,5 @@
 /**
- * A source image's mask (#931): `<file>#mask=<m.png>`, alone or after a region with `&`. Excluded
+ * A source image's mask: `<file>#mask=<m.png>`, alone or after a region with `&`. Excluded
  * pixels turn transparent, records name the mask, a bad mask exits 2, a file named as written wins.
  */
 import "../fixtures/env.ts";

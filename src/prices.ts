@@ -1,5 +1,5 @@
 /**
- * What each core default route costs before any key (#937): its list price per unit, what that
+ * What each core default route costs before any key: its list price per unit, what that
  * price assumes, the reservation a call makes and the date the prices were listed, all read from
  * core's route table, the same prices `estimate` and every dry run forecast from. Makes no call
  * and reads no key or settings.
@@ -63,7 +63,7 @@ const PRICED = (adapter: ProviderAdapter) =>
 /**
  * The images an operation's plan forecasts each of its calls at, where that is fewer than the
  * route's maximum: a look-dev restyle sends its flat render and at most three references, on an
- * images-API route or Nano Banana 3 (#1020).
+ * images-API route or Nano Banana 3.
  */
 const PLANNED_IMAGES: Readonly<Record<string, number>> = {
   [LOOKDEV_OPERATION]: 1 + LOOKDEV_REFERENCES,
@@ -88,7 +88,7 @@ function unitOf(operation: string, route: Route): string {
 }
 
 /**
- * A Gemini image route's list price (#991): its size tier's image price, without prompt, references
+ * A Gemini image route's list price: its size tier's image price, without prompt, references
  * or thinking; an unsized route (an edit, at its input's ratio) is at 1K.
  */
 function geminiImageUsd(route: Route): number {

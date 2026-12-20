@@ -44,7 +44,7 @@ export type EvalMedium = (typeof EVAL_MEDIA)[number];
 /**
  * The bar a configuration must clear for identity to be enforced: AUC, false-accept and
  * false-reject rates overall and in every kind and cast. Provisional: reported, never enforced.
- * Part 2 of #92 sets it once in docs/decisions.md.
+ * docs/decisions.md sets it once.
  */
 export const IDENTITY_ENFORCE_BAR = { auc: 0.95, falseAcceptRate: 0.05, falseRejectRate: 0.1 };
 

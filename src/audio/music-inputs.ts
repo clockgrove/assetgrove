@@ -1,5 +1,5 @@
 /**
- * A picked music master read as an input to a Lyria call (#1116): an edit's parent or a new
+ * A picked music master read as an input to a Lyria call: an edit's parent or a new
  * track's reference. The file must be a master the library knows, by the card beside it: a
  * `<id>.md` of kind `music` whose `resource` is the file and whose `lock.sha256` is its hash.
  */

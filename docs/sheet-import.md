@@ -81,7 +81,7 @@ The steps are [transform](transform.md) operations. Importing is `slice → matt
 
 ## Pixel rendering
 
-Under `style.rendering: "pixel"`, a spec's `frames.artHeight` asks each frame's art height (#913). After the matte, `fit-art` ([transform.md](transform.md#operations)) resamples finer art onto the asked grid, one factor per sheet. Each frame gains `pixel-grid` and `pixel-fit` checks; `pixel-fit` fails, naming both sizes, beyond a sixth off, and `write-families` refuses such frames. Coarser art is never enlarged.
+Under `style.rendering: "pixel"`, a spec's `frames.artHeight` asks each frame's art height. After the matte, `fit-art` ([transform.md](transform.md#operations)) resamples finer art onto the asked grid, one factor per sheet. Each frame gains `pixel-grid` and `pixel-fit` checks; `pixel-fit` fails, naming both sizes, beyond a sixth off, and `write-families` refuses such frames. Coarser art is never enlarged.
 
 ## Style profile
 
@@ -158,7 +158,7 @@ With a single-frame kind such as `still`, `stage-source --source <file> --spec <
 
 ## The video route
 
-`generate-sheet --technique video` makes the cycle from an image-to-video clip, which holds identity across motion better than a sheet. Use it for a walk or run whose sheets keep drifting or failing `footprint-drift`. For a held motion such as `idle` it tends to add motion. The sheet route is the default: one image call, no FFmpeg, and cheaper ([decisions.md](decisions.md#animation-cycles-from-an-image-to-video-route-821)).
+`generate-sheet --technique video` makes the cycle from an image-to-video clip, which holds identity across motion better than a sheet. Use it for a walk or run whose sheets keep drifting or failing `footprint-drift`. For a held motion such as `idle` it tends to add motion. The sheet route is the default: one image call, no FFmpeg, and cheaper ([decisions.md](decisions.md#animation-cycles-from-an-image-to-video-route)).
 
 ```sh
 pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible .assetgrove/art-direction/BIBLE.md --profile profile.json

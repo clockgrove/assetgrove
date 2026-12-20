@@ -1,4 +1,4 @@
-/** The commands that send an image refuse exactly the local ones they would send (#939). */
+/** The commands that send an image refuse exactly the local ones they would send. */
 import { approve, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

@@ -1,6 +1,6 @@
 /**
  * Who declared something, as a record names them, and the machine's own identity, which no record
- * names (#768): records are committed beside the media, often in a public repository.
+ * names: records are committed beside the media, often in a public repository.
  */
 import { realpathSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
@@ -127,7 +127,7 @@ function outside(path: string, root: string): boolean {
 const UNPLACED = new Set(["sheet", "referenceLicenses"]);
 
 /**
- * A record as written into a target (#802): each absolute `path` inside `root` relative to `dir`,
+ * A record as written into a target: each absolute `path` inside `root` relative to `dir`,
  * the record's own directory, as `portablePaths` does; one outside `root` would climb out of the
  * target and spell the machine's folders, so its object names the file by `name` instead, beside
  * the `sha256` it carries, as `stage-source` records a file. A relative `path` under `sheet` or

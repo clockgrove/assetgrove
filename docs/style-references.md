@@ -2,7 +2,7 @@
 
 Style references are images of the game's own approved art that steer new generations toward its look. The bible lists them in `styleReferences`. Assetgrove sends a few with each new-image call and tells the model to match their style, not their subjects. They need no training; for a model trained on the developer's own art, see [local-style.md](local-style.md).
 
-The style check's pass rate with and without them was measured ([decisions.md](decisions.md#style-references-the-games-own-art-steers-new-images-822)).
+The style check's pass rate with and without them was measured ([decisions.md](decisions.md#style-references-the-games-own-art-steers-new-images)).
 
 ## Adding them
 
@@ -33,7 +33,7 @@ styleReferences:
 
 New-image generations take them: `stage` of a `still`, `generate-sheet`, each facing `fill-facings` generates, and `apply`. So does `stage` of a pack kind whose operation has the `image` role. They follow the request's own references. The prompt gets one line saying to match their style, not their subjects.
 
-On a Gemini image route (such as `google/gemini-nano-banana-3`), a still, sheet or sprite-strip frame goes in the labelled layout (#886): look and style text first; each image after its label (subject references give shape and identity only, then the perspective sample, the palette swatch and, nearest the subject, the style references to copy the rendering of); the subject text last, restating where the rendering comes from (and a still's palette). A faced sheet states its facing, the side to draw and each frame's beat (#918). No pixel art is asked; the image "will be scaled down". Other image calls send each image by role, then the style references, then their prompt. Other routes stay flat. Provenance records `promptLayout`.
+On a Gemini image route (such as `google/gemini-nano-banana-3`), a still, sheet or sprite-strip frame goes in the labelled layout: look and style text first; each image after its label (subject references give shape and identity only, then the perspective sample, the palette swatch and, nearest the subject, the style references to copy the rendering of); the subject text last, restating where the rendering comes from (and a still's palette). A faced sheet states its facing, the side to draw and each frame's beat. No pixel art is asked; the image "will be scaled down". Other image calls send each image by role, then the style references, then their prompt. Other routes stay flat. Provenance records `promptLayout`.
 
 Edits of an existing image do not take them: sprite-strip frames from the key pose, `request-change`, `vary`, `fix-frame`, look-dev and turnarounds.
 

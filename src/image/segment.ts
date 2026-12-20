@@ -1,5 +1,5 @@
 /**
- * Proposes which pixels of a reference image are its art (#932), classically and locally: the
+ * Proposes which pixels of a reference image are its art, classically and locally: the
  * background is a flood fill from the image's edges through the border's most common colour, the
  * frame a band of one colour just inside what the background leaves, and boxes the caller names
  * are excluded or included over what detection says. No model is called; the same pixels and boxes

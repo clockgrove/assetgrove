@@ -20,12 +20,13 @@ Search the existing issues first. Each issue has a native type (`Feature`, `Task
 ## Pull requests
 
 - Reference the one issue the pull request resolves (`Fixes #123`), and keep to that outcome.
+- A pull request that changes a design rule updates [docs/decisions.md](docs/decisions.md) in the same pull request.
 - Report the commands you ran and their results.
 - Never include credentials, secrets, personal data or private source.
 
 ## Develop
 
-Node 26.15.0 with pnpm ([decisions](docs/decisions.md#language-and-tooling)). Run `corepack enable && pnpm install`, then:
+Node 26.15.0 with pnpm ([design reference](docs/decisions.md#language-and-tooling)). Run `corepack enable && pnpm install`, then:
 
 | Command             | What                                                      |
 | ------------------- | --------------------------------------------------------- |

@@ -68,12 +68,12 @@ export interface AssetSpec {
   /** Path (relative to the spec file) of an author-approved key pose; frames are edits of it. */
   keyPose?: string;
   /**
-   * `still`: a composition reference (#916), the caller's image of the scene's layout, relative to
+   * `still`: a composition reference, the caller's image of the scene's layout, relative to
    * the spec file, and the named landmarks in it the candidate must keep in place.
    */
   composition?: Composition;
   /**
-   * `still`: a whole opaque scene (#954), asked of the route edge to edge and delivered with no
+   * `still`: a whole opaque scene, asked of the route edge to edge and delivered with no
    * background removal. Unset: true with a `composition`, else false.
    */
   fullFrame?: boolean;
@@ -91,7 +91,7 @@ export interface AssetSpec {
   tierClass?: string;
 }
 
-/** A still's composition reference and its landmarks (#916), all given by the caller. */
+/** A still's composition reference and its landmarks, all given by the caller. */
 export interface Composition {
   /** The layout image, relative to the spec file. */
   image: string;
@@ -122,7 +122,7 @@ export interface StyleReferenceEntry {
   kind?: string;
   /** A declared look; the entry is then sent only for that look. */
   look?: string;
-  /** `local`: its image may be read and measured, never sent to a provider (#939). */
+  /** `local`: its image may be read and measured, never sent to a provider. */
   use?: "local";
 }
 
@@ -136,7 +136,7 @@ export interface StyleReference {
   look?: string;
   /** anchor only: its licence, from the anchor or the bible's referenceLicense. */
   license?: string;
-  /** `local` when the entry or its anchor is marked so: never sent (#939). */
+  /** `local` when the entry or its anchor is marked so: never sent. */
   use?: "local";
 }
 
@@ -151,12 +151,12 @@ export interface BibleReference {
   look?: string;
   /**
    * For a 3D character's references: which view the image shows (`front`, `left`, `right`, `back`,
-   * `three-quarter`, `sheet` or `detail`). Unset: a model judges it from the image (#325).
+   * `three-quarter`, `sheet` or `detail`). Unset: a model judges it from the image.
    */
   view?: string;
   /** This reference's licence (SPDX, `LicenseRef-*` or `NOASSERTION`); the bible's `referenceLicense` otherwise. */
   license?: string;
-  /** `local`: the image may be read and measured, never sent to a provider (#939). */
+  /** `local`: the image may be read and measured, never sent to a provider. */
   use?: "local";
 }
 
@@ -165,7 +165,7 @@ export interface BibleLook {
   notes?: string[];
 }
 
-/** What a bible subject is (#627): a character by default, or a prop or a structure. */
+/** What a bible subject is: a character by default, or a prop or a structure. */
 export type SubjectKind = "character" | "prop" | "structure";
 export const SUBJECT_KINDS: readonly SubjectKind[] = ["character", "prop", "structure"];
 
@@ -420,12 +420,12 @@ export interface CallRecord {
   /** The style references this call sent, in order; absent when none. */
   styleReferences?: Array<{ role: string; path: string; sha256: string }>;
   /**
-   * An image call's prompt layout (#886): `labelled` on a Gemini image route given one (the look
+   * An image call's prompt layout: `labelled` on a Gemini image route given one (the look
    * first, each image with its role, the subject last), else `flat` (all text, then the images).
    */
   promptLayout?: "flat" | "labelled";
   /**
-   * An image call's output settings (#915): what it asked, what the provider reports it made and
+   * An image call's output settings: what it asked, what the provider reports it made and
    * what the returned image is, with every mismatch among them.
    */
   output?: import("./image-output.ts").OutputRecord;
@@ -443,12 +443,12 @@ export interface CallRecord {
    */
   credits?: number | null;
   /**
-   * The input, output and reasoning token counts the provider reported (#869), so a call that
+   * The input, output and reasoning token counts the provider reported, so a call that
    * settles above its forecast names the term that ran over; absent when it reports none.
    */
   tokens?: import("./gateway/provider.ts").TokenCounts;
   /**
-   * Set when the call settled above what it reserved (#878): a forecast defect at its route. Under
+   * Set when the call settled above what it reserved: a forecast defect at its route. Under
    * fan-out a run's settled spend passes its cap only by such overruns of calls in flight together.
    */
   overrun?: { model: string; reservedUsd: number; settledUsd: number };
@@ -658,7 +658,7 @@ export interface Provenance {
     mediaType: string;
     region?: string;
     mask?: { path: string; sha256: string };
-    /** `local` when the source was marked `#use=local` (#939): it may be read, never sent. */
+    /** `local` when the source was marked `#use=local`: it may be read, never sent. */
     use?: "local";
   };
   /**

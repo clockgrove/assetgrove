@@ -1,5 +1,5 @@
 /**
- * `look segment` (#932): proposes a mask of the art in a reference image, so a look can be measured
+ * `look segment`: proposes a mask of the art in a reference image, so a look can be measured
  * from the art alone through the `#mask=` suffix (src/image/region.ts). Local and free.
  */
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -48,7 +48,7 @@ async function readImage(value: string) {
   let local: LocalImage | undefined;
   try {
     const bytes = new Uint8Array(await readFile(full));
-    // A local image is read as usual and recorded by sha256 (#939).
+    // A local image is read as usual and recorded by sha256.
     local = noteRead(full, path, bytes, use === "local" ? suffixSource("--image") : undefined);
     image = await decodeAs(bytes, sniffMediaType(bytes), path);
   } catch (error) {
@@ -89,7 +89,7 @@ function parseBoxes(
 
 /**
  * Segments `args.image` and writes the mask, the art mask and, when asked, the preview: what `look segment`
- * does, shared with `look sample` (#923), which segments an image given no mask.
+ * does, shared with `look sample`, which segments an image given no mask.
  */
 export async function segmentImage(args: LookSegmentArgs) {
   if (args.image === undefined || args.image === "") throw new InputError("--image needs a file");

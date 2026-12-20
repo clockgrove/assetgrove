@@ -1,8 +1,8 @@
 /**
- * Near matches before paid generation (issue #240, design section 7.6), with a stub search slot:
+ * Near matches before paid generation (design section 7.6), with a stub search slot:
  * core lists up to three picks the slot ranks beside the plan, with a sheet, as candidates to look
  * at; references count by their bytes; the digest ignores them. Every plan step says whether it
- * searched (issue #941): each reason not to, and a failing search's `error`.
+ * searched: each reason not to, and a failing search's `error`.
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";

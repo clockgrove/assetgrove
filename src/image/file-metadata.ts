@@ -1,5 +1,5 @@
 /**
- * What an image file carries beside its pixels, read at the container (#1088). A phone photo
+ * What an image file carries beside its pixels, read at the container. A phone photo
  * names where and when it was taken and the device that took it (EXIF, XMP, IPTC), and is stored
  * turned, with an EXIF orientation tag that says how to show it.
  *

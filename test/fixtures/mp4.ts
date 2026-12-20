@@ -1,5 +1,5 @@
 /**
- * What a loop preview MP4 is, as the Claude iPhone app needs it (#1079): H.264 (`avc1`), its index
+ * What a loop preview MP4 is, as the Claude iPhone app needs it: H.264 (`avc1`), its index
  * (`moov`) before its media (`mdat`). Returns its frame count, the `stsz` sample count.
  */
 import assert from "node:assert/strict";

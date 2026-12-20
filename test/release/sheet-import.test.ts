@@ -463,7 +463,7 @@ test("sheet generation: one request for the whole cycle within the cap, then the
     generateSheet({ ...options, provider: refusedProvider, capUsd: 0.1 }),
     BudgetExceededError,
   );
-  // A shared Budget replaces the cap: the sheet reserves against what is left of it (#878).
+  // A shared Budget replaces the cap: the sheet reserves against what is left of it.
   await assert.rejects(
     generateSheet({ ...options, provider: refusedProvider, capUsd: 5, budget: new Budget(0.1) }),
     BudgetExceededError,
@@ -1017,11 +1017,11 @@ async function importStrip(outline: number, hidden: number): Promise<void> {
   assert.equal(family.result.validator?.accepted, true, family.result.validator?.output);
 }
 
-test("a sheet with transparency takes it as its background, though its figures touch the border in another colour (#762)", async () => {
+test("a sheet with transparency takes it as its background, though its figures touch the border in another colour", async () => {
   await importStrip(0x20, 0);
 });
 
-test("a transparent sheet's outline in the colour its transparent pixels store is figure, not halo (#762)", async () => {
+test("a transparent sheet's outline in the colour its transparent pixels store is figure, not halo", async () => {
   await importStrip(0x20, 0x20); // alpha bleed: the outline's colour stored under transparency
   await importStrip(0, 0); // a black outline over transparent black
 });
@@ -1375,7 +1375,7 @@ const frameCheck = (
   name: string,
 ) => f.checks.find((c) => c.check === name)!;
 
-test("a generated sheet under pixel rendering fits each frame to the asked art height, registers it at scale 1 and records pixel-grid and pixel-fit per frame; coarser art is refused naming both sizes (#913)", async () => {
+test("a generated sheet under pixel rendering fits each frame to the asked art height, registers it at scale 1 and records pixel-grid and pixel-fit per frame; coarser art is refused naming both sizes", async () => {
   const { targetDir, generate } = await pixelWorld();
   const check = frameCheck;
 
@@ -1426,7 +1426,7 @@ test("a generated sheet under pixel rendering fits each frame to the asked art h
   );
 });
 
-test("a generated pixel sheet whose ungridded art is far larger than the frame keeps its import and records pixel-fit naming both sizes (#913)", async () => {
+test("a generated pixel sheet whose ungridded art is far larger than the frame keeps its import and records pixel-fit naming both sizes", async () => {
   const { generate } = await pixelWorld();
   // 200 px figures with no art-pixel grid, their legs wide apart: nothing of them lies in a 32x32
   // window around their feet, so they cannot be previewed at scale 1.
@@ -1444,7 +1444,7 @@ test("a generated pixel sheet whose ungridded art is far larger than the frame k
   }
 });
 
-test("write-families refuses a fitted pixel frame that its pin's placement at scale 1 would clip (#913)", async () => {
+test("write-families refuses a fitted pixel frame that its pin's placement at scale 1 would clip", async () => {
   const { targetDir, generate } = await pixelWorld();
   // Art as wide as the 32 px frame, standing on one foot at its far left: pinned by its feet to the
   // frame's centre, its right half leaves the frame.

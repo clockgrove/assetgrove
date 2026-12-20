@@ -1,5 +1,5 @@
 /**
- * `prop-3d` end to end through the CLI on the scripted 3D provider (#543): the spec is validated
+ * `prop-3d` end to end through the CLI on the scripted 3D provider: the spec is validated
  * by `stage` and the MCP `stage` tool, candidates are made with no rig or clip call and checked by
  * core's model checks against the `prop` class and the spec's size, `pick` hands one off with the
  * library beside it, `library check` passes, and `lod` makes the profile's tiers from it.
@@ -446,7 +446,7 @@ test("a bounds box fits along the profile's forward axis, and a model over the p
   assert.match(failed.reason, /^triangles \d+ over the budget of 100 \(tier phone, class prop\)$/);
 });
 
-test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped model passes (#654)", async () => {
+test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped model passes", async () => {
   const panel = { bounds: { widthM: 2.4, heightM: 1.8, depthM: 0.1 } };
   // The synthetic box (0.6 wide, 2 tall, 1 deep) fits by its depth, as the crate did.
   const box = await cli(stageArgs(await world(panel), 1));
@@ -468,7 +468,7 @@ test("a box-shaped model fails a panel's bounds by its shape; a panel-shaped mod
 
 const LIMITS = { textureMaxPx: 2048, materials: 4, bones: 80, lods: 3 };
 
-test("a prop-3d spec with no tier reads the budgets of its class when they nest by class (#662)", async () => {
+test("a prop-3d spec with no tier reads the budgets of its class when they nest by class", async () => {
   const nested = {
     character: { triangles: 60000, ...LIMITS },
     prop: { triangles: 30000, ...LIMITS },
@@ -485,7 +485,7 @@ test("a prop-3d spec with no tier reads the budgets of its class when they nest 
   assert.match(reasonsOf(c)["budget-triangles"]!.reason, /within 30000 \(class prop\)$/);
 });
 
-test("class-nested model3d.budgets without the spec's class exit 2 invalid_input, naming both (#662)", async () => {
+test("class-nested model3d.budgets without the spec's class exit 2 invalid_input, naming both", async () => {
   const character = { triangles: 60000, ...LIMITS };
   const missing = await world({ tier: undefined }, { budgets: { character } });
   const r = await cli(["stage", ...missing.base, "--dry-run", "--json"]);
@@ -494,7 +494,7 @@ test("class-nested model3d.budgets without the spec's class exit 2 invalid_input
   assert.match(doc(r)["error"].message, /character.*"prop"/);
 });
 
-test("a flat model3d.budgets still applies to a spec with no tier, with no class named (#662)", async () => {
+test("a flat model3d.budgets still applies to a spec with no tier, with no class named", async () => {
   const staged = await cli(stageArgs(await world({ tier: undefined }), 1));
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const [c] = doc(staged)["candidates"];

@@ -1,5 +1,5 @@
 /**
- * A confirmation form as a phone shows it, and how it ended (issue #1071): the message reads in a
+ * A confirmation form as a phone shows it, and how it ended: the message reads in a
  * narrow plain-text card, and every tool result says whether the person accepted, declined or
  * cancelled the form, or that none could be shown.
  */

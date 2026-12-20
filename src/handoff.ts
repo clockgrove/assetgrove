@@ -466,11 +466,11 @@ export interface TargetWrite {
   /**
    * Run under the library write lock, with the asset's exact library plan: `before` ahead of the
    * first write (it throws to stop the write), `after` once the library and validator ran, before
-   * the lock is released (a pick's own approval, #1193).
+   * the lock is released (a pick's own approval).
    */
   underLock?: UnderLock;
   /**
-   * The provider's file the master was decoded from, as received (Lyria's MP3, #1115): when it
+   * The provider's file the master was decoded from, as received (Lyria's MP3): when it
    * carries the vendor's C2PA manifest, the master's credentials name it as a `componentOf` ingredient.
    */
   vendorSource?: { bytes: Uint8Array; mediaType: string; name: string };
@@ -725,7 +725,7 @@ export async function prepareTargetWrites(
 
 /**
  * `prepareTargetWrites`, with the hand-offs into one target sharing their `atlas-pack` pages as
- * `pick --batch` does (#755, #803): each is prepared reading the earlier ones' atlas files, so the last
+ * `pick --batch` does: each is prepared reading the earlier ones' atlas files, so the last
  * packs every sprite. `writer` gives, by hand-off, the one that writes its pages (see `writeOrder`).
  */
 export async function prepareSharedWrites(
@@ -963,8 +963,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,
     );
   }
-  // The record names each absolute path relative to its own directory (#789), and a file outside
-  // the target by its name and sha256 (#802), before the mark's calls sha256 and the binding are
+  // The record names each absolute path relative to its own directory, and a file outside
+  // the target by its name and sha256, before the mark's calls sha256 and the binding are
   // taken of it, so both describe the record as written.
   const recordDir = handoffRecordDir(write);
   const portable = targetPaths(write.provenance, recordDir, resolve(write.targetDir));
@@ -1814,7 +1814,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       `"${options.candidateId}" is not a QA-passing candidate of run ${record.runId} (passing: ${ids})`,
     );
   }
-  // The snapshot, or the target's current profile where only its hand-off fields changed (#659).
+  // The snapshot, or the target's current profile where only its hand-off fields changed.
   const chosen = pickProfile(record.profile, options.currentProfile, record.runId);
   const profile = chosen.profile;
   const bytes = new Uint8Array(
@@ -1841,7 +1841,7 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
   }
   const vendorSource = await providerSource(options.runDir, candidate);
   const fields = { ...candidate.fields, ...options.fields };
-  // A 3D output takes the shape its target declares: clip fields, side images (assetgrove#137).
+  // A 3D output takes the shape its target declares: clip fields, side images.
   const targetDir = resolve(options.targetDir);
   // An audio master takes the engine-neutral contract and its target's renditions (docs/audio.md).
   const audio =

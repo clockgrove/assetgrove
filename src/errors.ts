@@ -178,7 +178,7 @@ export class JobStoppedError extends Error {
 }
 
 /**
- * A call refused because another task of the `runConcurrently` it runs in has failed (#877). Its
+ * A call refused because another task of the `runConcurrently` it runs in has failed. Its
  * `cause` is that first error, which the helper itself throws. It is not a `ProviderError`, so a
  * site that tolerates its own call's provider failure (an unscored candidate) does not take the
  * refusal for one and carry on. Exit 4 `provider_error` should it ever reach the command.

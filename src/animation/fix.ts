@@ -62,13 +62,13 @@ export interface FrameFix {
   beforeHash: string;
   afterHash: string;
   /**
-   * The mask a masked fix sent (#1014), whose pixels alone were taken from the edit: the frame kept
+   * The mask a masked fix sent, whose pixels alone were taken from the edit: the frame kept
    * its placement, so it has no matte or scale.
    */
   mask?: { path: string; sha256: string };
   /**
    * The matte step that cut the edited frame from its backdrop, when the edit came back opaque:
-   * names the background the edge-halo check measures the frame's fringe against (#548).
+   * names the background the edge-halo check measures the frame's fringe against.
    */
   matte?: Transform;
   /** The size the frame was registered at: the candidates, the one chosen and who chose it. */
@@ -101,7 +101,7 @@ export function buildFixPrompt(input: {
   source: "neighbour" | "key pose";
   sourceFrame?: number;
   note?: string;
-  /** A masked fix (#1014): the frame to fix goes first, as the image the mask marks. */
+  /** A masked fix: the frame to fix goes first, as the image the mask marks. */
   masked?: boolean;
 }): string {
   if (input.masked === true) {
@@ -171,7 +171,7 @@ export interface FixFrameOptions {
   note?: string;
   /**
    * The region to fix, in the frame's own pixels and the region convention, sent as a mask on a
-   * route that takes one (#1014). Only the masked pixels are taken from the edit; every other pixel
+   * route that takes one. Only the masked pixels are taken from the edit; every other pixel
    * of the frame stays as it was, and the frame keeps its placement.
    */
   mask?: Raster;

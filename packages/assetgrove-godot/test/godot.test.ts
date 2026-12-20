@@ -1,5 +1,5 @@
 /**
- * The Godot pack through core (issue #422): built as a pack outside this repository is built and
+ * The Godot pack through core: built as a pack outside this repository is built and
  * installed in a temporary project, `write-families` hands a contact sheet's strips off with the
  * `godot:sprite-frames` preset, and a headless Godot loads what was written. These tests need
  * Godot 4.7.2 on PATH (CI's setup-godot puts it there), and without it each test skips with the

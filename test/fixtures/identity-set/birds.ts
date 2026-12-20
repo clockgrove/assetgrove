@@ -144,7 +144,7 @@ const POSES: { name: string; view: BirdView }[] = [
   { name: "crest-swept", view: { ...CANONICAL_VIEW, tilt: 0.1, crestSwept: 0.6, bg: "#dfe6ea" } },
 ];
 
-/** Run 7's held-out poses (#104), added after the prompt was frozen on run 6. */
+/** Run 7's held-out poses, added after the prompt was frozen on run 6. */
 const POSES_RUN_7: { name: string; view: BirdView }[] = [
   { name: "hop", view: { ...CANONICAL_VIEW, tilt: -0.35, wingUp: true, dy: -14, bg: "#f4f1ea" } },
   {
@@ -171,7 +171,7 @@ interface HeldOutPose {
   defect?: string;
 }
 
-/** Run 8's held-out poses (#108), added after the prompt was frozen on run 7. */
+/** Run 8's held-out poses, added after the prompt was frozen on run 7. */
 const POSES_RUN_8: HeldOutPose[] = [
   {
     name: "scratch",
@@ -224,7 +224,7 @@ const POSES_RUN_8: HeldOutPose[] = [
   },
 ];
 
-/** Run 9's held-out poses (#108), added after run 8 with the prompt unchanged; none has a defect. */
+/** Run 9's held-out poses, added after run 8 with the prompt unchanged; none has a defect. */
 const POSES_RUN_9: HeldOutPose[] = [
   {
     name: "shake",
@@ -599,11 +599,11 @@ export async function buildBirdCastSet(
     );
   }
 
-  // Held-out animation poses (#104): run 6's, then run 7's, each added before its run; each pose
+  // Held-out animation poses: run 6's, then run 7's, each added before its run; each pose
   // has one on-model frame and one drift, the pose named in the description and the drift not.
   for (const [run, poses, shift] of [
-    ["#104 run 6", POSES, 0],
-    ["#104 run 7", POSES_RUN_7, 2],
+    ["first set run 6", POSES, 0],
+    ["first set run 7", POSES_RUN_7, 2],
   ] as const) {
     for (const name of names) {
       const bird = BIRDS[name]!;
@@ -637,12 +637,12 @@ export async function buildBirdCastSet(
     }
   }
 
-  // Runs 8 and 9 (#108): each pose has one on-model frame and two posed drifts, a body proportion
+  // Runs 8 and 9: each pose has one on-model frame and two posed drifts, a body proportion
   // and a feature; none of this draws from the rng before the earlier images above, and run 9
   // draws only after run 8. A pose's defect makes its on-model frame drift.
   for (const [run, poses, tag] of [
-    ["#108 run 8", POSES_RUN_8, "r8"],
-    ["#108 run 9", POSES_RUN_9, "r9"],
+    ["second set run 8", POSES_RUN_8, "r8"],
+    ["second set run 9", POSES_RUN_9, "r9"],
   ] as const)
     for (const [birdIndex, name] of names.entries()) {
       const bird = BIRDS[name]!;

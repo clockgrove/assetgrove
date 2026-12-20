@@ -1,5 +1,5 @@
 /**
- * A card's model-written summary (#432): a `description` of one or two plain sentences (subject,
+ * A card's model-written summary: a `description` of one or two plain sentences (subject,
  * materials, colours, style, apparent use) and `tags`, written from the media by a vision model.
  * The card records it in OKF's `verified` list as a `process:` entry naming the operation and
  * model, with the sha256 of the text it wrote, so its trust tier reads as machine-confirmed only

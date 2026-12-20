@@ -25,7 +25,7 @@ function fill(r: Raster, rgb: [number, number, number]): void {
     for (let x = 0; x < r.width; x++) setPixel(r, x, y, [...rgb, 255]);
 }
 
-/** `png` with a made-up text chunk before its IEND, as a tool or a camera writes one (#1088). */
+/** `png` with a made-up text chunk before its IEND, as a tool or a camera writes one. */
 export function withComment(png: Uint8Array): Buffer {
   const comment = encodePngChunk({ type: "tEXt", data: Buffer.from("Comment\0taken at 0,0") });
   const b = Buffer.from(png);
@@ -193,7 +193,7 @@ export interface ScriptOptions {
   /** The `cutout` decision's probability of a fault per call (zero-based); 0 (no fault) else. */
   cutout?: (index: number) => number;
   cutoutCostUsd?: number;
-  /** Checks each image against what its call asked (#915), with this report of its settings. */
+  /** Checks each image against what its call asked, with this report of its settings. */
   reported?: ReportedImageSettings;
 }
 

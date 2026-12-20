@@ -1,7 +1,7 @@
 // Local validation: `pnpm test:touched` runs only the core test files this branch changed;
 // `pnpm test:touched <file>...` runs the files named, so a reviewer reply settles a finding by
 // naming one. A named pack test (`packages/<dir>/test/...`) runs in its pack's directory, as the
-// pack's own `pnpm test` runs it, since its imports resolve only there. The whole suite runs in CI on Linux, never here (owner decision 2026-11-28: per-change
+// pack's own `pnpm test` runs it, since its imports resolve only there. The whole suite runs in CI on Linux, never here (per-change
 // checks stay light). The branch's base is the merge-base of HEAD and origin/main; uncommitted changes count too.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

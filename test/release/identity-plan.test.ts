@@ -105,7 +105,7 @@ function scripted(answers: number[], checkFails = false) {
   return new ScriptedProvider({
     image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(image) }] }),
     vision: (request) => ({
-      // Enforce mode first checks the record against its references (#92); this one agrees.
+      // Enforce mode first checks the record against its references; this one agrees.
       text: request.prompt.includes("For each written claim")
         ? checkFails
           ? "not json"

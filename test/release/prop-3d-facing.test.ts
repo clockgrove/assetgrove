@@ -1,5 +1,5 @@
 /**
- * A prop's facing (#649) on the scripted 3D provider: the decision is shown the subject's front
+ * A prop's facing on the scripted 3D provider: the decision is shown the subject's front
  * reference beside the four renders, its answer turns the model once the question qualifies, and
  * a prop is never rejected for facing.
  */

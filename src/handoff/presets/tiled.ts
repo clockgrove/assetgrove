@@ -1,5 +1,5 @@
 /**
- * The `tiled` preset (#824): a Tiled map imports a tile sheet's hand-off as a tileset with nothing
+ * The `tiled` preset: a Tiled map imports a tile sheet's hand-off as a tileset with nothing
  * set by hand. For any tile sheet (an image hand-off whose output carries a `layout`, read as
  * `godot:tile-set` and `unity` read it) it writes `<sheet>.tsx` beside the image: the grid, each
  * `output.animations` group as one animated tile, and for a terrain sheet (`output.autotile`, or a

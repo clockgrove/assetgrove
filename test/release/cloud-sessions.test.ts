@@ -1,5 +1,5 @@
 /**
- * Claude cloud sessions (#1089): the gateway key kept outside the process and attached by the
+ * Claude cloud sessions: the gateway key kept outside the process and attached by the
  * platform's proxy (`keyAttached`), and init's and doctor's paid-runs check for a key left in the
  * session's environment.
  */
@@ -149,7 +149,7 @@ test("with no harness named, the documented cloud marker runs the paid-runs chec
   const init = await cli(["init", "--directory", target, "--json"], { env });
   assert.equal(init.code, 0, init.stdout);
   const initJson = JSON.parse(init.stdout);
-  // init infers the harness as doctor does, so its key steps are the cloud ones (#1141).
+  // init infers the harness as doctor does, so its key steps are the cloud ones.
   assert.deepEqual(initJson.harness, { id: "claude-code-cloud", source: "environment" });
   const steps = initJson.steps as Array<{ id: string; status: string; detail: string }>;
   assert.ok(steps.some((s) => s.id === "claude-code-cloud.mcp-server"));
@@ -198,7 +198,7 @@ test("init's cloud key steps name the secret before the plugin, allow every prov
   assert.ok(at("mcp-server") < ids.indexOf("settings"));
   const hosts = json.providers.flatMap((p) => p.hosts);
   assert.deepEqual(json.steps[at("allowed-hosts")]!.rules?.allowedHosts, hosts);
-  // Tripo's model downloads come from its storage host, not its API (#1145).
+  // Tripo's model downloads come from its storage host, not its API.
   assert.deepEqual(json.providers.find((p) => p.providerId === "tripo")?.hosts, [
     "api.tripo3d.ai",
     "tripo-data.rg1.data.tripo3d.com",

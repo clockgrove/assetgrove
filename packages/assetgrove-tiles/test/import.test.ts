@@ -350,7 +350,7 @@ test("--propose-labels reads one vision call, sent the sheet without its metadat
   const cells = { r0c0: LABEL, r0c1: { kind: "wall", walkable: false, draw: "above" } };
   assert.deepEqual(outcome.fields["read"], { cellLabels: { grid: BOUGHT_GRID, cells } });
   assert.equal(outcome.fields["candidate"], undefined);
-  // The sheet given carries a text chunk; the model is sent it without (core's #1088).
+  // The sheet given carries a text chunk; the model is sent it without.
   assert.deepEqual(readFileSync(join(project.dir, "seen.png")), Buffer.from(boughtSheet()));
 
   mkdirSync(join(project.dir, ".assetgrove"));

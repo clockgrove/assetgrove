@@ -1,5 +1,5 @@
 /**
- * Billing (issue #404): where a call's cost comes from (`settle`) and whether it can be looked up
+ * Billing: where a call's cost comes from (`settle`) and whether it can be looked up
  * later (`reconcile`) are separate; `paid` is core's; a settle above the route's estimate holds;
  * a provider's own `estimate` may only lower a reservation.
  */
@@ -661,7 +661,7 @@ const contact = { role: "contact sheet", path: "c.png", ...PNG, sha256: "c" };
 const turnaround = { role: "turnaround", path: "t.png", ...PNG, sha256: "t" };
 
 test("a grouping proposal is capped and forecast from what it sends, so its measured cost holds nothing", async () => {
-  // The costliest grouping proposal #820's live run measured on a six-frame sheet.
+  // The costliest grouping proposal a live run measured on a six-frame sheet.
   const w = await world();
   const { request, record } = await visionCall(0.022587, w, (caller) =>
     proposeGrouping(caller, contact, [turnaround], {

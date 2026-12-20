@@ -1,5 +1,5 @@
 /**
- * The target's current profile at pick (issue #659). A run hands off from the profile snapshot
+ * The target's current profile at pick. A run hands off from the profile snapshot
  * taken at stage time; pick compares it, field by field, with the target's profile as it is now
  * (`--profile`, else `<target>/.assetgrove/profile.json`). When they differ only in hand-off fields
  * (the `manifest` and `layout` templates, a kind's `layout` override and the `validator`), pick

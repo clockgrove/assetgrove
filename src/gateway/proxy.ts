@@ -1,6 +1,6 @@
 /**
  * Sends this process's requests through the proxy the environment names, once it is allowed
- * (#1139). Node's global `fetch`, which every adapter and SDK here calls (the `ai` SDK, the
+ *. Node's global `fetch`, which every adapter and SDK here calls (the `ai` SDK, the
  * @ai-sdk/* providers, Tripo, Stability, ElevenLabs and a pack's guarded `fetch`), reads neither
  * `HTTPS_PROXY` nor `HTTP_PROXY` unless `NODE_USE_ENV_PROXY` was set when Node started. So
  * Assetgrove installs undici's `EnvHttpProxyAgent` as the global dispatcher, which that `fetch`

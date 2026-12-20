@@ -218,7 +218,7 @@ export function edgeHaloReasons(
       }
       return;
     }
-    // A still's frame that came already cut out has no matte to have left a fringe (#548).
+    // A still's frame that came already cut out has no matte to have left a fringe.
     if (options.fringeOnly) return;
     const s = haloShare(h);
     haloShares.push(s);

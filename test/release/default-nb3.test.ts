@@ -1,5 +1,5 @@
 /**
- * #991: `still`, `sheet` and `edit` default to Nano Banana 3, priced at its tiers; #1020: so do
+ * `still`, `sheet` and `edit` default to Nano Banana 3, priced at its tiers; so do
  * `lookdev` and `turnaround`, at low thinking. The routes they replaced stay one `settings.routes`
  * entry away.
  */
@@ -104,7 +104,7 @@ test("settings show prices each Nano Banana 3 default at its size tier, with its
   assert.deepEqual(at("still"), [NB3, "1024x1024 image", 0.0336, "1024x1024", ...listed]);
   assert.deepEqual(at("sheet"), [NB3, "1536x1024 image", 0.0504, "1536x1024", 0.147648, listed[1]]);
   assert.deepEqual(at("edit"), [NB3, "image", 0.0336, null, ...listed]);
-  // #1020: a restyle at the 4 images it sends, a turnaround sheet at the most photos.
+  // A restyle at the 4 images it sends, a turnaround sheet at the most photos.
   assert.deepEqual(at("lookdev"), [
     NB3,
     "1024x1024 image",
@@ -149,11 +149,11 @@ test("a route setting picks Gemini 3 Pro Image for still, sheet and edit, each a
   assert.deepEqual(at("edit"), [pro, undefined, 0.231296, false, "LicenseRef-google-api", true]);
 });
 
-test("with no route settings, lookdev and turnaround run on Nano Banana 3 at low thinking, and turnaround's dry run names both (#1020)", async () => {
+test("with no route settings, lookdev and turnaround run on Nano Banana 3 at low thinking, and turnaround's dry run names both", async () => {
   writeSettings({ routes: {} });
   for (const op of ["lookdev", "turnaround"])
     assert.deepEqual([defaultRoutes[op]?.model, thinkingLevelOf(defaultRoutes[op]!)], [NB3, "low"]);
-  // #1015 measured low thinking on these two only: still, sheet and edit ask none.
+  // Low thinking is set on these two only: still, sheet and edit ask none.
   for (const op of ["still", "sheet", "edit"])
     assert.equal(thinkingLevelOf(defaultRoutes[op]!), undefined, op);
   const w = await syntheticWorld();
@@ -178,7 +178,7 @@ test("with no route settings, lookdev and turnaround run on Nano Banana 3 at low
     );
 });
 
-test("with no settings, a default 4-candidate sprite-strip stage --dry-run fits the default run cap (#1000)", async () => {
+test("with no settings, a default 4-candidate sprite-strip stage --dry-run fits the default run cap", async () => {
   writeSettings({ routes: {} });
   const world = await syntheticWorld();
   const bible = join(world.bibleDir, "BIBLE.md");
@@ -206,7 +206,7 @@ test("with no settings, a default 4-candidate sprite-strip stage --dry-run fits 
   assert.ok(dry["forecastUsd"] <= dry["capUsd"], `forecast ${dry["forecastUsd"]}`);
 });
 
-test("a Gemini 3 Pro Image route set for lookdev or turnaround keeps its own bound: only Nano Banana 3 is forecast per tier (#1020)", () => {
+test("a Gemini 3 Pro Image route set for lookdev or turnaround keeps its own bound: only Nano Banana 3 is forecast per tier", () => {
   const gateway = "vercel-ai-gateway";
   const pro = { provider: gateway, model: "google/gemini-3-pro-image", size: "1024x1024" };
   const routes = { lookdev: pro, turnaround: pro };
@@ -215,9 +215,9 @@ test("a Gemini 3 Pro Image route set for lookdev or turnaround keeps its own bou
   const round = (usd: number) => Math.round(usd * 1e6) / 1e6;
   const restyle = at("lookdev");
   assert.equal(restyle.estimatedCostUsd, 0.231296);
-  // A restyle's 4 images: the route's bound, as before #1020.
+  // A restyle's 4 images: the route's bound.
   assert.equal(imageCallEstimateUsd(restyle, 4), 0.231296);
-  // A wide sheet: the bound scaled by its pixels, as before #1020.
+  // A wide sheet: the bound scaled by its pixels.
   const wide = turnaroundRoute(at("turnaround"), { size: "1536x1024" });
   assert.equal(round(wide.estimatedCostUsd), 0.346944);
   // Nano Banana 3 at the same size and references: its own forecast.

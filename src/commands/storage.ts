@@ -1,5 +1,5 @@
 /**
- * `storage set`, `storage push` and `storage fetch` (issue #684, docs/storage.md): an asset's storage
+ * `storage set`, `storage push` and `storage fetch` (docs/storage.md): an asset's storage
  * level made stricter, and a private asset's media copied to and from the store the developer
  * settings name.
  */

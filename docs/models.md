@@ -4,7 +4,7 @@ Routes, roles and overrides are in [settings.md](settings.md#roles-and-routes). 
 
 ## Default routes
 
-Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo the 3D ones ([below](#3d-routes-tripo-not-the-gateway)), and Stability or ElevenLabs `audio` ([settings.md](settings.md#audio-routes)). The settings override any of them by role or operation. Each default carries the grant its provider's terms give: every gateway route here is a paid API route that gives ownership. The estimate is the most one call reserves. Image routes state every output option; calls check it ([decisions.md](decisions.md#image-calls-state-every-output-option-and-check-the-report-915)).
+Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo the 3D ones ([below](#3d-routes-tripo-not-the-gateway)), and Stability or ElevenLabs `audio` ([settings.md](settings.md#audio-routes)). The settings override any of them by role or operation. Each default carries the grant its provider's terms give: every gateway route here is a paid API route that gives ownership. The estimate is the most one call reserves. Image routes state every output option; calls check it ([decisions.md](decisions.md#image-calls-state-every-output-option-and-check-the-report)).
 
 | Operation                                             | Model                         | Estimate | Use                                                                                                                                                        |
 | ----------------------------------------------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -58,7 +58,7 @@ Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `
 | `google/gemini-nano-banana-2.1` | $0.10 / $0.12 / $0.18    | 1:8 to 8:1   |
 | `google/gemini-3-pro-image`     | $0.23 / $0.23 / $0.34    | 9:16 to 21:9 |
 
-None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([#1000](decisions.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192-1000-2026-12-12)).
+None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([why](decisions.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192)).
 
 ## Direct routes (Anthropic and OpenAI)
 
@@ -136,7 +136,7 @@ The `clips3d` route's `library` maps gait → family → `{ clip, loop }`:
 - biped: `idle`, `walk`, `run`, `jump`, `turn`, `hurt`, `fall`, `climb`, `dive`, `slash`, `shoot` (`preset:<family>`);
 - quadruped: only `walk` (`preset:quadruped:walk`). Tripo refuses other quadruped preset names.
 
-Preset clips retarget only onto a biped rigged by `v1.0-20240301`; the v1 rigger refuses quadrupeds ([decisions.md](decisions.md#tripo-rig-and-retarget-versions-769)). A quadruped `idle` is reported missing, not faked.
+Preset clips retarget only onto a biped rigged by `v1.0-20240301`; the v1 rigger refuses quadrupeds ([decisions.md](decisions.md#tripo-rig-and-retarget-versions)). A quadruped `idle` is reported missing, not faked.
 
 ## Documented model declarations
 

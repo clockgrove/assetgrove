@@ -1,5 +1,5 @@
 /**
- * A real check of one masked edit (issue #238, design section 3.4): the OpenAI adapter declares the
+ * A real check of one masked edit (design section 3.4): the OpenAI adapter declares the
  * `mask` capability, so `request-change` sends a mask on its edit route. Run through the product's
  * spend controls under the shared budget of test/real/budget.ts. Skips without OPENAI_API_KEY.
  */

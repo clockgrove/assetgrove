@@ -1,4 +1,4 @@
-// The change suite's lint rules (issue #575): Biome fails a change test file that imports
+// The change suite's lint rules: Biome fails a change test file that imports
 // node:child_process or sleeps for real, unless test/spawn-allowlist.json or
 // test/sleep-allowlist.json names it.
 import assert from "node:assert/strict";

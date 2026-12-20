@@ -1,6 +1,6 @@
 /**
  * The set-level audit's real check (test/real/audit.real.ts) runs its set-up through the audit's
- * plan step offline (issue #343): the same set, bible and settings, a dry run with no key and no
+ * plan step offline: the same set, bible and settings, a dry run with no key and no
  * provider call, so a set-up the audit refuses fails here and not only in a paid run.
  */
 import "../fixtures/env.ts";

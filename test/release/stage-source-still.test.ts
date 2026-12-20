@@ -1,5 +1,5 @@
 /**
- * A still the developer already has (#755): a PNG, a JPEG and a WebP staged with `stage-source`
+ * A still the developer already has: a PNG, a JPEG and a WebP staged with `stage-source`
  * with no provider and no key, picked one at a time or with one `pick --batch` confirmation, handed
  * off through the `manifest` and `atlas-pack` presets, passed by `atlas check` and credited with
  * their declared source type and origin.

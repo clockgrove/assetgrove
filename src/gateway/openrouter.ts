@@ -28,9 +28,9 @@ export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 
 /**
  * The audio models the adapter serves, by model id: the endpoint that makes them, the shortest and
- * longest clip in seconds and the listed price (GET /api/v1/models). Seed Audio 1.0 (2026-12-16)
+ * longest clip in seconds and the listed price (GET /api/v1/models). Seed Audio 1.0
  * takes a free prompt on the speech endpoint and returns MP3 or raw PCM, at a price per second of
- * output. Lyria 4 (2026-12-17) answers a streamed chat completion with an MP3, at a price per song.
+ * output. Lyria 4 answers a streamed chat completion with an MP3, at a price per song.
  * Neither takes a duration, so the kind's prompt states it.
  */
 export const OPENROUTER_AUDIO_MODELS: Readonly<
@@ -56,7 +56,7 @@ export const OPENROUTER_AUDIO_MODELS: Readonly<
  */
 export const STREAM_DEADLINE_MS = 600_000;
 
-/** Every request routes only to providers that do not collect its data (#1151). */
+/** Every request routes only to providers that do not collect its data. */
 const DENY = { data_collection: "deny" } as const;
 
 /** What an audio result records of where OpenRouter sent it: the upstream it names, data denied. */
@@ -143,7 +143,7 @@ class OpenRouterHttpError extends Error {
 }
 
 /**
- * The OpenRouter adapter (#1151). Vision goes through chat completions on the AI SDK's
+ * The OpenRouter adapter. Vision goes through chat completions on the AI SDK's
  * OpenAI-compatible provider. Images (`POST /images`, references as `input_references`), typed
  * decisions (`POST /decisions`), audio (`POST /audio/speech`) and the free key and generation
  * lookups are plain JSON requests, because no SDK without an install script covers them
@@ -532,7 +532,7 @@ export class OpenRouterProvider implements GenerationProvider {
   }
 
   /**
-   * Music on a streamed chat completion (Lyria 4, #1115): the prompt as the user's message, text
+   * Music on a streamed chat completion (Lyria 4): the prompt as the user's message, text
    * and audio asked (`modalities`), streamed, since the endpoint refuses an unstreamed request. The
    * audio arrives as base64 parts of `delta.audio.data`, joined in order and kept as received (an
    * MP3); the text parts of `delta.content` are the model's account of the piece. The cost is the

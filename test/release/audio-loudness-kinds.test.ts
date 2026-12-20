@@ -1,5 +1,5 @@
 /**
- * Per-kind loudness (#553): `audio.loudness` may set target, tolerance and truePeakCeiling for
+ * Per-kind loudness: `audio.loudness` may set target, tolerance and truePeakCeiling for
  * `music`, `ambience` and `sfx`, each falling back to the block's value. The recipe's gain and the
  * `audio:loudness` and `audio:true-peak` checks use the kind's resolved values.
  */

@@ -150,7 +150,7 @@ test("normalize turns a model that faces +x (Tripo's output) to the profile's fo
   }
 });
 
-test("two clips whose names slug alike each get a loop and frames sheet of their own (#1197)", async () => {
+test("two clips whose names slug alike each get a loop and frames sheet of their own", async () => {
   const glb = parseGlb(
     syntheticCharacter({
       clips: [
