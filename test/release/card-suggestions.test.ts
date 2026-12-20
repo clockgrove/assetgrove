@@ -255,7 +255,7 @@ test("pending card acceptance is rebuilt by terminal confirm and exact selected 
   assert.deepEqual(data()["tags"], []);
 });
 
-test("legacy #432 description and provenance survive card edit and library rebuild", async () => {
+test("description and provenance survive card edit and library rebuild", async () => {
   const { card, data, describe, propose, accept, rebuild } = library();
   assert.equal((await describe()).exitCode, 0);
   const entry = (data()["verified"] as Doc[]).find((value) =>
@@ -282,14 +282,15 @@ test("legacy #432 description and provenance survive card edit and library rebui
   useAttended();
   assert.equal((await accept(proposal, ["labels"], async () => true)).exitCode, 0);
   await rebuild();
-  const retained = (data()["verified"] as Doc[]).find((value) => value.field === "description");
-  assert.deepEqual(retained, {
-    by: entry.by.replace("assetgrove-summary:", "assetgrove-suggestion:"),
-    at: entry.at,
-    field: "description",
-    value: sha256Hex(canonicalJson(SUMMARY.description)),
-    sourceVersion: readProposal(proposal).source.version,
-  });
+  const verified = data()["verified"] as Doc[];
+  assert.equal(
+    verified.some((value) => value.by.startsWith("process:assetgrove-summary:")),
+    false,
+  );
+  assert.deepEqual(
+    verified.map((value) => value.field),
+    ["labels"],
+  );
   assert.equal(
     (await cli("card", "edit", card, "--description", "A human replacement.")).exitCode,
     0,

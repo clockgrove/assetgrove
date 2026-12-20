@@ -10,7 +10,7 @@ import type { StorageField } from "../storage.ts";
  */
 import { dirname, isAbsolute } from "node:path";
 import { canonicalLabels, checkedVocabulary } from "./labels.ts";
-import { SUMMARY_BY, summaryDigest } from "./summary.ts";
+import { summaryDigest } from "./summary.ts";
 import { canonicalJson, sha256Hex } from "./canonical.ts";
 import { Document, isMap, isSeq, parse as parseYaml, parseDocument, type Node } from "yaml";
 import { z } from "zod";
@@ -690,21 +690,7 @@ export function applySuggestedFields(
   entries: SuggestedFieldEntry[],
   source: string,
 ): Card {
-  const legacy = matchingSummaryEntry(card.data);
-  const retained: SuggestedFieldEntry[] = legacy
-    ? (["description", "tags"] as const)
-        .filter((field) => !(field in values))
-        .map((field) => ({
-          by: `${SUGGESTION_BY}${legacy.by.slice(SUMMARY_BY.length)}`,
-          at: legacy.at,
-          field,
-          value: sha256Hex(canonicalJson(card.data[field])),
-          sourceVersion: String(
-            (card.data["lock"] as { sha256?: string } | undefined)?.sha256 ?? "",
-          ),
-        }))
-    : [];
   const clean = dropSuggestedFields(dropSummary(card, source), Object.keys(values), source);
   const next = setPersonFields(clean, values, undefined, source);
-  return withVerified(next, [...verifiedOfCard(next), ...retained, ...entries], source);
+  return withVerified(next, [...verifiedOfCard(next), ...entries], source);
 }
