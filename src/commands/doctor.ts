@@ -44,7 +44,13 @@ that block only a later feature. With ready.now false the first line of the text
 blocks init and the first fix. It checks a Git work tree at the target (git-repository),
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks, which blocks
 only a push: init --lfs-hooks sets it), a Git new enough for the git store (git, blocks storage:git),
-storage folders that do not share or nest (storage-roots, when storage is set), the Node
+storage folders that do not share or nest (storage-roots, when storage is set), for each entry of
+storage.stores (storage-store:<name>, blocks storage) whether its SDK is installed (an s3 store's
+AWS SDK packages, with the install command), its credential variables are set (named, never their
+values) and the store answers a has; with --offline the store is not asked, and a git store is never
+opened; for the store in use, when it is not git and not --offline, its identity and auth
+(storage-identity) and the access the settings give against what each operation allows
+(storage-access, missing when read-write settings meet a denied put), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
 (pack:<package>), each configured provider's key variable, set or not, never its value
 (provider-key:<id>), for each provider with keyAttached whether its requests go through the proxy
@@ -88,7 +94,8 @@ the vendor's free subscription endpoint.`,
       },
       offline: {
         type: "boolean",
-        description: "skip the check that each host a listed pack downloads from answers",
+        description:
+          "skip the checks that reach the network: each host a listed pack downloads from, and each storage store, with its identity and access",
       },
       harness: {
         type: "string",
