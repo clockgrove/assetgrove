@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { defaultRoutes } from "../../src/routes.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import type { CallRecord, Provenance } from "../../src/types.ts";
+import { writeSettings } from "../fixtures/env.ts";
 import { OVERLAP_TIMEOUT, overlap } from "../fixtures/overlap.ts";
 import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
 
@@ -33,6 +35,15 @@ test(
   "request-change candidates edit at once, each keeping its own call and seed",
   OVERLAP_TIMEOUT,
   async () => {
+    // Nano Banana 3 takes no seed; a seeded edit route is what records one.
+    writeSettings({
+      routes: {
+        edit: {
+          ...{ provider: "scripted", model: "scripted/image", supportsSeed: true },
+          ...{ outputGrant: defaultRoutes.edit.outputGrant!, estimatedCostUsd: 0.1 },
+        },
+      },
+    });
     const made = await change(["0,0,10,10 : make the corner red"], false);
     // Each candidate in order, with its own edit call and seed.
     const own = made.map((c) => [c.id, c.provenance.calls.map((x) => [x.operation, x.seed])]);

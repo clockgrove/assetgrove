@@ -25,7 +25,6 @@ import {
   roleOf,
   type Route,
 } from "../../src/routes.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
 import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
 const imageRoutes: Array<[string, Route]> = [
@@ -76,11 +75,11 @@ test("gpt-image-2 forecasts cover what high quality was billed, and an unstated 
   // The plan estimate is the worst case: the plan prompt allowance and 16 references, at high.
   const worst = { promptBytes: 8192, references: 16, quality: "high" };
   assert.equal(
-    oldRoutes.still.estimatedCostUsd,
+    OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd,
     imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...worst, size: "1024x1024" }),
   );
   assert.equal(
-    oldRoutes.sheet.estimatedCostUsd,
+    OPENAI_DEFAULT_ROUTES["sheet"]!.estimatedCostUsd,
     imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...worst, size: "1536x1024" }),
   );
 });
@@ -88,8 +87,8 @@ test("gpt-image-2 forecasts cover what high quality was billed, and an unstated 
 test("an image call whose provider reports other settings fails output-settings on the candidate, and provenance keeps both", async () => {
   const world = await syntheticWorld();
   const routes = {
-    ...oldRoutes,
-    still: { ...oldRoutes.still, size: "96x96" },
+    ...defaultRoutes,
+    still: { ...OPENAI_DEFAULT_ROUTES["still"]!, size: "96x96" },
   };
   const run = (reported: { quality: string }) =>
     stage({
@@ -142,26 +141,29 @@ test("outside a candidate check, an image whose pixels differ from what was aske
     image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(transparent) }] }),
     vision: () => ({ text: "" }),
   });
-  const caller = new Caller({
-    provider,
-    providerName: "scripted",
-    budget: new Budget(10),
-    routes: oldRoutes,
-  });
-  const refused = await caller.image("still", "a fern", []).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-  assert.ok(refused instanceof OutputSettingsError);
-  assert.equal(refused.check, "output-settings");
-  assert.deepEqual(
-    refused.mismatches.map(({ setting, asked, returned }) => [setting, asked, returned]),
-    [
-      ["size", "1024x1024", "32x32"],
-      ["background", "opaque", "transparent"],
-    ],
-  );
-  assert.equal(caller.records.length, 1, "the call and its cost are recorded");
+  const refusal = async (still: Route) => {
+    const caller = new Caller({
+      provider,
+      providerName: "scripted",
+      budget: new Budget(10),
+      routes: { ...defaultRoutes, still },
+    });
+    const refused = await caller.image("still", "a fern", []).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    assert.ok(refused instanceof OutputSettingsError);
+    assert.equal(refused.check, "output-settings");
+    assert.equal(caller.records.length, 1, "the call and its cost are recorded");
+    return refused.mismatches.map(({ setting, asked, returned }) => [setting, asked, returned]);
+  };
+  // The default Nano Banana still asks a 1K image.
+  assert.deepEqual(await refusal(defaultRoutes["still"]!), [["imageSize", "1K", "32x32"]]);
+  // A route asking an opaque background refuses transparent pixels too.
+  assert.deepEqual(await refusal(OPENAI_DEFAULT_ROUTES["still"]!), [
+    ["size", "1024x1024", "32x32"],
+    ["background", "opaque", "transparent"],
+  ]);
 });
 
 const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
@@ -177,14 +179,18 @@ test("a gpt-image-2 route built from settings still asks high quality, its other
   const model = "openai/gpt-image-2";
   const changedPair = viaSettings("edit", { model, estimatedCostUsd: 0.25 });
   const options = { openai: { user: "me", quality: "medium" } };
-  const replaced = viaSettings("still", { model, providerOptions: options });
+  const replaced = viaSettings("still", {
+    model,
+    estimatedCostUsd: 0.25,
+    providerOptions: options,
+  });
   const asked = { size: "1024x1024", background: "opaque", outputFormat: "png" };
   assert.deepEqual(requestedOutput(changedPair), { ...asked, quality: "high" });
   // The settings' own options win; the ones they leave out are still asked.
   assert.deepEqual(requestedOutput(replaced), { ...asked, quality: "medium" });
   assert.equal(replaced.providerOptions?.["openai"]?.["user"], "me");
   // Forecast from token prices at the route's own worst case, never below it.
-  assert.equal(changedPair.estimatedCostUsd, oldRoutes.still.estimatedCostUsd);
+  assert.equal(changedPair.estimatedCostUsd, OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd);
 });
 
 test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async () => {
@@ -200,7 +206,7 @@ test("a Gemini edit route asks the ratio of the image it edits, not 1:1", async 
     }),
     providerName: "scripted",
     budget: new Budget(10),
-    routes: { ...oldRoutes, edit: { ...edit, provider: "scripted" } },
+    routes: { ...defaultRoutes, edit: { ...edit, provider: "scripted" } },
   });
   for (const [w, h] of [
     [48, 32],
@@ -230,7 +236,7 @@ test("a low-thinking call sends and records its level beside the thinking tokens
     provider,
     providerName: "scripted",
     budget: new Budget(10),
-    routes: { ...oldRoutes, lookdev: { ...defaultRoutes["lookdev"]!, provider: "scripted" } },
+    routes: { ...defaultRoutes, lookdev: { ...defaultRoutes["lookdev"]!, provider: "scripted" } },
   });
   for (const reported of [undefined, "LOW"]) {
     level = reported;

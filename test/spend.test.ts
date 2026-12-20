@@ -19,7 +19,6 @@ import { defaultRoutes } from "../src/routes.ts";
 import { DEFAULT_CAPS } from "../src/settings.ts";
 import { SpendLedger, SpendLimitError, markTarget } from "../src/spend.ts";
 import { ledgerPath as fixtureLedger, stateDir, writeSettings } from "./fixtures/env.ts";
-import { oldRoutes } from "./fixtures/former-routes.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -390,7 +389,7 @@ test("a photo leaves only on an operation declared to carry photos: any other ca
       provider: countingProvider(counts, true),
       providerName: "paid-test",
       budget: new Budget(5, l),
-      routes: oldRoutes,
+      routes: defaultRoutes,
     });
     // A bible may name a reference's role `photo`: only a file given as --photo is one.
     const named = {
@@ -410,20 +409,20 @@ test("a photo leaves only on an operation declared to carry photos: any other ca
 test("every paid Caller call reserves in the budget's ledger with its route and settles at its cost", () =>
   cleared(async () => {
     const path = await ledgerPath();
-    const l = ledger(path, { dailyUsd: 0.3 });
+    const l = ledger(path, { dailyUsd: 0.2 });
     const counts = { image: 0 };
     const call = new Caller({
       provider: countingProvider(counts, true),
       providerName: "paid-test",
       budget: new Budget(5, l),
-      routes: oldRoutes,
+      routes: defaultRoutes,
     });
     await call.image("still", "a fox", []);
     assert.equal(limit(l, "daily")?.spentUsd, 0.1);
     // A failed call is charged its estimate, as the run's budget charges it.
     await assert.rejects(call.vision("vision", "check", []), ProviderError);
     assert.equal(limit(l, "daily")?.spentUsd, 0.1 + defaultRoutes["vision"]!.estimatedCostUsd);
-    // The still route's $0.25 estimate no longer fits the $0.30 daily limit: refused, not called.
+    // The still route's $0.13 estimate no longer fits the $0.20 daily limit: refused, not called.
     await assert.rejects(call.image("still", "a fox", []), SpendLimitError);
     assert.equal(counts.image, 1);
     const routes = (await readFile(path, "utf8"))
@@ -433,9 +432,9 @@ test("every paid Caller call reserves in the budget's ledger with its route and 
       .filter((e) => e.op === "reserve")
       .map((e) => e.route);
     assert.deepEqual(routes, [
-      `paid-test:still:${oldRoutes["still"].model}`,
+      `paid-test:still:${defaultRoutes["still"]!.model}`,
       `paid-test:vision:${defaultRoutes["vision"]!.model}`,
-      `paid-test:still:${oldRoutes["still"].model}`,
+      `paid-test:still:${defaultRoutes["still"]!.model}`,
     ]);
     // The answered call's settlement records the provider's request ID; the failed call has none,
     // and the refused one is cancelled at 0.
@@ -453,18 +452,18 @@ test("free Caller calls never reach the ledger, whatever the provider is named; 
   const path = await ledgerPath();
   const l = ledger(path, { dailyUsd: 0 });
   const counts = { image: 0 };
-  const budget = new Budget(0.6, l);
+  const budget = new Budget(0.45, l);
   const call = new Caller({
     provider: countingProvider(counts, false),
     providerName: "vercel-ai-gateway",
     budget,
-    routes: oldRoutes,
+    routes: defaultRoutes,
   });
   await call.image("still", "a fox", []);
   await call.image("still", "a fox", []);
   assert.equal(counts.image, 2);
   assert.equal(existsSync(path), false);
-  // $0.20 spent and $0.20 held: the still call's $0.25 estimate no longer fits the $0.60 cap.
+  // $0.20 spent and $0.20 held: the still call's $0.10 forecast no longer fits the $0.45 cap.
   budget.reserve(0.2);
   await assert.rejects(call.image("still", "a fox", []), BudgetExceededError);
   assert.equal(counts.image, 2);
@@ -489,6 +488,11 @@ async function cliJson(args: string[]): Promise<Record<string, unknown>> {
  * makes the scripted adapter bill it as paid, standing in for a real provider; the fixture
  * settings declare its limit.
  */
+/** One shelter run: its forecast (six edits at their estimates and a QA call), what it spends, and a limit that holds one run but not two. */
+const RUN_USD = 6 * defaultRoutes["edit"]!.estimatedCostUsd + 0.02;
+const SPENT_USD = 0.608474;
+const WORK_ITEM_USD = 1.2;
+
 async function stageWorld(paid: boolean) {
   const world = await syntheticWorld();
   const spec = join(world.dir, "spec.json");
@@ -508,10 +512,11 @@ export default {
   ${paid ? "paid: true," : ""}
   image: (r, i) => (count("image"), base.image(r, i)),
   vision: (r, i) => (count("vision"), base.vision(r, i)),
+  decide: base.decide,
 };`,
   );
   approve(script);
-  // One shelter candidate: six edits at $0.05 and one QA call at $0.02, $0.32 forecast.
+  // One shelter candidate: six edits on the default edit route and one QA call at $0.02.
   const args = [
     "stage",
     ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],
@@ -523,7 +528,7 @@ export default {
 
 test("two paid runs whose combined forecast crosses the work-item limit: the second is refused before any call", async () => {
   const { world, args, callCount } = await stageWorld(true);
-  const path = await freshLedger({ caps: { workItemUsd: 0.5 } });
+  const path = await freshLedger({ caps: { workItemUsd: WORK_ITEM_USD } });
   const first = await cli(args);
   assert.equal(first.code, 0, first.stderr);
   assert.equal(await callCount(), 7);
@@ -540,12 +545,12 @@ test("two paid runs whose combined forecast crosses the work-item limit: the sec
   const [daily, item] = plan.spend.limits;
   assert.equal(daily.limit, "daily");
   assert.equal(daily.source, "settings");
-  assert.ok(Math.abs(daily.remainingUsd - (DEFAULT_CAPS.dailyUsd - 0.32)) < 1e-9);
+  assert.ok(Math.abs(daily.remainingUsd - (DEFAULT_CAPS.dailyUsd - SPENT_USD)) < 1e-9);
   assert.equal(item.limit, "work-item");
   assert.equal(item.workItem, "obj-72");
   assert.equal(item.source, "settings");
-  assert.ok(Math.abs(item.spentUsd - 0.32) < 1e-9);
-  assert.ok(Math.abs(item.remainingUsd - 0.18) < 1e-9);
+  assert.ok(Math.abs(item.spentUsd - SPENT_USD) < 1e-9);
+  assert.ok(Math.abs(item.remainingUsd - (WORK_ITEM_USD - SPENT_USD)) < 1e-9);
 
   // Repeating the same request returns its finished run: no call, no ledger entry.
   const repeat = await cli(args);
@@ -561,11 +566,11 @@ test("two paid runs whose combined forecast crosses the work-item limit: the sec
   assert.equal(refused.error.code, "cap_refused");
   assert.equal(refused.error.limit.name, "work-item");
   assert.equal(refused.error.limit.workItem, "obj-72");
-  assert.equal(refused.error.limit.limitUsd, 0.5);
-  assert.ok(Math.abs(refused.error.limit.spentUsd - 0.32) < 1e-9);
+  assert.equal(refused.error.limit.limitUsd, WORK_ITEM_USD);
+  assert.ok(Math.abs(refused.error.limit.spentUsd - SPENT_USD) < 1e-9);
   // The whole forecast, the prompt policy's model check and the candidate's cutout decision
   // ($0.001 each) included.
-  assert.ok(Math.abs(refused.error.limit.requestedUsd - 0.322) < 1e-9);
+  assert.ok(Math.abs(refused.error.limit.requestedUsd - (RUN_USD + 0.002)) < 1e-9);
   // Refused before any call: the script answered nothing more, the ledger is unchanged and the
   // second run's directory journaled no call.
   assert.equal(await callCount(), 7);
@@ -584,7 +589,10 @@ test("two paid runs whose combined forecast crosses the work-item limit: the sec
 test("a paid run past the profile's spend.projectLimitUsd exits 3, and spend status shows the project's total", async () => {
   const { world, args, callCount } = await stageWorld(true);
   const profile = join(world.dir, "profile.json");
-  await writeFile(profile, JSON.stringify({ ...world.profile, spend: { projectLimitUsd: 0.5 } }));
+  await writeFile(
+    profile,
+    JSON.stringify({ ...world.profile, spend: { projectLimitUsd: WORK_ITEM_USD } }),
+  );
   const target = realpathSync(profile);
   const path = await freshLedger();
   const first = await cli(args);
@@ -599,9 +607,9 @@ test("a paid run past the profile's spend.projectLimitUsd exits 3, and spend sta
   const status = await cliJson(["spend", "status", "--profile", profile, "--json"]);
   const project = status.project as Record<string, number>;
   assert.equal(status.target, target);
-  assert.equal(project.projectLimitUsd, 0.5);
-  assert.ok(Math.abs(project.spentUsd! - 0.32) < 1e-9);
-  assert.ok(Math.abs(project.remainingUsd! - 0.18) < 1e-9);
+  assert.equal(project.projectLimitUsd, WORK_ITEM_USD);
+  assert.ok(Math.abs(project.spentUsd! - SPENT_USD) < 1e-9);
+  assert.ok(Math.abs(project.remainingUsd! - (WORK_ITEM_USD - SPENT_USD)) < 1e-9);
   assert.equal(project.forecastUsd, 0);
   assert.equal((await cliJson(["spend", "status", "--json"])).project, null);
 
@@ -613,10 +621,10 @@ test("a paid run past the profile's spend.projectLimitUsd exits 3, and spend sta
   assert.match(error.message, /spend\.projectLimitUsd/);
   assert.equal(error.limit.name, "project");
   assert.equal(error.project.target, target);
-  assert.equal(error.project.projectLimitUsd, 0.5);
-  assert.ok(Math.abs(error.project.spentUsd - 0.32) < 1e-9);
-  assert.ok(Math.abs(error.project.remainingUsd - 0.18) < 1e-9);
-  assert.ok(Math.abs(error.project.forecastUsd - 0.322) < 1e-9);
+  assert.equal(error.project.projectLimitUsd, WORK_ITEM_USD);
+  assert.ok(Math.abs(error.project.spentUsd - SPENT_USD) < 1e-9);
+  assert.ok(Math.abs(error.project.remainingUsd - (WORK_ITEM_USD - SPENT_USD)) < 1e-9);
+  assert.ok(Math.abs(error.project.forecastUsd - (RUN_USD + 0.002)) < 1e-9);
   assert.equal(await callCount(), calls);
 });
 
@@ -672,7 +680,7 @@ test("vary is refused by the project limit its target's file sets after the run 
 test("free scripted runs over the caps are not refused and write nothing to the ledger", async () => {
   const { world, args, callCount } = await stageWorld(false);
   const path = await freshLedger({ caps: { dailyUsd: 0.1, workItemUsd: 0.1 } });
-  // Each run's $0.32 forecast alone is over both limits.
+  // Each run's forecast alone is over both limits.
   for (let run = 1; run <= 2; run++) {
     // Each round is its own request, so its own run directory.
     const r = await cli([...args, "--round", String(run)]);

@@ -117,7 +117,7 @@ test("checkKindSchemas refuses a routing field named by a key enum, const or pat
 
 test("the target profile accepts a kinds section", () => {
   const profile = validateProfile(
-    { format: "assetgrove-target-profile/1", kinds: { "pixel:tile": { grid: 8 } } },
+    { format: "assetgrove-target-profile/2", kinds: { "pixel:tile": { grid: 8 } } },
     "p.json",
   );
   assert.deepEqual(profile.kinds, { "pixel:tile": { grid: 8 } });

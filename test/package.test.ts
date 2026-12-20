@@ -253,7 +253,7 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     await writeFile(
       file("profile.json"),
       JSON.stringify({
-        format: "assetgrove-target-profile/1",
+        format: "assetgrove-target-profile/2",
         model3d: {
           format: "glb",
           budgets: { triangles: 40000, textureMaxPx: 2048, materials: 4, bones: 80, lods: 1 },

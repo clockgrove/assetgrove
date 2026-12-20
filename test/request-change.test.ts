@@ -954,7 +954,7 @@ test("a view region on a 3D asset runs another round of the 3D kind with the not
   };
   await writeStyleBible(bible, view);
   const profile = {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "synthetic-grove-3d",
     license: "MIT",
     values: { creator: "Synthetic Grove" },
@@ -1103,7 +1103,7 @@ test("request-change spends under the target its source run.json keeps, so the p
   const run = JSON.parse(await readFile(file, "utf8"));
   await writeFile(file, JSON.stringify({ ...run, target }));
   // The limit is set in the profile's file after the run was staged: the file's limit applies.
-  const profile = { format: "assetgrove-target-profile/1", ...run.profile };
+  const profile = { format: "assetgrove-target-profile/2", ...run.profile };
   await writeFile(target, JSON.stringify({ ...profile, spend: { projectLimitUsd: 0.01 } }));
   const args = {
     address: p.card,

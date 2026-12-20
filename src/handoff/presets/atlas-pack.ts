@@ -177,8 +177,8 @@ const indexDoc = z.object({
       image: z.string(),
       ktx2: z.string().optional(),
       repackSource: z.string().optional(),
-      // The sha256 of each page file as written (signed), by file name; absent before #731.
-      checksums: z.record(z.string(), z.string()).optional(),
+      // The sha256 of each page file as written (signed), by file name.
+      checksums: z.record(z.string(), z.string()),
       size: z.object({ w: z.number().int(), h: z.number().int() }),
       frames: z.array(
         z.object({
@@ -408,7 +408,7 @@ export async function readAtlas(
   const doc = parsed.data;
   const checksum = (n: number, path: string, content: Uint8Array) => {
     const name = posix.basename(path);
-    const want = doc.textures[n]?.checksums?.[name];
+    const want = doc.textures[n]?.checksums[name];
     if (want === undefined)
       add(path, "page_checksum_missing", `${file} records no checksum for ${name}`);
     else if (want !== sha256Hex(content))

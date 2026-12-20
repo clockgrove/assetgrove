@@ -65,16 +65,6 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`,
 
 `subject` sets a subject's description and puts it in its identity lock's `signatureFeatures` in place of the old description (else first; other features kept), bumping the lock's `version` to `<version>+features-<hash>`; `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`. `preset`, `anchor add|remove`, `subject`, `moods` and `content-limits` return `changes` and `diff`, edit only their lines (comments and formatting keep their bytes) and write only after a person confirms: exit 8 `confirmation_required` until an MCP form, the terminal or `assetgrove confirm <id>`; headless settings and delegations do not answer. `anchor add` copies its image only after the yes. `--preview` returns the change, writes nothing and asks no one.
 
-### `migrate`
-
-```text
-migrate <file> --kind <kind> [--json]
-```
-
-Adds the format line of `--kind` (`target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`) where missing and migrates an older target profile in place, keeping comments, order and prose. A current file is untouched; a newer or other format exits 2. Returns `file`, `kind`, `status` (`added`, `migrated` or `current`), `from` and `format`. Local.
-
-MCP tool: `migrate`, arguments `file`, `kind`.
-
 ### `settings`
 
 ```text

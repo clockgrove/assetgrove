@@ -90,7 +90,7 @@ export function isHeld(entry: ReconcileEntry): entry is HeldEntry {
 /** An estimate-sourced call reconcile settled to the provider's cost (`ReconcileEntry.corrected`). */
 export interface CorrectedCall {
   requestId: string;
-  route?: string;
+  route: string;
   /** The route's estimate, the most the call was to cost. */
   estimateUsd: number;
   /** What the ledger counted before. */
@@ -112,13 +112,13 @@ export interface ReconcileContext {
 interface PendingCall {
   requestId: string;
   ledgerUsd: number;
-  /** The ledger reservation; absent in older pending records. */
-  id?: string;
-  /** Where the ledger's cost came from; absent (older records) counts as the provider's. */
-  costSource?: "provider" | "estimate";
-  /** The call's route and its estimate, the most it may cost; absent in older pending records. */
-  route?: string;
-  ceilingUsd?: number;
+  /** The ledger reservation. */
+  id: string;
+  /** Where the ledger's cost came from. */
+  costSource: "provider" | "estimate";
+  /** The call's route and its estimate, the most it may cost. */
+  route: string;
+  ceilingUsd: number;
   /** The work item the reservation counted against; absent when it named none. */
   workItem?: string;
 }
@@ -412,13 +412,13 @@ async function perCall(
       if (retry) break;
       continue;
     }
-    if (call.costSource === "estimate" && call.id !== undefined) {
+    if (call.costSource === "estimate") {
       if (Math.abs(call.ledgerUsd - cost) > EPSILON) {
         ledger.settle(call.id, cost, { requestId: call.requestId });
         corrected.push({
           requestId: call.requestId,
-          ...(call.route !== undefined && { route: call.route }),
-          estimateUsd: call.ceilingUsd ?? call.ledgerUsd,
+          route: call.route,
+          estimateUsd: call.ceilingUsd,
           ledgerUsd: call.ledgerUsd,
           costUsd: cost,
         });
@@ -544,7 +544,7 @@ function capBroken(
       runId,
       how: "found",
       calls: raised.map((c) => ({
-        ...(c.route !== undefined && { route: c.route }),
+        route: c.route,
         estimateUsd: c.estimateUsd,
         costUsd: c.costUsd,
       })),
@@ -572,7 +572,7 @@ export function pendingLookups(stateDir: string): PendingRecord[] {
     // and the paid run with it, rather than settle corrections with no cap to hold them to.
     if (!isPendingRecord(v))
       throw new InputError(
-        `pending reconcile lookup ${typeof v.id === "string" ? v.id : "(no id)"} in ${reconcilePath(stateDir)} lacks its provider, run, calls or confirmed caps; nothing was settled`,
+        `pending reconcile lookup ${typeof v.id === "string" ? v.id : "(no id)"} in ${reconcilePath(stateDir)} lacks its provider, run, calls, a call's reservation, cost source, route or estimate, or its confirmed caps; nothing was settled`,
       );
     latest.set(v.id, v);
   }
@@ -583,7 +583,22 @@ function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
-/** A pending record of the current shape, its confirmed caps included. */
+/** A pending call of the current shape: its reservation, cost source, route and estimate. */
+function isPendingCall(v: unknown): v is PendingCall {
+  if (typeof v !== "object" || v === null) return false;
+  const c = v as Partial<PendingCall>;
+  return (
+    typeof c.requestId === "string" &&
+    isFiniteNumber(c.ledgerUsd) &&
+    typeof c.id === "string" &&
+    (c.costSource === "provider" || c.costSource === "estimate") &&
+    typeof c.route === "string" &&
+    isFiniteNumber(c.ceilingUsd) &&
+    (c.workItem === undefined || typeof c.workItem === "string")
+  );
+}
+
+/** A pending record of the current shape, each call and its confirmed caps included. */
 function isPendingRecord(v: PendingRecord): boolean {
   const caps = v.caps as Partial<RunCaps> | undefined;
   const limits = caps?.limits as Partial<LedgerLimits> | undefined;
@@ -593,6 +608,7 @@ function isPendingRecord(v: PendingRecord): boolean {
     typeof v.provider === "string" &&
     typeof v.runId === "string" &&
     Array.isArray(v.calls) &&
+    (v.calls as unknown[]).every(isPendingCall) &&
     isFiniteNumber(v.unmatched) &&
     typeof caps === "object" &&
     caps !== null &&

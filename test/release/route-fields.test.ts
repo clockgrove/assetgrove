@@ -105,6 +105,7 @@ test("every settable field of a core route is accepted in a settings route and k
   const still = resolve("still", {
     provider: "gateway",
     model: "openai/gpt-image-2",
+    estimatedCostUsd: 1,
     size: "512x512",
     styleReferences: 2,
     nativeAlpha: true,
@@ -115,6 +116,7 @@ test("every settable field of a core route is accepted in a settings route and k
   const edit = resolve("edit", {
     provider: "gateway",
     model: "bfl/flux-kontext-pro",
+    estimatedCostUsd: 0.05,
     supportsSeed: false,
   });
   assert.equal(edit.supportsSeed, false, "the override's supportsSeed is kept");
@@ -169,8 +171,12 @@ test("a route on default fields keeps today's keys; a changed field gets a new k
   }
   assert.equal(resolve("still").keyedRouteOptions, undefined);
   assert.equal(
-    resolve("still", { provider: "gateway", model: "openai/gpt-image-2", size: "1024x1024" })
-      .keyedRouteOptions,
+    resolve("still", {
+      provider: "gateway",
+      model: "openai/gpt-image-2",
+      estimatedCostUsd: 1,
+      size: "1024x1024",
+    }).keyedRouteOptions,
     undefined,
   );
 
@@ -178,8 +184,12 @@ test("a route on default fields keeps today's keys; a changed field gets a new k
   const turned = resolve("model3d", { ...MODEL3D, forward: "+z" });
   assert.deepEqual(turned.keyedRouteOptions, { forward: "+z" });
   assert.deepEqual(
-    resolve("still", { provider: "gateway", model: "openai/gpt-image-2", size: "512x512" })
-      .keyedRouteOptions,
+    resolve("still", {
+      provider: "gateway",
+      model: "openai/gpt-image-2",
+      estimatedCostUsd: 1,
+      size: "512x512",
+    }).keyedRouteOptions,
     { size: "512x512" },
   );
 

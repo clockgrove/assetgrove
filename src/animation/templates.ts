@@ -186,9 +186,7 @@ export function parseTemplate(value: unknown, index = 0): MotionTemplate {
     for (const [gait, r] of Object.entries(gaitsRaw)) {
       if (!GAIT_NAME.test(gait)) fail(where, `gaits.${gait}: ${GAIT_NAME_RULE}`);
       if (!isRecord(r)) fail(where, `gaits.${gait} must be an object`);
-      const unknown = Object.keys(r).filter(
-        (k) => !GAIT_FIELDS.includes(k) && k !== "footprintDriftPx",
-      );
+      const unknown = Object.keys(r).filter((k) => !GAIT_FIELDS.includes(k));
       if (unknown.length > 0) {
         fail(
           where,
@@ -222,12 +220,6 @@ const GAIT_FIELDS = ["footprint", "strides", "footprintDrift", "footprintBand"];
 
 /** The footprint fields of a template or of one of its gait rules, validated. */
 function gaitRule(value: Record<string, unknown>, where: string, prefix: string): GaitRule {
-  if (value["footprintDriftPx"] !== undefined) {
-    fail(
-      where,
-      `${prefix}footprintDriftPx was removed: it is now footprintDrift, a fraction of the figure's height`,
-    );
-  }
   const footprint = value["footprint"];
   if (footprint !== undefined && footprint !== "planted" && footprint !== "moving") {
     fail(where, `${prefix}footprint must be "planted" or "moving"`);
@@ -328,23 +320,12 @@ export function templateFor(
   return templates.find((t) => t.name === family);
 }
 
-const REMOVED_THRESHOLDS: Record<string, string> = {
-  groundTolerancePx: "ground contact is now groundTolerance, a fraction of the figure's height",
-  anchorDriftPx: "drift is now footprintDrift, a fraction of the figure's height",
-  footprintDriftPx: "it is now footprintDrift, a fraction of the figure's height",
-  holeMinPx: "the smallest judged area is now holeMinShare, a share of the frame's figure area",
-};
-
 /** The defaults with the profile's thresholds over them, validated. */
 export function thresholdsFor(profile?: Pick<TargetProfile, "animation">): AnimationThresholds {
   const own = profile?.animation?.thresholds ?? {};
   if (!isRecord(own)) throw new InputError("animation.thresholds must be an object");
   const merged = { ...DEFAULT_THRESHOLDS };
   for (const [key, value] of Object.entries(own)) {
-    const removed = REMOVED_THRESHOLDS[key];
-    if (removed !== undefined) {
-      throw new InputError(`animation threshold ${key} was removed: ${removed}`);
-    }
     if (!(key in DEFAULT_THRESHOLDS)) {
       throw new InputError(
         `unknown animation threshold "${key}" (known: ${Object.keys(DEFAULT_THRESHOLDS).join(", ")})`,

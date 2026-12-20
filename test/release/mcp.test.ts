@@ -177,11 +177,12 @@ const { decodeImage, encodePng } = await import(pathToFileURL(${JSON.stringify(r
 export default {
   image(request) {
     // A request-change edit answers with the current version, keeping its size and transparency.
-    if (request.references?.[0] && request.prompt.startsWith("Reference image 1 is the current version"))
+    if (request.references?.[0] && request.prompt.includes("Reference image 1 is the current version"))
       return { images: [{ mediaType: "image/png", bytes: encodePng(decodeImage(request.references[0].bytes)) }] };
     const m = /frame (\\d+) of/.exec(request.prompt);
     return { images: [{ mediaType: "image/png", bytes: encodePng(drawSubject(96, m?.[1] ? Number(m[1]) : 0)) }] };
   },
+  decide() { return { answer: { type: "boolean", probability: 0 }, costUsd: 0.001 }; },
   vision() {
     return { text: JSON.stringify({
       prompt: "A friendly round icon, flat cel shading, bold outlines.",
@@ -369,7 +370,7 @@ async function quadrupedWorld() {
   await writeFile(
     files.profile,
     JSON.stringify({
-      format: "assetgrove-target-profile/1",
+      format: "assetgrove-target-profile/2",
       name: "synthetic-grove-quadruped",
       license: "MIT",
       frames: { width: 32, height: 32 },
@@ -1087,7 +1088,7 @@ export default {
       await writeFile(
         join(dir, "profile.json"),
         JSON.stringify({
-          format: "assetgrove-target-profile/1",
+          format: "assetgrove-target-profile/2",
           name: "synthetic",
           license: "MIT",
           frames: { width: 4, height: 4 },
@@ -1430,14 +1431,6 @@ export default {
   { tool: "spend", prepare: async () => ({ action: "status", workItem: "mcp-row" }) },
   { tool: "spend_reconcile", prepare: async () => ({}) },
   { tool: "disclosure", prepare: async () => ({ root: work }) },
-  {
-    tool: "migrate",
-    prepare: async () => {
-      const file = join(work, "unversioned-profile.json");
-      await writeFile(file, JSON.stringify({ name: "x", license: "MIT" }));
-      return { file, kind: "target-profile" };
-    },
-  },
 ];
 
 // The search-only tools are compared in test/search-commands.test.ts, with a slot loaded,

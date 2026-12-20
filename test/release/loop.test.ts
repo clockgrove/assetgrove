@@ -31,8 +31,8 @@ import { planStage, stage } from "../../src/loop.ts";
 import type { StageOptions } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
-import { imagePricingForecastUsd } from "../../src/image-output.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
+import { imageForecastUsd } from "../../src/image-model.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import type { AssetSpec } from "../../src/types.ts";
 import {
   PALETTE,
@@ -62,7 +62,7 @@ const exec = promisify(execFile);
 const MEASURED: StabilityEntry[] = VISION_CHECKS.map((checkId) => ({
   checkId,
   version: "1",
-  model: oldRoutes.vision.model,
+  model: defaultRoutes.vision.model,
   cases: 30,
   passCases: 15,
   failCases: 15,
@@ -86,7 +86,7 @@ function options(
     bible: world.bible,
     bibleDir: world.bibleDir,
     profile: world.profile,
-    routes: oldRoutes,
+    routes: defaultRoutes,
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -117,25 +117,27 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   assert.equal(pose.run.candidates.length, 4);
   // Spec-driven request: the bible's references, perspective sample and palette go as images.
   const keyPoseCall = poseProvider.calls.find((c) => c.kind === "image")!.request as ImageRequest;
-  assert.equal(keyPoseCall.model, oldRoutes.still.model);
+  assert.equal(keyPoseCall.model, defaultRoutes.still.model);
   const sheet = await readFile(join(world.bibleDir, "refs/fern-sheet.png"));
   const perspective = await readFile(join(world.bibleDir, "refs/perspective.png"));
   assert.equal(keyPoseCall.references.length, 4);
   assert.deepEqual(Buffer.from(keyPoseCall.references[0]!.bytes), sheet);
   assert.deepEqual(Buffer.from(keyPoseCall.references[2]!.bytes), perspective);
-  assert.match(keyPoseCall.prompt, /Key pose/);
+  assert.match(keyPoseCall.prompt, /key pose/);
   assert.match(keyPoseCall.prompt, /grey adult fox/);
   assert.match(keyPoseCall.prompt, /"shelter"/);
   for (const hex of PALETTE) assert.ok(keyPoseCall.prompt.includes(hex));
   const poseCalls = pose.run.candidates[0]!.provenance.calls;
-  assert.equal(poseCalls[0]!.seed, undefined, "gpt-image takes no seed, so none is recorded");
+  assert.equal(poseCalls[0]!.seed, undefined, "Nano Banana 3 takes no seed, so none is recorded");
   const keyPosePath = join(pose.runDir, pose.run.candidates[0]!.file);
   const keyPoseBytes = await readFile(keyPosePath);
 
   const provider = scriptedProvider({ failIdentity: [1], imageCostUsd: 0.04, visionCostUsd: 0.01 });
-  const { run, runDir } = await stage(
-    options(world, provider, { ...shelterSpec, keyPose: keyPosePath }),
-  );
+  const seededEdit = { ...defaultRoutes.edit, supportsSeed: true };
+  const { run, runDir } = await stage({
+    ...options(world, provider, { ...shelterSpec, keyPose: keyPosePath }),
+    routes: { ...defaultRoutes, edit: seededEdit },
+  });
 
   // Bounded spend: 4 candidates by default, a $5 cap, and the estimate reserved within it.
   assert.equal(run.requested, 4);
@@ -149,7 +151,7 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   for (let f = 1; f <= 6; f++) {
     const edit = images.find((c) => (c.request as ImageRequest).prompt.includes(`frame ${f} of 6`))!
       .request as ImageRequest;
-    assert.equal(edit.model, oldRoutes.edit.model);
+    assert.equal(edit.model, defaultRoutes.edit.model);
     assert.equal(edit.references.length, 1);
     assert.deepEqual(Buffer.from(edit.references[0]!.bytes), keyPoseBytes);
   }
@@ -197,12 +199,12 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   assert.equal(manifest.source.mediaType, "image/png");
   const p = manifest.provenance.generated;
   assert.deepEqual(p.models, [
-    oldRoutes.edit.model,
-    oldRoutes.cutout!.model,
-    oldRoutes.vision.model,
+    defaultRoutes.edit.model,
+    defaultRoutes.cutout!.model,
+    defaultRoutes.vision.model,
   ]);
-  assert.match(p.route, /scripted:edit:bfl\/flux-kontext-pro/);
-  assert.match(p.prompt, /Key pose/);
+  assert.ok(p.route.includes(`scripted:edit:${defaultRoutes.edit.model}`));
+  assert.match(p.prompt, /key pose/);
   assert.ok(p.parameters.frameCount === 6);
   assert.equal(typeof p.seed, "number");
   assert.equal(p.requestIds.length, 8);
@@ -210,7 +212,8 @@ test("Fern's shelter strip: 4 candidates within $5, only passing ones staged, th
   assert.ok(p.startedAt && p.finishedAt);
   assert.equal(p.bibleVersion, "synthetic-1");
   assert.equal(p.license, "MIT");
-  assert.ok(p.providerTerms.length === 3);
+  // The edit and the vision model are both Google's, so their terms are listed once.
+  assert.ok(p.providerTerms.length === 2);
   assert.ok(Math.abs(p.costUsd - (6 * 0.04 + 0.01)) < 1e-9);
   for (const call of p.calls) {
     for (const key of [
@@ -253,19 +256,33 @@ test("each call reserves before it is made, so spend reported above the estimate
   // calls in flight together can show (#878, the owner's decision in docs/decisions.md).
   assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
-  const call = new Caller({ provider, budget: new Budget(5), routes: oldRoutes });
+  const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });
   await call.image("still", "p", []);
-  const { model, imagePricing } = oldRoutes.still;
-  // A gpt-image-2 call reserves its own forecast from what it sends (#915).
-  const reservedUsd = imagePricingForecastUsd(imagePricing!, {
+  const { model } = defaultRoutes.still;
+  // A Nano Banana 3 call reserves its own forecast at its size tier and references (#1020).
+  const reservedUsd = imageForecastUsd(defaultRoutes.still.imageModel!, {
     promptBytes: 1,
     references: 0,
-    size: "1024x1024",
-    quality: "high",
+    imageSize: "1K",
   });
-  const { edit } = oldRoutes; // the strip's frames
-  const amounts = [edit.model, edit.estimatedCostUsd.toFixed(4), "0.3000"];
-  assert.ok(lines.some((l) => amounts.every((a) => l.includes(a))));
+  const { edit } = defaultRoutes; // the strip's frames
+  // Each edit reserves its own forecast from the prompt and references it sends (#1020).
+  const forecasts = provider.calls
+    .map((c) => c.request as ImageRequest)
+    .filter((r) => r.model === edit.model && r.prompt.includes("frame "))
+    .map((r) =>
+      imageForecastUsd(edit.imageModel!, {
+        promptBytes: Buffer.byteLength(r.prompt),
+        references: r.references.length + (r.mask !== undefined ? 1 : 0),
+        ...(r.languageImage?.imageSize !== undefined && { imageSize: r.languageImage.imageSize }),
+      }).toFixed(4),
+    );
+  const shown = lines.flatMap((l) => {
+    const m = l.includes(edit.model) ? /\$0\.3000, above its \$([\d.]+) reservation/.exec(l) : null;
+    return m ? [m[1]!] : [];
+  });
+  assert.ok(shown.length > 0, "an edit overrun is shown");
+  for (const amount of shown) assert.ok(forecasts.includes(amount), `reserved ${amount}`);
   assert.deepEqual(call.records[0]?.overrun, { model, reservedUsd, settledUsd: 0.3 });
 });
 
@@ -323,6 +340,7 @@ test("a request ID the provider did not report is marked local in provenance", a
   const base = scriptedProvider();
   const provider: GenerationProvider = {
     billing: base.billing,
+    outputChecked: base.outputChecked,
     generateImage: (request) => base.generateImage(request),
     decide: (request) => base.decide(request),
     analyzeImages: async (request) => ({
@@ -436,7 +454,7 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
   const g = "vercel-ai-gateway";
   const [still, edit] = ["still", "edit"].map((op) => ({
     provider: g,
-    model: oldRoutes[op]!.model,
+    model: defaultRoutes[op]!.model,
   }));
   writeSettings({
     providers: { [g]: { limit: { kind: "prepaid", usd: 5 } } },
@@ -467,7 +485,7 @@ test("the CLI takes the gateway key from the environment only, and refuses witho
 });
 
 test("planStage forecasts a still and a strip without spending, and flags an over-cap forecast", () => {
-  const base = { profile: syntheticProfile(), routes: oldRoutes, generators: imageGenerators };
+  const base = { profile: syntheticProfile(), routes: defaultRoutes, generators: imageGenerators };
   const still = planStage({
     ...base,
     spec: { kind: "still", assetId: "den", animationFamily: "idle" },
@@ -476,16 +494,17 @@ test("planStage forecasts a still and a strip without spending, and flags an ove
   });
   assert.deepEqual(
     still.perCandidate.map((c) => c.operation),
-    ["still", "cutout", "vision"],
+    ["still", "cutout", "holes", "vision"],
   );
-  assert.equal(still.calls, 6);
+  assert.equal(still.calls, 8);
   assert.ok(
     Math.abs(
       still.estimateUsd -
         2 *
-          (oldRoutes.still.estimatedCostUsd +
-            oldRoutes.cutout!.estimatedCostUsd +
-            oldRoutes.vision.estimatedCostUsd),
+          (defaultRoutes.still.estimatedCostUsd +
+            defaultRoutes.cutout!.estimatedCostUsd +
+            defaultRoutes.holes!.estimatedCostUsd +
+            defaultRoutes.vision.estimatedCostUsd),
     ) < 1e-9,
   );
   assert.equal(still.withinCap, true);
@@ -528,7 +547,7 @@ test("a provider failure is a ProviderError recorded in the run's errors, and th
     provider: failing,
     providerName: "scripted",
     budget: new (await import("../../src/budget.ts")).Budget(5),
-    routes: oldRoutes,
+    routes: defaultRoutes,
   });
   await assert.rejects(caller.image("still", "p", []), ProviderError);
 });
@@ -717,9 +736,9 @@ test("candidates generate in parallel, and their results, order and call records
   assert.equal(seen.peak, 4);
   assert.equal(run.candidates.map((c) => c.id).join(), "c1,c2,c3,c4");
   const operations = run.candidates.map((c) => c.provenance.calls.map((r) => r.operation).join());
-  assert.deepEqual(operations, Array(4).fill("still,cutout,vision"));
+  assert.deepEqual(operations, Array(4).fill("still,cutout,holes,vision"));
   const ids = run.candidates.flatMap((c) => c.provenance.calls.map((r) => r.requestId));
-  assert.equal(new Set(ids).size, 12, "each candidate records its own calls");
+  assert.equal(new Set(ids).size, 16, "each candidate records its own calls");
 });
 
 test("a fatal candidate's refused run records the earlier candidates: staged, or stopped mid-generation (#878)", async () => {
@@ -770,7 +789,7 @@ test("a fatal candidate's refused run records the earlier candidates: staged, or
     stage({
       ...options(world, provider, stillSpec),
       // A route that takes a seed, so each still call names its candidate.
-      routes: { ...oldRoutes, still: { ...oldRoutes.still, supportsSeed: true } },
+      routes: { ...defaultRoutes, still: { ...defaultRoutes.still, supportsSeed: true } },
       candidates: 3,
       runId,
     }),

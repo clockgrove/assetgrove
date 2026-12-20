@@ -123,7 +123,7 @@ function outside(path: string, root: string): boolean {
   return climbs(relative(root, path)) && climbs(relative(real(root), real(path)));
 }
 
-/** Keys whose relative `path` has a base a hand-off cannot place: a legacy import's working directory, a bible's folder. */
+/** Keys whose relative `path` has a base a hand-off cannot place: a generated sheet's description, a bible's folder. */
 const UNPLACED = new Set(["sheet", "referenceLicenses"]);
 
 /**

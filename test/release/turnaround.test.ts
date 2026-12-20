@@ -28,7 +28,6 @@ import {
   turnaroundLayout,
   turnaroundPrompt,
 } from "../../src/turnaround.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
 import { overlapPeak } from "../fixtures/overlap.ts";
 import { drawSubject, sheetOf, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -66,10 +65,10 @@ test("a wide layout's larger sheet raises the turnaround sheet's planned cost bo
   assert.ok(sheet.estimatedCostUsd > square.estimatedCostUsd);
   // Nano Banana 3 (#1020): the worst case at the wide size's tier, 2K.
   assert.equal(sheet.estimatedCostUsd, 0.147648);
-  // A route priced by area (gpt-image-2): its bound scaled by the larger size's pixel count.
-  const gpt = planTurnaround(oldRoutes, 1, wide)[0]!;
-  const gptSquare = oldRoutes["turnaround"]!.estimatedCostUsd;
-  assert.equal(gpt.estimatedCostUsd, Math.round(gptSquare * 1.5 * 1e6) / 1e6);
+  // A route priced by area: its bound scaled by the larger size's pixel count.
+  const area = { ...square, model: "vendor/area-priced-image", estimatedCostUsd: 0.1 };
+  const scaled = planTurnaround({ ...defaultRoutes, turnaround: area }, 1, wide)[0]!;
+  assert.equal(scaled.estimatedCostUsd, 0.15);
   const subject = plan.find((p) => p.operation === "turnaround-subject")!;
   assert.equal(subject.estimatedCostUsd, defaultRoutes["turnaround-subject"]?.estimatedCostUsd);
   // A square layout at the route's own size keeps the route's bound.
@@ -260,7 +259,17 @@ test("a turnaround sheet whose provider reports or returns other settings than a
     biblePath: doc.path,
     bibleSha256: doc.hash,
     profile: world.profile,
-    routes: oldRoutes,
+    routes: {
+      ...defaultRoutes,
+      // A route that asks a size and a quality: Nano Banana 3 takes no quality option.
+      turnaround: {
+        ...defaultRoutes["turnaround"]!,
+        model: "vendor/quality-image",
+        imageModel: undefined,
+        size: "1024x1024",
+        providerOptions: { vendor: { quality: "high" } },
+      },
+    },
     provider: new ScriptedProvider({
       outputChecked: true,
       vision: () => ({ text: "" }),

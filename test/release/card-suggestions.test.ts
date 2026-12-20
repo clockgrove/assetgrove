@@ -255,7 +255,7 @@ test("pending card acceptance is rebuilt by terminal confirm and exact selected 
   assert.deepEqual(data()["tags"], []);
 });
 
-test("legacy #432 description and provenance survive card edit and library rebuild", async () => {
+test("description and provenance survive card edit and library rebuild", async () => {
   const { card, data, describe, propose, accept, rebuild } = library();
   assert.equal((await describe()).exitCode, 0);
   const entry = (data()["verified"] as Doc[]).find((value) =>

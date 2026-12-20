@@ -9,7 +9,6 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import semver from "semver";
-import { parse as parseYaml } from "yaml";
 import { InputError, ProviderError } from "../errors.ts";
 import { redact } from "../redact.ts";
 import { ExtensionError } from "./errors.ts";
@@ -155,37 +154,6 @@ export function packageManagerOf(cwd: string): {
   }
 }
 
-/**
- * The builds pnpm is told to decline on every add. pnpm 12 fails every `pnpm add` in a project that
- * holds core 0.3.9 or older on cbor-extract's ignored build; later cores carry no such build
- * (docs/decisions.md "No native builds in core's install").
- */
-export const CORE_DECLINED_BUILDS: readonly string[] = ["cbor-extract"];
-
-/**
- * The packages whose builds the project at `dir` has already decided in its pnpm-workspace.yaml
- * (`allowBuilds` keys, or the older `onlyBuiltDependencies` and `ignoredBuiltDependencies` lists).
- * Core leaves those decisions as they are. An unreadable file decides nothing.
- */
-export function decidedBuilds(dir: string): Set<string> {
-  let doc: unknown;
-  try {
-    doc = parseYaml(readFileSync(join(dir, "pnpm-workspace.yaml"), "utf8"));
-  } catch {
-    return new Set();
-  }
-  if (typeof doc !== "object" || doc === null) return new Set();
-  const w = doc as Record<string, unknown>;
-  const names: unknown[] = [
-    ...(typeof w["allowBuilds"] === "object" && w["allowBuilds"] !== null
-      ? Object.keys(w["allowBuilds"])
-      : []),
-    ...(Array.isArray(w["onlyBuiltDependencies"]) ? w["onlyBuiltDependencies"] : []),
-    ...(Array.isArray(w["ignoredBuiltDependencies"]) ? w["ignoredBuiltDependencies"] : []),
-  ];
-  return new Set(names.filter((n): n is string => typeof n === "string"));
-}
-
 /** `argv` as one line a POSIX shell runs as given: an argument with a shell character is quoted. */
 export function shellLine(argv: readonly string[]): string {
   return argv
@@ -195,29 +163,19 @@ export function shellLine(argv: readonly string[]): string {
 
 /**
  * The command that adds `pkg@version` to the project as a dev dependency. Under pnpm each of
- * `allowBuilds` is allowed to run its build script and each of `decline` (core's declined builds,
- * less those the project already decided) is refused; the spec stays last.
+ * `allowBuilds` is allowed to run its build script; every other build is left to the project's
+ * own pnpm settings. The spec stays last.
  */
 export function installCommand(
   pm: PackageManager,
   pkg: string,
   version: string,
   allowBuilds: readonly string[] = [],
-  decline: readonly string[] = CORE_DECLINED_BUILDS,
 ): string[] {
   const spec = `${pkg}@${version}`;
   if (pm === "npm") return ["npm", "install", "-D", spec];
   if (pm !== "pnpm") return [pm, "add", "-D", spec];
-  return [
-    "pnpm",
-    "add",
-    "-D",
-    ...allowBuilds.flatMap((name) => ["--allow-build", name]),
-    ...decline
-      .filter((name) => !allowBuilds.includes(name))
-      .flatMap((name) => ["--allow-build", `!${name}`]),
-    spec,
-  ];
+  return ["pnpm", "add", "-D", ...allowBuilds.flatMap((name) => ["--allow-build", name]), spec];
 }
 
 /**
@@ -325,9 +283,7 @@ export async function installPack(
   if (outcome.status === 0) return;
   const allowed = new Set(argv.flatMap((arg, i) => (argv[i - 1] === "--allow-build" ? [arg] : [])));
   const ignoredBuilds = ignoredBuildsOf(outcome.stderr);
-  const more = ignoredBuilds.filter(
-    (name) => !allowed.has(name) && !CORE_DECLINED_BUILDS.includes(name),
-  );
+  const more = ignoredBuilds.filter((name) => !allowed.has(name));
   const spec = argv.length - 1;
   throw new InstallError(
     `${shellLine(argv)} exited ${outcome.status} in ${cwd}: ${outcome.stderr.trim().split("\n").slice(-3).join(" ")}`,

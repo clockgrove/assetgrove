@@ -14,7 +14,7 @@ import { imageGenerators } from "../../src/generators/image.ts";
 import { pick } from "../../src/handoff.ts";
 import { combineGrants, grantProblems, LicenseError, licenseDecision } from "../../src/license.ts";
 import { stage } from "../../src/loop.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
 import type { AssetSpec, OutputGrant, Provenance, TargetProfile } from "../../src/types.ts";
 import { writeSettings } from "../fixtures/env.ts";
@@ -64,10 +64,10 @@ const OWNED: OutputGrant = {
 /** The default routes with every image route made under `grant`; vision keeps its default. */
 function routesWith(grant: OutputGrant): Routes {
   return {
-    ...oldRoutes,
-    still: { ...oldRoutes.still, outputGrant: grant },
-    edit: { ...oldRoutes.edit, outputGrant: grant },
-    sheet: { ...oldRoutes.sheet, outputGrant: grant },
+    ...defaultRoutes,
+    still: { ...defaultRoutes.still, outputGrant: grant },
+    edit: { ...defaultRoutes.edit, outputGrant: grant },
+    sheet: { ...defaultRoutes.sheet, outputGrant: grant },
   };
 }
 
@@ -88,12 +88,12 @@ async function staged(world: World, routes: Routes, profile: TargetProfile = wor
 
 test("an output made on routes that give ownership is declared under the target's MIT licence", async () => {
   const world = await syntheticWorld();
-  const { run, runDir } = await staged(world, oldRoutes);
+  const { run, runDir } = await staged(world, defaultRoutes);
   const candidate = run.candidates[0]!;
   const p = candidate.provenance;
   assert.equal(p.license, "MIT");
   assert.deepEqual(p.outputGrant, {
-    license: "LicenseRef-bfl-api AND LicenseRef-google-api AND LicenseRef-perplexity-api",
+    license: "LicenseRef-google-api AND LicenseRef-perplexity-api",
     plan: "api",
     commercial: true,
     relabel: true,
@@ -273,7 +273,7 @@ test("pick of a refused output exits 7 with license_refused", async () => {
   const world = await syntheticWorld();
   writeSettings({
     routes: {
-      edit: { provider: "scripted", model: oldRoutes.edit.model, outputGrant: CC_BY },
+      edit: { provider: "scripted", model: defaultRoutes.edit.model, outputGrant: CC_BY },
     },
   });
   const { r } = await stageAndPick(world, await worldFiles(world));

@@ -200,7 +200,7 @@ async function lookDevFiles(dir: string) {
   await writeFile(
     files.profile,
     JSON.stringify({
-      format: "assetgrove-target-profile/1",
+      format: "assetgrove-target-profile/2",
       name: "synthetic-grove-lookdev",
       license: "MIT",
       frames: { width: 32, height: 32 },
@@ -246,7 +246,7 @@ async function materialFiles(dir: string) {
   };
   await writeFile(
     files.profile,
-    JSON.stringify({ format: "assetgrove-target-profile/1", frames: { width: 4, height: 4 } }),
+    JSON.stringify({ format: "assetgrove-target-profile/2", frames: { width: 4, height: 4 } }),
   );
   await writeFile(files.spec, JSON.stringify({ kind: "still", assetId: "synthetic" }));
   await writeFile(files.albedo, "not an image: a dry run never decodes it");

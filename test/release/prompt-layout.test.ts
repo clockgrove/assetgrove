@@ -17,11 +17,15 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadReference } from "../../src/request.ts";
-import { resolveRoute } from "../../src/routes.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
+import {
+  GPT_IMAGE_2_OUTPUT,
+  GPT_IMAGE_2_PRICING,
+  defaultRoutes,
+  resolveRoute,
+} from "../../src/routes.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { STYLE_REFERENCE_CLOSE, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
-import type { Routes } from "../../src/routes.ts";
+import type { Route, Routes } from "../../src/routes.ts";
 import { frameGuidance, generateSheet, sheetLayout } from "../../src/sheet/generate.ts";
 import { BUILTIN_TEMPLATES } from "../../src/animation/templates.ts";
 import type { StyleBible } from "../../src/types.ts";
@@ -32,8 +36,9 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 
 /**
  * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
- * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (aa962fc, re-pinned by #918
- * before its Gemini-route changes, which leave them unchanged).
+ * order they were sent. test/fixtures/flat-requests.json holds the flat-layout pins of the base
+ * commit (aa962fc, re-pinned by #918 before its Gemini-route changes, which leave them unchanged)
+ * and the pins of today's default routes.
  */
 function pinned(request: ImageRequest): string {
   return hash(
@@ -95,15 +100,36 @@ async function requests(
   return { sent: sent as ImageRequest[], records: call.records, style };
 }
 
+const gpt = (size: string): Route => ({
+  model: "openai/gpt-image-2",
+  estimatedCostUsd: 0.5,
+  size,
+  providerOptions: structuredClone(GPT_IMAGE_2_OUTPUT),
+  imagePricing: GPT_IMAGE_2_PRICING,
+  styleReferences: 4,
+});
+/** Routes with no image model, whose calls send the flat layout: gpt-image-2 and an edit model. */
+const flat: Routes = {
+  ...defaultRoutes,
+  still: gpt("1024x1024"),
+  sheet: gpt("1536x1024"),
+  edit: {
+    model: "bfl/flux-kontext-pro",
+    estimatedCostUsd: 0.05,
+    supportsSeed: true,
+    providerOptions: { blackForestLabs: { outputFormat: "png" } },
+  },
+};
 const gptImage2Edit: Routes = {
-  ...oldRoutes,
-  edit: { ...oldRoutes.edit, model: "openai/gpt-image-2", supportsSeed: false },
+  ...flat,
+  edit: { ...flat.edit, model: "openai/gpt-image-2", supportsSeed: false },
 };
 
-test("flat routes: the gpt-image-2 still, sheet and edit requests and the default edit are pinned", async () => {
+test("flat routes and the default routes: the still, sheet and edit requests are pinned", async () => {
   const got = {
     "openai/gpt-image-2": (await requests(gptImage2Edit)).sent.map(pinned),
-    default: (await requests(oldRoutes)).sent.map(pinned),
+    flat: (await requests(flat)).sent.map(pinned),
+    default: (await requests(defaultRoutes)).sent.map(pinned),
   };
   assert.deepEqual(got, JSON.parse(readFileSync(PINNED, "utf8")));
 });
@@ -117,7 +143,7 @@ const settings = {
   ),
 };
 const nb3: Routes = {
-  ...oldRoutes,
+  ...defaultRoutes,
   ...Object.fromEntries(
     ops.map((op) => [
       op,
@@ -173,7 +199,7 @@ const scripted = () =>
 test("each image call's provenance records its layout", async () => {
   const layout = { style: "look", labels: ["subject"], subject: "a den" };
   const layouts = [];
-  for (const routes of [nb3, oldRoutes]) {
+  for (const routes of [nb3, flat]) {
     const call = new Caller({
       provider: scripted(),
       providerName: "gw",
@@ -222,7 +248,7 @@ test("a file's provenance prompt is the text the call sent on the labelled layou
   const provider = scripted();
   const layout = { style: "look", labels: ["subject"], subject: "a den" };
   const prompts = [];
-  for (const routes of [nb3, oldRoutes]) {
+  for (const routes of [nb3, flat]) {
     const call = new Caller({ provider, providerName: "gw", budget: new Budget(50), routes });
     prompts.push((await call.imageSent("still", "flat den", [ref], 1, { layout })).prompt);
   }

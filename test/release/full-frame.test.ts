@@ -19,9 +19,14 @@ import { ALPHA_PATH_CHECK, imageGenerators } from "../../src/generators/image.ts
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
-import { CUTOUT_OPERATION, LANDMARK_OPERATION, resolveRoute } from "../../src/routes.ts";
+import {
+  CUTOUT_OPERATION,
+  defaultRoutes,
+  LANDMARK_OPERATION,
+  OPENAI_DEFAULT_ROUTES,
+  resolveRoute,
+} from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import {
@@ -33,9 +38,12 @@ import {
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
+/** A still route on gpt-image-2, whose request takes the flat layout. */
+const gpt: Routes = { ...defaultRoutes, still: { ...OPENAI_DEFAULT_ROUTES["still"]! } };
+
 /** A still route on Nano Banana 3, whose request takes the labelled layout. */
 const nb3: Routes = {
-  ...oldRoutes,
+  ...defaultRoutes,
   still: resolveRoute(
     {
       roles: {},
@@ -72,7 +80,7 @@ async function stageOne(
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: profile ?? w.profile,
-    routes: options.routes ?? oldRoutes,
+    routes: options.routes ?? defaultRoutes,
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -84,17 +92,13 @@ async function stageOne(
 
 test("a still that does not ask for a full frame is byte-for-byte the base commit's (90889ec): file, QA reasons and provenance parameters", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
-  const pins = async (profile?: TargetProfile, routes?: Routes) => {
-    const { run, provider } = await stageOne(
-      plain,
-      profile,
-      routes === undefined ? {} : { routes },
-    );
+  const pins = async (profile: TargetProfile | undefined, routes: Routes) => {
+    const { run, provider } = await stageOne(plain, profile, { routes });
     const c = run.candidates[0]!;
     // #1013's records are Nano Banana 3's one addition, as it draws transparency and is asked for
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
     // cut-out beside `cutout`. gpt-image-2, which cannot, records, asks and calls exactly as before.
-    const native = routes === nb3;
+    const native = routes !== gpt;
     const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
     assert.equal(alphaPath, native ? "matting" : undefined);
     assert.equal(nativeAlphaAsked, native ? true : undefined);
@@ -119,16 +123,16 @@ test("a still that does not ask for a full frame is byte-for-byte the base commi
   assert.deepEqual(
     // The flat layout (gpt-image-2) on both profiles, pinned on 90889ec, and the labelled layout
     // (Nano Banana 3), pinned on main at a7d469a, after #918 changed it.
-    [await pins(), await pins(styled), await pins(undefined, nb3)],
+    [await pins(undefined, gpt), await pins(styled, gpt), await pins(undefined, nb3)],
     [
       [
-        "00f71584d95eca77e397a2445c0648734b06e1f97b51d446a2204412a13527c0",
+        "0354c47fa731dba19216defa51a88f1d2f65cc552260f36754fda600c5a70e2d",
         "c13a7cae6e81af6692618bfeccc812d45ff00dc684c403277b948629f3b917a9",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
         "b658af3abb24d5e08707c27c274bcd310c79355b7b93ffaef7e96ce6c9369e66",
       ],
       [
-        "8ad1c830a56f3f0dd8e548daabcb978aab427ff4f5ce869eefecaedc445d2ca4",
+        "b50ee92334c05c587fea8735289a6b18adf86297d049680e65451cc09746e40b",
         "e850e9a8126a5bff037e963ab2d57c518b8a18f52f0a1ea99c6349ee2d817bd5",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
         "96ee5ab4078fc7b7d4ae1fd29a1fbd8c9c2c00950df8339679b5e9bd9a3a1671",
@@ -187,9 +191,9 @@ test("stage --dry-run shows a full-frame still in the plan with no cut-out call,
 test("a full-frame still is asked opaque and delivered whole: alpha 255 at the frame size, bounds the whole frame, QA and provenance say why and what did not run", async () => {
   // A route that would ask a transparent background asks an opaque one for this call.
   const routes: Routes = {
-    ...oldRoutes,
+    ...defaultRoutes,
     still: {
-      ...oldRoutes["still"]!,
+      ...defaultRoutes["still"]!,
       providerOptions: { openai: { quality: "high", background: "transparent" } },
     },
   };

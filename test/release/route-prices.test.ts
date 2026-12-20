@@ -113,7 +113,7 @@ test("a turnaround dry run forecasts the listed price of its default run", async
 
 test("a look-dev plan forecasts each restyle at its route's listed reservation", () => {
   const profile = {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "lookdev-prices",
     license: "MIT",
     frames: { width: 32, height: 32 },

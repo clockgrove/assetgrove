@@ -57,7 +57,7 @@ export default {
   return { script, count };
 }
 
-async function stageArgs() {
+async function stageArgs(candidates = 1) {
   const world = await syntheticWorld();
   temporary.push(world.dir);
   const spec = join(world.dir, "spec.json");
@@ -67,7 +67,7 @@ async function stageArgs() {
   await writeStyleBible(bible, world.bible);
   await writeFile(profile, JSON.stringify(world.profile));
   approveProfile(world.profile, { targetDir: world.targetDir });
-  return { world, args: { spec, bible, profile, runs: world.runsDir, candidates: 2 } };
+  return { world, args: { spec, bible, profile, runs: world.runsDir, candidates } };
 }
 
 /**
@@ -134,7 +134,7 @@ test("a stage with a progressToken receives at least one notification per job", 
 });
 
 test("after the client closes mid-run, repeating the request in a new server completes with only the missing calls", async () => {
-  const { world, args } = await stageArgs();
+  const { world, args } = await stageArgs(2);
   const provider = await slowScript(world.dir, 400);
   const plan = await dryRun(args);
   const n = plan.jobs.reduce((sum, j) => sum + j.count, 0);
@@ -402,6 +402,7 @@ export default {
   image: spin(base.image),
   vision: spin(base.vision),
   cutout: () => ({ answer: { type: "boolean", probability: 0 } }),
+  holes: () => ({ answer: { type: "boolean", probability: 0 } }),
 };`,
   );
   approve(script);

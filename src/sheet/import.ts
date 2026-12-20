@@ -131,9 +131,9 @@ export interface ImportedFrame {
   file: string;
   /**
    * The same crop of the sheet before background removal, inside the import directory: the holes
-   * check shows it beside the cleaned figure. Absent on an import written before #376.
+   * check shows it beside the cleaned figure.
    */
-  source?: string;
+  source: string;
   cell: FrameProvenance["cell"];
   /** The crop's box on the sheet. */
   box: Box;
@@ -259,9 +259,9 @@ export interface ImportRecord {
     files: string[];
     /**
      * Per family written, the imported frame ids its strip was made from, in strip order (a
-     * mirrored family's are its source's). Absent on a write before #376.
+     * mirrored family's are its source's).
      */
-    frames?: Record<string, number[]>;
+    frames: Record<string, number[]>;
     /** The motion template the confirmed grouping declared for a family, by family. */
     templates?: Record<string, string>;
     /**

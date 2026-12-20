@@ -210,8 +210,7 @@ export const gatewayAdapter: ProviderAdapter = {
   keyAttachable: true,
   routesUpstream: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
-  // Gemini image models (#862), served as language models that return images, and the image
-  // defaults before #991.
+  // Gemini image models (#862), served as language models that return images.
   modelRoutes: GATEWAY_MODEL_ROUTES,
   // Through the gateway only Google's multimodal embedding model takes images (src/gateway/vercel.ts).
   embedsModel: (model) => /^google\/gemini-embedding-2(-[a-z0-9.-]+)?$/.test(model),
@@ -708,8 +707,8 @@ export function createProvider(
     ...(entry.baseURL !== undefined && { baseURL: entry.baseURL }),
     ...(options.script !== undefined && { script: options.script }),
   });
-  // A billing must answer both questions: an adapter written before `settle` existed, or still
-  // naming `per-call-cost`, is refused here rather than settled at the reservation unseen.
+  // A billing must answer both questions: one that does not is refused here rather than settled
+  // at the reservation unseen.
   const declared = (billing: Billing): void => {
     const settle: unknown = billing.settle;
     const reconcile: unknown = billing.reconcile;

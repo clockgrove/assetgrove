@@ -1,6 +1,6 @@
 Must fail: test/formats.test.ts
 --- a/src/formats.ts
 +++ b/src/formats.ts
-@@ -104 +104 @@
+@@ -83 +83 @@
 -  if (version > current) {
 +  if (version > current + 1) {

@@ -1,7 +1,6 @@
 /**
  * Format lines for shared files and settings: `format: "assetgrove-<kind>/<n>"`. `readFormat`
- * refuses a missing, newer, unreadable-older or unknown format and moves an older one forward in
- * memory through the registered migrations (only the target profile has one).
+ * refuses a missing, newer, older or unknown format.
  */
 import { InputError } from "./errors.ts";
 
@@ -35,35 +34,15 @@ export class FormatError extends InputError {
   }
 }
 
-/** Moves a value one version forward: from `n` to `n + 1`. */
-export type Migration = (value: Record<string, unknown>) => Record<string, unknown>;
-
-const migrations = new Map<string, Migration>();
-
-/** Registers the step that moves `kind` from version `from` to `from + 1`. */
-export function registerMigration(kind: string, from: number, migrate: Migration): void {
-  migrations.set(`${kind}/${from}`, migrate);
-}
-
-/** Removes a registered step; for tests that register their own. */
-export function unregisterMigration(kind: string, from: number): void {
-  migrations.delete(`${kind}/${from}`);
-}
-
-// A /1 profile is valid as /2: the library block is optional and has defaults.
-registerMigration("target-profile", 1, (value) => value);
-
 /** The format line a current file of `kind` carries. */
 export function formatLine(kind: FormatKind): string {
   return `assetgrove-${kind}/${FORMAT_VERSIONS[kind]}`;
 }
 
 export interface FormatResult {
-  /** The value at the current version, the `format` field rewritten to match. */
+  /** The value, whose `format` is the current version. */
   value: Record<string, unknown>;
   version: number;
-  /** The version the source carried, when it was older and migrated in memory. */
-  migratedFrom?: number;
 }
 
 /**
@@ -89,7 +68,7 @@ export function readFormat(
     throw new FormatError(
       "missing",
       source,
-      `${source} has no format line; add "format": "${expected}" (or run assetgrove migrate).`,
+      `${source} has no format line; add "format": "${expected}".`,
     );
   }
   const match = typeof format === "string" ? /^assetgrove-(.+)\/(\d+)$/.exec(format) : null;
@@ -108,18 +87,12 @@ export function readFormat(
       `${source} has format "${format}", newer than this Assetgrove reads ("${expected}"); upgrade Assetgrove.`,
     );
   }
-  if (version === current) return { value: record, version };
-  let migrated = record;
-  for (let from = version; from < current; from++) {
-    const step = migrations.get(`${kind}/${from}`);
-    if (!step) {
-      throw new FormatError(
-        "too_old",
-        source,
-        `${source} has format "${format}", an earlier format this Assetgrove no longer reads; change its format line to "${expected}".`,
-      );
-    }
-    migrated = step(migrated);
+  if (version < current) {
+    throw new FormatError(
+      "too_old",
+      source,
+      `${source} has format "${format}", an earlier format this Assetgrove no longer reads; change its format line to "${expected}".`,
+    );
   }
-  return { value: { ...migrated, format: expected }, version: current, migratedFrom: version };
+  return { value: record, version };
 }

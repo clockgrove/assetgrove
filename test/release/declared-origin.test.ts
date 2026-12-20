@@ -99,10 +99,10 @@ for (const kind of ["human-made", "third-party", "unknown", "ai-generated"] as c
         writeCard({ ...before, entries: before.entries.filter((entry) => entry.key !== "origin") }),
       );
       const legacy = await readLibrary(profile, root);
-      assert.deepEqual(legacy.problems, []);
-      assert.deepEqual(legacy.needsRebuild, [
-        relative(legacy.config.root, cardPath).split(sep).join("/"),
-      ]);
+      assert.deepEqual(
+        legacy.problems.map((problem) => problem.code),
+        ["machine_field_mismatch"],
+      );
       await rebuildLibrary(legacy);
       assert.deepEqual(
         parseCard(await readFile(cardPath, "utf8"), cardPath).data["origin"],

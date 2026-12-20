@@ -50,7 +50,7 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 
 ## Gemini image models
 
-Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround` ([old routes](settings.md#former-image-routes)); others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
+Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `lookdev` and `turnaround`; others by role: `"roles": { "image": { "provider": "<gateway id>", "model": "google/gemini-3-pro-image" } }`. The route takes Google's grant and terms.
 
 | Model                           | Estimate at 1K / 2K / 4K | Ratios       |
 | ------------------------------- | ------------------------ | ------------ |

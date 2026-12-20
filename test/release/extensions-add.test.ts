@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { addExtension } from "../../src/commands/extensions.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
-import { chooseVersion, installCommand } from "../../src/extensions/add.ts";
+import { chooseVersion, installCommand, shellLine } from "../../src/extensions/add.ts";
 import type { AddDeps } from "../../src/commands/extensions.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -183,7 +183,7 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   assert.equal(headless.exitCode, 8);
   const pnpmAdd = [
     ...["pnpm", "add", "-D", "--allow-build", "native-a", "--allow-build", "native-b"],
-    ...["--allow-build", "!cbor-extract", `${PKG}@1.0.0`],
+    `${PKG}@1.0.0`,
   ];
   assert.deepEqual(installs, [pnpmAdd]);
   assert.deepEqual(installCommand("npm", PKG, "1.0.0", ["x"]), [
@@ -232,14 +232,13 @@ test("headless or pending confirmation leaves the pack installed and unlisted, a
   assert.equal(declined.error?.code, "confirmation_declined");
   assert.equal(JSON.parse(read())["extensions"]?.length ?? 0, 0);
 
-  // A build the project's pnpm-workspace.yaml already decided is left alone: no decline flag.
+  // A build the project's pnpm-workspace.yaml decides is left to it: core adds no flag of its own.
   useHeadless();
   await rm(join(project, "node_modules"), { recursive: true, force: true });
-  await writeFile(join(project, "pnpm-workspace.yaml"), "allowBuilds:\n  cbor-extract: true\n");
+  await writeFile(join(project, "pnpm-workspace.yaml"), "allowBuilds:\n  native-c: false\n");
   const decided = await add({});
-  const kept = [...pnpmAdd.slice(0, -3), `${PKG}@1.0.0`];
-  assert.deepEqual(installs.at(-1), kept);
-  assert.deepEqual((decided.fields as Doc)["installCommand"], kept);
+  assert.deepEqual(installs.at(-1), pnpmAdd);
+  assert.deepEqual((decided.fields as Doc)["installCommand"], pnpmAdd);
   await rm(join(project, "pnpm-workspace.yaml"));
 });
 
@@ -354,14 +353,12 @@ test("a failed install or a setup failing part-way still reports what happened",
   assert.deepEqual(step.ignoredBuilds, ["cbor-extract", "native-a", "sharp", "@scope/x"]);
   assert.deepEqual(step.allowCommand, [
     ...["pnpm", "add", "-D", "--allow-build", "native-a", "--allow-build", "native-b"],
-    ...["--allow-build", "!cbor-extract", "--allow-build", "sharp"],
+    ...["--allow-build", "cbor-extract", "--allow-build", "sharp"],
     ...["--allow-build", "@scope/x", `${PKG}@1.0.0`],
   ]);
-  // The reason's command runs as pasted into a shell: `!cbor-extract` is quoted.
-  assert.match(
-    step.reason,
-    / run pnpm add -D .* --allow-build '!cbor-extract' --allow-build sharp /,
-  );
+  assert.match(step.reason, / run pnpm add -D .* --allow-build cbor-extract --allow-build sharp /);
+  // The reason's command runs as pasted into a shell: an argument with a shell character is quoted.
+  assert.equal(shellLine(["pnpm", "add", "!x", "it's"]), `pnpm add '!x' 'it'\\''s'`);
   const b = broken.fields as Doc;
   assert.deepEqual(
     [b["package"], b["version"], b["packageManager"], b["installed"]],

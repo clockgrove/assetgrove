@@ -239,8 +239,6 @@ globalThis.fetch = (url, init) => String(url).endsWith("/@clockgrove%2fassetgrov
     assert.deepEqual(
       first.installCommand,
       ["pnpm", "add", "-D", ...allowed.flatMap((n) => ["--allow-build", n])].concat([
-        "--allow-build",
-        "!cbor-extract",
         `@clockgrove/assetgrove-search@${OWN_VERSION}`,
       ]),
     );

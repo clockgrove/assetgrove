@@ -41,7 +41,6 @@ import { lookSampleCommand } from "./look-sample.ts";
 import { lookSegmentCommand } from "./look-segment.ts";
 import { materialsCommand } from "./materials.ts";
 import { mcpCommand } from "./mcp.ts";
-import { migrateCommand } from "./migrate.ts";
 import { opCommand } from "./op.ts";
 import { opsCommand } from "./ops.ts";
 import { pickCommand } from "./pick.ts";
@@ -111,7 +110,6 @@ export const commands: readonly CommandSpec[] = [
   renditionCommand,
   deliverCommand,
   opsCommand,
-  migrateCommand,
   libraryCheckCommand,
   libraryRebuildCommand,
   libraryStatsCommand,

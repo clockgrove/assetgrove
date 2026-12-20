@@ -31,9 +31,7 @@ A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-prof
 
 ## Format lines
 
-The shared files carry a `format` line as their first field: `assetgrove-target-profile/2`, `assetgrove-style-bible/1` (in `BIBLE.md`'s front matter), `assetgrove-style-preset/1` and `assetgrove-recipe/1`. A missing, newer, older or unknown line exits 2 `format_unsupported` with `error.reason` `missing`, `too_new`, `too_old` or `unknown`. A target profile at `/1` is read as `/2`. Specs, briefs and other request inputs carry no format line.
-
-`assetgrove migrate <file> --kind <kind>` adds the line to a file without one and moves a target profile from `/1` to `/2`. `--kind` is `target-profile`, `style-bible`, `style-preset`, `recipe` or `settings`.
+The shared files carry a `format` line as their first field: `assetgrove-target-profile/2`, `assetgrove-style-bible/1` (in `BIBLE.md`'s front matter), `assetgrove-style-preset/1` and `assetgrove-recipe/1`. A missing, newer, older or unknown line exits 2 `format_unsupported` with `error.reason` `missing`, `too_new`, `too_old` or `unknown`. Specs, briefs and other request inputs carry no format line.
 
 ## Style bible
 

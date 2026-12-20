@@ -22,9 +22,14 @@ import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/
 import { stage } from "../../src/loop.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { loadReference, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
-import { defaultRoutes, LANDMARK_OPERATION, resolveRoute } from "../../src/routes.ts";
+import {
+  GPT_IMAGE_2_OUTPUT,
+  GPT_IMAGE_2_PRICING,
+  defaultRoutes,
+  LANDMARK_OPERATION,
+  resolveRoute,
+} from "../../src/routes.ts";
 import type { Routes } from "../../src/routes.ts";
-import { oldRoutes } from "../fixtures/former-routes.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { AssetSpec, Landmark } from "../../src/types.ts";
 import {
@@ -104,12 +109,25 @@ test("stage --dry-run lists the composition reference and its landmarks, plans t
 
 const NB3 = "google/gemini-nano-banana-3";
 const nb3: Routes = {
-  ...oldRoutes,
+  ...defaultRoutes,
   still: resolveRoute(
     { roles: {}, routes: { edit: { provider: "gw", model: NB3, styleReferences: 4 } } } as never,
     "edit",
     [{ id: "gw", adapter: gatewayAdapter }],
   ),
+};
+
+/** gpt-image-2 has no image model: its calls send the flat layout. */
+const flatRoutes: Routes = {
+  ...defaultRoutes,
+  still: {
+    model: "openai/gpt-image-2",
+    estimatedCostUsd: 0.5,
+    size: "1024x1024",
+    providerOptions: structuredClone(GPT_IMAGE_2_OUTPUT),
+    imagePricing: GPT_IMAGE_2_PRICING,
+    styleReferences: 4,
+  },
 };
 
 /** The still's image request on `routes`, with one style reference. */
@@ -164,7 +182,7 @@ test("Gemini route: the composition reference comes after the subject references
   const layout = Buffer.from(layoutPng());
   assert.deepEqual(Buffer.from(sent.references[2]!.bytes), layout);
 
-  const flat = await stillRequest(oldRoutes, spec());
+  const flat = await stillRequest(flatRoutes, spec());
   assert.equal(flat.parts, undefined);
   assert.deepEqual(Buffer.from(flat.references[2]!.bytes), layout);
   assert.equal(flat.references.length, 6, "subjects, composition, perspective, palette, style");
@@ -193,7 +211,7 @@ test("without a composition reference the still request is byte-for-byte #918's 
   });
   delete asked.providerOptions;
   assert.deepEqual(
-    [pin(await stillRequest(oldRoutes, plain)), pin(asked)],
+    [pin(await stillRequest(flatRoutes, plain)), pin(asked)],
     [
       "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
       "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
@@ -227,7 +245,7 @@ test("each landmark's found position and within or out go in the candidate's QA 
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: w.profile,
-    routes: oldRoutes,
+    routes: defaultRoutes,
     provider,
     providerName: "scripted",
     generators: imageGenerators,
@@ -321,7 +339,7 @@ test("a landmark found exactly its tolerance away is within, and one just past i
     provider,
     providerName: "scripted",
     budget: new Budget(1),
-    routes: oldRoutes,
+    routes: defaultRoutes,
   });
   // (30, 70) is 40 px from (30, 30).
   const check = async (tolerance: number) =>

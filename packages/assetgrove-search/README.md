@@ -24,7 +24,7 @@ npm install -D --save-exact @clockgrove/assetgrove@next
 npx assetgrove extensions add search
 ```
 
-It installs the pack at the version your core loads, proposes listing it under `extensions` in the developer settings and, once a person accepts that change, downloads the model. If the change waits on `npx assetgrove confirm <id>`, confirming only lists the pack: then run `npx assetgrove extensions setup search` to download the model. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run. Under pnpm the command allows this pack's `assetgrove.allowBuilds` and declines `cbor-extract` unless `pnpm-workspace.yaml` decides it.
+It installs the pack at the version your core loads, proposes listing it under `extensions` in the developer settings and, once a person accepts that change, downloads the model. If the change waits on `npx assetgrove confirm <id>`, confirming only lists the pack: then run `npx assetgrove extensions setup search` to download the model. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run. Under pnpm the command allows this pack's `assetgrove.allowBuilds`.
 
 ### Claude Code and the MCP server
 

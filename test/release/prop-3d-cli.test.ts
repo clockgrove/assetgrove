@@ -61,7 +61,7 @@ const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 const BENCH = { widthM: 1.2, heightM: 0.8, depthM: 0.5 };
 
 const profile3d = (model3d: Record<string, unknown> = {}) => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "synthetic-grove-props",
   license: "MIT",
   values: { creator: "Synthetic Grove" },

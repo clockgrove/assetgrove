@@ -22,6 +22,7 @@ import { pickRequest } from "../../src/commands/pick.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { FormatError } from "../../src/formats.ts";
 import { pick as handoffPick } from "../../src/handoff.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { loadProfile } from "../../src/inputs.ts";
@@ -377,7 +378,7 @@ test("write-families of a sprite-strip family writes the library per family, and
 });
 
 const profile3d = (): Record<string, unknown> => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "synthetic-grove-3d",
   license: "MIT",
   values: { creator: "Synthetic Grove" },
@@ -814,25 +815,28 @@ test("an asset id already carded at another folder exits 2 asset_conflict with n
   );
 });
 
-test("a /1 profile migrates to /2, a /2 profile accepts a library block, and both stage and pick", async () => {
+test("a /1 profile is refused; a /2 profile accepts a library block, stages and picks", async () => {
   const world = await gitWorld();
   const file = join(world.dir, "legacy.json");
-  await writeFile(file, JSON.stringify(world.profile));
-  assert.equal(world.profile.format, "assetgrove-target-profile/1");
-  const migrated = await cli(["migrate", file, "--kind", "target-profile", "--json"]);
-  assert.equal(migrated.code, 0, migrated.stderr);
-  assert.equal(doc(migrated)["format"], "assetgrove-target-profile/2");
-  const upgraded = JSON.parse(await text(file));
-  assert.equal(upgraded.format, "assetgrove-target-profile/2");
-  assert.equal(upgraded.name, world.profile.name);
-
-  // The /1 profile as it was still stages and picks.
-  const legacy = await stagedWorld();
-  const out = await picked(legacy.runDir, legacy.world.targetDir);
-  assert.equal(out["library"].assetId, "fern-shelter");
+  const legacy = { ...world.profile, format: "assetgrove-target-profile/1" };
+  await writeFile(file, JSON.stringify(legacy));
+  await assert.rejects(loadProfile(file), (error: unknown) => {
+    assert.ok(error instanceof FormatError, String(error));
+    assert.equal(error.code, "format_unsupported");
+    assert.equal(error.reason, "too_old");
+    return true;
+  });
+  world.profile = legacy;
+  const refused = await stage(world);
+  assert.equal(refused.code, 2, refused.stdout + refused.stderr);
+  assert.match(refused.stderr + refused.stdout, /format_unsupported/);
 
   // The /2 profile with a library block is accepted and its block used.
-  world.profile = { ...upgraded, library: { root: "assets", game: "custom-game", log: true } };
+  world.profile = {
+    ...legacy,
+    format: "assetgrove-target-profile/2",
+    library: { root: "assets", game: "custom-game", log: true },
+  };
   await writeFile(file, JSON.stringify(world.profile));
   assert.deepEqual((await loadProfile(file)).value.library, {
     root: "assets",

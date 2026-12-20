@@ -389,7 +389,11 @@ test("when the check objects only to compiler-written text, apply falls back to 
   for (const image of images) {
     const prompt = JSON.parse(image.slice("image:".length)) as string;
     assert.ok(!prompt.includes(negative), "the template's prompt, not the compiler's");
-    assert.equal(prompt, saved.prompts.images[0]);
+    // The labelled layout puts a "Reference image (...)" line per reference ahead of the prompt.
+    assert.equal(
+      prompt.replace(/^(Reference image \([^)]*\):[^\n]*\n)+/, ""),
+      saved.prompts.images[0],
+    );
   }
   const [first, second] = await provider.requests();
   assert.match(first!, /\[model-negative\][^\n]*\n<<<\ndo not imitate existing characters\n>>>/);

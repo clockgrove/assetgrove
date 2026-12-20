@@ -133,7 +133,7 @@ When several runs wait for a pick, send every run's `previews` and ask for every
 
 [The command reference](references/commands.md) lists every command with its options and MCP tool. Staging commands write under `.assetgrove/` in the working directory by default.
 
-Only these write into the target: `init`, `bible preset`, `migrate`, `pick`, `pick --batch`, `write-families`, `review`, `approve`, `card edit`, `card accept`, `library adopt`, `library rebuild`, `library labels` (with `--apply`), `storage set`, `storage fetch`, and `mcp` through the tools that serve them. `pick` of a turnaround run writes beside the bible.
+Only these write into the target: `init`, `bible preset`, `pick`, `pick --batch`, `write-families`, `review`, `approve`, `card edit`, `card accept`, `library adopt`, `library rebuild`, `library labels` (with `--apply`), `storage set`, `storage fetch`, and `mcp` through the tools that serve them. `pick` of a turnaround run writes beside the bible.
 
 ## Hand-off
 
