@@ -177,11 +177,12 @@ const { decodeImage, encodePng } = await import(pathToFileURL(${JSON.stringify(r
 export default {
   image(request) {
     // A request-change edit answers with the current version, keeping its size and transparency.
-    if (request.references?.[0] && request.prompt.startsWith("Reference image 1 is the current version"))
+    if (request.references?.[0] && request.prompt.includes("Reference image 1 is the current version"))
       return { images: [{ mediaType: "image/png", bytes: encodePng(decodeImage(request.references[0].bytes)) }] };
     const m = /frame (\\d+) of/.exec(request.prompt);
     return { images: [{ mediaType: "image/png", bytes: encodePng(drawSubject(96, m?.[1] ? Number(m[1]) : 0)) }] };
   },
+  decide() { return { answer: { type: "boolean", probability: 0 }, costUsd: 0.001 }; },
   vision() {
     return { text: JSON.stringify({
       prompt: "A friendly round icon, flat cel shading, bold outlines.",

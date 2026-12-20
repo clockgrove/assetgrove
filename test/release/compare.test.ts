@@ -1,5 +1,6 @@
 import "../fixtures/env.ts";
-import { approveProfile, ledgerPath } from "../fixtures/env.ts";
+import { approveProfile, ledgerPath, writeSettings } from "../fixtures/env.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -293,6 +294,20 @@ async function stageWorld(kind: "still" | "strip" = "strip") {
   return { world, flags };
 }
 
+/** Nano Banana 3 takes no seed; a seeded edit route is what records the variations' seeds. */
+const seedEdits = () =>
+  writeSettings({
+    routes: {
+      edit: {
+        ...{ provider: "scripted", model: "scripted/image", supportsSeed: true },
+        ...{
+          outputGrant: defaultRoutes.edit.outputGrant!,
+          estimatedCostUsd: defaultRoutes.edit.estimatedCostUsd,
+        },
+      },
+    },
+  });
+
 async function countingScript(dir: string) {
   const script = join(dir, "counting.mjs");
   const events = join(dir, "counting.events");
@@ -304,6 +319,7 @@ export default {
   paid: true,
   image: (r, i) => (appendFileSync(${JSON.stringify(events)}, "image\\n"), base.image(r, i)),
   vision: (r, i) => base.vision(r, i),
+  decide: (r, i) => base.decide(r, i),
   promptPolicy: () => ({ answer: { type: "boolean", probability: 0 } }),
 };`,
   );
@@ -314,6 +330,7 @@ export default {
 }
 
 test("vary makes variations of one candidate with a contact and a compare sheet; a repeat is reused", async () => {
+  seedEdits();
   const { world, flags } = await stageWorld("still");
   const provider = await countingScript(world.dir);
   const staged = await cli([
@@ -371,6 +388,7 @@ test(
   "vary sends its edit calls at once, with the serial run's variations and calls",
   OVERLAP_TIMEOUT,
   async () => {
+    seedEdits();
     const { world, flags } = await stageWorld("still");
     const held = join(world.dir, "held.mjs");
     const href = (p: string) => JSON.stringify(pathToFileURL(p).href);
