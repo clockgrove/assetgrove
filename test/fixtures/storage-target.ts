@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { DigitalSourceType } from "../../src/metadata.ts";
+import { parseDigitalSourceType, type DigitalSourceType } from "../../src/metadata.ts";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { parseCard } from "../../src/library/card.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
@@ -21,12 +21,15 @@ export function storageProfile() {
   return profile;
 }
 
+/** IPTC's digitalCapture source type, resolved from its code rather than written as a URI. */
+const DIGITAL_CAPTURE: DigitalSourceType = parseDigitalSourceType("digitalCapture") ?? "undeclared";
+
 /** Imports the synthetic sheet as `assetId` into `root`; the function returned hands off its idle family. */
 export async function importAsset(
   root: string,
   assetId: string,
   redistribution: "yes" | "no",
-  digitalSourceType: DigitalSourceType = "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+  digitalSourceType: DigitalSourceType = DIGITAL_CAPTURE,
 ) {
   const { importDir, grouping } = await importSheet({
     sheet: syntheticSheet().png,

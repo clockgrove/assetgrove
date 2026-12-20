@@ -38,6 +38,7 @@ interface FileRow {
   pinned: boolean;
   remote?: string;
   sha256: string;
+  size?: number;
 }
 
 /** A target with the synthetic asset handed off, or with only `card` written as its card. */
@@ -105,6 +106,18 @@ test("storage status --remote follows a private asset from not pushed to held to
   } finally {
     await chmod(join(a.dir, "sha256"), 0o755);
   }
+});
+
+test("storage status gives a private file's size from its matching bytes when the card records none", async () => {
+  const a = await privateAsset();
+  const card = join(a.root, "assets", "fern-idle.md");
+  const text = await readFile(card, "utf8");
+  const stripped = text.replace(/, size: \d+ \}/, " }");
+  assert.notEqual(stripped, text, "the card records a size to remove");
+  await writeFile(card, stripped);
+  assert.equal((await a.run(["storage", "push"])).error, undefined);
+  const row = (await status(a, "--remote")).row;
+  assert.deepEqual([row.state, row.remote, row.size], ["hydrated", "held", a.bytes.length]);
 });
 
 test("storage status gives a public asset's LFS state: hydrated and held, then a pointer once the local object is gone", async () => {

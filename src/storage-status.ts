@@ -187,8 +187,11 @@ export async function storageStatus(
     const files: FileStatus[] = [];
     for (const f of cardFiles(asset.cardPath, field, state.config.root)) {
       const here = existsSync(f.abs);
+      const bytes = here ? readFileSync(f.abs) : undefined;
       const matches =
-        here && createHash("sha256").update(readFileSync(f.abs)).digest("hex") === f.sha256;
+        bytes !== undefined && createHash("sha256").update(bytes).digest("hex") === f.sha256;
+      // The card may lack a size (media absent when the level was set); matching bytes give it.
+      const size = f.size ?? (matches ? bytes?.length : undefined);
       files.push({
         path: relPosix(targetDir, f.abs),
         sha256: f.sha256,
@@ -196,7 +199,7 @@ export async function storageStatus(
         cached: level === "private" && cacheHas(stateDir, f.sha256),
         pinned: pins.has(f.sha256),
         ...(here && !matches && { matches: false as const }),
-        ...(f.size !== undefined && { size: f.size }),
+        ...(size !== undefined && { size }),
       });
     }
     assets.push({ id: asset.id, level, files });
