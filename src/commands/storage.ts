@@ -414,12 +414,13 @@ export const storagePinCommand = defineCommand<PinArgs>({
   summary: "pin an asset's media: mark its objects to stay on this machine",
   details: `Marks the sha256 of each media file of the picked asset <asset> (its id) as pinned in
 <stateDir>/storage/pins.json. A pin is local to this machine and is not in the library. Returns asset
-and pinned (the sha256 newly pinned). An unknown asset exits 2. No model call, no spend.`,
+and pinned (the sha256 of each of its files, now pinned; pinning again changes nothing). An unknown asset exits 2. No model call, no spend.`,
   input: PIN_INPUT,
   positionals: [{ name: "asset" }],
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const pinned = pin(ctx.settings.stateDir, await assetHashes(args, ctx));
+    const pinned = await assetHashes(args, ctx);
+    pin(ctx.settings.stateDir, pinned);
     return {
       exitCode: 0,
       fields: { asset: args.asset, pinned },
@@ -433,13 +434,14 @@ export const storageUnpinCommand = defineCommand<PinArgs>({
   tool: "storage_unpin",
   summary: "unpin an asset's media: drop the mark storage pin set",
   details: `Removes the pin of each media file of the picked asset <asset> (its id) from
-<stateDir>/storage/pins.json. Returns asset and unpinned (the sha256 that were pinned). An unknown
+<stateDir>/storage/pins.json. Returns asset and unpinned (the sha256 of each of its files, now unpinned). An unknown
 asset exits 2. No model call, no spend.`,
   input: PIN_INPUT,
   positionals: [{ name: "asset" }],
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const unpinned = unpin(ctx.settings.stateDir, await assetHashes(args, ctx));
+    const unpinned = await assetHashes(args, ctx);
+    unpin(ctx.settings.stateDir, unpinned);
     return {
       exitCode: 0,
       fields: { asset: args.asset, unpinned },
