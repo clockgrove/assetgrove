@@ -12,7 +12,7 @@
  * selected placeholder, a third-party asset whose supplier's terms do not allow it, and what the
  * profile's `release` policy refuses, is a problem; a preview or a draft reports the same release findings without refusing on them.
  */
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
@@ -241,7 +241,8 @@ async function fetchVersion(mediaPath: string, sha256: string): Promise<string> 
   if (pointer?.oid !== sha256) return "";
   const workTree = lfsWorkTree(dirname(mediaPath));
   if (workTree === undefined) return "";
-  const rel = relative(workTree, resolve(mediaPath)).split(sep).join("/");
+  // lfsWorkTree gives a real path, so the media path is compared by its real path too.
+  const rel = relative(workTree, realpathSync(mediaPath)).split(sep).join("/");
   lfsFetch(workTree, [rel]);
   return mediaPath;
 }
