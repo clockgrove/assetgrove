@@ -28,6 +28,8 @@ async function doctor(
         stateDir,
         storage: {
           repositories: {},
+          fetch: "explicit",
+          cache: {},
           store: { use: "m" },
           stores: { m: { uri: R2, access: "read-write", auth } },
         },
@@ -98,6 +100,8 @@ test("a git store is asked without a clone, and its address is shown without a p
       stateDir,
       storage: {
         repositories: {},
+        fetch: "explicit",
+        cache: {},
         store: { use: "g" },
         stores: { g: { uri, access: "read-write", auth: { kind: "git" } } },
       },

@@ -43,6 +43,8 @@ const registeredSecret = (): boolean =>
     providers: {},
     storage: {
       repositories: {},
+      fetch: "explicit",
+      cache: {},
       stores: {
         m: {
           uri: R2,

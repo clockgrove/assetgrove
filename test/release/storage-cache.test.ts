@@ -104,7 +104,7 @@ async function privateAsset() {
   const dir = `${t.root}-media-store`;
   const storage = {
     store: { use: "media" },
-    stores: { media: { uri: pathToFileURL(dir).href } },
+    stores: { media: { uri: pathToFileURL(dir).href, auth: { kind: "local" as const } } },
   };
   writeSettings({ storage });
   const bytes = await readFile(join(t.root, MEDIA));
