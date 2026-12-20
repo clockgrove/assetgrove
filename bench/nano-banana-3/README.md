@@ -24,8 +24,6 @@ The checks: `still` and `edit`, `pixel-grid` after `regrid` at 64 px; `still` st
 - **Holds.** Nano Banana 3 sheet calls settled above their route's estimate, and the bench acknowledged 31 holds (recorded once each in the arm's results; the redone courier eight-2 run's file repeats 22 that earlier runs hold, because its restarted process had lost the list it had acknowledged, which the bench now keeps).
 - **Turnaround subject set** (`scripts/turnaround-subject-set.ts`). Each arm drew the same 37 sources, `bench/nano-banana-3/turnaround-{default,nano-banana-3}/set.json`. The `turnaround:not-subject` check judged all 50 cases 3 times each, with full agreement on both sets. It found no false passes on either set, 1 false fail on the default's set and none on Nano Banana 3's (`turnaround-{default,nano-banana-3}-measure.txt`). So both models drew the sources as asked. The script records no cost or time for the sources.
 
-Each script's header says how to re-measure.
-
 The walk sheets re-judged with newer decision models (#870): [`rejudge/`](rejudge/README.md).
 
 The best-against-best comparison that followed (#873), each model on its best settings: [`bench/best-vs-best/`](../best-vs-best/README.md#results).
