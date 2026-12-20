@@ -49,7 +49,7 @@ const LOCK_WAIT_MS = 30_000;
  * Runs `fn` holding the state lock, waiting while another process holds it (up to 30 s, then
  * `run_in_progress`). Synchronous, so a cache write stays one step.
  */
-function withStateLock<T>(stateDir: string, fn: () => T): T {
+export function withStateLock<T>(stateDir: string, fn: () => T): T {
   const path = join(stateDir, "storage", "state.lock");
   mkdirSync(join(stateDir, "storage"), { recursive: true, mode: 0o700 });
   const deadline = Date.now() + LOCK_WAIT_MS;

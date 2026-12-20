@@ -21,6 +21,7 @@ import {
   lfsHas,
   readFetchExclude,
 } from "../../src/storage-lfs.ts";
+import { evictVerified } from "../../src/commands/storage.ts";
 import { fetchFromStore } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
@@ -783,6 +784,76 @@ test("evict --cache keeps a pinned public object that git lfs prune would delete
   }
   assert.equal((await p.run(["storage", "evict", "--cache"]))["pruned"], true);
   assert.equal(existsSync(lfsObject(p.root, p.hex)), false);
+});
+
+test("evict --cache keeps a pinned public object where lfs.storage puts Git LFS's objects", async () => {
+  const p = await publicAsset();
+  await rename(join(p.root, ".git", "lfs"), join(p.root, ".git", "alt-lfs"));
+  git(p.root, ["config", "lfs.storage", "alt-lfs"]);
+  const object = join(
+    p.root,
+    ".git",
+    "alt-lfs",
+    "objects",
+    p.hex.slice(0, 2),
+    p.hex.slice(2, 4),
+    p.hex,
+  );
+  for (const [k, v] of [
+    ["lfs.fetchrecentrefsdays", "0"],
+    ["lfs.fetchrecentcommitsdays", "0"],
+    ["lfs.pruneoffsetdays", "0"],
+    ["lfs.fetchrecentalways", "false"],
+  ] as const)
+    git(p.root, ["config", k, v]);
+  await writeFile(join(p.root, MEDIA), "a newer version");
+  git(p.root, ["add", "-A"]);
+  git(p.root, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "y"]);
+  git(p.root, ["push", "-q", "origin", "HEAD"]);
+  await rm(join(stateDir, "storage"), { recursive: true, force: true });
+  pin(stateDir, [p.hex]);
+  try {
+    const r = await p.run(["storage", "evict", "--cache"]);
+    assert.equal(r["pruned"], true, JSON.stringify(r));
+    assert.equal(sha(await readFile(object)), p.hex);
+  } finally {
+    await rm(join(stateDir, "storage", "pins.json"), { force: true });
+  }
+});
+
+/** The public media of `p` as evict's checks found it: its size and mtime when it hashed to its sha256. */
+function checkedMedia(p: { root: string; hex: string; bytes: Buffer }) {
+  const abs = join(p.root, MEDIA);
+  const { size, mtimeMs } = statSync(abs);
+  return { file: { path: MEDIA, abs, sha256: p.hex, size, mtimeMs }, bytes: p.bytes };
+}
+
+test("evict leaves a public file saved after its check alone and lists it as skipped", async () => {
+  const p = await publicAsset();
+  const checked = checkedMedia(p);
+  await writeFile(join(p.root, MEDIA), "saved during the remote checks");
+  assert.deepEqual(evictVerified(p.root, stateDir, [checked], []), {
+    evicted: [],
+    skipped: [MEDIA],
+  });
+  assert.equal(await readFile(join(p.root, MEDIA), "utf8"), "saved during the remote checks");
+  assert.deepEqual(readFetchExclude(p.root), []);
+});
+
+test("evict skips a file pinned from another clone after its check, reading the pins again under the state lock", async () => {
+  const p = await publicAsset();
+  const checked = checkedMedia(p);
+  pin(stateDir, [p.hex]);
+  try {
+    assert.deepEqual(evictVerified(p.root, stateDir, [checked], []), {
+      evicted: [],
+      skipped: [MEDIA],
+    });
+  } finally {
+    await rm(join(stateDir, "storage", "pins.json"), { force: true });
+  }
+  assert.deepEqual(await readFile(join(p.root, MEDIA)), p.bytes);
+  assert.deepEqual(readFetchExclude(p.root), []);
 });
 
 test("storage fetch verifies every public object before writing any private file", async () => {

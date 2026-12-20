@@ -23,7 +23,7 @@ import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { machineFieldsOf, rewriteMachineFields, writeCard } from "../library/card.ts";
-import { findGitDir, lfsObjectPath } from "../library/lfs.ts";
+import { findGitDir, lfsMediaDir, lfsObjectPath } from "../library/lfs.ts";
 import { readLibrary } from "../library/maintain.ts";
 import { insideLibrary } from "../library/paths.ts";
 import type { LibraryState } from "../library/maintain.ts";
@@ -51,7 +51,14 @@ import {
   trackedOf,
 } from "../storage.ts";
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
-import { cacheRelease, cacheUnpinned, pin, readPins, unpin } from "../storage-cache.ts";
+import {
+  cacheRelease,
+  cacheUnpinned,
+  pin,
+  readPins,
+  unpin,
+  withStateLock,
+} from "../storage-cache.ts";
 import {
   dropFetchExclude,
   lfsEnsureHeld,
@@ -537,7 +544,7 @@ interface EvictArgs extends StorageArgs {
  * Runs `git lfs prune --verify-remote --verify-unreachable` in a work tree set up for LFS, which
  * keeps every object, reachable or not, that the remote does not hold; false when there is none.
  * Git LFS knows nothing of this machine's pins, so each pinned object here is linked aside first
- * and put back after the prune.
+ * and put back after the prune, in the object folder Git LFS uses (`lfs.storage` when set).
  */
 function lfsPrune(dir: string, pins: ReadonlySet<string>): boolean {
   const top = lfsWorkTree(dir);
@@ -546,12 +553,14 @@ function lfsPrune(dir: string, pins: ReadonlySet<string>): boolean {
     spawnSync("git", args, { cwd: top, encoding: "utf8", env: gitStoreEnv() });
   if (run(["config", "--get", "filter.lfs.clean"]).status !== 0) return false;
   const gitDir = findGitDir(top);
+  // Where Git LFS keeps the objects (lfs.storage honoured); the copies sit beside them, on the same disk.
+  const media = gitDir === undefined ? undefined : lfsMediaDir(gitDir);
   const aside =
-    gitDir === undefined ? undefined : join(gitDir, "lfs", "tmp", `pins-${process.pid}`);
+    media === undefined ? undefined : join(dirname(media), "tmp", `pins-${process.pid}`);
   const kept: Array<{ object: string; copy: string }> = [];
   if (aside !== undefined && gitDir !== undefined) {
     for (const oid of pins) {
-      const object = lfsObjectPath(gitDir, oid);
+      const object = lfsObjectPath(gitDir, oid, media);
       if (!existsSync(object)) continue;
       mkdirSync(aside, { recursive: true });
       const copy = join(aside, oid);
@@ -600,7 +609,8 @@ async function evictCache(args: EvictArgs, ctx: RunContext) {
     }
   }
   const released = cacheRelease(stateDir, held);
-  const pruned = lfsPrune(targetDir, readPins(stateDir));
+  // Under the state lock storage pin writes under, so no pin lands between the read and the prune.
+  const pruned = withStateLock(stateDir, () => lfsPrune(targetDir, readPins(stateDir)));
   const gitDir = join(stateDir, "storage", "git");
   const gitClone = existsSync(gitDir);
   await rm(gitDir, { recursive: true, force: true });
@@ -690,32 +700,78 @@ async function requireStoreCopies(
   }
 }
 
-/** Moves each file aside, then checks it is still a regular file with its recorded bytes; on any failure every file goes back. */
-function takeAside(files: EvictCandidate[]): Array<EvictCandidate & { aside: string }> {
-  const taken: Array<EvictCandidate & { aside: string }> = [];
-  try {
-    for (const f of files) {
-      const aside = `${f.abs}.${process.pid}.evict`;
-      renameSync(f.abs, aside);
-      taken.push({ ...f, aside });
-      if (lstatSync(aside).isSymbolicLink() || sha256Of(readFileSync(aside)) !== f.sha256) {
-        throw new StorageError(
-          "storage_checksum",
-          `refused: ${f.path} changed during the eviction; nothing was written`,
-          [f.path],
-        );
-      }
-    }
-  } catch (error) {
-    putBack(taken);
-    if (error instanceof StorageError) throw error;
-    throw new StorageError("storage_failed", `could not move the media aside: ${String(error)}`);
-  }
-  return taken;
+/** A file `storage evict` checked: the size and mtime it had when its bytes hashed to its sha256. */
+export interface VerifiedFile extends EvictCandidate {
+  size: number;
+  mtimeMs: number;
 }
 
-function putBack(taken: Array<{ abs: string; aside: string }>): void {
-  for (const t of taken) renameSync(t.aside, t.abs);
+/**
+ * The file as it is now, when it is a regular file whose bytes, read between two stats that agree,
+ * hash to `f.sha256`; undefined otherwise.
+ */
+function verifyFile(f: EvictCandidate): { file: VerifiedFile; bytes: Buffer } | undefined {
+  try {
+    const before = lstatSync(f.abs);
+    if (!before.isFile()) return undefined;
+    const bytes = readFileSync(f.abs);
+    const after = lstatSync(f.abs);
+    if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) return undefined;
+    if (sha256Of(bytes) !== f.sha256) return undefined;
+    return { file: { ...f, size: after.size, mtimeMs: after.mtimeMs }, bytes };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the file is still the one verified: its size, its mtime and the hash of its bytes. */
+function stillVerified(v: VerifiedFile): boolean {
+  const now = verifyFile(v);
+  return now !== undefined && now.file.size === v.size && now.file.mtimeMs === v.mtimeMs;
+}
+
+/**
+ * The writing step of `storage evict`, once the store holds every object. It holds the machine's
+ * state lock, the one `storage pin` writes pins.json under from any clone, and reads the pins again:
+ * a file pinned since the checks is skipped. Each file is checked again right before its pointer is
+ * renamed into place or it is deleted; one that changed since it was verified is left as it is and
+ * skipped. Returns the paths evicted and skipped.
+ */
+export function evictVerified(
+  targetDir: string,
+  stateDir: string,
+  publicFiles: Array<{ file: VerifiedFile; bytes: Uint8Array }>,
+  privateFiles: VerifiedFile[],
+): { evicted: string[]; skipped: string[] } {
+  return withStateLock(stateDir, () => {
+    const pins = readPins(stateDir);
+    const skipped = [...publicFiles.map((f) => f.file), ...privateFiles]
+      .filter((f) => pins.has(f.sha256))
+      .map((f) => f.path);
+    const pub = publicFiles.filter((f) => !pins.has(f.file.sha256));
+    const written = lfsWritePointers(
+      targetDir,
+      pub.map(({ file, bytes }) => ({
+        rel: file.path,
+        oid: file.sha256,
+        size: file.size,
+        unchanged: () => stillVerified(file),
+        bytes,
+      })),
+    );
+    skipped.push(...pub.map((f) => f.file.path).filter((p) => !written.includes(p)));
+    const deleted: string[] = [];
+    for (const f of privateFiles) {
+      if (pins.has(f.sha256)) continue;
+      if (!stillVerified(f)) {
+        skipped.push(f.path);
+        continue;
+      }
+      rmSync(f.abs, { force: true });
+      deleted.push(f.path);
+    }
+    return { evicted: [...written, ...deleted], skipped };
+  });
 }
 
 export const storageEvictCommand = defineCommand<EvictArgs>({
@@ -729,7 +785,8 @@ pointer, stages the pointer and adds the path to this clone's lfs.fetchexclude, 
 bring the bytes back. Everything is checked before anything is written: a pinned file exits 2
 storage_pinned; bytes that differ from the recorded sha256 (for a public file, the LFS pointer Git's index
 holds) exit 6 storage_checksum; a symbolic link, a path leading out of the library or a public path with a
-comma exits 2 storage_path_unsafe. Each file is hashed again as it is moved aside for the write. A file already a
+comma exits 2 storage_path_unsafe. The writes hold the state lock storage pin takes: a file pinned meanwhile, or one whose
+size, mtime or hash changed since its check (checked again just before its write), is left as it is and skipped. A file already a
 pointer or missing is skipped. Settings storage.lfs.access read-write (the default) runs git lfs push, which
 sends an object the server lacks; read only asks, and an object the server does not hold exits 6
 storage_missing (storage_denied, exit 2, when it refuses the question). A failed push exits 2 storage_failed.
@@ -838,11 +895,23 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
         targetDir,
         publicHere.map((f) => f.path),
       );
+      const checked = new Map<string, { file: VerifiedFile; bytes: Buffer }>();
+      for (const f of [
+        ...publicHere.map((f) => ({ ...f, abs: join(targetDir, f.path) })),
+        ...privateHere,
+      ]) {
+        const v = verifyFile({ path: f.path, abs: f.abs, sha256: f.sha256 });
+        if (v !== undefined) checked.set(f.path, v);
+      }
       const differ = [
         ...publicHere.filter(
-          (f) => f.matches === false || f.sha256 === "" || indexed.get(f.path) !== f.sha256,
+          (f) =>
+            f.matches === false ||
+            f.sha256 === "" ||
+            indexed.get(f.path) !== f.sha256 ||
+            !checked.has(f.path),
         ),
-        ...privateHere.filter((f) => sha256Of(readFileSync(f.abs)) !== f.sha256),
+        ...privateHere.filter((f) => !checked.has(f.path)),
       ].map((f) => f.path);
       if (differ.length > 0) {
         throw new StorageError(
@@ -851,38 +920,22 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
           differ,
         );
       }
-      if (privateHere.length > 0)
-        await requireStoreCopies(settings, stateDir, targetDir, privateHere);
-      const evict: LfsEvictFile[] = publicHere.map((f) => ({
-        rel: f.path,
-        oid: f.sha256,
-        bytes: readFileSync(join(targetDir, f.path)),
+      const publicChecked = publicHere.map((f) => checked.get(f.path)!);
+      const privateChecked = privateHere.map((f) => checked.get(f.path)!.file);
+      if (privateChecked.length > 0)
+        await requireStoreCopies(settings, stateDir, targetDir, privateChecked);
+      const evict: LfsEvictFile[] = publicChecked.map(({ file, bytes }) => ({
+        rel: file.path,
+        oid: file.sha256,
+        bytes,
       }));
       await lfsEnsureHeld(targetDir, evict, settings.lfs?.access ?? "read-write");
-      // The destructive step: each file is moved aside and checked again, so a change made
-      // during the remote checks is put back untouched and nothing is written.
-      const taken = takeAside([
-        ...publicHere.map((f) => ({
-          path: f.path,
-          abs: join(targetDir, f.path),
-          sha256: f.sha256,
-        })),
-        ...privateHere,
-      ]);
-      try {
-        lfsWritePointers(
-          targetDir,
-          evict.map((f) => ({ rel: f.rel, oid: f.oid, size: f.bytes.length })),
-        );
-      } catch (error) {
-        putBack(taken);
-        throw error;
-      }
-      for (const t of taken) rmSync(t.aside, { force: true });
-      const evicted = [...evict.map((f) => f.rel), ...privateHere.map((f) => f.path)];
+      const done = evictVerified(targetDir, stateDir, publicChecked, privateChecked);
+      const evicted = done.evicted;
       const skipped = [
         ...publicFiles.filter((f) => f.state !== "hydrated").map((f) => f.path),
         ...privateFiles.filter((f) => !privateHere.includes(f)).map((f) => f.path),
+        ...done.skipped,
       ];
       return {
         exitCode: 0,

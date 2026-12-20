@@ -5,6 +5,7 @@
  * work tree.
  */
 import { isGitMarker } from "../git-marker.ts";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -112,9 +113,25 @@ export function lfsPullCommand(target: string): string {
   }
 }
 
-/** Where Git LFS keeps the object `oid` inside `gitDir`. */
-export function lfsObjectPath(gitDir: string, oid: string): string {
-  return join(gitDir, "lfs", "objects", oid.slice(0, 2), oid.slice(2, 4), oid);
+/**
+ * The folder Git LFS keeps this clone's objects in, as Git LFS resolves it: `<lfs.storage>/objects`
+ * when `lfs.storage` is set (a relative path is inside `gitDir`), else `<gitDir>/lfs/objects`.
+ */
+export function lfsMediaDir(gitDir: string): string {
+  const set = spawnSync("git", ["--git-dir", gitDir, "config", "--get", "lfs.storage"], {
+    encoding: "utf8",
+  });
+  const storage = set.status === 0 ? set.stdout.trim() : "";
+  return join(storage === "" ? join(gitDir, "lfs") : resolve(gitDir, storage), "objects");
+}
+
+/** Where Git LFS keeps the object `oid` inside `gitDir`, or inside `mediaDir` (`lfsMediaDir`) when given. */
+export function lfsObjectPath(
+  gitDir: string,
+  oid: string,
+  mediaDir = join(gitDir, "lfs", "objects"),
+): string {
+  return join(mediaDir, oid.slice(0, 2), oid.slice(2, 4), oid);
 }
 
 const sha256Of = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");

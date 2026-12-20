@@ -9,6 +9,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -16,7 +17,13 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitReadOnlyEnv, gitStoreEnv } from "./env.ts";
-import { findGitDir, lfsObjectPath, parseLfsPointer, readMedia } from "./library/lfs.ts";
+import {
+  findGitDir,
+  lfsMediaDir,
+  lfsObjectPath,
+  parseLfsPointer,
+  readMedia,
+} from "./library/lfs.ts";
 import { StorageError } from "./storage.ts";
 
 export type LfsPresence = "held" | "missing" | "denied" | "unknown";
@@ -104,7 +111,9 @@ export async function lfsPathState(abs: string): Promise<{
   const gitDir = findGitDir(dirname(abs));
   let cached = false;
   if (gitDir !== undefined) {
-    const object = await readFile(lfsObjectPath(gitDir, oid)).catch(() => undefined);
+    const object = await readFile(lfsObjectPath(gitDir, oid, lfsMediaDir(gitDir))).catch(
+      () => undefined,
+    );
     cached = object !== undefined && createHash("sha256").update(object).digest("hex") === oid;
   }
   return { state: "hydrated", oid, size: bytes.length, cached };
@@ -114,7 +123,9 @@ export async function lfsPathState(abs: string): Promise<{
 export async function lfsLocalObject(dir: string, oid: string): Promise<number | undefined> {
   const gitDir = findGitDir(dir);
   if (gitDir === undefined || !/^[0-9a-f]{64}$/.test(oid)) return undefined;
-  const object = await readFile(lfsObjectPath(gitDir, oid)).catch(() => undefined);
+  const object = await readFile(lfsObjectPath(gitDir, oid, lfsMediaDir(gitDir))).catch(
+    () => undefined,
+  );
   return object !== undefined && createHash("sha256").update(object).digest("hex") === oid
     ? object.length
     : undefined;
@@ -380,17 +391,18 @@ export interface LfsObjectRef {
 function checkLocalObjects(repoDir: string, objects: LfsObjectRef[]): void {
   const gitDir = findGitDir(repoDir);
   if (gitDir === undefined) return;
+  const media = lfsMediaDir(gitDir);
   for (const { rel, oid } of objects) {
     let bytes: Buffer;
     try {
-      bytes = readFileSync(lfsObjectPath(gitDir, oid));
+      bytes = readFileSync(lfsObjectPath(gitDir, oid, media));
     } catch {
       continue;
     }
     if (createHash("sha256").update(bytes).digest("hex") !== oid) {
       throw new StorageError(
         "storage_checksum",
-        `the local LFS object of ${rel} does not match sha256 ${oid}: ${lfsObjectPath(gitDir, oid)}`,
+        `the local LFS object of ${rel} does not match sha256 ${oid}: ${lfsObjectPath(gitDir, oid, media)}`,
         [rel],
       );
     }
@@ -498,8 +510,9 @@ export async function lfsEnsureHeld(
   }
   const gitDir = findGitDir(repoDir);
   if (gitDir === undefined) throw new StorageError("storage_failed", "not a Git repository");
+  const media = lfsMediaDir(gitDir);
   for (const f of files) {
-    const path = lfsObjectPath(gitDir, f.oid);
+    const path = lfsObjectPath(gitDir, f.oid, media);
     mkdirSync(dirname(path), { recursive: true });
     let here: Buffer | undefined;
     try {
@@ -520,21 +533,50 @@ export async function lfsEnsureHeld(
 /**
  * Writes the LFS pointer of each file in its place, stages it and adds its path to
  * `lfs.fetchexclude`. The caller has made sure the server holds each object (`lfsEnsureHeld`).
+ * A file with `unchanged` is replaced only when it answers true, asked right before the pointer is
+ * renamed into place; one that answers false is left as it is. When staging fails, each replaced
+ * file given `bytes` gets them back. Returns the paths replaced.
  */
 export function lfsWritePointers(
   repoDir: string,
-  files: Array<{ rel: string; oid: string; size: number }>,
-): void {
-  if (files.length === 0) return;
-  const rels = files.map((f) => f.rel);
-  refuseCommas(workTreePaths(repoDir, rels));
+  files: Array<{
+    rel: string;
+    oid: string;
+    size: number;
+    unchanged?: () => boolean;
+    bytes?: Uint8Array;
+  }>,
+): string[] {
+  if (files.length === 0) return [];
+  refuseCommas(
+    workTreePaths(
+      repoDir,
+      files.map((f) => f.rel),
+    ),
+  );
+  const written: typeof files = [];
   for (const f of files) {
-    replaceAtomic(
-      join(repoDir, f.rel),
+    const path = join(repoDir, f.rel);
+    const temp = `${path}.${process.pid}.tmp`;
+    writeFileSync(
+      temp,
       `version https://git-lfs.github.com/spec/v1\noid sha256:${f.oid}\nsize ${f.size}\n`,
     );
+    if (f.unchanged !== undefined && !f.unchanged()) {
+      rmSync(temp, { force: true });
+      continue;
+    }
+    renameSync(temp, path);
+    written.push(f);
   }
+  const rels = written.map((f) => f.rel);
+  if (rels.length === 0) return [];
   const added = git(repoDir, ["--literal-pathspecs", "add", "--", ...rels], gitStoreEnv());
-  if (added.status !== 0) throw lfsFailed("add", added, rels);
+  if (added.status !== 0) {
+    for (const f of written)
+      if (f.bytes !== undefined) replaceAtomic(join(repoDir, f.rel), f.bytes);
+    throw lfsFailed("add", added, rels);
+  }
   addFetchExclude(repoDir, rels);
+  return rels;
 }
