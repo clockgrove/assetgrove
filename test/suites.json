@@ -175,6 +175,7 @@
   { "file": "test/release/frame-traits.test.ts", "suite": "release" },
   { "file": "test/release/frames.test.ts", "suite": "release" },
   { "file": "test/release/full-frame.test.ts", "suite": "release" },
+  { "file": "test/release/git-store.test.ts", "suite": "release" },
   { "file": "test/release/gitlfs.test.ts", "suite": "release" },
   { "file": "test/release/lfs-budget.test.ts", "suite": "release" },
   { "file": "test/release/handoff-doctor.test.ts", "suite": "release" },
