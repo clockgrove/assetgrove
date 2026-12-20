@@ -257,7 +257,7 @@ test("deliver fetches a public pointer under storage.fetch on-demand, and under 
   );
   const deliver = async (out: string) =>
     JSON.parse(
-      (await cli(["deliver", "--selection", selection, "--out", join(p.root, "..", out), "--json"]))
+      (await cli(["deliver", "--selection", selection, "--out", `${p.root}-${out}`, "--json"]))
         .stdout,
     ) as Run;
   await p.toPointer();
