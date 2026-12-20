@@ -11,10 +11,8 @@ import { fileAdapter, STORE_ERROR_KINDS, StoreError } from "@clockgrove/grovesto
 import type { StoreAdapter } from "@clockgrove/grovestore";
 import { planDelivery } from "../../src/delivery.ts";
 import { PROFILE_PATH } from "../../src/init.ts";
-import { parseCard } from "../../src/library/card.ts";
 import { readLibrary } from "../../src/library/maintain.ts";
 import { createLibraryReader } from "../../src/search/reader.ts";
-import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import {
   fetchFromStore,
   openStore,
@@ -25,13 +23,14 @@ import {
 } from "../../src/storage.ts";
 import type { StorageField } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { GAME, libraryProfile } from "../fixtures/library.ts";
-import { git, gitTarget } from "../fixtures/git.ts";
-import { syntheticSheet } from "../fixtures/sheet.ts";
-
+import { GAME } from "../fixtures/library.ts";
+import { git } from "../fixtures/git.ts";
 import { target } from "../fixtures/storage-target.ts";
 
 const MEDIA = "assets/fern-idle.png";
+const LOCAL = { kind: "local" as const };
+const GIT = { kind: "git" as const };
+const NONE = { kind: "none" as const };
 const PUBLIC_REMOTE = "https://git.example.test/studio/game.git";
 
 function publicSettings(): void {
@@ -227,9 +226,7 @@ function fileStore(root: string, extra: { access?: "read" } = {}) {
     dir,
     storage: {
       store: { use: "media" },
-      stores: {
-        media: { uri: pathToFileURL(dir).href, auth: { kind: "local" as const }, ...extra },
-      },
+      stores: { media: { uri: pathToFileURL(dir).href, auth: LOCAL, ...extra } },
     },
   };
 }
@@ -376,15 +373,12 @@ test("settings with nested storage folders or an unserved scheme are refused", a
   writeSettings({
     storage: {
       store: { use: "m" },
-      stores: { m: { uri: pathToFileURL(nested).href, auth: { kind: "local" } } },
+      stores: { m: { uri: pathToFileURL(nested).href, auth: LOCAL } },
     },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "settings_invalid");
   writeSettings({
-    storage: {
-      store: { use: "m" },
-      stores: { m: { uri: "ftp://example.test/x", auth: { kind: "none" } } },
-    },
+    storage: { store: { use: "m" }, stores: { m: { uri: "ftp://example.test/x", auth: NONE } } },
   });
   const refused = (await t.run(["storage", "push"])).error as { code: string; message: string };
   assert.equal(refused.code, "settings_invalid");
@@ -421,7 +415,7 @@ test("a new store under a symlink to the state directory, or in a child named ..
   const settings = (uri: string) => ({
     repositories: {},
     store: { use: "m" },
-    stores: { m: { uri, access: "read-write" as const, auth: { kind: "local" as const } } },
+    stores: { m: { uri, access: "read-write" as const, auth: LOCAL } },
   });
   const pair = [["stateDir", "stores.m"]];
   assert.deepEqual(
@@ -442,13 +436,7 @@ test("a store's scheme is read in any case: GIT: names a git store, refused when
   const settings = {
     repositories: { "git.example.test/studio/game": "public" as const },
     store: { use: "m" },
-    stores: {
-      m: {
-        uri: `GIT:${PUBLIC_REMOTE}`,
-        access: "read-write" as const,
-        auth: { kind: "git" as const },
-      },
-    },
+    stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const, auth: GIT } },
   };
   assert.throws(
     () => resolveStore(settings, stateDir, tmpdir()),
@@ -459,16 +447,11 @@ test("a store's scheme is read in any case: GIT: names a git store, refused when
 test("a store declared read is refused before its adapter opens", async () => {
   const t = await target("no");
   await t.handOff();
+  const auth = { kind: "keys" as const, env: { id: "KEY_ID", secret: "KEY_SECRET" } };
   writeSettings({
     storage: {
       store: { use: "m" },
-      stores: {
-        m: {
-          uri: "s3://bucket/media",
-          access: "read",
-          auth: { kind: "keys", env: { id: "KEY_ID", secret: "KEY_SECRET" } },
-        },
-      },
+      stores: { m: { uri: "s3://bucket/media", access: "read", auth } },
     },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "storage_denied");
@@ -479,9 +462,7 @@ test("storage whoami never prints a password in the store's address", async () =
   writeSettings({
     storage: {
       store: { use: "m" },
-      stores: {
-        m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git", auth: { kind: "git" } },
-      },
+      stores: { m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git", auth: GIT } },
     },
   });
   const r = await cli(["storage", "whoami", "--target", t.root, "--json"]);

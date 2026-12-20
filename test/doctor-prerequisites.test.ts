@@ -417,15 +417,10 @@ test("Git LFS installed does not depend on the target directory existing", async
 
 test("doctor checks the Git version for the git store and refuses store folders that share or nest", async () => {
   const S = await temp("assetgrove-doctor-roots-");
+  const auth = { kind: "local" as const };
   const storage = (folder: string) => ({
     repositories: {},
-    stores: {
-      m: {
-        uri: pathToFileURL(folder).href,
-        access: "read-write" as const,
-        auth: { kind: "local" as const },
-      },
-    },
+    stores: { m: { uri: pathToFileURL(folder).href, access: "read-write" as const, auth } },
     store: { use: "m" },
   });
   const check = (folder: string) =>

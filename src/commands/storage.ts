@@ -269,7 +269,8 @@ them. Media to fetch with no store named exits 2 storage_unset, and into a repos
 call public exits 2 restricted_media_public, before anything is written. Returns store (as for storage push), objects (the path relative to the target, sha256 and size of
 each file written), bytes written, fetched and present (paths relative to the target), and local.
 --dry-run reads only local files and never opens the store: it returns dryRun true, the objects it
-would write (their size is not known without the store, so none is given), bytes null, and present.
+would write (with the size the card records, when it does), bytes the sum of those sizes (null when
+a card records none for a file), and present.
 No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "target" },

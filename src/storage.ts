@@ -48,6 +48,7 @@ export type Visibility = "public" | "private";
 export interface StoredFile {
   path: string;
   sha256: string;
+  size?: number;
 }
 
 /** The card's `storage` field: the level, and for a restricted asset each of its media files. */
@@ -63,6 +64,7 @@ export const storageFieldSchema = z.strictObject({
       z.strictObject({
         path: z.string().min(1),
         sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a 64-hex sha256"),
+        size: z.number().int().nonnegative().optional(),
       }),
     )
     .optional(),
@@ -247,11 +249,11 @@ export function assetFiles(cardPath: string, resource: string, lockedSha256: str
   const dir = dirname(cardPath);
   const stem = basename(cardPath).replace(/\.md$/, "");
   const media = join(dir, ...resource.split("/"));
+  const mediaBytes = existsSync(media) ? readFileSync(media) : undefined;
   const files: StoredFile[] = [
-    {
-      path: resource,
-      sha256: existsSync(media) ? sha256(readFileSync(media)) : lockedSha256,
-    },
+    mediaBytes
+      ? { path: resource, sha256: sha256(mediaBytes), size: mediaBytes.length }
+      : { path: resource, sha256: lockedSha256 },
   ];
   let names: string[];
   try {
@@ -268,7 +270,7 @@ export function assetFiles(cardPath: string, resource: string, lockedSha256: str
     } catch {
       continue;
     }
-    if (!isText(bytes)) files.push({ path: name, sha256: sha256(bytes) });
+    if (!isText(bytes)) files.push({ path: name, sha256: sha256(bytes), size: bytes.length });
   }
   return files;
 }
@@ -435,6 +437,7 @@ export function relPosix(dir: string, path: string): string {
 export interface ResolvedFile {
   abs: string;
   sha256: string;
+  size?: number;
 }
 
 /**
@@ -462,7 +465,7 @@ export function cardFiles(cardPath: string, field: StorageField, root: string): 
         [file.path],
       );
     }
-    return { abs, sha256: file.sha256 };
+    return { abs, sha256: file.sha256, ...(file.size !== undefined && { size: file.size }) };
   });
 }
 
@@ -805,9 +808,9 @@ export interface FetchResult {
   fetched: string[];
   /** Files already here with the right bytes. */
   present: string[];
-  /** What was written, or with `dryRun` would be (its size unknown until read). */
+  /** What was written, or with `dryRun` would be (its size as the card records it). */
   objects: Array<{ abs: string; sha256: string; size?: number }>;
-  /** Bytes written; null with `dryRun`. */
+  /** Bytes written; with `dryRun` the sum of the card's sizes, null unless every file has one. */
   bytes: number | null;
 }
 
@@ -831,8 +834,15 @@ export async function fetchFromStore(
   if (needed.length === 0) return { fetched: [], present: held, objects: [], bytes: 0 };
   beforeWrite(needed.map((f) => f.abs));
   if (options.dryRun === true) {
-    const objects = needed.map((f) => ({ abs: f.abs, sha256: f.sha256 }));
-    return { fetched: [], present: held, objects, bytes: null };
+    const objects = needed.map(({ abs, sha256, size }) => ({
+      abs,
+      sha256,
+      ...(size !== undefined && { size }),
+    }));
+    const bytes = needed.every((f) => f.size !== undefined)
+      ? needed.reduce((n, f) => n + f.size!, 0)
+      : null;
+    return { fetched: [], present: held, objects, bytes };
   }
   const { store } = await open();
   const absent: string[] = [];

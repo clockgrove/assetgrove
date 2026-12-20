@@ -7,120 +7,63 @@ export interface FakeKey {
   forbid?: string[];
 }
 
-interface Request {
-  method: string;
-  hostname: string;
-  path: string;
-  query: Record<string, string | undefined>;
-  headers: Record<string, string>;
-  body?: unknown;
-}
-
-const VERBS: Record<string, string> = {
-  PUT: "PutObject",
-  HEAD: "HeadObject",
-  GET: "GetObject",
-  DELETE: "DeleteObject",
-};
-
-/** An aws-chunked body (the SDK's streamed checksum framing) as its payload bytes. */
-function unchunk(bytes: Buffer): Buffer {
-  const out: Buffer[] = [];
-  for (let at = 0; ; ) {
-    const eol = bytes.indexOf("\r\n", at);
-    const size = Number.parseInt(bytes.subarray(at, eol).toString(), 16);
-    if (size === 0) return Buffer.concat(out);
-    out.push(bytes.subarray(eol + 2, eol + 2 + size));
-    at = eol + 4 + size;
-  }
-}
-
 /**
- * An in-process S3 for the SDK's `requestHandler`: Put (with `if-none-match: *`), Head, Get, List,
- * Delete, GetBucketVersioning and STS GetCallerIdentity over objects by `bucket/key`. A request
- * needs a known key id in its Authorization header, and that key's session token. No signature is
- * checked. Every request is recorded.
+ * An in-process S3 for the SDK's `requestHandler`: objects by `bucket/key`, STS identity, and per-key
+ * session token, expiry and forbidden operations. No signature is checked; requests are recorded.
  */
-export class FakeS3 {
-  readonly objects = new Map<string, Buffer>();
-  readonly requests: Array<{
-    method: string;
-    host: string;
-    operation: string;
-    headers: Record<string, string>;
-  }> = [];
-  readonly keys: Record<string, FakeKey>;
-
-  constructor(keys: Record<string, FakeKey> = {}) {
-    this.keys = keys;
-  }
-
-  async handle(request: Request): Promise<{ response: object }> {
-    const { headers, query } = request;
-    const answer = (statusCode: number, body = "", extra = {}) => ({
+export function fakeS3(keys: Record<string, FakeKey> = {}) {
+  const objects = new Map<string, Buffer>();
+  const requests: Array<{ host: string; operation: string; headers: Record<string, string> }> = [];
+  // biome-ignore lint/suspicious/noExplicitAny: the SDK's HttpRequest
+  const handle = async ({ method, hostname, path, query, headers, body }: Record<string, any>) => {
+    const answer = (statusCode: number, text = "", extra = {}) => ({
       response: {
         statusCode,
-        headers: { "content-length": String(Buffer.byteLength(body)), ...extra },
-        body: Readable.from([Buffer.from(body)]),
+        headers: { "content-length": String(Buffer.byteLength(text)), ...extra },
+        body: Readable.from([Buffer.from(text)]),
       },
     });
-    const refuse = (statusCode: number, code: string) =>
-      answer(statusCode, `<Error><Code>${code}</Code></Error>`);
-    const sts = request.hostname.startsWith("sts.");
+    const refuse = (status: number, code: string) =>
+      answer(status, `<Error><Code>${code}</Code></Error>`);
+    const sts = hostname.startsWith("sts.");
     const operation = sts
       ? "GetCallerIdentity"
-      : query["list-type"] !== undefined
+      : "list-type" in query
         ? "ListObjectsV2"
-        : query["versioning"] !== undefined
-          ? "GetBucketVersioning"
-          : (VERBS[request.method] ?? request.method);
-    this.requests.push({ method: request.method, host: request.hostname, operation, headers });
+        : `${method[0]}${method.slice(1).toLowerCase()}Object`;
+    requests.push({ host: hostname, operation, headers });
     const id = /Credential=([^/]+)\//.exec(headers["authorization"] ?? "")?.[1] ?? "";
-    const key = this.keys[id];
+    const key = keys[id];
     if (key === undefined) return refuse(403, "InvalidAccessKeyId");
     if (key.expired) return refuse(400, "ExpiredToken");
-    if (key.sessionToken !== undefined && headers["x-amz-security-token"] !== key.sessionToken) {
+    if (key.sessionToken !== undefined && headers["x-amz-security-token"] !== key.sessionToken)
       return refuse(403, "InvalidAccessKeyId");
-    }
     if (key.forbid?.includes(operation)) return refuse(403, "AccessDenied");
     if (sts) return answer(200, `<Arn>arn:aws:iam::1:user/${id}</Arn>`);
-    const parts = decodeURIComponent(request.path).split("/").slice(1);
-    const host = request.hostname.split(".");
+    const parts = decodeURIComponent(path).split("/").slice(1);
+    const host = hostname.split(".");
     const bucket = host.length > 3 && host[1] !== "s3" ? host[0]! : parts.shift()!;
     const name = `${bucket}/${parts.join("/")}`;
-    if (operation === "GetBucketVersioning") return answer(200, "<VersioningConfiguration/>");
     if (operation === "ListObjectsV2") {
       const prefix = `${bucket}/${query["prefix"] ?? ""}`;
-      const keys = [...this.objects.keys()].filter((k) => k.startsWith(prefix));
-      const items = keys.map(
-        (k) => `<Contents><Key>${k.slice(bucket.length + 1)}</Key></Contents>`,
-      );
+      const items = [...objects.keys()]
+        .filter((k) => k.startsWith(prefix))
+        .map((k) => `<Contents><Key>${k.slice(bucket.length + 1)}</Key></Contents>`);
       return answer(200, `<ListBucketResult>${items.join("")}</ListBucketResult>`);
     }
     if (operation === "PutObject") {
-      if (headers["if-none-match"] === "*" && this.objects.has(name)) {
-        return refuse(412, "PreconditionFailed");
-      }
-      const raw = request.body;
-      const chunks = raw instanceof Uint8Array ? [Buffer.from(raw)] : [];
-      if (!chunks.length)
-        for await (const c of raw as AsyncIterable<Uint8Array>) chunks.push(Buffer.from(c));
-      const bytes = Buffer.concat(chunks);
-      this.objects.set(
-        name,
-        String(headers["content-encoding"]).includes("aws-chunked") ? unchunk(bytes) : bytes,
-      );
+      const chunks: Buffer[] = [];
+      const source = body instanceof Uint8Array ? [body] : (body as AsyncIterable<Uint8Array>);
+      for await (const c of source) chunks.push(Buffer.from(c));
+      objects.set(name, Buffer.concat(chunks));
       return answer(200, "", { etag: '"fake"' });
     }
-    if (operation === "DeleteObject") {
-      this.objects.delete(name);
-      return answer(204);
-    }
-    const object = this.objects.get(name);
+    const object = objects.get(name);
     if (object === undefined)
       return operation === "HeadObject" ? answer(404) : refuse(404, "NoSuchKey");
     const reply = answer(200, "", { "content-length": String(object.length) });
     if (operation === "GetObject") Object.assign(reply.response, { body: Readable.from([object]) });
     return reply;
-  }
+  };
+  return { objects, requests, handle };
 }
