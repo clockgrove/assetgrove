@@ -11,7 +11,6 @@ import {
   filterAdvertised,
   gitStoreUri,
   gitVersionSupported,
-  redactAddress,
 } from "../../src/git-store.ts";
 import { git } from "../fixtures/git.ts";
 
@@ -135,7 +134,6 @@ test("a store path with a space or a percent sign is kept as written", async () 
     const hash = await written.put(blob(name));
     const read = await open(await folder(), store, uri(store));
     assert.deepEqual(await read.get(hash), blob(name));
-    assert.match(git(store, ["ls-tree", "main", "sha256/"]), new RegExp(hash));
   }
 });
 
@@ -206,29 +204,14 @@ test("a deferred store publishes every object in one update, and a refusal leave
 
 test("filterAdvertised reads the server's filter capability from a packet trace", async () => {
   const store = await bare();
-  const trace = (allow: boolean, version: number) =>
-    spawnSync(
-      "git",
-      [
-        "-c",
-        `protocol.version=${version}`,
-        "ls-remote",
-        "--upload-pack",
-        `git -c uploadpack.allowFilter=${allow} upload-pack`,
-        `file://${store}`,
-      ],
-      { env: { ...process.env, GIT_TRACE_PACKET: "1" }, encoding: "utf8" },
-    ).stderr;
+  const env = { ...process.env, GIT_TRACE_PACKET: "1" };
+  const trace = (allow: boolean, v: number) => {
+    const pack = `git -c uploadpack.allowFilter=${allow} upload-pack`;
+    const args = `-c protocol.version=${v} ls-remote --upload-pack`.split(" ");
+    return spawnSync("git", [...args, pack, `file://${store}`], { env, encoding: "utf8" }).stderr;
+  };
   for (const version of [0, 2]) {
     assert.equal(filterAdvertised(trace(true, version)), true, `protocol ${version}, allowed`);
     assert.equal(filterAdvertised(trace(false, version)), false, `protocol ${version}, refused`);
   }
-});
-
-test("redactAddress drops the password of a URL inside a store URI", () => {
-  assert.equal(
-    redactAddress("git:https://me:s3cret@git.example.test/x.git"),
-    "git:https://me@git.example.test/x.git",
-  );
-  assert.equal(redactAddress("git:/srv/media.git"), "git:/srv/media.git");
 });

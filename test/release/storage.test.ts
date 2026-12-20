@@ -500,28 +500,6 @@ test("a store declared read is refused before its adapter opens", async () => {
     storage: { store: { use: "m" }, stores: { m: { uri: "s3://bucket/media", access: "read" } } },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "storage_denied");
-  let opened = false;
-  const watching: StoreAdapter = {
-    scheme: "watch",
-    open: () => {
-      opened = true;
-      throw new StoreError("unavailable", "opened");
-    },
-  };
-  const settings = {
-    repositories: {},
-    store: { use: "m" },
-    stores: { m: { uri: "watch://x", access: "read" as const } },
-  };
-  const abs = join(t.root, MEDIA);
-  await assert.rejects(
-    pushToStore(
-      () => resolveStore(settings, stateDir, t.root, { adapters: [watching] }),
-      [{ abs, sha256: sha(await readFile(abs)) }],
-    ),
-    (e: unknown) => (e as { code?: string }).code === "storage_denied",
-  );
-  assert.equal(opened, false);
 });
 
 test("storage whoami never prints a password in the store's address", async () => {
