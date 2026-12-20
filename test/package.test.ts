@@ -143,14 +143,20 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       { cwd: install },
     );
     await stat(join(install, "node_modules/.bin/assetgrove"));
-    // The ElevenLabs SDK, about 30,000 files, and the MP4 encoder are optional peers: a default
-    // install leaves them out. Each install line names the peer version, which must be the version
+    // The ElevenLabs SDK, about 30,000 files, the MP4 encoder and the AWS SDK peers (cloud SDK)
+    // are optional peers: a default install leaves them out. Each install line names the peer version, which must be the version
     // the tests run.
     const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-    for (const sdk of ["@elevenlabs/elevenlabs-js", "h264-mp4-encoder"]) {
+    for (const sdk of [
+      "@aws-sdk/client-s3",
+      "@aws-sdk/lib-storage",
+      "@elevenlabs/elevenlabs-js",
+      "h264-mp4-encoder",
+    ]) {
       assert.equal(existsSync(join(install, "node_modules", sdk)), false);
       assert.equal(manifest.peerDependencies[sdk], manifest.devDependencies[sdk]);
     }
+    assert.equal(existsSync(join(install, "node_modules/@aws-sdk")), false);
     const installed = join(install, "node_modules/@clockgrove/assetgrove");
     if (prebuilt) {
       // The installed package directory holds exactly the tarball's files.

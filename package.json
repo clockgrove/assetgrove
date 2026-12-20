@@ -122,10 +122,18 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
+    "@aws-sdk/client-s3": "3.1194.0",
+    "@aws-sdk/lib-storage": "3.1194.0",
     "@elevenlabs/elevenlabs-js": "2.81.0",
     "h264-mp4-encoder": "1.0.12"
   },
   "peerDependenciesMeta": {
+    "@aws-sdk/client-s3": {
+      "optional": true
+    },
+    "@aws-sdk/lib-storage": {
+      "optional": true
+    },
     "@elevenlabs/elevenlabs-js": {
       "optional": true
     },
@@ -135,6 +143,8 @@
   },
   "devDependencies": {
     "@audio/decode": "4.4.0",
+    "@aws-sdk/client-s3": "3.1194.0",
+    "@aws-sdk/lib-storage": "3.1194.0",
     "@babel/parser": "8.1.6",
     "@babel/types": "8.1.6",
     "@biomejs/biome": "2.6.10",
