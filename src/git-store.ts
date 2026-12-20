@@ -15,6 +15,7 @@ import {
   type StoreAdapter,
   type StoreBackend,
 } from "@clockgrove/grovestore";
+import { gitStoreEnv } from "./env.ts";
 
 /** The first Git with GIT_NO_LAZY_FETCH and --no-lazy-fetch. */
 export const GIT_MIN_VERSION = "2.45.0";
@@ -74,7 +75,7 @@ function runGit(
   args: readonly string[],
   options: { cwd?: string; env?: Record<string, string>; input?: Uint8Array; lazy?: boolean },
 ): Promise<Run> {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0", ...options.env };
+  const env = gitStoreEnv(options.env);
   for (const name of ["GIT_DIR", "GIT_WORK_TREE"]) delete env[name];
   if (!options.env?.["GIT_INDEX_FILE"]) delete env["GIT_INDEX_FILE"];
   if (options.lazy) delete env["GIT_NO_LAZY_FETCH"];

@@ -551,6 +551,14 @@ export function gitReadOnlyEnv(env: Env = process.env): Env {
   return { ...env, GIT_OPTIONAL_LOCKS: "0" };
 }
 
+/**
+ * The environment a `git` store call starts from: Git told never to prompt, with `extra` laid
+ * over it.
+ */
+export function gitStoreEnv(extra: Env = {}, env: Env = process.env): Env {
+  return { ...env, GIT_TERMINAL_PROMPT: "0", ...extra };
+}
+
 /** `$ASSETGROVE_CONFIG` when set (empty counts as unset). */
 export function configOverride(env: Env = process.env): string | undefined {
   return env["ASSETGROVE_CONFIG"] || undefined;
