@@ -251,7 +251,7 @@ export interface LedgerCall {
   costUsd: number;
   /** The reservation's route. */
   route: string;
-  /** The route's estimate the reservation recorded, else the reserved amount (older entries). */
+  /** The route's estimate the reservation recorded, else the reserved amount (a reservation that named none). */
   ceilingUsd: number;
   /** The provider's request ID its settlement records, when it records one. */
   requestId?: string;

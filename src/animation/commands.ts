@@ -176,27 +176,17 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
   }
   const byId = new Map(record.frames.map((f) => [f.id, f]));
   // The frames the family's last write made its strip from, in strip order, with the crop before
-  // removal the import kept for each (an import or write before #376 recorded neither).
-  const sourcesOf = (family: string): StripTarget["holeSources"] => {
-    const ids = (record.written ?? []).findLast((w) => w.families.includes(family))?.frames?.[
-      family
-    ];
-    if (ids === undefined) return undefined;
-    const sources = ids.map((id) => {
+  // removal the import kept for each.
+  const framesOf = (family: string): number[] =>
+    (record.written ?? []).findLast((w) => w.families.includes(family))?.frames[family] ?? [];
+  const sourcesOf = (family: string): StripTarget["holeSources"] =>
+    framesOf(family).map((id) => {
       const f = byId.get(id);
-      return f?.source !== undefined
-        ? { before: join(importDir, f.source), after: join(importDir, f.file) }
-        : undefined;
+      return f && { before: join(importDir, f.source), after: join(importDir, f.file) };
     });
-    return sources.some((x) => x !== undefined) ? sources : undefined;
-  };
   // The background each frame's matte removed, from the frame's own transforms.
   const backgroundsOf = (family: string): StripTarget["backgrounds"] => {
-    const ids = (record.written ?? []).findLast((w) => w.families.includes(family))?.frames?.[
-      family
-    ];
-    if (ids === undefined) return undefined;
-    const backgrounds = ids.map((id) => matteBackground(byId.get(id)?.transforms));
+    const backgrounds = framesOf(family).map((id) => matteBackground(byId.get(id)?.transforms));
     return backgrounds.some((x) => x !== undefined) ? backgrounds : undefined;
   };
   // A template the grouping declared for a family in the last write that wrote it, else the
@@ -231,7 +221,7 @@ export async function importTargets(importDir: string): Promise<StripTarget[]> {
     profile: record.profile,
     subject: record.subject ?? record.assetId,
     ...(record.gait !== undefined && { gait: record.gait }),
-    ...((h) => (h !== undefined ? { holeSources: h } : {}))(sourcesOf(family)),
+    holeSources: sourcesOf(family),
     ...((b) => (b !== undefined ? { backgrounds: b } : {}))(backgroundsOf(family)),
   }));
 }

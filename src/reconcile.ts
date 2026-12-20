@@ -91,7 +91,7 @@ export function isHeld(entry: ReconcileEntry): entry is HeldEntry {
 /** An estimate-sourced call reconcile settled to the provider's cost (`ReconcileEntry.corrected`). */
 export interface CorrectedCall {
   requestId: string;
-  route?: string;
+  route: string;
   /** The route's estimate, the most the call was to cost. */
   estimateUsd: number;
   /** What the ledger counted before. */
@@ -113,13 +113,13 @@ export interface ReconcileContext {
 interface PendingCall {
   requestId: string;
   ledgerUsd: number;
-  /** The ledger reservation; absent in older pending records. */
-  id?: string;
-  /** Where the ledger's cost came from; absent (older records) counts as the provider's. */
-  costSource?: "provider" | "estimate";
-  /** The call's route and its estimate, the most it may cost; absent in older pending records. */
-  route?: string;
-  ceilingUsd?: number;
+  /** The ledger reservation. */
+  id: string;
+  /** Where the ledger's cost came from. */
+  costSource: "provider" | "estimate";
+  /** The call's route and its estimate, the most it may cost. */
+  route: string;
+  ceilingUsd: number;
   /** The work item the reservation counted against; absent when it named none. */
   workItem?: string;
 }
@@ -413,13 +413,13 @@ async function perCall(
       if (retry) break;
       continue;
     }
-    if (call.costSource === "estimate" && call.id !== undefined) {
+    if (call.costSource === "estimate") {
       if (Math.abs(call.ledgerUsd - cost) > EPSILON) {
         ledger.settle(call.id, cost, { requestId: call.requestId });
         corrected.push({
           requestId: call.requestId,
-          ...(call.route !== undefined && { route: call.route }),
-          estimateUsd: call.ceilingUsd ?? call.ledgerUsd,
+          route: call.route,
+          estimateUsd: call.ceilingUsd,
           ledgerUsd: call.ledgerUsd,
           costUsd: cost,
         });
@@ -545,7 +545,7 @@ function capBroken(
       runId,
       how: "found",
       calls: raised.map((c) => ({
-        ...(c.route !== undefined && { route: c.route }),
+        route: c.route,
         estimateUsd: c.estimateUsd,
         costUsd: c.costUsd,
       })),
