@@ -38,20 +38,59 @@ export function gitVersionSupported(versionOutput: string): boolean {
   return true;
 }
 
-/** `git:<address>` to `<address>`. */
+/**
+ * `git:<address>` to `<address>`, the scheme matched in any case. A URL address is kept as written;
+ * a path or user@host:path is percent-decoded, since a URL parse encodes it (a space as %20).
+ */
 export function gitStoreAddress(uri: URL | string): string {
   const href = typeof uri === "string" ? uri : uri.href;
-  if (!href.startsWith("git:")) {
-    throw new StoreError("invalid_input", `Not a git store URI: ${href}`);
+  if (!/^git:/i.test(href)) {
+    throw new StoreError("invalid_input", `Not a git store URI: ${redactAddress(href)}`);
   }
-  const address = href.slice(4);
+  const raw = href.slice(4);
+  let address = raw;
+  if (!URL_FORM.test(raw)) {
+    try {
+      address = decodeURIComponent(raw);
+    } catch {
+      address = raw;
+    }
+  }
   if (!isAbsolute(address) && !URL_FORM.test(address) && !SCP.test(address)) {
     throw new StoreError(
       "invalid_input",
-      `A git store address is an absolute path, a URL or user@host:path, not "${address}"`,
+      `A git store address is an absolute path, a URL or user@host:path, not "${redactAddress(address)}"`,
     );
   }
   return address;
+}
+
+/**
+ * The `git:` URI for a Git address: an absolute path becomes a `file://` URL, so that its spaces,
+ * percent signs and other characters survive a URL parse and come back as they were written.
+ */
+export function gitStoreUri(address: string): string {
+  return `git:${isAbsolute(address) ? pathToFileURL(address).href : address}`;
+}
+
+/** A Git address or store URI with the password of any URL in it removed, to show. */
+export function redactAddress(text: string): string {
+  return text.replace(
+    /([a-z][a-z0-9+.-]*:\/\/)([^/@\s]*)@/gi,
+    (_, scheme: string, info: string) => {
+      const user = info.split(":")[0]!;
+      return `${scheme}${user === "" ? "" : `${user}@`}`;
+    },
+  );
+}
+
+/** True when a GIT_TRACE_PACKET trace shows the server advertising the `filter` capability. */
+export function filterAdvertised(trace: string): boolean {
+  return trace.split(/\r?\n/).some((line) => {
+    // What the client read (`<identity><`), not the local upload-pack's own trace.
+    const read = /packet:\s+(\S+)< (fetch=.*|.*\\0.*)$/.exec(line);
+    return read !== null && read[1] !== "upload-pack" && /[\s=]filter(?:[\s=]|$)/.test(read[2]!);
+  });
 }
 
 interface Run {
@@ -187,11 +226,15 @@ function remoteMessage(stderr: string, fallback: string): string {
 class GitStore implements StoreBackend {
   readonly #target: Address;
   readonly #dir: string;
+  readonly #deferred: boolean;
+  /** Objects written to the clone and not yet on the remote's main: path to blob id. */
+  readonly #staged = new Map<string, string>();
   #ready: Promise<void> | undefined;
 
-  constructor(target: Address, stateDir: string) {
+  constructor(target: Address, stateDir: string, deferred: boolean) {
     this.#target = target;
-    const key = createHash("sha256").update(target.address).digest("hex").slice(0, 16);
+    this.#deferred = deferred;
+    const key = createHash("sha256").update(target.cloneUrl).digest("hex").slice(0, 16);
     this.#dir = join(stateDir, "storage", "git", key);
   }
 
@@ -227,6 +270,35 @@ class GitStore implements StoreBackend {
     return this.#ready;
   }
 
+  /** The remote as shown in a message: no password. */
+  get #shown(): string {
+    return redactAddress(this.#target.address);
+  }
+
+  /**
+   * Refuses (unsupported) a server that does not advertise `filter`: it would ignore
+   * --filter=blob:none and send every blob. Asked before each transfer, not only the first.
+   * Returns the remote's main, undefined when it has none.
+   */
+  async #requireFilter(): Promise<string | undefined> {
+    const args = ["ls-remote"];
+    if (this.#target.local) args.push("--upload-pack", UPLOAD_PACK);
+    args.push(this.#target.cloneUrl, "refs/heads/main");
+    const run = await runGit(args, { env: { GIT_TRACE_PACKET: "1" } });
+    if (run.code !== 0) throw failure(args, run.stderr.replace(/^.*packet:.*$\r?\n?/gm, ""));
+    if (!filterAdvertised(run.stderr)) {
+      throw new StoreError(
+        "unsupported",
+        `${this.#shown} does not support partial clone (the filter capability), so the git store would download every object; use a host that does`,
+      );
+    }
+    return /^([0-9a-f]+)\trefs\/heads\/main$/m.exec(run.stdout.toString("utf8"))?.[1];
+  }
+
+  /**
+   * The blobless partial clone (what `clone --filter=blob:none --no-checkout` makes), set up to
+   * fetch only the store's branch, with no tags: a tag on a blob would bring the blob in.
+   */
   async #clone(): Promise<void> {
     const version = text(await git(["--version"]));
     if (!gitVersionSupported(version)) {
@@ -243,13 +315,19 @@ class GitStore implements StoreBackend {
     const parent = join(this.#dir, "..");
     await mkdir(parent, { recursive: true });
     const tmp = `${this.#dir}.tmp-${process.pid}-${randomBytes(4).toString("hex")}`;
-    const args = ["clone", "--quiet", "--filter=blob:none", "--no-checkout"];
-    if (this.#target.local) args.push("--upload-pack", UPLOAD_PACK);
     try {
-      await git([...args, this.#target.cloneUrl, tmp]);
-      if (this.#target.local) {
-        await git(["config", "remote.origin.uploadpack", UPLOAD_PACK], { cwd: tmp });
-      }
+      await git(["init", "--quiet", tmp]);
+      const config: Array<[string, string]> = [
+        ["core.repositoryformatversion", "1"],
+        ["extensions.partialClone", "origin"],
+        ["remote.origin.url", this.#target.cloneUrl],
+        ["remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"],
+        ["remote.origin.tagOpt", "--no-tags"],
+        ["remote.origin.promisor", "true"],
+        ["remote.origin.partialclonefilter", "blob:none"],
+      ];
+      if (this.#target.local) config.push(["remote.origin.uploadpack", UPLOAD_PACK]);
+      for (const [key, value] of config) await git(["config", key, value], { cwd: tmp });
       try {
         await rename(tmp, this.#dir);
       } catch (e) {
@@ -264,19 +342,41 @@ class GitStore implements StoreBackend {
     }
   }
 
+  /** Brings origin/main to the remote's main (gone when the remote's is) and returns it. */
   async #sync(): Promise<string | undefined> {
     await this.#prepare();
-    await git(["fetch", "--quiet", "origin"], { cwd: this.#dir });
-    const tip = await runGit(["rev-parse", "--verify", "-q", "refs/remotes/origin/main"], {
-      cwd: this.#dir,
-    });
+    const remote = await this.#requireFilter();
+    const cwd = this.#dir;
+    if (remote === undefined) {
+      await runGit(["update-ref", "-d", "refs/remotes/origin/main"], { cwd });
+      return undefined;
+    }
+    const run = await git(
+      ["fetch", "--quiet", "--prune", "--no-tags", "--filter=blob:none", "origin"],
+      { cwd },
+    );
+    if (/filtering not recognized by server/i.test(run.stderr)) {
+      throw new StoreError("unsupported", `${this.#shown} ignored the partial-clone filter`);
+    }
+    const tip = await runGit(["rev-parse", "--verify", "-q", "refs/remotes/origin/main"], { cwd });
     return tip.code === 0 ? text(tip) : undefined;
   }
 
+  /** Which of `paths` the tree of `tip` holds; `ls-tree` without -l reads no blob. */
+  async #present(tip: string | undefined, paths: readonly string[]): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    if (!tip || paths.length === 0) return found;
+    const run = await git(["ls-tree", "-z", tip, "--", ...paths], { cwd: this.#dir });
+    for (const line of run.stdout.toString("utf8").split("\0")) {
+      const m = /^\d+ blob ([0-9a-f]+)\t(.*)$/s.exec(line);
+      if (m) found.set(m[2]!, m[1]!);
+    }
+    return found;
+  }
+
   async #entry(tip: string | undefined, hash: string): Promise<string | undefined> {
-    if (!tip) return undefined;
-    const run = await git(["ls-tree", tip, "--", `sha256/${hash}`], { cwd: this.#dir });
-    return /^\d+ blob ([0-9a-f]+)\t/.exec(text(run))?.[1];
+    const path = `sha256/${hash}`;
+    return this.#staged.get(path) ?? (await this.#present(tip, [path])).get(path);
   }
 
   async has(hash: string): Promise<boolean> {
@@ -285,25 +385,50 @@ class GitStore implements StoreBackend {
 
   async get(hash: string): Promise<Uint8Array> {
     const oid = await this.#entry(await this.#sync(), hash);
-    if (!oid) throw new StoreError("not_found", `sha256/${hash} is not in ${this.#target.address}`);
+    if (!oid) throw new StoreError("not_found", `sha256/${hash} is not in ${this.#shown}`);
     const run = await git(["cat-file", "blob", oid], { cwd: this.#dir, lazy: true });
     return new Uint8Array(run.stdout);
   }
 
+  /** Writes the object into the clone; it reaches the remote now, or at publish() when deferred. */
   async put(hash: string, bytes: Uint8Array): Promise<void> {
-    let tip = await this.#sync();
-    const path = `sha256/${hash}`;
+    const tip = await this.#sync();
+    if (await this.#entry(tip, hash)) return;
+    const oid = text(await git(["hash-object", "-w", "--stdin"], { cwd: this.#dir, input: bytes }));
+    this.#staged.set(`sha256/${hash}`, oid);
+    if (!this.#deferred) await this.publish({ tip });
+  }
+
+  /**
+   * Puts every staged object on the remote's main in one commit and one push, rebuilt on the new tip
+   * after a non-fast-forward. A refusal leaves main as it was and throws forbidden with the host's
+   * message.
+   */
+  async publish(synced?: { tip: string | undefined }): Promise<void> {
+    if (this.#staged.size === 0) return;
+    let tip = synced ? synced.tip : await this.#sync();
     const cwd = this.#dir;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-      if (await this.#entry(tip, hash)) return;
-      const oid = text(await git(["hash-object", "-w", "--stdin"], { cwd, input: bytes }));
+      const there = await this.#present(tip, [...this.#staged.keys()]);
+      const adds = [...this.#staged].filter(([path]) => !there.has(path));
+      if (adds.length === 0) {
+        this.#staged.clear();
+        return;
+      }
       const index = join(cwd, ".git", `assetgrove-index-${randomBytes(6).toString("hex")}`);
       const env = { GIT_INDEX_FILE: index };
       let commit: string;
       try {
         if (tip) await git(["read-tree", tip], { cwd, env });
-        await git(["update-index", "--add", "--cacheinfo", `100644,${oid},${path}`], { cwd, env });
+        const info = adds.map(([path, oid]) => `100644 ${oid}\t${path}\n`).join("");
+        await git(["update-index", "--add", "--index-info"], {
+          cwd,
+          env,
+          input: Buffer.from(info),
+        });
         const tree = text(await git(["write-tree", "--missing-ok"], { cwd, env }));
+        const message =
+          adds.length === 1 ? `assetgrove: ${adds[0]![0]}` : `assetgrove: ${adds.length} objects`;
         const args = [
           "-c",
           "user.name=Assetgrove",
@@ -315,7 +440,7 @@ class GitStore implements StoreBackend {
           tree,
           ...(tip ? ["-p", tip] : []),
           "-m",
-          `assetgrove: ${path}`,
+          message,
         ];
         commit = text(await git(args, { cwd }));
       } finally {
@@ -324,7 +449,10 @@ class GitStore implements StoreBackend {
       const push = await runGit(["push", "--porcelain", "origin", `${commit}:refs/heads/main`], {
         cwd,
       });
-      if (push.code === 0) return;
+      if (push.code === 0) {
+        this.#staged.clear();
+        return;
+      }
       const out = push.stdout.toString("utf8");
       const rejected = out.split(/\r?\n/).find((l) => /\[(remote )?rejected\]/.test(l));
       if (!rejected) throw failure(["push"], push.stderr);
@@ -336,16 +464,37 @@ class GitStore implements StoreBackend {
         tip = await this.#sync();
         continue;
       }
+      this.#staged.clear();
       throw new StoreError("forbidden", remoteMessage(push.stderr, rejected.trim()));
     }
-    throw new StoreError("unavailable", `Could not push ${path}: the store kept moving`);
+    throw new StoreError("unavailable", `Could not push to ${this.#shown}: the store kept moving`);
   }
 }
 
-/** The adapter for `git:<address>`; clones live under `<stateDir>/storage/git`. */
-export function createGitAdapter(stateDir: string): StoreAdapter {
+/** The git adapter, and publish() for the objects its deferred stores staged. */
+export interface GitAdapter extends StoreAdapter {
+  publish(): Promise<void>;
+}
+
+/**
+ * The adapter for `git:<address>`; clones live under `<stateDir>/storage/git`. `deferred`: a put
+ * only stages its object, and publish() pushes all of them in one branch update, so a host that
+ * refuses one leaves the branch as it was.
+ */
+export function createGitAdapter(
+  stateDir: string,
+  options: { deferred?: boolean } = {},
+): GitAdapter {
+  const opened: GitStore[] = [];
   return {
     scheme: "git",
-    open: (uri) => new GitStore(parseAddress(uri), stateDir),
+    open: (uri) => {
+      const store = new GitStore(parseAddress(uri), stateDir, options.deferred === true);
+      opened.push(store);
+      return store;
+    },
+    async publish() {
+      for (const store of opened) await store.publish();
+    },
   };
 }

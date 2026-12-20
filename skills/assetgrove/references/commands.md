@@ -765,7 +765,7 @@ MCP tool: `storage_fetch`, arguments `target`, `profile`.
 storage whoami [--target <target directory>] [--json]
 ```
 
-Shows the identity the store uses and what it may do: `uri`, `scheme`, `identity`, `auth`, `access`, and each operation's state with how it was learned.
+Shows the identity the store uses and what it may do: `uri` (any password removed), `scheme`, `identity`, `auth`, `access`, and each operation's state with how it was learned.
 
 MCP tool: `storage_whoami`, arguments `target`.
 

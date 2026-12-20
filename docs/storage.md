@@ -65,13 +65,13 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 | `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the optional `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`, both 3.1194.0. |
 | `git:<Git address>`                          | The `git` store.                                                                             |
 
-A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another, are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
+A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for every check. A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another by real path (a folder not made yet by its nearest existing ancestor's), are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
 
 ## The git store
 
-Objects are `sha256/<hex>` on the store's `main` branch. It keeps a blobless partial clone (`--filter=blob:none --no-checkout`) under `<stateDir>/storage/git/` and fetches a blob only when asked to read it: every other Git call runs with lazy fetching off (`GIT_NO_LAZY_FETCH=1`). A local or `file://` store is cloned over `file://` with an upload-pack that allows filters.
+Objects are `sha256/<hex>` on the store's `main` branch. It keeps a blobless partial clone (`--filter=blob:none --no-checkout`) under `<stateDir>/storage/git/` and fetches a blob only when asked to read it: every other Git call runs with lazy fetching off (`GIT_NO_LAZY_FETCH=1`). It fetches only `main`, pruned when the remote's is deleted, and no tags (a tag on a blob would bring the blob in). Before each transfer it checks that the server advertises the `filter` capability and refuses (exit 2 `storage_failed`) one that does not, which would send every object. A local or `file://` store is cloned over `file://` with an upload-pack that allows filters; a path is kept as written, spaces and `%` included.
 
-A push builds its commit in a temporary index (`write-tree --missing-ok`), so it hydrates no other blob. On a non-fast-forward it rebuilds on the new tip, up to 10 tries.
+A push builds its commit in a temporary index (`write-tree --missing-ok`), so it hydrates no other blob. `storage push` stages every object it sends and publishes them in one commit and one branch update, so a host that refuses any of them leaves the branch as it was. On a non-fast-forward it rebuilds on the new tip, up to 10 tries.
 
 It needs Git 2.45.0 or later, the first with `GIT_NO_LAZY_FETCH`. `doctor`'s `git` prerequisite checks it and blocks `storage:git`.
 
@@ -82,9 +82,9 @@ Its identity is the address's user@host, else the local user. Its auth is `local
 No storage command calls a model or spends.
 
 - `storage set <asset> --level <level>` makes the asset's level stricter, lists its files in the card and adds them to the ignore block.
-- `storage push` checks each private asset's files against the card's sha256 and copies new ones to the store. It refuses a store declared `"access": "read"` (exit 2 `storage_denied`) before touching it. Local assets are never copied.
+- `storage push` checks each private asset's files against the card's sha256 and copies new ones to the store, each sent as a stream verified against that sha256, so a file changed meanwhile is refused (exit 6 `storage_checksum`) and never stored. It refuses a store declared `"access": "read"` (exit 2 `storage_denied`) before touching it. Local assets are never copied.
 - `storage fetch` asks the store only for the objects it needs and writes nothing unless every file verifies. It writes each private file that is missing here or differs from the card. Local assets are listed under `local` and not fetched.
-- `storage whoami` prints the store's URI, identity, auth kind and access, and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`).
+- `storage whoami` prints the store's URI (any password in it removed), identity, auth kind and access, and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`).
 
 A build with access runs `storage fetch` first, then reads the media as usual.
 

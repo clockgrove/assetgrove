@@ -1,7 +1,7 @@
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,14 @@ import { parseCard } from "../../src/library/card.ts";
 import { readLibrary } from "../../src/library/maintain.ts";
 import { createLibraryReader } from "../../src/search/reader.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
-import { fetchFromStore, openStore, storeErrorOf } from "../../src/storage.ts";
+import {
+  fetchFromStore,
+  openStore,
+  overlappingRoots,
+  pushToStore,
+  resolveStore,
+  storeErrorOf,
+} from "../../src/storage.ts";
 import type { StorageField } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { GAME, libraryProfile } from "../fixtures/library.ts";
@@ -448,4 +455,120 @@ test("a store's error kinds map to Assetgrove's codes", () => {
   );
   const plain = new Error("x");
   assert.equal(storeErrorOf(plain), plain);
+});
+
+test("a new store under a symlink to the state directory, or in a child named ..media, overlaps it", async (t) => {
+  const base = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-roots-")));
+  const state = join(base, "state");
+  mkdirSync(state);
+  const settings = (uri: string) => ({
+    repositories: {},
+    store: { use: "m" },
+    stores: { m: { uri, access: "read-write" as const } },
+  });
+  const pair = [["stateDir", "stores.m"]];
+  assert.deepEqual(
+    overlappingRoots(settings(pathToFileURL(join(state, "..media")).href), state),
+    pair,
+  );
+  assert.deepEqual(
+    overlappingRoots(settings(pathToFileURL(join(base, "state-media")).href), state),
+    [],
+  );
+  if (process.platform === "win32") return t.skip("no symlinks here");
+  symlinkSync(state, join(base, "alias"));
+  const aliased = settings(pathToFileURL(join(base, "alias", "new", "media")).href);
+  assert.deepEqual(overlappingRoots(aliased, state), pair);
+});
+
+test("a store's scheme is read in any case: GIT: names a git store, refused when public", () => {
+  const settings = {
+    repositories: { "git.example.test/studio/game": "public" as const },
+    store: { use: "m" },
+    stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const } },
+  };
+  assert.throws(
+    () => resolveStore(settings, stateDir, tmpdir()),
+    (e: unknown) => (e as { code?: string }).code === "restricted_media_public",
+  );
+});
+
+test("a store declared read is refused before its adapter opens", async () => {
+  const t = await target("no");
+  await t.handOff();
+  writeSettings({
+    storage: { store: { use: "m" }, stores: { m: { uri: "s3://bucket/media", access: "read" } } },
+  });
+  assert.equal((await t.run(["storage", "push"])).error?.code, "storage_denied");
+  let opened = false;
+  const watching: StoreAdapter = {
+    scheme: "watch",
+    open: () => {
+      opened = true;
+      throw new StoreError("unavailable", "opened");
+    },
+  };
+  const settings = {
+    repositories: {},
+    store: { use: "m" },
+    stores: { m: { uri: "watch://x", access: "read" as const } },
+  };
+  const abs = join(t.root, MEDIA);
+  await assert.rejects(
+    pushToStore(
+      () => resolveStore(settings, stateDir, t.root, { adapters: [watching] }),
+      [{ abs, sha256: sha(await readFile(abs)) }],
+    ),
+    (e: unknown) => (e as { code?: string }).code === "storage_denied",
+  );
+  assert.equal(opened, false);
+});
+
+test("storage whoami never prints a password in the store's address", async () => {
+  const t = await target("no");
+  writeSettings({
+    storage: {
+      store: { use: "m" },
+      stores: { m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git" } },
+    },
+  });
+  const r = await cli(["storage", "whoami", "--target", t.root, "--json"]);
+  assert.ok(!r.stdout.includes("s3cret") && !r.stderr.includes("s3cret"), r.stdout);
+  assert.equal(
+    (JSON.parse(r.stdout) as { uri: string }).uri,
+    "git:https://me@git.example.test/studio/art.git",
+  );
+});
+
+test("a file changed while it is pushed is storage_checksum and is never stored", async () => {
+  const t = await target("no");
+  const { storage } = fileStore(t.root);
+  const abs = join(t.root, "changing.bin");
+  await writeFile(abs, "card bytes");
+  const changing: StoreAdapter = {
+    scheme: "file",
+    open: async (uri, context) => {
+      const backend = await fileAdapter.open(uri, context);
+      return Object.assign(Object.create(backend) as typeof backend, {
+        has: async (hash: string) => {
+          await writeFile(abs, "other bytes");
+          return backend.has(hash);
+        },
+      });
+    },
+  };
+  const settings = {
+    repositories: {},
+    store: storage.store,
+    stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
+  };
+  const hash = sha(Buffer.from("card bytes"));
+  const resolveTarget = () => resolveStore(settings, stateDir, t.root, { adapters: [changing] });
+  await assert.rejects(pushToStore(resolveTarget, [{ abs, sha256: hash }]), (e: unknown) => {
+    assert.equal((e as { code?: string }).code, "storage_checksum");
+    return true;
+  });
+  const { store } = await resolveTarget().open();
+  assert.equal(await store.has(hash), false);
+  assert.equal(await store.has(sha(Buffer.from("other bytes"))), false);
 });

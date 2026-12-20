@@ -9,21 +9,25 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  createReadStream,
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { StoreRegistry, isStoreError } from "@clockgrove/grovestore";
+import { StoreError, StoreRegistry, isStoreError } from "@clockgrove/grovestore";
 import type { BlobStore, StoreAdapter, StoreErrorKind } from "@clockgrove/grovestore";
 import { z } from "zod";
 import { gitReadOnlyEnv } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
-import { createGitAdapter } from "./git-store.ts";
+import { isInside, realPathOf } from "./settings.ts";
+import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 
@@ -284,13 +288,13 @@ export function requirePrivateStore(store: string, dir: string, settings: Storag
   const same = (url: string) => {
     const other = remoteKey(url);
     if (key !== undefined || other !== undefined) return key === other;
-    const local = (address: string) => resolve(dir, address.replace(/^file:\/\//i, ""));
+    const local = (address: string) => resolve(dir, localPath(address) ?? address);
     return local(url) === local(store);
   };
   if (key !== undefined && visibilities(settings).get(key) === "public") {
     throw new StorageError(
       "restricted_media_public",
-      `refused: the settings call the store ${store} public; name a private repository in storage.store`,
+      `refused: the settings call the store ${redactAddress(store)} public; name a private repository in storage.store`,
     );
   }
   const result = git(dir, ["config", "--get-regexp", "^remote\\..*\\.(url|pushurl)$"]);
@@ -304,7 +308,7 @@ export function requirePrivateStore(store: string, dir: string, settings: Storag
   if (remotes.some(same)) {
     throw new StorageError(
       "restricted_media_public",
-      `refused: the store ${store} is a remote of this repository; name a separate private repository in storage.store`,
+      `refused: the store ${redactAddress(store)} is a remote of this repository; name a separate private repository in storage.store`,
     );
   }
 }
@@ -387,10 +391,36 @@ export function cardFiles(cardPath: string, field: StorageField, root: string): 
 /** The state directory's name among `storageRoots`. */
 const STATE_ROOT = "stateDir";
 
-/** The local folder a Git address or `file:` URI names; undefined for a remote one. */
+/** The local folder a Git address names; undefined for a remote one. */
 function localPath(address: string): string | undefined {
-  if (/^file:\/\//i.test(address)) return fileURLToPath(address);
+  if (/^file:\/\//i.test(address)) {
+    try {
+      return fileURLToPath(address);
+    } catch {
+      return undefined;
+    }
+  }
   return isAbsolute(address) ? address : undefined;
+}
+
+/**
+ * A store URI read once, as GroveStore reads it: its scheme in lower case and, for a `git` store,
+ * its Git address and, for a `git` or `file` store on this disk, its folder. Throws a StoreError
+ * (invalid_input) for a URI or Git address that cannot be read.
+ */
+function parseStoreUri(uri: string): { scheme: string; address?: string; local?: string } {
+  let url: URL;
+  try {
+    url = new URL(uri);
+  } catch (cause) {
+    throw new StoreError("invalid_input", "The store URI cannot be parsed", { cause });
+  }
+  const scheme = url.protocol.slice(0, -1).toLowerCase();
+  if (scheme === "file") return { scheme, local: fileURLToPath(url) };
+  if (scheme !== "git") return { scheme };
+  const address = gitStoreAddress(url);
+  const local = localPath(address);
+  return local === undefined ? { scheme, address } : { scheme, address, local };
 }
 
 /** The folders the settings keep data in, each with its name: the state directory and each local store. */
@@ -399,42 +429,38 @@ export function storageRoots(
   stateDir: string,
 ): Array<{ name: string; path: string }> {
   const roots = [{ name: STATE_ROOT, path: stateDir }];
-  const add = (name: string, path: string | undefined) => {
-    if (path !== undefined) roots.push({ name, path });
-  };
   for (const [name, { uri }] of Object.entries(settings.stores)) {
-    const path = uri.startsWith("git:") ? localPath(uri.slice(4)) : undefined;
-    add(`stores.${name}`, /^file:/i.test(uri) ? fileURLToPath(uri) : path);
+    let local: string | undefined;
+    try {
+      local = parseStoreUri(uri).local;
+    } catch {
+      local = undefined;
+    }
+    if (local !== undefined) roots.push({ name: `stores.${name}`, path: local });
   }
-  if (typeof settings.store === "string") add("store", localPath(settings.store));
+  if (typeof settings.store === "string") {
+    const local = localPath(settings.store);
+    if (local !== undefined) roots.push({ name: "store", path: local });
+  }
   return roots;
 }
 
-function realOrResolved(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return resolve(path);
-  }
-}
-
-/** Pairs of root names whose folders are the same or one inside the other. */
+/**
+ * Pairs of root names whose folders are the same or one inside the other, compared by real path:
+ * a folder not made yet by the real path of its nearest existing ancestor.
+ */
 export function overlappingRoots(
   settings: StorageSettings,
   stateDir: string,
 ): Array<[string, string]> {
   const roots = storageRoots(settings, stateDir).map((r) => ({
     ...r,
-    path: realOrResolved(r.path),
+    path: realPathOf(r.path),
   }));
-  const inside = (a: string, b: string) => {
-    const rel = relative(a, b);
-    return !rel.startsWith("..") && !isAbsolute(rel);
-  };
   const pairs: Array<[string, string]> = [];
   roots.forEach((a, i) => {
     for (const b of roots.slice(i + 1)) {
-      if (inside(a.path, b.path) || inside(b.path, a.path)) pairs.push([a.name, b.name]);
+      if (isInside(a.path, b.path) || isInside(b.path, a.path)) pairs.push([a.name, b.name]);
     }
   });
   return pairs;
@@ -464,21 +490,32 @@ export function storeErrorOf(error: unknown): Error {
 
 export interface OpenedStore {
   store: BlobStore;
+  /** The store's URI as the settings give it, without any password. */
   uri: string;
   access: "read" | "read-write";
+  /** Puts what a `git` store staged on its remote in one branch update; nothing for other stores. */
+  publish(): Promise<void>;
+}
+
+/** The store the settings name, checked and not yet opened. */
+export interface ResolvedStore {
+  /** The store's URI as the settings give it, without any password. */
+  uri: string;
+  access: "read" | "read-write";
+  open(): Promise<OpenedStore>;
 }
 
 /**
- * Opens the store the settings name: `storage_unset` when none, a refusal when it is public or a
- * remote of the target, when it is not defined, or when two roots overlap. `adapters` register after
- * the built-in ones and the Git one.
+ * The store the settings name, checked without touching it: `storage_unset` when none, a refusal
+ * when it is public or a remote of the target, when it is not defined, when its URI cannot be read,
+ * or when two roots overlap. `adapters` register after the built-in ones and the Git one.
  */
-export async function openStore(
+export function resolveStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
   options: { adapters?: StoreAdapter[] } = {},
-): Promise<OpenedStore> {
+): ResolvedStore {
   const named = settings.store;
   if (named === undefined) {
     throw new StorageError(
@@ -487,10 +524,12 @@ export async function openStore(
     );
   }
   let uri: string;
+  let shown: string;
   let access: OpenedStore["access"] = "read-write";
   if (typeof named === "string") {
     requirePrivateStore(named, targetDir, settings);
-    uri = `git:${named}`;
+    uri = gitStoreUri(named);
+    shown = redactAddress(`git:${named}`);
   } else {
     const entry = settings.stores[named.use];
     if (entry === undefined) {
@@ -498,8 +537,18 @@ export async function openStore(
         `storage.store names "${named.use}", which storage.stores does not define (defined: ${Object.keys(settings.stores).join(", ") || "none"})`,
       );
     }
-    ({ uri, access } = entry);
-    if (uri.startsWith("git:")) requirePrivateStore(uri.slice(4), targetDir, settings);
+    access = entry.access;
+    shown = redactAddress(entry.uri);
+    let parsed: ReturnType<typeof parseStoreUri>;
+    try {
+      parsed = parseStoreUri(entry.uri);
+    } catch (error) {
+      throw storeErrorOf(error);
+    }
+    if (parsed.address !== undefined) {
+      requirePrivateStore(parsed.address, targetDir, settings);
+      uri = gitStoreUri(parsed.address);
+    } else uri = entry.uri;
   }
   const overlaps = overlappingRoots(settings, stateDir);
   if (overlaps.length > 0) {
@@ -507,23 +556,47 @@ export async function openStore(
       `refused: these storage folders are the same or nested: ${overlaps.map((p) => p.join(" and ")).join("; ")}`,
     );
   }
-  try {
-    const registry = new StoreRegistry().registerAdapter(createGitAdapter(stateDir));
-    for (const adapter of options.adapters ?? []) registry.registerAdapter(adapter);
-    return { store: await registry.open(uri), uri, access };
-  } catch (error) {
-    throw storeErrorOf(error);
-  }
+  return {
+    uri: shown,
+    access,
+    async open() {
+      const git = createGitAdapter(stateDir, { deferred: true });
+      try {
+        const registry = new StoreRegistry().registerAdapter(git);
+        for (const adapter of options.adapters ?? []) registry.registerAdapter(adapter);
+        return {
+          store: await registry.open(uri),
+          uri: shown,
+          access,
+          publish: () => git.publish(),
+        };
+      } catch (error) {
+        throw storeErrorOf(error);
+      }
+    },
+  };
+}
+
+/** resolveStore, then opens the store. */
+export async function openStore(
+  settings: StorageSettings,
+  stateDir: string,
+  targetDir: string,
+  options: { adapters?: StoreAdapter[] } = {},
+): Promise<OpenedStore> {
+  return resolveStore(settings, stateDir, targetDir, options).open();
 }
 
 /**
  * Copies each file into the store after checking it matches its recorded sha256 (exit 6
- * `storage_checksum` naming the ones that do not). `open` is called only when there are files; a
- * `read` store is refused (`storage_denied`) before any call to it. Returns the sha256 of each file
+ * `storage_checksum` naming the ones that do not). The store is resolved only when there are files;
+ * a `read` store is refused (`storage_denied`) before it is opened. Each file is sent as a stream
+ * GroveStore verifies against the card's sha256, so bytes changed meanwhile are never stored; a
+ * `git` store's objects go to its branch in one update at the end. Returns the sha256 of each file
  * the store did not hold before.
  */
 export async function pushToStore(
-  open: () => Promise<Pick<OpenedStore, "store" | "access">>,
+  resolveTarget: () => Pick<ResolvedStore, "uri" | "access" | "open">,
   files: ResolvedFile[],
 ): Promise<string[]> {
   const missing = files.filter((f) => !existsSync(f.abs)).map((f) => f.abs);
@@ -539,20 +612,24 @@ export async function pushToStore(
     );
   }
   if (files.length === 0) return [];
-  const { store, access } = await open();
-  if (access === "read") {
+  const target = resolveTarget();
+  if (target.access === "read") {
     throw new StorageError(
       "storage_denied",
-      `refused: the store ${store.uri} is declared "access": "read"`,
+      `refused: the store ${target.uri} is declared "access": "read"`,
     );
   }
+  const { store, publish } = await target.open();
   const added: string[] = [];
   try {
     for (const file of new Map(files.map((f) => [f.sha256, f])).values()) {
       if (await store.has(file.sha256)) continue;
-      await store.putFile(file.abs);
+      const { size } = statSync(file.abs);
+      const stream = Readable.toWeb(createReadStream(file.abs)) as ReadableStream<Uint8Array>;
+      await store.putStream(file.sha256, stream, { size });
       added.push(file.sha256);
     }
+    await publish();
   } catch (error) {
     throw storeErrorOf(error);
   }

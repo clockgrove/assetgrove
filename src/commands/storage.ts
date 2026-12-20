@@ -26,6 +26,7 @@ import {
   isRestricted,
   openStore,
   pushToStore,
+  resolveStore,
   readStorageField,
   relPosix,
   requireNotPublic,
@@ -214,12 +215,12 @@ Returns pushed (the sha256 of each new object) and assets. No model call, no spe
   async run(args, ctx) {
     const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
-    const open = () => openStore(settings, ctx.settings.stateDir, targetDir);
+    const resolveTarget = () => resolveStore(settings, ctx.settings.stateDir, targetDir);
     const assets = restricted(await readLibrary(profile, targetDir)).filter(
       (a) => a.level === "private",
     );
     const pushed = await pushToStore(
-      open,
+      resolveTarget,
       assets.flatMap((a) => a.files),
     );
     return {
@@ -272,8 +273,8 @@ export const storageWhoamiCommand = defineCommand<WhoamiArgs>({
   name: "storage whoami",
   tool: "storage_whoami",
   summary: "show the identity the store uses and what it may do",
-  details: `Opens the store settings storage.store names and asks it who it is acting as. Returns uri,
-scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
+  details: `Opens the store settings storage.store names and asks it who it is acting as. Returns uri
+(any password in it removed), scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
 read-write), operations (put, get, has, list, remove and share, each with its state, allowed,
 denied, unsupported or unknown, and learnedBy: adapter, probe or credential) and, when the store
 knows it, versioning. --target is only where a Git store is checked against the repository's
