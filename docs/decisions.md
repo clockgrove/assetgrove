@@ -545,7 +545,7 @@ Hand-off signs a C2PA manifest into every PNG, JPEG and WebP it writes, and read
 
 ## No native builds in core's install
 
-pnpm 11 and later exit 1 on a build script no one approved, and a consumer's pnpm never reads core's own `allowBuilds`. So no package in core's production dependency tree may have a `preinstall`, `install` or `postinstall` script, or a `binding.gyp`. A dependency that needs a native build, even an optional one, is a dependency core does not take. `test/package.test.ts` installs the packed tarball with pnpm into a fresh project with an empty lockfile. It expects exit 0, no ignored-build notice and no build script in the installed tree. Packs' own native builds are theirs to declare (`allowBuilds`, #969). `extensions add` still declines `cbor-extract` under pnpm for projects that hold core 0.3.9 or older.
+pnpm 11 and later exit 1 on a build script no one approved, and a consumer's pnpm never reads core's own `allowBuilds`. So no package in core's production dependency tree may have a `preinstall`, `install` or `postinstall` script, or a `binding.gyp`. A dependency that needs a native build, even an optional one, is a dependency core does not take. `test/package.test.ts` installs the packed tarball with pnpm into a fresh project with an empty lockfile. It expects exit 0, no ignored-build notice and no build script in the installed tree. Packs' own native builds are theirs to declare (`allowBuilds`, #969).
 
 ## The Web Annotation subset is validated by zod
 
