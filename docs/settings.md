@@ -211,17 +211,6 @@ A local-only setup is in [models.md](models.md#local-only-recipe).
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
 - `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions.md#stage-keeps-nano-banana-3s-own-transparency-1013-2026-12-12)). Core default: `true` on Nano Banana 3.
 
-### Former image routes
-
-Gateway: [#991](decisions.md#nano-banana-3-is-the-default-for-still-sheet-and-edit-991-2026-12-11), [#1020](decisions.md#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround-1020-2026-12-12). gpt-image-2's `sheet` keeps 1536x1024:
-
-```json
-"routes":{"still":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
-"sheet":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},
-"edit":{"provider":"vercel-ai-gateway","model":"bfl/flux-kontext-pro"},
-"lookdev":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"},"turnaround":{"provider":"vercel-ai-gateway","model":"openai/gpt-image-2"}}
-```
-
 ## Caps and ledger
 
 Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would pass a cap is refused first.

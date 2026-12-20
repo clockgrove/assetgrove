@@ -158,7 +158,7 @@ test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks n
 });
 
 test("gpt-image-2, which refuses a transparent background, asks exactly as before even with nativeAlpha set", async () => {
-  const gptRoute = { provider: GATEWAY, model: "openai/gpt-image-2" };
+  const gptRoute = { provider: GATEWAY, model: "openai/gpt-image-2", estimatedCostUsd: 1 };
   const gpt = (nativeAlpha?: boolean): Routes => ({
     ...defaultRoutes,
     still: resolveRoute(

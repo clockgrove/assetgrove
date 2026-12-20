@@ -117,29 +117,36 @@ test("settings show prices each Nano Banana 3 default at its size tier, with its
   assert.deepEqual([pick("still")["quality"], pick("still")["references"]], [null, 0]);
 });
 
-test("a route setting still picks gpt-image-2 for still and sheet and Flux Kontext Pro for edit, each with its own prices, options and terms", () => {
+test("a route setting picks Gemini 3 Pro Image for still, sheet and edit, each at its own size tier, estimate and terms", () => {
   const gateway = "vercel-ai-gateway";
+  const pro = "google/gemini-3-pro-image";
   const routes = {
-    still: { provider: gateway, model: "openai/gpt-image-2" },
-    sheet: { provider: gateway, model: "openai/gpt-image-2" },
-    edit: { provider: gateway, model: "bfl/flux-kontext-pro" },
-    lookdev: { provider: gateway, model: "openai/gpt-image-2" },
-    turnaround: { provider: gateway, model: "openai/gpt-image-2" },
+    still: { provider: gateway, model: pro, size: "1024x1024" },
+    sheet: { provider: gateway, model: pro, size: "1536x1024" },
+    edit: { provider: gateway, model: pro },
   };
   const at = (op: string) => {
     const r = resolveRoute({ roles: {}, routes }, op, [{ id: gateway, adapter: gatewayAdapter }]);
-    const quality = r.providerOptions?.["openai"]?.["quality"];
     const usd = Math.round(r.estimatedCostUsd * 1e6) / 1e6;
-    return [r.model, r.size, usd, quality, r.supportsSeed, r.outputGrant?.license, r.inputShaped];
+    return [r.model, r.size, usd, r.supportsSeed, r.outputGrant?.license, r.inputShaped];
   };
-  const [gpt, grant] = ["openai/gpt-image-2", "LicenseRef-openai-api"];
-  assert.deepEqual(at("still"), [gpt, "1024x1024", 0.48576, "high", undefined, grant, undefined]);
-  assert.deepEqual(at("sheet"), [gpt, "1536x1024", 0.60576, "high", undefined, grant, undefined]);
-  const flux = ["bfl/flux-kontext-pro", undefined, 0.05, undefined, true, "LicenseRef-bfl-api"];
-  assert.deepEqual(at("edit"), [...flux, undefined]);
-  // #1020: lookdev and turnaround on gpt-image-2 as before, with no thinking level.
-  for (const op of ["lookdev", "turnaround"])
-    assert.deepEqual(at(op), [gpt, "1024x1024", 0.48576, "high", undefined, grant, undefined]);
+  assert.deepEqual(at("still"), [
+    pro,
+    "1024x1024",
+    0.231296,
+    false,
+    "LicenseRef-google-api",
+    undefined,
+  ]);
+  assert.deepEqual(at("sheet"), [
+    pro,
+    "1536x1024",
+    0.231296,
+    false,
+    "LicenseRef-google-api",
+    undefined,
+  ]);
+  assert.deepEqual(at("edit"), [pro, undefined, 0.231296, false, "LicenseRef-google-api", true]);
 });
 
 test("with no route settings, lookdev and turnaround run on Nano Banana 3 at low thinking, and turnaround's dry run names both (#1020)", async () => {

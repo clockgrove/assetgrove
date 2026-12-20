@@ -27,7 +27,6 @@ import { commandIdentity, scriptIdentity } from "../../src/approvals.ts";
 import type { CommandIdentity, CommandKind } from "../../src/approvals.ts";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { formatLine } from "../../src/formats.ts";
-import { FORMER_IMAGE_ROUTES } from "./former-routes.ts";
 
 const FORMAT = formatLine("settings");
 
@@ -87,8 +86,7 @@ const approvedCommands: Array<{ hash: string; kind: string; argv: string[]; cwd:
 
 /**
  * Writes the base settings (format, stateDir, the scripted provider's limit, headless with
- * `HEADLESS_OPERATOR` and the commands `approve` approved) with `settings` over them. On the
- * scripted provider alone, with no routes set, image routes are `FORMER_IMAGE_ROUTES`.
+ * `HEADLESS_OPERATOR` and the commands `approve` approved) with `settings` over them.
  */
 export function writeSettings(settings: Settings): Settings {
   return save({
@@ -96,8 +94,6 @@ export function writeSettings(settings: Settings): Settings {
     stateDir,
     headless: { operator: HEADLESS_OPERATOR },
     providers: { scripted: { limit: { ...SCRIPTED_LIMIT } } },
-    ...(Object.keys(settings["providers"] ?? { scripted: 1 }).join() === "scripted" &&
-      settings["routes"] === undefined && { routes: structuredClone(FORMER_IMAGE_ROUTES) }),
     ...(approvedCommands.length > 0 && {
       commands: { approved: approvedCommands.map((c) => ({ ...c })) },
     }),

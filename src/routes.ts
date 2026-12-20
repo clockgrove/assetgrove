@@ -666,23 +666,6 @@ function withModelOutput(route: Route, role: string | undefined): void {
   route.imagePricing ??= GPT_IMAGE_2_PRICING;
 }
 
-/** A `gpt-image-2` route's fields at `size`: its options, prices and worst-case plan estimate. */
-function gptImage2(
-  size: string,
-): Pick<Route, "estimatedCostUsd" | "size" | "providerOptions" | "imagePricing"> {
-  return {
-    estimatedCostUsd: imagePricingForecastUsd(GPT_IMAGE_2_PRICING, {
-      promptBytes: IMAGE_PLAN_PROMPT_BYTES,
-      references: GPT_IMAGE_2_PRICING.maxReferences,
-      size,
-      quality: "high",
-    }),
-    size,
-    providerOptions: structuredClone(GPT_IMAGE_2_OUTPUT),
-    imagePricing: GPT_IMAGE_2_PRICING,
-  };
-}
-
 /**
  * Nano Banana 3's route at `size` (none: 1K, at the ratio of the image it edits), its estimate the
  * worst case at that size's tier.
@@ -718,72 +701,9 @@ function nanoBanana3Low(): Route {
 }
 
 /**
- * The defaults before #991, each a gateway model route a `settings.routes` entry picks by naming
- * the gateway provider and its model, with its own options, prices, grant and terms: gpt-image-2
- * at `high` and 1024x1024 (1536x1024 for `sheet`, `modelRouteFor`) unless the entry sets a size,
- * and Flux Kontext Pro, which keeps its input's ratio.
+ * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models (#862).
  */
-const FORMER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
-  "openai/gpt-image-2": {
-    model: "openai/gpt-image-2",
-    ...gptImage2(GPT_IMAGE_2_DEFAULT_SIZE),
-    styleReferences: 4,
-    outputGrant: {
-      license: "LicenseRef-openai-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms:
-      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
-  },
-  "bfl/flux-kontext-pro": {
-    model: "bfl/flux-kontext-pro",
-    estimatedCostUsd: 0.05,
-    supportsSeed: true,
-    // PNG, measured: unset it gives PNG, `jpeg` gives JPEG, so the option is honoured (#915).
-    providerOptions: { blackForestLabs: { outputFormat: "png" } },
-    unstatedOutput: {
-      size: "an edit keeps its input image's aspect ratio when none is sent, and each edit (an animation frame of its key pose, a fix, a variation) must keep its input's shape, which differs by call",
-      quality: "the model takes no quality option",
-      background: "the model takes no background option and makes opaque images",
-    },
-    outputGrant: {
-      license: "LicenseRef-bfl-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms:
-      "Black Forest Labs API Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
-    providerTermsAsOf: "2026-11-07",
-  },
-};
-
-/**
- * An adapter's model route for `operation`: gpt-image-2 picked for `sheet` keeps the old `sheet`
- * default's 1536x1024 and its estimate, as it did before #991.
- */
-function modelRouteFor(
-  routes: Readonly<Record<string, Route>> | undefined,
-  model: string,
-  operation: string,
-): Route | undefined {
-  const known = routes?.[model];
-  if (known === undefined || operation !== "sheet" || !GPT_IMAGE_2_MODEL.test(known.model))
-    return known;
-  return { ...known, ...gptImage2("1536x1024") };
-}
-
-/**
- * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models (#862)
- * and the image defaults before #991.
- */
-export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
-  ...GEMINI_IMAGE_ROUTES,
-  ...FORMER_DEFAULT_ROUTES,
-};
+export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = GEMINI_IMAGE_ROUTES;
 
 /**
  * The core default routes, each with the grant its terms give: the gateway survey of 2026-11-07
@@ -1663,9 +1583,7 @@ export function resolveRoute(
     // A model the adapter knows beyond its default carries its own terms, grant and estimate.
     const p = providers.find((q) => q.id === override.provider);
     const known =
-      fallback?.model === override.model
-        ? undefined
-        : modelRouteFor(p?.adapter.modelRoutes, override.model, operation);
+      fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
     if (p !== undefined && known !== undefined) {
       fallback = { ...structuredClone(known), provider: p.id };
       keyBase = fallback;

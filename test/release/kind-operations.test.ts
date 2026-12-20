@@ -299,12 +299,12 @@ test("providerSet routes a loaded pack's operation through its role's default", 
 test("routeDataFlows lists a kind's operation by its role, with or without a route of its own", () => {
   const gateway = { gateway: { adapter: "vercel-ai-gateway", limit: LIMIT } } as const;
   const routed = settingsOf(gateway, {
-    routes: { "pixel:still": { provider: "gateway", model: "openai/gpt-image-2" } },
+    routes: { "pixel:still": { provider: "gateway", model: "google/gemini-3-pro-image" } },
   });
   const flows = routeDataFlows(routed, { operations });
   const pixelStill = flows.find((f) => f.operation === "pixel:still");
   assert.equal(pixelStill?.providerId, "gateway");
-  assert.equal(pixelStill?.upstream, "openai");
+  assert.equal(pixelStill?.upstream, "google");
   const unrouted = routeDataFlows(settingsOf(gateway), { operations });
   assert.ok(unrouted.some((f) => f.operation === "pixel:still"));
 });
