@@ -9,7 +9,6 @@ import { toLab } from "./markings.ts";
 import { SurfaceGrid, coveredBounds, dilate } from "./project.ts";
 import type { TexelMap } from "./texels.ts";
 
-export const GROOM_MAPS = ["length", "direction", "density"] as const;
 export type GroomRegion = "face" | "cheek" | "head" | "neck" | "body" | "leg" | "tail";
 export const GROOM_REGIONS: readonly GroomRegion[] = [
   "face",

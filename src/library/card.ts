@@ -55,9 +55,6 @@ export const MACHINE_FIELDS = [
   "media",
 ] as const;
 
-/** The fields a person edits; any other key is kept as written. */
-export const PERSON_FIELDS = ["title", "description", "tags"] as const;
-
 /** The fields Assetgrove owns on a `music` card only. */
 export const MUSIC_MACHINE_FIELDS: readonly string[] = ["form", "tempo", "edit", "reference"];
 

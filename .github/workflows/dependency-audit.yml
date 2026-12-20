@@ -1,8 +1,7 @@
 # Weekly dependency audit: every lockfile goes through its ecosystem's auditor, production dependencies only.
 # A high or critical finding opens one P1 issue, or refreshes the open one; a clean run closes it. This is never a
 # required check, so a new upstream advisory cannot block unrelated merges. pip-audit and cargo audit carry no
-# uniform severity, so each of their findings counts. Part of the clockgrove repository standard
-# (~/work/ops/repo-standard.sh).
+# uniform severity, so each of their findings counts. Part of the clockgrove repository standard.
 name: Dependency audit
 on:
   schedule:

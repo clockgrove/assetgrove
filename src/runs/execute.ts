@@ -77,13 +77,6 @@ export interface RunState {
   outcome?: { exitCode: number; fields: Record<string, unknown>; human: string; error?: unknown };
 }
 
-/** What a run tells a connected client: calls answered so far of the plan's total. */
-export interface ProgressUpdate {
-  progress: number;
-  total: number;
-  message: string;
-}
-
 /** The state of a run directory, or undefined when it has none or it cannot be read. */
 export function readRunState(runDir: string): RunState | undefined {
   try {

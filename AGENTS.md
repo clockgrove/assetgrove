@@ -14,7 +14,7 @@ Development uses Node 26.15.0, the version CI runs. Published packages support N
 
 ## Issues
 
-- File every issue with Pendulum's `pendulum-file` skill (`pendulum file-issue`): it sets the native issue type (`Feature`, `Task` or `Bug`) and exactly one of `P0`, `P1`, `P2`, refuses an issue without both and verifies both once filed ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- Maintainers and their agents file every issue with Pendulum's `pendulum-file` skill (`pendulum file-issue`): it sets the native issue type (`Feature`, `Task` or `Bug`) and exactly one of `P0`, `P1`, `P2`, refuses an issue without both and verifies both once filed. Anyone else uses the issue forms in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Scope
 

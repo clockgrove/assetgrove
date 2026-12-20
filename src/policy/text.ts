@@ -223,17 +223,6 @@ export function hitContext(text: string, term: string): string {
   return term;
 }
 
-/** Every blocklist term `text` holds, in blocklist order. */
-export function blocklistMatches(
-  text: string,
-  blocklist: Blocklist = packageBlocklist(),
-): PolicyMatch[] {
-  const normalized = normalizeText(text);
-  return blocklist.terms
-    .filter((t) => holds(normalized, normalizeText(t.term)))
-    .map((t) => ({ term: t.term, kind: t.kind }));
-}
-
 /** Prompt text as labelled parts: a plain string is a `text` part. */
 export function asParts(texts: string | readonly (string | PromptPart)[]): PromptPart[] {
   return (typeof texts === "string" ? [texts] : texts).map((t) =>
@@ -417,20 +406,10 @@ export async function promptPartsOf(name: string, path: string): Promise<PromptP
   return promptStrings(data, NON_TEXT_FIELDS[name]).map((text) => ({ label, text }));
 }
 
-/** The prompt text of one input file, unlabelled (`promptPartsOf`). */
-export async function promptTextOf(name: string, path: string): Promise<string[]> {
-  return (await promptPartsOf(name, path)).map((p) => p.text);
-}
-
 /** The labelled prompt text of a request's input files, in argument order. */
 export async function collectPromptParts(files: Record<string, string>): Promise<PromptPart[]> {
   const parts: PromptPart[] = [];
   for (const [name, path] of Object.entries(files))
     if (PROMPT_INPUTS.has(name)) parts.push(...(await promptPartsOf(name, path)));
   return parts;
-}
-
-/** The prompt text of a request's input files, in argument order. */
-export async function collectPromptText(files: Record<string, string>): Promise<string[]> {
-  return (await collectPromptParts(files)).map((p) => p.text);
 }

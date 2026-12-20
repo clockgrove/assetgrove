@@ -9,10 +9,6 @@ export interface MaterialGrid {
   height: number;
   count: number;
 }
-export interface MapMethod {
-  method: string;
-  version: string;
-}
 export const CORE_METHODS = {
   extraction: { method: "mask-extraction", version: "1" },
   normals: { method: "height-gradient", version: "1" },

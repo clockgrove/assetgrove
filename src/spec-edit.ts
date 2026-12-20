@@ -31,9 +31,6 @@ export interface SpecEditPlan extends EditPlan {
   spec: string;
 }
 
-/** The sha256 of a spec file's text, as a plan's `before` holds it. */
-export const specTextHash = textHash;
-
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
