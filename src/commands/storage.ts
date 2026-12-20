@@ -34,6 +34,8 @@ import {
   trackedOf,
 } from "../storage.ts";
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
+import { pin, unpin } from "../storage-cache.ts";
+import { storageStatus } from "../storage-status.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, RunContext } from "./types.ts";
 
@@ -317,6 +319,131 @@ remotes. No model call, no spend.`,
         `access ${access}`,
         ...Object.entries(operations).map(([op, r]) => `${op}  ${r.state} (${r.learnedBy})`),
       ].join("\n"),
+    };
+  },
+});
+
+interface StatusArgs extends StorageArgs {
+  remote?: boolean;
+}
+
+export const storageStatusCommand = defineCommand<StatusArgs>({
+  name: "storage status",
+  tool: "storage_status",
+  summary: "show where each asset's media is held: here, cached, pinned and in the store",
+  details: `Lists each asset's media files of the library of --target's profile with their state:
+hydrated (the real bytes are here; matches false when they differ from the card's sha256), pointer
+(a Git LFS pointer, bytes not fetched) or missing; whether the machine cache holds the object
+(cached; a public asset's cached is .git/lfs/objects holding it); and whether it is pinned
+(\`storage pin\`, kept out of cache eviction). Also returns cache: bytes, objects and maxBytes (settings
+storage.cache.maxBytes, null when unset). --remote also asks the store the asset's level sends it to
+(storage.store for private, the Git host's LFS for public; none for local) and adds remote: held,
+missing, denied (the store refused the read), unknown (not reachable or not asked) or none. That
+asks the network. Private media with --remote and no store named exits 2 storage_unset. No model
+call, no spend.`,
+  input: {
+    type: "object",
+    properties: {
+      remote: {
+        type: "boolean",
+        description: "ask each asset's store whether it holds the media (network)",
+      },
+      target: TARGET,
+      profile: PROFILE,
+    },
+    additionalProperties: false,
+  },
+  effect: { readOnly: true, spends: "never", writes: "none" },
+  async run(args, ctx) {
+    const { targetDir, profile } = await openTarget(args);
+    const status = await storageStatus(await readLibrary(profile, targetDir), {
+      targetDir,
+      settings: storageSettings(ctx),
+      stateDir: ctx.settings.stateDir,
+      remote: args.remote === true,
+    });
+    const lines = status.assets.flatMap((a) =>
+      a.files.map(
+        (f) =>
+          `${a.id}  ${a.level}  ${f.path}  ${f.state}${f.matches === false ? " (differs)" : ""}` +
+          `${f.cached ? "  cached" : ""}${f.pinned ? "  pinned" : ""}${f.remote ? `  remote ${f.remote}` : ""}`,
+      ),
+    );
+    const { bytes, objects, maxBytes } = status.cache;
+    lines.push(`cache ${bytes} bytes, ${objects} object(s), limit ${maxBytes ?? "none"}`);
+    return {
+      exitCode: 0,
+      fields: { assets: status.assets, cache: status.cache },
+      human: lines.join("\n"),
+    };
+  },
+});
+
+interface PinArgs extends StorageArgs {
+  asset?: string;
+}
+
+async function assetHashes(args: PinArgs, ctx: RunContext): Promise<string[]> {
+  if (args.asset === undefined) throw new InputError("missing the asset id");
+  const { targetDir, profile } = await openTarget(args);
+  const status = await storageStatus(await readLibrary(profile, targetDir), {
+    targetDir,
+    settings: storageSettings(ctx),
+    stateDir: ctx.settings.stateDir,
+    remote: false,
+  });
+  const asset = status.assets.find((a) => a.id === args.asset);
+  if (asset === undefined) throw new InputError(`no picked asset "${args.asset}" in the library`);
+  return asset.files.map((f) => f.sha256).filter((h) => h !== "");
+}
+
+const PIN_INPUT: JsonSchemaObject = {
+  type: "object",
+  properties: {
+    asset: { type: "string", description: "the asset id", placeholder: "<id>" },
+    target: TARGET,
+    profile: PROFILE,
+  },
+  required: ["asset"],
+  additionalProperties: false,
+};
+
+export const storagePinCommand = defineCommand<PinArgs>({
+  name: "storage pin",
+  tool: "storage_pin",
+  summary: "pin an asset's media in the machine cache so eviction keeps it",
+  details: `Marks the sha256 of each media file of the picked asset <asset> (its id) as pinned in
+<stateDir>/storage/pins.json. A pin is local to this machine and is not in the library. Returns asset
+and pinned (the sha256 newly pinned). An unknown asset exits 2. No model call, no spend.`,
+  input: PIN_INPUT,
+  positionals: [{ name: "asset" }],
+  effect: { readOnly: false, spends: "never", writes: "state" },
+  async run(args, ctx) {
+    const pinned = pin(ctx.settings.stateDir, await assetHashes(args, ctx));
+    return {
+      exitCode: 0,
+      fields: { asset: args.asset, pinned },
+      human: `${args.asset}: pinned ${pinned.length} object(s)`,
+    };
+  },
+});
+
+export const storageUnpinCommand = defineCommand<PinArgs>({
+  name: "storage unpin",
+  tool: "storage_unpin",
+  summary: "unpin an asset's media so the cache may evict it",
+  details: `Removes the pin of each media file of the picked asset <asset> (its id) from
+<stateDir>/storage/pins.json. Returns asset and unpinned (the sha256 that were pinned). An unknown
+asset exits 2. No model call, no spend.`,
+  input: PIN_INPUT,
+  positionals: [{ name: "asset" }],
+  effect: { readOnly: false, spends: "never", writes: "state" },
+  async run(args, ctx) {
+    const unpinned = unpin(ctx.settings.stateDir, await assetHashes(args, ctx));
+    return {
+      exitCode: 0,
+      fields: { asset: args.asset, unpinned },
+      human: `${args.asset}: unpinned ${unpinned.length} object(s)`,
     };
   },
 });

@@ -769,6 +769,36 @@ Shows the identity the store uses and what it may do: `uri` (any password remove
 
 MCP tool: `storage_whoami`, arguments `target`.
 
+### `storage status`
+
+```text
+storage status [--remote] [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Shows each asset's media files: `hydrated`, `pointer` or `missing`, whether the machine cache holds it (`cached`) and whether it is `pinned`, plus the cache's size and limit. `--remote` asks the store each asset's level sends it to (network) and adds `remote`: `held`, `missing`, `denied`, `unknown` or `none`.
+
+MCP tool: `storage_status`, arguments `remote`, `target`, `profile`.
+
+### `storage pin`
+
+```text
+storage pin <asset> [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Pins the asset's media on this machine so cache eviction keeps it.
+
+MCP tool: `storage_pin`, arguments `asset`, `target`, `profile`.
+
+### `storage unpin`
+
+```text
+storage unpin <asset> [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Removes the pin of the asset's media on this machine, so cache eviction may drop it.
+
+MCP tool: `storage_unpin`, arguments `asset`, `target`, `profile`.
+
 ## Transform and deliver
 
 ### `op`
