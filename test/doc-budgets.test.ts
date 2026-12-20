@@ -1,8 +1,9 @@
 // Word limits for the docs: words split on whitespace, as `wc -w` counts them. Docs are held per
 // `##` or `###` section (the text before the first one is "(intro)"), never per file: a new section
 // gets SECTION_DEFAULT, a doc's total is not capped, and a PR edits only the sections its issue
-// concerns and never trims another to fit. Raise a limit in OVERRIDES only with the owner's decision
-// (owner decision 2026-12-18, #1209). docs/decisions.md is also held per `## ` entry.
+// concerns and never trims another to fit. Raise a limit in OVERRIDES only with the owner's decision.
+// docs/decisions.md holds every `##` and `###` section to DECISION_ENTRY_BUDGET with no override, so
+// each rule stays short enough to read and cite on its own.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -228,17 +229,16 @@ test("a fence closes only on a run of its own character at least as long as its 
   );
 });
 
-test("each docs/decisions.md entry stays within its word budget", () => {
-  const entries = readFileSync(join(ROOT, "docs/decisions.md"), "utf8")
-    .split(/^(?=## )/m)
-    .filter((entry) => entry.startsWith("## "));
-  assert.ok(entries.length > 0, "docs/decisions.md has entries");
-  const over = entries.flatMap((entry) => {
-    const count = words(entry);
-    const heading = entry.slice(3, entry.indexOf("\n")).trim();
-    return count > DECISION_ENTRY_BUDGET
-      ? [`docs/decisions.md "${heading}": ${count} words, budget ${DECISION_ENTRY_BUDGET}`]
-      : [];
-  });
+test("each docs/decisions.md section stays within its word budget", () => {
+  const found = sections(
+    readFileSync(join(ROOT, "docs/decisions.md"), "utf8"),
+    "docs/decisions.md",
+    {},
+    DECISION_ENTRY_BUDGET,
+  ).filter((s) => s.key !== "(intro)");
+  assert.ok(found.length > 0, "docs/decisions.md has sections");
+  const over = found
+    .filter((s) => s.count > s.limit)
+    .map((s) => `docs/decisions.md ${s.key}: ${s.count} words, budget ${s.limit}`);
   assert.deepEqual(over, []);
 });
