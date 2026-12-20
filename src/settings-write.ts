@@ -34,6 +34,10 @@ import type { ProviderAdapter } from "./providers/adapter.ts";
 import { LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
 import { readHolds } from "./spend.ts";
+import { redactAddress } from "./git-store.ts";
+import { storageSettingsSchema } from "./storage.ts";
+import type { StoreAuth } from "./storage.ts";
+import { isDeepStrictEqual } from "node:util";
 
 const FORMAT = formatLine("settings");
 
@@ -50,6 +54,12 @@ export interface ProposedPack {
 export interface ProposedLimit {
   provider: string;
   limit: ProviderLimit;
+}
+
+/** A named store as a change proposes it: the whole definition `storage.stores.<name>` holds. */
+export interface ProposedStore {
+  name: string;
+  definition: { uri: string; access?: "read" | "read-write"; auth: StoreAuth };
 }
 
 /** One provider's USD price of a credit as a change proposes it; none leaves it unset. */
@@ -74,6 +84,10 @@ export interface SettingsChange {
   acknowledgeHolds?: string[];
   acknowledgeBlobs?: string[];
   extensions?: ProposedPack[];
+  /** Named stores to write to `storage.stores`. */
+  stores?: ProposedStore[];
+  /** The store `storage.store` names (`{ use }`): one the settings hold or this change defines. */
+  useStore?: string;
 }
 
 /** How a change was confirmed, as each `confirmedBy` entry records it. */
@@ -169,7 +183,9 @@ function checkShownLines(details: Record<string, unknown>): void {
  */
 export function checkChange(
   change: SettingsChange,
-  settings: Pick<Settings, "providers" | "stateDir" | "environment" | "search">,
+  settings: Pick<Settings, "providers" | "stateDir" | "environment" | "search"> & {
+    storage?: { stores: Record<string, unknown> };
+  },
   proposedIn?: ProposedIn,
 ): void {
   const caps = Object.entries(change.caps ?? {});
@@ -187,12 +203,15 @@ export function checkChange(
     allow.length === 0 &&
     holds.length === 0 &&
     blobs.length === 0 &&
-    packs.length === 0
+    packs.length === 0 &&
+    (change.stores ?? []).length === 0 &&
+    change.useStore === undefined
   )
     throw new InputError(
-      "settings change proposes nothing: give a cap, an FFmpeg path, a provider limit, a provider's rate, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
+      "settings change proposes nothing: give a cap, an FFmpeg path, a provider limit, a provider's rate, a store, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
   checkAllow(allow, settings, proposedIn);
+  checkStores(change, settings.storage?.stores ?? {});
   for (const pack of packs) {
     if (
       typeof pack?.package !== "string" ||
@@ -258,6 +277,39 @@ export function checkChange(
         throw new InputError(`no spend hold "${id}" in ${settings.stateDir}/holds.jsonl`);
     }
   }
+}
+
+/** A store name: plain word characters, as `storage.store` and the shown lines read it. */
+const STORE_NAME = /^\w+$/;
+
+/**
+ * Refuses (exit 2) a store whose name is not plain word characters or is given twice, whose
+ * definition the storage settings would refuse (no auth, an auth kind its scheme does not take), or
+ * a `useStore` that no store of the settings or of this change carries.
+ */
+function checkStores(change: SettingsChange, held: Record<string, unknown>): void {
+  const names = new Set<string>();
+  for (const { name, definition } of change.stores ?? []) {
+    if (typeof name !== "string" || !STORE_NAME.test(name))
+      throw new InputError(
+        `a store name must be plain word characters (letters, digits, _), not ${JSON.stringify(name)}`,
+      );
+    if (names.has(name)) throw new InputError(`two stores are named "${name}": give each once`);
+    names.add(name);
+    const checked = storageSettingsSchema.safeParse({ stores: { [name]: definition } });
+    if (!checked.success)
+      throw new InputError(
+        `store "${name}" is refused: ${checked.error.issues.map((i) => `${i.path.slice(2).join(".") || "definition"} ${i.message}`).join("; ")}`,
+      );
+  }
+  if (
+    change.useStore !== undefined &&
+    !names.has(change.useStore) &&
+    !Object.hasOwn(held, change.useStore)
+  )
+    throw new InputError(
+      `useStore names "${change.useStore}", which no store in the settings or this change defines`,
+    );
 }
 
 function isCoreAdapter(id: string): boolean {
@@ -422,6 +474,30 @@ export function normalChange(change: SettingsChange): SettingsChange {
       }),
     )
     .sort((a, b) => (a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0));
+  const stores = (change.stores ?? [])
+    .map(
+      ({ name, definition: d }): ProposedStore => ({
+        name,
+        definition: {
+          uri: d.uri,
+          ...(d.access !== undefined && { access: d.access }),
+          auth:
+            d.auth?.kind === "keys"
+              ? {
+                  kind: "keys",
+                  env: {
+                    id: d.auth.env.id,
+                    secret: d.auth.env.secret,
+                    ...(d.auth.env.sessionToken !== undefined && {
+                      sessionToken: d.auth.env.sessionToken,
+                    }),
+                  },
+                }
+              : ({ kind: d.auth?.kind } as StoreAuth),
+        },
+      }),
+    )
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
     ...(change.ffmpeg !== undefined && { ffmpeg: change.ffmpeg }),
@@ -431,7 +507,23 @@ export function normalChange(change: SettingsChange): SettingsChange {
     ...(holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs.length > 0 && { extensions: packs }),
+    ...(stores.length > 0 && { stores }),
+    ...(change.useStore !== undefined && { useStore: change.useStore }),
   };
+}
+
+/** The field path of a named store, which its `confirmedBy` entry is named for. */
+export function storeField(name: string): string {
+  return `storage.stores.${name}`;
+}
+
+/** A store as a person reads it: its address without a password, access, and where its keys come from. */
+function storeWords({ uri, access, auth }: ProposedStore["definition"]): string {
+  const variables =
+    auth.kind === "keys"
+      ? ` (variables ${[auth.env.id, auth.env.secret, auth.env.sessionToken].filter(Boolean).join(", ")})`
+      : "";
+  return `${redactAddress(uri)}, access ${access ?? "read-write"}, auth ${auth.kind}${variables}`;
 }
 
 /** The field path a rate is written to, which its `confirmedBy` entry is named for. */
@@ -501,6 +593,9 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
     details["keyGuard.acknowledgedBlobs"] = change.acknowledgeBlobs.join(", ");
   if (change.extensions !== undefined)
     details["extensions"] = change.extensions.map(packLabel).join(", ");
+  for (const { name, definition } of change.stores ?? [])
+    details[storeField(name)] = `store ${name}: ${storeWords(definition)}`;
+  if (change.useStore !== undefined) details["storage.store"] = `use store ${change.useStore}`;
   return details;
 }
 
@@ -527,6 +622,8 @@ export function changeFields(change: SettingsChange): string[] {
     ...(change.acknowledgeHolds !== undefined ? ["spend.acknowledgedHolds"] : []),
     ...(change.acknowledgeBlobs !== undefined ? ["keyGuard.acknowledgedBlobs"] : []),
     ...(change.extensions ?? []).map((pack) => `extensions.${pack.package}`),
+    ...(change.stores ?? []).map((store) => storeField(store.name)),
+    ...(change.useStore !== undefined ? ["storage.store"] : []),
   ];
 }
 
@@ -580,6 +677,9 @@ function changePoints(change: SettingsChange): { facts: string[]; points: string
     );
   if (change.extensions !== undefined)
     points.push(`Add extensions ${change.extensions.map(packLabel).join(", ")}`);
+  for (const { name, definition } of change.stores ?? [])
+    facts.push(`Store ${name}: ${storeWords(definition)}`);
+  if (change.useStore !== undefined) facts.push(`Use store ${change.useStore}`);
   return { facts, points };
 }
 
@@ -791,6 +891,9 @@ export function editedChange(
     ...(holds !== undefined && holds.length > 0 && { acknowledgeHolds: holds }),
     ...(blobs !== undefined && blobs.length > 0 && { acknowledgeBlobs: blobs }),
     ...(packs !== undefined && packs.length > 0 && { extensions: packs }),
+    // The form offers no field for a store: it is accepted as shown or declined.
+    ...(proposed.stores !== undefined && { stores: proposed.stores }),
+    ...(proposed.useStore !== undefined && { useStore: proposed.useStore }),
   });
 }
 
@@ -847,6 +950,7 @@ export function setInPlace(text: string, path: string[], value: unknown): string
 
 /** The parts of the file being edited a change depends on, read from its text, not the context. */
 function current(text: string): Pick<Settings, "providers" | "extensions"> & {
+  storage: { store: unknown; stores: Record<string, unknown> };
   acknowledgedHolds: string[];
   acknowledgedBlobs: string[];
   allowedEnvironment: AllowedVariable[];
@@ -860,7 +964,9 @@ function current(text: string): Pick<Settings, "providers" | "extensions"> & {
   const packs = object(doc)["extensions"];
   const strings = (v: unknown): string[] =>
     Array.isArray(v) ? v.filter((id): id is string => typeof id === "string") : [];
+  const storage = object(object(doc)["storage"]);
   return {
+    storage: { store: storage["store"], stores: object(storage["stores"]) },
     extensions: strings(packs),
     providers: object(object(doc)["providers"]) as Settings["providers"],
     acknowledgedHolds: strings(holds),
@@ -906,6 +1012,7 @@ export async function applySettingsChange(
       stateDir: settings.stateDir,
       environment: { allow: now.allowedEnvironment },
       search: settings.search,
+      storage: now.storage,
     },
     proposedIn,
   );
@@ -1008,6 +1115,24 @@ export async function applySettingsChange(
     set(["extensions"], [...now.extensions, ...added.map((p) => p.package)]);
     for (const pack of added) written.push(`extensions.${pack.package}`);
   }
+  const sameStores: string[] = [];
+  for (const { name, definition } of change.stores ?? []) {
+    const field = storeField(name);
+    if (isDeepStrictEqual(now.storage.stores[name], definition)) sameStores.push(field);
+    else {
+      set(["storage", "stores", name], definition);
+      written.push(field);
+    }
+  }
+  if (change.useStore !== undefined) {
+    const use = { use: change.useStore };
+    if (isDeepStrictEqual(now.storage.store, use)) sameStores.push("storage.store");
+    else {
+      set(["storage", "store"], use);
+      written.push("storage.store");
+    }
+  }
+  unchanged.push(...sameStores);
   if (written.length === 0) return { path, written, notWritten, unchanged };
   for (const field of written) set(["confirmedBy", field], confirmedBy);
 
