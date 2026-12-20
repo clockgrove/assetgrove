@@ -1,7 +1,7 @@
 /**
  * A still can be a whole opaque scene: `fullFrame` in the plan and the request digest, the
  * opaque request, the delivered file with no background removal, its QA record and provenance, the
- * composition default, and a plain still pinned byte for byte to the base commit.
+ * composition default, and a plain still pinned byte for byte.
  */
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
@@ -90,7 +90,7 @@ async function stageOne(
   return { run, runDir, provider, w };
 }
 
-test("a still that does not ask for a full frame is byte-for-byte the base commit's (90889ec): file, QA reasons and provenance parameters", async () => {
+test("a still that does not ask for a full frame is byte-for-byte the pinned one: file, QA reasons and provenance parameters", async () => {
   const plain: AssetSpec = { kind: "still", assetId: "fern", animationFamily: "idle" };
   const pins = async (profile: TargetProfile | undefined, routes: Routes) => {
     const { run, provider } = await stageOne(plain, profile, { routes });

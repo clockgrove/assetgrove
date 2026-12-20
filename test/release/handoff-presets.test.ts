@@ -103,7 +103,7 @@ function docsProfile(): TargetProfile {
   };
 }
 
-/** The hand-offs whose bytes the base commit wrote, before presets. */
+/** The hand-offs whose bytes are pinned in `BASE`. */
 function cases(): Record<string, () => Omit<TargetWrite, "targetDir">> {
   const strip = (profile: TargetProfile) => ({
     profile,
@@ -173,10 +173,8 @@ function cases(): Record<string, () => Omit<TargetWrite, "targetDir">> {
 }
 
 /**
- * The sha256 of every file each case writes, recorded from the base commit's `writeToTarget`
- * before hand-off went through presets; the media hashes changed once, when hand-off began to
- * write the provenance's models into the mark, and again when the mark began to carry
- * the sha256 of the record's calls.
+ * The sha256 of every file each case writes. Hand-off through presets must write exactly these
+ * bytes; the media carry the provenance's models and the sha256 of the record's calls in the mark.
  */
 const BASE: Record<string, Record<string, string>> = {
   "embedded provenance": {

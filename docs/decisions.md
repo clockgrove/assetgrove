@@ -232,15 +232,15 @@ A gated command runs only when its hash is in `settings.commands.approved`, or a
 
 ### Every paid command has a free plan step; its request digest names the run
 
-Confirmation, the run journal, estimates and the gate need to know what a request will do and cost before anything is spent. So every paid command has a plan step (`CommandSpec.plan`) that makes no provider call, adds no ledger entry and writes nothing.
+Confirmation, the run journal, estimates and the gate need a request's work and cost before anything is spent. So every paid command has a plan step (`CommandSpec.plan`) that spends nothing, adds no ledger entry and writes nothing. Its only provider calls are free account readings (`checkAccounts`: an ElevenLabs tier); one refuses a route the account lacks, exit 2 `route_unavailable`.
 
-- It returns a WorkPlan (`src/runs/plan.ts`). It holds the jobs covering every call the request can make, `forecastUsd`, the cap and `paid`. It also holds each input file's sha256, every other option with schema defaults, the digest and the run directory.
+- It returns a WorkPlan (`src/runs/plan.ts`): the jobs covering every call the request can make, `forecastUsd`, the cap, `paid`, each input file's sha256, every other option with schema defaults, the digest and the run directory.
 - It runs the prompt policy's blocklist on the request's prompt text. A request with prompt text plans one `prompt-policy` job, so the forecast counts the model check.
 - The digest is the sha256 of the canonical JSON of `{command, round, inputs, options, jobs, forecastUsd, capUsd, policyTextSha256}`. `canonicalJson` is hand-written: it must be byte-for-byte deterministic, and for plain JSON, sorted keys and ECMAScript number form are what RFC 8785 prescribes.
 - The run directory is `<runs>/r-<first 16 hex>/` (`--runs`, default `.assetgrove/runs`; `apply`'s is `--out`), and its `request.json` holds the WorkPlan. The same request run again uses the same directory.
 - `--dry-run` and `estimate {command, args}` return the WorkPlan.
 
-The digest covers input files' bytes, including files a material profile's commands name. It does not cover the settings, so a changed grant is the same request. Ask for a new `--round` to run it again.
+The digest covers input files' bytes, including files a material profile's commands name, but not the settings: a changed grant is the same request. A new `--round` runs it again.
 
 ### Paid runs resume from their journal and never pay twice
 
@@ -276,21 +276,22 @@ One window remains: a crash after a provider accepted a job and before its handl
 
 ### One confirmation per request, checked where money is spent
 
-Spend, pick and write each need one confirmation of the request's digest. The sources, in order:
+Spend, pick and write each need one confirmation of the request's digest, from, in order:
 
 1. Headless settings (`headless.operator`, method `headless`). A headless pick must name `--candidate`.
-2. A record at `<configDir>/confirmations/<hex>.json` named by the digest. A spend record pays for one run.
-3. For `apply`, its plan's record: for one default-round `apply`, while every confirmed input hash matches and its forecast is at or under the confirmed one.
+2. A record at `<configDir>/confirmations/<hex>.json`, named by the digest; a spend record pays for one run.
+3. For one default-round `apply`, its plan's record, while every confirmed input hash matches and the forecast is at or under the confirmed one.
 4. The developer's `delegation`, for a listed scope (method `delegated`).
-5. Over MCP, a form when the client declares form elicitation (method `elicitation`).
-6. The inline prompt when stdin and stderr are a TTY (method `tty`).
-7. Otherwise exit 8 `confirmation_required` with `error.confirmation = {kind, id, summary, confirmCommand}`, the request saved to `<stateDir>/pending/<id>.json`.
+5. Over MCP, a form if the client declares form elicitation (method `elicitation`).
+6. The inline prompt if stdin and stderr are a TTY (method `tty`).
+7. With `githubApproval` set, approval on GitHub (method `github`); a pick must name its candidate. Until an approval counts, exit 8 `github_approval_pending`.
+8. Otherwise exit 8 `confirmation_required` (`error.confirmation`: `kind`, `id`, `summary`, `confirmCommand`), the request saved to `<stateDir>/pending/<id>.json`.
 
-A decline exits 8 `confirmation_declined` and saves the request too. `assetgrove confirm <id>` (CLI only) completes a pending request (method `terminal`). Every record is plain JSON, copied into `run.json` and the pick's provenance, marked `selfReported: true`: what a client or person reported, not proof.
+A decline exits 8 `confirmation_declined`, the request saved too. `assetgrove confirm <id>` (CLI only) completes a pending request (method `terminal`). Every record is plain JSON, copied into `run.json` and the pick's provenance, marked `selfReported: true`: reported, not proof.
 
-**Checked where money is spent.** The run executor verifies the confirmation before the first reservation and on every resume, building the only clearance in memory; `Caller` refuses a paid call without it (exit 8). A forecast of 0 on free providers needs no spend confirmation.
+**Checked where money is spent.** The run executor verifies the confirmation before the first reservation and on every resume, building the only clearance; `Caller` refuses a paid call without it (exit 8). A forecast of 0 on free providers needs none.
 
-No plan field or argument approves spend; a plan carrying `approved` exits 2 `plan_changed`. A grouping's `status: "confirmed"` grants nothing; the write confirmation authorizes the write.
+No plan field or argument approves spend: a plan carrying `approved` exits 2 `plan_changed`, and a grouping's `status: "confirmed"` grants nothing.
 
 ### One spend confirmation may cover a named list of runs
 
@@ -470,7 +471,7 @@ Each check in `src/qa/advisory.json`, by what it judges:
 
 - `transparency`, `frame-count`, `identity`, `perspective`: the vision verdict on a still or strip ([models.md](models.md)).
 - `identity-flicker`, `holes`: animation QA's decisions on each frame ([animation.md](animation.md)).
-- `cutout`: `stage`'s background removal ([Style profile](#style-profile)).
+- `cutout`: `stage`'s background removal ([background removal](#stages-background-removal-is-the-sheet-paths-matte-judged-by-a-model)).
 - `handedness`, `direction-flicker`, `direction-identity`: `fill-facings` and the directions of one action ([animation.md](animation.md)).
 - `turnaround:not-subject`: whether each turnaround view shows its subject alone ([turnaround.md](turnaround.md)).
 - `prop-facing`: which way a prop's raw mesh faces ([props-3d.md](props-3d.md)).
@@ -659,7 +660,7 @@ On a route with `imageModel`, a `still`, `sheet` or strip frame `edit` goes in t
 
 These rules hold on the Gemini route only; other routes' requests are pinned byte for byte (`test/release/prompt-layout.test.ts`). Counts and diagnoses are in [the bench README](../bench/nb3-hold/README.md).
 
-- **Verified.** A recorded request checks each reference's bytes, size, format, label and order, and the text and output options, as sent (`best-vs-best.ts <test> requests`). Nothing is downscaled, re-encoded, dropped or reordered.
+- **Verified.** A recorded request checks each reference's bytes, size, format, label and order, and the text and output options, as sent (the captured bodies in `bench/best-vs-best/style-918/requests.json` and `walk-918/requests.json`; `test/release/prompt-layout.test.ts` pins the flat layout). Nothing is downscaled, re-encoded, dropped or reordered.
 - **Facing.** Every faced sheet states its facing, names the side to draw from the turnaround, and restates it last. 2 of 24 walk strips face wrong.
 - **Motion.** `frameGuidance` puts each beat on its nearest frame, as 6 frames over 4 beats need a frame plan. 3 strips change silhouette above 0.4. Passing poses are 18, near the judge's bar; passes are 13.
 - **Style.** Style references go last, a closing line names them, and the still restates the palette. The head-to-head stays at 1 win in 40. The gap left is the model's thinner line work.
@@ -701,7 +702,7 @@ Measured ([bench/pixel-size/](../bench/pixel-size/table.md)): 20 subjects throug
 - **Stated.** Each image route sends every output option its model takes: size (or ratio and tier; Gemini's ratio else 1:1), quality, background, format. `gpt-image-2` asks `high`, `opaque` (it refuses `transparent` with HTTP 400), `png`; Kontext asks `png`. `Route.unstatedOutput` names the rest and why.
 - **Checked.** After each call, `CallRecord.output` holds `requested`, the provider's `reported` (OpenAI: `size`, `quality`, `background`, `outputFormat`) and the `returned` pixel size, transparency and format. A mismatch fails the deterministic `output-settings` check on a staged or turnaround candidate. Elsewhere the call exits with `OutputSettingsError`, after it settles. A Gemini size matches within 3% of ratio and 0.75 to 1.35 times the tier's area (1264x848 at 3:2 1K). The scripted stand-in's fixture images are compared only when its script sets `outputChecked`.
 - **Forecast.** `imagePricing`: prompt bytes at $5/M, 1,600 tokens per reference at $8/M, and 8,000 output tokens per 1024² at `high` (250 `low`, 2,000 `medium`) at $30/M. Measured: 1,024 tokens for a 1024² reference, 1,521 for a 2048² one, and 7,024 output tokens at `high`. Unset or `auto` quality forecasts as `high`. Plan estimates assume 16 references.
-- **Proof.** `test/real/image-output.real.ts` makes one live call per image route. Its deliberate mismatch asks `quality: "auto"`, and OpenAI reports `low`.
+- **Proof.** `test/real/image-output.real.ts` makes one live call per image route. One deliberately mismatched row asks `quality: "auto"` on the `still` route and must fail `output-settings` on quality, the mismatch kept in the record's provenance.
 
 ### A still keeps a caller's layout and landmarks
 
@@ -931,7 +932,7 @@ A gait's QA samples can fall between keys, where a stance key blends into a swin
 
 Turnarounds from scene photos on the `edit` route keep the photo's look and scenery, and matte-only checks pass the wrong subject. So:
 
-- `turnaround` has its own operation (role `edit`), whose default route is the reference-driven `openai/gpt-image-2`.
+- `turnaround` has its own operation (role `edit`), whose default route is `google/gemini-nano-banana-3` at low thinking ([above](#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround)).
 - The prompt asks for the named subject alone on the plain background.
 - A subject's `kind` (`subjects.<subject>.kind` or `identities.<subject>.kind`: `character` by default, `prop` or `structure`) decides whether the bible's character notes are sent. It is on `subjects` too, because a new subject has no approved lock.
 - A subject's `bounds` (`widthM`, `heightM`, `depthM`) choose the sheet's layout ([turnaround.md](turnaround.md#proportions-and-the-sheets-layout)).
@@ -1231,7 +1232,7 @@ Lyria 4 answers only as a streamed chat completion, and only with an MP3 (a `wav
 
 - **Decoder: `mpg123-decoder`** 1.0.3, pinned exactly: mpg123 compiled to WebAssembly by the maintainer of `@wasm-audio-decoders`, with no install script or native binary. Its wrapper is MIT; mpg123 is LGPL-2.1. As with `libheif-js`, core's build bundles no dependency, so it stays a separate, replaceable package, imported only when an MP3 is decoded.
 - **Format from the frames.** mpg123 gives two channels at the last frame's rate, and `music-metadata` reads only the first frame, so every frame header is read here; frames that disagree are refused. mpg123's console errors go into that refusal. Samples are copied to the engine's 64-bit planes: about 0.5 GB at peak for 307 s of stereo.
-- **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) is a 2020 demo with a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
+- **Not taken:** `@audio/decode-mp3` wraps the same decoder; `minimp3-wasm` (Apache-2.0) has a fixed browser loader; `@modplayjs/stream-audio` is a tracker player's port; `minimp3` is a native binding; FFmpeg would make every Lyria call need an approved `audio.ffmpeg`.
 - **Stream: `eventsource-parser`** 3.1.1 (MIT, no dependencies), already under the AI SDK, parses the server-sent events. The chat request itself is written here (`src/gateway/openrouter.ts`): `@ai-sdk/openai-compatible` reads no `delta.audio`.
 
 ### Audio adapters: ElevenLabs through its SDK, Stability over REST
@@ -1369,7 +1370,7 @@ An adapter declares its hosts (`fixedHosts`, and the settings `baseURL` when `en
 The redirect loop of a pack's `http` (`src/extension/http.ts`) is the Fetch standard's HTTP-redirect fetch, plus a host check before each hop:
 
 - It follows statuses 301, 302, 303, 307 and 308, at most 20 hops.
-- A 303, or a 301 or 302 after a POST, becomes a body-less GET.
+- A 303, or a 301 or 302 after a POST, drops the body and becomes a GET; a HEAD stays a HEAD.
 - A change of origin drops `authorization`, `proxy-authorization` and `cookie`.
 - `redirect: "manual"` and `"error"` are honoured.
 

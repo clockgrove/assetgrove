@@ -1,7 +1,7 @@
 /**
  * The prompt layout of an image request. A Gemini image route gets the labelled layout: the
  * look first, each image with its role beside it, the subject last. Every other route keeps the
- * flat layout, pinned byte for byte against the requests the base commit built.
+ * flat layout, pinned byte for byte.
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -36,9 +36,8 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 
 /**
  * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
- * order they were sent. test/fixtures/flat-requests.json holds the flat-layout pins of the base
- * commit (aa962fc, re-pinned before the Gemini-route changes, which leave them unchanged)
- * and the pins of today's default routes.
+ * order they were sent. test/fixtures/flat-requests.json holds the flat layout's pins, which the
+ * Gemini route's rules leave unchanged, and the pins of the default routes.
  */
 function pinned(request: ImageRequest): string {
   return hash(
