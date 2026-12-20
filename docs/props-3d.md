@@ -38,9 +38,9 @@ Each field, whether it is required, and what it is: [3D specs](../skills/assetgr
 
 Each candidate makes three calls:
 
-1. **Generate** (`model3d` route). The call gets the checked triangle budget and every approved reference of the subject, front first. On Tripo, a front with a back, left or right view goes as `multiview_to_model`, whose slots are front, left, back and right. A front alone goes as `image_to_model`. A flat subject (depth under a tenth of its width, [#645](decisions.md#a-turnaround-cell-is-empty-only-when-it-holds-no-figure-flat-is-a-depth-under-a-tenth-of-the-width)) is sent its whole three-view lock, so its front and back are used ([#658](decisions.md#a-flat-subject-is-sent-its-whole-lock)).
+1. **Generate** (`model3d` route). The call gets the checked triangle budget and every approved reference of the subject, front first. On Tripo, a front with a back, left or right view goes as `multiview_to_model`, whose slots are front, left, back and right. A front alone goes as `image_to_model`. A flat subject (depth under a tenth of its width, [why](decisions.md#a-turnaround-cell-is-empty-only-when-it-holds-no-figure-flat-is-a-depth-under-a-tenth-of-the-width)) is sent its whole three-view lock, so its front and back are used ([why](decisions.md#a-flat-subject-is-sent-its-whole-lock)).
 2. **Facing**: one `model3d-facing` decision. It is shown the raw model at yaw 0°, 90°, 180° and 270° beside the subject's first `front` reference. It is asked which render shows the side that reference shows. It answers `unclear` when none clearly does, or the prop looks the same from every side.
-   - The answer turns the model only when `src/qa/stability.json` qualifies the `prop-facing` check on the run's `model3d-facing` model ([bars](decisions.md#model-backed-checks-advisory-at-01), [#649](decisions.md#a-prop-is-oriented-by-its-front-reference-never-rejected-for-facing)). A yaw answer then faces that side to the profile's `forward`.
+   - The answer turns the model only when `src/qa/stability.json` qualifies the `prop-facing` check on the run's `model3d-facing` model ([bars](decisions.md#model-backed-checks-advisory-at-01), [why](decisions.md#a-prop-is-oriented-by-its-front-reference-never-rejected-for-facing)). A yaw answer then faces that side to the profile's `forward`.
    - `unclear`, or an unqualified model, keeps the route's `forward`.
    - The `facing` check always passes. Its reason, `parameters.facing` and `output.facing` record:
      - `answer`, `probability`, `routeForward` and `qualified`;
@@ -58,7 +58,7 @@ No `rig3d`, `clips3d` or `clip-map` call is made. `--dry-run` lists these three 
 - `gltf-validator` and `mesh-hierarchy`, as for characters.
 - [Core's model checks](characters-3d.md#cores-model-checks): `glb-container`, `budget-<name>` and `bounds`. With `heightM`, `bounds` is as for characters. With a `bounds` box, it passes when:
   - every extent is within its bound plus `model3d.boundsTolerance` of it;
-  - every extent is at least 20% of its bound ([#654](decisions.md#a-props-fitted-extents-must-each-reach-a-fifth-of-their-bound));
+  - every extent is at least 20% of its bound ([why](decisions.md#a-props-fitted-extents-must-each-reach-a-fifth-of-their-bound));
   - at least one extent meets its bound within the tolerance.
 
   So a model the wrong shape for its box fails even though one side fits. The reason reads, for example, `width 0.06 m is 2.5% of its bound 2.4 m, under the shape floor of 20%`.

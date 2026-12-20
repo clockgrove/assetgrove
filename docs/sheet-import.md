@@ -81,7 +81,7 @@ The steps are [transform](transform.md) operations. Importing is `slice → matt
 
 ## Pixel rendering
 
-Under `style.rendering: "pixel"`, a spec's `frames.artHeight` asks each frame's art height (#913). After the matte, `fit-art` ([transform.md](transform.md#operations)) resamples finer art onto the asked grid, one factor per sheet. Each frame gains `pixel-grid` and `pixel-fit` checks; `pixel-fit` fails, naming both sizes, beyond a sixth off, and `write-families` refuses such frames. Coarser art is never enlarged.
+Under `style.rendering: "pixel"`, a spec's `frames.artHeight` asks each frame's art height. After the matte, `fit-art` ([transform.md](transform.md#operations)) resamples finer art onto the asked grid, one factor per sheet. Each frame gains `pixel-grid` and `pixel-fit` checks; `pixel-fit` fails, naming both sizes, beyond a sixth off, and `write-families` refuses such frames. Coarser art is never enlarged.
 
 ## Style profile
 
