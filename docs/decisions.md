@@ -193,7 +193,16 @@ Every clone on a machine shares one cache at `<stateDir>/storage/cache/sha256/<h
 - Bytes are hashed before they enter the cache or the working tree; a mismatch exits 6 `storage_checksum` and writes nothing. A corrupt cached copy is never served.
 - Last use is kept in `index.json`, not read from file access times: `noatime` mounts never update them.
 - Pins are machine-local (`pins.json` in the state directory) because what a machine keeps is its own choice, not the library's.
+- Pins are machine-local and win over both eviction and the `storage.cache.maxBytes` limit: a pinned object is never evicted or removed. The limit removes the least recently used unpinned objects, ordered by the index.
 - `storage.fetch` defaults to `explicit`, so no command reaches the network unasked; `on-demand` is opt-in. A preview never fetches.
+
+### Eviction needs proof the store holds the object
+
+`storage evict` frees a local copy only after the store provably holds the object, so eviction never loses the only copy.
+
+- Public media: `git lfs push --object-id origin <oid>` is the presence-or-upload step; it sends nothing when the server holds the object. `--dry-run` is not a check because it does not ask the server. Private media: `store.has`.
+- With `storage.lfs.access: "read"` the server is asked first and nothing is uploaded.
+- Every check runs before the first write, so a refused eviction leaves the clone as it was.
 
 ### The Git LFS presence check is hand-written
 

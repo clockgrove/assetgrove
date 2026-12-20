@@ -789,6 +789,16 @@ Marks the asset's media objects (each sha256) to stay on this machine, in `<stat
 
 MCP tool: `storage_pin`, arguments `asset`, `target`, `profile`.
 
+### `storage evict`
+
+```text
+storage evict <asset>... [--cache] [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Frees disk space, only for objects the store provably holds. Public media is checked by pushing its object id with `git lfs push`, then becomes a pointer kept out of this clone's `lfs.fetchexclude`; private media is deleted from the working tree and stays in the cache. A pinned file (2 `storage_pinned`), changed bytes (6 `storage_checksum`), an object the store lacks (6 `storage_missing`) or a local asset refuses it before any write. With `storage.lfs.access: "read"`, nothing is uploaded. Pointer or missing files are listed under `skipped`; returns `evicted`, `skipped`. `--cache` releases the private cache's unpinned objects the store holds, prunes public LFS objects, verified against the remote, and deletes the git store's partial clone.
+
+MCP tool: `storage_evict`, arguments `assets`, `cache`, `target`, `profile`.
+
 ### `storage unpin`
 
 ```text
