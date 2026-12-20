@@ -4,8 +4,11 @@
  * settings name.
  */
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { gitStoreEnv } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
@@ -36,8 +39,8 @@ import {
   trackedOf,
 } from "../storage.ts";
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
-import { pin, unpin } from "../storage-cache.ts";
-import { dropFetchExclude, lfsEvict, lfsFetch } from "../storage-lfs.ts";
+import { cacheRelease, cacheUnpinned, pin, unpin } from "../storage-cache.ts";
+import { dropFetchExclude, lfsEvict, lfsFetch, lfsWorkTree } from "../storage-lfs.ts";
 import type { LfsEvictFile } from "../storage-lfs.ts";
 import { storageStatus } from "../storage-status.ts";
 import { defineCommand } from "./types.ts";
@@ -262,6 +265,7 @@ target), and local. No model call, no spend.`,
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
       (paths) => requireNotPublic(targetDir, settings, paths),
       ctx.settings.stateDir,
+      settings.cache.maxBytes,
     );
     const rel = (abs: string) => relPosix(targetDir, abs);
     const status = await storageStatus(await readLibrary(profile, targetDir), {
@@ -485,6 +489,52 @@ asset exits 2. No model call, no spend.`,
 
 interface EvictArgs extends StorageArgs {
   assets?: string[];
+  cache?: boolean;
+}
+
+/** Runs `git lfs prune --verify-remote` in a work tree set up for LFS; false when there is none. */
+function lfsPrune(dir: string): boolean {
+  const top = lfsWorkTree(dir);
+  if (top === undefined) return false;
+  const run = (args: string[]) =>
+    spawnSync("git", args, { cwd: top, encoding: "utf8", env: gitStoreEnv() });
+  if (run(["config", "--get", "filter.lfs.clean"]).status !== 0) return false;
+  const result = run(["lfs", "prune", "--verify-remote"]);
+  if (result.status !== 0) {
+    throw new StorageError(
+      "storage_failed",
+      result.stderr.trim() ||
+        `git lfs prune failed${result.error ? `: ${result.error.message}` : ""}`,
+    );
+  }
+  return true;
+}
+
+/** `storage evict --cache`: frees the machine's copies that the store holds, prunes LFS, drops the git clone. */
+async function evictCache(args: EvictArgs, ctx: RunContext) {
+  const { targetDir } = await openTarget(args);
+  const stateDir = ctx.settings.stateDir;
+  const candidates = cacheUnpinned(stateDir);
+  const held: string[] = [];
+  const kept: string[] = [];
+  if (candidates.length > 0) {
+    try {
+      const { store } = await openStore(storageSettings(ctx), stateDir, targetDir);
+      for (const hex of candidates) ((await store.has(hex)) ? held : kept).push(hex);
+    } catch (error) {
+      throw storeErrorOf(error);
+    }
+  }
+  const released = cacheRelease(stateDir, held);
+  const pruned = lfsPrune(targetDir);
+  const gitDir = join(stateDir, "storage", "git");
+  const gitClone = existsSync(gitDir);
+  await rm(gitDir, { recursive: true, force: true });
+  return {
+    exitCode: 0,
+    fields: { released, kept, pruned, gitClone },
+    human: `released ${released.length} cached object(s), kept ${kept.length}, ${pruned ? "pruned LFS" : "no LFS to prune"}, ${gitClone ? "removed" : "no"} git clone`,
+  };
 }
 
 export const storageEvictCommand = defineCommand<EvictArgs>({
@@ -503,7 +553,13 @@ storage_missing (storage_denied, exit 2, when it refuses the question). A failed
 A private asset's file that is here is deleted (Git ignores it; the machine cache keeps its copy) once the
 store settings name holds its object: one it lacks exits 6 storage_missing. Local media has no store and exits 2.
 Any refusal writes nothing. Returns evicted
-and skipped (paths relative to the target). An unknown asset exits 2. No model call, no spend.`,
+and skipped (paths relative to the target). An unknown asset exits 2. No model call, no spend.
+--cache instead frees this machine's copies and takes no assets (assets given with --cache exit 2): it
+deletes each unpinned object of the machine cache that the store holds (pinned ones stay; one the store
+lacks stays, listed in kept; with unpinned objects and no store named it exits 2 storage_unset), runs
+git lfs prune --verify-remote in the target when it is a Git work tree (pruned; a failure exits 2
+storage_failed), and deletes the git store's partial clone (gitClone), which the next use re-clones.
+Returns released (sha256 hex), kept, pruned and gitClone.`,
   input: {
     type: "object",
     properties: {
@@ -513,16 +569,24 @@ and skipped (paths relative to the target). An unknown asset exits 2. No model c
         description: "the asset ids",
         placeholder: "<id>",
       },
+      cache: {
+        type: "boolean",
+        description:
+          "free the machine cache's objects the store holds, prune LFS, drop the git clone",
+      },
       target: TARGET,
       profile: PROFILE,
     },
-    required: ["assets"],
     additionalProperties: false,
   },
   positionals: [{ name: "assets", variadic: true }],
   effect: { readOnly: false, spends: "never", writes: "target" },
   async run(args, ctx) {
     const ids = args.assets ?? [];
+    if (args.cache === true) {
+      if (ids.length > 0) throw new InputError("--cache takes no assets");
+      return evictCache(args, ctx);
+    }
     if (ids.length === 0) throw new InputError("missing the asset ids");
     const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);

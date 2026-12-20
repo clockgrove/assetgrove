@@ -672,6 +672,7 @@ export async function fetchFromStore(
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
   stateDir?: string,
+  maxBytes?: number,
 ): Promise<FetchResult> {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
@@ -728,7 +729,7 @@ export async function fetchFromStore(
   }
   if (stateDir !== undefined) {
     const fresh = new Map([...bytes].filter(([hex]) => !cached.has(hex)));
-    cachePut(stateDir, fresh, new Date(), cached);
+    cachePut(stateDir, fresh, new Date(), cached, maxBytes);
   }
   for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });

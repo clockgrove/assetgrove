@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -131,12 +132,61 @@ export function cacheIndex(stateDir: string): Record<string, CacheEntry> {
 }
 
 /** Records last use of each object, in one locked update of the index. */
-function record(stateDir: string, used: ReadonlyMap<string, number>, now: Date): void {
+function record(
+  stateDir: string,
+  used: ReadonlyMap<string, number>,
+  now: Date,
+  maxBytes?: number,
+): void {
   if (used.size === 0) return;
   withStateLock(stateDir, () => {
     const objects = cacheIndex(stateDir);
     for (const [hex, size] of used) objects[hex] = { size, lastUsed: now.toISOString() };
+    if (maxBytes !== undefined) trimToLimit(stateDir, objects, maxBytes);
     writeAtomic(indexPath(stateDir), `${JSON.stringify({ objects }, null, 2)}\n`);
+  });
+}
+
+/** Removes least recently used unpinned objects (by the index's `lastUsed`) until the total is within `maxBytes`. */
+function trimToLimit(
+  stateDir: string,
+  objects: Record<string, CacheEntry>,
+  maxBytes: number,
+): void {
+  const pins = readPins(stateDir);
+  let total = Object.values(objects).reduce((sum, e) => sum + e.size, 0);
+  const oldest = Object.entries(objects)
+    .filter(([hex]) => !pins.has(hex))
+    .sort((a, b) => a[1].lastUsed.localeCompare(b[1].lastUsed));
+  for (const [hex, e] of oldest) {
+    if (total <= maxBytes) break;
+    rmSync(objectPath(stateDir, hex), { force: true });
+    delete objects[hex];
+    total -= e.size;
+  }
+}
+
+/** The hex digests of the cached objects that are not pinned. */
+export function cacheUnpinned(stateDir: string): string[] {
+  const dir = join(cacheDir(stateDir), "sha256");
+  const pins = readPins(stateDir);
+  const names = existsSync(dir) ? readdirSync(dir).filter((n) => HEX.test(n)) : [];
+  return names.filter((n) => !pins.has(n)).sort();
+}
+
+/** Removes the objects (file and index entry) that are still unpinned, under the state lock; returns those removed. */
+export function cacheRelease(stateDir: string, hexes: readonly string[]): string[] {
+  if (hexes.length === 0) return [];
+  return withStateLock(stateDir, () => {
+    const pins = readPins(stateDir);
+    const objects = cacheIndex(stateDir);
+    const removed = hexes.filter((h) => !pins.has(h));
+    for (const h of removed) {
+      rmSync(objectPath(stateDir, h), { force: true });
+      delete objects[h];
+    }
+    writeAtomic(indexPath(stateDir), `${JSON.stringify({ objects }, null, 2)}\n`);
+    return removed;
   });
 }
 
@@ -144,12 +194,14 @@ function record(stateDir: string, used: ReadonlyMap<string, number>, now: Date):
  * Stores verified bytes and records their use; bytes that do not hash to their key exit 6
  * `storage_checksum`, writing nothing. `used` names cache hits read with `cacheGet` whose last use
  * is recorded in the same index update, so a batch touches the index only once it all verified.
+ * When `maxBytes` is given and the cache then exceeds it, least recently used unpinned objects go.
  */
 export function cachePut(
   stateDir: string,
   objects: ReadonlyMap<string, Uint8Array>,
   now = new Date(),
   used: ReadonlyMap<string, number> = new Map(),
+  maxBytes?: number,
 ): void {
   for (const [hex, bytes] of objects) {
     objectPath(stateDir, hex);
@@ -162,6 +214,7 @@ export function cachePut(
     stateDir,
     new Map([...used, ...[...objects].map(([hex, b]): [string, number] => [hex, b.byteLength])]),
     now,
+    maxBytes,
   );
 }
 

@@ -12,7 +12,7 @@ import { PROFILE_PATH } from "../../src/init.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { measureMedia } from "../../src/library/media-metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
-import { cachePut } from "../../src/storage-cache.ts";
+import { cacheIndex, cachePut, pin } from "../../src/storage-cache.ts";
 import {
   addFetchExclude,
   lfsFetch,
@@ -627,4 +627,52 @@ test("storage evict of private media deletes the file only once the store holds 
   assert.equal(existsSync(file), false);
   assert.deepEqual((await a.run(["storage", "fetch"]))["fetched"], [MEDIA]);
   assert.deepEqual(await readFile(file), a.bytes);
+});
+
+test("storage evict --cache frees unpinned objects the store holds, keeps pinned and unstored ones, prunes LFS and drops the git clone", async () => {
+  const a = await privateAsset();
+  await rm(join(stateDir, "storage"), { recursive: true, force: true });
+  assert.equal((await a.run(["storage", "push"])).error, undefined);
+  const obj = (text: string) => {
+    const bytes = new TextEncoder().encode(text);
+    return { bytes, hex: sha(bytes) };
+  };
+  const [held, pinned, lacking] = [obj("held"), obj("pinned"), obj("never pushed")];
+  for (const o of [held, pinned]) {
+    mkdirSync(join(a.dir, "sha256"), { recursive: true });
+    await writeFile(join(a.dir, "sha256", o.hex), o.bytes);
+  }
+  cachePut(stateDir, new Map([held, pinned, lacking].map((o) => [o.hex, o.bytes])));
+  pin(stateDir, [pinned.hex]);
+  mkdirSync(join(stateDir, "storage", "git", "clone"), { recursive: true });
+  const r = await a.run(["storage", "evict", "--cache"]);
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  assert.deepEqual(r["released"], [held.hex]);
+  assert.deepEqual(r["kept"], [lacking.hex]);
+  assert.equal(r["gitClone"], true);
+  assert.deepEqual(Object.keys(cacheIndex(stateDir)).sort(), [lacking.hex, pinned.hex].sort());
+  assert.equal(existsSync(cacheObject(held.hex)), false);
+  assert.equal(existsSync(cacheObject(lacking.hex)), true);
+  assert.equal(existsSync(join(stateDir, "storage", "git")), false);
+  const p = await publicAsset();
+  assert.equal((await p.run(["storage", "evict", "--cache"]))["pruned"], true);
+});
+
+test("the cache limit drops the least recently used unpinned object after a write, never a pinned one", async () => {
+  await rm(join(stateDir, "storage"), { recursive: true, force: true });
+  const obj = (text: string) => ({
+    bytes: new TextEncoder().encode(text),
+    hex: sha(Buffer.from(text)),
+  });
+  const [a, b, c] = [obj("aaaa"), obj("bbbb"), obj("cccc")];
+  const put = (o: typeof a, at: number) =>
+    cachePut(stateDir, new Map([[o.hex, o.bytes]]), new Date(at), new Map(), 8);
+  put(a, 1000);
+  pin(stateDir, [a.hex]);
+  put(b, 2000);
+  assert.deepEqual(Object.keys(cacheIndex(stateDir)).sort(), [a.hex, b.hex].sort());
+  put(c, 3000);
+  assert.equal(existsSync(cacheObject(a.hex)), true);
+  assert.equal(existsSync(cacheObject(b.hex)), false);
+  assert.equal(existsSync(cacheObject(c.hex)), true);
 });
