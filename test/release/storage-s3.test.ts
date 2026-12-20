@@ -52,8 +52,8 @@ async function setup(
   writeSettings({
     storage: { store: { use: "m" }, stores: { m: { uri, auth: { kind: "keys", env: names } } } },
   });
-  const run = async (verb = "push"): Promise<Out> => {
-    const r = await cli(["storage", verb, "--target", t.root, "--json"]);
+  const run = async (verb = "push", ...extra: string[]): Promise<Out> => {
+    const r = await cli(["storage", verb, "--target", t.root, "--json", ...extra]);
     for (const text of [r.stdout, r.stderr]) assert.ok(!text.includes(SECRET), "a secret leaked");
     return JSON.parse(r.stdout) as Out;
   };
@@ -82,12 +82,81 @@ async function using(
 
 test("an R2 store round-trips a push and a fetch with keys, touching only the R2 host", () =>
   using([R2, { ID: {} }], async (s) => {
-    assert.equal((await s.run()).error, undefined);
+    const pushed = await s.run();
+    assert.equal(pushed.error, undefined);
     assert.equal(s.fake.objects.size, 1);
+    const [object] = pushed["objects"] as Array<{ sha256: string; size: number }>;
+    assert.equal(pushed["store"], "m");
+    assert.deepEqual(pushed["pushed"], [object!.sha256]);
+    assert.deepEqual([pushed["present"], pushed["bytes"]], [[], object!.size]);
+    assert.deepEqual((await s.run())["present"], [object]);
     await rm(join(s.t.root, MEDIA));
-    assert.equal((await s.run("fetch")).error, undefined);
+    const fetched = await s.run("fetch");
+    assert.deepEqual(fetched["objects"], [{ path: MEDIA, ...object }]);
+    assert.deepEqual([fetched["store"], fetched["bytes"]], ["m", object!.size]);
     assert.ok(existsSync(join(s.t.root, MEDIA)));
     assert.ok(s.fake.requests.every((r) => r.host.endsWith("r2.cloudflarestorage.test")));
+  }));
+
+test("a bucket store holds private media only: a public asset's media is never pushed", async () => {
+  const t = await target("yes");
+  await t.handOff();
+  const fake = new FakeS3({ ID: {} });
+  const restore = useStoreAdapters([createS3Adapter({ requestHandler: fake })]);
+  process.env["S3_ID"] = "ID";
+  process.env["S3_SECRET"] = SECRET;
+  try {
+    const env = { id: "S3_ID", secret: "S3_SECRET" };
+    const stores = { m: { uri: R2, auth: { kind: "keys", env } } };
+    writeSettings({ storage: { store: { use: "m" }, stores } } as never);
+    const r = await cli(["storage", "push", "--target", t.root, "--json"]);
+    assert.deepEqual(
+      [JSON.parse(r.stdout).objects, fake.objects.size, fake.requests.length],
+      [[], 0, 0],
+    );
+  } finally {
+    restore();
+    delete process.env["S3_ID"];
+    delete process.env["S3_SECRET"];
+  }
+});
+
+test("dry runs move nothing, and whoami probes read and write with the named variables", () =>
+  using([R2, { ID: {} }], async (s) => {
+    const dry = await s.run("push", "--dry-run");
+    assert.deepEqual(
+      [dry["dryRun"], dry["present"], (dry["objects"] as unknown[]).length],
+      [true, [], 1],
+    );
+    assert.equal(
+      s.fake.requests.some((r) => r.operation === "PutObject"),
+      false,
+    );
+    assert.equal(s.fake.objects.size, 0);
+    await rm(join(s.t.root, MEDIA));
+    s.fake.requests.length = 0;
+    const fetch = await s.run("fetch", "--dry-run");
+    assert.deepEqual(
+      [fetch["dryRun"], fetch["bytes"], existsSync(join(s.t.root, MEDIA))],
+      [true, null, false],
+    );
+    assert.deepEqual(
+      (fetch["objects"] as Array<{ path: string }>).map((o) => o.path),
+      [MEDIA],
+    );
+    assert.equal(s.fake.requests.length, 0);
+
+    const who = await s.run("whoami", "--remote", "--probe-write");
+    const ops = who["operations"] as Record<string, { state: string; learnedBy: string }>;
+    assert.deepEqual(who["credentialSource"], {
+      kind: "keys",
+      env: { id: "S3_ID", secret: "S3_SECRET" },
+    });
+    assert.equal(who["store"], "m");
+    for (const op of ["put", "get", "has", "list"])
+      assert.deepEqual(ops[op], { state: "allowed", learnedBy: "probe" });
+    assert.equal((who["probe"] as { size: number }).size, "assetgrove storage probe\n".length);
+    assert.equal(s.fake.objects.size, 1);
   }));
 
 test("an AWS store sends the session token the settings name", () =>

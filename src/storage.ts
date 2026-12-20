@@ -730,18 +730,33 @@ export async function openStore(
   return resolveStore(settings, stateDir, targetDir, options).open();
 }
 
+/** An object of the store: its sha256 and size in bytes. */
+export interface SizedObject {
+  sha256: string;
+  size: number;
+}
+
+export interface PushResult {
+  /** Objects sent (with `dryRun`, the ones that would be). */
+  objects: SizedObject[];
+  /** Objects the store already held. */
+  present: SizedObject[];
+  bytes: number;
+}
+
 /**
  * Copies each file into the store after checking it matches its recorded sha256 (exit 6
  * `storage_checksum` naming the ones that do not). The store is resolved only when there are files;
  * a `read` store is refused (`storage_denied`) before it is opened. Each file is sent as a stream
  * GroveStore verifies against the card's sha256, so bytes changed meanwhile are never stored; a
- * `git` store's objects go to its branch in one update at the end. Returns the sha256 of each file
- * the store did not hold before.
+ * `git` store's objects go to its branch in one update at the end. With `dryRun` the store is asked
+ * only `has` and nothing is sent. Returns the objects sent and the ones the store already held.
  */
 export async function pushToStore(
   resolveTarget: () => Pick<ResolvedStore, "uri" | "access" | "open">,
   files: ResolvedFile[],
-): Promise<string[]> {
+  options: { dryRun?: boolean } = {},
+): Promise<PushResult> {
   const missing = files.filter((f) => !existsSync(f.abs)).map((f) => f.abs);
   if (missing.length > 0) {
     throw new StorageError("storage_missing", `media missing here: ${missing.join(", ")}`, missing);
@@ -754,7 +769,8 @@ export async function pushToStore(
       wrong,
     );
   }
-  if (files.length === 0) return [];
+  const result: PushResult = { objects: [], present: [], bytes: 0 };
+  if (files.length === 0) return result;
   const target = resolveTarget();
   if (target.access === "read") {
     throw new StorageError(
@@ -763,20 +779,25 @@ export async function pushToStore(
     );
   }
   const { store, publish } = await target.open();
-  const added: string[] = [];
   try {
     for (const file of new Map(files.map((f) => [f.sha256, f])).values()) {
-      if (await store.has(file.sha256)) continue;
       const { size } = statSync(file.abs);
-      const stream = Readable.toWeb(createReadStream(file.abs)) as ReadableStream<Uint8Array>;
-      await store.putStream(file.sha256, stream, { size });
-      added.push(file.sha256);
+      if (await store.has(file.sha256)) {
+        result.present.push({ sha256: file.sha256, size });
+        continue;
+      }
+      if (options.dryRun !== true) {
+        const stream = Readable.toWeb(createReadStream(file.abs)) as ReadableStream<Uint8Array>;
+        await store.putStream(file.sha256, stream, { size });
+      }
+      result.objects.push({ sha256: file.sha256, size });
+      result.bytes += size;
     }
-    await publish();
+    if (options.dryRun !== true) await publish();
   } catch (error) {
     throw storeErrorOf(error);
   }
-  return added;
+  return result;
 }
 
 export interface FetchResult {
@@ -784,25 +805,35 @@ export interface FetchResult {
   fetched: string[];
   /** Files already here with the right bytes. */
   present: string[];
+  /** What was written, or with `dryRun` would be (its size unknown until read). */
+  objects: Array<{ abs: string; sha256: string; size?: number }>;
+  /** Bytes written; null with `dryRun`. */
+  bytes: number | null;
 }
 
 /**
  * Writes each file missing here, or here with other bytes, from the store, verified against its
  * sha256 first; `beforeWrite` may refuse the paths before the store is touched. Objects the store
  * lacks exit 6 `storage_missing`, ones that do not match exit 6 `storage_checksum`; either writes
- * nothing.
+ * nothing. With `dryRun` only local files are read and the store is never opened.
  */
 export async function fetchFromStore(
   open: () => Promise<Pick<OpenedStore, "store">>,
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
+  options: { dryRun?: boolean } = {},
 ): Promise<FetchResult> {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
   );
   const needed = files.filter((f) => !present.includes(f));
-  if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
+  const held = present.map((f) => f.abs);
+  if (needed.length === 0) return { fetched: [], present: held, objects: [], bytes: 0 };
   beforeWrite(needed.map((f) => f.abs));
+  if (options.dryRun === true) {
+    const objects = needed.map((f) => ({ abs: f.abs, sha256: f.sha256 }));
+    return { fetched: [], present: held, objects, bytes: null };
+  }
   const { store } = await open();
   const absent: string[] = [];
   const wrong: string[] = [];
@@ -835,5 +866,75 @@ export async function fetchFromStore(
     mkdirSync(dirname(f.abs), { recursive: true });
     writeFileSync(f.abs, bytes.get(f.sha256)!);
   }
-  return { fetched: needed.map((f) => f.abs), present: present.map((f) => f.abs) };
+  const objects = needed.map((f) => ({
+    abs: f.abs,
+    sha256: f.sha256,
+    size: bytes.get(f.sha256)!.length,
+  }));
+  return {
+    fetched: needed.map((f) => f.abs),
+    present: held,
+    objects,
+    bytes: objects.reduce((n, o) => n + o.size, 0),
+  };
+}
+
+/** The store the settings name, as results show it: its `storage.stores` name, or a Git address without any password; null when none. */
+export function storeNameOf(settings: StorageSettings): string | null {
+  const named = settings.store;
+  if (named === undefined) return null;
+  return typeof named === "string" ? redactAddress(`git:${named}`) : named.use;
+}
+
+/** Where the store's credentials come from: the variable names for keys, never their values. */
+export function credentialSourceOf(settings: StorageSettings): { kind: string; env?: object } {
+  const named = settings.store;
+  if (named === undefined || typeof named === "string") return { kind: "git" };
+  const auth = settings.stores[named.use]?.auth ?? { kind: "none" };
+  return auth.kind === "keys" ? { kind: "keys", env: { ...auth.env } } : { kind: auth.kind };
+}
+
+const PROBE_HASH = sha256(new Uint8Array());
+const PROBE_BYTES = Buffer.from("assetgrove storage probe\n");
+
+type Report = { state: "allowed" | "denied" | "unsupported"; learnedBy: "probe" };
+
+async function attempt(call: () => Promise<unknown>): Promise<Report> {
+  const answer = (state: Report["state"]): Report => ({ state, learnedBy: "probe" });
+  try {
+    await call();
+    return answer("allowed");
+  } catch (error) {
+    if (isStoreError(error)) {
+      if (error.kind === "not_found") return answer("allowed");
+      if (error.kind === "forbidden") return answer("denied");
+      if (error.kind === "unsupported") return answer("unsupported");
+    }
+    throw storeErrorOf(error);
+  }
+}
+
+/** Asks the store `has`, `get` and one `list` page of an object it does not expect to hold. */
+export async function probeRead(store: BlobStore): Promise<Record<"has" | "get" | "list", Report>> {
+  return {
+    has: await attempt(() => store.has(PROBE_HASH)),
+    get: await attempt(() => store.get(PROBE_HASH)),
+    list: store.list
+      ? await attempt(async () => {
+          for await (const _ of store.list!()) break;
+        })
+      : { state: "unsupported", learnedBy: "probe" },
+  };
+}
+
+/** Puts the one fixed probe object; `publish` sends a Git store's branch. */
+export async function probeWrite(
+  store: BlobStore,
+  publish: () => Promise<void>,
+): Promise<{ put: Report; probe: SizedObject }> {
+  const put = await attempt(async () => {
+    await store.put(PROBE_BYTES);
+    await publish();
+  });
+  return { put, probe: { sha256: sha256(PROBE_BYTES), size: PROBE_BYTES.length } };
 }
