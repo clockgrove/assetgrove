@@ -22,7 +22,12 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { StoreError, StoreRegistry, isStoreError } from "@clockgrove/grovestore";
-import type { BlobStore, StoreAdapter, StoreErrorKind } from "@clockgrove/grovestore";
+import type {
+  BlobStore,
+  CredentialSource,
+  StoreAdapter,
+  StoreErrorKind,
+} from "@clockgrove/grovestore";
 import { z } from "zod";
 import { gitReadOnlyEnv } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
@@ -63,28 +68,94 @@ export const storageFieldSchema = z.strictObject({
     .optional(),
 });
 
+/** The one source of a store's credentials: variables for `s3`, the disk, Git's own, or none. */
+export type StoreAuth =
+  | { kind: "keys"; env: { id: string; secret: string; sessionToken?: string } }
+  | { kind: "local" }
+  | { kind: "git" }
+  | { kind: "none" };
+
+/** The auth kind each URI scheme accepts. */
+const SCHEME_AUTH: Record<string, StoreAuth["kind"]> = {
+  s3: "keys",
+  file: "local",
+  git: "git",
+  https: "none",
+};
+const AUTH_KINDS = ["keys", "local", "git", "none"];
+
+/** The scheme of a store URI in lower case, read as `parseStoreUri` reads it. */
+export function storeScheme(uri: string): string | undefined {
+  return /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase();
+}
+
 /** The developer settings' `storage` block. */
 export interface StorageSettings {
   /** A Git address (a URL or an absolute path), or the name of an entry of `stores`. */
   store?: string | { use: string };
   /** Named stores by URI, with what each may do. */
-  stores: Record<string, { uri: string; access: "read" | "read-write" }>;
+  stores: Record<string, { uri: string; access: "read" | "read-write"; auth: StoreAuth }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
   repositories: Record<string, Visibility>;
 }
 
 export const EMPTY_STORAGE: StorageSettings = { repositories: {}, stores: {} };
 
+const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be a variable name");
+
+const storeAuthSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("keys"),
+    env: z.strictObject({
+      id: variableName,
+      secret: variableName,
+      sessionToken: variableName.optional(),
+    }),
+  }),
+  z.strictObject({ kind: z.literal("local") }),
+  z.strictObject({ kind: z.literal("git") }),
+  z.strictObject({ kind: z.literal("none") }),
+]);
+
+const storeEntrySchema = z
+  .strictObject({
+    uri: z.string().min(1),
+    access: z.enum(["read", "read-write"]).optional(),
+    auth: storeAuthSchema.optional(),
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.auth === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: `names no auth; set auth.kind to one of ${AUTH_KINDS.join(", ")}`,
+      });
+      return;
+    }
+    const scheme = storeScheme(entry.uri);
+    const accepted = scheme === undefined ? undefined : SCHEME_AUTH[scheme];
+    if (accepted !== undefined && entry.auth.kind !== accepted) {
+      ctx.addIssue({
+        code: "custom",
+        message: `a ${scheme}: store takes auth.kind "${accepted}", not "${entry.auth.kind}"`,
+      });
+    }
+  });
+
 export const storageSettingsSchema = z.strictObject({
   store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
-  stores: z
-    .record(
-      z.string().min(1),
-      z.strictObject({ uri: z.string().min(1), access: z.enum(["read", "read-write"]).optional() }),
-    )
-    .optional(),
+  stores: z.record(z.string().min(1), storeEntrySchema).optional(),
   repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
 });
+
+/** What a store's error says about the call, shown in the command's error output. */
+export interface StorageDetails {
+  store?: string;
+  operation?: string;
+  identity?: string;
+  mayBeAbsent?: true;
+  packages?: Array<{ name: string; version: string }>;
+  install?: string;
+}
 
 /** A storage refusal; its code names the exit (src/errors.ts). */
 export class StorageError extends InputError {
@@ -100,11 +171,18 @@ export class StorageError extends InputError {
     | "storage_unauthenticated"
     | "storage_expired";
   readonly paths: string[];
-  constructor(code: StorageError["code"], message: string, paths: string[] = []) {
+  readonly details: StorageDetails;
+  constructor(
+    code: StorageError["code"],
+    message: string,
+    paths: string[] = [],
+    details: StorageDetails = {},
+  ) {
     super(message);
     this.name = "StorageError";
     this.code = code;
     this.paths = paths;
+    this.details = details;
   }
 }
 
@@ -483,9 +561,67 @@ const STORE_CODES: Record<StoreErrorKind, StorageError["code"] | "settings_inval
 export function storeErrorOf(error: unknown): Error {
   if (!isStoreError(error)) return error as Error;
   const code = STORE_CODES[error.kind];
-  return code === "settings_invalid"
-    ? new SettingsError(error.message, { cause: error })
-    : new StorageError(code, error.message);
+  if (code === "settings_invalid") return new SettingsError(error.message, { cause: error });
+  const d = error.details;
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const absent = error.kind === "forbidden" && d["mayBeAbsent"] === true;
+  const details: StorageDetails = {
+    ...(text(d["store"]) !== undefined && { store: text(d["store"])! }),
+    ...(text(d["operation"]) !== undefined && { operation: text(d["operation"])! }),
+    ...(text(d["identity"]) !== undefined && { identity: text(d["identity"])! }),
+    ...(absent && { mayBeAbsent: true as const }),
+    ...(Array.isArray(d["packages"]) && { packages: d["packages"] as StorageDetails["packages"] }),
+    ...(text(d["install"]) !== undefined && { install: text(d["install"])! }),
+  };
+  const message = absent
+    ? `${error.message}; the object may also be absent: the store does not let this identity tell a missing object from a refused one`
+    : error.message;
+  return new StorageError(code, message, [], details);
+}
+
+/**
+ * The credential source of an `s3` store whose auth is `keys`: it reads the named variables from
+ * `env` each time it is asked, and names a missing one without its value.
+ */
+export function keysCredentialSource(
+  name: string,
+  auth: Extract<StoreAuth, { kind: "keys" }>,
+  env: NodeJS.ProcessEnv,
+): CredentialSource {
+  const read = (variable: string) => {
+    const value = env[variable];
+    if (value === undefined || value === "") {
+      throw new StoreError("invalid_input", `${variable} is not set (storage.stores.${name})`);
+    }
+    return value;
+  };
+  return {
+    name: `env:${name}`,
+    async resolve() {
+      const id = read(auth.env.id);
+      const secret = read(auth.env.secret);
+      const sessionToken =
+        auth.env.sessionToken === undefined ? undefined : read(auth.env.sessionToken);
+      return {
+        kind: "key",
+        id,
+        secret,
+        ...(sessionToken !== undefined && { sessionToken }),
+        identity: id,
+      };
+    },
+  };
+}
+
+let testAdapters: StoreAdapter[] = [];
+
+/** Makes every store open register `adapters` last, replacing the built-in one of a scheme; returns the restore. Tests only (src/testing/storage.ts). */
+export function overrideStoreAdapters(adapters: StoreAdapter[]): () => void {
+  const before = testAdapters;
+  testAdapters = adapters;
+  return () => {
+    testAdapters = before;
+  };
 }
 
 export interface OpenedStore {
@@ -514,7 +650,7 @@ export function resolveStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
-  options: { adapters?: StoreAdapter[] } = {},
+  options: { adapters?: StoreAdapter[]; env?: NodeJS.ProcessEnv } = {},
 ): ResolvedStore {
   const named = settings.store;
   if (named === undefined) {
@@ -526,6 +662,7 @@ export function resolveStore(
   let uri: string;
   let shown: string;
   let access: OpenedStore["access"] = "read-write";
+  let credentials: CredentialSource | undefined;
   if (typeof named === "string") {
     requirePrivateStore(named, targetDir, settings);
     uri = gitStoreUri(named);
@@ -538,6 +675,9 @@ export function resolveStore(
       );
     }
     access = entry.access;
+    if (entry.auth.kind === "keys") {
+      credentials = keysCredentialSource(named.use, entry.auth, options.env ?? process.env);
+    }
     shown = redactAddress(entry.uri);
     let parsed: ReturnType<typeof parseStoreUri>;
     try {
@@ -563,7 +703,10 @@ export function resolveStore(
       const git = createGitAdapter(stateDir, { deferred: true });
       try {
         const registry = new StoreRegistry().registerAdapter(git);
-        for (const adapter of options.adapters ?? []) registry.registerAdapter(adapter);
+        for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
+          registry.registerAdapter(adapter);
+        }
+        if (credentials !== undefined) registry.registerCredentialSource(credentials);
         return {
           store: await registry.open(uri),
           uri: shown,
@@ -582,7 +725,7 @@ export async function openStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
-  options: { adapters?: StoreAdapter[] } = {},
+  options: { adapters?: StoreAdapter[]; env?: NodeJS.ProcessEnv } = {},
 ): Promise<OpenedStore> {
   return resolveStore(settings, stateDir, targetDir, options).open();
 }

@@ -1,0 +1,64 @@
+import { realpathSync, mkdirSync } from "node:fs";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PROFILE_PATH } from "../../src/init.ts";
+import { parseCard } from "../../src/library/card.ts";
+import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { git, gitTarget } from "./git.ts";
+import { libraryProfile } from "./library.ts";
+import { syntheticSheet } from "./sheet.ts";
+
+/** A Git target with a synthetic third-party sheet imported under terms giving `redistribution`. */
+export async function target(redistribution: "yes" | "no", remote?: string) {
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-storage-")));
+  gitTarget(root);
+  if (remote !== undefined) git(root, ["remote", "add", "origin", remote]);
+  const profile = libraryProfile();
+  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
+  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
+  mkdirSync(join(root, ".assetgrove"), { recursive: true });
+  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
+  const { importDir, grouping } = await importSheet({
+    sheet: syntheticSheet().png,
+    sheetPath: "synthetic.png",
+    tool: "synthetic-editor",
+    assetId: "fern",
+    importsDir: join(root, "imports"),
+    profile,
+    origin: {
+      kind: "third-party",
+      evidence: "Synthetic download page.",
+      source: "https://example.test/art/fern",
+      terms: {
+        commercial: "yes",
+        modification: "yes",
+        redistribution,
+        reference: "yes",
+        wording: "Synthetic supplier wording.",
+      },
+    },
+    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+  });
+  const handOff = () =>
+    writeFamilies({
+      importDir,
+      targetDir: root,
+      grouping: {
+        ...grouping,
+        status: "confirmed",
+        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
+        unassigned: [],
+      },
+    });
+  const card = async () => {
+    const path = join(root, "assets", "fern-idle.md");
+    return parseCard(await readFile(path, "utf8"), path).data;
+  };
+  const run = async (args: string[]) => {
+    const r = await cli([...args, "--target", root, "--json"]);
+    return JSON.parse(r.stdout) as Record<string, unknown> & { error?: { code: string } };
+  };
+  return { root, profile, handOff, card, run };
+}

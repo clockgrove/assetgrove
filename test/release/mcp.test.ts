@@ -1434,7 +1434,7 @@ export default {
       writeSettings({
         storage: {
           store: { use: "m" },
-          stores: { m: { uri: pathToFileURL(join(work, "store")).href } },
+          stores: { m: { uri: pathToFileURL(join(work, "store")).href, auth: { kind: "local" } } },
         },
       });
       return { target: join(work, "target") };

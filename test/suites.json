@@ -352,6 +352,7 @@
   { "file": "test/release/startup-imports.test.ts", "suite": "release" },
   { "file": "test/release/status.test.ts", "suite": "release" },
   { "file": "test/release/storage.test.ts", "suite": "release" },
+  { "file": "test/release/storage-s3.test.ts", "suite": "release" },
   { "file": "test/release/style-outliers.test.ts", "suite": "release" },
   { "file": "test/release/style-references.test.ts", "suite": "release" },
   { "file": "test/release/test-lint.test.ts", "suite": "release" },

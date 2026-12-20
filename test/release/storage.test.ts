@@ -29,61 +29,10 @@ import { GAME, libraryProfile } from "../fixtures/library.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 
+import { target } from "../fixtures/storage-target.ts";
+
 const MEDIA = "assets/fern-idle.png";
 const PUBLIC_REMOTE = "https://git.example.test/studio/game.git";
-
-/** A Git target with a synthetic third-party sheet imported under terms giving `redistribution`. */
-async function target(redistribution: "yes" | "no", remote?: string) {
-  const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-storage-")));
-  gitTarget(root);
-  if (remote !== undefined) git(root, ["remote", "add", "origin", remote]);
-  const profile = libraryProfile();
-  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
-  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
-  mkdirSync(join(root, ".assetgrove"), { recursive: true });
-  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
-  const { importDir, grouping } = await importSheet({
-    sheet: syntheticSheet().png,
-    sheetPath: "synthetic.png",
-    tool: "synthetic-editor",
-    assetId: "fern",
-    importsDir: join(root, "imports"),
-    profile,
-    origin: {
-      kind: "third-party",
-      evidence: "Synthetic download page.",
-      source: "https://example.test/art/fern",
-      terms: {
-        commercial: "yes",
-        modification: "yes",
-        redistribution,
-        reference: "yes",
-        wording: "Synthetic supplier wording.",
-      },
-    },
-    digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
-  });
-  const handOff = () =>
-    writeFamilies({
-      importDir,
-      targetDir: root,
-      grouping: {
-        ...grouping,
-        status: "confirmed",
-        families: [{ name: "idle", frames: [1, 2, 3, 4], reason: "synthetic idle" }],
-        unassigned: [],
-      },
-    });
-  const card = async () => {
-    const path = join(root, "assets", "fern-idle.md");
-    return parseCard(await readFile(path, "utf8"), path).data;
-  };
-  const run = async (args: string[]) => {
-    const r = await cli([...args, "--target", root, "--json"]);
-    return JSON.parse(r.stdout) as Record<string, unknown> & { error?: { code: string } };
-  };
-  return { root, profile, handOff, card, run };
-}
 
 function publicSettings(): void {
   writeSettings({
@@ -278,7 +227,9 @@ function fileStore(root: string, extra: { access?: "read" } = {}) {
     dir,
     storage: {
       store: { use: "media" },
-      stores: { media: { uri: pathToFileURL(dir).href, ...extra } },
+      stores: {
+        media: { uri: pathToFileURL(dir).href, auth: { kind: "local" as const }, ...extra },
+      },
     },
   };
 }
@@ -353,7 +304,7 @@ test("a fetch from a file store reads only the objects asked for", async () => {
     repositories: {},
     ...{
       store: storage.store,
-      stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
+      stores: { media: { ...storage.stores.media, access: "read-write" as const } },
     },
   };
   const opened = await openStore(settings, stateDir, t.root, { adapters: [counting] });
@@ -423,11 +374,17 @@ test("settings with nested storage folders or an unserved scheme are refused", a
   await t.handOff();
   const nested = join(stateDir, "media");
   writeSettings({
-    storage: { store: { use: "m" }, stores: { m: { uri: pathToFileURL(nested).href } } },
+    storage: {
+      store: { use: "m" },
+      stores: { m: { uri: pathToFileURL(nested).href, auth: { kind: "local" } } },
+    },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "settings_invalid");
   writeSettings({
-    storage: { store: { use: "m" }, stores: { m: { uri: "ftp://example.test/x" } } },
+    storage: {
+      store: { use: "m" },
+      stores: { m: { uri: "ftp://example.test/x", auth: { kind: "none" } } },
+    },
   });
   const refused = (await t.run(["storage", "push"])).error as { code: string; message: string };
   assert.equal(refused.code, "settings_invalid");
@@ -464,7 +421,7 @@ test("a new store under a symlink to the state directory, or in a child named ..
   const settings = (uri: string) => ({
     repositories: {},
     store: { use: "m" },
-    stores: { m: { uri, access: "read-write" as const } },
+    stores: { m: { uri, access: "read-write" as const, auth: { kind: "local" as const } } },
   });
   const pair = [["stateDir", "stores.m"]];
   assert.deepEqual(
@@ -485,7 +442,13 @@ test("a store's scheme is read in any case: GIT: names a git store, refused when
   const settings = {
     repositories: { "git.example.test/studio/game": "public" as const },
     store: { use: "m" },
-    stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const } },
+    stores: {
+      m: {
+        uri: `GIT:${PUBLIC_REMOTE}`,
+        access: "read-write" as const,
+        auth: { kind: "git" as const },
+      },
+    },
   };
   assert.throws(
     () => resolveStore(settings, stateDir, tmpdir()),
@@ -497,7 +460,16 @@ test("a store declared read is refused before its adapter opens", async () => {
   const t = await target("no");
   await t.handOff();
   writeSettings({
-    storage: { store: { use: "m" }, stores: { m: { uri: "s3://bucket/media", access: "read" } } },
+    storage: {
+      store: { use: "m" },
+      stores: {
+        m: {
+          uri: "s3://bucket/media",
+          access: "read",
+          auth: { kind: "keys", env: { id: "KEY_ID", secret: "KEY_SECRET" } },
+        },
+      },
+    },
   });
   assert.equal((await t.run(["storage", "push"])).error?.code, "storage_denied");
 });
@@ -507,7 +479,9 @@ test("storage whoami never prints a password in the store's address", async () =
   writeSettings({
     storage: {
       store: { use: "m" },
-      stores: { m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git" } },
+      stores: {
+        m: { uri: "git:https://me:s3cret@git.example.test/studio/art.git", auth: { kind: "git" } },
+      },
     },
   });
   const r = await cli(["storage", "whoami", "--target", t.root, "--json"]);
@@ -538,7 +512,7 @@ test("a file changed while it is pushed is storage_checksum and is never stored"
   const settings = {
     repositories: {},
     store: storage.store,
-    stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
+    stores: { media: { ...storage.stores.media, access: "read-write" as const } },
   };
   const hash = sha(Buffer.from("card bytes"));
   const resolveTarget = () => resolveStore(settings, stateDir, t.root, { adapters: [changing] });

@@ -125,6 +125,15 @@ export interface Failure {
   fix?: { tool: string; arguments: Record<string, unknown>; command: string };
   /** For exit 8: what a person must confirm, and how (design section 7). */
   confirmation?: Confirmation;
+  /** For a `storage_*` code: the store, the operation and the identity it acted as. */
+  store?: string;
+  operation?: string;
+  identity?: string;
+  /** For `storage_denied` from a call that cannot tell a missing object from a refused one. */
+  mayBeAbsent?: true;
+  /** For `storage_failed` when the s3 SDK is not installed: its packages and the install command. */
+  packages?: Array<{ name: string; version: string }>;
+  install?: string;
   /** For `handoff_check_failed` (preset, problem) and `library_check_failed` (file, code): each problem a hand-off preset's check found (design section 14). */
   problems?: Array<{ preset?: string; problem?: string; file?: string; code?: string }>;
   /**
