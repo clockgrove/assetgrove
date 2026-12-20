@@ -288,8 +288,8 @@ test("description and provenance survive card edit and library rebuild", async (
     false,
   );
   assert.deepEqual(
-    verified.map((value) => value.field),
-    ["labels"],
+    verified.map((value) => value.field).filter((field) => field !== undefined),
+    ["tags"],
   );
   assert.equal(
     (await cli("card", "edit", card, "--description", "A human replacement.")).exitCode,

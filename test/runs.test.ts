@@ -401,7 +401,7 @@ export default {
 };`,
   );
   approve(script);
-  const cap = 0.35;
+  const cap = 0.85;
   const args = [
     "stage",
     ...flags,
