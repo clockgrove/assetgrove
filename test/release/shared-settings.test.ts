@@ -13,7 +13,7 @@ import type { AssetSpec } from "../../src/types.ts";
 const still = coreExtension.kinds!.find((k) => k.kind === "still")!;
 const spec = (extra: Record<string, unknown>): AssetSpec =>
   ({ kind: "still", assetId: "a", subject: "a lamp", ...extra }) as unknown as AssetSpec;
-const PROFILE = "assetgrove-target-profile/1";
+const PROFILE = "assetgrove-target-profile/2";
 const refused = (where: RegExp) => (e: unknown) =>
   e instanceof InputError &&
   where.test(e.message) &&

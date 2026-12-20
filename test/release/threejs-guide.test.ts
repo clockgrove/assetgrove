@@ -47,7 +47,7 @@ async function pickedQuadruped() {
   const clips = ["idle", "walk", "paw", "howl"];
   await writeFile(file("spec.json"), JSON.stringify({ ...spec, clips, heightM: 0.45 }));
   const profile = {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "synthetic-grove-threejs",
     license: "MIT",
     model3d: {

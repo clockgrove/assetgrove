@@ -91,7 +91,7 @@ async function stage(mode: string) {
     subjects: { fern: { description: "a lean grey fox with a dark mask and a ringed tail" } },
   };
   const profile = {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "synthetic-grove-3d",
     license: "MIT",
     values: { creator: "Synthetic Grove" },

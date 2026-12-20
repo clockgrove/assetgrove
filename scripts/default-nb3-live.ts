@@ -117,7 +117,7 @@ await writeFile(
 const target = `${work}-game`;
 if (!existsSync(target)) gitTarget(target);
 const profile: TargetProfile = {
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "default-nb3",
   license: "MIT",
   frames: { width: 128, height: 128, maxEdge: 1024, durationMs: 120 },

@@ -32,7 +32,7 @@ approve(SCRIPT);
 
 /** The prop profile; `clips` is the manifest's clips template, `boundsTolerance` the model3d one. */
 const profile = (clips = "{{output.clips}}", model3d: Record<string, unknown> = {}) => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "synthetic-grove-props",
   license: "MIT",
   frames: { width: 32, height: 32 },

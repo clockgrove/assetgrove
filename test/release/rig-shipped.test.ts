@@ -15,7 +15,7 @@ import { syntheticQuadruped } from "../fixtures/quadruped.ts";
 const SHIPPED = fileURLToPath(new URL("../../rig", import.meta.url));
 
 const profileOf = (template: string, walk: unknown) => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "synthetic-grove-shipped-rig",
   license: "MIT",
   model3d: {

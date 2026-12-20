@@ -65,7 +65,7 @@ test("materials CLI writes native still and animation materials with scripted li
     await writeFile(
       join(dir, "profile.json"),
       JSON.stringify({
-        format: "assetgrove-target-profile/1",
+        format: "assetgrove-target-profile/2",
         name: "synthetic",
         license: "MIT",
         frames: { width: 4, height: 4 },
@@ -136,7 +136,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
     out = join(dir, "out");
   await writeFile(
     profile,
-    JSON.stringify({ format: "assetgrove-target-profile/1", frames: { width: 4, height: 4 } }),
+    JSON.stringify({ format: "assetgrove-target-profile/2", frames: { width: 4, height: 4 } }),
   );
   await writeFile(spec, JSON.stringify({ kind: "still", assetId: "synthetic" }));
   // The plan step hashes the albedo's bytes into the request digest; it never decodes it.
@@ -201,7 +201,7 @@ test("materials dry-run forecasts defaults without provider or output writes and
   await writeFile(
     profile,
     JSON.stringify({
-      format: "assetgrove-target-profile/1",
+      format: "assetgrove-target-profile/2",
       style: { materials: { channels: ["unknown"] } },
     }),
   );

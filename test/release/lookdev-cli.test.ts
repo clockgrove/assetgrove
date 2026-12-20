@@ -134,7 +134,7 @@ async function world(
   await writeFile(
     files.profile,
     JSON.stringify({
-      format: "assetgrove-target-profile/1",
+      format: "assetgrove-target-profile/2",
       name: "synthetic-grove-lookdev",
       license: "MIT",
       frames: { width: 32, height: 32 },

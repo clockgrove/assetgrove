@@ -418,13 +418,13 @@ gitleaks and TruffleHog are native binaries, and detect keys by pattern rather t
 
 `redact(text)` (`src/redact.ts`) replaces each configured key's value (8 characters or more) with `[redacted:<ENV>]`, and masks Authorization, Bearer, `Key <token>` and x-api-key values.
 
-## Shared files carry a format line; migrate adds it
+## Shared files carry a format line
 
-Shared files travel between developers and Assetgrove versions, so a loader refuses or upgrades a file instead of misreading it.
+Shared files travel between developers and Assetgrove versions, so a loader refuses a file it does not read instead of misreading it.
 
 - Each carries `format: "assetgrove-<kind>/<n>"` first, at the versions in `FORMAT_VERSIONS` (`src/formats.ts`): the target profile, the style bible's front matter, style presets and recipes.
-- `readFormat` exits 2 `format_unsupported` with a reason: `missing`, `too_new`, `too_old` or `unknown`. A target profile at /1 is read as /2 in memory.
-- `assetgrove migrate <file> --kind <kind>` adds the line to an unversioned file and moves a target profile to /2. Loaders never change a file by reading it.
+- `readFormat` exits 2 `format_unsupported` with a reason: `missing`, `too_new`, `too_old` or `unknown`.
+- A file in an older format is refused, never upgraded; the error names the version found and the one Assetgrove reads. Loaders never change a file by reading it.
 - Per-request inputs (specs, briefs, groupings) carry no format line.
 
 The target profile's top-level fields are validated with zod, so an unknown field is invalid input.
@@ -1343,7 +1343,6 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 
 - **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 with either anchor count); #987 re-judges it with a margin.
 - **#822 not re-measured.** Test 4 always had anchors; the with/without run (`scripts/style-references-bench.ts`) is due.
-- **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#former-image-routes)).
 - **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
 - **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.
 - **Live.** One call per operation through caps and ledger (`scripts/default-nb3-live.ts`) passed QA first time: `still` $0.050657, `edit` $0.041484, `sheet` $0.093588, $0.185729 total ([results](../bench/default-nb3/results.json)).
@@ -1417,7 +1416,6 @@ Under #987's margin, 71 of 72 pairs tie.
 - **Only these two.** `still`, `sheet` and `edit` keep no thinking level: #1015 measured `low` only here.
 - **Reservation.** #1000's rule: send 4,096, reserve 8,192 thinking tokens. A restyle is forecast at its 4 images ($0.114048), a turnaround sheet at 14 ($0.130848), and each call reserves at its own.
 - **Recorded.** Each call records the level it asked and the provider's thinking tokens. `output-settings` fails a reported other level; the gateway reports none today.
-- **Old routes.** gpt-image-2 stays selectable ([settings](settings.md#former-image-routes)).
 - **Live.** One call per operation passed its checks first time ([results](../bench/default-nb3-low/README.md)): `lookdev` $0.042914 of $0.102099 reserved, `turnaround` $0.041974 of $0.101175.
 
 ## Stage keeps Nano Banana 3's own transparency (#1013, 2026-12-12)

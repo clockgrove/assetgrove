@@ -161,7 +161,7 @@ async function materialsRequest(dir: string) {
     }),
   );
   const profile = {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "synthetic",
     license: "MIT",
     frames: { width: 4, height: 4 },

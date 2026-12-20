@@ -91,7 +91,7 @@ export function bibleMarkdown(
 
 export function sampleProfile(overrides: Partial<TargetProfile> = {}): TargetProfile {
   return {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "sample-target",
     license: "MIT",
     frames: { width: 8, height: 8, maxEdge: 256, durationMs: 100 },

@@ -294,7 +294,7 @@ async function writeBible(c: Character, dir: string, lock: boolean) {
 }
 
 const profileOf = (set: FacingSet): TargetProfile => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "fill-bench",
   license: "MIT",
   frames: { width: 128, height: 128, maxEdge: 1024, durationMs: 120 },

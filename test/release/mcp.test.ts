@@ -369,7 +369,7 @@ async function quadrupedWorld() {
   await writeFile(
     files.profile,
     JSON.stringify({
-      format: "assetgrove-target-profile/1",
+      format: "assetgrove-target-profile/2",
       name: "synthetic-grove-quadruped",
       license: "MIT",
       frames: { width: 32, height: 32 },
@@ -1087,7 +1087,7 @@ export default {
       await writeFile(
         join(dir, "profile.json"),
         JSON.stringify({
-          format: "assetgrove-target-profile/1",
+          format: "assetgrove-target-profile/2",
           name: "synthetic",
           license: "MIT",
           frames: { width: 4, height: 4 },
@@ -1430,14 +1430,6 @@ export default {
   { tool: "spend", prepare: async () => ({ action: "status", workItem: "mcp-row" }) },
   { tool: "spend_reconcile", prepare: async () => ({}) },
   { tool: "disclosure", prepare: async () => ({ root: work }) },
-  {
-    tool: "migrate",
-    prepare: async () => {
-      const file = join(work, "unversioned-profile.json");
-      await writeFile(file, JSON.stringify({ name: "x", license: "MIT" }));
-      return { file, kind: "target-profile" };
-    },
-  },
 ];
 
 // The search-only tools are compared in test/search-commands.test.ts, with a slot loaded,

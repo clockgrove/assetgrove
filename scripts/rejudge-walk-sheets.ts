@@ -108,7 +108,7 @@ const PALETTE = ["#2b2a33", "#3f7a4a", "#8a5a3a", "#e2c04a", "#c2452b", "#3a5a9a
 const { footprintBand: _, ...WALK_867 } = templateFor("walk", BUILTIN_TEMPLATES)!;
 
 const profileOf = (set: string): TargetProfile => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "fill-bench",
   license: "MIT",
   frames: { width: 128, height: 128, maxEdge: 1024, durationMs: 120 },

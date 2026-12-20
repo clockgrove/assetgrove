@@ -255,7 +255,6 @@
   { "file": "test/release/media-metadata.test.ts", "suite": "release" },
   { "file": "test/release/media-trait.test.ts", "suite": "release" },
   { "file": "test/release/metadata.test.ts", "suite": "release" },
-  { "file": "test/release/migrate.test.ts", "suite": "release" },
   { "file": "test/release/model-declarations.test.ts", "suite": "release" },
   { "file": "test/release/model3d-clips.test.ts", "suite": "release" },
   { "file": "test/release/model3d-core-checks.test.ts", "suite": "release" },

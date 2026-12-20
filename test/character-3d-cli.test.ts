@@ -45,7 +45,7 @@ function cli(args: string[], extraEnv: Record<string, string> = {}): Promise<Res
 const doc = (r: Result): Record<string, any> => JSON.parse(r.stdout);
 
 const profile3d = (overrides: Record<string, unknown> = {}) => ({
-  format: "assetgrove-target-profile/1",
+  format: "assetgrove-target-profile/2",
   name: "synthetic-grove-3d",
   license: "MIT",
   values: { creator: "Synthetic Grove" },

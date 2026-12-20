@@ -87,7 +87,7 @@ export interface World {
 
 export function syntheticProfile(overrides: Partial<TargetProfile> = {}): TargetProfile {
   return {
-    format: "assetgrove-target-profile/1",
+    format: "assetgrove-target-profile/2",
     name: "synthetic-grove",
     license: "MIT",
     values: { creator: "Synthetic Grove" },
