@@ -2,7 +2,7 @@
 
 Can a language model that writes an asset as data, which Assetgrove's own code builds into the PNG or .glb, be an additional way to make assets? This bench makes 12 neutral subjects per medium with three arms each, one candidate per subject and arm, and puts every candidate through the same checks. No model-written code runs; every model returns JSON only.
 
-`node scripts/code-asset-bench.ts <2d|3d> [selftest|generate|check|graded|report|rebuild|provenance|all]` re-runs it. Each step resumes from `results.json`. Every paid call reserved against the bench's cap and ledger (`openBench`: a work item of its own capped at $15, under the shared per-process ceiling).
+Every paid call reserved against the bench's cap and ledger: a work item of its own capped at $15, under the shared per-process ceiling.
 
 ## Arms
 

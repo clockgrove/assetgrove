@@ -1,6 +1,6 @@
 # Does Nano Banana 3 take a mask through the gateway? (#1014)
 
-`node scripts/nb3-mask-probe.ts [--work <dir>] [--dry-run]` sends `google/gemini-nano-banana-3`, through the Vercel AI Gateway, four of #914's test 5 edits ([`best-vs-best/edit`](../best-vs-best/edit/)) twice each, in the request form the product's Gemini route sends (1K at 1:1, `maxOutputTokens` 4,096):
+The probe sent `google/gemini-nano-banana-3`, through the Vercel AI Gateway, four of #914's test 5 edits ([`best-vs-best/edit`](../best-vs-best/edit/)) twice each, in the request form the product's Gemini route sends (1K at 1:1, `maxOutputTokens` 4,096):
 
 - `mask`: the prompt, the opaque base (test 5's source still) and a same-size binary mask (`region-<subject>.png`: opaque white inside the edit's box, opaque black outside), the prompt naming which image is which;
 - `control`: the prompt and the base alone, as today's whole-image edit sends it.

@@ -281,7 +281,7 @@ A fence panel declared 2.4 × 1.8 × 0.1 m came back from image-to-3D as a crate
 
 **The rule.** A `bounds` box also fails a candidate when any fitted extent is under `MIN_BOUNDS_SHARE`, 20%, of its bound (`src/model3d/core-checks.ts`). The reason names each such axis, its size, its share and its bound. A `heightM` spec has no shape to hold, so it is unchanged.
 
-**Measured** on 2026-11-29 with `scripts/flat-prop-sample.ts`. 5 models of a flat garden gate on the default `model3d` route all came back flat. Their smallest fitted shares were 71% to 91%. The crate's was 5–6%. 20% sits near the geometric middle, about 3.5× from each side. Re-measure when a correct prop is rejected by the floor.
+**Measured** on 2026-11-29 with `scripts/flat-prop-sample.ts`. 5 models of a flat garden gate on the default `model3d` route all came back flat. Their smallest fitted shares were 71% to 91%. The crate's was 5–6%. 20% sits near the geometric middle, about 3.5× from each side.
 
 ## A flat subject is sent its whole lock (#658)
 
@@ -295,7 +295,7 @@ The `model3d` route gets every approved lock view of a flat subject, as for any 
 | `front`: the front view alone                          | 3 of 4        |
 | `edges`: the lock views plus drawn edge-on side strips | 4 of 4        |
 
-`lock` and `edges` tie, and `edges` adds an input the product would have to draw, so the lock is sent as is. Re-measure if a flat subject's lock comes back as a crate.
+`lock` and `edges` tie, and `edges` adds an input the product would have to draw, so the lock is sent as is.
 
 ## Generated tile sheets: object tiles qualify, a larger autotile layout does not (#691)
 
@@ -304,7 +304,7 @@ The `model3d` route gets every approved lock view of a flat subject, as for any 
 - **Checks.** `tiles:grid` and the palette on every sheet. Object tiles also get `tiles:in-cell`: no pixel on a cell's outer ring, and each object covers at least 5% of its cell. The 47-tile blob gets class uniformity.
 - **Result.** 3 × 3 object sheets passed 7 of 8 on `openai/gpt-image-2` and 6 of 8 on `bfl/flux-2-pro`. The blob failed its first 3 on both: the models ignored the template's cells.
 
-**What ships.** The tiles pack generates object tiles as `tiles:objects` on the `image` role. A sheet holds 9 objects in 3 × 3 cells of the profile's `tileSize`, layout `none`. It is filtered by `tiles:grid`, `tiles:palette` and `tiles:in-cell`. No larger autotile layout is generated. Re-run the script for a new image model, shape or cell size.
+**What ships.** The tiles pack generates object tiles as `tiles:objects` on the `image` role. A sheet holds 9 objects in 3 × 3 cells of the profile's `tileSize`, layout `none`. It is filtered by `tiles:grid`, `tiles:palette` and `tiles:in-cell`. No larger autotile layout is generated.
 
 **`tiles:palette` runs on generated kinds only.** A `tiles:sheet` import keeps its pixels and runs only the grid and empty-cell checks: a bought sheet's colours are the developer's choice.
 
@@ -1143,7 +1143,6 @@ Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarg
 - **Pins.** `rig3d` picks the rigger version by rig type (`providerOptions.tripo.rigVersions`): biped `v1.0-20240301`, quadruped `v2.5-20260210` (the v1 rigger refuses quadrupeds). `clips3d` sends `model_version` `v2.5-20260210`. Both routes' `providerOptions` are in every call record's `parameters`.
 - **Measured** on 2026-12-03 with `scripts/tripo-animation-sample.ts` on a neutral synthetic biped. An operator run (`TRIPO_API_KEY`): `preset:walk` retargeted onto a `v1.0-20240301` rig and failed 1004 on every `v2.5-20260210` rig. A quadruped retarget and `v3.0-20260909` were not measured.
 - **A failed task costs nothing:** every failed retarget reported `consumed_credit` 0, so a failed job its provider prices at $0 settles at $0 and releases its reservation.
-- **Re-measure** when a retarget fails again, or when Tripo's compatibility table changes.
 
 ## Generated pixel art is put back on its grid by `@xprite/pixelate` (#823)
 
@@ -1191,7 +1190,7 @@ Image-to-video models hold identity across motion better. `generate-sheet --tech
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.
 
-**Measured** on 2026-12-04 (`scripts/style-references-bench.ts`, a synthetic linocut look, grey clay subject references): with three style references 14 of 16 candidates passed the set audit's style check, without them 2 of 16 (results at commit 7126e01). Text alone does not hold the look. Re-measure when the default `still` model or the style check changes.
+**Measured** on 2026-12-04 (`scripts/style-references-bench.ts`, a synthetic linocut look, grey clay subject references): with three style references 14 of 16 candidates passed the set audit's style check, without them 2 of 16 (results at commit 7126e01). Text alone does not hold the look.
 
 ## Filling a direction set: measured live (#820)
 
@@ -1342,7 +1341,7 @@ Maintainer's decision: `still`, `sheet` and `edit` move to `google/gemini-nano-b
 | 6 text (`still`)   | 20/20, $0.059 | 20/20, $0.211                        |
 
 - **Style leans old.** Test 4's head-to-head prefers the old default (13/4/3 with either anchor count); #987 re-judges it with a margin.
-- **#822 not re-measured.** Test 4 always had anchors; the with/without run (`scripts/style-references-bench.ts`) is due.
+- **#822 not re-measured.** Test 4 always had anchors; the with/without run is due.
 - **Old routes.** `openai/gpt-image-2` (`still`, `sheet`) and `bfl/flux-kontext-pro` (`edit`) stay selectable through `settings.routes` ([settings](settings.md#former-image-routes)).
 - **Sizes.** `still` 1024x1024, `sheet` 1536x1024 (2K), 4 style references each; an edit keeps its input's ratio at 1K.
 - **Forecast.** A call reserves #869's worst case ($0.56 to $0.58), 10x the old forecast. Caps stay; #1000 bounds the reservation or raises them.

@@ -20,8 +20,8 @@
  * `measure --decider <id>` judges on another gateway decision model and writes its answers beside the
  * default's, to `results-<id as a slug>.json`.
  *
- * Needs VERCEL_AI_GATEWAY_API_KEY; AI_GATEWAY_BASE_URL, when set, is the gateway endpoint (a relay). The real
- * checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every call; point it at a directory that outlives the run.
+ * Needs VERCEL_AI_GATEWAY_API_KEY. The real checks' ledger (`ASSETGROVE_REAL_LEDGER`) counts every
+ * call; point it at a directory that outlives the run.
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -75,12 +75,10 @@ const readManifest = async (): Promise<Manifest> =>
 const writeManifest = (m: Manifest) => writeFile(MANIFEST, `${JSON.stringify(m, null, 2)}\n`);
 
 function budgetFor() {
-  const baseURL = process.env["AI_GATEWAY_BASE_URL"];
   return realBudget({
     providers: {
       "vercel-ai-gateway": {
         limit: { kind: "key-budget", usd: BUDGET_USD },
-        ...(baseURL !== undefined && baseURL !== "" && { baseURL }),
       },
     },
   });

@@ -4,8 +4,6 @@ The set audit's style check (`scoreStyle`) on the 64 candidates #867 committed (
 
 Agreement is with flash's committed pass or fail, not with a person. Flash agrees with its own committed verdict only as often as its row shows, so no judge can be told from flash above that.
 
-Re-run with `node scripts/style-decision-bench.ts --model <id> [--model <id> ...] [--again] [--dry]`; it needs VERCEL_AI_GATEWAY_API_KEY and skips candidates already in results.json. `--tables` rewrites this file from results.json without a call.
-
 ## Each model
 
 Agreement at 0.7 with its 95% interval, then at the threshold fitted to these 64 candidates (the most agreement, nearest 0.7 among ties), then that fit's leave-one-out estimate: each candidate judged at the threshold fitted to the other 63. Latency is each call's wall time; spend is the gateway's reported cost.
