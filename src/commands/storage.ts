@@ -254,6 +254,7 @@ target), and local. No model call, no spend.`,
       () => openStore(settings, ctx.settings.stateDir, targetDir),
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
       (paths) => requireNotPublic(targetDir, settings, paths),
+      ctx.settings.stateDir,
     );
     const rel = (abs: string) => relPosix(targetDir, abs);
     const local = assets.filter((a) => a.level === "local").map((a) => a.id);

@@ -28,6 +28,7 @@ import { gitReadOnlyEnv } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
+import { cacheGet, cachePut } from "./storage-cache.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 
@@ -664,6 +665,7 @@ export async function fetchFromStore(
   open: () => Promise<Pick<OpenedStore, "store">>,
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
+  stateDir?: string,
 ): Promise<FetchResult> {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
@@ -671,18 +673,36 @@ export async function fetchFromStore(
   const needed = files.filter((f) => !present.includes(f));
   if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
   beforeWrite(needed.map((f) => f.abs));
-  const { store } = await open();
   const absent: string[] = [];
   const wrong: string[] = [];
   const bytes = new Map<string, Uint8Array>();
-  for (const f of needed) {
-    try {
-      if (!bytes.has(f.sha256)) bytes.set(f.sha256, await store.get(f.sha256));
-    } catch (error) {
-      if (!isStoreError(error) || (error.kind !== "not_found" && error.kind !== "hash_mismatch")) {
-        throw storeErrorOf(error);
+  const cached = new Set<string>();
+  if (stateDir !== undefined) {
+    for (const f of needed) {
+      const hit = bytes.has(f.sha256) ? undefined : cacheGet(stateDir, f.sha256);
+      if (hit) {
+        bytes.set(f.sha256, hit);
+        cached.add(f.sha256);
       }
-      (error.kind === "not_found" ? absent : wrong).push(f.abs);
+    }
+  }
+  if (needed.some((f) => !bytes.has(f.sha256))) {
+    const { store } = await open();
+    for (const f of needed) {
+      try {
+        if (bytes.has(f.sha256)) continue;
+        const got = await store.get(f.sha256);
+        if (sha256(got) !== f.sha256) wrong.push(f.abs);
+        else bytes.set(f.sha256, got);
+      } catch (error) {
+        if (
+          !isStoreError(error) ||
+          (error.kind !== "not_found" && error.kind !== "hash_mismatch")
+        ) {
+          throw storeErrorOf(error);
+        }
+        (error.kind === "not_found" ? absent : wrong).push(f.abs);
+      }
     }
   }
   if (absent.length > 0) {
@@ -698,6 +718,9 @@ export async function fetchFromStore(
       `the store's copy does not match the card's sha256: ${wrong.join(", ")}`,
       wrong,
     );
+  }
+  if (stateDir !== undefined) {
+    for (const [hex, data] of bytes) if (!cached.has(hex)) cachePut(stateDir, hex, data);
   }
   for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });

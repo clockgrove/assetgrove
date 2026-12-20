@@ -158,6 +158,7 @@ test("private media goes to a Git store on the local disk, and a checkout withou
   git(clone, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qam", "x"]);
   git(clone, ["push", "-q", "origin", "HEAD:main"]);
   await rm(join(t.root, MEDIA));
+  await rm(join(stateDir, "storage", "cache"), { recursive: true, force: true });
   assert.equal((await t.run(["storage", "fetch"])).error?.code, "storage_checksum");
   assert.equal(existsSync(join(t.root, MEDIA)), false);
 });
