@@ -22,9 +22,15 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { StoreError, StoreRegistry, isStoreError } from "@clockgrove/grovestore";
-import type { BlobStore, StoreAdapter, StoreErrorKind } from "@clockgrove/grovestore";
+import type {
+  BlobStore,
+  CredentialSource,
+  StoreAdapter,
+  StoreErrorKind,
+} from "@clockgrove/grovestore";
 import { z } from "zod";
-import { gitReadOnlyEnv } from "./env.ts";
+import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
@@ -44,6 +50,7 @@ export type Visibility = "public" | "private";
 export interface StoredFile {
   path: string;
   sha256: string;
+  size?: number;
 }
 
 /** The card's `storage` field: the level, and for a restricted asset each of its media files. */
@@ -59,17 +66,39 @@ export const storageFieldSchema = z.strictObject({
       z.strictObject({
         path: z.string().min(1),
         sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a 64-hex sha256"),
+        size: z.number().int().nonnegative().optional(),
       }),
     )
     .optional(),
 });
+
+/** The one source of a store's credentials: variables for `s3`, the disk, Git's own, or none. */
+export type StoreAuth =
+  | { kind: "keys"; env: { id: string; secret: string; sessionToken?: string } }
+  | { kind: "local" }
+  | { kind: "git" }
+  | { kind: "none" };
+
+/** The auth kind each URI scheme accepts. */
+const SCHEME_AUTH: Record<string, StoreAuth["kind"]> = {
+  s3: "keys",
+  file: "local",
+  git: "git",
+  https: "none",
+};
+const AUTH_KINDS = ["keys", "local", "git", "none"];
+
+/** The scheme of a store URI in lower case, read as `parseStoreUri` reads it. */
+export function storeScheme(uri: string): string | undefined {
+  return /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase();
+}
 
 /** The developer settings' `storage` block. */
 export interface StorageSettings {
   /** A Git address (a URL or an absolute path), or the name of an entry of `stores`. */
   store?: string | { use: string };
   /** Named stores by URI, with what each may do. */
-  stores: Record<string, { uri: string; access: "read" | "read-write" }>;
+  stores: Record<string, { uri: string; access: "read" | "read-write"; auth: StoreAuth }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
   repositories: Record<string, Visibility>;
   /** Whether a command that needs an LFS pointer's bytes fetches them (`on-demand`) or makes no network call (`explicit`). */
@@ -85,18 +114,89 @@ export const EMPTY_STORAGE: StorageSettings = {
   cache: {},
 };
 
-export const storageSettingsSchema = z.strictObject({
-  store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
-  stores: z
-    .record(
-      z.string().min(1),
-      z.strictObject({ uri: z.string().min(1), access: z.enum(["read", "read-write"]).optional() }),
-    )
-    .optional(),
-  repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
-  fetch: z.enum(["explicit", "on-demand"]).optional(),
-  cache: z.strictObject({ maxBytes: z.number().int().nonnegative().optional() }).optional(),
-});
+const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be a variable name");
+
+const storeAuthSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("keys"),
+    env: z.strictObject({
+      id: variableName,
+      secret: variableName,
+      sessionToken: variableName.optional(),
+    }),
+  }),
+  z.strictObject({ kind: z.literal("local") }),
+  z.strictObject({ kind: z.literal("git") }),
+  z.strictObject({ kind: z.literal("none") }),
+]);
+
+const storeEntrySchema = z
+  .strictObject({
+    uri: z.string().min(1),
+    access: z.enum(["read", "read-write"]).optional(),
+    auth: storeAuthSchema.optional(),
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.auth === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: `names no auth; set auth.kind to one of ${AUTH_KINDS.join(", ")}`,
+      });
+      return;
+    }
+    const scheme = storeScheme(entry.uri);
+    const accepted = scheme === undefined ? undefined : SCHEME_AUTH[scheme];
+    if (accepted !== undefined && entry.auth.kind !== accepted) {
+      ctx.addIssue({
+        code: "custom",
+        message: `a ${scheme}: store takes auth.kind "${accepted}", not "${entry.auth.kind}"`,
+      });
+    }
+  });
+
+export const storageSettingsSchema = z
+  .strictObject({
+    store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
+    stores: z.record(z.string().min(1), storeEntrySchema).optional(),
+    repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
+    fetch: z.enum(["explicit", "on-demand"]).optional(),
+    cache: z.strictObject({ maxBytes: z.number().int().nonnegative().optional() }).optional(),
+  })
+  .superRefine((storage, ctx) => {
+    // An identity is shown in output: no store's id variable may hold another's secret or token.
+    const secrets = new Set(storeSecretEnv(storage.stores ?? {}));
+    for (const [name, entry] of Object.entries(storage.stores ?? {})) {
+      if (entry.auth?.kind !== "keys" || !secrets.has(entry.auth.env.id)) continue;
+      ctx.addIssue({
+        code: "custom",
+        path: ["stores", name, "auth", "env", "id"],
+        message: `${entry.auth.env.id} is also a store's secret or session token; an id variable names the public key id only`,
+      });
+    }
+  });
+
+/** The variables that hold a store's secret or session token, for every `keys` store: never shown. */
+export function storeSecretEnv(
+  stores: Record<string, { auth?: StoreAuth | undefined }> | undefined,
+): string[] {
+  const names = new Set<string>();
+  for (const entry of Object.values(stores ?? {})) {
+    if (entry.auth?.kind !== "keys") continue;
+    names.add(entry.auth.env.secret);
+    if (entry.auth.env.sessionToken !== undefined) names.add(entry.auth.env.sessionToken);
+  }
+  return [...names];
+}
+
+/** What a store's error says about the call, shown in the command's error output. */
+export interface StorageDetails {
+  store?: string;
+  operation?: string;
+  identity?: string;
+  mayBeAbsent?: true;
+  packages?: Array<{ name: string; version: string }>;
+  install?: string;
+}
 
 /** A storage refusal; its code names the exit (src/errors.ts). */
 export class StorageError extends InputError {
@@ -112,11 +212,18 @@ export class StorageError extends InputError {
     | "storage_unauthenticated"
     | "storage_expired";
   readonly paths: string[];
-  constructor(code: StorageError["code"], message: string, paths: string[] = []) {
+  readonly details: StorageDetails;
+  constructor(
+    code: StorageError["code"],
+    message: string,
+    paths: string[] = [],
+    details: StorageDetails = {},
+  ) {
     super(message);
     this.name = "StorageError";
     this.code = code;
     this.paths = paths;
+    this.details = details;
   }
 }
 
@@ -181,11 +288,11 @@ export function assetFiles(cardPath: string, resource: string, lockedSha256: str
   const dir = dirname(cardPath);
   const stem = basename(cardPath).replace(/\.md$/, "");
   const media = join(dir, ...resource.split("/"));
+  const mediaBytes = existsSync(media) ? readFileSync(media) : undefined;
   const files: StoredFile[] = [
-    {
-      path: resource,
-      sha256: existsSync(media) ? sha256(readFileSync(media)) : lockedSha256,
-    },
+    mediaBytes
+      ? { path: resource, sha256: sha256(mediaBytes), size: mediaBytes.length }
+      : { path: resource, sha256: lockedSha256 },
   ];
   let names: string[];
   try {
@@ -202,7 +309,7 @@ export function assetFiles(cardPath: string, resource: string, lockedSha256: str
     } catch {
       continue;
     }
-    if (!isText(bytes)) files.push({ path: name, sha256: sha256(bytes) });
+    if (!isText(bytes)) files.push({ path: name, sha256: sha256(bytes), size: bytes.length });
   }
   return files;
 }
@@ -369,6 +476,7 @@ export function relPosix(dir: string, path: string): string {
 export interface ResolvedFile {
   abs: string;
   sha256: string;
+  size?: number;
 }
 
 /**
@@ -396,7 +504,7 @@ export function cardFiles(cardPath: string, field: StorageField, root: string): 
         [file.path],
       );
     }
-    return { abs, sha256: file.sha256 };
+    return { abs, sha256: file.sha256, ...(file.size !== undefined && { size: file.size }) };
   });
 }
 
@@ -495,9 +603,67 @@ const STORE_CODES: Record<StoreErrorKind, StorageError["code"] | "settings_inval
 export function storeErrorOf(error: unknown): Error {
   if (!isStoreError(error)) return error as Error;
   const code = STORE_CODES[error.kind];
-  return code === "settings_invalid"
-    ? new SettingsError(error.message, { cause: error })
-    : new StorageError(code, error.message);
+  if (code === "settings_invalid") return new SettingsError(error.message, { cause: error });
+  const d = error.details;
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const absent = error.kind === "forbidden" && d["mayBeAbsent"] === true;
+  const details: StorageDetails = {
+    ...(text(d["store"]) !== undefined && { store: text(d["store"])! }),
+    ...(text(d["operation"]) !== undefined && { operation: text(d["operation"])! }),
+    ...(text(d["identity"]) !== undefined && { identity: text(d["identity"])! }),
+    ...(absent && { mayBeAbsent: true as const }),
+    ...(Array.isArray(d["packages"]) && { packages: d["packages"] as StorageDetails["packages"] }),
+    ...(text(d["install"]) !== undefined && { install: text(d["install"])! }),
+  };
+  const message = absent
+    ? `${error.message}; the object may also be absent: the store does not let this identity tell a missing object from a refused one`
+    : error.message;
+  return new StorageError(code, message, [], details);
+}
+
+/**
+ * The credential source of an `s3` store whose auth is `keys`: it reads the named variables from
+ * `env` each time it is asked, and names a missing one without its value.
+ */
+export function keysCredentialSource(
+  name: string,
+  auth: Extract<StoreAuth, { kind: "keys" }>,
+  env?: Env,
+): CredentialSource {
+  const read = (variable: string) => {
+    const value = keyValue(variable, env);
+    if (value === undefined || value === "") {
+      throw new StoreError("invalid_input", `${variable} is not set (storage.stores.${name})`);
+    }
+    return value;
+  };
+  return {
+    name: `env:${name}`,
+    async resolve() {
+      const id = read(auth.env.id);
+      const secret = read(auth.env.secret);
+      const sessionToken =
+        auth.env.sessionToken === undefined ? undefined : read(auth.env.sessionToken);
+      return {
+        kind: "key",
+        id,
+        secret,
+        ...(sessionToken !== undefined && { sessionToken }),
+        identity: id,
+      };
+    },
+  };
+}
+
+let testAdapters: StoreAdapter[] = [];
+
+/** Makes every store open register `adapters` last, replacing the built-in one of a scheme; returns the restore. Tests only (src/testing/storage.ts). */
+export function overrideStoreAdapters(adapters: StoreAdapter[]): () => void {
+  const before = testAdapters;
+  testAdapters = adapters;
+  return () => {
+    testAdapters = before;
+  };
 }
 
 export interface OpenedStore {
@@ -526,7 +692,7 @@ export function resolveStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
-  options: { adapters?: StoreAdapter[] } = {},
+  options: { adapters?: StoreAdapter[]; env?: Env } = {},
 ): ResolvedStore {
   const named = settings.store;
   if (named === undefined) {
@@ -538,6 +704,7 @@ export function resolveStore(
   let uri: string;
   let shown: string;
   let access: OpenedStore["access"] = "read-write";
+  let credentials: CredentialSource | undefined;
   if (typeof named === "string") {
     requirePrivateStore(named, targetDir, settings);
     uri = gitStoreUri(named);
@@ -550,6 +717,9 @@ export function resolveStore(
       );
     }
     access = entry.access;
+    if (entry.auth.kind === "keys") {
+      credentials = keysCredentialSource(named.use, entry.auth, options.env);
+    }
     shown = redactAddress(entry.uri);
     let parsed: ReturnType<typeof parseStoreUri>;
     try {
@@ -575,7 +745,10 @@ export function resolveStore(
       const git = createGitAdapter(stateDir, { deferred: true });
       try {
         const registry = new StoreRegistry().registerAdapter(git);
-        for (const adapter of options.adapters ?? []) registry.registerAdapter(adapter);
+        for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
+          registry.registerAdapter(adapter);
+        }
+        if (credentials !== undefined) registry.registerCredentialSource(credentials);
         return {
           store: await registry.open(uri),
           uri: shown,
@@ -594,9 +767,23 @@ export async function openStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
-  options: { adapters?: StoreAdapter[] } = {},
+  options: { adapters?: StoreAdapter[]; env?: Env } = {},
 ): Promise<OpenedStore> {
   return resolveStore(settings, stateDir, targetDir, options).open();
+}
+
+/** An object of the store: its sha256 and size in bytes. */
+export interface SizedObject {
+  sha256: string;
+  size: number;
+}
+
+export interface PushResult {
+  /** Objects sent (with `dryRun`, the ones that would be). */
+  objects: SizedObject[];
+  /** Objects the store already held. */
+  present: SizedObject[];
+  bytes: number;
 }
 
 /**
@@ -604,13 +791,14 @@ export async function openStore(
  * `storage_checksum` naming the ones that do not). The store is resolved only when there are files;
  * a `read` store is refused (`storage_denied`) before it is opened. Each file is sent as a stream
  * GroveStore verifies against the card's sha256, so bytes changed meanwhile are never stored; a
- * `git` store's objects go to its branch in one update at the end. Returns the sha256 of each file
- * the store did not hold before.
+ * `git` store's objects go to its branch in one update at the end. With `dryRun` the store is asked
+ * only `has` and nothing is sent. Returns the objects sent and the ones the store already held.
  */
 export async function pushToStore(
   resolveTarget: () => Pick<ResolvedStore, "uri" | "access" | "open">,
   files: ResolvedFile[],
-): Promise<string[]> {
+  options: { dryRun?: boolean } = {},
+): Promise<PushResult> {
   const missing = files.filter((f) => !existsSync(f.abs)).map((f) => f.abs);
   if (missing.length > 0) {
     throw new StorageError("storage_missing", `media missing here: ${missing.join(", ")}`, missing);
@@ -623,7 +811,8 @@ export async function pushToStore(
       wrong,
     );
   }
-  if (files.length === 0) return [];
+  const result: PushResult = { objects: [], present: [], bytes: 0 };
+  if (files.length === 0) return result;
   const target = resolveTarget();
   if (target.access === "read") {
     throw new StorageError(
@@ -632,20 +821,25 @@ export async function pushToStore(
     );
   }
   const { store, publish } = await target.open();
-  const added: string[] = [];
   try {
     for (const file of new Map(files.map((f) => [f.sha256, f])).values()) {
-      if (await store.has(file.sha256)) continue;
       const { size } = statSync(file.abs);
-      const stream = Readable.toWeb(createReadStream(file.abs)) as ReadableStream<Uint8Array>;
-      await store.putStream(file.sha256, stream, { size });
-      added.push(file.sha256);
+      if (await store.has(file.sha256)) {
+        result.present.push({ sha256: file.sha256, size });
+        continue;
+      }
+      if (options.dryRun !== true) {
+        const stream = Readable.toWeb(createReadStream(file.abs)) as ReadableStream<Uint8Array>;
+        await store.putStream(file.sha256, stream, { size });
+      }
+      result.objects.push({ sha256: file.sha256, size });
+      result.bytes += size;
     }
-    await publish();
+    if (options.dryRun !== true) await publish();
   } catch (error) {
     throw storeErrorOf(error);
   }
-  return added;
+  return result;
 }
 
 export interface FetchResult {
@@ -653,6 +847,10 @@ export interface FetchResult {
   fetched: string[];
   /** Files already here with the right bytes. */
   present: string[];
+  /** What was written, or with `dryRun` would be (its size as the card records it). */
+  objects: Array<{ abs: string; sha256: string; size?: number }>;
+  /** Bytes written; with `dryRun` the sum of the card's sizes, null unless every file has one. */
+  bytes: number | null;
 }
 
 /**
@@ -660,20 +858,34 @@ export interface FetchResult {
  * sha256 first; `beforeWrite` may refuse the paths before the store is touched. The store is
  * resolved (its setting checked) whenever a file is needed, even one the machine cache holds, and
  * opened only when the cache lacks one. Objects the store lacks exit 6 `storage_missing`, ones that
- * do not match exit 6 `storage_checksum`; either writes nothing, the cache's index included.
+ * do not match exit 6 `storage_checksum`; either writes nothing, the cache's index included. With
+ * `dryRun` only local files are read and the store is neither resolved nor opened.
  */
 export async function fetchFromStore(
   resolveTarget: () => { open(): Promise<Pick<OpenedStore, "store">> },
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
   stateDir?: string,
+  options: { dryRun?: boolean } = {},
 ): Promise<FetchResult> {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
   );
   const needed = files.filter((f) => !present.includes(f));
-  if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
+  const held = present.map((f) => f.abs);
+  if (needed.length === 0) return { fetched: [], present: held, objects: [], bytes: 0 };
   beforeWrite(needed.map((f) => f.abs));
+  if (options.dryRun === true) {
+    const objects = needed.map(({ abs, sha256, size }) => ({
+      abs,
+      sha256,
+      ...(size !== undefined && { size }),
+    }));
+    const bytes = needed.every((f) => f.size !== undefined)
+      ? needed.reduce((n, f) => n + f.size!, 0)
+      : null;
+    return { fetched: [], present: held, objects, bytes };
+  }
   const target = resolveTarget();
   const absent: string[] = [];
   const wrong: string[] = [];
@@ -729,5 +941,100 @@ export async function fetchFromStore(
     mkdirSync(dirname(f.abs), { recursive: true });
     writeFileSync(f.abs, bytes.get(f.sha256)!);
   }
-  return { fetched: needed.map((f) => f.abs), present: present.map((f) => f.abs) };
+  const objects = needed.map((f) => ({
+    abs: f.abs,
+    sha256: f.sha256,
+    size: bytes.get(f.sha256)!.length,
+  }));
+  return {
+    fetched: needed.map((f) => f.abs),
+    present: held,
+    objects,
+    bytes: objects.reduce((n, o) => n + o.size, 0),
+  };
+}
+
+/** The store the settings name, as results show it: its `storage.stores` name, or a Git address without any password; null when none. */
+export function storeNameOf(settings: StorageSettings): string | null {
+  const named = settings.store;
+  if (named === undefined) return null;
+  return typeof named === "string" ? redactAddress(`git:${named}`) : named.use;
+}
+
+/** Where the store's credentials come from: the variable names for keys, never their values. */
+export function credentialSourceOf(settings: StorageSettings): { kind: string; env?: object } {
+  const named = settings.store;
+  if (named === undefined || typeof named === "string") return { kind: "git" };
+  const auth = settings.stores[named.use]?.auth ?? { kind: "none" };
+  return auth.kind === "keys" ? { kind: "keys", env: { ...auth.env } } : { kind: auth.kind };
+}
+
+const PROBE_HASH = sha256(new Uint8Array());
+const PROBE_BYTES = Buffer.from("assetgrove storage probe\n");
+
+type Report = {
+  state: "allowed" | "denied" | "unsupported";
+  learnedBy: "probe";
+  /** A denial from a store that does not tell a refused object from a missing one. */
+  mayBeAbsent?: true;
+};
+
+/**
+ * One probe call's report. `missingIsAnswer`: a read of an object the store does not hold
+ * answered, so `not_found` is allowed; a write is never, and its `not_found` (a missing bucket)
+ * fails as the store's error.
+ */
+async function attempt(call: () => Promise<unknown>, missingIsAnswer: boolean): Promise<Report> {
+  const answer = (state: Report["state"]): Report => ({ state, learnedBy: "probe" });
+  try {
+    await call();
+    return answer("allowed");
+  } catch (error) {
+    if (isStoreError(error)) {
+      // A missing bucket is no answer about the object: it fails as the store's error.
+      if (error.kind === "not_found" && missingIsAnswer && error.details["code"] !== "NoSuchBucket")
+        return answer("allowed");
+      if (error.kind === "forbidden")
+        return error.details["mayBeAbsent"] === true
+          ? { ...answer("denied"), mayBeAbsent: true }
+          : answer("denied");
+      if (error.kind === "unsupported") return answer("unsupported");
+    }
+    throw storeErrorOf(error);
+  }
+}
+
+/** Asks the store `has`, `get` and one `list` page of an object it does not expect to hold. */
+export async function probeRead(store: BlobStore): Promise<Record<"has" | "get" | "list", Report>> {
+  return {
+    has: await attempt(() => store.has(PROBE_HASH), true),
+    get: await attempt(() => store.get(PROBE_HASH), true),
+    list: store.list
+      ? await attempt(async () => {
+          for await (const _ of store.list!()) break;
+        }, true)
+      : { state: "unsupported", learnedBy: "probe" },
+  };
+}
+
+/**
+ * Puts the one fixed probe object; `publish` sends a Git store's branch. `probe.present` says
+ * whether the store held it before the put (null when this identity may not ask).
+ */
+export async function probeWrite(
+  store: BlobStore,
+  publish: () => Promise<void>,
+): Promise<{ put: Report; probe: SizedObject & { present: boolean | null } }> {
+  const hash = sha256(PROBE_BYTES);
+  let present: boolean | null;
+  try {
+    present = await store.has(hash);
+  } catch {
+    present = null;
+  }
+  const put = await attempt(async () => {
+    await store.put(PROBE_BYTES);
+    await publish();
+  }, false);
+  return { put, probe: { sha256: hash, size: PROBE_BYTES.length, present } };
 }

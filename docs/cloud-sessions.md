@@ -74,6 +74,10 @@ The local spend record (`<stateDir>/spend.jsonl`) ends with the session. Assetgr
 
 The proxy attaches the key to any request for its host, so a shell the agent starts can spend without Assetgrove. The key's budget bounds that too.
 
+## Bucket-scoped store credentials
+
+A cloud session may hold a store credential as environment variables (the names a store's `auth.env` gives) only when the credential is scoped to one bucket and that bucket has versioning or a lock (object lock), so a stolen or misused credential cannot destroy history. Add them in the environment's variables, never in a file in the repository. This differs from provider keys, which stay network secrets ([storage.md](storage.md#store-credentials)).
+
 ## Git LFS
 
 Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact. `pick` sends media to LFS as `init`'s `.gitattributes` rules say.

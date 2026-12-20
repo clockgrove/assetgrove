@@ -26,6 +26,7 @@ import {
 import type {
   ChangeResult,
   ProposedLimit,
+  ProposedStore,
   ProposedPack,
   SettingsChange,
   SettingsRequest,
@@ -212,6 +213,14 @@ export interface RateArg {
   usdPerCredit?: number;
 }
 
+/** One store as the tool's `stores` argument names it. */
+export interface StoreArg {
+  name: string;
+  uri: string;
+  access?: "read" | "read-write";
+  auth: ProposedStore["definition"]["auth"];
+}
+
 /** The options of `settings change`, which `extensions add` takes too. */
 export interface SettingsChangeArgs {
   runUsd?: number;
@@ -233,6 +242,33 @@ export interface SettingsChangeArgs {
   acknowledgeBlobs?: string[];
   extension?: string[];
   extensions?: string[];
+  /** The CLI's `--store`, repeatable: `<name>=<JSON definition>`. */
+  store?: string[];
+  /** The tool's stores. */
+  stores?: StoreArg[];
+  /** The store `storage.store` names. */
+  useStore?: string;
+}
+
+/** How one `--store` value is written. */
+export const STORE_FLAG_FORMAT =
+  '<name>=\'{"uri":"<uri>","access":"read-write","auth":{"kind":"<kind>"}}\'';
+
+/** One `--store` value as the store it names; exit 2 for no name or a definition that is not JSON. */
+function storeOfFlag(text: string): ProposedStore {
+  const bad = (why: string) =>
+    new InputError(`--store "${text}" ${why}; write it as ${STORE_FLAG_FORMAT}`);
+  const at = text.indexOf("=");
+  if (at <= 0) throw bad("names no store");
+  let definition: unknown;
+  try {
+    definition = JSON.parse(text.slice(at + 1));
+  } catch {
+    throw bad("has a definition that is not JSON");
+  }
+  if (typeof definition !== "object" || definition === null || Array.isArray(definition))
+    throw bad("has a definition that is not a JSON object");
+  return { name: text.slice(0, at).trim(), definition: definition as ProposedStore["definition"] };
 }
 
 const LIMIT_KEYS = ["provider", "kind", "usd", "period", "acceptUnlimited"] as const;
@@ -338,8 +374,14 @@ export function proposedChange(
       ...(usdPerCredit !== undefined && { usdPerCredit }),
     }),
   );
+  const stores = [
+    ...(args.store ?? []).map(storeOfFlag),
+    ...(args.stores ?? []).map(({ name, ...definition }): ProposedStore => ({ name, definition })),
+  ];
   return {
     ...(Object.keys(caps).length > 0 && { caps }),
+    ...(stores.length > 0 && { stores }),
+    ...(args.useStore !== undefined && { useStore: args.useStore }),
     ...(args.ffmpeg !== undefined && { ffmpeg: args.ffmpeg }),
     ...(limits.length > 0 && { limits }),
     ...(rates.length > 0 && { rates }),
@@ -486,7 +528,11 @@ function changeOutcome(result: ChangeResult, method: string | null, id: string |
       ? `wrote ${result.written.join(", ")} to ${result.path} (confirmed by ${method})`
       : `wrote nothing to ${result.path}`,
     ...result.notWritten.map((n) => `  not written: ${n.field}: ${n.reason}`),
-    ...result.unchanged.map((name) => `  unchanged: extensions already lists ${name}`),
+    ...result.unchanged.map((name) =>
+      name.startsWith("storage.")
+        ? `  unchanged: ${name} already holds this value`
+        : `  unchanged: extensions already lists ${name}`,
+    ),
   ].join("\n");
   return { exitCode: 0, fields: { id, method, ...result }, human };
 }
@@ -511,10 +557,21 @@ again; only a variable refused here now can be named), spend holds to acknowledg
 (--acknowledge-holds), Git blob ids of
 files whose key-named assignments are not live keys (--acknowledge-blobs, written to
 keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list (--extension
-<package>, repeatable; the tool's extensions argument). Each package must resolve from the project
+<package>, repeatable; the tool's extensions argument), named stores (--store ${STORE_FLAG_FORMAT},
+repeatable; the tool's stores argument, a list of {name, uri, access?, auth}; written whole to
+storage.stores.<name>; auth is {kind:"keys",env:{id,secret,sessionToken?}} holding variable names for
+s3:, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} for https:) and the store to use
+(--use-store <name>, written to storage.store as {"use": name}; a store in the settings or in this
+change). Each package must resolve from the project
 (the current directory) and declare an api and core peer range this Assetgrove loads; the
 confirmation names it with the version that resolved, and a package already listed is reported
 unchanged and not written again.
+
+The confirmation shows each store as its name, URI (a password removed), access, auth kind and
+variable names, and the form shows them with no field to edit: a person accepts or declines. An agent
+cannot name or change a store: delegation never answers a settings change. Each store and the choice
+is written whole with its own confirmedBy entry (storage.stores.<name>, storage.store), and a value the
+file already holds is reported unchanged.
 
 The confirmation names each cap and each provider with its limit's amount, kind and period in
 words, one line per field path. The request's id is the digest of the whole change (every cap,
@@ -543,7 +600,7 @@ period that is not one word of 1 to 40 letters, digits, hyphens or underscores s
 letter or digit (any other is a hand edit of the file), a shown value holding a control character,
 a provider that is neither in the
 settings nor a core adapter id, a hold id <stateDir>/holds.jsonl does not list, a blob id that is
-not 40 or 64 hex digits, a variable to allow that is not a refused one, or a package that does not resolve or whose api core does not load.`,
+not 40 or 64 hex digits, a store whose name is not word characters or whose definition has no auth, an auth the URI's scheme does not take or any other key, a --use-store naming no store, a variable to allow that is not a refused one, or a package that does not resolve or whose api core does not load.`,
   input: {
     type: "object",
     properties: {
@@ -651,6 +708,40 @@ not 40 or 64 hex digits, a variable to allow that is not a refused one, or a pac
         description:
           "the Git blob ids of tracked files whose key-named assignments are not live keys (keyGuard.acknowledgedBlobs)",
         placeholder: "<blob>",
+      },
+      store: {
+        type: "array",
+        items: { type: "string" },
+        description: `a named store as ${STORE_FLAG_FORMAT}; repeatable`,
+        placeholder: "<name=json>",
+        cliOnly: true,
+      },
+      stores: {
+        type: "array",
+        description:
+          "the stores to name, one entry each: {name, uri, access?, auth}; auth is {kind, env?} where keys auth holds the names of the variables with the id and secret (never their values); one confirmation writes them all",
+        items: {
+          type: "object",
+          properties: {
+            name: { type: "string", description: "the store's name: word characters" },
+            uri: { type: "string", description: "the store's URI, such as s3://bucket/prefix" },
+            access: { type: "string", description: "read or read-write (the default)" },
+            auth: {
+              type: "object",
+              description:
+                'the one credential source: {kind:"keys",env:{id,secret,sessionToken?}} for s3, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} for https',
+            },
+          },
+          required: ["name", "uri", "auth"],
+          additionalProperties: false,
+        },
+        toolOnly: true,
+      },
+      useStore: {
+        type: "string",
+        description:
+          "the name of the store to use (storage.store); one of the settings' or this change's",
+        placeholder: "<name>",
       },
       extension: {
         type: "array",

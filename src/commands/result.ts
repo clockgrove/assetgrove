@@ -61,6 +61,10 @@ export function classify(error: unknown): Failure {
         typeof policy === "object" && { policy: policy as Failure["policy"] }),
       ...(code === "format_unsupported" && typeof reason === "string" && { reason }),
       ...(confirmation !== undefined && { confirmation }),
+      ...(code.startsWith("storage_") &&
+        (error as { details?: object }).details !== undefined && {
+          ...(error as { details: object }).details,
+        }),
       ...(code === "handoff_check_failed" && Array.isArray(problems) && { problems }),
       ...(code === "route_unavailable" &&
         Array.isArray(providerIds) && { providerIds: providerIds as string[] }),

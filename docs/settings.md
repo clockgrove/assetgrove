@@ -274,9 +274,9 @@ A target profile, style bible or spec with a top-level `extensionSettings` or `p
 
 ## Who writes the file
 
-`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` (`--limit`, `--extension` repeat). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
+`assetgrove settings change` (MCP `settings_change`) alone writes the file: the caps, each provider's `limit`, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and new `extensions` and named stores (`--limit`, `--extension`, `--store <name>=<json>` repeat; `--use-store <name>` sets `storage.store`; MCP `stores`, `useStore`). A person confirms each change once: an MCP form writes their submission; else exit 8 `confirmation_required`, then `assetgrove confirm <id>`. Headless settings exit 8, writing nothing.
 
-The confirmation names each provider's limit kind and amount; its id hashes every value. All or none is written: only those fields, their `confirmedBy.<field path>`, and a missing file or core-adapter entry. A package must resolve from the project with an `api` core accepts, else exit 2 unasked; each shows its version, listed ones `unchanged`.
+The confirmation names each provider's limit kind and amount, and each store's name, address (no password), access, auth kind and variable names, shown without a field to edit. Only a person adds or changes a store: an agent's change exits 8, and delegation never answers it. Each store is written whole under `storage.stores.<name>`, its choice under `storage.store`; its id hashes every value. All or none is written: only those fields, their `confirmedBy.<field path>`, and a missing file or core-adapter entry. A package must resolve from the project with an `api` core accepts, else exit 2 unasked; each shows its version, listed ones `unchanged`.
 
 ## Delegation
 

@@ -9,6 +9,7 @@ import { loadExtensions } from "../extensions/registry.ts";
 import { routeRequests } from "../gateway/proxy.ts";
 import { createProviders, holdsKey } from "../providers/adapter.ts";
 import { registerKeyEnv } from "../redact.ts";
+import { storeSecretEnv } from "../storage.ts";
 import { loadSettings } from "../settings.ts";
 import type { CommandSpec, RunContext } from "./types.ts";
 
@@ -131,6 +132,8 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
   // provider's and each adapter's default.
   registerKeyEnv([
     ...configured.flatMap((c) => (c.keyEnv !== undefined ? [c.keyEnv] : [])),
+    // Each store's secret and session token: redacted, kept from child processes, tracked.
+    ...storeSecretEnv(settings.storage?.stores),
     ...extensions.adapters.flatMap((a) => (a.defaultKeyEnv !== undefined ? [a.defaultKeyEnv] : [])),
   ]);
   const prompt = options.prompt;
@@ -167,4 +170,12 @@ export function contextUses(ctx: RunContext): EnvUses {
  */
 export function checkContextEnvironment(ctx: RunContext): void {
   checkEnvironment(ctx.settings.environment.allow, ctx.env, contextUses(ctx), ctx.settings.path);
+}
+
+/**
+ * The check a command that asks its storage store runs first: with an s3 store, the variables that
+ * could redirect its credentials are refused (`settings_invalid`), as for `storage push`.
+ */
+export function checkStoreEnvironment(ctx: RunContext): void {
+  if (contextUses(ctx).remoteStore) checkContextEnvironment(ctx);
 }

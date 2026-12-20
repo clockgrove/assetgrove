@@ -212,12 +212,13 @@ export interface EnvUses {
  * and whether this process holds a key one of them sends (`keysHeld`).
  */
 export function envUses(
-  settings: Pick<Settings, "providers" | "search">,
+  settings: Pick<Settings, "providers" | "search" | "storage">,
   keysHeld: boolean,
 ): EnvUses {
+  const storesS3 = Object.values(settings.storage?.stores ?? {}).some((s) => /^s3:/i.test(s.uri));
   return {
-    s3Store: settings.search?.store?.uri.startsWith("s3://") ?? false,
-    remoteStore: /^(s3|gs|az):\/\//.test(settings.search?.store?.uri ?? ""),
+    s3Store: (settings.search?.store?.uri.startsWith("s3://") ?? false) || storesS3,
+    remoteStore: /^(s3|gs|az):\/\//.test(settings.search?.store?.uri ?? "") || storesS3,
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
     keysHeld,
   };

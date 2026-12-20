@@ -632,7 +632,7 @@ function complete(
         stores: Object.fromEntries(
           Object.entries(file.storage.stores ?? {}).map(([name, s]) => [
             name,
-            { uri: s.uri, access: s.access ?? "read-write" },
+            { uri: s.uri, access: s.access ?? "read-write", auth: s.auth! },
           ]),
         ),
         repositories: file.storage.repositories ?? {},
@@ -776,7 +776,14 @@ function secretField(value: unknown, at: string[]): string[] | undefined {
       if (found) return found;
     }
   } else if (typeof value === "object" && value !== null) {
-    const ids = at.length === 1 && RECORD_FIELDS.has(at[0]!);
+    // A store's auth.env names variables (checked as names by the schema); its fields are not keys.
+    const names =
+      at.length === 5 &&
+      at[0] === "storage" &&
+      at[1] === "stores" &&
+      at[3] === "auth" &&
+      at[4] === "env";
+    const ids = (at.length === 1 && RECORD_FIELDS.has(at[0]!)) || names;
     for (const [field, item] of Object.entries(value)) {
       if (!ids && SECRET_FIELDS.has(field.toLowerCase())) return [...at, field];
       const found = secretField(item, [...at, field]);

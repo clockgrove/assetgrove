@@ -13,6 +13,7 @@ import { gitDirSet, keyValue, type Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { DEFAULT_KEY_ENV, registerKeyEnv } from "./redact.ts";
 import type { Settings } from "./settings.ts";
+import { storeSecretEnv } from "./storage.ts";
 
 /** Tracked files larger than this are not read. */
 export const MAX_SCANNED_BYTES = 4 * 1024 * 1024;
@@ -44,12 +45,18 @@ export interface TrackedKey {
   blob?: string;
 }
 
-/** The configured key variable names: the adapters' defaults and each provider's `keyEnv`. */
-export function configuredKeyEnv(settings?: Pick<Settings, "providers"> | undefined): string[] {
+/**
+ * The configured key variable names: the adapters' defaults, each provider's `keyEnv` and each
+ * store's secret and session token.
+ */
+export function configuredKeyEnv(
+  settings?: (Pick<Settings, "providers"> & Partial<Pick<Settings, "storage">>) | undefined,
+): string[] {
   const names = new Set<string>(DEFAULT_KEY_ENV);
   for (const provider of Object.values(settings?.providers ?? {})) {
     if (provider.keyEnv) names.add(provider.keyEnv);
   }
+  for (const name of storeSecretEnv(settings?.storage?.stores)) names.add(name);
   return [...names];
 }
 
