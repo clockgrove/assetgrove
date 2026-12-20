@@ -171,3 +171,11 @@ export function contextUses(ctx: RunContext): EnvUses {
 export function checkContextEnvironment(ctx: RunContext): void {
   checkEnvironment(ctx.settings.environment.allow, ctx.env, contextUses(ctx), ctx.settings.path);
 }
+
+/**
+ * The check a command that asks its storage store runs first: with an s3 store, the variables that
+ * could redirect its credentials are refused (`settings_invalid`), as for `storage push`.
+ */
+export function checkStoreEnvironment(ctx: RunContext): void {
+  if (contextUses(ctx).remoteStore) checkContextEnvironment(ctx);
+}

@@ -145,7 +145,7 @@ Run before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: 
 
 Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, signUpUrl, keyUrl, fix}` (`--providers` adds unlisted adapters), never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
-`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories). `--remote` (network; profile defaults to the target's) adds `storage-cold` (a store lacks the current version), `storage-denied` and `storage-remote-failed`. Prerequisite `storage-cache` reports the cache's size against its limit.
+`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories). `--remote` (network; profile defaults to the target's) adds `storage-cold` (a store lacks the current version), `storage-denied` and `storage-remote-failed`; it conflicts with `--offline` (exit 2). Prerequisite `storage-cache` reports the cache's size against its limit.
 
 `ready` `{now, blocking, fixes}`: `now` false if a `now` prerequisite fails, exiting 2 `not_ready`; `fixes` ordered. `later` `[{id, blocks, fix}]`: the others failing. No model call; read-only.
 
@@ -780,7 +780,7 @@ MCP tool: `storage_whoami`, arguments `target`, `remote`, `probeWrite`.
 storage status [--remote] [--target <target directory>] [--profile <profile.json>] [--json]
 ```
 
-Shows each asset's media files: `hydrated`, `pointer` or `missing`, whether the machine cache holds it (`cached`) and whether it is `pinned`, plus the cache's size and limit. `--remote` asks the store each asset's level sends it to (network) and adds `remote`: `held`, `missing`, `denied`, `unknown` or `none`.
+Shows each asset's media files: `hydrated`, `pointer` or `missing`, whether the machine cache holds it (`cached`) and whether it is `pinned`, each object's `size` when recorded, the private `store` (null when none), plus the cache's size and limit. `--remote` asks the store each asset's level sends it to (network) and adds `remote`: `held`, `missing`, `denied` (with `mayBeAbsent` when the object may also be absent), `unknown` or `none`; an unset credential variable or a refused environment exits 2 `settings_invalid` before the store is asked.
 
 MCP tool: `storage_status`, arguments `remote`, `target`, `profile`.
 

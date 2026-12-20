@@ -40,6 +40,7 @@ import {
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
 import { pin, unpin } from "../storage-cache.ts";
 import { storageStatus } from "../storage-status.ts";
+import { checkStoreEnvironment } from "./context.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, RunContext } from "./types.ts";
 
@@ -399,7 +400,7 @@ the identity may not ask). No model call, no spend.`,
         `access ${access}`,
         ...Object.entries(operations).map(
           ([op, r]) =>
-            `${op}  ${r.state} (${r.learnedBy})${"mayBeAbsent" in r && r.mayBeAbsent === true ? "; the object may also be absent: the store does not tell a missing object from a refused one" : ""}`,
+            `${op}  ${r.state} (${r.learnedBy})${"mayBeAbsent" in r && r.mayBeAbsent === true ? `; ${MAY_BE_ABSENT}` : ""}`,
         ),
         ...(probe !== undefined
           ? [
@@ -410,6 +411,9 @@ the identity may not ask). No model call, no spend.`,
     };
   },
 });
+
+const MAY_BE_ABSENT =
+  "the object may also be absent: the store does not tell a missing object from a refused one";
 
 interface StatusArgs extends StorageArgs {
   remote?: boolean;
@@ -423,11 +427,15 @@ export const storageStatusCommand = defineCommand<StatusArgs>({
 hydrated (the real bytes are here; matches false when they differ from the card's sha256), pointer
 (a Git LFS pointer, bytes not fetched) or missing; whether the machine cache holds the object
 (cached; a public asset's cached is .git/lfs/objects holding it); and whether it is pinned
-(\`storage pin\`, marked to stay on this machine). Also returns cache: bytes, objects and maxBytes (settings
+(\`storage pin\`, marked to stay on this machine), and size (bytes, when the card or the file here records
+it). Also returns store, the private store the settings name (null when none). Also returns cache: bytes, objects and maxBytes (settings
 storage.cache.maxBytes, null when unset). --remote also asks the store the asset's level sends it to
 (storage.store for private, the Git host's LFS for public; none for local) and adds remote: held,
-missing, denied (the store refused the read), unknown (not reachable or not asked) or none. That
-asks the network. Private media with --remote and no store named exits 2 storage_unset. No model
+missing, denied (the store refused the read; with mayBeAbsent true when the store does not tell a
+refused object from a missing one, so it may also be absent), unknown (not reachable or not asked) or
+none. That asks the network. Private media with --remote and no store named exits 2 storage_unset; an
+unset credential variable, or with an s3 store a variable that could redirect its credentials and is
+not allowed, exits 2 settings_invalid before the store is asked. No model
 call, no spend.`,
   input: {
     type: "object",
@@ -449,20 +457,27 @@ call, no spend.`,
       settings: storageSettings(ctx),
       stateDir: ctx.settings.stateDir,
       remote: args.remote === true,
+      ...(ctx.env !== undefined && { env: ctx.env }),
+      checkEnvironment: () => checkStoreEnvironment(ctx),
     });
     if (status.remoteError !== undefined) throw status.remoteError;
-    const lines = status.assets.flatMap((a) =>
-      a.files.map(
-        (f) =>
-          `${a.id}  ${a.level}  ${f.path}  ${f.state}${f.matches === false ? " (differs)" : ""}` +
-          `${f.cached ? "  cached" : ""}${f.pinned ? "  pinned" : ""}${f.remote ? `  remote ${f.remote}` : ""}`,
+    const lines = [
+      `store ${status.store ?? "none"}`,
+      ...status.assets.flatMap((a) =>
+        a.files.map(
+          (f) =>
+            `${a.id}  ${a.level}  ${f.path}  ${f.state}${f.matches === false ? " (differs)" : ""}` +
+            `${f.size !== undefined ? `  ${f.size} bytes` : ""}` +
+            `${f.cached ? "  cached" : ""}${f.pinned ? "  pinned" : ""}${f.remote ? `  remote ${f.remote}` : ""}` +
+            `${f.mayBeAbsent ? ` (${MAY_BE_ABSENT})` : ""}`,
+        ),
       ),
-    );
+    ];
     const { bytes, objects, maxBytes } = status.cache;
     lines.push(`cache ${bytes} bytes, ${objects} object(s), limit ${maxBytes ?? "none"}`);
     return {
       exitCode: 0,
-      fields: { assets: status.assets, cache: status.cache },
+      fields: { store: status.store, assets: status.assets, cache: status.cache },
       human: lines.join("\n"),
     };
   },

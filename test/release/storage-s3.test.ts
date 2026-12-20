@@ -197,6 +197,44 @@ test("an unset credential variable, or an ambient AWS variable, is settings_inva
   }
 });
 
+test("status and doctor --remote name the store and sizes, keep mayBeAbsent, and check the environment before any request", async () => {
+  const s = await setup(AWS, { ID: {} });
+  const [object] = (await s.run()).objects;
+  const status = await s.run("status", "--remote");
+  assert.equal(status.store, "m");
+  const [file] = status.assets.flatMap((a: Doc) => a.files);
+  assert.deepEqual([file.sha256, file.size, file.remote], [object.sha256, object.size, "held"]);
+  const human = (await cli(["storage", "status", "--remote", "--target", s.t.root])).stdout;
+  assert.ok(human.includes("store m") && human.includes(`${object.size} bytes`), human);
+
+  const forbidden = await setup(AWS, { ID: { forbid: ["HeadObject"] } });
+  const denied = (await forbidden.run("status", "--remote")).assets[0].files[0];
+  assert.deepEqual([denied.remote, denied.mayBeAbsent], ["denied", true]);
+  const findings = (await forbidden.t.run(["doctor", "--remote"])).findings as Doc[];
+  const finding = findings.find((f) => f.code === "storage-denied")!;
+  assert.ok(finding.problem.includes("may also be absent"), finding.problem);
+
+  const cases: Array<[Env, string]> = [
+    [{ ...ENV, S3_SECRET: undefined }, "S3_SECRET"],
+    [{ ...ENV, AWS_ACCESS_KEY_ID: "x" }, "AWS_ACCESS_KEY_ID"],
+  ];
+  for (const [env, name] of cases) {
+    const r = await setup(AWS, { ID: {} }, { env });
+    const { error } = await r.run("status", "--remote");
+    assert.equal(error.code, "settings_invalid");
+    assert.ok(error.message.includes(name), error.message);
+    const doctor = await r.t.run(["doctor", "--remote"]);
+    const failed = (doctor.findings as Doc[]).find((f) => f.code === "storage-remote-failed")!;
+    assert.ok(failed.problem.includes(name), failed.problem);
+    assert.equal(r.fake.requests.length, 0);
+  }
+
+  const offline = await setup(AWS, { ID: {} });
+  const both = await offline.t.run(["doctor", "--offline", "--remote"]);
+  assert.ok(both.error !== undefined && both.error.code !== undefined);
+  assert.equal(offline.fake.requests.length, 0);
+});
+
 test("a store with no auth, or an auth its scheme does not take, is settings_invalid naming the sources", async () => {
   const t = await target("no");
   const refused = async (m: object) => {
