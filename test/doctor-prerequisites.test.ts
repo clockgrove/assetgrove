@@ -419,6 +419,8 @@ test("doctor checks the Git version for the git store and refuses store folders 
   const S = await temp("assetgrove-doctor-roots-");
   const storage = (folder: string) => ({
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     stores: { m: { uri: pathToFileURL(folder).href, access: "read-write" as const } },
     store: { use: "m" },
   });

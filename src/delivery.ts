@@ -1,8 +1,8 @@
 /**
  * Delivery planning and writing: a selection file names picked asset versions and the
  * recipes that turn each into project renditions. The plan resolves every item to its exact
- * mezzanine bytes (the media file, a Git LFS pointer's object or the local LFS store, never a fetch
- * and never Git), plans the renditions through `buildRendition` in preview, and checks the whole
+ * mezzanine bytes (the media file, a Git LFS pointer's object or the local LFS store; only
+ * `fetch: "on-demand"` downloads, never in a preview), plans the renditions through `buildRendition` in preview, and checks the whole
  * set for missing objects and output collisions before a single file is written. A real delivery
  * writes the outputs and then `delivery.json`, which links each output to its mezzanine and
  * recipe. The manifest holds no time and no absolute path, so repeating a selection reproduces
@@ -12,18 +12,20 @@
  * selected placeholder, a third-party asset whose supplier's terms do not allow it, and what the
  * profile's `release` policy refuses, is a problem; a preview or a draft reports the same release findings without refusing on them.
  */
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, posix, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { InputError } from "./errors.ts";
 import { readFormat } from "./formats.ts";
 import { locateAsset, loadAsset, selectVersion } from "./library/actions.ts";
 import { sha256Hex } from "./library/canonical.ts";
-import { findGitDir, lfsObjectPath, readMedia } from "./library/lfs.ts";
+import { findGitDir, lfsObjectPath, parseLfsPointer, readMedia } from "./library/lfs.ts";
 import { parseDigitalSourceType } from "./metadata.ts";
 import type { DigitalSourceType } from "./metadata.ts";
 import { checkWrites } from "./paths.ts";
+import { lfsFetchObjects, lfsWorkTree } from "./storage-lfs.ts";
+import { StorageError } from "./storage.ts";
 import { evaluateRelease } from "./release-policy.ts";
 import type { ReleaseCheck, ReleaseFinding, ReleasePolicy } from "./release-policy.ts";
 import type { ContentSigner } from "./credentials.ts";
@@ -31,6 +33,8 @@ import { buildRendition } from "./transform/rendition.ts";
 import type { RunOptions } from "./transform/run.ts";
 
 export interface DeliveryOptions extends Pick<RunOptions, "style" | "frame" | "engines"> {
+  /** `storage.fetch`: "on-demand" downloads a selected version's pointer bytes; never in a preview. */
+  fetch?: "explicit" | "on-demand";
   /** The selection JSON file. */
   selection: string;
   /** The delivery root directory. */
@@ -125,6 +129,8 @@ export interface DeliveryResult {
   items: DeliveryResultItem[];
   problems: DeliveryProblem[];
   written: boolean;
+  /** Media files fetched through Git LFS under `fetch: "on-demand"`; empty otherwise and in a preview. */
+  fetched: string[];
 }
 
 interface Entry {
@@ -229,6 +235,23 @@ async function versionBytes(
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 
+/**
+ * Downloads the version's LFS object into the clone's LFS store when the media file is a pointer
+ * for exactly `sha256`. The working tree and the Git configuration are left as they are, so a
+ * delivery refused later has changed nothing there; a copy that does not match exits 6
+ * `storage_checksum`.
+ */
+async function fetchVersion(mediaPath: string, sha256: string): Promise<string> {
+  const pointer = parseLfsPointer(await readFile(mediaPath).catch(() => new Uint8Array()));
+  if (pointer?.oid !== sha256) return "";
+  const workTree = lfsWorkTree(dirname(mediaPath));
+  if (workTree === undefined) return "";
+  // lfsWorkTree gives a real path, so the media path is compared by its real path too.
+  const rel = relative(workTree, realpathSync(mediaPath)).split(sep).join("/");
+  lfsFetchObjects(workTree, [{ rel, oid: sha256 }]);
+  return mediaPath;
+}
+
 /** Plans a delivery and, unless `preview`, writes it when no problem was found. */
 export async function planDelivery(options: DeliveryOptions): Promise<DeliveryResult> {
   const selectionPath = resolve(options.selection);
@@ -252,6 +275,7 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
   const now = options.now ?? new Date();
   const gated = options.preview !== true && options.draft !== true;
   const resultItems: DeliveryResultItem[] = [];
+  const fetched: string[] = [];
   const entries: Entry[] = [];
   const stage = await mkdtemp(join(tmpdir(), "assetgrove-delivery-"));
   try {
@@ -296,11 +320,24 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
           problem(RELEASE_PROBLEMS[finding.check], finding.message, item.asset);
         }
       }
-      const bytes = await versionBytes(loaded.mediaPath, loaded.dir, version.sha256);
+      let bytes = await versionBytes(loaded.mediaPath, loaded.dir, version.sha256);
+      let fetchError = "";
+      if (bytes === undefined && options.fetch === "on-demand" && options.preview !== true) {
+        try {
+          const path = await fetchVersion(loaded.mediaPath, version.sha256);
+          if (path !== "") {
+            bytes = await versionBytes(loaded.mediaPath, loaded.dir, version.sha256);
+            if (bytes !== undefined && !fetched.includes(path)) fetched.push(path);
+          }
+        } catch (error) {
+          if (!(error instanceof StorageError) || error.code === "storage_checksum") throw error;
+          fetchError = `; fetching failed: ${error.message}`;
+        }
+      }
       if (bytes === undefined) {
         problem(
           "object_missing",
-          `${item.asset} version ${stack} (${version.sha256}): its bytes are not in the library or the local LFS store`,
+          `${item.asset} version ${stack} (${version.sha256}): its bytes are not in the library or the local LFS store${fetchError}`,
           item.asset,
         );
         continue;
@@ -421,6 +458,7 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
     items: resultItems,
     problems,
     written,
+    fetched,
   };
 }
 

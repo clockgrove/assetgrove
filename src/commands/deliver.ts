@@ -16,7 +16,7 @@ export const deliverCommand = defineCommand<DeliverArgs>({
   tool: "deliver",
   summary: "deliver an explicit set of exact library versions through project recipes",
   details:
-    "Reads a selection file naming asset versions, recipes and destinations, resolves each version's exact mezzanine bytes from the library media or the local Git LFS store (never fetched), and builds the renditions under <out> with a delivery.json manifest. Missing objects and output collisions are reported before anything is written, exit 2. A release delivery also refuses a selected placeholder version, a version whose card's origin is third-party and its supplier's terms do not say yes to commercial use, modification and redistribution, or whose origin does not parse (origin-terms), and, when the --profile's release policy asks, an unapproved version or a licence outside its window, naming the asset, version and evidence. --preview is the dry run and --draft writes a draft delivery: both report the same release findings without refusing on them, and neither is a release. Available through MCP too. Never adds a version, approves one or changes the current pick.",
+    "Reads a selection file naming asset versions, recipes and destinations, resolves each version's exact mezzanine bytes from the library media or the local Git LFS store, and builds the renditions under <out> with a delivery.json manifest. With `storage.fetch: \"on-demand\"` in the developer settings a pointer's missing bytes are downloaded with Git LFS into the clone's LFS store (the working tree and Git configuration unchanged) and listed under `fetched`; a local LFS object that does not match exits 6 storage_checksum (never in a --preview); with the default `explicit` nothing is fetched. Missing objects and output collisions are reported before anything is written, exit 2. A release delivery also refuses a selected placeholder version, a version whose card's origin is third-party and its supplier's terms do not say yes to commercial use, modification and redistribution, or whose origin does not parse (origin-terms), and, when the --profile's release policy asks, an unapproved version or a licence outside its window, naming the asset, version and evidence. --preview is the dry run and --draft writes a draft delivery: both report the same release findings without refusing on them, and neither is a release. Available through MCP too. Never adds a version, approves one or changes the current pick.",
   input: {
     type: "object",
     properties: {
@@ -39,7 +39,7 @@ export const deliverCommand = defineCommand<DeliverArgs>({
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "out" },
-  async run(args) {
+  async run(args, ctx) {
     const policy =
       args.profile === undefined ? undefined : (await loadProfile(args.profile)).value.release;
     const result = await planDelivery({
@@ -48,6 +48,7 @@ export const deliverCommand = defineCommand<DeliverArgs>({
       ...(args.preview !== undefined && { preview: args.preview }),
       ...(args.draft !== undefined && { draft: args.draft }),
       ...(policy !== undefined && { policy }),
+      fetch: ctx.settings.storage?.fetch ?? "explicit",
       ...(await profileContext(args.profile)),
     });
     const fields = {
@@ -61,6 +62,7 @@ export const deliverCommand = defineCommand<DeliverArgs>({
       manifest: result.manifest,
       items: result.items,
       problems: result.problems,
+      fetched: result.fetched,
     };
     const planned = result.manifest.items.flatMap((item) =>
       item.outputs.map(

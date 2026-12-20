@@ -158,6 +158,7 @@ test("private media goes to a Git store on the local disk, and a checkout withou
   git(clone, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qam", "x"]);
   git(clone, ["push", "-q", "origin", "HEAD:main"]);
   await rm(join(t.root, MEDIA));
+  await rm(join(stateDir, "storage", "cache"), { recursive: true, force: true });
   assert.equal((await t.run(["storage", "fetch"])).error?.code, "storage_checksum");
   assert.equal(existsSync(join(t.root, MEDIA)), false);
 });
@@ -351,6 +352,8 @@ test("a fetch from a file store reads only the objects asked for", async () => {
   };
   const settings = {
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     ...{
       store: storage.store,
       stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
@@ -362,7 +365,7 @@ test("a fetch from a file store reads only the objects asked for", async () => {
   );
   calls.length = 0;
   const abs = join(t.root, "fetched.bin");
-  await fetchFromStore(async () => opened, [{ abs, sha256: wanted! }]);
+  await fetchFromStore(() => ({ open: async () => opened }), [{ abs, sha256: wanted! }]);
   assert.deepEqual(calls, [`get:${wanted}`]);
   assert.equal(existsSync(dir), true);
 });
@@ -463,6 +466,8 @@ test("a new store under a symlink to the state directory, or in a child named ..
   mkdirSync(state);
   const settings = (uri: string) => ({
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     store: { use: "m" },
     stores: { m: { uri, access: "read-write" as const } },
   });
@@ -484,6 +489,8 @@ test("a new store under a symlink to the state directory, or in a child named ..
 test("a store's scheme is read in any case: GIT: names a git store, refused when public", () => {
   const settings = {
     repositories: { "git.example.test/studio/game": "public" as const },
+    fetch: "explicit" as const,
+    cache: {},
     store: { use: "m" },
     stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const } },
   };
@@ -537,6 +544,8 @@ test("a file changed while it is pushed is storage_checksum and is never stored"
   };
   const settings = {
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     store: storage.store,
     stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
   };

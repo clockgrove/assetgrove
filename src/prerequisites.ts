@@ -14,6 +14,7 @@ import type { ExtensionRegistry } from "./extensions/registry.ts";
 import { GIT_MIN_VERSION, gitVersionSupported } from "./git-store.ts";
 import { adapterOf, CORE_ADAPTERS } from "./providers/adapter.ts";
 import { overlappingRoots } from "./storage.ts";
+import { cacheStats } from "./storage-cache.ts";
 import type { Settings } from "./settings.ts";
 
 const execGit = promisify(execFile);
@@ -158,6 +159,17 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
   }
 
   list.push(nodePrerequisite(process.versions.node, packageEngines()));
+
+  if (input.settings.stateDir) {
+    const { bytes, objects } = cacheStats(input.settings.stateDir);
+    const max = input.settings.storage?.cache.maxBytes;
+    add({
+      id: "storage-cache",
+      status: "ok",
+      blocks: "storage:cache",
+      detail: `${bytes} bytes in ${objects} cached object${objects === 1 ? "" : "s"}, against ${max === undefined ? "no limit" : `a limit of ${max} bytes${bytes > max ? "; over its limit" : ""}`}`,
+    });
+  }
 
   const unloaded = new Map((input.extensions?.unloaded ?? []).map((u) => [u.package, u]));
   // A pack that loads but cannot run here (search on darwin-x64) says so in `unsupported`.

@@ -39,11 +39,13 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 ```jsonc
 "storage": {
   "store": "git@git.example.test:studio/game-art-private.git",
-  "repositories": { "github.com/example/game": "public" }
+  "repositories": { "github.com/example/game": "public" },
+  "fetch": "explicit",
+  "cache": { "maxBytes": 5368709120 }
 }
 ```
 
-`repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked.
+`repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked. `fetch` is `explicit` (the default) or `on-demand` ([below](#fetching-on-demand)). `cache.maxBytes` is the limit `doctor` and `storage status` report the cache against.
 
 `storage.store` is a Git address (an absolute path, `file://`, an SSH or HTTPS Git URL), served by Assetgrove's `git` adapter, or `{ "use": "<name>" }` naming an entry of `storage.stores`.
 
@@ -86,6 +88,9 @@ No storage command calls a model or spends.
 - `storage fetch` asks the store only for the objects it needs and writes nothing unless every file verifies. It writes each private file that is missing here or differs from the card. Local assets are listed under `local` and not fetched.
 - `storage whoami` prints the store's URI (any password in it removed), identity, auth kind and access, and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`).
 
+- `storage status [--remote]` lists each asset's files (a restricted asset's `storage.files`, else its media and binary files beside it; a public asset's media and LFS-routed files beside it) with `state` (`hydrated`, `pointer` or `missing`), `cached` (the recorded object is in the machine cache, or the clone's LFS store for public media), `pinned`, and `matches: false` when the file here is another object. It gives the cache's size and `maxBytes`. `--remote` adds `remote`: `held`, `missing`, `denied`, `unknown` or `none` (local), the only form that asks the network.
+- `storage pin <asset>` and `storage unpin <asset>` pin or unpin the asset's media. MCP tools: `storage_status`, `storage_pin`, `storage_unpin`.
+
 A build with access runs `storage fetch` first, then reads the media as usual.
 
 ### Refusals
@@ -102,6 +107,20 @@ A build with access runs `storage fetch` first, then reads the media as usual.
 - exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
 A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.
+
+## Cache and pins
+
+Private media is cached at `<stateDir>/storage/cache/sha256/<hex>`, shared by every clone on the machine. `storage fetch` reads through it and opens the store only for objects the cache lacks; it checks the store setting first, so media with no store named exits 2 `storage_unset` even when the cache holds it. Bytes are hashed before they enter the cache or the working tree; a mismatch exits 6 `storage_checksum` and writes nothing.
+
+`<stateDir>/storage/cache/index.json` records each object's size and last use; last use is not read from file access times. A fetch records last use only once its whole batch verified. A pin, in `<stateDir>/storage/pins.json`, marks a sha256 this machine keeps. Pins are local to this machine and never enter the library. Every change to the index or the pins holds `<stateDir>/storage/state.lock`, so clones on one machine never lose each other's entries. An index or pins file that cannot be read or parsed exits 2 `storage_failed` and is left as it is; a missing one is empty. The cache's folders are created mode 0700 and its files 0600.
+
+`doctor`'s `storage-cache` prerequisite reports the cache's size against `storage.cache.maxBytes`. `doctor --remote` asks each asset's store whether it holds the current version and reports `storage-cold` (it does not), `storage-denied` (it will not answer) or `storage-remote-failed` (the library or storage setting cannot be used). A public `storage-cold` names that one object: `git lfs push --object-id origin <oid>`. With no private store named, the public findings stand beside one `storage-remote-failed`.
+
+### Fetching on demand
+
+A public asset's media is a Git LFS pointer until fetched. The Git host's LFS is its store: presence is asked through the LFS batch API, a download request that transfers no bytes, with the endpoint's own user and password or else credentials from `git credential fill`. Credentials go only over https or to this machine; a plain http endpoint elsewhere is asked without them. A `file://` endpoint is looked up in its folder (a folder that refuses reading is `denied`), and an ssh-only endpoint is `unknown`.
+
+With `storage.fetch` `explicit`, no command reaches the network unasked. With `on-demand`, `deliver` fetches a selected version whose media is an LFS pointer with `git lfs fetch --include=<path> --exclude=` into the clone's LFS store, reads the bytes from there, and lists the path under `fetched`. It changes neither the working tree nor the Git configuration, so a delivery refused later has written nothing there. The local LFS object is hashed before and after: one that does not match exits 6 `storage_checksum`. A path goes to Git LFS as a literal (`*`, `?`, `[`, `]` and `\` escaped). A preview fetches nothing.
 
 ## Public repositories
 

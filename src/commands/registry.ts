@@ -14,6 +14,9 @@ import {
   storageFetchCommand,
   storagePushCommand,
   storageSetCommand,
+  storagePinCommand,
+  storageStatusCommand,
+  storageUnpinCommand,
   storageWhoamiCommand,
 } from "./storage.ts";
 import { disclosureCommand } from "./disclosure.ts";
@@ -137,6 +140,9 @@ export const commands: readonly CommandSpec[] = [
   storagePushCommand,
   storageFetchCommand,
   storageWhoamiCommand,
+  storageStatusCommand,
+  storagePinCommand,
+  storageUnpinCommand,
   spendCommand,
   spendReconcileCommand,
   spendBatchCommand,
