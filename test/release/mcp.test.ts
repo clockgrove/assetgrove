@@ -1424,6 +1424,7 @@ export default {
     "storage_status",
     "storage_pin",
     "storage_unpin",
+    "storage_evict",
   ].map((tool) => ({
     tool,
     prepare: async (): Promise<Args> => {
@@ -1434,6 +1435,8 @@ export default {
       if (tool === "storage_pin" || tool === "storage_unpin") {
         return { target, profile, asset: "fern-shelter" };
       }
+      // fern-shelter is local, which evict refuses; --cache needs no asset.
+      if (tool === "storage_evict") return { target, profile, cache: true };
       return { target, profile };
     },
   })),
