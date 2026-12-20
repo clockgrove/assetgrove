@@ -29,7 +29,8 @@ import type {
   StoreErrorKind,
 } from "@clockgrove/grovestore";
 import { z } from "zod";
-import { gitReadOnlyEnv } from "./env.ts";
+import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
@@ -589,10 +590,10 @@ export function storeErrorOf(error: unknown): Error {
 export function keysCredentialSource(
   name: string,
   auth: Extract<StoreAuth, { kind: "keys" }>,
-  env: NodeJS.ProcessEnv,
+  env?: Env,
 ): CredentialSource {
   const read = (variable: string) => {
-    const value = env[variable];
+    const value = keyValue(variable, env);
     if (value === undefined || value === "") {
       throw new StoreError("invalid_input", `${variable} is not set (storage.stores.${name})`);
     }
@@ -653,7 +654,7 @@ export function resolveStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
-  options: { adapters?: StoreAdapter[]; env?: NodeJS.ProcessEnv } = {},
+  options: { adapters?: StoreAdapter[]; env?: Env } = {},
 ): ResolvedStore {
   const named = settings.store;
   if (named === undefined) {
@@ -679,7 +680,7 @@ export function resolveStore(
     }
     access = entry.access;
     if (entry.auth.kind === "keys") {
-      credentials = keysCredentialSource(named.use, entry.auth, options.env ?? process.env);
+      credentials = keysCredentialSource(named.use, entry.auth, options.env);
     }
     shown = redactAddress(entry.uri);
     let parsed: ReturnType<typeof parseStoreUri>;
@@ -728,7 +729,7 @@ export async function openStore(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
-  options: { adapters?: StoreAdapter[]; env?: NodeJS.ProcessEnv } = {},
+  options: { adapters?: StoreAdapter[]; env?: Env } = {},
 ): Promise<OpenedStore> {
   return resolveStore(settings, stateDir, targetDir, options).open();
 }

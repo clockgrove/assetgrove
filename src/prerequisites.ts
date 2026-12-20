@@ -333,7 +333,7 @@ type Add = (p: Omit<Prerequisite, "fix"> & { fix?: string }) => void;
 /** `storage-store:<name>` for each store, then the identity and access of the one in use. */
 async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
   const storage = input.settings.storage!;
-  const env = input.env ?? process.env;
+  const env = input.env;
   const installed = input.sdkInstalled ?? resolvesFromGroveStore;
   const using = typeof storage.store === "object" ? storage.store.use : undefined;
   for (const name of Object.keys(storage.stores).sort()) {
@@ -352,7 +352,7 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
     }
     if (entry.auth.kind === "keys") {
       const names = Object.values(entry.auth.env);
-      const unset = names.filter((variable) => (env[variable] ?? "") === "");
+      const unset = names.filter((variable) => (keyValue(variable, env) ?? "") === "");
       if (unset.length > 0) {
         problems.push(`${unset.join(", ")} not set`);
         fix ||= `set ${unset.join(", ")} in the environment the server or command runs in (never in a file)`;
