@@ -202,9 +202,16 @@ test("fill-facings mirrors a direction it generates in the same request, and sen
     .trim()
     .split("\n")
     .map((l) => JSON.parse(l));
-  assert.match(call.prompt, /existing direction north, existing direction south/);
+  assert.match(
+    call.prompt,
+    /Existing direction \(existing direction north\) of the same character/,
+  );
+  assert.match(
+    call.prompt,
+    /Existing direction \(existing direction south\) of the same character/,
+  );
   assert.match(call.prompt, /facing east/);
-  assert.match(call.prompt, /Reference image \d+ is the game's approved art/);
+  assert.match(call.prompt, /Style reference, the game's approved art/);
 });
 
 const HELD = `import { readFileSync } from "node:fs";
@@ -261,7 +268,10 @@ test("fill-facings directions share one Budget", OVERLAP_TIMEOUT, async () => {
   // Each sheet's overrun is in the run's output, with its model and settled amount.
   const settled = `$${((cap + 0.01) * 0.6).toFixed(4)}`;
   const lines = r.stderr.split("\n").filter((l) => l.startsWith("overrun:"));
-  assert.equal(lines.filter((l) => l.includes("gpt-image-2") && l.includes(settled)).length, 2);
+  assert.equal(
+    lines.filter((l) => l.includes("gemini-nano-banana-3") && l.includes(settled)).length,
+    2,
+  );
 });
 
 test("a mirror the grouping model proposed for a generated direction is replaced by the one fill-facings adds", async () => {

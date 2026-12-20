@@ -303,7 +303,7 @@ test("a provider without usage records reconcile unavailable, and settings check
   assert.equal(providers.find((p) => p.provider === "scripted")?.reconcile, "unavailable");
 });
 
-/** A paid script whose image calls cost $0.75, far above the $0.05 edit route estimate. */
+/** A paid script whose image calls cost $0.75, far above the $0.098 edit route estimate. */
 async function dearScript(dir: string): Promise<string> {
   const path = join(dir, "dear-script.mjs");
   await writeFile(
@@ -333,20 +333,20 @@ test("a paid call settled above its estimate within the caps holds nothing", asy
 
 test("a paid call settled above its estimate past the run cap holds every later paid run", async () => {
   const stateDir = await freshState();
-  settings(stateDir, { caps: { runUsd: 0.5 } });
+  settings(stateDir, { caps: { runUsd: 1 } });
   const { args, dir } = await stageArgs();
   const path = await dearScript(dir);
   const r = await cli([...args, "--provider-script", path]);
   const holds = await readLines<Hold & { reason?: string; route?: string; cap?: string }>(
     join(stateDir, "holds.jsonl"),
   );
-  // One hold, from the image call (the strip's edit route, $0.05 each) that took the run past its cap.
+  // One hold, from the image call (the strip's edit route, $0.098 each) that took the run past its cap.
   assert.equal(holds.length, 1, r.stderr);
   for (const hold of holds) {
     assert.equal(hold.reason, "cap-broken");
     assert.equal(hold.cap, "run");
-    assert.equal(hold.route, "scripted:edit:bfl/flux-kontext-pro");
-    assert.equal(hold.ledgerUsd, 0.05);
+    assert.equal(hold.route, "scripted:edit:google/gemini-nano-banana-3");
+    assert.equal(hold.ledgerUsd, 0.098079);
     assert.equal(hold.providerUsd, 0.75);
   }
 
@@ -365,13 +365,13 @@ test("a paid call settled above its estimate past the run cap holds every later 
 
 test("a looked-up cost past the cap the run confirmed holds, and the run says why", async () => {
   const stateDir = await freshState();
-  // The settings allow $5; the person confirmed $0.50 for this run.
+  // The settings allow $5; the person confirmed $1 for this run.
   settings(stateDir, { caps: { runUsd: 5 } });
   const { args, dir } = await stageArgs();
   const r = await cli([
     ...args,
     "--cap",
-    "0.5",
+    "1",
     "--provider-script",
     await estimateScript(dir, 0.75),
   ]);
@@ -380,9 +380,9 @@ test("a looked-up cost past the cap the run confirmed holds, and the run says wh
     ReconcileEntry & { why?: string; corrected?: Array<{ estimateUsd: number; costUsd: number }> }
   >;
   assert.equal(entry?.status, "held", JSON.stringify(entry));
-  assert.match(entry?.why ?? "", /of its \$0\.50 cap/);
+  assert.match(entry?.why ?? "", /of its \$1\.00 cap/);
   assert.ok(
-    entry?.corrected?.some((c) => c.estimateUsd === 0.05 && c.costUsd === 0.75),
+    entry?.corrected?.some((c) => c.estimateUsd === 0.098079 && c.costUsd === 0.75),
     "run.json reports the estimate and the cost",
   );
   assert.ok(r.stderr.includes(`spend hold ${entry?.holdId}: ${entry?.why}`), r.stderr);
