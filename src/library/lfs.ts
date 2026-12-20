@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { withoutVariables } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { isLfsPointer } from "../request.ts";
 
@@ -127,10 +128,7 @@ export function lfsMediaDir(start: string, gitDir = findGitDir(start)): string |
     if (parent === cwd) break;
     cwd = parent;
   }
-  const env = { ...process.env };
-  delete env["GIT_DIR"];
-  delete env["GIT_WORK_TREE"];
-  delete env["GIT_COMMON_DIR"];
+  const env = withoutVariables(["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]);
   const set = spawnSync("git", ["config", "-z", "--get", "lfs.storage"], {
     cwd,
     env,
