@@ -6,7 +6,7 @@ The agent holds a shell. These steps stop a drifting agent or text in shared fil
 
 Register the server at user scope with the key in its `env`, never in the project or on a command line: `npx assetgrove keys` asks for each key without echo. `NODE_OPTIONS` cannot be defended from inside the process, so review project-scope harness config as code. The server is `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js` ([quick-start.md](quick-start.md#1-install)), `<game>` the game's absolute path.
 
-Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
+Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. A store's credentials are variables its `auth.env` names ([storage.md](storage.md#store-credentials)); they reach the server the same way, never in a file in the repository. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
 ## Claude Code
 
@@ -21,6 +21,8 @@ Each step's id is marked `key:<id>`. `init` fills in your directories, packs' ke
 - `key:claude-code.deny-edit`: `Edit(//<configDir>/**)` and `Edit(//<stateDir>/**)` in `permissions.deny`. `//` marks an absolute path: use those `npx assetgrove settings path --json` prints, or copy `init --json`'s rules.
 - `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `openrouter.ai`, `api.anthropic.com`, `api.openai.com`, `api.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell starts with.
+
+- Store credentials: `npx assetgrove keys` also asks, without echo, for each variable of each `keys` store in `storage.stores`, and writes them to the same `env`.
 
 Limits:
 
@@ -39,6 +41,8 @@ Setup and probe: [cloud-sessions.md](cloud-sessions.md).
 - `key:claude-code-cloud.deny-rules`: deny rules and the sandbox in the repository's `.claude/settings.json`.
 - `key:claude-code-cloud.mcp-server`: the pinned server in `.mcp.json`; then a new session.
 
+- Store credentials: the session holds them as environment variables only for a bucket-scoped credential on a versioned or locked bucket ([cloud-sessions.md](cloud-sessions.md#bucket-scoped-store-credentials)); `keys` refuses this harness.
+
 Limits:
 
 - A key in the environment's variables is unsupported for paid runs.
@@ -50,6 +54,8 @@ Limits:
 - `key:copilot-cli.plugin-registered`: plugins declare no secret setting: use `copilot-cli.user-scope` and disable the plugin's server in `/mcp`. Afterwards: `/restart`.
 - `key:copilot-cli.deny-read`: in `~/.copilot/settings.json`, set `sandbox.enabled: true`, `sandbox.userPolicy.filesystem.deniedPaths` to `~/.copilot/mcp-config.json` and `<configDir>`, and `sandbox.allowBypass: false` (its default `true` lets a blocked command re-run unsandboxed). Otherwise the agent's shell can read both.
 - `key:copilot-cli.shell-env`: as `claude-code.shell-env`.
+
+- Store credentials: `npx assetgrove keys --harness copilot-cli` asks for each `keys` store's variables without echo and writes them to the same `env`.
 
 Limits:
 
@@ -63,6 +69,8 @@ Limits:
 - `key:codex.shell-sandbox`: keep the shell sandboxed, with `sandbox_workspace_write.network_access` off.
 - `key:codex.shell-env-policy`: set `shell_environment_policy.ignore_default_excludes = false` (its default `true` passes `KEY`, `SECRET` and `TOKEN` variables to the shell), or filter key variables in `shell_environment_policy.filters`.
 
+- Store credentials: `npx assetgrove keys --harness codex` asks for each `keys` store's variables without echo and writes them to `env`.
+
 Limits:
 
 - The agent's shell can read `~/.codex/config.toml` unless the sandbox hides it, and reach the provider hosts with the network on.
@@ -72,6 +80,8 @@ Limits:
 - `key:other.user-scope`: edit the harness's user-level config file, never a command line: register `node <game>/node_modules/@clockgrove/assetgrove/dist/cli.js mcp` with the keys in the server's `env`. Afterwards: restart the harness or reconnect the server.
 - `key:other.plugin-registered`: a secret plugin setting the harness substitutes into the server's env, else `other.user-scope`. Afterwards: restart the harness.
 - `key:other.shell-env`: as `claude-code.shell-env`.
+
+- Store credentials: set each `keys` store's variables in the server's `env` in that config file.
 
 Limits:
 

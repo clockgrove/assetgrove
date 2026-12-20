@@ -180,6 +180,20 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 
 Private media goes through GroveStore (`@clockgrove/grovestore`), one store API over folders, HTTPS, buckets and Git, so anyone can write an adapter. Assetgrove uses only its public API and has no private hooks; it keeps the storage levels, cards, the `.gitignore` block and its `git` adapter. Core pins GroveStore to one exact version and never imports GroveIndex. A store is opt-in per repository; the Git host's LFS stays the default for media.
 
+### A store names one auth source, and only a person writes it
+
+Every store definition names one auth source (`keys`, `local`, `git` or `none`), the one its URI scheme takes; a definition with none, or the wrong one, is refused, so a store never falls back to whatever credentials the process happens to hold. Keys come only from environment variables the definition names, read at each call, never from a file, and ambient AWS variables are refused as for the search store.
+
+- A store decides where private media goes and whose credential sends it, so only a person adds or changes one: `settings change` with a store exits 8 for an agent, and delegation never answers it.
+
+### The AWS SDK is an optional peer of core
+
+A bucket store needs the AWS SDK, which is large and which most installs never use. `@aws-sdk/client-s3` and `@aws-sdk/lib-storage` are optional peers of GroveStore, pinned to one exact version, so a default install holds no cloud SDK. A command that needs them is refused before any transfer, naming the packages, the version and the install command.
+
+### A cloud session holds only a bucket-scoped credential for a protected bucket
+
+A cloud session's environment is readable by anyone using it, and the agent holds a shell. A store credential may be there only when it is scoped to one bucket and that bucket has versioning or an object lock, so misuse can neither reach other buckets nor destroy history. Provider keys stay network secrets.
+
 ### The git store never hydrates a blob it was not asked for
 
 A store repository grows without bound, and a full clone would download every asset. The `git` store keeps a blobless partial clone and fetches a blob only to read it; every other Git call runs with `GIT_NO_LAZY_FETCH=1`, and a push builds its commit in a temporary index with `write-tree --missing-ok`. That is why it needs Git 2.45.0 or later.
