@@ -342,7 +342,8 @@ async function accountFindings(ctx: RunContext): Promise<CoreFinding[]> {
 
 /**
  * A finding for each current version the asset's store does not hold (storage-cold) or will not
- * answer for (storage-denied); one finding when the library or the storage setting cannot be used.
+ * answer for (storage-denied); one storage-remote-failed finding when the library cannot be read,
+ * or beside the public findings when the private store cannot be asked.
  */
 async function remoteFindings(
   args: DoctorArgs,
@@ -359,7 +360,7 @@ async function remoteFindings(
       stateDir: ctx.settings.stateDir,
       remote: true,
     });
-    return status.assets.flatMap((asset) =>
+    const findings = status.assets.flatMap((asset) =>
       asset.files.flatMap((f): CoreFinding[] => {
         const where = `${f.path} (asset ${asset.id}, sha256 ${f.sha256})`;
         if (f.remote === "missing")
@@ -371,7 +372,7 @@ async function remoteFindings(
               problem: `the store does not hold the current version of ${where}`,
               correction:
                 asset.level === "public"
-                  ? "push it to the Git host's LFS: git lfs push --all origin"
+                  ? `push this object to the Git host's LFS: git lfs push --object-id origin ${f.sha256}`
                   : `push it: assetgrove storage push --target ${shellWord(targetDir)}`,
             },
           ];
@@ -388,6 +389,16 @@ async function remoteFindings(
         return [];
       }),
     );
+    // The public answers stand beside a private store that could not be asked.
+    if (status.remoteError !== undefined)
+      findings.push({
+        code: "storage-remote-failed",
+        presets: ["core"],
+        path: profilePath,
+        problem: `the private store could not be asked: ${redact(status.remoteError.message)}`,
+        correction: "set storage.store in the developer settings, then run doctor --remote again",
+      });
+    return findings;
   } catch (error) {
     return [
       {

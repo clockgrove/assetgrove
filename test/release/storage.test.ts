@@ -365,7 +365,7 @@ test("a fetch from a file store reads only the objects asked for", async () => {
   );
   calls.length = 0;
   const abs = join(t.root, "fetched.bin");
-  await fetchFromStore(async () => opened, [{ abs, sha256: wanted! }]);
+  await fetchFromStore(() => ({ open: async () => opened }), [{ abs, sha256: wanted! }]);
   assert.deepEqual(calls, [`get:${wanted}`]);
   assert.equal(existsSync(dir), true);
 });

@@ -657,12 +657,13 @@ export interface FetchResult {
 
 /**
  * Writes each file missing here, or here with other bytes, from the store, verified against its
- * sha256 first; `beforeWrite` may refuse the paths before the store is touched. Objects the store
- * lacks exit 6 `storage_missing`, ones that do not match exit 6 `storage_checksum`; either writes
- * nothing.
+ * sha256 first; `beforeWrite` may refuse the paths before the store is touched. The store is
+ * resolved (its setting checked) whenever a file is needed, even one the machine cache holds, and
+ * opened only when the cache lacks one. Objects the store lacks exit 6 `storage_missing`, ones that
+ * do not match exit 6 `storage_checksum`; either writes nothing, the cache's index included.
  */
 export async function fetchFromStore(
-  open: () => Promise<Pick<OpenedStore, "store">>,
+  resolveTarget: () => { open(): Promise<Pick<OpenedStore, "store">> },
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
   stateDir?: string,
@@ -673,21 +674,22 @@ export async function fetchFromStore(
   const needed = files.filter((f) => !present.includes(f));
   if (needed.length === 0) return { fetched: [], present: present.map((f) => f.abs) };
   beforeWrite(needed.map((f) => f.abs));
+  const target = resolveTarget();
   const absent: string[] = [];
   const wrong: string[] = [];
   const bytes = new Map<string, Uint8Array>();
-  const cached = new Set<string>();
+  const cached = new Map<string, number>();
   if (stateDir !== undefined) {
     for (const f of needed) {
       const hit = bytes.has(f.sha256) ? undefined : cacheGet(stateDir, f.sha256);
       if (hit) {
         bytes.set(f.sha256, hit);
-        cached.add(f.sha256);
+        cached.set(f.sha256, hit.byteLength);
       }
     }
   }
   if (needed.some((f) => !bytes.has(f.sha256))) {
-    const { store } = await open();
+    const { store } = await target.open();
     for (const f of needed) {
       try {
         if (bytes.has(f.sha256)) continue;
@@ -720,7 +722,8 @@ export async function fetchFromStore(
     );
   }
   if (stateDir !== undefined) {
-    for (const [hex, data] of bytes) if (!cached.has(hex)) cachePut(stateDir, hex, data);
+    const fresh = new Map([...bytes].filter(([hex]) => !cached.has(hex)));
+    cachePut(stateDir, fresh, new Date(), cached);
   }
   for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });

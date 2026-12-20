@@ -4,7 +4,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,6 +68,34 @@ export async function lfsPathState(abs: string): Promise<{
   return { state: "hydrated", oid, size: bytes.length, cached };
 }
 
+/** The size of this clone's LFS object `oid` when it is here and hashes to `oid`; undefined otherwise. */
+export async function lfsLocalObject(dir: string, oid: string): Promise<number | undefined> {
+  const gitDir = findGitDir(dir);
+  if (gitDir === undefined || !/^[0-9a-f]{64}$/.test(oid)) return undefined;
+  const object = await readFile(lfsObjectPath(gitDir, oid)).catch(() => undefined);
+  return object !== undefined && createHash("sha256").update(object).digest("hex") === oid
+    ? object.length
+    : undefined;
+}
+
+/** Which of `names` (paths relative to `dir`) Git routes through LFS (`filter=lfs`). */
+export function lfsRouted(dir: string, names: string[]): Set<string> {
+  if (names.length === 0) return new Set();
+  const result = git(
+    dir,
+    ["check-attr", "-z", "--stdin", "filter"],
+    gitReadOnlyEnv(),
+    names.map((n) => `${n}\0`).join(""),
+  );
+  const out = new Set<string>();
+  if (result.status !== 0) return out;
+  const fields = result.stdout.split("\0");
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    if (fields[i + 2] === "lfs") out.add(fields[i]!);
+  }
+  return out;
+}
+
 /** The LFS endpoint git-lfs uses in `repoDir`: the one for `remote` when named, else the first listed. */
 export function lfsEndpoint(repoDir: string, remote?: string): string | undefined {
   const result = git(repoDir, ["lfs", "env"], gitStoreEnv());
@@ -84,19 +112,43 @@ export function lfsEndpoint(repoDir: string, remote?: string): string | undefine
   return endpoints[0]?.url;
 }
 
-function fileHolds(root: string, oid: string): boolean | "denied" {
+/**
+ * Whether a `file://` LFS remote holds the object: a missing object (ENOENT, ENOTDIR) is false, a
+ * refused read (EACCES, EPERM) is denied, and any other failure is unknown.
+ */
+function fileHolds(root: string, oid: string): LfsPresence {
+  let refused = false;
   for (const base of [root, join(root, ".git")]) {
     try {
-      if (existsSync(lfsObjectPath(base, oid))) return true;
-    } catch {
-      return "denied";
+      if (statSync(lfsObjectPath(base, oid)).isFile()) return "held";
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "EACCES" || code === "EPERM") refused = true;
+      else if (code !== "ENOENT" && code !== "ENOTDIR") return "unknown";
     }
   }
-  return false;
+  return refused ? "denied" : "missing";
 }
 
-/** `Authorization` from `git credential fill` for `url`, or undefined when git has none. Never logged. */
+/** Whether credentials may be sent to `url`: over https, or http to this machine only. */
+function secureTransport(url: URL): boolean {
+  if (url.protocol === "https:") return true;
+  return (
+    url.protocol === "http:" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]")
+  );
+}
+
+/**
+ * `Authorization` for `url`: the user and password the endpoint names, else `git credential fill`'s,
+ * or undefined when there are none. Never logged.
+ */
 function basicAuth(repoDir: string, url: URL): string | undefined {
+  if (url.username !== "" || url.password !== "") {
+    const user = decodeURIComponent(url.username);
+    const password = decodeURIComponent(url.password);
+    return `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
+  }
   const input = `protocol=${url.protocol.slice(0, -1)}\nhost=${url.host}\npath=${url.pathname.slice(1)}\n\n`;
   const result = git(
     repoDir,
@@ -127,7 +179,9 @@ interface BatchResponse {
 /**
  * Asks the LFS server of `repoDir` which of `objects` it holds, without transferring object bytes.
  * An http(s) endpoint gets one LFS batch API `download` request, a `file://` endpoint is looked up
- * in its `lfs/objects` folder, and anything else (ssh, none) is unknown.
+ * in its `lfs/objects` folder, and anything else (ssh, none) is unknown. Credentials go only over
+ * https or to this machine; plain http elsewhere is asked without them, so a server that requires
+ * them answers denied.
  *
  * The batch call is hand-written protocol code: there is no maintained npm client for the Git LFS
  * batch API, and git-lfs offers no presence-only command (its own commands transfer bytes).
@@ -146,10 +200,7 @@ export async function lfsHas(
   if (endpoint === undefined) return setAll("unknown");
   if (endpoint.startsWith("file:")) {
     const root = fileURLToPath(endpoint);
-    for (const o of objects) {
-      const held = fileHolds(root, o.oid);
-      out.set(o.oid, held === "denied" ? "denied" : held ? "held" : "missing");
-    }
+    for (const o of objects) out.set(o.oid, fileHolds(root, o.oid));
     return out;
   }
   let url: URL;
@@ -163,7 +214,7 @@ export async function lfsHas(
     Accept: "application/vnd.git-lfs+json",
     "Content-Type": "application/vnd.git-lfs+json",
   };
-  const authorization = basicAuth(repoDir, url);
+  const authorization = secureTransport(url) ? basicAuth(repoDir, url) : undefined;
   if (authorization) headers["Authorization"] = authorization;
   url.username = "";
   url.password = "";
@@ -242,32 +293,98 @@ function refuseCommas(rels: string[]): void {
   }
 }
 
-/** Adds `rels` (POSIX, relative to the work tree) to this clone's `lfs.fetchexclude`. */
+/**
+ * `rel` as a Git LFS include or exclude pattern matching exactly that path: git-lfs reads these as
+ * wildcard patterns, so `*`, `?`, `[`, `]` and `\` are escaped with a backslash.
+ */
+export function lfsLiteral(rel: string): string {
+  return rel.replace(/[*?[\]\\]/g, (c) => `\\${c}`);
+}
+
+/** Adds `rels` (POSIX, relative to the work tree) to this clone's `lfs.fetchexclude`, as literal paths. */
 export function addFetchExclude(repoDir: string, rels: string[]): void {
   refuseCommas(rels);
   const current = readFetchExclude(repoDir);
-  writeFetchExclude(repoDir, [...current, ...rels.filter((r) => !current.includes(r))]);
+  const add = rels.map(lfsLiteral).filter((r) => !current.includes(r));
+  writeFetchExclude(repoDir, [...current, ...add]);
 }
 
-/** Lifts `rels` from `lfs.fetchexclude`, then downloads them with `git lfs pull`. */
-export function lfsFetch(repoDir: string, rels: string[]): void {
-  if (rels.length === 0) return;
+function lfsFailed(command: string, result: ReturnType<typeof git>, rels: string[]): StorageError {
+  return new StorageError(
+    "storage_failed",
+    result.stderr.trim() ||
+      `git lfs ${command} failed${result.error ? `: ${result.error.message}` : ""}`,
+    rels,
+  );
+}
+
+/** A path of the work tree and the LFS object its bytes are. */
+export interface LfsObjectRef {
+  rel: string;
+  oid: string;
+}
+
+/** Exits 6 `storage_checksum` when this clone's LFS store holds a copy of an object that does not hash to its oid. */
+function checkLocalObjects(repoDir: string, objects: LfsObjectRef[]): void {
+  const gitDir = findGitDir(repoDir);
+  if (gitDir === undefined) return;
+  for (const { rel, oid } of objects) {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(lfsObjectPath(gitDir, oid));
+    } catch {
+      continue;
+    }
+    if (createHash("sha256").update(bytes).digest("hex") !== oid) {
+      throw new StorageError(
+        "storage_checksum",
+        `the local LFS object of ${rel} does not match sha256 ${oid}: ${lfsObjectPath(gitDir, oid)}`,
+        [rel],
+      );
+    }
+  }
+}
+
+/**
+ * Downloads the LFS objects of `objects` into this clone's LFS store with `git lfs fetch`, changing
+ * neither the working tree nor the configuration. Each object is checked before and after: a copy
+ * here that does not hash to its oid exits 6 `storage_checksum`.
+ */
+export function lfsFetchObjects(repoDir: string, objects: LfsObjectRef[]): void {
+  if (objects.length === 0) return;
+  const rels = objects.map((o) => o.rel);
   refuseCommas(rels);
-  const drop = new Set(rels);
+  const check = () => checkLocalObjects(repoDir, objects);
+  check();
+  const result = git(
+    repoDir,
+    ["lfs", "fetch", `--include=${rels.map(lfsLiteral).join(",")}`, "--exclude="],
+    gitStoreEnv(),
+  );
+  if (result.status !== 0) throw lfsFailed("fetch", result, rels);
+  check();
+}
+
+/**
+ * Downloads `objects` into the LFS store and checks each against its oid (`lfsFetchObjects`), so
+ * corrupt bytes never reach the working tree; then lifts their paths from `lfs.fetchexclude` and
+ * checks them out with `git lfs pull`. When the pull fails, the exclusion is put back as it was.
+ */
+export function lfsFetch(repoDir: string, objects: LfsObjectRef[]): void {
+  if (objects.length === 0) return;
+  lfsFetchObjects(repoDir, objects);
+  const rels = objects.map((o) => o.rel);
+  const drop = new Set(rels.flatMap((r) => [r, lfsLiteral(r)]));
   const current = readFetchExclude(repoDir);
   const kept = current.filter((e) => !drop.has(e));
   if (kept.length !== current.length) writeFetchExclude(repoDir, kept);
   const result = git(
     repoDir,
-    ["lfs", "pull", `--include=${rels.join(",")}`, "--exclude="],
+    ["lfs", "pull", `--include=${rels.map(lfsLiteral).join(",")}`, "--exclude="],
     gitStoreEnv(),
   );
   if (result.status !== 0) {
-    throw new StorageError(
-      "storage_failed",
-      result.stderr.trim() ||
-        `git lfs pull failed${result.error ? `: ${result.error.message}` : ""}`,
-      rels,
-    );
+    if (kept.length !== current.length) writeFetchExclude(repoDir, current);
+    throw lfsFailed("pull", result, rels);
   }
 }

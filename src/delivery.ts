@@ -24,7 +24,7 @@ import { findGitDir, lfsObjectPath, parseLfsPointer, readMedia } from "./library
 import { parseDigitalSourceType } from "./metadata.ts";
 import type { DigitalSourceType } from "./metadata.ts";
 import { checkWrites } from "./paths.ts";
-import { lfsFetch, lfsWorkTree } from "./storage-lfs.ts";
+import { lfsFetchObjects, lfsWorkTree } from "./storage-lfs.ts";
 import { StorageError } from "./storage.ts";
 import { evaluateRelease } from "./release-policy.ts";
 import type { ReleaseCheck, ReleaseFinding, ReleasePolicy } from "./release-policy.ts";
@@ -235,7 +235,12 @@ async function versionBytes(
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 
-/** Downloads the version's LFS object when the media file is a pointer for exactly `sha256`. */
+/**
+ * Downloads the version's LFS object into the clone's LFS store when the media file is a pointer
+ * for exactly `sha256`. The working tree and the Git configuration are left as they are, so a
+ * delivery refused later has changed nothing there; a copy that does not match exits 6
+ * `storage_checksum`.
+ */
 async function fetchVersion(mediaPath: string, sha256: string): Promise<string> {
   const pointer = parseLfsPointer(await readFile(mediaPath).catch(() => new Uint8Array()));
   if (pointer?.oid !== sha256) return "";
@@ -243,7 +248,7 @@ async function fetchVersion(mediaPath: string, sha256: string): Promise<string> 
   if (workTree === undefined) return "";
   // lfsWorkTree gives a real path, so the media path is compared by its real path too.
   const rel = relative(workTree, realpathSync(mediaPath)).split(sep).join("/");
-  lfsFetch(workTree, [rel]);
+  lfsFetchObjects(workTree, [{ rel, oid: sha256 }]);
   return mediaPath;
 }
 
@@ -325,7 +330,7 @@ export async function planDelivery(options: DeliveryOptions): Promise<DeliveryRe
             if (bytes !== undefined && !fetched.includes(path)) fetched.push(path);
           }
         } catch (error) {
-          if (!(error instanceof StorageError)) throw error;
+          if (!(error instanceof StorageError) || error.code === "storage_checksum") throw error;
           fetchError = `; fetching failed: ${error.message}`;
         }
       }

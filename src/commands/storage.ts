@@ -253,7 +253,7 @@ target), and local. No model call, no spend.`,
     const settings = storageSettings(ctx);
     const assets = restricted(await readLibrary(profile, targetDir));
     const result = await fetchFromStore(
-      () => openStore(settings, ctx.settings.stateDir, targetDir),
+      () => resolveStore(settings, ctx.settings.stateDir, targetDir),
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
       (paths) => requireNotPublic(targetDir, settings, paths),
       ctx.settings.stateDir,
@@ -362,6 +362,7 @@ call, no spend.`,
       stateDir: ctx.settings.stateDir,
       remote: args.remote === true,
     });
+    if (status.remoteError !== undefined) throw status.remoteError;
     const lines = status.assets.flatMap((a) =>
       a.files.map(
         (f) =>

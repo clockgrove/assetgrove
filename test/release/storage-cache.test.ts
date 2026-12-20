@@ -1,14 +1,24 @@
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
+import { appendFile, chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
+import { cachePut } from "../../src/storage-cache.ts";
+import {
+  addFetchExclude,
+  lfsFetch,
+  lfsFetchObjects,
+  lfsHas,
+  readFetchExclude,
+} from "../../src/storage-lfs.ts";
+import { fetchFromStore } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { git, gitTarget } from "../fixtures/git.ts";
 import { libraryProfile } from "../fixtures/library.ts";
@@ -31,11 +41,8 @@ interface FileRow {
 async function target(redistribution: "yes" | "no", card?: string) {
   const root = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-cache-")));
   gitTarget(root);
-  const profile = libraryProfile();
-  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
-  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
   mkdirSync(join(root, ".assetgrove"), { recursive: true });
-  await writeFile(join(root, PROFILE_PATH), JSON.stringify(profile));
+  await writeFile(join(root, PROFILE_PATH), JSON.stringify(cacheProfile()));
   const run = async (args: string[]) =>
     JSON.parse((await cli([...args, "--target", root, "--json"])).stdout) as Run;
   if (card !== undefined) {
@@ -43,11 +50,25 @@ async function target(redistribution: "yes" | "no", card?: string) {
     await writeFile(join(root, "assets", "fern-idle.md"), card);
     return { root, run };
   }
+  await importAsset(root, "fern", redistribution);
+  return { root, run };
+}
+
+function cacheProfile() {
+  const profile = libraryProfile();
+  profile.layout.media = "assets/{{spec.assetId}}-{{spec.animationFamily}}.{{output.extension}}";
+  profile.layout.manifest = "manifests/{{spec.assetId}}-{{spec.animationFamily}}.json";
+  return profile;
+}
+
+/** Imports the synthetic sheet as `assetId` (its idle family) into the target at `root`. */
+async function importAsset(root: string, assetId: string, redistribution: "yes" | "no") {
+  const profile = cacheProfile();
   const { importDir, grouping } = await importSheet({
     sheet: syntheticSheet().png,
     sheetPath: "synthetic.png",
     tool: "synthetic-editor",
-    assetId: "fern",
+    assetId,
     importsDir: join(root, "imports"),
     profile,
     origin: {
@@ -74,7 +95,6 @@ async function target(redistribution: "yes" | "no", card?: string) {
       unassigned: [],
     },
   });
-  return { root, run };
 }
 
 /** A private asset and a `file` store for it; the second target is a clone of the first's card. */
@@ -234,8 +254,8 @@ test("doctor --remote lists storage-cold for a private asset the store lacks, an
   assert.deepEqual(await cold(), []);
 });
 
-test("deliver fetches a public pointer under storage.fetch on-demand, and under explicit makes no network call and reports the missing object", async () => {
-  const p = await publicAsset();
+/** A selection delivering the public asset's version 1, and a function running deliver on it. */
+async function delivery(p: Awaited<ReturnType<typeof publicAsset>>) {
   const selection = join(p.root, "selection.json");
   mkdirSync(join(p.root, "recipes"));
   await writeFile(
@@ -260,6 +280,12 @@ test("deliver fetches a public pointer under storage.fetch on-demand, and under 
       (await cli(["deliver", "--selection", selection, "--out", `${p.root}-${out}`, "--json"]))
         .stdout,
     ) as Run;
+  return deliver;
+}
+
+test("deliver fetches a public pointer under storage.fetch on-demand, and under explicit makes no network call and reports the missing object", async () => {
+  const p = await publicAsset();
+  const deliver = await delivery(p);
   await p.toPointer();
   const away = `${p.remote}-away`;
   await rename(p.remote, away);
@@ -281,5 +307,240 @@ test("deliver fetches a public pointer under storage.fetch on-demand, and under 
   const onDemand = await deliver("on-demand-out");
   assert.equal(onDemand.error, undefined, JSON.stringify(onDemand));
   assert.deepEqual(onDemand["fetched"], [join(p.root, MEDIA)]);
-  assert.deepEqual(await readFile(join(p.root, MEDIA)), p.bytes);
+  // The object came into the LFS store; the working file and the configuration are as they were.
+  assert.deepEqual(
+    await readFile(
+      join(p.root, ".git", "lfs", "objects", p.hex.slice(0, 2), p.hex.slice(2, 4), p.hex),
+    ),
+    p.bytes,
+  );
+  assert.equal(
+    (await readFile(join(p.root, MEDIA), "utf8")).startsWith("version https://git-lfs"),
+    true,
+  );
+});
+
+const lfsObject = (root: string, hex: string) =>
+  join(root, ".git", "lfs", "objects", hex.slice(0, 2), hex.slice(2, 4), hex);
+
+test("status gives the recorded object's state apart from the working file: a removed file is missing and still cached, other bytes are matches false", async () => {
+  const p = await publicAsset();
+  await rm(join(p.root, MEDIA));
+  const gone = (await status(p)).row;
+  assert.deepEqual([gone.state, gone.cached, gone.sha256], ["missing", true, p.hex]);
+  await writeFile(join(p.root, MEDIA), "other bytes");
+  const other = (await status(p)).row as FileRow & { matches?: boolean };
+  assert.deepEqual(
+    [other.state, other.matches, other.cached, other.sha256],
+    ["hydrated", false, true, p.hex],
+  );
+});
+
+test("status lists a public asset's LFS-routed sidecar beside its media", async () => {
+  const p = await publicAsset();
+  await appendFile(
+    join(p.root, ".gitattributes"),
+    "*.sidecar filter=lfs diff=lfs merge=lfs -text\n",
+  );
+  await writeFile(join(p.root, "assets", "fern-idle.sidecar"), new Uint8Array([0, 1, 2, 3]));
+  const r = await p.run(["storage", "status"]);
+  const files = (r["assets"] as Array<{ files: Array<{ path: string; state: string }> }>)[0]!.files;
+  assert.deepEqual(
+    files.map((f) => [f.path, f.state]),
+    [
+      [MEDIA, "hydrated"],
+      ["assets/fern-idle.sidecar", "hydrated"],
+    ],
+  );
+});
+
+test("a file:// LFS remote whose objects cannot be read answers denied, not missing", async (t) => {
+  if (process.platform === "win32" || process.getuid?.() === 0)
+    return t.skip("cannot forbid reading here");
+  const p = await publicAsset();
+  const objects = join(p.remote, "lfs", "objects");
+  await chmod(objects, 0o000);
+  try {
+    assert.equal((await status(p, "--remote")).row.remote, "denied");
+  } finally {
+    await chmod(objects, 0o755);
+  }
+});
+
+test("a private card that records no storage files still lists its media from its origin's level", async () => {
+  const a = await privateAsset();
+  const cardPath = join(a.root, "assets", "fern-idle.md");
+  const card = await readFile(cardPath, "utf8");
+  await writeFile(cardPath, card.replace(/^storage: .*\n/m, ""));
+  const { row } = await status(a);
+  assert.deepEqual([row.state, row.sha256], ["hydrated", a.hex]);
+});
+
+test("doctor --remote keeps the public storage-cold findings beside an unset private store, each naming its own object", async () => {
+  const p = await publicAsset();
+  await importAsset(p.root, "moss", "no");
+  writeSettings({});
+  await rm(join(p.remote, "lfs"), { recursive: true, force: true });
+  const findings = (await p.run(["doctor", "--remote", "--profile", join(p.root, PROFILE_PATH)]))[
+    "findings"
+  ] as Array<{ code: string; path: string; correction: string }>;
+  const cold = findings.filter((f) => f.code === "storage-cold");
+  assert.deepEqual(
+    cold.map((f) => f.path),
+    [MEDIA],
+  );
+  assert.equal(cold[0]!.correction.includes(`git lfs push --object-id origin ${p.hex}`), true);
+  assert.equal(cold[0]!.correction.includes("--all"), false);
+  assert.equal(findings.filter((f) => f.code === "storage-remote-failed").length, 1);
+});
+
+test("a fetch served from the machine cache still needs a store named, and the cache is owner-only", async () => {
+  const a = await privateAsset();
+  assert.equal((await a.run(["storage", "push"])).error, undefined);
+  await rm(join(a.root, MEDIA));
+  assert.equal((await a.run(["storage", "fetch"])).error, undefined);
+  if (process.platform !== "win32") {
+    assert.equal(statSync(cacheObject(a.hex)).mode & 0o777, 0o600);
+    assert.equal(statSync(join(stateDir, "storage", "cache", "sha256")).mode & 0o777, 0o700);
+  }
+  await rm(join(a.root, MEDIA));
+  writeSettings({});
+  assert.equal((await a.run(["storage", "fetch"])).error?.code, "storage_unset");
+  assert.equal(existsSync(join(a.root, MEDIA)), false);
+});
+
+test("a batch with a good cache hit and a corrupt store copy leaves the cache index as it was", async () => {
+  const state = await mkdtemp(join(tmpdir(), "assetgrove-cache-state-"));
+  const good = new TextEncoder().encode("good bytes");
+  const goodHex = sha(good);
+  const badHex = sha(new TextEncoder().encode("wanted bytes"));
+  cachePut(state, new Map([[goodHex, good]]), new Date("2026-01-01T00:00:00Z"));
+  const index = join(state, "storage", "cache", "index.json");
+  const before = await readFile(index, "utf8");
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-cache-batch-"));
+  const store = {
+    get: async () => new TextEncoder().encode("corrupt"),
+  } as unknown as Parameters<typeof fetchFromStore>[0] extends () => {
+    open(): Promise<{ store: infer S }>;
+  }
+    ? S
+    : never;
+  await assert.rejects(
+    fetchFromStore(
+      () => ({ open: async () => ({ store }) }),
+      [
+        { abs: join(dir, "good.bin"), sha256: goodHex },
+        { abs: join(dir, "bad.bin"), sha256: badHex },
+      ],
+      () => {},
+      state,
+    ),
+    (error: { code?: string }) => error.code === "storage_checksum",
+  );
+  assert.equal(await readFile(index, "utf8"), before);
+  assert.equal(existsSync(join(dir, "good.bin")), false);
+});
+
+test("deliver on-demand refuses a corrupt local LFS object with storage_checksum and leaves the pointer", async () => {
+  const p = await publicAsset();
+  const deliver = await delivery(p);
+  await p.toPointer();
+  const pointer = await readFile(join(p.root, MEDIA));
+  mkdirSync(join(lfsObject(p.root, p.hex), ".."), { recursive: true });
+  await writeFile(lfsObject(p.root, p.hex), new Uint8Array(p.bytes.length));
+  writeSettings({ storage: { fetch: "on-demand" } });
+  const run = await deliver("corrupt-out");
+  assert.equal(run.error?.code, "storage_checksum", JSON.stringify(run));
+  assert.deepEqual(await readFile(join(p.root, MEDIA)), pointer);
+  assert.equal(existsSync(`${p.root}-corrupt-out`), false);
+});
+
+test("storage pin refuses a pins.json it cannot read and leaves it as it was", async () => {
+  const a = await privateAsset();
+  const pins = join(stateDir, "storage", "pins.json");
+  mkdirSync(join(stateDir, "storage"), { recursive: true });
+  await writeFile(pins, "{ not json");
+  try {
+    assert.equal((await a.run(["storage", "pin", "fern-idle"])).error?.code, "storage_failed");
+    assert.equal((await a.run(["storage", "status"])).error?.code, "storage_failed");
+    assert.equal(await readFile(pins, "utf8"), "{ not json");
+  } finally {
+    await rm(pins, { force: true });
+  }
+});
+
+/** A work tree with `assets/fern[1].png` and `assets/fern1.png` in LFS, pushed to a `file://` remote, and a pointer-only clone. */
+async function lfsClone() {
+  const base = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-lfs-literal-")));
+  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", env });
+  const remote = join(base, "remote.git");
+  const work = join(base, "work");
+  run(base, ["init", "-q", "--bare", remote]);
+  run(base, ["init", "-q", work]);
+  run(work, ["lfs", "install", "--local"]);
+  await writeFile(join(work, ".gitattributes"), "*.png filter=lfs diff=lfs merge=lfs -text\n");
+  mkdirSync(join(work, "assets"));
+  const wanted = new TextEncoder().encode("bracketed");
+  const other = new TextEncoder().encode("plain");
+  await writeFile(join(work, "assets", "fern[1].png"), wanted);
+  await writeFile(join(work, "assets", "fern1.png"), other);
+  run(work, ["add", "-A"]);
+  run(work, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "x"]);
+  run(work, ["push", "-q", pathToFileURL(remote).href, "HEAD:refs/heads/main"]);
+  const clone = join(base, "clone");
+  run(base, ["clone", "-q", "-b", "main", pathToFileURL(remote).href, clone], {
+    ...process.env,
+    GIT_LFS_SKIP_SMUDGE: "1",
+  });
+  run(clone, ["lfs", "install", "--local"]);
+  return { remote, clone, wanted: sha(wanted), other: sha(other) };
+}
+
+test("an on-demand LFS fetch of a path with wildcard characters takes that path only", async () => {
+  const r = await lfsClone();
+  lfsFetchObjects(r.clone, [{ rel: "assets/fern[1].png", oid: r.wanted }]);
+  assert.equal(existsSync(lfsObject(r.clone, r.wanted)), true);
+  assert.equal(existsSync(lfsObject(r.clone, r.other)), false);
+  addFetchExclude(r.clone, ["assets/fern[1].png"]);
+  lfsFetch(r.clone, [{ rel: "assets/fern[1].png", oid: r.wanted }]);
+  assert.equal(await readFile(join(r.clone, "assets", "fern[1].png"), "utf8"), "bracketed");
+  assert.equal(
+    (await readFile(join(r.clone, "assets", "fern1.png"), "utf8")).startsWith("version "),
+    true,
+  );
+  assert.deepEqual(readFetchExclude(r.clone), []);
+});
+
+test("a failed LFS fetch keeps the path in lfs.fetchexclude", async () => {
+  const r = await lfsClone();
+  addFetchExclude(r.clone, ["assets/fern1.png"]);
+  const before = readFetchExclude(r.clone);
+  await rename(r.remote, `${r.remote}-away`);
+  assert.throws(
+    () => lfsFetch(r.clone, [{ rel: "assets/fern1.png", oid: r.other }]),
+    (error: { code?: string }) => error.code === "storage_failed",
+  );
+  assert.deepEqual(readFetchExclude(r.clone), before);
+});
+
+test("LFS presence sends credentials over https, from the endpoint itself too, and never over plain http to another host", async () => {
+  const r = await lfsClone();
+  const helper = "!f() { echo username=helper; echo password=secret; }; f";
+  execFileSync("git", ["config", "credential.helper", helper], { cwd: r.clone });
+  const seen = async (url: string) => {
+    execFileSync("git", ["config", "lfs.url", url], { cwd: r.clone });
+    let authorization: string | null = "unset";
+    const fake = (async (_input: unknown, init?: RequestInit) => {
+      authorization = new Headers(init?.headers).get("authorization");
+      return new Response(JSON.stringify({ objects: [] }), { status: 200 });
+    }) as typeof fetch;
+    await lfsHas(r.clone, [{ oid: r.wanted, size: 9 }], { fetch: fake });
+    return authorization as string | null;
+  };
+  const basic = (user: string, password: string) =>
+    `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
+  assert.equal(await seen("https://lfs.example.test/repo"), basic("helper", "secret"));
+  assert.equal(await seen("https://ci:token@lfs.example.test/repo"), basic("ci", "token"));
+  assert.equal(await seen("http://lfs.example.test/repo"), null);
 });
