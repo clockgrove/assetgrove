@@ -28,7 +28,7 @@ import { gitReadOnlyEnv } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
-import { cacheGet, cachePut } from "./storage-cache.ts";
+import { cacheGet, cachePut, cacheTrim } from "./storage-cache.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 
@@ -729,7 +729,15 @@ export async function fetchFromStore(
   }
   if (stateDir !== undefined) {
     const fresh = new Map([...bytes].filter(([hex]) => !cached.has(hex)));
-    cachePut(stateDir, fresh, new Date(), cached, maxBytes);
+    cachePut(stateDir, fresh, new Date(), cached);
+    if (maxBytes !== undefined) {
+      // Only an object the store holds leaves the cache: one it no longer holds stays.
+      let opened: Promise<Pick<OpenedStore, "store">> | undefined;
+      await cacheTrim(stateDir, maxBytes, async (hex) => {
+        opened ??= target.open();
+        return (await opened).store.has(hex);
+      });
+    }
   }
   for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });

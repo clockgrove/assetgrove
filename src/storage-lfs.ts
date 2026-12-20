@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitReadOnlyEnv, gitStoreEnv } from "./env.ts";
 import { findGitDir, lfsObjectPath, parseLfsPointer, readMedia } from "./library/lfs.ts";
@@ -38,6 +38,41 @@ export function lfsWorkTree(dir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * `rels` (POSIX, relative to `dir`) as paths relative to the root of the work tree holding `dir`, the
+ * form Git LFS include and exclude patterns take. Outside a work tree they are returned as given.
+ */
+export function workTreePaths(dir: string, rels: readonly string[]): string[] {
+  const top = lfsWorkTree(dir);
+  if (top === undefined) return [...rels];
+  let real: string;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    return [...rels];
+  }
+  const prefix = relative(top, real).split(sep).join("/");
+  return rels.map((r) => (prefix === "" ? r : `${prefix}/${r}`));
+}
+
+/**
+ * The LFS oid Git's index records for each of `rels` (relative to `dir`): the oid of the pointer
+ * staged there, or undefined when the path is not in the index or its blob is not an LFS pointer.
+ */
+export function lfsIndexOids(
+  dir: string,
+  rels: readonly string[],
+): Map<string, string | undefined> {
+  const out = new Map<string, string | undefined>();
+  for (const rel of rels) {
+    const result = git(dir, ["cat-file", "blob", `:./${rel}`]);
+    const pointer =
+      result.status === 0 ? parseLfsPointer(Buffer.from(result.stdout, "utf8")) : undefined;
+    out.set(rel, pointer ? pointer.oid : undefined);
+  }
+  return out;
 }
 
 /**
@@ -289,7 +324,8 @@ function writeFetchExclude(repoDir: string, entries: string[]): void {
   }
 }
 
-function refuseCommas(rels: string[]): void {
+/** Exits 2 `storage_path_unsafe` for a path with a comma, which no Git LFS include or exclude list can hold. */
+export function refuseCommas(rels: readonly string[]): void {
   const bad = rels.filter((r) => r.includes(","));
   if (bad.length > 0) {
     throw new StorageError(
@@ -308,17 +344,18 @@ export function lfsLiteral(rel: string): string {
   return rel.replace(/[*?[\]\\]/g, (c) => `\\${c}`);
 }
 
-/** Adds `rels` (POSIX, relative to the work tree) to this clone's `lfs.fetchexclude`, as literal paths. */
+/** Adds `rels` (POSIX, relative to `repoDir`) to this clone's `lfs.fetchexclude`, as literal paths from the work tree's root. */
 export function addFetchExclude(repoDir: string, rels: string[]): void {
-  refuseCommas(rels);
+  const paths = workTreePaths(repoDir, rels);
+  refuseCommas(paths);
   const current = readFetchExclude(repoDir);
-  const add = rels.map(lfsLiteral).filter((r) => !current.includes(r));
+  const add = paths.map(lfsLiteral).filter((r) => !current.includes(r));
   writeFetchExclude(repoDir, [...current, ...add]);
 }
 
-/** Removes `rels` (raw and literal-escaped forms) from this clone's `lfs.fetchexclude`. */
+/** Removes `rels` (relative to `repoDir`; raw and literal-escaped forms) from this clone's `lfs.fetchexclude`. */
 export function dropFetchExclude(repoDir: string, rels: string[]): void {
-  const drop = new Set(rels.flatMap((r) => [r, lfsLiteral(r)]));
+  const drop = new Set(workTreePaths(repoDir, rels).flatMap((r) => [r, lfsLiteral(r)]));
   const current = readFetchExclude(repoDir);
   const kept = current.filter((e) => !drop.has(e));
   if (kept.length !== current.length) writeFetchExclude(repoDir, kept);
@@ -368,12 +405,13 @@ function checkLocalObjects(repoDir: string, objects: LfsObjectRef[]): void {
 export function lfsFetchObjects(repoDir: string, objects: LfsObjectRef[]): void {
   if (objects.length === 0) return;
   const rels = objects.map((o) => o.rel);
-  refuseCommas(rels);
+  const paths = workTreePaths(repoDir, rels);
+  refuseCommas(paths);
   const check = () => checkLocalObjects(repoDir, objects);
   check();
   const result = git(
     repoDir,
-    ["lfs", "fetch", `--include=${rels.map(lfsLiteral).join(",")}`, "--exclude="],
+    ["lfs", "fetch", `--include=${paths.map(lfsLiteral).join(",")}`, "--exclude="],
     gitStoreEnv(),
   );
   if (result.status !== 0) throw lfsFailed("fetch", result, rels);
@@ -389,13 +427,14 @@ export function lfsFetch(repoDir: string, objects: LfsObjectRef[]): void {
   if (objects.length === 0) return;
   lfsFetchObjects(repoDir, objects);
   const rels = objects.map((o) => o.rel);
-  const drop = new Set(rels.flatMap((r) => [r, lfsLiteral(r)]));
+  const paths = workTreePaths(repoDir, rels);
+  const drop = new Set(paths.flatMap((r) => [r, lfsLiteral(r)]));
   const current = readFetchExclude(repoDir);
   const kept = current.filter((e) => !drop.has(e));
   if (kept.length !== current.length) writeFetchExclude(repoDir, kept);
   const result = git(
     repoDir,
-    ["lfs", "pull", `--include=${rels.map(lfsLiteral).join(",")}`, "--exclude="],
+    ["lfs", "pull", `--include=${paths.map(lfsLiteral).join(",")}`, "--exclude="],
     gitStoreEnv(),
   );
   if (result.status !== 0) {
@@ -417,21 +456,30 @@ function replaceAtomic(path: string, data: string | Uint8Array): void {
   renameSync(temp, path);
 }
 
+const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
 /**
- * Turns hydrated, verified files into LFS pointers once the LFS server holds their objects. With
- * `access` read nothing is sent: an object the server does not hold is refused (`storage_missing`,
- * or `storage_denied`). Otherwise `git lfs push` sends each (nothing when the server holds it),
- * from the clone's LFS store, where the verified bytes are put first when absent. All pushes come
- * before any pointer is written.
+ * Makes sure the LFS server holds the objects of hydrated, verified files, writing nothing in the
+ * work tree. With `access` read nothing is sent: an object the server does not hold is refused
+ * (`storage_missing`, or `storage_denied`). Otherwise `git lfs push --object-id` sends each (nothing
+ * when the server holds it) from the clone's LFS store, where the verified bytes are put first when
+ * the store lacks the object or holds a copy that does not hash to its oid. A path with a comma is
+ * refused before anything is asked or sent.
  */
-export async function lfsEvict(
+export async function lfsEnsureHeld(
   repoDir: string,
   files: LfsEvictFile[],
   access: "read" | "read-write",
 ): Promise<void> {
   if (files.length === 0) return;
-  const objects = [...new Map(files.map((f) => [f.oid, f.bytes.length])).entries()];
   const rels = files.map((f) => f.rel);
+  refuseCommas(workTreePaths(repoDir, rels));
+  for (const f of files) {
+    if (digest(f.bytes) !== f.oid) {
+      throw new StorageError("storage_checksum", `${f.rel} does not hash to ${f.oid}`, [f.rel]);
+    }
+  }
+  const objects = [...new Map(files.map((f) => [f.oid, f.bytes.length])).entries()];
   if (access === "read") {
     const held = await lfsHas(
       repoDir,
@@ -446,38 +494,47 @@ export async function lfsEvict(
         rels,
       );
     }
-  } else {
-    const gitDir = findGitDir(repoDir);
-    if (gitDir === undefined) throw new StorageError("storage_failed", "not a Git repository");
-    for (const f of files) {
-      const path = lfsObjectPath(gitDir, f.oid);
-      mkdirSync(dirname(path), { recursive: true });
-      if (!statExists(path)) replaceAtomic(path, f.bytes);
-    }
-    const result = git(
-      repoDir,
-      ["lfs", "push", "--object-id", "origin", ...objects.map(([oid]) => oid)],
-      gitStoreEnv(),
-    );
-    if (result.status !== 0) throw lfsFailed("push", result, rels);
+    return;
   }
+  const gitDir = findGitDir(repoDir);
+  if (gitDir === undefined) throw new StorageError("storage_failed", "not a Git repository");
   for (const f of files) {
-    const abs = join(repoDir, f.rel);
+    const path = lfsObjectPath(gitDir, f.oid);
+    mkdirSync(dirname(path), { recursive: true });
+    let here: Buffer | undefined;
+    try {
+      here = readFileSync(path);
+    } catch {
+      here = undefined;
+    }
+    if (here === undefined || digest(here) !== f.oid) replaceAtomic(path, f.bytes);
+  }
+  const result = git(
+    repoDir,
+    ["lfs", "push", "--object-id", "origin", ...objects.map(([oid]) => oid)],
+    gitStoreEnv(),
+  );
+  if (result.status !== 0) throw lfsFailed("push", result, rels);
+}
+
+/**
+ * Writes the LFS pointer of each file in its place, stages it and adds its path to
+ * `lfs.fetchexclude`. The caller has made sure the server holds each object (`lfsEnsureHeld`).
+ */
+export function lfsWritePointers(
+  repoDir: string,
+  files: Array<{ rel: string; oid: string; size: number }>,
+): void {
+  if (files.length === 0) return;
+  const rels = files.map((f) => f.rel);
+  refuseCommas(workTreePaths(repoDir, rels));
+  for (const f of files) {
     replaceAtomic(
-      abs,
-      `version https://git-lfs.github.com/spec/v1\noid sha256:${f.oid}\nsize ${f.bytes.length}\n`,
+      join(repoDir, f.rel),
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${f.oid}\nsize ${f.size}\n`,
     );
   }
   const added = git(repoDir, ["--literal-pathspecs", "add", "--", ...rels], gitStoreEnv());
   if (added.status !== 0) throw lfsFailed("add", added, rels);
   addFetchExclude(repoDir, rels);
-}
-
-function statExists(path: string): boolean {
-  try {
-    statSync(path);
-    return true;
-  } catch {
-    return false;
-  }
 }

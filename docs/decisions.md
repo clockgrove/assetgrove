@@ -203,6 +203,7 @@ Every clone on a machine shares one cache at `<stateDir>/storage/cache/sha256/<h
 - Public media: `git lfs push --object-id origin <oid>` is the presence-or-upload step; it sends nothing when the server holds the object. `--dry-run` is not a check because it does not ask the server. Private media: `store.has`.
 - With `storage.lfs.access: "read"` the server is asked first and nothing is uploaded.
 - Every check runs before the first write, so a refused eviction leaves the clone as it was.
+- "Provably holds" means a verified copy: private media is read back from the store and hashed before the working file goes, and the cache limit removes only objects the store answers it holds. A public file's recorded hash is its staged LFS pointer, so an edited or untracked sidecar is never uploaded or replaced.
 
 ### The Git LFS presence check is hand-written
 

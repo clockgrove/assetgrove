@@ -5,15 +5,27 @@
  */
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { readFile, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import {
+  existsSync,
+  linkSync,
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
+import { rm } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { isStoreError } from "@clockgrove/grovestore";
 import { gitStoreEnv } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { machineFieldsOf, rewriteMachineFields, writeCard } from "../library/card.ts";
+import { findGitDir, lfsObjectPath } from "../library/lfs.ts";
 import { readLibrary } from "../library/maintain.ts";
+import { insideLibrary } from "../library/paths.ts";
 import type { LibraryState } from "../library/maintain.ts";
 import { libraryConfig, scanLibrary, writeAtomic, writeCredits } from "../library/write.ts";
 import { libraryOriginSchema } from "../origin.ts";
@@ -39,10 +51,19 @@ import {
   trackedOf,
 } from "../storage.ts";
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
-import { cacheRelease, cacheUnpinned, pin, unpin } from "../storage-cache.ts";
-import { dropFetchExclude, lfsEvict, lfsFetch, lfsWorkTree } from "../storage-lfs.ts";
+import { cacheRelease, cacheUnpinned, pin, readPins, unpin } from "../storage-cache.ts";
+import {
+  dropFetchExclude,
+  lfsEnsureHeld,
+  lfsFetch,
+  lfsFetchObjects,
+  lfsIndexOids,
+  lfsWorkTree,
+  lfsWritePointers,
+} from "../storage-lfs.ts";
 import type { LfsEvictFile } from "../storage-lfs.ts";
 import { storageStatus } from "../storage-status.ts";
+import type { FileStatus } from "../storage-status.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, RunContext } from "./types.ts";
 
@@ -260,14 +281,6 @@ target), and local. No model call, no spend.`,
     const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
     const assets = restricted(await readLibrary(profile, targetDir));
-    const result = await fetchFromStore(
-      () => resolveStore(settings, ctx.settings.stateDir, targetDir),
-      assets.filter((a) => a.level === "private").flatMap((a) => a.files),
-      (paths) => requireNotPublic(targetDir, settings, paths),
-      ctx.settings.stateDir,
-      settings.cache.maxBytes,
-    );
-    const rel = (abs: string) => relPosix(targetDir, abs);
     const status = await storageStatus(await readLibrary(profile, targetDir), {
       targetDir,
       settings,
@@ -278,10 +291,19 @@ target), and local. No model call, no spend.`,
       .filter((a) => a.level === "public")
       .flatMap((a) => a.files)
       .filter((f) => f.state === "pointer" && f.matches !== false && f.sha256 !== "");
-    lfsFetch(
-      targetDir,
-      pointers.map((f) => ({ rel: f.path, oid: f.sha256 })),
+    const objects = pointers.map((f) => ({ rel: f.path, oid: f.sha256 }));
+    // Every public object is downloaded and verified before any private file is written, so a
+    // mismatch in either half of the batch writes nothing in the working tree.
+    lfsFetchObjects(targetDir, objects);
+    const result = await fetchFromStore(
+      () => resolveStore(settings, ctx.settings.stateDir, targetDir),
+      assets.filter((a) => a.level === "private").flatMap((a) => a.files),
+      (paths) => requireNotPublic(targetDir, settings, paths),
+      ctx.settings.stateDir,
+      settings.cache.maxBytes,
     );
+    const rel = (abs: string) => relPosix(targetDir, abs);
+    lfsFetch(targetDir, objects);
     const fetched = [...result.fetched.map(rel), ...pointers.map((f) => f.path)];
     const local = assets.filter((a) => a.level === "local").map((a) => a.id);
     return {
@@ -408,6 +430,17 @@ interface PinArgs extends StorageArgs {
   asset?: string;
 }
 
+/** Runs `fn` under the library write lock, the one `storage evict` holds, so a pin never lands mid-eviction. */
+async function underLibraryLock<T>(args: StorageArgs, ctx: RunContext, fn: () => Promise<T>) {
+  const { targetDir, profile } = await openTarget(args);
+  const lock = acquireLibraryLock(libraryConfig(profile, targetDir).root, ctx.settings.stateDir);
+  try {
+    return await fn();
+  } finally {
+    lock.release();
+  }
+}
+
 async function assetStatus(args: PinArgs, ctx: RunContext) {
   if (args.asset === undefined) throw new InputError("missing the asset id");
   const { targetDir, profile } = await openTarget(args);
@@ -449,15 +482,19 @@ and pinned (the sha256 of each of its files, now pinned; pinning again changes n
   positionals: [{ name: "asset" }],
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const { targetDir, asset } = await assetStatus(args, ctx);
-    const pinned = asset.files.map((f) => f.sha256).filter((h) => h !== "");
-    pin(ctx.settings.stateDir, pinned);
-    if (asset.level === "public") {
-      dropFetchExclude(
-        targetDir,
-        asset.files.map((f) => f.path),
-      );
-    }
+    if (args.asset === undefined) throw new InputError("missing the asset id");
+    const pinned = await underLibraryLock(args, ctx, async () => {
+      const { targetDir, asset } = await assetStatus(args, ctx);
+      const hexes = asset.files.map((f) => f.sha256).filter((h) => h !== "");
+      pin(ctx.settings.stateDir, hexes);
+      if (asset.level === "public") {
+        dropFetchExclude(
+          targetDir,
+          asset.files.map((f) => f.path),
+        );
+      }
+      return hexes;
+    });
     return {
       exitCode: 0,
       fields: { asset: args.asset, pinned },
@@ -477,8 +514,12 @@ asset exits 2. No model call, no spend.`,
   positionals: [{ name: "asset" }],
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const unpinned = await assetHashes(args, ctx);
-    unpin(ctx.settings.stateDir, unpinned);
+    if (args.asset === undefined) throw new InputError("missing the asset id");
+    const unpinned = await underLibraryLock(args, ctx, async () => {
+      const hexes = await assetHashes(args, ctx);
+      unpin(ctx.settings.stateDir, hexes);
+      return hexes;
+    });
     return {
       exitCode: 0,
       fields: { asset: args.asset, unpinned },
@@ -492,20 +533,53 @@ interface EvictArgs extends StorageArgs {
   cache?: boolean;
 }
 
-/** Runs `git lfs prune --verify-remote` in a work tree set up for LFS; false when there is none. */
-function lfsPrune(dir: string): boolean {
+/**
+ * Runs `git lfs prune --verify-remote --verify-unreachable` in a work tree set up for LFS, which
+ * keeps every object, reachable or not, that the remote does not hold; false when there is none.
+ * Git LFS knows nothing of this machine's pins, so each pinned object here is linked aside first
+ * and put back after the prune.
+ */
+function lfsPrune(dir: string, pins: ReadonlySet<string>): boolean {
   const top = lfsWorkTree(dir);
   if (top === undefined) return false;
   const run = (args: string[]) =>
     spawnSync("git", args, { cwd: top, encoding: "utf8", env: gitStoreEnv() });
   if (run(["config", "--get", "filter.lfs.clean"]).status !== 0) return false;
-  const result = run(["lfs", "prune", "--verify-remote"]);
-  if (result.status !== 0) {
-    throw new StorageError(
-      "storage_failed",
-      result.stderr.trim() ||
-        `git lfs prune failed${result.error ? `: ${result.error.message}` : ""}`,
-    );
+  const gitDir = findGitDir(top);
+  const aside =
+    gitDir === undefined ? undefined : join(gitDir, "lfs", "tmp", `pins-${process.pid}`);
+  const kept: Array<{ object: string; copy: string }> = [];
+  if (aside !== undefined && gitDir !== undefined) {
+    for (const oid of pins) {
+      const object = lfsObjectPath(gitDir, oid);
+      if (!existsSync(object)) continue;
+      mkdirSync(aside, { recursive: true });
+      const copy = join(aside, oid);
+      rmSync(copy, { force: true });
+      try {
+        linkSync(object, copy);
+      } catch {
+        copyFileSync(object, copy);
+      }
+      kept.push({ object, copy });
+    }
+  }
+  try {
+    const result = run(["lfs", "prune", "--verify-remote", "--verify-unreachable"]);
+    if (result.status !== 0) {
+      throw new StorageError(
+        "storage_failed",
+        result.stderr.trim() ||
+          `git lfs prune failed${result.error ? `: ${result.error.message}` : ""}`,
+      );
+    }
+  } finally {
+    for (const { object, copy } of kept) {
+      if (existsSync(object)) continue;
+      mkdirSync(dirname(object), { recursive: true });
+      renameSync(copy, object);
+    }
+    if (aside !== undefined) rmSync(aside, { recursive: true, force: true });
   }
   return true;
 }
@@ -526,7 +600,7 @@ async function evictCache(args: EvictArgs, ctx: RunContext) {
     }
   }
   const released = cacheRelease(stateDir, held);
-  const pruned = lfsPrune(targetDir);
+  const pruned = lfsPrune(targetDir, readPins(stateDir));
   const gitDir = join(stateDir, "storage", "git");
   const gitClone = existsSync(gitDir);
   await rm(gitDir, { recursive: true, force: true });
@@ -535,6 +609,113 @@ async function evictCache(args: EvictArgs, ctx: RunContext) {
     fields: { released, kept, pruned, gitClone },
     human: `released ${released.length} cached object(s), kept ${kept.length}, ${pruned ? "pruned LFS" : "no LFS to prune"}, ${gitClone ? "removed" : "no"} git clone`,
   };
+}
+
+/** A file `storage evict` may release: its path relative to the target, absolute path and recorded sha256. */
+interface EvictCandidate {
+  path: string;
+  abs: string;
+  sha256: string;
+}
+
+const sha256Of = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/** Whether `abs` lies inside the library `root` once symbolic links resolve, and is not one itself. */
+function onDiskInside(root: string, abs: string): boolean {
+  const rel = relPosix(resolve(root), abs);
+  if (rel === "" || !insideLibrary(root, root, rel)) return false;
+  try {
+    return !lstatSync(abs).isSymbolicLink();
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Refuses unless the store holds a copy of each file that hashes to its sha256, read back in full:
+ * a presence check alone cannot tell a corrupt copy from a good one. A copy the store lacks exits 6
+ * storage_missing and one that does not match exits 6 storage_checksum.
+ */
+async function requireStoreCopies(
+  settings: ReturnType<typeof storageSettings>,
+  stateDir: string,
+  targetDir: string,
+  files: EvictCandidate[],
+): Promise<void> {
+  const lacking: string[] = [];
+  const corrupt: string[] = [];
+  try {
+    const { store } = await openStore(settings, stateDir, targetDir);
+    const answers = new Map<string, "held" | "missing" | "corrupt">();
+    for (const f of files) {
+      let answer = answers.get(f.sha256);
+      if (answer === undefined) {
+        answer = "held";
+        try {
+          const hash = createHash("sha256");
+          const reader = (await store.getStream(f.sha256)).getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            hash.update(value);
+          }
+          if (hash.digest("hex") !== f.sha256) answer = "corrupt";
+        } catch (error) {
+          if (!isStoreError(error)) throw error;
+          if (error.kind === "not_found") answer = "missing";
+          else if (error.kind === "hash_mismatch") answer = "corrupt";
+          else throw error;
+        }
+        answers.set(f.sha256, answer);
+      }
+      if (answer === "missing") lacking.push(f.path);
+      if (answer === "corrupt") corrupt.push(f.path);
+    }
+  } catch (error) {
+    throw storeErrorOf(error);
+  }
+  if (lacking.length > 0) {
+    throw new StorageError(
+      "storage_missing",
+      `refused: the store holds no copy of ${lacking.join(", ")}; run storage push first`,
+      lacking,
+    );
+  }
+  if (corrupt.length > 0) {
+    throw new StorageError(
+      "storage_checksum",
+      `refused: the store's copy does not match the recorded sha256: ${corrupt.join(", ")}`,
+      corrupt,
+    );
+  }
+}
+
+/** Moves each file aside, then checks it is still a regular file with its recorded bytes; on any failure every file goes back. */
+function takeAside(files: EvictCandidate[]): Array<EvictCandidate & { aside: string }> {
+  const taken: Array<EvictCandidate & { aside: string }> = [];
+  try {
+    for (const f of files) {
+      const aside = `${f.abs}.${process.pid}.evict`;
+      renameSync(f.abs, aside);
+      taken.push({ ...f, aside });
+      if (lstatSync(aside).isSymbolicLink() || sha256Of(readFileSync(aside)) !== f.sha256) {
+        throw new StorageError(
+          "storage_checksum",
+          `refused: ${f.path} changed during the eviction; nothing was written`,
+          [f.path],
+        );
+      }
+    }
+  } catch (error) {
+    putBack(taken);
+    if (error instanceof StorageError) throw error;
+    throw new StorageError("storage_failed", `could not move the media aside: ${String(error)}`);
+  }
+  return taken;
+}
+
+function putBack(taken: Array<{ abs: string; aside: string }>): void {
+  for (const t of taken) renameSync(t.aside, t.abs);
 }
 
 export const storageEvictCommand = defineCommand<EvictArgs>({
@@ -546,18 +727,21 @@ export const storageEvictCommand = defineCommand<EvictArgs>({
 media file that is here (the asset's media and the sidecars Git routes through LFS) with its Git LFS
 pointer, stages the pointer and adds the path to this clone's lfs.fetchexclude, so a plain pull does not
 bring the bytes back. Everything is checked before anything is written: a pinned file exits 2
-storage_pinned, and bytes that differ from the recorded sha256 exit 6 storage_checksum. A file already a
+storage_pinned; bytes that differ from the recorded sha256 (for a public file, the LFS pointer Git's index
+holds) exit 6 storage_checksum; a symbolic link, a path leading out of the library or a public path with a
+comma exits 2 storage_path_unsafe. Each file is hashed again as it is moved aside for the write. A file already a
 pointer or missing is skipped. Settings storage.lfs.access read-write (the default) runs git lfs push, which
 sends an object the server lacks; read only asks, and an object the server does not hold exits 6
 storage_missing (storage_denied, exit 2, when it refuses the question). A failed push exits 2 storage_failed.
-A private asset's file that is here is deleted (Git ignores it; the machine cache keeps its copy) once the
-store settings name holds its object: one it lacks exits 6 storage_missing. Local media has no store and exits 2.
+A private asset's file (as its card's storage.files lists it; a card listing none exits 2) that is here is
+deleted (Git ignores it) once the store settings name holds a copy that hashes to its sha256, read back in
+full: one it lacks exits 6 storage_missing, a corrupt one 6 storage_checksum. Local media has no store and exits 2.
 Any refusal writes nothing. Returns evicted
 and skipped (paths relative to the target). An unknown asset exits 2. No model call, no spend.
 --cache instead frees this machine's copies and takes no assets (assets given with --cache exit 2): it
 deletes each unpinned object of the machine cache that the store holds (pinned ones stay; one the store
 lacks stays, listed in kept; with unpinned objects and no store named it exits 2 storage_unset), runs
-git lfs prune --verify-remote in the target when it is a Git work tree (pruned; a failure exits 2
+git lfs prune --verify-remote --verify-unreachable (pinned objects kept) in the target when it is a Git work tree (pruned; a failure exits 2
 storage_failed), and deletes the git store's partial clone (gitClone), which the next use re-clones.
 Returns released (sha256 hex), kept, pruned and gitClone.`,
   input: {
@@ -590,28 +774,55 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
     if (ids.length === 0) throw new InputError("missing the asset ids");
     const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
-    const lock = acquireLibraryLock(libraryConfig(profile, targetDir).root, ctx.settings.stateDir);
+    const stateDir = ctx.settings.stateDir;
+    const root = libraryConfig(profile, targetDir).root;
+    // The same lock storage pin and unpin take: no pin lands between the checks and the writes.
+    const lock = acquireLibraryLock(root, stateDir);
     try {
-      const status = await storageStatus(await readLibrary(profile, targetDir), {
-        targetDir,
-        settings,
-        stateDir: ctx.settings.stateDir,
-        remote: false,
-      });
-      const named = ids.map((id) => {
+      const state = await readLibrary(profile, targetDir);
+      const status = await storageStatus(state, { targetDir, settings, stateDir, remote: false });
+      // Private media leaves only when its card records it, as storage fetch reads it back.
+      const recorded = new Map(restricted(state).map((a) => [a.id, a]));
+      const publicFiles: FileStatus[] = [];
+      const privateFiles: EvictCandidate[] = [];
+      for (const id of ids) {
         const asset = status.assets.find((a) => a.id === id);
         if (asset === undefined) throw new InputError(`no picked asset "${id}" in the library`);
         if (asset.level === "local") {
           throw new InputError(`${id} is local: its media has no store to come back from`);
         }
-        return asset;
-      });
-      const files = named.flatMap((a) => a.files);
-      const privateHere = named
-        .filter((a) => a.level === "private")
-        .flatMap((a) => a.files)
-        .filter((f) => f.state === "hydrated");
-      const pinned = files.filter((f) => f.pinned).map((f) => f.path);
+        if (asset.level === "public") {
+          publicFiles.push(...asset.files);
+          continue;
+        }
+        const card = recorded.get(id);
+        if (card === undefined || card.files.length === 0) {
+          throw new InputError(
+            `${id} is private but its card records no storage.files, so storage fetch could not bring its media back; run storage set ${id} private first`,
+          );
+        }
+        for (const f of card.files) {
+          privateFiles.push({ path: relPosix(targetDir, f.abs), abs: f.abs, sha256: f.sha256 });
+        }
+      }
+      const candidates: EvictCandidate[] = [
+        ...publicFiles.map((f) => ({
+          path: f.path,
+          abs: join(targetDir, f.path),
+          sha256: f.sha256,
+        })),
+        ...privateFiles,
+      ];
+      const unsafe = candidates.filter((f) => !onDiskInside(root, f.abs)).map((f) => f.path);
+      if (unsafe.length > 0) {
+        throw new StorageError(
+          "storage_path_unsafe",
+          `refused: not a file inside the library (a symbolic link, or a path through one that leads out): ${unsafe.join(", ")}`,
+          unsafe,
+        );
+      }
+      const pins = readPins(stateDir);
+      const pinned = candidates.filter((f) => pins.has(f.sha256)).map((f) => f.path);
       if (pinned.length > 0) {
         throw new StorageError(
           "storage_pinned",
@@ -619,46 +830,60 @@ Returns released (sha256 hex), kept, pruned and gitClone.`,
           pinned,
         );
       }
-      const differ = files.filter((f) => f.state === "hydrated" && f.matches === false);
+      const publicHere = publicFiles.filter((f) => f.state === "hydrated");
+      const privateHere = privateFiles.filter((f) => existsSync(f.abs));
+      // A public file's recorded sha256 is the LFS pointer Git's index holds for it: a sidecar
+      // has no other record, and a file Git does not track has none at all.
+      const indexed = lfsIndexOids(
+        targetDir,
+        publicHere.map((f) => f.path),
+      );
+      const differ = [
+        ...publicHere.filter(
+          (f) => f.matches === false || f.sha256 === "" || indexed.get(f.path) !== f.sha256,
+        ),
+        ...privateHere.filter((f) => sha256Of(readFileSync(f.abs)) !== f.sha256),
+      ].map((f) => f.path);
       if (differ.length > 0) {
-        const paths = differ.map((f) => f.path);
         throw new StorageError(
           "storage_checksum",
-          `refused: bytes differ from the recorded sha256: ${paths.join(", ")}`,
-          paths,
+          `refused: bytes differ from the recorded sha256, or no sha256 is recorded (a public file needs Git LFS's pointer staged): ${differ.join(", ")}`,
+          differ,
         );
       }
-      if (privateHere.length > 0) {
-        const lacking: string[] = [];
-        try {
-          const { store } = await openStore(settings, ctx.settings.stateDir, targetDir);
-          for (const f of privateHere) if (!(await store.has(f.sha256))) lacking.push(f.path);
-        } catch (error) {
-          throw storeErrorOf(error);
-        }
-        if (lacking.length > 0) {
-          throw new StorageError(
-            "storage_missing",
-            `refused: the store holds no copy of ${lacking.join(", ")}; run storage push first`,
-            lacking,
-          );
-        }
+      if (privateHere.length > 0)
+        await requireStoreCopies(settings, stateDir, targetDir, privateHere);
+      const evict: LfsEvictFile[] = publicHere.map((f) => ({
+        rel: f.path,
+        oid: f.sha256,
+        bytes: readFileSync(join(targetDir, f.path)),
+      }));
+      await lfsEnsureHeld(targetDir, evict, settings.lfs?.access ?? "read-write");
+      // The destructive step: each file is moved aside and checked again, so a change made
+      // during the remote checks is put back untouched and nothing is written.
+      const taken = takeAside([
+        ...publicHere.map((f) => ({
+          path: f.path,
+          abs: join(targetDir, f.path),
+          sha256: f.sha256,
+        })),
+        ...privateHere,
+      ]);
+      try {
+        lfsWritePointers(
+          targetDir,
+          evict.map((f) => ({ rel: f.rel, oid: f.oid, size: f.bytes.length })),
+        );
+      } catch (error) {
+        putBack(taken);
+        throw error;
       }
-      const skipped = files.filter((f) => f.state !== "hydrated").map((f) => f.path);
-      const evict: LfsEvictFile[] = [];
-      const publicHere = new Set(named.filter((a) => a.level === "public").flatMap((a) => a.files));
-      for (const f of files.filter((f) => f.state === "hydrated" && publicHere.has(f))) {
-        const bytes = await readFile(join(targetDir, f.path));
-        if (createHash("sha256").update(bytes).digest("hex") !== f.sha256) {
-          throw new StorageError("storage_checksum", `refused: ${f.path} changed while reading`, [
-            f.path,
-          ]);
-        }
-        evict.push({ rel: f.path, oid: f.sha256, bytes });
-      }
-      await lfsEvict(targetDir, evict, settings.lfs?.access ?? "read-write");
-      for (const f of privateHere) await rm(join(targetDir, f.path), { force: true });
+      for (const t of taken) rmSync(t.aside, { force: true });
       const evicted = [...evict.map((f) => f.rel), ...privateHere.map((f) => f.path)];
+      const skipped = [
+        ...publicFiles.filter((f) => f.state !== "hydrated").map((f) => f.path),
+        ...privateFiles.filter((f) => !privateHere.includes(f)).map((f) => f.path),
+      ];
       return {
         exitCode: 0,
         fields: { evicted, skipped },

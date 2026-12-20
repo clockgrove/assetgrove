@@ -555,9 +555,11 @@ export async function readLibrary(
       if (within(config.root, media)) {
         try {
           const read = await readMedia(media);
-          if (read.kind === "lfs-pointer")
+          // A pointer is listed whether or not the clone's LFS store still holds its object
+          // (eviction keeps it there); the object's bytes, when here, are still measured.
+          if (read.kind === "lfs-pointer" || read.kind === "lfs-object")
             pointers.push({ file: rel(config, media), code: "lfs_pointer" });
-          else measured = measuredRuleMedia(read.bytes);
+          if (read.kind !== "lfs-pointer") measured = measuredRuleMedia(read.bytes);
           const filter = lfsOf?.get(media);
           if (filter !== undefined && !lfsAccepted(filter)) problem(media, "media_not_lfs");
         } catch (error) {

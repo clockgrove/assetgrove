@@ -2,7 +2,7 @@ import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, statSync, symlinkSync } from "node:fs";
 import { appendFile, chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +11,11 @@ import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
-import { cacheIndex, cachePut, pin } from "../../src/storage-cache.ts";
+import { cacheIndex, cachePut, cacheTrim, pin } from "../../src/storage-cache.ts";
 import {
   addFetchExclude,
+  dropFetchExclude,
+  lfsEnsureHeld,
   lfsFetch,
   lfsFetchObjects,
   lfsHas,
@@ -597,7 +599,6 @@ test("storage evict refuses a hydrated file whose bytes differ from the recorded
 test("an evicted public file stays a pointer through lfs pull and a branch switch, and storage fetch restores the same bytes", async () => {
   const p = await publicAsset();
   assert.equal((await p.run(["storage", "evict", "fern-idle"])).error, undefined);
-  await rm(join(p.root, ".git", "lfs", "objects"), { recursive: true, force: true });
   const pointers = async () => {
     const r = await p.run(["library", "check"]);
     assert.equal(r.error, undefined);
@@ -605,6 +606,9 @@ test("an evicted public file stays a pointer through lfs pull and a branch switc
   };
   // Relative to the library root (assets/), as problems' files are.
   const expected = [{ file: "fern-idle.png", code: "lfs_pointer" }];
+  // Right after the eviction, while the clone's LFS store still holds the object, and after it goes.
+  assert.deepEqual(await pointers(), expected);
+  await rm(join(p.root, ".git", "lfs", "objects"), { recursive: true, force: true });
   assert.deepEqual(await pointers(), expected);
   git(p.root, ["lfs", "pull"]);
   git(p.root, ["checkout", "-q", "-b", "other"]);
@@ -663,21 +667,138 @@ test("storage evict --cache frees unpinned objects the store holds, keeps pinned
   assert.equal((await p.run(["storage", "evict", "--cache"]))["pruned"], true);
 });
 
-test("the cache limit drops the least recently used unpinned object after a write, never a pinned one", async () => {
+test("the cache limit drops the least recently used unpinned object the store holds, never a pinned one or one the store lacks", async () => {
   await rm(join(stateDir, "storage"), { recursive: true, force: true });
   const obj = (text: string) => ({
     bytes: new TextEncoder().encode(text),
     hex: sha(Buffer.from(text)),
   });
-  const [a, b, c] = [obj("aaaa"), obj("bbbb"), obj("cccc")];
-  const put = (o: typeof a, at: number) =>
-    cachePut(stateDir, new Map([[o.hex, o.bytes]]), new Date(at), new Map(), 8);
-  put(a, 1000);
+  const [a, b, c, d] = [obj("aaaa"), obj("bbbb"), obj("cccc"), obj("dddd")];
+  const stored = new Set([a.hex]);
+  const put = async (o: typeof a, at: number) => {
+    cachePut(stateDir, new Map([[o.hex, o.bytes]]), new Date(at));
+    return cacheTrim(stateDir, 8, async (hex) => stored.has(hex));
+  };
+  await put(a, 1000);
   pin(stateDir, [a.hex]);
-  put(b, 2000);
+  await put(b, 2000);
   assert.deepEqual(Object.keys(cacheIndex(stateDir)).sort(), [a.hex, b.hex].sort());
-  put(c, 3000);
+  // Over the limit, but the store holds no unpinned object: everything stays.
+  assert.deepEqual(await put(c, 3000), []);
+  assert.equal(existsSync(cacheObject(b.hex)), true);
+  // Once the store holds b, the least recently used, it goes; c, which the store lacks, stays.
+  stored.add(b.hex);
+  assert.deepEqual(await put(d, 4000), [b.hex]);
   assert.equal(existsSync(cacheObject(a.hex)), true);
   assert.equal(existsSync(cacheObject(b.hex)), false);
   assert.equal(existsSync(cacheObject(c.hex)), true);
+});
+
+test("evict refuses a path with a comma before anything is sent, and LFS paths are relative to the work tree's root", async () => {
+  const r = await lfsClone();
+  const bytes = Buffer.from("comma");
+  await assert.rejects(
+    lfsEnsureHeld(r.clone, [{ rel: "assets/a,b.png", oid: sha(bytes), bytes }], "read-write"),
+    (error: { code?: string }) => error.code === "storage_path_unsafe",
+  );
+  assert.equal(existsSync(lfsObject(r.clone, sha(bytes))), false);
+  addFetchExclude(join(r.clone, "assets"), ["fern1.png"]);
+  assert.deepEqual(readFetchExclude(r.clone), ["assets/fern1.png"]);
+  dropFetchExclude(join(r.clone, "assets"), ["fern1.png"]);
+  assert.deepEqual(readFetchExclude(r.clone), []);
+  lfsFetch(join(r.clone, "assets"), [{ rel: "fern1.png", oid: r.other }]);
+  assert.equal(await readFile(join(r.clone, "assets", "fern1.png"), "utf8"), "plain");
+});
+
+test("evict replaces a corrupt local LFS object with the verified bytes before pushing it", async () => {
+  const p = await publicAsset();
+  await rm(join(p.remote, "lfs"), { recursive: true, force: true });
+  await writeFile(lfsObject(p.root, p.hex), new Uint8Array(p.bytes.length));
+  const r = await p.run(["storage", "evict", "fern-idle"]);
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  assert.equal(sha(await readFile(remoteObject(p))), p.hex);
+});
+
+test("evict refuses a sidecar Git has no matching LFS pointer for, and uploads nothing", async () => {
+  const p = await publicAsset();
+  await rm(join(p.remote, "lfs"), { recursive: true, force: true });
+  const sidecar = join(p.root, "assets", "fern-idle.local.png");
+  await writeFile(sidecar, "untracked sidecar");
+  const r = await p.run(["storage", "evict", "fern-idle"]);
+  assert.equal(r.error?.code, "storage_checksum", JSON.stringify(r));
+  assert.equal(await readFile(sidecar, "utf8"), "untracked sidecar");
+  assert.deepEqual(await readFile(join(p.root, MEDIA)), p.bytes);
+  assert.equal(existsSync(join(p.remote, "lfs")), false);
+  assert.deepEqual(readFetchExclude(p.root), []);
+});
+
+test("evict of private media refuses a symbolic link and a corrupt store copy, deleting nothing", async () => {
+  const a = await privateAsset();
+  const file = join(a.root, MEDIA);
+  assert.equal((await a.run(["storage", "push"])).error, undefined);
+  await writeFile(a.copy, new Uint8Array(a.bytes.length));
+  assert.equal((await a.run(["storage", "evict", "fern-idle"])).error?.code, "storage_checksum");
+  assert.deepEqual(await readFile(file), a.bytes);
+  await writeFile(a.copy, a.bytes);
+  // A storage.files entry through a symbolic link to a folder outside the library.
+  const outside = `${a.root}-outside`;
+  mkdirSync(outside);
+  await writeFile(join(outside, "outside.png"), a.bytes);
+  symlinkSync(outside, join(a.root, "assets", "link"));
+  const card = join(a.root, "assets", "fern-idle.md");
+  const text = await readFile(card, "utf8");
+  const entry = `{ path: fern-idle.png, sha256: ${a.hex} }`;
+  assert.ok(text.includes(entry));
+  await writeFile(
+    card,
+    text.replace(entry, `${entry}, { path: link/outside.png, sha256: ${a.hex} }`),
+  );
+  const r = await a.run(["storage", "evict", "fern-idle"]);
+  assert.equal(r.error?.code, "storage_path_unsafe", JSON.stringify(r));
+  assert.deepEqual(await readFile(join(outside, "outside.png")), a.bytes);
+  assert.deepEqual(await readFile(file), a.bytes);
+});
+
+test("evict --cache keeps a pinned public object that git lfs prune would delete", async () => {
+  const p = await publicAsset();
+  for (const [k, v] of [
+    ["lfs.fetchrecentrefsdays", "0"],
+    ["lfs.fetchrecentcommitsdays", "0"],
+    ["lfs.pruneoffsetdays", "0"],
+    ["lfs.fetchrecentalways", "false"],
+  ] as const)
+    git(p.root, ["config", k, v]);
+  await writeFile(join(p.root, MEDIA), "a newer version");
+  git(p.root, ["add", "-A"]);
+  git(p.root, ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "y"]);
+  git(p.root, ["push", "-q", "origin", "HEAD"]);
+  await rm(join(stateDir, "storage"), { recursive: true, force: true });
+  pin(stateDir, [p.hex]);
+  try {
+    const r = await p.run(["storage", "evict", "--cache"]);
+    assert.equal(r["pruned"], true, JSON.stringify(r));
+    assert.equal(sha(await readFile(lfsObject(p.root, p.hex))), p.hex);
+  } finally {
+    await rm(join(stateDir, "storage", "pins.json"), { force: true });
+  }
+  assert.equal((await p.run(["storage", "evict", "--cache"]))["pruned"], true);
+  assert.equal(existsSync(lfsObject(p.root, p.hex)), false);
+});
+
+test("storage fetch verifies every public object before writing any private file", async () => {
+  const p = await publicAsset();
+  await importAsset(p.root, "moss", "no");
+  const dir = `${p.root}-media-store`;
+  writeSettings({
+    storage: { store: { use: "media" }, stores: { media: { uri: pathToFileURL(dir).href } } },
+  });
+  assert.equal((await p.run(["storage", "push"])).error, undefined);
+  const moss = join(p.root, "assets", "moss-idle.png");
+  await rm(moss);
+  await rm(join(stateDir, "storage", "cache"), { recursive: true, force: true });
+  await p.toPointer();
+  mkdirSync(join(lfsObject(p.root, p.hex), ".."), { recursive: true });
+  await writeFile(lfsObject(p.root, p.hex), new Uint8Array(p.bytes.length));
+  assert.equal((await p.run(["storage", "fetch"])).error?.code, "storage_checksum");
+  assert.equal(existsSync(moss), false);
 });
