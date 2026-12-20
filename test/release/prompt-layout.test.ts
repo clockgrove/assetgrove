@@ -36,8 +36,9 @@ const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("h
 
 /**
  * A request's pin: the sha256 of its JSON, every byte array replaced by its own hash, keys in the
- * order they were sent. test/fixtures/flat-requests.json holds the pins of the base commit (aa962fc, re-pinned by #918
- * before its Gemini-route changes, which leave them unchanged).
+ * order they were sent. test/fixtures/flat-requests.json holds the flat-layout pins of the base
+ * commit (aa962fc, re-pinned by #918 before its Gemini-route changes, which leave them unchanged)
+ * and the pins of today's default routes.
  */
 function pinned(request: ImageRequest): string {
   return hash(
@@ -124,10 +125,11 @@ const gptImage2Edit: Routes = {
   edit: { ...flat.edit, model: "openai/gpt-image-2", supportsSeed: false },
 };
 
-test("flat routes: the gpt-image-2 still, sheet and edit requests and the default edit are pinned", async () => {
+test("flat routes and the default routes: the still, sheet and edit requests are pinned", async () => {
   const got = {
     "openai/gpt-image-2": (await requests(gptImage2Edit)).sent.map(pinned),
-    default: (await requests(flat)).sent.map(pinned),
+    flat: (await requests(flat)).sent.map(pinned),
+    default: (await requests(defaultRoutes)).sent.map(pinned),
   };
   assert.deepEqual(got, JSON.parse(readFileSync(PINNED, "utf8")));
 });
