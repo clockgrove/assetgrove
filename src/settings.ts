@@ -641,6 +641,7 @@ function complete(
           file.storage.cache?.maxBytes !== undefined
             ? { maxBytes: file.storage.cache.maxBytes }
             : {},
+        lfs: { access: file.storage.lfs?.access ?? "read-write" },
       },
     }),
   };

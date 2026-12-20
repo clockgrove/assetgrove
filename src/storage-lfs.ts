@@ -4,7 +4,14 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -309,6 +316,14 @@ export function addFetchExclude(repoDir: string, rels: string[]): void {
   writeFetchExclude(repoDir, [...current, ...add]);
 }
 
+/** Removes `rels` (raw and literal-escaped forms) from this clone's `lfs.fetchexclude`. */
+export function dropFetchExclude(repoDir: string, rels: string[]): void {
+  const drop = new Set(rels.flatMap((r) => [r, lfsLiteral(r)]));
+  const current = readFetchExclude(repoDir);
+  const kept = current.filter((e) => !drop.has(e));
+  if (kept.length !== current.length) writeFetchExclude(repoDir, kept);
+}
+
 function lfsFailed(command: string, result: ReturnType<typeof git>, rels: string[]): StorageError {
   return new StorageError(
     "storage_failed",
@@ -386,5 +401,83 @@ export function lfsFetch(repoDir: string, objects: LfsObjectRef[]): void {
   if (result.status !== 0) {
     if (kept.length !== current.length) writeFetchExclude(repoDir, current);
     throw lfsFailed("pull", result, rels);
+  }
+}
+
+/** A hydrated work tree file whose bytes hash to `oid`. */
+export interface LfsEvictFile {
+  rel: string;
+  oid: string;
+  bytes: Buffer;
+}
+
+function replaceAtomic(path: string, data: string | Uint8Array): void {
+  const temp = `${path}.${process.pid}.tmp`;
+  writeFileSync(temp, data);
+  renameSync(temp, path);
+}
+
+/**
+ * Turns hydrated, verified files into LFS pointers once the LFS server holds their objects. With
+ * `access` read nothing is sent: an object the server does not hold is refused (`storage_missing`,
+ * or `storage_denied`). Otherwise `git lfs push` sends each (nothing when the server holds it),
+ * from the clone's LFS store, where the verified bytes are put first when absent. All pushes come
+ * before any pointer is written.
+ */
+export async function lfsEvict(
+  repoDir: string,
+  files: LfsEvictFile[],
+  access: "read" | "read-write",
+): Promise<void> {
+  if (files.length === 0) return;
+  const objects = [...new Map(files.map((f) => [f.oid, f.bytes.length])).entries()];
+  const rels = files.map((f) => f.rel);
+  if (access === "read") {
+    const held = await lfsHas(
+      repoDir,
+      objects.map(([oid, size]) => ({ oid, size })),
+    );
+    for (const [oid] of objects) {
+      const answer = held.get(oid) ?? "unknown";
+      if (answer === "held") continue;
+      throw new StorageError(
+        answer === "denied" ? "storage_denied" : "storage_missing",
+        `refused: the LFS server does not hold ${oid} (${answer}) and storage.lfs.access is read`,
+        rels,
+      );
+    }
+  } else {
+    const gitDir = findGitDir(repoDir);
+    if (gitDir === undefined) throw new StorageError("storage_failed", "not a Git repository");
+    for (const f of files) {
+      const path = lfsObjectPath(gitDir, f.oid);
+      mkdirSync(dirname(path), { recursive: true });
+      if (!statExists(path)) replaceAtomic(path, f.bytes);
+    }
+    const result = git(
+      repoDir,
+      ["lfs", "push", "--object-id", "origin", ...objects.map(([oid]) => oid)],
+      gitStoreEnv(),
+    );
+    if (result.status !== 0) throw lfsFailed("push", result, rels);
+  }
+  for (const f of files) {
+    const abs = join(repoDir, f.rel);
+    replaceAtomic(
+      abs,
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${f.oid}\nsize ${f.bytes.length}\n`,
+    );
+  }
+  const added = git(repoDir, ["add", "--", ...rels], gitStoreEnv());
+  if (added.status !== 0) throw lfsFailed("add", added, rels);
+  addFetchExclude(repoDir, rels);
+}
+
+function statExists(path: string): boolean {
+  try {
+    statSync(path);
+    return true;
+  } catch {
+    return false;
   }
 }

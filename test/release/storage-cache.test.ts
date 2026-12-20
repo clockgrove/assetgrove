@@ -545,3 +545,50 @@ test("LFS presence sends credentials over https, from the endpoint itself too, a
   assert.equal(await seen("https://ci:token@lfs.example.test/repo"), basic("ci", "token"));
   assert.equal(await seen("http://lfs.example.test/repo"), null);
 });
+
+const remoteObject = (p: { remote: string; hex: string }) =>
+  join(p.remote, "lfs", "objects", p.hex.slice(0, 2), p.hex.slice(2, 4), p.hex);
+const clean = (root: string) => git(root, ["status", "--porcelain"]).trim() === "";
+
+test("storage evict turns public media into a staged pointer, pushes the object, excludes the path and leaves git status clean", async () => {
+  const p = await publicAsset();
+  await rm(join(p.remote, "lfs"), { recursive: true, force: true });
+  assert.equal(existsSync(remoteObject(p)), false);
+  const r = await p.run(["storage", "evict", "fern-idle"]);
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  assert.ok((r["evicted"] as string[]).includes(MEDIA));
+  assert.equal(existsSync(remoteObject(p)), true);
+  assert.equal((await status(p)).row.state, "pointer");
+  assert.match(await readFile(join(p.root, MEDIA), "utf8"), /^version https:\/\/git-lfs/);
+  assert.ok(git(p.root, ["config", "--get-all", "lfs.fetchexclude"]).includes(MEDIA));
+  assert.ok(clean(p.root));
+  assert.equal((await p.run(["storage", "evict", "nope"])).error?.code, "invalid_input");
+  assert.deepEqual((await p.run(["storage", "evict", "fern-idle"]))["evicted"], []);
+});
+
+test("storage evict with storage.lfs.access read refuses an object the server lacks and sends nothing", async () => {
+  const p = await publicAsset();
+  writeSettings({ storage: { lfs: { access: "read" } } });
+  await rm(join(p.remote, "lfs"), { recursive: true, force: true });
+  assert.equal((await p.run(["storage", "evict", "fern-idle"])).error?.code, "storage_missing");
+  assert.deepEqual(await readFile(join(p.root, MEDIA)), p.bytes);
+  assert.equal(existsSync(remoteObject(p)), false);
+});
+
+test("storage evict refuses a pinned file, and pinning lifts the path from lfs.fetchexclude", async () => {
+  const p = await publicAsset();
+  addFetchExclude(p.root, [MEDIA]);
+  assert.equal((await p.run(["storage", "pin", "fern-idle"])).error, undefined);
+  assert.equal(readFetchExclude(p.root).length, 0);
+  assert.equal((await p.run(["storage", "evict", "fern-idle"])).error?.code, "storage_pinned");
+  assert.deepEqual(await readFile(join(p.root, MEDIA)), p.bytes);
+  assert.deepEqual(readFetchExclude(p.root), []);
+});
+
+test("storage evict refuses a hydrated file whose bytes differ from the recorded sha256", async () => {
+  const p = await publicAsset();
+  await writeFile(join(p.root, MEDIA), "edited");
+  assert.equal((await p.run(["storage", "evict", "fern-idle"])).error?.code, "storage_checksum");
+  assert.equal(await readFile(join(p.root, MEDIA), "utf8"), "edited");
+  assert.deepEqual(readFetchExclude(p.root), []);
+});

@@ -3,6 +3,8 @@
  * level made stricter, and a private asset's media copied to and from the store the developer
  * settings name.
  */
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
@@ -35,6 +37,8 @@ import {
 } from "../storage.ts";
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
 import { pin, unpin } from "../storage-cache.ts";
+import { dropFetchExclude, lfsEvict } from "../storage-lfs.ts";
+import type { LfsEvictFile } from "../storage-lfs.ts";
 import { storageStatus } from "../storage-status.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, RunContext } from "./types.ts";
@@ -384,7 +388,7 @@ interface PinArgs extends StorageArgs {
   asset?: string;
 }
 
-async function assetHashes(args: PinArgs, ctx: RunContext): Promise<string[]> {
+async function assetStatus(args: PinArgs, ctx: RunContext) {
   if (args.asset === undefined) throw new InputError("missing the asset id");
   const { targetDir, profile } = await openTarget(args);
   const status = await storageStatus(await readLibrary(profile, targetDir), {
@@ -395,6 +399,11 @@ async function assetHashes(args: PinArgs, ctx: RunContext): Promise<string[]> {
   });
   const asset = status.assets.find((a) => a.id === args.asset);
   if (asset === undefined) throw new InputError(`no picked asset "${args.asset}" in the library`);
+  return { targetDir, asset };
+}
+
+async function assetHashes(args: PinArgs, ctx: RunContext): Promise<string[]> {
+  const { asset } = await assetStatus(args, ctx);
   return asset.files.map((f) => f.sha256).filter((h) => h !== "");
 }
 
@@ -420,8 +429,15 @@ and pinned (the sha256 of each of its files, now pinned; pinning again changes n
   positionals: [{ name: "asset" }],
   effect: { readOnly: false, spends: "never", writes: "state" },
   async run(args, ctx) {
-    const pinned = await assetHashes(args, ctx);
+    const { targetDir, asset } = await assetStatus(args, ctx);
+    const pinned = asset.files.map((f) => f.sha256).filter((h) => h !== "");
     pin(ctx.settings.stateDir, pinned);
+    if (asset.level === "public") {
+      dropFetchExclude(
+        targetDir,
+        asset.files.map((f) => f.path),
+      );
+    }
     return {
       exitCode: 0,
       fields: { asset: args.asset, pinned },
@@ -448,5 +464,103 @@ asset exits 2. No model call, no spend.`,
       fields: { asset: args.asset, unpinned },
       human: `${args.asset}: unpinned ${unpinned.length} object(s)`,
     };
+  },
+});
+
+interface EvictArgs extends StorageArgs {
+  assets?: string[];
+}
+
+export const storageEvictCommand = defineCommand<EvictArgs>({
+  name: "storage evict",
+  tool: "storage_evict",
+  summary: "turn a public asset's media back into Git LFS pointers, freeing the bytes here",
+  details: `For each picked asset in <assets> (ids) of the library of --target's profile, replaces each
+media file that is here (the asset's media and the sidecars Git routes through LFS) with its Git LFS
+pointer, stages the pointer and adds the path to this clone's lfs.fetchexclude, so a plain pull does not
+bring the bytes back. Everything is checked before anything is written: a pinned file exits 2
+storage_pinned, and bytes that differ from the recorded sha256 exit 6 storage_checksum. A file already a
+pointer or missing is skipped. Settings storage.lfs.access read-write (the default) runs git lfs push, which
+sends an object the server lacks; read only asks, and an object the server does not hold exits 6
+storage_missing (storage_denied, exit 2, when it refuses the question). A failed push exits 2 storage_failed.
+Any refusal writes nothing. Only public assets are evicted: a private or local one exits 2. Returns evicted
+and skipped (paths relative to the target). An unknown asset exits 2. No model call, no spend.`,
+  input: {
+    type: "object",
+    properties: {
+      assets: {
+        type: "array",
+        items: { type: "string" },
+        description: "the asset ids",
+        placeholder: "<id>",
+      },
+      target: TARGET,
+      profile: PROFILE,
+    },
+    required: ["assets"],
+    additionalProperties: false,
+  },
+  positionals: [{ name: "assets", variadic: true }],
+  effect: { readOnly: false, spends: "never", writes: "target" },
+  async run(args, ctx) {
+    const ids = args.assets ?? [];
+    if (ids.length === 0) throw new InputError("missing the asset ids");
+    const { targetDir, profile } = await openTarget(args);
+    const settings = storageSettings(ctx);
+    const lock = acquireLibraryLock(libraryConfig(profile, targetDir).root, ctx.settings.stateDir);
+    try {
+      const status = await storageStatus(await readLibrary(profile, targetDir), {
+        targetDir,
+        settings,
+        stateDir: ctx.settings.stateDir,
+        remote: false,
+      });
+      const named = ids.map((id) => {
+        const asset = status.assets.find((a) => a.id === id);
+        if (asset === undefined) throw new InputError(`no picked asset "${id}" in the library`);
+        if (asset.level !== "public") {
+          throw new InputError(`${id} is ${asset.level}: only public media is evicted`);
+        }
+        return asset;
+      });
+      const files = named.flatMap((a) => a.files);
+      const pinned = files.filter((f) => f.pinned).map((f) => f.path);
+      if (pinned.length > 0) {
+        throw new StorageError(
+          "storage_pinned",
+          `refused: pinned (storage unpin first): ${pinned.join(", ")}`,
+          pinned,
+        );
+      }
+      const differ = files.filter((f) => f.state === "hydrated" && f.matches === false);
+      if (differ.length > 0) {
+        const paths = differ.map((f) => f.path);
+        throw new StorageError(
+          "storage_checksum",
+          `refused: bytes differ from the recorded sha256: ${paths.join(", ")}`,
+          paths,
+        );
+      }
+      const skipped = files.filter((f) => f.state !== "hydrated").map((f) => f.path);
+      const evict: LfsEvictFile[] = [];
+      for (const f of files.filter((f) => f.state === "hydrated")) {
+        const bytes = await readFile(join(targetDir, f.path));
+        if (createHash("sha256").update(bytes).digest("hex") !== f.sha256) {
+          throw new StorageError("storage_checksum", `refused: ${f.path} changed while reading`, [
+            f.path,
+          ]);
+        }
+        evict.push({ rel: f.path, oid: f.sha256, bytes });
+      }
+      await lfsEvict(targetDir, evict, settings.lfs?.access ?? "read-write");
+      const evicted = evict.map((f) => f.rel);
+      return {
+        exitCode: 0,
+        fields: { evicted, skipped },
+        human: `evicted ${evicted.length} file(s), skipped ${skipped.length}`,
+      };
+    } finally {
+      lock.release();
+    }
   },
 });

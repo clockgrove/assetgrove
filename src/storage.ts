@@ -76,6 +76,8 @@ export interface StorageSettings {
   fetch: "explicit" | "on-demand";
   /** The size limit of the private-media cache under the state directory. */
   cache: { maxBytes?: number };
+  /** Whether `storage evict` may upload public media to the LFS server (`read-write`) or only check it is there (`read`). */
+  lfs?: { access: "read" | "read-write" };
 }
 
 export const EMPTY_STORAGE: StorageSettings = {
@@ -83,6 +85,7 @@ export const EMPTY_STORAGE: StorageSettings = {
   stores: {},
   fetch: "explicit",
   cache: {},
+  lfs: { access: "read-write" },
 };
 
 export const storageSettingsSchema = z.strictObject({
@@ -96,6 +99,7 @@ export const storageSettingsSchema = z.strictObject({
   repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
   fetch: z.enum(["explicit", "on-demand"]).optional(),
   cache: z.strictObject({ maxBytes: z.number().int().nonnegative().optional() }).optional(),
+  lfs: z.strictObject({ access: z.enum(["read", "read-write"]).optional() }).optional(),
 });
 
 /** A storage refusal; its code names the exit (src/errors.ts). */
@@ -105,6 +109,7 @@ export class StorageError extends InputError {
     | "storage_level_looser"
     | "storage_unset"
     | "storage_failed"
+    | "storage_pinned"
     | "storage_checksum"
     | "storage_missing"
     | "storage_path_unsafe"
