@@ -62,7 +62,7 @@ An adapter's provider declares its billing: `settle` (`reported` or `declared`) 
 
 `c.fetch` in an adapter's `create(c)`, and `context.http(adapter, c)`, refuse any host outside the adapter's `fixedHosts` and, when `endpointFromSettings`, the host of the entry's `baseURL`. They follow redirects, checking each hop's host first. Credentials are dropped when a hop changes origin. A refused request exits 4 `provider_error` (`host_refused`).
 
-It guards provider-steered URLs, not pack code. A pack's SDK must take the injected `fetch` (`new SomeSdk({ fetch: c.fetch })`). An SDK that cannot is a recorded exception in [decisions.md](decisions.md#a-packs-network-goes-through-the-injected-fetch-414).
+It guards provider-steered URLs, not pack code. A pack's SDK must take the injected `fetch` (`new SomeSdk({ fetch: c.fetch })`). An SDK that cannot is a recorded exception in [decisions.md](decisions.md#a-packs-network-goes-through-the-injected-fetch).
 
 ## Pack and adapter settings
 

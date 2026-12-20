@@ -209,7 +209,7 @@ A local-only setup is in [models.md](models.md#local-only-recipe).
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
-- `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions.md#stage-keeps-nano-banana-3s-own-transparency-1013-2026-12-12)). Core default: `true` on Nano Banana 3.
+- `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions.md#stage-keeps-nano-banana-3s-own-transparency)). Core default: `true` on Nano Banana 3.
 
 ## Caps and ledger
 

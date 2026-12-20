@@ -4,7 +4,7 @@
 
 The subject may be a character, a prop or a structure. Scene photos work: a check rejects any view showing more than the subject. Tight crops help. Name the box with the path, `--photo scene.jpg#xywh=120,40,300,360` (pixels) or `#xywh=percent:20,10,50,60`, and only that region is sent.
 
-A photo is a PNG, JPEG, HEIC or HEIF, used as displayed (a HEIC's rotation and mirror, a JPEG's EXIF orientation). A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js-1068)).
+A photo is a PNG, JPEG, HEIC or HEIF, used as displayed (a HEIC's rotation and mirror, a JPEG's EXIF orientation). A HEIC or HEIF is sent whole as a JPEG, or its region as a PNG ([decisions.md](decisions.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js)).
 
 ```sh
 assetgrove turnaround --subject fern --photo fern-1.jpg --photo fern-2.jpg \
@@ -31,7 +31,7 @@ One photo per view the sheet holds; a flat subject needs no `side`:
 
 ## From a walk-around video
 
-Film a slow circle round an animal and pass it with `--video` (needs FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH). Each view takes the sharpest frame judged whole ([decisions.md](decisions.md#turnaround-frames-from-a-walk-around-video-1081)).
+Film a slow circle round an animal and pass it with `--video` (needs FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH). Each view takes the sharpest frame judged whole ([decisions.md](decisions.md#turnaround-frames-from-a-walk-around-video)).
 
 ## What is sent
 
@@ -70,7 +70,7 @@ Each sheet is cut on its layout's exact grid and each view is matted. A candidat
 
 **`turnaround:not-subject`.** One `turnaround-subject` decision per view is shown the view before the matte, its name and the subject's description. Parts the description names count as the subject, and so do back views and edge-on profiles. It answers `alone`, or what else the view shows: an animal, a person, scenery or another object. Any other answer, or a failed decision, fails.
 
-The check is model-backed: it rejects only on a model it was measured on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([decisions.md](decisions.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views-638)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`.
+The check is model-backed: it rejects only on a model it was measured on ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)). The default `turnaround-subject` model meets the bars ([decisions.md](decisions.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views)). On another model the reason is marked `shadow`, and `turnaround.json`'s `filtering` says `advisory`.
 
 It exits 0 when a candidate passes, else 5 `qa_found_nothing`.
 
@@ -80,7 +80,7 @@ Per candidate `c<n>/` in the run directory: `sheet.png` and one PNG per view (`<
 
 ## Photos stay with the developer
 
-Photos and videos are never copied or committed. They are read in place and go only to the turnaround route's provider, or the `reference-view` route's for `--check-photos`, without their metadata (EXIF, XMP, IPTC: where and when a photo was taken, and its device) ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata-1088)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` and `compare-c<n>.png` show the photos, so they stay in the run directory, which `init` git-ignores.
+Photos and videos are never copied or committed. They are read in place and go only to the turnaround route's provider, or the `reference-view` route's for `--check-photos`, without their metadata (EXIF, XMP, IPTC: where and when a photo was taken, and its device) ([decisions.md](decisions.md#a-reference-image-leaves-as-displayed-without-its-metadata)). Records name each photo by a label (`photo 1`), the file's sha256 and media type, never its path. `contact.png` and `compare-c<n>.png` show the photos, so they stay in the run directory, which `init` git-ignores.
 
 The [prompt policy](prompt-policy.md) checks text, not images: what a photo shows is the developer's responsibility.
 

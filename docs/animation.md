@@ -155,9 +155,9 @@ One request fills every facing a character lacks for one action. The spec is a `
 **Handedness.** When the identity lock lists `sidedFeatures` (`{feature, side}`, the character's own left or right), each filled direction is checked:
 
 - A **mirror** fails with no model call: flipping swaps left and right. Its `handedness` reasons name each feature, and the command exits 5. List that facing in `generateFacings`.
-- A **generated or rendered** direction gets one `handedness` decision per feature on its first frame, against the lock's turnaround. A feature on the wrong side is a failing reason. The check is model-backed, so it is advisory (`shadow`) until a stability entry qualifies on the route's model ([decisions.md](decisions.md#handedness-mirrors-fail-by-construction-the-decision-is-measured-820)). A direction it could not judge keeps its import, with `handedness: {notJudged}`.
+- A **generated or rendered** direction gets one `handedness` decision per feature on its first frame, against the lock's turnaround. A feature on the wrong side is a failing reason. The check is model-backed, so it is advisory (`shadow`) until a stability entry qualifies on the route's model ([decisions.md](decisions.md#handedness-mirrors-fail-by-construction-the-decision-is-measured)). A direction it could not judge keeps its import, with `handedness: {notJudged}`.
 
-`--dry-run` lists each facing, how it is filled and one sheet per generated direction. A failed direction is reported with its spend; the others still run, and the command exits 5. Nothing is written into the target: each direction is an import to confirm and write with `write-families`. Check each grouping's frame count first. A filled set was measured live ([decisions.md](decisions.md#filling-a-direction-set-measured-live-820)).
+`--dry-run` lists each facing, how it is filled and one sheet per generated direction. A failed direction is reported with its spend; the others still run, and the command exits 5. Nothing is written into the target: each direction is an import to confirm and write with `write-families`. Check each grouping's frame count first. A filled set was measured live ([decisions.md](decisions.md#filling-a-direction-set-measured-live)).
 
 #### Consistency across the set
 

@@ -221,7 +221,7 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
    - `contact-<clip>`: each stance sole stays within `contactBodyLengths` of the ground, slides at most `slideBodyLengths`, and a plantigrade heel stays within `heelBodyLengths` of its toe. A foot with under two stance samples fails.
    - `joint-limits-<clip>`: every joint within `limits`, and a weight-bearing ankle or wrist within `stanceLimits`.
    - `skinning-<clip>`: girth at each knee, elbow, ankle and wrist stays at least `minGirthRatio` of rest.
-   - `stretch-<clip>`: skin stretch anywhere stays within `maxAreaStretch` ([measure](decisions.md#rig-qa-measures-skin-stretch-anywhere-1153-2026-12-16)).
+   - `stretch-<clip>`: skin stretch anywhere stays within `maxAreaStretch` ([measure](decisions.md#rig-qa-measures-skin-stretch-anywhere)).
    - `clip-<clip>`, `loop-<clip>` and `turntable` as above, plus `<clip>-side.png`. Gait `reference` frames are shown under the clip's in `<clip>-vs-reference.png`; unreadable ones fail `reference-<clip>`.
    - `compare-<clip>`, in shadow: foot contact of the source's own clip of the family, if any, beside the generated one.
 5. **Provenance.** `parameters.rig` records the kind, the template and each gait with their sha256, the source model's sha256, the QA tolerances and the fit. A `rig` run keeps the source's calls, cost and output grant, and adds `parameters.rerig` (`sourceModel`, `sourceModelSha256`) and a `rig-generated-gait` step.
