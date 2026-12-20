@@ -189,6 +189,7 @@ function spends(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
 const STORE_COMMANDS: ReadonlySet<string> = new Set([
   "storage push",
   "storage fetch",
+  "storage evict",
   "storage whoami",
 ]);
 

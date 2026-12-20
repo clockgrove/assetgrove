@@ -15,7 +15,7 @@ import { imageSize } from "../model3d/scene.ts";
 import type { LoadedAsset } from "./actions.ts";
 import { findProvenance } from "./adopt.ts";
 import { sha256Hex } from "./canonical.ts";
-import { findGitDir, lfsObjectPath, readMedia } from "./lfs.ts";
+import { localLfsObjectPath, readMedia } from "./lfs.ts";
 import { libraryPath } from "./paths.ts";
 import { parseTimeFragment } from "./review.ts";
 import type { Version } from "./review.ts";
@@ -49,9 +49,9 @@ async function versionBytes(asset: LoadedAsset, sha256: string): Promise<Uint8Ar
   } catch (error) {
     if (!(error instanceof InputError)) throw error;
   }
-  const gitDir = findGitDir(asset.dir);
-  if (gitDir === undefined) return undefined;
-  const bytes = await readFile(lfsObjectPath(gitDir, sha256)).catch(() => undefined);
+  const object = localLfsObjectPath(asset.dir, sha256);
+  if (object === undefined) return undefined;
+  const bytes = await readFile(object).catch(() => undefined);
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 

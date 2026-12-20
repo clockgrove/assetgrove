@@ -34,7 +34,7 @@ import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
-import { cacheGet, cachePut } from "./storage-cache.ts";
+import { cacheGet, cachePut, cacheTrim } from "./storage-cache.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 
@@ -105,6 +105,8 @@ export interface StorageSettings {
   fetch: "explicit" | "on-demand";
   /** The size limit of the private-media cache under the state directory. */
   cache: { maxBytes?: number };
+  /** Whether `storage evict` may upload public media to the LFS server (`read-write`) or only check it is there (`read`). */
+  lfs?: { access: "read" | "read-write" };
 }
 
 export const EMPTY_STORAGE: StorageSettings = {
@@ -112,6 +114,7 @@ export const EMPTY_STORAGE: StorageSettings = {
   stores: {},
   fetch: "explicit",
   cache: {},
+  lfs: { access: "read-write" },
 };
 
 const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be a variable name");
@@ -161,6 +164,7 @@ export const storageSettingsSchema = z
     repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
     fetch: z.enum(["explicit", "on-demand"]).optional(),
     cache: z.strictObject({ maxBytes: z.number().int().nonnegative().optional() }).optional(),
+    lfs: z.strictObject({ access: z.enum(["read", "read-write"]).optional() }).optional(),
   })
   .superRefine((storage, ctx) => {
     // An identity is shown in output: no store's id variable may hold another's secret or token.
@@ -205,6 +209,7 @@ export class StorageError extends InputError {
     | "storage_level_looser"
     | "storage_unset"
     | "storage_failed"
+    | "storage_pinned"
     | "storage_checksum"
     | "storage_missing"
     | "storage_path_unsafe"
@@ -859,14 +864,15 @@ export interface FetchResult {
  * resolved (its setting checked) whenever a file is needed, even one the machine cache holds, and
  * opened only when the cache lacks one. Objects the store lacks exit 6 `storage_missing`, ones that
  * do not match exit 6 `storage_checksum`; either writes nothing, the cache's index included. With
- * `dryRun` only local files are read and the store is neither resolved nor opened.
+ * `dryRun` only local files are read and the store is neither resolved nor opened. With `maxBytes`,
+ * a write then trims the cache to it, removing only objects the store answers that it holds.
  */
 export async function fetchFromStore(
   resolveTarget: () => { open(): Promise<Pick<OpenedStore, "store">> },
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
   stateDir?: string,
-  options: { dryRun?: boolean } = {},
+  options: { dryRun?: boolean; maxBytes?: number } = {},
 ): Promise<FetchResult> {
   const present = files.filter(
     (f) => existsSync(f.abs) && sha256(readFileSync(f.abs)) === f.sha256,
@@ -936,6 +942,15 @@ export async function fetchFromStore(
   if (stateDir !== undefined) {
     const fresh = new Map([...bytes].filter(([hex]) => !cached.has(hex)));
     cachePut(stateDir, fresh, new Date(), cached);
+    const maxBytes = options.maxBytes;
+    if (maxBytes !== undefined) {
+      // Only an object the store holds leaves the cache: one it no longer holds stays.
+      let opened: Promise<Pick<OpenedStore, "store">> | undefined;
+      await cacheTrim(stateDir, maxBytes, async (hex) => {
+        opened ??= target.open();
+        return (await opened).store.has(hex);
+      });
+    }
   }
   for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });

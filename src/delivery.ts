@@ -20,7 +20,7 @@ import { InputError } from "./errors.ts";
 import { readFormat } from "./formats.ts";
 import { locateAsset, loadAsset, selectVersion } from "./library/actions.ts";
 import { sha256Hex } from "./library/canonical.ts";
-import { findGitDir, lfsObjectPath, parseLfsPointer, readMedia } from "./library/lfs.ts";
+import { localLfsObjectPath, parseLfsPointer, readMedia } from "./library/lfs.ts";
 import { parseDigitalSourceType } from "./metadata.ts";
 import type { DigitalSourceType } from "./metadata.ts";
 import { checkWrites } from "./paths.ts";
@@ -229,9 +229,9 @@ async function versionBytes(
   } catch {
     // Fall through to the LFS store.
   }
-  const gitDir = findGitDir(dir);
-  if (gitDir === undefined) return undefined;
-  const bytes = await readFile(lfsObjectPath(gitDir, sha256)).catch(() => undefined);
+  const object = localLfsObjectPath(dir, sha256);
+  if (object === undefined) return undefined;
+  const bytes = await readFile(object).catch(() => undefined);
   return bytes !== undefined && sha256Hex(bytes) === sha256 ? new Uint8Array(bytes) : undefined;
 }
 
@@ -248,7 +248,7 @@ async function fetchVersion(mediaPath: string, sha256: string): Promise<string> 
   if (workTree === undefined) return "";
   // lfsWorkTree gives a real path, so the media path is compared by its real path too.
   const rel = relative(workTree, realpathSync(mediaPath)).split(sep).join("/");
-  lfsFetchObjects(workTree, [{ rel, oid: sha256 }]);
+  lfsFetchObjects(workTree, [{ rel, oid: sha256, size: pointer.size }]);
   return mediaPath;
 }
 

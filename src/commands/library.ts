@@ -126,6 +126,7 @@ function checkOutcome(state: LibraryState, extra: Record<string, unknown> = {}):
     problems,
     needsRebuild,
     ...(state.ruleFindings.length && { ruleFindings: state.ruleFindings }),
+    ...(state.pointers.length && { pointers: state.pointers }),
     ...extra,
   };
   const human = [
@@ -136,6 +137,7 @@ function checkOutcome(state: LibraryState, extra: Record<string, unknown> = {}):
       (p) =>
         `  ${p.file}${p.reference ? `:${p.reference}` : ""}: ${p.code}${p.message ? `: ${p.message}` : ""}`,
     ),
+    ...state.pointers.map((p) => `  ${p.file}: ${p.code} (run: assetgrove storage fetch)`),
     ...state.ruleFindings
       .filter((f) => f.status === "failed" && f.severity === "warning")
       .map((f) => `warning: project rule ${f.rule}: ${f.asset} (${f.evidence})`),
@@ -166,7 +168,8 @@ export const libraryCheckCommand = defineCommand<LibraryArgs>({
   details: `Checks that every pick has a card and a review record, that each card's machine fields match
 the records, and that media is mapped to Git LFS. Indexes, logs and review records are compared after
 normalising order and duplicate headings, so a legitimate union merge passes; a file that differs
-only in layout is listed under needsRebuild, not as a problem. Exits 6 library_check_failed with
+only in layout is listed under needsRebuild, not as a problem. Media that is a Git LFS pointer (evicted,
+not fetched) is listed under pointers [{file, code: lfs_pointer}], not as a problem. Exits 6 library_check_failed with
 error.problems [{file, code}]. Read-only.`,
   input: input(false),
   effect: { readOnly: true, spends: "never", writes: "none" },

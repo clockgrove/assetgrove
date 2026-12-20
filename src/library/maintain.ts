@@ -53,7 +53,7 @@ import {
 import type { CreditsAsset } from "./credits.ts";
 import { lfsAccepted, lfsFilters } from "../gitlfs.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
-import { measureMedia } from "./media-metadata.ts";
+import { type MediaEvidence, measureMedia } from "./media-metadata.ts";
 import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
@@ -118,6 +118,8 @@ export interface LibraryState {
   problems: LibraryProblem[];
   /** Files that hold the records' content in another layout (a union merge, a hand edit of layout). */
   needsRebuild: string[];
+  /** Media that is a Git LFS pointer (evicted or not yet fetched); not a problem. */
+  pointers: Array<{ file: string; code: "lfs_pointer" }>;
   /** Every file whose text is not what rebuild would write, in write order. */
   writes: Array<{ path: string; text: string }>;
 }
@@ -269,13 +271,23 @@ async function expectedFields(
     finishedAt: generated?.at ?? "",
   };
   const provenanceResource = current.resource;
+  const recordedMedia = data["media"] as { sha256?: string } | undefined;
+  const sha256 = currentVersion(review.record)!.sha256;
+  let media = await measureMedia(
+    libraryPath(config.root, asset.dir, resourceName, asset.cardPath),
+    sha256,
+  );
+  // An evicted file's measurements cannot be redone here: the card keeps the ones it has.
+  if (
+    media.status === "unavailable" &&
+    media.reason === "lfs_pointer" &&
+    recordedMedia?.sha256 === sha256
+  )
+    media = recordedMedia as MediaEvidence;
   const bibleResource = resource("bible");
   const fields = machineFields({
     resource: resourceName,
-    media: await measureMedia(
-      libraryPath(config.root, asset.dir, resourceName, asset.cardPath),
-      currentVersion(review.record)!.sha256,
-    ),
+    media,
     provenance,
     ...(provenanceResource !== undefined && { provenanceResource }),
     review: review.record,
@@ -463,6 +475,7 @@ export async function readLibrary(
   const problems: LibraryProblem[] = [];
   const ruleFindings: RuleFinding[] = [];
   const needsRebuild: string[] = [];
+  const pointers: LibraryState["pointers"] = [];
   const writes: LibraryState["writes"] = [];
   const assets = await gather(config, problems);
   problems.push(...relationshipGraph(config.root, assets).problems);
@@ -542,6 +555,10 @@ export async function readLibrary(
       if (within(config.root, media)) {
         try {
           const read = await readMedia(media);
+          // A pointer is listed whether or not the clone's LFS store still holds its object
+          // (eviction keeps it there); the object's bytes, when here, are still measured.
+          if (read.kind === "lfs-pointer" || read.kind === "lfs-object")
+            pointers.push({ file: rel(config, media), code: "lfs_pointer" });
           if (read.kind !== "lfs-pointer") measured = measuredRuleMedia(read.bytes);
           const filter = lfsOf?.get(media);
           if (filter !== undefined && !lfsAccepted(filter)) problem(media, "media_not_lfs");
@@ -729,7 +746,7 @@ export async function readLibrary(
     needsRebuild,
     writes,
   });
-  return { config, assets, problems, needsRebuild, writes, ruleFindings };
+  return { config, assets, problems, needsRebuild, pointers, writes, ruleFindings };
 }
 
 /**

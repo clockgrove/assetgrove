@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -48,7 +49,7 @@ const LOCK_WAIT_MS = 30_000;
  * Runs `fn` holding the state lock, waiting while another process holds it (up to 30 s, then
  * `run_in_progress`). Synchronous, so a cache write stays one step.
  */
-function withStateLock<T>(stateDir: string, fn: () => T): T {
+export function withStateLock<T>(stateDir: string, fn: () => T): T {
   const path = join(stateDir, "storage", "state.lock");
   mkdirSync(join(stateDir, "storage"), { recursive: true, mode: 0o700 });
   const deadline = Date.now() + LOCK_WAIT_MS;
@@ -141,9 +142,62 @@ function record(stateDir: string, used: ReadonlyMap<string, number>, now: Date):
 }
 
 /**
+ * Brings the cache within `maxBytes`: the least recently used unpinned objects (by the index's
+ * `lastUsed`) go first, and only those `holds` shows the store holds; an object whose presence it
+ * cannot establish (false, or a throw) stays, even when the cache then stays over its limit.
+ * Returns the objects removed.
+ */
+export async function cacheTrim(
+  stateDir: string,
+  maxBytes: number,
+  holds: (hex: string) => Promise<boolean>,
+): Promise<string[]> {
+  const objects = cacheIndex(stateDir);
+  const pins = readPins(stateDir);
+  let total = Object.values(objects).reduce((sum, e) => sum + e.size, 0);
+  const oldest = Object.entries(objects)
+    .filter(([hex]) => !pins.has(hex))
+    .sort((a, b) => a[1].lastUsed.localeCompare(b[1].lastUsed));
+  const victims: string[] = [];
+  for (const [hex, e] of oldest) {
+    if (total <= maxBytes) break;
+    const held = await holds(hex).catch(() => false);
+    if (!held) continue;
+    victims.push(hex);
+    total -= e.size;
+  }
+  return cacheRelease(stateDir, victims);
+}
+
+/** The hex digests of the cached objects that are not pinned. */
+export function cacheUnpinned(stateDir: string): string[] {
+  const dir = join(cacheDir(stateDir), "sha256");
+  const pins = readPins(stateDir);
+  const names = existsSync(dir) ? readdirSync(dir).filter((n) => HEX.test(n)) : [];
+  return names.filter((n) => !pins.has(n)).sort();
+}
+
+/** Removes the objects (file and index entry) that are still unpinned, under the state lock; returns those removed. */
+export function cacheRelease(stateDir: string, hexes: readonly string[]): string[] {
+  if (hexes.length === 0) return [];
+  return withStateLock(stateDir, () => {
+    const pins = readPins(stateDir);
+    const objects = cacheIndex(stateDir);
+    const removed = hexes.filter((h) => !pins.has(h));
+    for (const h of removed) {
+      rmSync(objectPath(stateDir, h), { force: true });
+      delete objects[h];
+    }
+    writeAtomic(indexPath(stateDir), `${JSON.stringify({ objects }, null, 2)}\n`);
+    return removed;
+  });
+}
+
+/**
  * Stores verified bytes and records their use; bytes that do not hash to their key exit 6
  * `storage_checksum`, writing nothing. `used` names cache hits read with `cacheGet` whose last use
  * is recorded in the same index update, so a batch touches the index only once it all verified.
+ * The cache limit is applied apart from this, by `cacheTrim`.
  */
 export function cachePut(
   stateDir: string,

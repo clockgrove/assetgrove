@@ -197,6 +197,21 @@ test("an unset credential variable, or an ambient AWS variable, is settings_inva
   }
 });
 
+test("evict and evict --cache refuse an ambient AWS variable before any request and keep local data", async () => {
+  const s = await setup(AWS, { ID: {} });
+  assert.equal((await s.run()).error, undefined);
+  const seen = s.fake.requests.length;
+  process.env["AWS_ACCESS_KEY_ID"] = "x";
+  cleanups.push(() => delete process.env["AWS_ACCESS_KEY_ID"]);
+  for (const extra of [["fern-idle"], ["--cache"]]) {
+    const { error } = await s.run("evict", ...extra);
+    assert.equal(error?.code, "settings_invalid");
+    assert.ok(error.message.includes("AWS_ACCESS_KEY_ID"), error.message);
+  }
+  assert.equal(s.fake.requests.length, seen);
+  assert.ok(existsSync(join(s.t.root, MEDIA)));
+});
+
 test("status and doctor --remote name the store and sizes, keep mayBeAbsent, and check the environment before any request", async () => {
   const s = await setup(AWS, { ID: {} });
   const [object] = (await s.run()).objects;

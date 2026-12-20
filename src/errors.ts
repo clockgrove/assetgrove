@@ -46,6 +46,7 @@ export const EXIT = {
   storage_level_looser: 2,
   storage_unset: 2,
   storage_failed: 2,
+  storage_pinned: 2,
   storage_denied: 2,
   storage_unauthenticated: 2,
   storage_expired: 2,

@@ -41,11 +41,12 @@ The developer settings' `storage` block ([settings.md](settings.md)):
   "store": "git@git.example.test:studio/game-art-private.git",
   "repositories": { "github.com/example/game": "public" },
   "fetch": "explicit",
-  "cache": { "maxBytes": 5368709120 }
+  "cache": { "maxBytes": 5368709120 },
+  "lfs": { "access": "read-write" }
 }
 ```
 
-`repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked. `fetch` is `explicit` (the default) or `on-demand` ([below](#fetching-on-demand)). `cache.maxBytes` is the limit `doctor` and `storage status` report the cache against.
+`repositories` maps a normalised remote address (`host/owner/name`) to `public` or `private`. It is matched against each remote's `url` and `pushurl`; no hosting service is asked. `fetch` is `explicit` (the default) or `on-demand` ([below](#fetching-on-demand)). `cache.maxBytes` is the limit `doctor` and `storage status` report the cache against and the cache keeps ([Evicting](#evicting)). `lfs.access` is `read-write` (the default) or `read`, which [evict](#evicting) reads as a ban on uploading public media.
 
 `storage.store` is a Git address (an absolute path, `file://`, an SSH or HTTPS Git URL), served by Assetgrove's `git` adapter, or `{ "use": "<name>" }` naming an entry of `storage.stores`.
 
@@ -124,7 +125,7 @@ No storage command calls a model or spends.
 - `storage fetch` asks the store only for the objects it needs and writes nothing unless every file verifies. It writes each private file missing here or differing from the card. Local assets are listed under `local` and not fetched. `--dry-run` reads only local files, never opens the store, and moves nothing.
 
 - `storage status [--remote]` lists each asset's files (a restricted asset's `storage.files`, else its media and binary files; a public asset's media and LFS-routed files) with `state` (`hydrated`, `pointer` or `missing`), `cached` (in the machine cache, or LFS store for public media), `pinned`, `matches: false` when the file here is another object, and each object's known `size`. It names the private `store` (null when none) and the cache's size and `maxBytes`. `--remote`, the only networked form, adds `remote`: `held`, `missing`, `denied` (with `mayBeAbsent` when the store cannot tell refused from missing), `unknown` or `none` (local). It first applies `storage push`'s environment check: an unset credential variable or a disallowed ambient one exits 2 `settings_invalid`.
-- `storage pin <asset>` and `storage unpin <asset>` pin or unpin the asset's media. MCP tools: `storage_status`, `storage_pin`, `storage_unpin`.
+- `storage pin <asset>` and `storage unpin <asset>` pin or unpin the asset's media. MCP tools: `storage_status`, `storage_pin`, `storage_unpin`, `storage_evict`.
 
 A build with access runs `storage fetch` first, then reads the media.
 
@@ -162,6 +163,25 @@ Private media is cached at `<stateDir>/storage/cache/sha256/<hex>`, shared by ev
 A public asset's media is a Git LFS pointer until fetched. The Git host's LFS is its store: presence is asked through the LFS batch API, a download request that transfers no bytes, with the endpoint's own user and password or else credentials from `git credential fill`. Credentials go only over https or to this machine; a plain http endpoint elsewhere is asked without them. A `file://` endpoint is looked up in its folder (a folder that refuses reading is `denied`), and an ssh-only endpoint is `unknown`.
 
 With `storage.fetch` `explicit`, no command reaches the network unasked. With `on-demand`, `deliver` fetches a selected version whose media is an LFS pointer with `git lfs fetch --include=<path> --exclude=` into the clone's LFS store, reads the bytes from there, and lists the path under `fetched`. It changes neither the working tree nor the Git configuration, so a delivery refused later has written nothing there. The local LFS object is hashed before and after: one that does not match exits 6 `storage_checksum`. A path goes to Git LFS as a literal (`*`, `?`, `[`, `]` and `\` escaped). A preview fetches nothing.
+
+### Evicting
+
+`storage evict <asset>...` (MCP `storage_evict`) frees an asset's media here only when the store provably holds it. Every check runs before any write:
+
+- Refusals: pinned, 2 `storage_pinned`; bytes differing from the recorded sha256, 6 `storage_checksum`; the store lacking the object, 6 `storage_missing`; a local asset, 2; a symbolic link, a path leading out of the library, or a public path with a comma, 2 `storage_path_unsafe`, before it is read. Pointers and missing files are listed under `skipped`, beside `evicted`.
+- A public file's recorded sha256 is the LFS pointer Git's index holds (and the card's lock for the media), so an edited or untracked sidecar is refused. A private asset's files are its card's `storage.files`, as `storage fetch` reads them; a private card listing none exits 2.
+- Writes hold `storage pin`'s state lock and re-read pins; a file pinned since its check, or whose file, size, times or hash changed (rechecked just before writing), is left alone, under `skipped`.
+- Public media: `git lfs push --object-id origin <oid>` is the presence-or-upload step (it sends nothing the server holds; `--dry-run` never asks the server). A local LFS object not hashing to its oid is first replaced from the verified bytes. The pointer is written and `git add`ed, so `git status` stays clean, and the path joins `lfs.fetchexclude`, so it stays a pointer through `git lfs pull` and branch switches. With `storage.lfs.access: "read"` the server is asked instead: an object it lacks exits 6 `storage_missing` (denied: 2 `storage_denied`), with no upload.
+- Private media: the store's copy is read back and hashed (a mismatch exits 6 `storage_checksum`), then the working file is deleted; the cache copy stays.
+- LFS paths (`lfs.fetchexclude`, `--include`) are relative to the work tree's root, also when `--target` is inside it.
+
+### Fetching, pins and the cache limit
+
+`storage fetch` also fetches public assets' pointer files: every public object is downloaded and verified before any private file is written, so a mismatch anywhere in the batch writes nothing in the working tree; after the objects verify, their paths leave `lfs.fetchexclude` and `git lfs pull --include=<path> --exclude=` fills them, listed under `fetched` only once each holds its bytes. A failed evict `git add` or `lfs.fetchexclude` write restores files still holding their new pointer. `storage pin` of a public asset removes its paths from `lfs.fetchexclude`, and evict never evicts a pinned asset.
+
+`storage evict --cache` releases the private cache's unpinned objects the store holds (an object the store lacks is kept), runs `git lfs prune --verify-remote --verify-unreachable` for public media (Git LFS 3.5.0 or later; an older one exits 2 `storage_failed` before anything is released) (an object the remote lacks stays, reachable or not; this machine's pinned objects are linked aside and put back, since Git LFS knows nothing of pins; objects are found where Git LFS keeps them, under `lfs.storage` when set, read in the work tree, so a linked worktree's own value counts), and deletes `<stateDir>/storage/git/`, the git store's partial clone; the next use re-clones trees only.
+
+With `storage.cache.maxBytes`, every cache write then removes the least recently used unpinned objects until the cache fits, each only once the store answers that it holds it. Pinned objects, and objects the store no longer holds or cannot be asked about, are never removed, so the cache can stay over the limit. `library check` lists media that is a Git LFS pointer under `pointers` (`{file, code: "lfs_pointer"}`), whether or not the clone's LFS store still holds its object; that is not a problem and the check passes.
 
 ## Public repositories
 
