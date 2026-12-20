@@ -8,7 +8,7 @@ Tile sheets as assets: generated autotile terrain sets, object tiles, and import
 
 ## Quick start
 
-Requirements: Node 24 or later (26 recommended), a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
+Requirements: Node 26 or later, a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
 
 ```sh
 npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-tiles@next

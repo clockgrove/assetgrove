@@ -51,11 +51,11 @@ permissions:
 # - pack: every leg runs both its check and its tests, on all three systems.
 # - search-bench: the search bench with the real SigLIP2 model, 10 to 12 minutes, which has never failed a
 #   change.
-# - node-floor: the five packed tarballs installed and run on Node 24.0.0, the floor `engines.node` names.
+# - node-floor: the five packed tarballs installed and run on Node 26.0.0, the floor `engines.node` names.
 # - reuse: the REUSE licence lint, which has never failed a change.
 #
 # The roll-up `ci`, the one required check, needs check, test, packs, every pack leg and, with full: true,
-# the search bench and the Node 24 floor job. The release suite's result also requires reuse.
+# the search bench and the Node 26 floor job. The release suite's result also requires reuse.
 #
 # The pnpm store is cached per system and lockfile. Only a push to main and the release suite save it; pull
 # requests and the merge queue restore it read-only, so a pull request can't plant a cache that main would
@@ -367,9 +367,9 @@ jobs:
             ${{ runner.temp }}/models
           key: search-bench-${{ hashFiles('bench/search/manifest.json', 'bench/search/inventory-full.csv', 'packages/assetgrove-search/src/model-manifest.json') }}
 
-  # node-floor: proves the five packed tarballs install and run on the floor `engines.node` (>=24) names:
+  # node-floor: proves the five packed tarballs install and run on the floor `engines.node` (>=26) names:
   # the CLI's --version, doctor --json, a scripted dry run and each pack's entry point (scripts/node-floor.ts).
-  # Development and CI run Node 26.15.0; this job packs there, then switches to 24.0.0. In the release suite
+  # Development and CI run Node 26.15.0; this job packs there, then switches to 26.0.0. In the release suite
   # only (full: true), as search-bench: adding it to every change is an owner decision.
   node-floor:
     if: inputs.full
@@ -406,10 +406,10 @@ jobs:
           done
           ls -l "$RUNNER_TEMP/release"
 
-      - name: Switch to Node 24.0.0, the published floor
+      - name: Switch to Node 26.0.0, the published floor
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.0.0
+          node-version: 26.0.0
           package-manager-cache: false
 
       - name: Run the packed release on the floor
@@ -424,7 +424,7 @@ jobs:
     timeout-minutes: 5
     steps:
       # With no pack, the pack job is skipped; once the list holds one, every leg must succeed.
-      - name: Require check, every test leg, every pack leg and, in the release suite, the search bench and the Node 24 floor
+      - name: Require check, every test leg, every pack leg and, in the release suite, the search bench and the Node 26 floor
         shell: bash
         env:
           CHECK: ${{ needs.check.result }}

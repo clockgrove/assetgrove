@@ -14,7 +14,7 @@ Assetgrove is free (MIT) and has no hosted service. You pay only the AI provider
 
 ## Requirements
 
-- Node 24 or later (26 recommended).
+- Node 26 or later.
 - Git with [Git LFS](https://git-lfs.com).
 - For paid steps, a provider key (such as [Vercel AI Gateway](https://vercel.com/docs/ai-gateway)) with a spend limit set on the provider's side.
 

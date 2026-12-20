@@ -198,7 +198,10 @@ const keyUsage = (bits: number, unused: number): pkijs.Extension =>
 async function keyId(key: CryptoKey): Promise<ArrayBuffer> {
   const spki = await webcrypto.subtle.exportKey("spki", key);
   const info = new pkijs.PublicKeyInfo({ schema: asn1js.fromBER(spki).result });
-  return webcrypto.subtle.digest("SHA-1", info.subjectPublicKey.valueBlock.valueHexView);
+  return webcrypto.subtle.digest(
+    "SHA-1",
+    new Uint8Array(info.subjectPublicKey.valueBlock.valueHexView),
+  );
 }
 
 async function certificate(input: {
@@ -265,7 +268,7 @@ export async function developmentSigner(stateDir: string): Promise<ContentSigner
   const chainPath = join(dir, "chain.pem");
   const keyPath = join(dir, "signer.key");
   if (!existsSync(chainPath) || !existsSync(keyPath)) {
-    pkijs.setEngine("node", new pkijs.CryptoEngine({ name: "node", crypto: webcrypto }));
+    pkijs.setEngine("node", webcrypto, webcrypto.subtle);
     const alg = { name: "ECDSA", namedCurve: "P-256" };
     const ca = await webcrypto.subtle.generateKey(alg, true, ["sign", "verify"]);
     const signer = await webcrypto.subtle.generateKey(alg, true, ["sign", "verify"]);

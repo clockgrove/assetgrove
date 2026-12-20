@@ -15,7 +15,7 @@ With a client that declares form elicitation:
 
 ## Setup
 
-Run `pnpm install` once. The server runs from the checkout with `node /abs/path/to/repo/src/cli.ts mcp` (Node 24 or later). Use absolute paths in every local config below. The steps carry the ids of [keys.md](keys.md)'s key handling.
+Run `pnpm install` once. The server runs from the checkout with `node /abs/path/to/repo/src/cli.ts mcp` (Node 26 or later). Use absolute paths in every local config below. The steps carry the ids of [keys.md](keys.md)'s key handling.
 
 Use your own developer settings ([settings.md](settings.md)): a provider key and a low run cap such as `--cap 0.10`. Generate one candidate (`candidates: 1`). Prepare a spec, a style bible and a target profile, and give `pick` a scratch target directory.
 

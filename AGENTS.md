@@ -4,7 +4,7 @@ These rules apply to every contributor, human or agent.
 
 ## Node
 
-Development uses Node 26.15.0, the version CI runs. Published packages support Node 24 or later.
+Development uses Node 26.15.0, the version CI runs. Published packages support Node 26 or later.
 
 ## Public repository
 
