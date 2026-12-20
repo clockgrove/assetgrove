@@ -266,12 +266,23 @@ test("each call reserves before it is made, so spend reported above the estimate
     imageSize: "1K",
   });
   const { edit } = defaultRoutes; // the strip's frames
-  // Each edit reserves its own forecast from the prompt and references it sends, within the route's bound.
-  const shown = lines.map((l) =>
-    l.includes(edit.model) ? /\$0\.3000.*\$([\d.]+) reservation/.exec(l) : null,
-  );
-  const reserved = Number(shown.find((m) => m)?.[1]);
-  assert.ok(reserved > 0 && reserved <= edit.estimatedCostUsd, `reserved ${reserved}`);
+  // Each edit reserves its own forecast from the prompt and references it sends (#1020).
+  const forecasts = provider.calls
+    .map((c) => c.request as ImageRequest)
+    .filter((r) => r.model === edit.model && r.prompt.includes("frame "))
+    .map((r) =>
+      imageForecastUsd(edit.imageModel!, {
+        promptBytes: Buffer.byteLength(r.prompt),
+        references: r.references.length + (r.mask !== undefined ? 1 : 0),
+        ...(r.languageImage?.imageSize !== undefined && { imageSize: r.languageImage.imageSize }),
+      }).toFixed(4),
+    );
+  const shown = lines.flatMap((l) => {
+    const m = l.includes(edit.model) ? /\$0\.3000, above its \$([\d.]+) reservation/.exec(l) : null;
+    return m ? [m[1]!] : [];
+  });
+  assert.ok(shown.length > 0, "an edit overrun is shown");
+  for (const amount of shown) assert.ok(forecasts.includes(amount), `reserved ${amount}`);
   assert.deepEqual(call.records[0]?.overrun, { model, reservedUsd, settledUsd: 0.3 });
 });
 
