@@ -352,6 +352,7 @@
   { "file": "test/release/stage-style.test.ts", "suite": "release" },
   { "file": "test/release/startup-imports.test.ts", "suite": "release" },
   { "file": "test/release/status.test.ts", "suite": "release" },
+  { "file": "test/release/storage-cache.test.ts", "suite": "release" },
   { "file": "test/release/storage.test.ts", "suite": "release" },
   { "file": "test/release/storage-doctor.test.ts", "suite": "release" },
   { "file": "test/release/storage-s3.test.ts", "suite": "release" },

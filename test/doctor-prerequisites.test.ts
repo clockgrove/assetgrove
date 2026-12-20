@@ -420,6 +420,8 @@ test("doctor checks the Git version for the git store and refuses store folders 
   const auth = { kind: "local" as const };
   const storage = (folder: string) => ({
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     stores: { m: { uri: pathToFileURL(folder).href, access: "read-write" as const, auth } },
     store: { use: "m" },
   });

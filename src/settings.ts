@@ -636,6 +636,11 @@ function complete(
           ]),
         ),
         repositories: file.storage.repositories ?? {},
+        fetch: file.storage.fetch ?? "explicit",
+        cache:
+          file.storage.cache?.maxBytes !== undefined
+            ? { maxBytes: file.storage.cache.maxBytes }
+            : {},
       },
     }),
   };

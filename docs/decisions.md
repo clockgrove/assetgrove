@@ -200,6 +200,21 @@ A store repository grows without bound, and a full clone would download every as
 
 - The adapter shells out to the `git` program. This is the recorded exception to "Dependencies": no Node Git library does partial clone (isomorphic-git has no `--filter`, and others wrap `git` itself), so a library would force a full clone.
 
+### The private-media cache is machine-wide and content-addressed
+
+Every clone on a machine shares one cache at `<stateDir>/storage/cache/sha256/<hex>`, so an object is downloaded once.
+
+- Bytes are hashed before they enter the cache or the working tree; a mismatch exits 6 `storage_checksum` and writes nothing. A corrupt cached copy is never served.
+- Last use is kept in `index.json`, not read from file access times: `noatime` mounts never update them.
+- Pins are machine-local (`pins.json` in the state directory) because what a machine keeps is its own choice, not the library's.
+- `storage.fetch` defaults to `explicit`, so no command reaches the network unasked; `on-demand` is opt-in. A preview never fetches.
+
+### The Git LFS presence check is hand-written
+
+`storage status --remote` and `doctor --remote` ask whether the Git host's LFS holds an object, with one LFS batch API `download` request that transfers no bytes (credentials from `git credential fill`).
+
+- This is a recorded exception to "Dependencies": there is no maintained npm client for the LFS batch API, and git-lfs has no presence-only command (`git lfs push --dry-run` does not ask the server; its other commands transfer bytes). A `file://` endpoint is looked up in its folder, and an ssh-only endpoint is `unknown`.
+
 ### Licence windows use the licence's time zone and fail closed
 
 The release gate's licence windows ([transform.md](transform.md#the-release-gate)):

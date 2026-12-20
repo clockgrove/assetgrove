@@ -1421,15 +1421,24 @@ export default {
       return { profile, target: join(work, "target") };
     },
   },
-  ...["storage_set", "storage_push", "storage_fetch"].map((tool) => ({
+  ...[
+    "storage_set",
+    "storage_push",
+    "storage_fetch",
+    "storage_status",
+    "storage_pin",
+    "storage_unpin",
+  ].map((tool) => ({
     tool,
     prepare: async (): Promise<Args> => {
       const profile = join(work, "library-profile.json");
       await writeFile(profile, JSON.stringify(syntheticProfile()));
       const target = join(work, "target");
-      return tool === "storage_set"
-        ? { target, profile, asset: "fern-shelter", level: "local" }
-        : { target, profile };
+      if (tool === "storage_set") return { target, profile, asset: "fern-shelter", level: "local" };
+      if (tool === "storage_pin" || tool === "storage_unpin") {
+        return { target, profile, asset: "fern-shelter" };
+      }
+      return { target, profile };
     },
   })),
   {

@@ -34,6 +34,7 @@ import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
 import { createGitAdapter, gitStoreAddress, gitStoreUri, redactAddress } from "./git-store.ts";
+import { cacheGet, cachePut } from "./storage-cache.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 
@@ -100,9 +101,18 @@ export interface StorageSettings {
   stores: Record<string, { uri: string; access: "read" | "read-write"; auth: StoreAuth }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
   repositories: Record<string, Visibility>;
+  /** Whether a command that needs an LFS pointer's bytes fetches them (`on-demand`) or makes no network call (`explicit`). */
+  fetch: "explicit" | "on-demand";
+  /** The size limit of the private-media cache under the state directory. */
+  cache: { maxBytes?: number };
 }
 
-export const EMPTY_STORAGE: StorageSettings = { repositories: {}, stores: {} };
+export const EMPTY_STORAGE: StorageSettings = {
+  repositories: {},
+  stores: {},
+  fetch: "explicit",
+  cache: {},
+};
 
 const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be a variable name");
 
@@ -149,6 +159,8 @@ export const storageSettingsSchema = z
     store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
     stores: z.record(z.string().min(1), storeEntrySchema).optional(),
     repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
+    fetch: z.enum(["explicit", "on-demand"]).optional(),
+    cache: z.strictObject({ maxBytes: z.number().int().nonnegative().optional() }).optional(),
   })
   .superRefine((storage, ctx) => {
     // An identity is shown in output: no store's id variable may hold another's secret or token.
@@ -843,14 +855,17 @@ export interface FetchResult {
 
 /**
  * Writes each file missing here, or here with other bytes, from the store, verified against its
- * sha256 first; `beforeWrite` may refuse the paths before the store is touched. Objects the store
- * lacks exit 6 `storage_missing`, ones that do not match exit 6 `storage_checksum`; either writes
- * nothing. With `dryRun` only local files are read and the store is never opened.
+ * sha256 first; `beforeWrite` may refuse the paths before the store is touched. The store is
+ * resolved (its setting checked) whenever a file is needed, even one the machine cache holds, and
+ * opened only when the cache lacks one. Objects the store lacks exit 6 `storage_missing`, ones that
+ * do not match exit 6 `storage_checksum`; either writes nothing, the cache's index included. With
+ * `dryRun` only local files are read and the store is neither resolved nor opened.
  */
 export async function fetchFromStore(
-  open: () => Promise<Pick<OpenedStore, "store">>,
+  resolveTarget: () => { open(): Promise<Pick<OpenedStore, "store">> },
   files: ResolvedFile[],
   beforeWrite: (paths: string[]) => void = () => {},
+  stateDir?: string,
   options: { dryRun?: boolean } = {},
 ): Promise<FetchResult> {
   const present = files.filter(
@@ -871,18 +886,37 @@ export async function fetchFromStore(
       : null;
     return { fetched: [], present: held, objects, bytes };
   }
-  const { store } = await open();
+  const target = resolveTarget();
   const absent: string[] = [];
   const wrong: string[] = [];
   const bytes = new Map<string, Uint8Array>();
-  for (const f of needed) {
-    try {
-      if (!bytes.has(f.sha256)) bytes.set(f.sha256, await store.get(f.sha256));
-    } catch (error) {
-      if (!isStoreError(error) || (error.kind !== "not_found" && error.kind !== "hash_mismatch")) {
-        throw storeErrorOf(error);
+  const cached = new Map<string, number>();
+  if (stateDir !== undefined) {
+    for (const f of needed) {
+      const hit = bytes.has(f.sha256) ? undefined : cacheGet(stateDir, f.sha256);
+      if (hit) {
+        bytes.set(f.sha256, hit);
+        cached.set(f.sha256, hit.byteLength);
       }
-      (error.kind === "not_found" ? absent : wrong).push(f.abs);
+    }
+  }
+  if (needed.some((f) => !bytes.has(f.sha256))) {
+    const { store } = await target.open();
+    for (const f of needed) {
+      try {
+        if (bytes.has(f.sha256)) continue;
+        const got = await store.get(f.sha256);
+        if (sha256(got) !== f.sha256) wrong.push(f.abs);
+        else bytes.set(f.sha256, got);
+      } catch (error) {
+        if (
+          !isStoreError(error) ||
+          (error.kind !== "not_found" && error.kind !== "hash_mismatch")
+        ) {
+          throw storeErrorOf(error);
+        }
+        (error.kind === "not_found" ? absent : wrong).push(f.abs);
+      }
     }
   }
   if (absent.length > 0) {
@@ -898,6 +932,10 @@ export async function fetchFromStore(
       `the store's copy does not match the card's sha256: ${wrong.join(", ")}`,
       wrong,
     );
+  }
+  if (stateDir !== undefined) {
+    const fresh = new Map([...bytes].filter(([hex]) => !cached.has(hex)));
+    cachePut(stateDir, fresh, new Date(), cached);
   }
   for (const f of needed) {
     mkdirSync(dirname(f.abs), { recursive: true });

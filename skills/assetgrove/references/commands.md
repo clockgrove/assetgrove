@@ -138,18 +138,18 @@ CLI only, at a terminal (else exit 2): asks for each key `doctor` lists, hidden,
 ### `doctor`
 
 ```text
-doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--harness <harness>] [--providers <adapterId,...>] [--json]
+doctor [--profile <profile.json>] [--target <target directory>] [--offline] [--remote] [--harness <harness>] [--providers <adapterId,...>] [--json]
 ```
 
 Run before `init`. Returns `prerequisites` `{id, status, blocks, detail, fix}`: `status` `ok`, `missing` or `unsupported`; `blocks` `now` (for `init`), `push` (`git-lfs-hooks`: init's `lfsHooks`), `pack:<package>` or `provider:<id>`; `fix` `null` when ok. Ids: `git-repository`, `git-lfs`, `git-lfs-hooks`, `node`, `pack:<package>`, `provider-key:<id>`, `host:<host>` (a pack's download origin; `--offline` skips). An unloadable pack stops nothing.
 
 Also `server` `{from, startedAt, version}` (`from: "cli"`: the shell's, not the server's), `harness` `{id, source}` and `keys` `{provider, keyEnv, keySeen, signUpUrl, keyUrl, fix}` (`--providers` adds unlisted adapters), never a key's value; `fix` names `key:<harness>.plugin-registered` and its reconnect.
 
-`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories).
+`--profile` adds `findings` `{code, path, line?, problem, correction, presets}` and `errors` (failed preset doctors). Codes: `lfs-rules-outdated` (run `init` again), `provider-account` (plan refused or unreadable) and `restricted-media-tracked` (private or local media in public repositories). `--remote` (network; profile defaults to the target's) adds `storage-cold` (a store lacks the current version), `storage-denied` and `storage-remote-failed`. Prerequisite `storage-cache` reports the cache's size against its limit.
 
 `ready` `{now, blocking, fixes}`: `now` false if a `now` prerequisite fails, exiting 2 `not_ready`; `fixes` ordered. `later` `[{id, blocks, fix}]`: the others failing. No model call; read-only.
 
-MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `harness`, `providers`.
+MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `remote`, `harness`, `providers`.
 
 ## Generating
 
@@ -773,6 +773,36 @@ storage whoami [--target <target directory>] [--remote] [--probe-write] [--json]
 Shows the identity the store uses and what it may do: `uri` (any password removed), `scheme`, `identity`, `auth`, `access`, `store`, `credentialSource` (variable names only), and each operation's state with how it was learned. `--remote` probes `has`, `get` and `list`; `--probe-write` writes one fixed object (`probe`, with `present`: whether it was already in place); a read-only MCP server does not offer it. A denial that may hide a missing object carries `mayBeAbsent`.
 
 MCP tool: `storage_whoami`, arguments `target`, `remote`, `probeWrite`.
+
+### `storage status`
+
+```text
+storage status [--remote] [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Shows each asset's media files: `hydrated`, `pointer` or `missing`, whether the machine cache holds it (`cached`) and whether it is `pinned`, plus the cache's size and limit. `--remote` asks the store each asset's level sends it to (network) and adds `remote`: `held`, `missing`, `denied`, `unknown` or `none`.
+
+MCP tool: `storage_status`, arguments `remote`, `target`, `profile`.
+
+### `storage pin`
+
+```text
+storage pin <asset> [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Marks the asset's media objects (each sha256) to stay on this machine, in `<stateDir>/storage/pins.json`.
+
+MCP tool: `storage_pin`, arguments `asset`, `target`, `profile`.
+
+### `storage unpin`
+
+```text
+storage unpin <asset> [--target <target directory>] [--profile <profile.json>] [--json]
+```
+
+Removes the marks `storage pin` set for the asset's media.
+
+MCP tool: `storage_unpin`, arguments `asset`, `target`, `profile`.
 
 ## Transform and deliver
 
