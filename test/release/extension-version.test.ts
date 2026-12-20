@@ -72,31 +72,16 @@ test("a valid v3 pack whose range admits core loads", async () => {
   assert.equal(r.imported, true);
 });
 
-test("a pack with api 1 is refused before import with a clear message naming api 3", async () => {
-  const r = await load({ assetgrove: { api: 1, entry: "./index.js" }, ...peer(">=0.0.0") });
-  assert.equal(r.error?.code, "extension_refused");
-  assert.match(r.error!.message, /extensions\[0\] "pack-version-\d+" of settings\.json/);
-  assert.match(r.error!.message, /api 1 is the pre-0\.3 contract.*rebuild the pack against api 3/);
-  assert.match(r.error!.message, /speaks api 3/);
-  assert.equal(r.imported, false);
-});
-
-test("a pack with api 2, the contract before the audio call kind, is refused naming api 3", async () => {
-  const r = await load({ assetgrove: { api: 2, entry: "./index.js" }, ...peer(">=0.0.0") });
-  assert.equal(r.error?.code, "extension_refused");
-  assert.match(
-    r.error!.message,
-    /api 2 is the contract before the audio call kind.*rebuild the pack against api 3/,
-  );
-  assert.match(r.error!.message, /speaks api 3/);
-  assert.equal(r.imported, false);
-});
-
 test("an unknown api is refused before import, naming the versions core speaks", async () => {
-  for (const api of [4, "3", null]) {
+  for (const api of [1, 2, 4, "3", null]) {
     const r = await load({ assetgrove: { api, entry: "./index.js" }, ...peer(">=0.0.0") });
     assert.equal(r.error?.code, "extension_refused", String(api));
-    assert.match(r.error!.message, /does not speak api .*; it speaks api 3/);
+    assert.match(
+      r.error!.message,
+      new RegExp(
+        `declares extension api ${JSON.stringify(api) ?? "\\(none\\)"}: this Assetgrove does not speak api .*; it speaks api 3`,
+      ),
+    );
     assert.equal(r.imported, false);
   }
 });
