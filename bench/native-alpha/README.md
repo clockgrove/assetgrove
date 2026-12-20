@@ -1,6 +1,6 @@
 # Native alpha against matting on Nano Banana 3 (#1013)
 
-`node scripts/native-alpha-sample.ts` makes #914's 20 test 1 subjects (`bench/best-vs-best/sprite`) twice per arm on the `still` default, `google/gemini-nano-banana-3` at 1:1 and 1K. Both arms use one prompt: #913's pixel-art ask (48 px art in a 96 px frame) on a plain background.
+The sample made #914's 20 test 1 subjects (`bench/best-vs-best/sprite`) twice per arm on the `still` default, `google/gemini-nano-banana-3` at 1:1 and 1K. Both arms use one prompt: #913's pixel-art ask (48 px art in a 96 px frame) on a plain background.
 
 - `native`: the route with `nativeAlpha`, so the call asks for a transparent background. Stage keeps the alpha and would matte an opaque answer.
 - `matting`: no background asked (the route before #1013); stage removes the background.

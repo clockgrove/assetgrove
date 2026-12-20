@@ -40,7 +40,7 @@ Node 26.15.0 with pnpm ([decisions](docs/decisions.md#language-and-tooling)). Ru
 
 ### Git LFS
 
-A clone fetches only what `.lfsconfig` includes: test fixtures and docs. `bench/` and new folders stay pointers. Fetch one: `git lfs pull -I "bench/<name>/**" -X ""`. Benchmarks commit scripts to `scripts/`, results and images to `bench/<name>/`. `pnpm check` caps the default fetch (`scripts/lfs-budget.ts`).
+A clone fetches only what `.lfsconfig` includes: test fixtures and docs. `bench/` and new folders stay pointers. Fetch one: `git lfs pull -I "bench/<name>/**" -X ""`. Results and images that a doc cites live in `bench/<name>/`. `pnpm check` caps the default fetch (`scripts/lfs-budget.ts`).
 
 Docs whose commands a test runs:
 
@@ -54,3 +54,14 @@ Skills follow the Agent Skills format. `test/skills.test.ts` checks those under 
 - The `description` is at most 1,024 characters.
 - `SKILL.md` is under 500 lines; detail goes in linked reference files.
 - Each command has a `### <name>` section in `references/commands.md` (the search pack's for search-only commands). It names exactly its flags, its MCP tool and that tool's arguments. A new command or flag updates the skill in the same change.
+
+### Scripts
+
+A file belongs in `scripts/` only when at least one of these calls it:
+
+- a `package.json` script, in core or a pack;
+- a workflow under `.github/workflows/`;
+- a test;
+- a command that a doc tells a person to run, in `docs/`, a README, `AGENTS.md` or this file.
+
+A one-off bench or probe does not belong in the repository; its results may stay in `bench/<name>/` while a doc cites them. A kept script reads no `PENDULUM_*` variable, and reads model keys by the names [docs/keys.md](docs/keys.md) gives.

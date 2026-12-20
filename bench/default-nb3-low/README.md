@@ -1,9 +1,6 @@
 # The new lookdev and turnaround default, live (#1020)
 
-One call per operation on the default route with no route settings: `google/gemini-nano-banana-3` at 1024x1024 with `thinkingLevel: "low"`. Each candidate was scored by the checks #1015's bench uses ([README](../nb3-lookdev-turnaround/README.md)). Every paid call reserved against the bench's cap and ledger first (`openBench` in `scripts/best-vs-best-lib.ts`).
-
-    node scripts/nb3-lookdev-turnaround.ts lookdev live
-    node scripts/nb3-lookdev-turnaround.ts turnaround live
+One call per operation on the default route with no route settings: `google/gemini-nano-banana-3` at 1024x1024 with `thinkingLevel: "low"`. Each candidate was scored by the checks #1015's bench uses ([README](../nb3-lookdev-turnaround/README.md)). Every paid call reserved against the bench's cap and ledger first.
 
 Both ran on 2026-12-12, and each passed on its first subject:
 

@@ -43,15 +43,13 @@ function fixture(change: Record<string, string>, main?: Record<string, string>) 
   return { dir, base };
 }
 
-function budget(dir: string, base?: string) {
-  const env = { ...process.env };
-  delete env.PENDULUM_BASE_SHA;
-  if (base !== undefined) env.PENDULUM_BASE_SHA = base;
-  const run = spawnSync(process.execPath, [script], { cwd: dir, env, encoding: "utf8" });
+function budget(dir: string, base?: string, ...extra: string[]) {
+  const args = base === undefined ? extra : ["--base", base, ...extra];
+  const run = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8" });
   return { status: run.status, output: run.stdout + run.stderr };
 }
 
-test("a change within 0.5 × production + 150 test lines passes against PENDULUM_BASE_SHA", () => {
+test("a change within 0.5 × production + 150 test lines passes against --base <sha>", () => {
   const { dir, base } = fixture({
     "packages/p/src/b.ts": lines(100),
     "packages/p/test/b.test.ts": lines(200),
@@ -60,6 +58,7 @@ test("a change within 0.5 × production + 150 test lines passes against PENDULUM
   });
   const run = budget(dir, base);
   assert.equal(run.status, 0, run.output);
+  assert.equal(budget(dir, undefined, "--bogus").status, 2);
   assert.match(run.output, /net test lines 200, net production lines 100, limit 200/);
 });
 

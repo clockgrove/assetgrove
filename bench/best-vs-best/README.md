@@ -6,11 +6,6 @@ The first run was on 2026-12-10. An audit found tests 1 to 4 unsound. The walk p
 
 ## The bench
 
-- `scripts/best-vs-best.ts`: the six tests, their arms and their checks. `node scripts/best-vs-best.ts <test> [generate|check|h2h|all]` makes, checks and judges only what is missing. #987's `margin` and `graded` steps re-judge committed candidates and make no image.
-- `scripts/best-vs-best-lib.ts`: the bench's own settings, caps and ledger on the relay, per-call records, the judge and the head-to-head, forced pick and graded.
-- `scripts/best-vs-best-margin.ts`: #987's graded scale, the margin and the win/tie rule.
-- `scripts/best-vs-best-report.ts`: each test's `table.md`, `summary.json`, `contact.png` and `spot-check.md`.
-
 The judge for every decision check and head-to-head is `perplexity/pplx-decider-v1.2`. #870 re-judged #867's walk sheets on two newer decision models and no verdict moved, which supports keeping today's judge.
 
 **Head-to-head.** The judge sees both arms' candidates for one subject and picks the better game asset for that subject's own ask (recorded with each result). It is asked twice, once in each image order. A win counts only when both orders agree; otherwise the subject is a tie. This forced pick is the committed `headToHead` of each test. #987 adds the graded head-to-head and its margin, below. A small candidate is scaled up by a whole factor, nearest pixel, and a transparent one is laid over a backdrop, since a model reads only an image's colour channels.

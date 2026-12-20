@@ -1,10 +1,10 @@
-# Dependabot PRs that need no review join the merge queue by themselves (Kirk, 2026-11-09: App token + review).
+# Dependabot PRs that need no review join the merge queue by themselves (an App token, and a review for everything else).
 # Hourly on the default branch, never on a PR event, no checkout. With a Pendulum App installation token scoped to this
 # repository, it queues an open Dependabot PR only when it is not a draft, every commit is Dependabot's, it comes from
 # the minor-and-patch group or a security group with no major update, its ecosystem is not github-actions, and it
 # changes nothing under .github/ (the App has no workflows permission). The required checks and the merge queue still
 # decide. Everything else waits for a person's review. Without the Pendulum App secrets (a repository that is not a
-# Pendulum adopter) the job does nothing. Part of the clockgrove repository standard (~/work/ops/repo-standard.sh).
+# Pendulum adopter) the job does nothing. Part of the clockgrove repository standard.
 name: Dependabot auto-merge
 on:
   schedule:

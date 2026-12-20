@@ -1,7 +1,7 @@
 // The test budget: `pnpm test:budget`. Fails when a change's net test lines exceed half its net
 // production lines plus 150: tests > 0.5 × max(0, production) + 150. Test lines are text files under
 // test/ and packages/*/test, production lines those under src/ and packages/*/src, both net
-// (added − deleted) from the merge-base of PENDULUM_BASE_SHA (else origin/main) and HEAD against the
+// (added − deleted) from the merge-base of `--base <ref>` (else origin/main) and HEAD against the
 // working tree: `git diff --numstat` covers staged and unstaged changes, and untracked files that are
 // not ignored count as all added. It runs no tests. Exceptions exist only as owner-decision entries in
 // test-budget.json: `{"exceptions": [{"decision": "...", "paths": ["test/dir/", "test/a.test.ts"]}]}`,
@@ -53,7 +53,10 @@ const excepted = (path: string, exceptions: Exception[]) =>
 
 const cwd = process.cwd();
 const exceptions = readExceptions(join(cwd, "test-budget.json"));
-const base = process.env.PENDULUM_BASE_SHA || "origin/main";
+const args = process.argv.slice(2);
+if (args.length > 0 && (args[0] !== "--base" || !args[1] || args.length > 2))
+  fail(`unknown argument: ${args.join(" ")} (usage: test-budget [--base <ref>])`);
+const base = args[1] ?? "origin/main";
 const git = (...args: string[]) =>
   spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 const mergeBase = git("merge-base", base, "HEAD");

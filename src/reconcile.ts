@@ -51,7 +51,6 @@ export const RECONCILE_FILE = "reconcile.jsonl";
 export const RUN_RECONCILE_STATE_FILE = "reconcile-state.json";
 /** A pending lookup still unanswered this many hours after its run resolves as `failed`, unless `reconcile.pendingMaxAgeHours` says otherwise. */
 export const DEFAULT_PENDING_MAX_AGE_HOURS = 24;
-export const PENDING_MAX_AGE_MS = DEFAULT_PENDING_MAX_AGE_HOURS * 60 * 60 * 1000;
 
 export type ReconcileStatus = "unavailable" | "reconciled" | "pending" | "held" | "failed";
 

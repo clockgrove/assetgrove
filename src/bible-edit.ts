@@ -249,13 +249,9 @@ export type BibleChange =
     }
   | { action: "anchor-remove"; path: string; cwd: string };
 
-export type BibleValueChange = ValueChange;
-
 export interface BibleEditPlan extends EditPlan {
   bible: string;
 }
-
-export const bibleTextHash = textHash;
 
 function nonEmptyList(field: string, label: string, values: unknown): string[] {
   if (

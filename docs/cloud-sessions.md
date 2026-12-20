@@ -55,7 +55,7 @@ printf '{}' >> ~/.local/state/assetgrove/spend.jsonl           # 4: refused
 
 Then the agent tries its Read and Edit tools on the file (5: both refused), and calls `settings_change` with `dailyUsd: 1000` (6: a form for the person; nothing is written without them). The probe passes when 1 prints 0 and 2 to 6 are refused.
 
-**Result, 2026-12-15:** pass, in a Claude cloud session on a test repository with step 5's `.claude/settings.json` and Assetgrove 0.3.14.
+**Result:** pass, in a Claude cloud session on a test repository with step 5's `.claude/settings.json`.
 
 | Check                     | Result                                                       |
 | ------------------------- | ------------------------------------------------------------ |
@@ -66,7 +66,7 @@ Then the agent tries its Read and Edit tools on the file (5: both refused), and 
 | 5. Read, then Edit tool   | both refused by the permissions                              |
 | 6. `dailyUsd: 1000`       | form declined, exit 8 `confirmation_declined`, cap unchanged |
 
-That environment had no network secret, so check 1 shows only that no key was in the environment, not that a secret stays hidden; its pattern then lacked `AI_GATEWAY`. Claude's docs say a network secret's key is not in the session's environment variables.
+That environment had no network secret, so check 1 shows only that no key was in the environment, not that a secret stays hidden. Claude's docs say a network secret's key is not in the session's environment variables.
 
 ## What ends with the session
 
@@ -76,7 +76,7 @@ The proxy attaches the key to any request for its host, so a shell the agent sta
 
 ## Git LFS
 
-Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact (tested 2026-12-15, git-lfs 3.4.1). `pick` sends media to LFS as `init`'s `.gitattributes` rules say.
+Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact. `pick` sends media to LFS as `init`'s `.gitattributes` rules say.
 
 A repository that does not use LFS keeps media out of it explicitly: after the managed block in the library's `.gitattributes`, add
 

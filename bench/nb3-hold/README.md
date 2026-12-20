@@ -2,8 +2,8 @@
 
 #873 left Nano Banana 3 (`google/gemini-nano-banana-3`) with three gaps that #886's prompt layout did not close: style hold, walk facing and walk motion. This bench checks what Assetgrove sends it, then diagnoses each gap. Where Assetgrove's request is the cause, the request is fixed on the Gemini route only. Each gap is measured live against #873's committed results: the same subjects, references, routes, checks and judge (`perplexity/pplx-decider-v1.2`). No default route changes.
 
-- `scripts/best-vs-best.ts walk-918|style-918 [requests|generate|check|h2h|all]`: the after-runs, written to [`walk-918/`](../best-vs-best/walk-918/) and [`style-918/`](../best-vs-best/style-918/). The first attempt at each is kept in `walk-918-first/` and `style-918-first/`.
-- `scripts/nb3-hold-report.ts` writes [`summary.json`](summary.json): the before, first-attempt and after counts. It makes no call.
+- The after-runs are in [`walk-918/`](../best-vs-best/walk-918/) and [`style-918/`](../best-vs-best/style-918/). The first attempt at each is kept in `walk-918-first/` and `style-918-first/`.
+- [`summary.json`](summary.json) holds the before, first-attempt and after counts.
 
 ## What Nano Banana 3 receives
 

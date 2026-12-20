@@ -388,12 +388,6 @@ export function policyPartsOf(plan: WorkPlan): PromptPart[] | undefined {
   return policyTexts.get(plan);
 }
 
-/** The prompt text a plan's prompt-policy job decides on, joined; undefined when it has none. */
-export function policyTextOf(plan: WorkPlan): string | undefined {
-  const parts = policyTexts.get(plan);
-  return parts && partsText(parts);
-}
-
 /** The sha256 of a file, or undefined when it cannot be read. */
 async function hashIfReadable(path: string): Promise<string | undefined> {
   try {
