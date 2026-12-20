@@ -1,5 +1,5 @@
 /**
- * Where the marks of `use: local` (#939) come from beyond the bibles a command loads itself: the
+ * Where the marks of `use: local` come from beyond the bibles a command loads itself: the
  * project's own bible, registered when a command starts, so a command run without naming that
  * bible still refuses to send an image it marks; and the media file of each library asset a bible's
  * style reference marks local, so a command that sends that file by path is refused too.

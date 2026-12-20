@@ -150,7 +150,7 @@ export interface ProviderAdapter {
    */
   embedsModel?: (model: string) => boolean;
   /**
-   * With `mask`, which models take a mask beside the image they edit (#1014); every model when
+   * With `mask`, which models take a mask beside the image they edit; every model when
    * absent. A route to another model edits the whole image, as a route without `mask` does.
    */
   masksModel?: (model: string) => boolean;
@@ -210,11 +210,11 @@ export const gatewayAdapter: ProviderAdapter = {
   keyAttachable: true,
   routesUpstream: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
-  // Gemini image models (#862), served as language models that return images.
+  // Gemini image models, served as language models that return images.
   modelRoutes: GATEWAY_MODEL_ROUTES,
   // Through the gateway only Google's multimodal embedding model takes images (src/gateway/vercel.ts).
   embedsModel: (model) => /^google\/gemini-embedding-2(-[a-z0-9.-]+)?$/.test(model),
-  // Only Nano Banana 3 takes an opaque base and a binary mask (#1014, `bench/nb3-mask/`).
+  // Only Nano Banana 3 takes an opaque base and a binary mask (`bench/nb3-mask/`).
   masksModel: (model) => MASKED_IMAGE_MODELS.has(model),
   create: (c) =>
     new VercelGateway({
@@ -233,7 +233,7 @@ export const gatewayAdapter: ProviderAdapter = {
 };
 
 /**
- * OpenRouter (#1151), a peer of the gateway through its official SDK (src/gateway/openrouter.ts):
+ * OpenRouter, a peer of the gateway through its official SDK (src/gateway/openrouter.ts):
  * still images, edits and references, vision, typed decisions and audio (sound effects and ambience
  * on Seed Audio, music tracks on Lyria 4 as a model route). Paid; each call settles at the cost OpenRouter reports, else the generation's
  * recorded cost, which `spend reconcile` also looks up. Its `key-budget` limit is verified against

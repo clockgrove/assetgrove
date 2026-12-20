@@ -155,7 +155,7 @@ function turnaroundLayout4(bounds: SubjectBounds | undefined): TurnaroundLayout 
   return { columns: 2, rows: 2, size: "1024x1024" };
 }
 
-/** A subject whose depth is under this share of its width is flat (owner decision, #645). */
+/** A subject whose depth is under this share of its width is flat. */
 export const FLAT_DEPTH_RATIO = 0.1;
 
 /**
@@ -209,7 +209,7 @@ function cellShape(layout: TurnaroundLayout, routeSize: string | undefined): str
 /**
  * The cells in pixels, from the layout's size or else the route's: each cell's size, where the
  * invisible borders between cells fall, and the box inside each cell a figure keeps to with
- * `CELL_MARGIN` clear on every side. None when no size is known. On a `tiered` route (#1020), whose
+ * `CELL_MARGIN` clear on every side. None when no size is known. On a `tiered` route, whose
  * model draws at its size tier rather than at the size's pixels, the same as shares of the sheet.
  */
 function cellGeometry(
@@ -305,7 +305,7 @@ export function turnaroundRoute<R extends Route>(
 ): R {
   const size = layout?.size;
   if (size === undefined || size === route.size) return route;
-  // Nano Banana 3 is priced by its size tier (#1020): its worst case at the new size.
+  // Nano Banana 3 is priced by its size tier: its worst case at the new size.
   if (route.imageModel !== undefined && tierForecast(route)) {
     const sized = { ...route, size };
     const worst = imageCallEstimateUsd(sized, route.imageModel.maxReferences);
@@ -683,7 +683,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       let states: FilteringState[] = [];
       let row: { number: number; images: Raster[] } | undefined;
       try {
-        // Other settings than asked fail the candidate's `output-settings` check (#915).
+        // Other settings than asked fail the candidate's `output-settings` check.
         const { value: image, mismatches } = await collectOutputMismatches(() =>
           collectCalls(calls, () => call.image(TURNAROUND_OPERATION, prompt, photos, seed)),
         );
@@ -735,7 +735,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       return { candidate, states, row };
     }),
   );
-  // Only a passing candidate can be picked, so only its comparison picture is written (#1079).
+  // Only a passing candidate can be picked, so only its comparison picture is written.
   const passing = new Set<number>();
   for (const { candidate, states, row } of ran) {
     for (const state of states) filtering.set(state.check, state);

@@ -103,7 +103,7 @@ export async function searchCall(
     dir,
     stateDir: ctx.settings.stateDir,
     settings,
-    // What a hosted embedder would receive leaves out every image marked use: local (#939).
+    // What a hosted embedder would receive leaves out every image marked use: local.
     ...(settings.embedder === "route" &&
       embedder !== undefined && {
         sendsTo: `${embedder.route}:${EMBED_OPERATION}:${embedder.model}`,
@@ -331,7 +331,7 @@ async function paidEmbedder(
 }
 
 /**
- * Whether a find takes its plan step: --outliers always (it asks style-outlier decisions, #366),
+ * Whether a find takes its plan step: --outliers always (it asks style-outlier decisions),
  * any other find only with a hosted embedder. A hosted find without words or an image file still
  * brings the index up to date first (design 7.4), so it forecasts and confirms the images that
  * adds; with nothing to embed or judge it pays nothing and asks nothing.
@@ -456,7 +456,7 @@ export async function runFind(
 }
 
 /**
- * The plan step of find --outliers (#366): the slot's free ranking of the set, the members asked
+ * The plan step of find --outliers: the slot's free ranking of the set, the members asked
  * about (the most distant, at most five) with their images, the contact sheet of the typical
  * members, the bible's style text, and one style-outlier decision per member asked about.
  */
@@ -509,7 +509,7 @@ async function prepareOutliers(args: FindArgs & { outliers: string }, ctx: RunCo
       : [];
   const work = await buildWorkPlan(findCommand, args, {
     inputs: [],
-    // The judged members and the typical sheet's: a media file marked local is refused (#939).
+    // The judged members and the typical sheet's: a media file marked local is refused.
     sends:
       pending.length > 0 ? resolved.flatMap((m) => (m.image ? [{ path: m.image.path }] : [])) : [],
     jobs,
@@ -621,7 +621,7 @@ async function findPlan(args: FindArgs, ctx: RunContext) {
     query.like !== undefined && "image" in query.like
       ? { "search/like": createHash("sha256").update(query.like.image).digest("hex") }
       : {};
-  // A --like image file is sent to the hosted embedder: one the bible marks local is refused (#939).
+  // A --like image file is sent to the hosted embedder: one the bible marks local is refused.
   const sends =
     args.like !== undefined && !args.like.startsWith("asset://") ? [{ path: args.like }] : [];
   return hostedPlan(findCommand, args, ctx, { find: query }, like, sends);

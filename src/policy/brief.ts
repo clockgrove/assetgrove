@@ -1,5 +1,5 @@
 /**
- * The brief policy's model check (#324): whether free text asks to change or ignore a protected
+ * The brief policy's model check: whether free text asks to change or ignore a protected
  * field of the style bible (its palette, a character's identity text, the audience, the
  * proportions) or to show something a content limit forbids. It is read by a model, never matched
  * by word patterns: one Boolean decide call on the `brief-policy` operation (the decisions role)

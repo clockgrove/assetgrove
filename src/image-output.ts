@@ -1,5 +1,5 @@
 /**
- * What an image call asks of its output and what came back (#915). Every image route states each
+ * What an image call asks of its output and what came back. Every image route states each
  * output-shaping option its model takes, or names in `Route.unstatedOutput` the ones it cannot and
  * why. After each call the asked settings are compared with the returned image (its pixel size,
  * transparency and format) and with the provider's own report where it gives one; both go into the
@@ -33,7 +33,7 @@ export interface RequestedOutput {
   quality?: string;
   background?: string;
   outputFormat?: string;
-  /** The thinking level the call asks of its model (#1020), checked as its size is. */
+  /** The thinking level the call asks of its model, checked as its size is. */
   thinkingLevel?: string;
 }
 
@@ -79,7 +79,7 @@ function responseFormatBackground(route: Pick<Route, "providerOptions">): string
 }
 
 /**
- * The route as a cut-out still sends it (#1013): on a route with `nativeAlpha` whose model draws a
+ * The route as a cut-out still sends it: on a route with `nativeAlpha` whose model draws a
  * transparent background, its `responseFormat` image entry asks `background: "transparent"`;
  * undefined on any other route, which asks as it always did.
  */
@@ -101,7 +101,7 @@ export function nativeAlphaRoute(route: Route): Route | undefined {
 
 /**
  * The thinking level a route asks of its model, `providerOptions.google.thinkingConfig.thinkingLevel`
- * (#1020); absent when it asks none.
+ *; absent when it asks none.
  */
 export function thinkingLevelOf(route: {
   providerOptions?: Record<string, Record<string, unknown>>;
@@ -258,7 +258,7 @@ export function describeMismatches(mismatches: readonly OutputMismatch[]): strin
 }
 
 /**
- * An image call whose output differs from what it asked (#915), refused where its flow has no
+ * An image call whose output differs from what it asked, refused where its flow has no
  * candidate check to fail. The call is recorded and settled first: its cost and provenance stay.
  */
 export class OutputSettingsError extends ProviderError {
@@ -318,7 +318,7 @@ export function outputSettingsReason(mismatches: readonly OutputMismatch[]):
 }
 
 /**
- * An images-API model's token prices (#915): what one call can cost from its prompt, its references,
+ * An images-API model's token prices: what one call can cost from its prompt, its references,
  * its size and its quality. Output tokens grow with the image's area.
  */
 export interface ImagePricing {

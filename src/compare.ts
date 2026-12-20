@@ -23,7 +23,7 @@ export const COMPARE_SHEET_FILE = "compare.png";
  * added. The figure is every pixel not fully transparent in either image and, when the version
  * before has a one-colour opaque border (a turntable render's backdrop), not within the tolerance
  * of that backdrop colour in both images. So a small figure on a large canvas, transparent or
- * opaque, is measured against itself (#376).
+ * opaque, is measured against itself.
  */
 export const OUTSIDE_CHANGE_LIMIT = 0.05;
 /** A pixel counts as changed when a channel differs by more than this (of 255). */

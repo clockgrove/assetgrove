@@ -66,7 +66,7 @@ export function planFlicker(
  * provider treats transparent pixels (often dropping alpha and showing the colour left under a
  * matte's holes) cannot pass for a marking. A frame under `MIN_DECISION_EDGE` on a side is
  * enlarged with crisp edges first, as the identity call does: some decision models reject small
- * images (#27).
+ * images.
  */
 export function frameReference(raster: Raster, n: number): LoadedReference {
   const bytes = encodeModelPng(flattenFrame(raster));

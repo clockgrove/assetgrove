@@ -1,5 +1,5 @@
 /**
- * Which view each approved reference of a 3D request shows (#325), for generation and look-dev
+ * Which view each approved reference of a 3D request shows, for generation and look-dev
  * alike. A `view` the bible declares on the reference wins; otherwise a typed choice decision is
  * shown the image and its role and chooses among the views below. The answer is cached by the
  * image's sha256: in memory for the run and, when the command has a state directory, in
@@ -144,7 +144,7 @@ export class ReferenceViewCache {
   readonly #pending = new Map<string, Promise<CachedView>>();
   readonly #order: AskOrder | undefined;
 
-  /** With an `order`, the lowest-indexed candidate that asks makes each decision (#878). */
+  /** With an `order`, the lowest-indexed candidate that asks makes each decision. */
   constructor(stateDir?: string, order?: AskOrder) {
     this.#dir = stateDir !== undefined ? join(stateDir, "reference-views") : undefined;
     this.#order = order;

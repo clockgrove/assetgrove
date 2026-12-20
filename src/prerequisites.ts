@@ -1,5 +1,5 @@
 /**
- * What `doctor` checks before `init` (issue #934): every prerequisite of the next step and of each
+ * What `doctor` checks before `init`: every prerequisite of the next step and of each
  * later feature, in one list. Read-only and free: Git is only asked, a provider's key variable is
  * checked for presence (never read out), and a pack's download origins get one `HEAD` each.
  */

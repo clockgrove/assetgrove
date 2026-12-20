@@ -1,5 +1,5 @@
 /**
- * Which members of a set are drawn in a different style (#366, design section 7.5). The search
+ * Which members of a set are drawn in a different style (design section 7.5). The search
  * slot ranks every member by its image's mean distance to the rest, free and uncut; that distance
  * tracks subject and pose as much as style, so it is never the verdict. For the most distant
  * members core makes one Boolean `style-outlier` decision each, shown the member's image, a

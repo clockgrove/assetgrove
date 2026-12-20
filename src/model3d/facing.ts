@@ -1,11 +1,11 @@
 /**
- * Which way a generated mesh faces (#365). The route declares one facing for every model it
+ * Which way a generated mesh faces. The route declares one facing for every model it
  * returns; a result that faces another way would be turned by the wrong yaw and rigged backwards.
  * Four free local renders of the raw mesh, at yaw 0, 90, 180 and 270, are shown to one typed choice
  * decision: which one shows the front. Its answer is the model's facing; a candidate whose
  * facing differs from the route's, or is unclear, fails with a reason instead of a rig.
  *
- * A prop (#649) is asked a prop question instead: which render shows the side its approved front
+ * A prop is asked a prop question instead: which render shows the side its approved front
  * reference shows. Its answer turns the model rather than rejecting it (src/model3d/prop.ts).
  */
 import type { Caller } from "../calls.ts";
@@ -107,7 +107,7 @@ export interface PropFacingAnswer {
 }
 
 /**
- * The prop question (#649): one decision shown the subject's approved front reference and the four
+ * The prop question: one decision shown the subject's approved front reference and the four
  * renders of the raw mesh, asking which render shows the side the reference shows, or unclear.
  * It never fails a candidate: the caller turns the model by the answer once the question qualifies.
  */

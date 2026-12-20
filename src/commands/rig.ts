@@ -66,7 +66,7 @@ and nothing is spent (docs/characters-3d.md).`,
     const fields = { runDir, ...run };
     const human = formatRun(run, runDir);
     if (passed) {
-      // What the agent sends the person before the pick (#1079); a paid run's come from executeRun.
+      // What the agent sends the person before the pick; a paid run's come from executeRun.
       const previews = previewFields(await runPreviews(runDir));
       return { exitCode: 0, fields: { ...fields, ...previews }, human };
     }

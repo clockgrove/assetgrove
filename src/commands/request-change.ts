@@ -3,7 +3,7 @@
  * a run of candidates. Each region is `<box|mask=PATH> [frame N|view N] [ref PATH]... : <note>`.
  * The job is a masked edit where the `edit` route's adapter declares `mask` for its model, otherwise
  * an edit of the whole image with the notes; a masked edit is delivered in place, every pixel outside
- * the regions the version's own (#1014). A frame region takes fix-frame's path, its regions sent as
+ * the regions the version's own. A frame region takes fix-frame's path, its regions sent as
  * a mask and fixed in place on such a route; a view region on a 3D
  * asset another round of the 3D kind with the note. The request asks for spend once, with each
  * region and note in the form, and runs through the executor and journal. Each region becomes an
@@ -199,7 +199,7 @@ function jobKind(
 }
 
 /**
- * The frame an edit of this version is fitted back to (#999): the spec's frame size, else the
+ * The frame an edit of this version is fitted back to: the spec's frame size, else the
  * profile's, when the asset is a core still and the version is exactly one such frame. Undefined
  * for a profile with no frame size (the painted preset), whose edit is delivered as it came back.
  */
@@ -281,7 +281,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   let job: Job;
   let jobs: PlanJob[];
-  /** Whether a frame fix sends its region as a mask: its edit route's model takes one (#1014). */
+  /** Whether a frame fix sends its region as a mask: its edit route's model takes one. */
   let frameMasks = false;
   // Text a prompt carries besides the region notes: a frame fix names the family and the subject
   // (the asset id when the spec has no subject) in its template decision and fix prompt, and a 3D
@@ -354,7 +354,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     const frames = new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : [])));
     if (kind === "frame") {
       checkFrames(frames, imageSize(bytes), profileFrame(source.profile));
-      // On a route that takes a mask the frame is fixed in place, with no scale decision (#1014):
+      // On a route that takes a mask the frame is fixed in place, with no scale decision:
       // the fix-scale route is needed, and its decisions forecast, only for a whole-frame fix.
       frameMasks = providers.declares(route, "mask");
       const scaleRoute = frameMasks ? undefined : routes["fix-scale"];
@@ -454,7 +454,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   if (bible !== undefined) Object.assign(reads, styleBibleReads("bible", bible));
   if (biblePath !== undefined && args.bible === undefined) reads["bible"] = biblePath;
   Object.assign(reads, palettes);
-  // An audio round sends its spec's edit parent or reference again (#1116): their bytes are in
+  // An audio round sends its spec's edit parent or reference again: their bytes are in
   // the digest, so a master replaced after confirmation is another request.
   if (kind === "audio")
     Object.assign(reads, specReads("spec", { value: source.spec, dir: source.specDir }));
@@ -570,7 +570,7 @@ function selectorOf(
 
 /**
  * A region's mask or reference file as it is sent and kept beside the record, which may be
- * committed: without its metadata (`sentImage`, #1088), a reference as displayed and a mask with
+ * committed: without its metadata (`sentImage`), a reference as displayed and a mask with
  * its pixels as stored.
  */
 async function sentFile(path: string, kind: "mask" | "reference") {
@@ -717,7 +717,7 @@ interface Made {
   comparison?: Comparison;
   /** The candidate's image for the contact sheet. */
   image?: Raster;
-  /** A still edit fitted to its frame (#999): the fitted subject's box, the staged `bounds`. */
+  /** A still edit fitted to its frame: the fitted subject's box, the staged `bounds`. */
   bounds?: Box;
 }
 
@@ -834,7 +834,7 @@ version is appended with answers naming the requests. The run that made the asse
       return dryRunOutcome(work, formatWork("request-change", work), ledger, { job });
     if (
       ctx.run !== undefined &&
-      // An audio round's digest holds its edit parent's or reference's bytes (#1116): a master
+      // An audio round's digest holds its edit parent's or reference's bytes: a master
       // replaced after confirmation is another request.
       (changeQa !== undefined ||
         ctx.run.plan.inputs["kindChecks"] !== undefined ||
@@ -1032,7 +1032,7 @@ version is appended with answers naming the requests. The run that made the asse
                       .filter((r) => r.frame === f)
                       .map((r) => `${whereOf(r)} of the frame: ${r.note}`)
                       .join("\n"),
-                    // On a route that takes a mask, the frame's regions go as one (#1014).
+                    // On a route that takes a mask, the frame's regions go as one.
                     ...(frameMasks && {
                       mask: await regionMask(
                         regions.filter((r) => r.frame === f),
@@ -1106,7 +1106,7 @@ version is appended with answers naming the requests. The run that made the asse
             let { image, decoded } = done;
             const seed = seedOf(`${runId}:${index}`);
             // An edit of a framed still that came back at another size is fitted to the frame as a
-            // still is (#999); one at the frame's size, or with no frame size, keeps its bytes.
+            // still is; one at the frame's size, or with no frame size, keeps its bytes.
             const fit = prepared.fit;
             let fitted:
               | { record: Record<string, unknown>; steps: TransformStep[]; bounds: Box }
@@ -1153,7 +1153,7 @@ version is appended with answers naming the requests. The run that made the asse
                 source: "deterministic",
               });
             }
-            // A masked edit is delivered in place (#1014): only the masked pixels are the result's,
+            // A masked edit is delivered in place: only the masked pixels are the result's,
             // every other pixel the version's own, after any fit to the frame. A result of another
             // shape is delivered as it came, so its checks (tiles:grid, frame-count) refuse it.
             if (mask !== undefined && sameShape(original, decoded)) {

@@ -1,12 +1,12 @@
 /**
- * Which library clip a requested animation family is (#378). A family that is exactly a key of the
+ * Which library clip a requested animation family is. A family that is exactly a key of the
  * clip route's library for the gait is planned with no call. Any other family is put to one typed
  * choice decision: the family, the gait and the gait's library clips, answering which clip it is or
  * none. A clip chosen with a reported probability of at least `CLIP_MAP_MIN_PROBABILITY` is
  * planned under the requested family's name; none, a lower probability or no reported probability
  * leaves the family reported missing. A run decides each family once, whatever its candidate count.
  * `clipDeliveries` says the same of each family before the run, from the routes and the profile, and
- * a missing family names the decision that was paid for it (#1090).
+ * a missing family names the decision that was paid for it.
  */
 import type { Caller } from "../calls.ts";
 import type { AskOrder } from "../concurrent.ts";
@@ -35,7 +35,7 @@ export interface MissingClip {
   family: string;
   why: string;
   /**
-   * The `clip-map` decision the run paid for the family (#1090): its call, and what it cost. A run
+   * The `clip-map` decision the run paid for the family: its call, and what it cost. A run
    * decides a family once, so every candidate that lists the family names the same call. Absent
    * when no call was made for it. Recorded in the candidate's provenance
    * (`parameters.missingClips`), not in its output fields.
@@ -64,7 +64,7 @@ export class ClipMapCache {
   readonly #pending = new Map<string, Promise<Decided>>();
   readonly #order: AskOrder | undefined;
 
-  /** With an `order`, the lowest-indexed candidate that asks makes each decision (#878). */
+  /** With an `order`, the lowest-indexed candidate that asks makes each decision. */
   constructor(order?: AskOrder) {
     this.#order = order;
   }
@@ -165,7 +165,7 @@ export function noGaitOrMotion(family: string): string {
 export const MISSING_CLIPS_FIELD = "candidates[].fields.missingClips";
 
 /**
- * What `stage --dry-run` says of one requested clip family before anything is paid (#1090):
+ * What `stage --dry-run` says of one requested clip family before anything is paid:
  * whether it is delivered, may be missing or will be, and what it adds to the forecast.
  */
 export interface ClipDelivery {

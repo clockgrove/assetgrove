@@ -180,7 +180,7 @@ export function dryRunOutcome(
         ]
       : []),
     `request ${work.digest}`,
-    // A dry run creates nothing: the line names where the run would go (#853).
+    // A dry run creates nothing: the line names where the run would go.
     `run directory (not created) ${work.runDir}`,
     ...formatSpend(spend, counted),
   ].join("\n");

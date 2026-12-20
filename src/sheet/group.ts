@@ -126,7 +126,7 @@ export function parseGrouping(text: string, frameIds: number[]): Grouping {
 }
 
 /**
- * The most output tokens, thinking included, a grouping proposal may return (#839): about 1.5
+ * The most output tokens, thinking included, a grouping proposal may return: about 1.5
  * times the largest measured, 15,910 on a 16-frame sheet (the most frames a built-in template
  * takes) at the model's default thinking. With the gateway's `vision` prices it is at most $0.0737.
  */

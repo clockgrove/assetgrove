@@ -90,15 +90,15 @@ import {
 } from "../qa/stability.ts";
 
 /**
- * The record of which way a candidate's background went (#1013): `native-alpha`, the model's own
+ * The record of which way a candidate's background went: `native-alpha`, the model's own
  * transparency kept, or `matting`, stage's background removal. Always passes; it filters nothing.
  */
 export const ALPHA_PATH_CHECK = "alpha-path";
 
-/** How a candidate's background was removed (#1013), in its provenance and its `alpha-path` reason. */
+/** How a candidate's background was removed, in its provenance and its `alpha-path` reason. */
 export type AlphaPath = "native-alpha" | "matting";
 
-/** Animation QA's `holes` check, which also judges a cut-out still (#1013). */
+/** Animation QA's `holes` check, which also judges a cut-out still. */
 const HOLES_CHECK = ANIMATION_VISION_CHECKS.find((c) => c.id === "holes")!;
 
 /**
@@ -116,7 +116,7 @@ const IMAGE_KIND_CHECKS = [
 ];
 
 /**
- * The still's landmark check (#916, src/composition.ts): declared so its reasons are judged as a
+ * The still's landmark check (src/composition.ts): declared so its reasons are judged as a
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
@@ -128,7 +128,7 @@ const STILL_CHECKS = [
     source: "decision" as const,
     operation: LANDMARK_OPERATION,
   },
-  // A full-frame still's record that it was kept whole and is opaque (#954, src/full-frame.ts).
+  // A full-frame still's record that it was kept whole and is opaque (src/full-frame.ts).
   {
     name: FULL_FRAME_CHECK,
     mode: "exact" as const,
@@ -232,7 +232,7 @@ function usedPalette(strip: Raster, palette: readonly string[]): string[] {
 }
 
 /**
- * The `holes` check on a cut-out (#1013), as animation QA runs it (`checkHoles`, its decision
+ * The `holes` check on a cut-out, as animation QA runs it (`checkHoles`, its decision
  * unchanged, at the profile's `holeMinShare` and `holeCutoff`): each frame's before-and-after view,
  * the frame the matte read beside the matte, both at the matte's resolution.
  */
@@ -348,7 +348,7 @@ export interface FittedEdit {
 }
 
 /**
- * An edit of a still (`request-change`, #999) fitted to the still's frame by the steps `generate`
+ * An edit of a still (`request-change`) fitted to the still's frame by the steps `generate`
  * runs on a still's image: a full-frame still is made opaque and covers the frame
  * (`deliverFullFrame`); any other is matted, cropped to its subject, scaled into the frame on its
  * anchor and styled ({@link fitFrames}). No refinement round is made: that is a paid call.
@@ -400,7 +400,7 @@ async function finish(
     strip: Raster,
   ) => Promise<{ reasons: Reason[]; parameters: Record<string, unknown> }>,
   /**
-   * Whether the candidate came from a route that asks its model for transparency (#1013): its
+   * Whether the candidate came from a route that asks its model for transparency: its
    * alpha path is recorded and the `holes` check judges each frame's matte. Any other candidate is
    * made, judged and recorded as before.
    */
@@ -549,7 +549,7 @@ async function finish(
 }
 
 /**
- * A still's frame grid. A full-frame still (#954) asks no art height, since nothing is fitted to a
+ * A still's frame grid. A full-frame still asks no art height, since nothing is fitted to a
  * subject, and with no frame size from the spec or the profile is `unsized` until its image returns.
  */
 function stillGrid(spec: AssetSpec, profile: TargetProfile): FrameGrid {
@@ -565,7 +565,7 @@ function stillGrid(spec: AssetSpec, profile: TargetProfile): FrameGrid {
 }
 
 /**
- * A full-frame still's candidate (#954): the model's image delivered whole and opaque
+ * A full-frame still's candidate: the model's image delivered whole and opaque
  * (`deliverFullFrame`), with no background removal, edge-halo, cut-out or vision transparency
  * check. Its `full-frame` reason and `parameters.fullFrame` say why and what did not run; the
  * palette, frame-count, landmark and vision identity and perspective checks run as on any still.
@@ -674,7 +674,7 @@ async function finishFullFrame(
 }
 
 /**
- * Under pixel rendering with an asked art height (#913): how many times a still whose art came out
+ * Under pixel rendering with an asked art height: how many times a still whose art came out
  * coarser than asked is redrawn finer. Image models keep their own pixel size whatever the prompt
  * asks, and coarse art cannot be enlarged without breaking its grid, so the model is shown its own
  * art and asked for it again with smaller, more pixels (docs/decisions.md).
@@ -749,13 +749,13 @@ export const stillGenerator: Generator = {
     const { artHeight } = stillGrid(spec, profile);
     // Under an asked art height, each refinement round is reserved too.
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
-    // A composition's landmarks are each located on every candidate (#916).
+    // A composition's landmarks are each located on every candidate.
     const landmarks = (spec.composition?.landmarks.length ?? 0) * LANDMARK_CALLS_PER_LANDMARK;
     return [
       ...Array.from({ length: 1 + refine }, () => plannedCall(routes, "still")),
-      // A full-frame still has no background removal, so no cut-out to judge (#954).
+      // A full-frame still has no background removal, so no cut-out to judge.
       ...(full ? [] : [plannedCall(routes, CUTOUT_OPERATION)]),
-      // A route that asks its model for transparency has its cut-out judged by `holes` too (#1013).
+      // A route that asks its model for transparency has its cut-out judged by `holes` too.
       ...(!full && routes.still !== undefined && nativeAlphaRoute(routes.still) !== undefined
         ? [plannedCall(routes, "holes")]
         : []),
@@ -774,7 +774,7 @@ export const stillGenerator: Generator = {
     };
     const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
-    // A cut-out still asks a route that draws transparency for it (#1013); a full frame is opaque.
+    // A cut-out still asks a route that draws transparency for it; a full frame is opaque.
     const transparent = whole === undefined;
     // Each still call's record, journaled or new: what the kept image's request asked.
     const stills: CallRecord[] = [];
@@ -785,7 +785,7 @@ export const stillGenerator: Generator = {
       }),
     );
     let raster = asRaster(image, "still");
-    // A full-frame still with no frame size keeps the model's own (#954).
+    // A full-frame still with no frame size keeps the model's own.
     if (grid.unsized === true)
       grid = { frame: { width: raster.width, height: raster.height }, count: 1 };
     // Art drawn coarser than the asked art height is redrawn finer, at most PIXEL_REFINE_ROUNDS times.
@@ -808,7 +808,7 @@ export const stillGenerator: Generator = {
       refined.push({ art: { width: art.width, height: art.height }, prompt: again });
     }
     const qaRefs = [...inputs.subject, inputs.perspective];
-    // Each landmark is located in the delivered image, after background removal and fitting (#916).
+    // Each landmark is located in the delivered image, after background removal and fitting.
     const located =
       composition === undefined
         ? undefined
@@ -842,8 +842,8 @@ export const stillGenerator: Generator = {
 };
 
 /**
- * An animation strip. The key pose comes first and must be author-approved (owner decision,
- * 2026-11-07): the spec names it as `keyPose`, for example a still staged and chosen through the
+ * An animation strip. The key pose comes first and must be author-approved:
+ * the spec names it as `keyPose`, for example a still staged and chosen through the
  * same loop. Each frame is then a reference-guided edit of that key pose. Without a `keyPose` the
  * generator refuses before any spend rather than edit frames from a pose nobody approved.
  */
@@ -900,7 +900,7 @@ export const spriteStripGenerator: Generator = {
         });
       }),
     );
-    // On the labelled layout (#886) the strip records the first frame's sent text.
+    // On the labelled layout the strip records the first frame's sent text.
     const first = withNote(buildFramePrompt(spec, bible, grid, 0), ctx.note);
     if (sents[0] !== undefined && sents[0].prompt !== first) prompt = sents[0].prompt;
     const frames = sents.map((sent, i) => asRaster(sent.image, `frame ${i + 1}`));

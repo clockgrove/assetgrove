@@ -41,9 +41,9 @@ export const BRIEF_POLICY_OPERATION = "brief-policy";
  * reference (src/model3d/views.ts) or a turnaround's photo (src/turnaround-photos.ts).
  */
 export const REFERENCE_VIEW_OPERATION = "reference-view";
-/** Which way a generated 3D model faces (#365): one typed choice decision per candidate. */
+/** Which way a generated 3D model faces: one typed choice decision per candidate. */
 export const MODEL3D_FACING_OPERATION = "model3d-facing";
-/** Whether a look-dev identity marking is kept (#365): one typed choice decision per marking and render. */
+/** Whether a look-dev identity marking is kept: one typed choice decision per marking and render. */
 export const LOOKDEV_MARKING_OPERATION = "lookdev-marking";
 /**
  * Whether a library asset made under another style bible version should be redone: one Boolean
@@ -51,7 +51,7 @@ export const LOOKDEV_MARKING_OPERATION = "lookdev-marking";
  */
 export const STALENESS_OPERATION = "bible-staleness";
 /**
- * Which motion template describes an animation family (#364): one typed choice decision per
+ * Which motion template describes an animation family: one typed choice decision per
  * family with no declared template and no template of its exact name, text only.
  */
 export const MOTION_TEMPLATE_OPERATION = "motion-template";
@@ -63,58 +63,58 @@ export const MOTION_TEMPLATE_OPERATION = "motion-template";
 export const STYLE_OUTLIER_OPERATION = "style-outlier";
 /**
  * Whether stage's background removal cut part of the subject away or left background attached
- * (#364): one Boolean decision per still or sprite-strip candidate, shown the source image and the
+ *: one Boolean decision per still or sprite-strip candidate, shown the source image and the
  * cut-out over a contrasting colour.
  */
 export const CUTOUT_OPERATION = "cutout";
 /**
- * Where a landmark of a still's composition reference lies in a candidate (#916): two Score
+ * Where a landmark of a still's composition reference lies in a candidate: two Score
  * decisions per landmark (across, then down), shown the candidate the image model returned.
  */
 export const LANDMARK_OPERATION = "landmark";
 /**
  * Which side of the character a one-sided feature (a sword hand, an eye patch) is on in a
- * candidate direction (#820): one choice decision per sided feature of the identity lock and per
+ * candidate direction: one choice decision per sided feature of the identity lock and per
  * filled facing, shown the approved turnaround and the candidate frame.
  */
 export const HANDEDNESS_OPERATION = "handedness";
 /**
- * What an ambiguous blob on a contact sheet is (#364): a figure, part of the figure next to it, a
+ * What an ambiguous blob on a contact sheet is: a figure, part of the figure next to it, a
  * label or a speck. One choice decision per blob the slicer cannot tell by area, at sheet import.
  */
 export const SHEET_BLOB_OPERATION = "sheet-blob";
 /**
- * Whether a planned run's candidate violates the constitution or asset spec (#378): one Boolean
+ * Whether a planned run's candidate violates the constitution or asset spec: one Boolean
  * decision per candidate, shown the candidate and the references.
  */
 export const STYLE_VERDICT_OPERATION = "style-verdict";
 /**
  * Which allowed mood (or enumerated adjustment value) is closest to the one a brief requested
- * (#378): a typed choice, at most once per field per plan, only when the request is out of bounds.
+ *: a typed choice, at most once per field per plan, only when the request is out of bounds.
  */
 export const BRIEF_CLAMP_OPERATION = "brief-clamp";
 /**
- * Whether an asset is part of the game's user interface (#378): one Boolean decision per plan,
+ * Whether an asset is part of the game's user interface: one Boolean decision per plan,
  * asked only when DESIGN.md has colours and the brief does not declare `ui`.
  */
 export const UI_ASSET_OPERATION = "ui-asset";
 /**
- * Whether a material map flickers between two frames (#364): one choice decision (same, follows
+ * Whether a material map flickers between two frames: one choice decision (same, follows
  * the pose, flickers) per channel and frame pair whose map the pixel comparison could not clear.
  */
 export const MAP_FLICKER_OPERATION = "map-flicker";
 /**
- * A turnaround sheet (#627): the subject redrawn from its photos in the bible's look, on a model
+ * A turnaround sheet: the subject redrawn from its photos in the bible's look, on a model
  * that redraws from reference images rather than one that preserves the photo.
  */
 export const TURNAROUND_OPERATION = "turnaround";
 /**
- * Whether each view of a turnaround candidate shows its subject alone (#627): one typed choice
+ * Whether each view of a turnaround candidate shows its subject alone: one typed choice
  * decision per candidate on its four views.
  */
 export const TURNAROUND_SUBJECT_OPERATION = "turnaround-subject";
 /**
- * Which library clip of a 3D clip route is a requested animation family (#378): one choice
+ * Which library clip of a 3D clip route is a requested animation family: one choice
  * decision per family that is not exactly a library key, at most once per family per run, made
  * only on the provider-rig path.
  */
@@ -124,7 +124,7 @@ export const CLIP_MAP_OPERATION = "clip-map";
  * route. A kind's own audio operation (role `audio`) takes this default when it has none.
  */
 export const AUDIO_OPERATION = "audio";
-/** Image-to-video for animation cycles (#821): the operation that holds the video default route. */
+/** Image-to-video for animation cycles: the operation that holds the video default route. */
 export const VIDEO_OPERATION = "video";
 
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
@@ -188,19 +188,19 @@ export interface Route {
    */
   keyedRouteOptions?: RouteOptions;
   /**
-   * The route model's token prices (#839), set on a default route only: a call that caps its
+   * The route model's token prices, set on a default route only: a call that caps its
    * output is forecast from what it sends and the most it can return (`visionForecastUsd`). Kept
    * by an override of the same provider and model, dropped by one that changes either.
    */
   tokenPricing?: TokenPricing;
   /**
-   * An image model the provider serves as a language model (#862, src/image-model.ts): its limits
+   * An image model the provider serves as a language model (src/image-model.ts): its limits
    * and prices, set on an adapter's model route only. Kept by an override of the same provider and
    * model, dropped by one that changes either.
    */
   imageModel?: ImageModel;
   /**
-   * An audio model's limits (#1115), set on an adapter's model route only: the kinds it makes and
+   * An audio model's limits, set on an adapter's model route only: the kinds it makes and
    * the durations it takes, in seconds, inclusive. A kind outside them is refused at plan (exit 2
    * `route_unavailable`), a duration outside them at plan and at the call (exit 2 `invalid_input`),
    * both before any reservation. The model takes no seed, so a route setting `supportsSeed` is
@@ -214,7 +214,7 @@ export interface Route {
     inputAudio?: { minDurationS: number; maxDurationS: number };
   };
   /**
-   * An images-API model's token prices (#915, src/image-output.ts), set on an adapter's route only:
+   * An images-API model's token prices (src/image-output.ts), set on an adapter's route only:
    * each call reserves its own worst case from what it sends, and the route's plan estimate is the
    * worst case at its size and quality. Kept by an override of the same provider and model,
    * dropped by one that changes either.
@@ -222,19 +222,19 @@ export interface Route {
   imagePricing?: ImagePricing;
   /**
    * The output-shaping options (`OUTPUT_OPTIONS`) an image route does not send, each with why: the
-   * model does not take it, or Assetgrove must leave it to the input (#915). Every other one the
+   * model does not take it, or Assetgrove must leave it to the input. Every other one the
    * model takes is stated in the route's `size` or `providerOptions`.
    */
   unstatedOutput?: Partial<Record<OutputOption, string>>;
   /**
-   * A language-served image route of the edit role without a `size` (#915): each call asks the
+   * A language-served image route of the edit role without a `size`: each call asks the
    * model's ratio nearest its first reference's, the image it edits, so an edit keeps its input's
    * shape; set by `resolveRoute`.
    */
   inputShaped?: boolean;
   /**
    * Whether stage's cut-out stills ask the route's model for a transparent background and keep
-   * the alpha it returns (#1013). Only a model that draws one (`ImageModel.transparentBackground`)
+   * the alpha it returns. Only a model that draws one (`ImageModel.transparentBackground`)
    * is asked (`nativeAlphaRoute`); any other route asks as it did, and stage removes the
    * background itself.
    */
@@ -242,7 +242,7 @@ export interface Route {
 }
 
 /**
- * Whether `route` is forecast per call at its own size tier and references (#1020): Nano Banana 3,
+ * Whether `route` is forecast per call at its own size tier and references: Nano Banana 3,
  * `lookdev` and `turnaround`'s default. Any other language-served model keeps its route's bound.
  */
 export function tierForecast(route: Pick<Route, "model" | "imageModel">): boolean {
@@ -251,12 +251,12 @@ export function tierForecast(route: Pick<Route, "model" | "imageModel">): boolea
 
 /**
  * The most one image call on `route` can cost when its flow sends at most `references` images
- * (#915): its `imagePricing` forecast at the plan's prompt allowance, its size and its quality;
+ *: its `imagePricing` forecast at the plan's prompt allowance, its size and its quality;
  * on Nano Banana 3 its thinking forecast (`tierForecast`); else the route's estimate.
  */
 export function imageCallEstimateUsd(route: Route, references: number): number {
   if (route.imageModel !== undefined && tierForecast(route)) {
-    // A language-served route (#1000): its thinking forecast at its own size tier and references.
+    // A language-served route: its thinking forecast at its own size tier and references.
     const sent = languageImageSettings(
       route.model,
       route.imageModel,
@@ -290,7 +290,7 @@ export interface TokenPricing {
 }
 
 /**
- * The most a vision call can cost on a route with token prices (#839): each byte of its prompt
+ * The most a vision call can cost on a route with token prices: each byte of its prompt
  * counted as one input token (a prompt is never more tokens than bytes), each image as the model's
  * per-image maximum, and its output at its cap. Undefined on a route without token prices, whose
  * flat `estimatedCostUsd` stands.
@@ -309,7 +309,7 @@ export function visionForecastUsd(
 
 /**
  * The route fields a settings route or role may set beside its provider, model, grant, terms,
- * estimate and provider options (#547), each validated here: the settings' route schema takes
+ * estimate and provider options, each validated here: the settings' route schema takes
  * this schema's fields.
  */
 export const routeOptionsFieldsSchema = z.strictObject({
@@ -334,7 +334,7 @@ export const routeOptionsFieldsSchema = z.strictObject({
   /** 3D rig routes: the provider's rig type for each gait. */
   rigTypes: z.record(z.string().min(1), z.string().min(1)).optional(),
   /**
-   * Image routes whose model draws a transparent background (#1013): stage's cut-out stills ask
+   * Image routes whose model draws a transparent background: stage's cut-out stills ask
    * for one and keep its alpha, removing the background only from an opaque result.
    */
   nativeAlpha: z.boolean().optional(),
@@ -381,7 +381,7 @@ export interface Routes {
 
 /**
  * Tripo on paid credits: the account owns its outputs, so they ship under the target's licence
- * (owner decision on #72). Credits are about $0.01 each.
+ * (the account owns them). Credits are about $0.01 each.
  */
 const tripoGrant = {
   license: "LicenseRef-tripo-paid",
@@ -403,7 +403,7 @@ const googleTerms =
 const googleTermsAsOf = "2026-11-07";
 
 /**
- * Stability's terms for Stable Audio, read 2026-11-18 (docs/settings.md, "Audio routes"). Stability
+ * Stability's terms for Stable Audio, (docs/settings.md, "Audio routes"). Stability
  * assigns its rights in output, so the target may declare its own licence.
  */
 const stabilityAudioGrant: OutputGrant = {
@@ -444,7 +444,7 @@ export const STABILITY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
   },
 };
 
-/** Google's grant and terms for Gemini image output through the gateway (#862). */
+/** Google's grant and terms for Gemini image output through the gateway. */
 const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   model,
   estimatedCostUsd: imageForecastUsd(imageModel, {
@@ -458,7 +458,7 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
     quality: "the model takes no quality option: its size tier is its only setting of detail",
     background:
       imageModel.transparentBackground === true
-        ? "asked only by stage's cut-out stills on a route with `nativeAlpha` (#1013), which keep the model's own alpha; any other call leaves it unset and the model makes opaque images"
+        ? "asked only by stage's cut-out stills on a route with `nativeAlpha`, which keep the model's own alpha; any other call leaves it unset and the model makes opaque images"
         : "the model takes no background option and makes opaque images",
     ...(!INTERACTIONS_IMAGE_MODELS.has(model) && {
       outputFormat:
@@ -470,25 +470,25 @@ const geminiImageRoute = (model: string, imageModel: ImageModel): Route => ({
   providerTermsAsOf: googleTermsAsOf,
 });
 
-/** A route whose stage cut-out stills ask its model for a transparent background (#1013). */
+/** A route whose stage cut-out stills ask its model for a transparent background. */
 const withNativeAlpha = (route: Route): Route => ({ ...route, nativeAlpha: true });
 
-/** Gemini 3-era image models take these ratios; the Flash-class ones also 1:4 to 8:1 (#862). */
+/** Gemini 3-era image models take these ratios; the Flash-class ones also 1:4 to 8:1. */
 const GEMINI_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
 const GEMINI_WIDE_RATIOS = [...GEMINI_RATIOS, "1:4", "4:1", "1:8", "8:1"];
 const GEMINI_NO_SEED = "the model takes no seed and rejects one with HTTP 400";
 
 /**
- * The gateway adapter's routes by model beyond its defaults (#862): Google's Gemini image models,
+ * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models,
  * which the gateway serves as language models that return images. Prices are the gateway's
- * `GET /v1/models` listing of 2026-12-09; an input image counts as at most 1,120 tokens; thinking
+ * `GET /v1/models` listing; an input image counts as at most 1,120 tokens; thinking
  * is capped at 4,096 output tokens and forecast there, except on Nano Banana 3, which can think
- * past it and is forecast at 8,192 (#1000). Each estimate is the worst case of one call
+ * past it and is forecast at 8,192. Each estimate is the worst case of one call
  * at 1K with 14 references; a route's own size moves it to that size's tier (`resolveRoute`).
  */
 const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
-  // Native alpha is the default: it failed stage's cut-out less than matting (#1013,
-  // `bench/native-alpha/`).
+  // Native alpha is the default: it failed stage's cut-out less than matting
+  // (`bench/native-alpha/`).
   "google/gemini-nano-banana-3": withNativeAlpha(
     geminiImageRoute("google/gemini-nano-banana-3", {
       noSeed: GEMINI_NO_SEED,
@@ -503,8 +503,8 @@ const GEMINI_IMAGE_ROUTES: Readonly<Record<string, Route>> = {
       inputUsdPerMillion: 1.5,
       outputUsdPerMillion: 7.5,
       imageInputTokens: 1120,
-      // Held in #1000's probe (`bench/nb3-limits/`), but #869 saw thinking pass it (6,358 tokens).
-      // 8,192 covers every call measured so far at its own tier and reference count (#1000).
+      // Held in the `bench/nb3-limits/` probe, but a run saw thinking pass it (6,358 tokens).
+      // 8,192 covers every call measured so far at its own tier and reference count.
       maxOutputTokens: 4096,
       forecastOutputTokens: 8192,
       transparentBackground: true,
@@ -546,7 +546,7 @@ export const STABILITY_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
 };
 
 /**
- * ElevenLabs Sound Effects v3, direct, on a paid plan (read 2026-11-18). The grant's plan is
+ * ElevenLabs Sound Effects v3, direct, on a paid plan The grant's plan is
  * replaced on each call by the account's tier as the adapter reads it; the output is non-exclusive.
  * Its estimate is the published $0.12 a minute for the longest clip the API makes (30 s); each
  * call reserves the rate times its own requested duration.
@@ -616,8 +616,8 @@ export const REFUSED_AUDIO_ROUTES: readonly {
 ];
 
 /**
- * `gpt-image-2`'s prices (#915): the gateway's listing of 2026-12-10 (text in $5, image in $8, out
- * $30 per million tokens), which its bills match. Measured on 2026-12-11: a 1024x1024 reference
+ * `gpt-image-2`'s prices: the gateway's listing (text in $5, image in $8, out
+ * $30 per million tokens), which its bills match. Measured: a 1024x1024 reference
  * counts 1,024 input tokens and a 2048x2048 one 1,521; a 1024x1024 image is 196 output tokens at
  * `low` and 7,024 at `high`. Each bound here is above what was measured; 16 references is the most
  * one OpenAI image call takes.
@@ -633,7 +633,7 @@ export const GPT_IMAGE_2_PRICING: ImagePricing = {
 };
 
 /**
- * What every `gpt-image-2` route asks (#915): `high` quality, the owner's choice (unset, OpenAI
+ * What every `gpt-image-2` route asks: `high` quality (unset, OpenAI
  * makes `low`), an opaque background (the model refuses a transparent one; stage cuts the subject
  * out) and PNG.
  */
@@ -648,7 +648,7 @@ const GPT_IMAGE_2_MODEL = /(^|\/)gpt-image-2$/;
 const GPT_IMAGE_2_DEFAULT_SIZE = "1024x1024";
 
 /**
- * A resolved route's model's own output options, wherever the route came from (#915): a
+ * A resolved route's model's own output options, wherever the route came from: a
  * `gpt-image-2` route built from settings (a changed pair, or options that replace the default's
  * whole) still asks every `GPT_IMAGE_2_OUTPUT` option the settings do not name and a size, and
  * is forecast at its token prices. A Gemini image route of the edit role takes its ratio from the
@@ -686,33 +686,33 @@ function nanoBanana3(size: string | undefined): Route {
   };
 }
 
-/** The thinking level `lookdev` and `turnaround` ask of Nano Banana 3 (#1020). */
+/** The thinking level `lookdev` and `turnaround` ask of Nano Banana 3. */
 export const LOW_THINKING: Readonly<Record<string, Record<string, unknown>>> = {
   google: { thinkingConfig: { thinkingLevel: "low" } },
 };
 
 /**
- * `lookdev` and `turnaround`'s route (#1020): Nano Banana 3 at 1024x1024 and low thinking, which
- * #1015 measured passing at least as often as gpt-image-2 at about a fifth of the cost per pass.
- * Thinking is still sent at 4,096 tokens and reserved at 8,192 (#1000).
+ * `lookdev` and `turnaround`'s route: Nano Banana 3 at 1024x1024 and low thinking, which
+ * measured in the bench passing at least as often as gpt-image-2 at about a fifth of the cost per pass.
+ * Thinking is still sent at 4,096 tokens and reserved at 8,192.
  */
 function nanoBanana3Low(): Route {
   return { ...nanoBanana3("1024x1024"), providerOptions: structuredClone(LOW_THINKING) };
 }
 
 /**
- * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models (#862).
+ * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models.
  */
 export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = GEMINI_IMAGE_ROUTES;
 
 /**
- * The core default routes, each with the grant its terms give: the gateway survey of 2026-11-07
+ * The core default routes, each with the grant its terms give: the gateway survey
  * (docs/models.md) for the 2D operations, Tripo for the 3D ones. Each adapter's `defaultRoutes`
  * is its part of this table; the scripted adapter, the test stand-in, serves all of it.
  */
 export const defaultRoutes: Routes = {
-  // #991: Nano Banana 3 passes at least as often as gpt-image-2 and Flux Kontext Pro in every
-  // test of #914, at about a third of the cost per pass (docs/decisions.md).
+  // Nano Banana 3 passes at least as often as gpt-image-2 and Flux Kontext Pro in every
+  // bench test, at about a third of the cost per pass (docs/decisions.md).
   still: { ...nanoBanana3("1024x1024"), styleReferences: 4 },
   // No size: an edit asks the ratio nearest the image it edits (`Route.inputShaped`).
   edit: nanoBanana3(undefined),
@@ -720,7 +720,7 @@ export const defaultRoutes: Routes = {
   vision: {
     model: "google/gemini-3-flash",
     estimatedCostUsd: 0.02,
-    // The gateway's prices (GET /v1/models, 2026-12-04); Gemini 3 counts an image at its default
+    // The gateway's prices (GET /v1/models); Gemini 3 counts an image at its default
     // (high) media resolution as at most 1120 tokens. Only a call that caps its output uses them.
     tokenPricing: { inputUsdPerMillion: 0.5, outputUsdPerMillion: 3, imageTokens: 1120 },
     outputGrant: {
@@ -734,7 +734,7 @@ export const defaultRoutes: Routes = {
     providerTermsAsOf: "2026-11-07",
   },
   identity: {
-    // #27's image eval: best on identity with reference images; `openai/gpt-6-luna-decisions`
+    // The image eval: best on identity with reference images; `openai/gpt-6-luna-decisions`
     // is the alternate. About $0.00003 per answer; the estimate is a deliberate upper bound.
     model: "perplexity/pplx-decider-v1.2",
     estimatedCostUsd: 0.001,
@@ -747,7 +747,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-08)",
     providerTermsAsOf: "2026-11-08",
   },
-  // The prompt policy's model check (#185): one Boolean decision on a request's prompt text,
+  // The prompt policy's model check: one Boolean decision on a request's prompt text,
   // text only, on the same typed decision model and upper bound as identity.
   [PROMPT_POLICY_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -761,7 +761,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // The brief policy's model check (#324): one Boolean decision per protected bible field on
+  // The brief policy's model check: one Boolean decision per protected bible field on
   // whether a brief's or the compiler's text departs from the bible; same model and bound.
   [BRIEF_POLICY_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -775,7 +775,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // Which view a 3D request's reference shows (#325): one typed choice decision per image, on the
+  // Which view a 3D request's reference shows: one typed choice decision per image, on the
   // same typed decision model and upper bound as identity.
   [REFERENCE_VIEW_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -789,7 +789,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // Which way a generated 3D model faces (#365): one typed choice decision per candidate on four
+  // Which way a generated 3D model faces: one typed choice decision per candidate on four
   // free renders of the raw mesh, on the same typed decision model and upper bound.
   [MODEL3D_FACING_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -802,7 +802,7 @@ export const defaultRoutes: Routes = {
     },
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
   },
-  // Whether each look-dev identity marking is kept, drifted or missing (#365): one typed choice
+  // Whether each look-dev identity marking is kept, drifted or missing: one typed choice
   // decision per marking, view and season render, on the same typed decision model and bound.
   [LOOKDEV_MARKING_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -815,7 +815,7 @@ export const defaultRoutes: Routes = {
     },
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
   },
-  // Whether an asset made under another bible version should be redone (#366): one Boolean
+  // Whether an asset made under another bible version should be redone: one Boolean
   // decision per asset and version pair, shown its thumbnail; same model and bound as identity.
   [STALENESS_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -829,7 +829,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
     providerTermsAsOf: "2026-11-16",
   },
-  // Which motion template describes an animation family (#364): one typed choice decision per
+  // Which motion template describes an animation family: one typed choice decision per
   // undecided family, text only, on the same typed decision model and upper bound as identity.
   [MOTION_TEMPLATE_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -843,7 +843,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
     providerTermsAsOf: "2026-11-16",
   },
-  // Whether a set member is drawn in another art style (#366): one Boolean decision per member
+  // Whether a set member is drawn in another art style: one Boolean decision per member
   // among the five most distant, shown it and a contact sheet; same model and bound as identity.
   [STYLE_OUTLIER_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -857,7 +857,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
     providerTermsAsOf: "2026-11-16",
   },
-  // Whether stage's cut-out lost part of the subject or kept background (#364): one Boolean
+  // Whether stage's cut-out lost part of the subject or kept background: one Boolean
   // decision per still or sprite-strip candidate, on the same typed decision model and bound.
   [CUTOUT_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -871,7 +871,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  // Where each landmark of a still's composition reference lies in a candidate (#916): two Score
+  // Where each landmark of a still's composition reference lies in a candidate: two Score
   // decisions per landmark, on the same typed decision model and bound as the cut-out check.
   [LANDMARK_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -885,7 +885,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  // Which side of the character a sided feature is on in a filled facing (#820): one choice
+  // Which side of the character a sided feature is on in a filled facing: one choice
   // decision per feature and facing, on the same typed decision model and bound.
   [HANDEDNESS_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -899,7 +899,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-12-04)",
     providerTermsAsOf: "2026-12-04",
   },
-  // What an ambiguous blob on a sheet is (#364): one choice decision per blob slicing cannot tell
+  // What an ambiguous blob on a sheet is: one choice decision per blob slicing cannot tell
   // by area, at most 24 per sheet (SHEET_BLOB_LIMIT), on the same typed decision model and bound.
   [SHEET_BLOB_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -913,7 +913,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  // Whether a planned run's candidate violates the constitution or asset spec (#378): one Boolean
+  // Whether a planned run's candidate violates the constitution or asset spec: one Boolean
   // decision per candidate, on the same typed decision model and upper bound as identity.
   [STYLE_VERDICT_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -927,7 +927,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
     providerTermsAsOf: "2026-11-16",
   },
-  // Plan-time brief decisions (#378), on the same typed decision model and upper bound as identity.
+  // Plan-time brief decisions, on the same typed decision model and upper bound as identity.
   [BRIEF_CLAMP_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
     estimatedCostUsd: 0.001,
@@ -952,7 +952,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
     providerTermsAsOf: "2026-11-16",
   },
-  // Whether a material map flickers between two frames (#364): one choice decision per channel and
+  // Whether a material map flickers between two frames: one choice decision per channel and
   // frame pair still over the flicker bound where the albedo is unchanged, same model and bound.
   [MAP_FLICKER_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -966,7 +966,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  // Which library clip a requested animation family is (#378): one choice decision per family that
+  // Which library clip a requested animation family is: one choice decision per family that
   // is not exactly a library key, same model and bound.
   [CLIP_MAP_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
@@ -980,7 +980,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-17)",
     providerTermsAsOf: "2026-11-17",
   },
-  // Identity as a choice among the whole cast's references (#92): one vision call per candidate.
+  // Identity as a choice among the whole cast's references: one vision call per candidate.
   [IDENTITY_CAST_OPERATION]: {
     model: "openai/gpt-6.1-terra",
     estimatedCostUsd: 0.02,
@@ -994,7 +994,7 @@ export const defaultRoutes: Routes = {
       "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-11)",
     providerTermsAsOf: "2026-11-11",
   },
-  // Whether an identity record's written signature agrees with its own approved references (#92).
+  // Whether an identity record's written signature agrees with its own approved references.
   [IDENTITY_CHECK_OPERATION]: {
     model: "openai/gpt-6.1-terra",
     estimatedCostUsd: 0.02,
@@ -1008,7 +1008,7 @@ export const defaultRoutes: Routes = {
       "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-11)",
     providerTermsAsOf: "2026-11-11",
   },
-  // Identity flicker (#376): one typed Boolean decision per consecutive frame pair and the loop
+  // Identity flicker: one typed Boolean decision per consecutive frame pair and the loop
   // seam, on the typed decision model and its upper bound.
   flicker: {
     model: "perplexity/pplx-decider-v1.2",
@@ -1023,8 +1023,8 @@ export const defaultRoutes: Routes = {
     providerTermsAsOf: "2026-11-15",
   },
   // Image-to-3D on Tripo: multiview (or single-image) to a textured PBR model, 30 credits with
-  // texture and PBR (#72's probe); the estimate is an upper bound. Its models face +x: measured
-  // on a real run (#72), head at +x in the raw multiview output and after the rig.
+  // texture and PBR (from a probe); the estimate is an upper bound. Its models face +x: measured
+  // on a real run, head at +x in the raw multiview output and after the rig.
   model3d: {
     model: "tripo/v2.5-20250123",
     estimatedCostUsd: 0.5,
@@ -1036,8 +1036,8 @@ export const defaultRoutes: Routes = {
       tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: true },
     },
   },
-  // Tripo's auto-rig, 25 credits (#72's probe). The rigger's version is chosen by rig type (#769,
-  // measured 2026-12-03, and the compatibility table in Tripo's SDK docs/API.md): humanoid preset
+  // Tripo's auto-rig, 25 credits (from a probe). The rigger's version is chosen by rig type (measured,
+  // and the compatibility table in Tripo's SDK docs/API.md): humanoid preset
   // clips retarget onto a `v1.0-20240301` biped rig and fail (error_code 1004, no credits) on a
   // `v2.5-20260210` one, quadruped presets need the v2.5 rigger (v1 refuses quadrupeds), and
   // `v2.0-20250506` now runs as `v2.5-20260210`.
@@ -1077,19 +1077,19 @@ export const defaultRoutes: Routes = {
         slash: { clip: "preset:slash", loop: false },
         shoot: { clip: "preset:shoot", loop: false },
       },
-      // Tripo's library has one quadruped clip (probed 2026-11-10: `preset:quadruped:idle`,
+      // Tripo's library has one quadruped clip (probed: `preset:quadruped:idle`,
       // `:run`, `:trot` and others are refused as invalid animation names).
       quadruped: {
         walk: { clip: "preset:quadruped:walk", loop: true },
       },
     },
   },
-  // Look-dev (#82): each flat-lit render of a picked 3D character repainted in the look its
+  // Look-dev: each flat-lit render of a picked 3D character repainted in the look its
   // approved references and the bible define, then projected back onto the model's own UVs.
-  // Turnaround (#627): its own route, so a sheet is redrawn from the photos rather than edited
+  // Turnaround: its own route, so a sheet is redrawn from the photos rather than edited
   // from them; the reference-driven model the other core routes with references use.
   [TURNAROUND_OPERATION]: nanoBanana3Low(),
-  // Turnaround (#627): whether each view shows the subject alone, on the typed decision model.
+  // Turnaround: whether each view shows the subject alone, on the typed decision model.
   [TURNAROUND_SUBJECT_OPERATION]: {
     model: "perplexity/pplx-decider-v1.2",
     estimatedCostUsd: 0.001,
@@ -1103,7 +1103,7 @@ export const defaultRoutes: Routes = {
     providerTermsAsOf: "2026-11-15",
   },
   [LOOKDEV_OPERATION]: nanoBanana3Low(),
-  // Look-dev (#82): where the eyes and nose are on a close-up render, as pixel points and radii.
+  // Look-dev: where the eyes and nose are on a close-up render, as pixel points and radii.
   [LOOKDEV_LOCATE_OPERATION]: {
     model: "google/gemini-3-flash",
     estimatedCostUsd: 0.02,
@@ -1117,7 +1117,7 @@ export const defaultRoutes: Routes = {
       "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  // Look-dev (#82): one season's groom (lengths, densities, tip tint) read from the target's traits.
+  // Look-dev: one season's groom (lengths, densities, tip tint) read from the target's traits.
   [LOOKDEV_GROOM_OPERATION]: {
     model: "google/gemini-3-flash",
     estimatedCostUsd: 0.02,
@@ -1131,9 +1131,9 @@ export const defaultRoutes: Routes = {
       "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-07)",
     providerTermsAsOf: "2026-11-07",
   },
-  // Look-dev (#122): where each identity marking and the coat beside it are, in a turnaround view
+  // Look-dev: where each identity marking and the coat beside it are, in a turnaround view
   // and the lit renders of the same view, for the deterministic markings check.
-  // Low thinking (assetgrove#122): boxing markings needs no long reasoning, and at the default
+  // Low thinking: boxing markings needs no long reasoning, and at the default
   // level the call ran long enough to time out at the gateway relay in two real runs.
   [LOOKDEV_MARKINGS_OPERATION]: {
     model: "google/gemini-3-flash",
@@ -1149,7 +1149,7 @@ export const defaultRoutes: Routes = {
       "Google Gemini API Additional Terms of Service, via Vercel AI Gateway (as of 2026-11-12)",
     providerTermsAsOf: "2026-11-12",
   },
-  // Holes (#376): one typed Boolean decision per frame (the frame before and after background
+  // Holes: one typed Boolean decision per frame (the frame before and after background
   // removal, or its enclosed see-through areas marked), on the typed decision model.
   holes: {
     model: "perplexity/pplx-decider-v1.2",
@@ -1163,7 +1163,7 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // Fix-frame's scale (#376): one typed choice among candidate sizes, on the typed decision model.
+  // Fix-frame's scale: one typed choice among candidate sizes, on the typed decision model.
   "fix-scale": {
     model: "perplexity/pplx-decider-v1.2",
     estimatedCostUsd: 0.001,
@@ -1193,7 +1193,7 @@ export const defaultRoutes: Routes = {
   },
   // Audio (docs/settings.md, "Audio routes"): Stability's default, served by the Stability adapter.
   [AUDIO_OPERATION]: stableAudio25Route,
-  // Image-to-video for animation cycles (#821): a 5 s clip; the estimate is the upper bound at the
+  // Image-to-video for animation cycles: a 5 s clip; the estimate is the upper bound at the
   // pro rate without audio ($0.07/s). The mode is pinned here and the gateway adapter never asks
   // for audio, so the request is the one the estimate prices.
   [VIDEO_OPERATION]: {
@@ -1212,7 +1212,7 @@ export const defaultRoutes: Routes = {
 };
 
 /**
- * The date each default route's model's prices were listed (#937), by model id: the gateway
+ * The date each default route's model's prices were listed, by model id: the gateway
  * listing or measurement its estimate comments name, else the survey that read its terms. Every
  * core adapter's default route has one (`src/prices.ts`).
  */
@@ -1360,7 +1360,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   rig3d: ["generated"],
   clips3d: ["generated"],
   [EMBED_OPERATION]: ["references", "sources", "library", "generated"],
-  // A music edit's parent and a new track's reference are picked library masters (#1116).
+  // A music edit's parent and a new track's reference are picked library masters.
   [AUDIO_OPERATION]: ["library"],
   [VIDEO_OPERATION]: ["references", "sources"],
 };
@@ -1751,7 +1751,7 @@ export function resolveRoute(
       `route unavailable: route ${provider.id}:${operation}:${route.model} (${what}) sets supportsSeed, but the model takes no seed; remove supportsSeed from the route in the developer settings`,
     );
   if (route.imagePricing !== undefined)
-    // The plan's estimate is the worst case at the route's own size and quality (#915).
+    // The plan's estimate is the worst case at the route's own size and quality.
     route.estimatedCostUsd = Math.max(
       route.estimatedCostUsd,
       imageCallEstimateUsd(route, route.imagePricing.maxReferences),
@@ -1840,7 +1840,7 @@ interface DirectModel {
   /** A larger bound for the operations that send or return more (e.g. a 1536x1024 sheet). */
   byOperation?: Readonly<Record<string, number>>;
   /**
-   * An image model's own options and prices (#915): each route gets them, its size the core
+   * An image model's own options and prices: each route gets them, its size the core
    * default's or else `size`, and its estimate the worst case at that size.
    */
   image?: {
@@ -1920,7 +1920,7 @@ const openaiImage = {
 export const OPENAI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRoutes(
   {
     // gpt-image-2 on the gateway defaults' options and prices; an edit is sized as the key pose it
-    // edits, the `still` size (#915). Each estimate is the worst case at the route's size.
+    // edits, the `still` size. Each estimate is the worst case at the route's size.
     image: { model: "gpt-image-2", estimatedCostUsd: 0, image: openaiImage },
     edit: { model: "gpt-image-2", estimatedCostUsd: 0, image: openaiImage },
     // gpt-6.1-terra: the gateway default's bound for the same model, which covers 16 images.
@@ -1934,7 +1934,7 @@ export const OPENAI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRout
 );
 
 /**
- * OpenRouter's terms, read 2026-12-16 (last updated 2026-08-31): it claims no ownership of output,
+ * OpenRouter's terms: it claims no ownership of output,
  * which each model's own terms govern, and those terms apply beside its own.
  */
 const openrouterTerms =
@@ -1943,7 +1943,7 @@ const openrouterTermsAsOf = "2026-12-16";
 
 /** A core default's model by its OpenRouter id, where that differs from the gateway's. */
 const OPENROUTER_MODELS: Readonly<Record<string, string>> = {
-  // OpenRouter lists Gemini 3 Flash only as its preview, at the gateway's prices (2026-12-16).
+  // OpenRouter lists Gemini 3 Flash only as its preview, at the gateway's prices.
   "google/gemini-3-flash": "google/gemini-3-flash-preview",
 };
 
@@ -1951,7 +1951,7 @@ const OPENROUTER_MODELS: Readonly<Record<string, string>> = {
 const OPENROUTER_ROLES = new Set(["image", "edit", "vision", "planning", "decisions"]);
 
 /**
- * A core default route as OpenRouter serves it (#1151): the same model (its OpenRouter id), grant
+ * A core default route as OpenRouter serves it: the same model (its OpenRouter id), grant
  * and estimate, with the model's terms and OpenRouter's. The gateway's provider options are not
  * carried: Google's options do not reach a model through OpenRouter's images API, which takes no
  * output format, thinking cap or mask, so a Gemini image route asks only its ratio and size tier,
@@ -1989,7 +1989,7 @@ function viaOpenRouter(route: Route): Route {
 }
 
 /**
- * The openrouter adapter's default routes (#1151): the core defaults of every role it serves, as
+ * The openrouter adapter's default routes: the core defaults of every role it serves, as
  * `viaOpenRouter` carries them, and audio on ByteDance Seed Audio 1.0. Seed Audio takes a free
  * prompt and no duration or seed, and makes at most 120 s at $0.0025 a second of output, so its
  * estimate is its longest clip. No terms specific to Seed Audio were found: OpenRouter leaves the
@@ -2018,9 +2018,9 @@ export const OPENROUTER_DEFAULT_ROUTES: Readonly<Record<string, Route>> = {
 };
 
 /**
- * The openrouter adapter's routes by model beyond its defaults (#1115). Google's Lyria 4 makes full
- * music tracks, 45 s to 307 s, no seed, at $0.10 a song (GET /api/v1/models, `pricing.request`,
- * 2026-12-17): it serves `music` only. Google's Gemini API Additional Terms (effective 2026-03-23)
+ * The openrouter adapter's routes by model beyond its defaults. Google's Lyria 4 makes full
+ * music tracks, 45 s to 307 s, no seed, at $0.10 a song (GET /api/v1/models, `pricing.request`):
+ * it serves `music` only. Google's Gemini API Additional Terms
  * claim no ownership of generated content but may make similar content for others, so the grant is
  * non-exclusive.
  */

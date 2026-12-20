@@ -202,7 +202,7 @@ export interface EnvUses {
   /**
    * Whether this process holds a key a configured provider sends (`holdsKey`,
    * src/providers/adapter.ts). With only `keyAttached` keys it holds none: the platform's proxy
-   * adds them after a request leaves, so a proxy or CA has no key to redirect or unwrap (#1139).
+   * adds them after a request leaves, so a proxy or CA has no key to redirect or unwrap.
    */
   keysHeld: boolean;
 }
@@ -470,7 +470,7 @@ export interface ProxyRoute {
 }
 
 /**
- * Whether Assetgrove's own requests go through the proxy the environment names (#1139): a route
+ * Whether Assetgrove's own requests go through the proxy the environment names: a route
  * when `HTTPS_PROXY` or `HTTP_PROXY` is set and no TLS or proxy variable is refused: the process
  * holds no key (`keyAttached` only), or the proxy and its certificate are allowed for the values
  * they have now. None when neither is set. With one refused, `refused` names them and there is no
@@ -518,7 +518,7 @@ export function bypassesProxy(route: ProxyRoute, url: URL): boolean {
 const keySendRefusal = new AsyncLocalStorage<EnvironmentRefusedError>();
 
 /**
- * Runs `fn` where no key may be sent (#1140): a dry run in an environment `checkEnvironment`
+ * Runs `fn` where no key may be sent: a dry run in an environment `checkEnvironment`
  * refuses runs, and `refuseKeySend` throws `refusal` inside it.
  */
 export function withoutKeySends<T>(refusal: EnvironmentRefusedError, fn: () => T): T {

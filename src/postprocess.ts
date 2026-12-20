@@ -47,7 +47,7 @@ export interface Processed {
   backgrounds: Array<string | null>;
   /** Per frame, the matte (or the frame's own alpha, kept) at the frame's resolution, before the fit. */
   matted: Raster[];
-  /** Per frame, the frame the matte read, the `holes` check's "before" view of `matted` (#1013). */
+  /** Per frame, the frame the matte read, the `holes` check's "before" view of `matted`. */
   unmatted: Raster[];
 }
 
@@ -280,7 +280,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
 
   return {
     strip,
-    // Every pixel here is 0 or 255 (toTrueAlpha), and an unstyled profile's threshold is 1 (#734).
+    // Every pixel here is 0 or 255 (toTrueAlpha), and an unstyled profile's threshold is 1.
     bounds: stripBounds(strip, frame, frameCount, 1) as Box,
     palette: options.palette
       .map((_hex, idx) => ({ hex: toHex(palette[idx] as Rgb), idx }))
@@ -293,7 +293,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
 }
 
 /**
- * Stage's matte input under a style (#364): an image already cut out ({@link isCutOut}) keeps its
+ * Stage's matte input under a style: an image already cut out ({@link isCutOut}) keeps its
  * own alpha; any other has its alpha ignored, so a stray semi-transparent pixel does not turn the
  * sheet matte to source alpha, and is measured against its border's colour at `tolerance`.
  */
@@ -321,11 +321,11 @@ export function styleFrames(
     style: ResolvedStyle;
     backgroundTolerance?: number;
     /**
-     * Pixel rendering (#823): each frame is first run through `regrid` (unless `recover` is false,
+     * Pixel rendering: each frame is first run through `regrid` (unless `recover` is false,
      * which only detects, to measure the check without it), and the art is placed at scale 1, one
-     * art pixel per frame pixel, with no margin. Art larger than the frame is never shrunk (#872):
+     * art pixel per frame pixel, with no margin. Art larger than the frame is never shrunk:
      * it is cropped to the frame about the anchor, and `pixel-fit` fails it. With `artHeight` (the
-     * asked art height in art pixels, #913) and recovery, the art is then fitted to it by the
+     * asked art height in art pixels) and recovery, the art is then fitted to it by the
      * `fit-art` operation, and `pixel-fit` also judges each frame's art height against it.
      */
     pixel?: { recover?: boolean; artHeight?: number };
@@ -346,7 +346,7 @@ export function styleFrames(
       matted: Raster[];
       /**
        * Each frame as the matte read it (after `regrid`, at the matte's resolution): the `holes`
-       * check's "before" view of `matted` (#1013).
+       * check's "before" view of `matted`.
        */
       unmatted: Raster[];
     }
@@ -381,7 +381,7 @@ export function styleFrames(
     backgroundTolerance === undefined ? wholeImageFigure(f) : stageFigure(f, backgroundTolerance),
   );
   const cleaned = figures.map((figure) => matteFigure(figure, style).image);
-  // The colour the matte removed, per frame; null where the frame kept its own alpha (#548).
+  // The colour the matte removed, per frame; null where the frame kept its own alpha.
   const backgrounds = figures.map((figure) =>
     figure.crop.data.every((v, i) => i % 4 !== 3 || v === 255) ? toHex(figure.background) : null,
   );
@@ -395,7 +395,7 @@ export function styleFrames(
         setPixel(cropped, x, y, getPixel(source, box.x + x, box.y + y));
     return cropped;
   });
-  // The asked art height (#913): the art is fitted to it, one art pixel per frame pixel still.
+  // The asked art height: the art is fitted to it, one art pixel per frame pixel still.
   const asked = pixel && pixel.recover !== false ? pixel.artHeight : undefined;
   let fitStep: TransformStep | undefined;
   let left: Array<PixelGrid | undefined> = [];
@@ -457,7 +457,7 @@ export function styleFrames(
       for (let x = 0; x < width; x++)
         setPixel(strip, f * frame.width + ox + x, oy + y, getPixel(item.raster, x, y));
   });
-  // In frame coordinates, at the style's threshold (#734).
+  // In frame coordinates, at the style's threshold.
   const bounds = stripBounds(strip, frame, frames.length, style.alpha.threshold);
   if (!bounds) return undefined;
   return {
@@ -507,7 +507,7 @@ export interface PixelGridOutcome {
     /** The frame's own number, where it is not its position plus one (an imported sheet's frame). */
     id?: number;
   }>;
-  /** The asked art height (#913) and the band of heights that count as it. */
+  /** The asked art height and the band of heights that count as it. */
   asked?: { height: number; band: [number, number] };
   /** The frame the art was placed in, one art pixel per frame pixel. */
   frame: Size;
@@ -530,7 +530,7 @@ function unfoundGrids(outcome: PixelGridOutcome): string[] {
 }
 
 /**
- * The `pixel-fit` check (#872): pixel art is placed one art pixel per frame pixel and never shrunk,
+ * The `pixel-fit` check: pixel art is placed one art pixel per frame pixel and never shrunk,
  * so it passes when the art fits the frame whole, its edge included, and fails naming the art's size
  * and the frame's when it does not. A size miss is counted apart from a broken grid. Exact.
  */
@@ -543,7 +543,7 @@ export function pixelFitReason(outcome: PixelGridOutcome): Reason {
     failures.push(
       `the art (${art.width}x${art.height} px) is larger than the ${frame.width}x${frame.height} frame, and pixel art is not shrunk${unfound.length > 0 ? ` (${unfound.join("; ")})` : ""}`,
     );
-  // The asked art height (#913): art drawn coarser than asked cannot be enlarged without breaking
+  // The asked art height: art drawn coarser than asked cannot be enlarged without breaking
   // its grid, so it is refused rather than shipped at another size.
   if (asked)
     outcome.frames.forEach((f, i) => {
@@ -564,7 +564,7 @@ export function pixelFitReason(outcome: PixelGridOutcome): Reason {
 }
 
 /**
- * The `pixel-grid` check (#823): a pixel-rendered strip passes when every frame's art reached it at
+ * The `pixel-grid` check: a pixel-rendered strip passes when every frame's art reached it at
  * one art pixel per strip pixel: no frame keeps a grid of 2 or more image pixels per art pixel and no
  * frame's grid was found and refused (or the detector failed on it). A frame with no grid found
  * passes with its reason named. Whether the art fits the frame is `pixel-fit`'s. Exact.
@@ -596,7 +596,7 @@ export function pixelGridReason(outcome: PixelGridOutcome): Reason {
 }
 
 /**
- * The frames the edge-halo check's fringe measure reads from a styled strip (#548, #779). Under
+ * The frames the edge-halo check's fringe measure reads from a styled strip. Under
  * binary alpha these are the frames as the matte left them: scaled to a small frame, every edge
  * pixel of binary-alpha art is a pixel of the drawing (its outline), not a blend with the
  * background, so on the styled strip an outline darker than the figure fails whenever the matte's

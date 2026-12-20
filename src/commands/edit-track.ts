@@ -1,5 +1,5 @@
 /**
- * `edit-track` (#1116): one picked Lyria master and exactly one edit become a music spec with
+ * `edit-track`: one picked Lyria master and exactly one edit become a music spec with
  * `edit` (docs/audio.md#edits-and-references), staged as `stage` stages any spec: the same plan,
  * journal and run directory, so a repeated request resumes from its journal and its candidates go
  * through `pick`. The parent is checked free in the plan step: a music card beside it records its hash.

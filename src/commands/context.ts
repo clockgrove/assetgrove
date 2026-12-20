@@ -113,7 +113,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     options.packLog,
     options.tolerantPacks ? { tolerant: true } : {},
   );
-  // Requests go through the proxy the environment names when nothing refuses it (#1139): this
+  // Requests go through the proxy the environment names when nothing refuses it: this
   // process holds no key, or the settings allow the proxy. A command that sends a held key refuses
   // a proxy they do not allow before sending anything.
   const uses = envUses(settings, holdsKey(settings, options.env, extensions.adapters));

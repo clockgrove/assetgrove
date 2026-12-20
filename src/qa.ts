@@ -127,7 +127,7 @@ export interface VisionPromptInput {
   /** Roles of the reference images, in the order attached after the candidate. */
   referenceRoles: string[];
   /**
-   * A full-frame still (#954): the candidate is a whole opaque scene, so the verdict judges no
+   * A full-frame still: the candidate is a whole opaque scene, so the verdict judges no
    * transparency (`FULL_FRAME_VISION_CHECKS`).
    */
   fullFrame?: boolean;

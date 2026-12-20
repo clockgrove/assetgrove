@@ -1,5 +1,5 @@
 /**
- * What a staged run paid for that no staged candidate can use (assetgrove#1090): the candidates QA
+ * What a staged run paid for that no staged candidate can use: the candidates QA
  * rejected, and the calls made for clip families that came back missing. It is totalled from the
  * run record alone, so it reads no ledger and changes nothing that is reserved, recorded or
  * confirmed.

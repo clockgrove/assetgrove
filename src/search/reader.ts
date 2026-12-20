@@ -82,7 +82,7 @@ export async function createLibraryReader(options: {
   settings: Pick<SearchSettings, "folders" | "candidates">;
   /**
    * The hosted embedder's route (`provider:operation:model`) when what the reader lists is sent to
-   * one: an image marked `use: local` (#939) is then left out of every list, and noted as left out.
+   * one: an image marked `use: local` is then left out of every list, and noted as left out.
    */
   sendsTo?: string;
 }): Promise<LibraryReader> {

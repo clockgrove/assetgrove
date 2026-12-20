@@ -1,5 +1,5 @@
 /**
- * Storage levels (issue #684). Every library asset is `public`, `private` or `local`. Its level
+ * Storage levels. Every library asset is `public`, `private` or `local`. Its level
  * defaults from its third-party origin's terms, and only a stricter level replaces the default. A
  * restricted (`private` or `local`) asset's card, provenance and checksums stay in the game
  * repository. Its media stays at its library path, ignored by Git through a managed `.gitignore`

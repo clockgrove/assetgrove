@@ -1,5 +1,5 @@
 /**
- * A provider's MP3 (Lyria 4 through OpenRouter, #1115), decoded for a kind's recipe. The decoder is
+ * A provider's MP3 (Lyria 4 through OpenRouter), decoded for a kind's recipe. The decoder is
  * `mpg123-decoder`, mpg123 compiled to WebAssembly (docs/decisions.md), imported on first use so a
  * process that decodes no MP3 never loads it. The MP3 itself is kept as received; only its samples
  * reach the recipe.

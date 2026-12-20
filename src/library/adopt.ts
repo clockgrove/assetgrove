@@ -1,6 +1,6 @@
 import type { RuleFinding } from "../project-rules.ts";
 /**
- * Adopting a person's hand edit (design section 4; issues #251 and #235): the asset's working
+ * Adopting a person's hand edit (design section 4): the asset's working
  * media, edited outside Assetgrove, becomes its next version. A person confirms it like a pick, over
  * the asset id, the edited file's sha256 and the review record's head. The edit is handed off
  * through `pick`'s hand-off path (src/handoff.ts): every file the profile's presets write, the
@@ -147,7 +147,7 @@ export interface AdoptRequestFiles {
  * as pick's does, the run that made the asset and the sha256 of the profile that drives the
  * hand-off, so a stored confirmation stops applying once the record gains a line or the run record
  * changes. A third-party asset's request shows its origin's terms and its digest covers them, so
- * the person who confirms the adopt confirms the terms (issue #683).
+ * the person who confirms the adopt confirms the terms.
  */
 export function adoptRequest(
   asset: LoadedAsset,
@@ -774,7 +774,7 @@ export async function adoptHandEdit(options: AdoptOptions): Promise<AdoptResult>
     steps: [...(base.steps ?? []), humanEdit],
     ...(options.confirmation && { confirmation: options.confirmation }),
   };
-  // A 3D output takes the shape its target declares, as at pick (assetgrove#137); an audio master
+  // A 3D output takes the shape its target declares, as at pick; an audio master
   // takes the contract fields and its target's renditions, made again from the edited WAV.
   const audio =
     source.mediaType === "audio/wav"

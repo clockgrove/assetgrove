@@ -1,5 +1,5 @@
 /**
- * The doctor report (issue #483): what each hand-off preset's `doctor` hook finds wrong in the
+ * The doctor report: what each hand-off preset's `doctor` hook finds wrong in the
  * target. Read-only: the target is listed and read, Git is only asked, and nothing is written.
  */
 import { execFile, spawn } from "node:child_process";
@@ -113,7 +113,7 @@ export function sortFindings<T extends DoctorFinding>(findings: T[]): T[] {
 }
 
 /**
- * Restricted media Git tracks in a repository the settings call public (issue #684): each file of a
+ * Restricted media Git tracks in a repository the settings call public: each file of a
  * private or local asset that `git ls-files` names. The level is derived as hand-off derives it:
  * the stricter of the origin's default and the card's recorded level, so a card handed off before
  * it recorded `storage` is checked too; its files are the recorded ones, else its media and the

@@ -1,5 +1,5 @@
 /**
- * What `assetgrove extensions add <name>` does before the settings change (issue #935): the pack's
+ * What `assetgrove extensions add <name>` does before the settings change: the pack's
  * package and the newest published version whose declared `api` and core peer range this core
  * loads, read from the registry before anything is installed, and the install by the project's
  * package manager, named by its lockfile. Installing loads nothing: a pack loads only once the

@@ -1,5 +1,5 @@
 /**
- * Delivery planning and writing (issue #478): a selection file names picked asset versions and the
+ * Delivery planning and writing: a selection file names picked asset versions and the
  * recipes that turn each into project renditions. The plan resolves every item to its exact
  * mezzanine bytes (the media file, a Git LFS pointer's object or the local LFS store, never a fetch
  * and never Git), plans the renditions through `buildRendition` in preview, and checks the whole
@@ -8,7 +8,7 @@
  * recipe. The manifest holds no time and no absolute path, so repeating a selection reproduces
  * the same files. The library and its review records are only read; a version is staged in a
  * temporary folder so no sidecar of the current pick is applied to an older version.
- * A release delivery (neither `preview` nor `draft`) is also the release gate (issue #479): a
+ * A release delivery (neither `preview` nor `draft`) is also the release gate: a
  * selected placeholder, a third-party asset whose supplier's terms do not allow it, and what the
  * profile's `release` policy refuses, is a problem; a preview or a draft reports the same release findings without refusing on them.
  */

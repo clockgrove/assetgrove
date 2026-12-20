@@ -1,5 +1,5 @@
 /**
- * The replacement preview's usage (issue #469): what each hand-off preset's `usage` hook finds in
+ * The replacement preview's usage: what each hand-off preset's `usage` hook finds in
  * the target about the asset a pick replaces. Read-only: the target is listed and read, never
  * written, and the presets' cache lives in the state directory.
  */

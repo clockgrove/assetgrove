@@ -112,7 +112,7 @@ export interface GenerationBrief {
 }
 
 /**
- * The plan-time decisions a saved plan keeps (#378), so apply never asks again: for each
+ * The plan-time decisions a saved plan keeps, so apply never asks again: for each
  * out-of-bounds mood or enumerated adjustment, the allowed value chosen (`clamps`, by field name),
  * and whether the asset is UI (`ui`).
  */
@@ -126,7 +126,7 @@ export type PlanQuestion =
   | { kind: "clamp"; field: string; requested: string; allowed: string[] }
   | { kind: "ui" };
 
-/** The ui-asset question (#378). */
+/** The ui-asset question. */
 const UI_ASSET_QUESTION = {
   type: "boolean",
   instructions: "Is this asset part of the game's user interface?",
@@ -134,7 +134,7 @@ const UI_ASSET_QUESTION = {
   whenFalse: "the asset is part of the game world, not its user interface",
 } as const;
 
-/** The style verdict's question (#378): one Boolean decision per candidate. */
+/** The style verdict's question: one Boolean decision per candidate. */
 const STYLE_VERDICT_QUESTION = {
   type: "boolean",
   instructions: "Does the candidate violate the constitution or asset spec?",
@@ -413,7 +413,7 @@ interface Prepared {
     frameCount: number;
     colorRule: "full" | "palette";
     palette: string[];
-    /** Under pixel rendering, the spec's asked art height in art pixels (#913). */
+    /** Under pixel rendering, the spec's asked art height in art pixels. */
     artHeight?: number;
   };
   references: LoadedReference[];
@@ -479,7 +479,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   });
   enforceProjectRules(ruleFindings);
   checkLayout(profile, spec);
-  // Plan and apply cut every still out: a full-frame still (#954), asked or defaulted by a
+  // Plan and apply cut every still out: a full-frame still, asked or defaulted by a
   // composition reference, is staged instead.
   if (fullFrameOf(spec) !== undefined)
     throw new InputError(
@@ -538,7 +538,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const effectivePalette = profileStyle.color.palette;
   const frame = frameSize(spec, profile);
   const frameCount = strip ? (spec.frames?.count ?? 1) : 1;
-  // The asked art height, checked against the frame as stage checks it (#913).
+  // The asked art height, checked against the frame as stage checks it.
   const { artHeight } = frameGrid({ ...spec, frames: { ...spec.frames, count: 1 } }, profile, 1);
   // Plan and apply make images: a model or audio kind is not planned, whatever its frames.
   const media = mediaOf(spec.kind, kinds);
@@ -1695,7 +1695,7 @@ export async function applyPlan(
           y: frameSize.height - 1,
         },
         style,
-        // Pixel rendering (#823): regrid each frame; pixel-grid and pixel-fit judge it, as stage.
+        // Pixel rendering: regrid each frame; pixel-grid and pixel-fit judge it, as stage.
         ...(pixelRendering(prepared.profile.style) && {
           pixel:
             prepared.postprocess.artHeight === undefined
@@ -1719,7 +1719,7 @@ export async function applyPlan(
         continue;
       }
       const strip = styled.strip;
-      // The fringe the matte left, measured against the background it removed (#548): exact, so a
+      // The fringe the matte left, measured against the background it removed: exact, so a
       // fringed candidate is rejected before the paid style verdict.
       const haloReasons: Reason[] = edgeHaloReasons(
         fringeFrames(styled, style, frameSize),
@@ -2130,13 +2130,13 @@ function lockIsLocal(doc: BibleDocument, name: string): boolean {
   return lockFiles(doc, name).some((path) => isLocal(doc, path));
 }
 
-/** The cast an identity-cast check sends: every lock with no local image (#939). */
+/** The cast an identity-cast check sends: every lock with no local image. */
 async function sendableCast(doc: BibleDocument): Promise<Awaited<ReturnType<typeof loadCast>>> {
   return (await loadCast(doc)).filter((m) => !lockIsLocal(doc, m.record.subject));
 }
 
 /**
- * The images planning leaves out of every request (#939): the local anchors, the local images of
+ * The images planning leaves out of every request: the local anchors, the local images of
  * the subject's identity lock (of every lock when `cast`, the identity-cast check being planned)
  * and the local style references the request would otherwise send to `route`.
  */

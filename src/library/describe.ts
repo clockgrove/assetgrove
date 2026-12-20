@@ -1,5 +1,5 @@
 /**
- * `card describe` (#432): which cards get a model-written summary, the image view each is shown,
+ * `card describe`: which cards get a model-written summary, the image view each is shown,
  * and the write of one summary. A card with a person's description or tags is never overwritten:
  * the state is checked when the work is planned and again under the library write lock.
  */

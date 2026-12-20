@@ -1,5 +1,5 @@
 /**
- * A kind's `frames` trait and the frame layout a strip kind's output carries (#417). Core's
+ * A kind's `frames` trait and the frame layout a strip kind's output carries. Core's
  * frame features (plan/apply, vary, contact sheets, thumbnails, staleness, the atlas presets) ask
  * the trait of a kind, never its name, and read the layout. A kind that declares no trait has no
  * frames: every strip feature treats it as not a strip.
@@ -127,7 +127,7 @@ export function withLayoutParameters(
 }
 
 /**
- * The frame size the spec gives, else the profile's. A painted profile has none (#936), so with no
+ * The frame size the spec gives, else the profile's. A painted profile has none, so with no
  * size from the spec either this is refused as `invalid_input`.
  */
 export function frameSize(

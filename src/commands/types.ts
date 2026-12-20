@@ -112,9 +112,9 @@ export interface RunContext {
 export interface Failure {
   code: ErrorCode;
   message: string;
-  /** For `invalid_input` from a request that would send an image marked `use: local` (#939): each such image, with its sha256, source, command and route. */
+  /** For `invalid_input` from a request that would send an image marked `use: local`: each such image, with its sha256, source, command and route. */
   localImages?: import("../local-use.ts").RefusedLocalImage[];
-  /** For `invalid_input` from look-dev's stop before the repaint (#1213): its cause and the files to look at. */
+  /** For `invalid_input` from look-dev's stop before the repaint: its cause and the files to look at. */
   lookdevStop?: import("../model3d/lookdev/stop.ts").LookDevStop;
   /** For `format_unsupported`: why the format line was refused (`missing`, `too_old`, `too_new`, `unknown`). */
   reason?: string;
@@ -180,7 +180,7 @@ export interface CommandSpec<A = Record<string, unknown>> {
   positionals?: { name: string; variadic?: boolean }[];
   /**
    * Input properties whose flag a command line may give only once: a repeat is refused rather
-   * than collapsed to its last value (edit-track's edit flags, #1116).
+   * than collapsed to its last value (edit-track's edit flags).
    */
   once?: readonly string[];
   effect: Effect;

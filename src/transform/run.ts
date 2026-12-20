@@ -272,7 +272,7 @@ export interface TransformRecord {
   sourceDeclaration?: import("../metadata.ts").SourceDeclaration;
   /**
    * The third-party origin a source's own provenance (`<source>.provenance.json`) records, so its
-   * supplier's terms still apply to what is made from the outputs (issue #683).
+   * supplier's terms still apply to what is made from the outputs.
    */
   origin?: OriginRecord;
   recipe?: { name?: string; description?: string };

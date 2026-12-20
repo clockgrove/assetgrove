@@ -18,7 +18,7 @@ export interface SetConsistencyBar {
   minSetSize: number;
 }
 
-/** The bar docs/decisions.md records (#288); a test holds it equal to the document. */
+/** The bar docs/decisions.md records; a test holds it equal to the document. */
 export const SET_CONSISTENCY_BAR: SetConsistencyBar | undefined = {
   maxStdDev: 0.1,
   maxBelowMedian: 0.2,

@@ -8,7 +8,7 @@
  * route's estimate is settled to the looked-up cost instead, and is on neither side; a looked-up cost
  * above the route's estimate (the reservation's `ceilingUsd`) appends a `cap-broken` hold only when
  * the run's spend then passes a confirmed cap (the run's, the daily or the work item's), as a settle
- * above it at the call does (src/budget.ts, #1192); within the caps it is counted and no more. A gap above
+ * above it at the call does (src/budget.ts); within the caps it is counted and no more. A gap above
  * max(`reconcile.marginUsd`, `reconcile.marginPct`% of the ledger spend; both default to 0, a
  * person's policy) appends a hold (src/spend.ts), and every paid run is refused until a person
  * acknowledges it. A per-call lookup the provider cannot answer yet is recorded as pending in
@@ -435,7 +435,7 @@ async function perCall(
     providerUsd += cost;
   }
   // Every correction this pass could make is in the ledger before any cap is judged, so the order
-  // the provider answered in cannot raise a hold the run's actual spend does not call for (#1192).
+  // the provider answered in cannot raise a hold the run's actual spend does not call for.
   const capHold = capBroken(ctx, provider, runId, ledger, corrected, caps);
   const base = {
     provider,

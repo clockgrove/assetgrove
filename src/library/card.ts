@@ -91,7 +91,7 @@ export interface Card {
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/, "must be a 64-hex sha256");
 const nonEmpty = z.string().min(1);
 
-/** A `music` card's own fields (#1116): on any other kind `edit` and `reference` are person fields. */
+/** A `music` card's own fields: on any other kind `edit` and `reference` are person fields. */
 const musicCardSchema = z.looseObject({
   edit: z.looseObject({ parent: hex64 }).optional(),
   reference: z.looseObject({ sha256: hex64 }).optional(),

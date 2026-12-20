@@ -757,7 +757,7 @@ function createServer(
       },
       async (args, request) => {
         // `late` bounds the content beside the document: once it fires the document goes alone,
-        // so a call whose command ended in time answers with its result, never running (#1184).
+        // so a call whose command ended in time answers with its result, never running.
         const respond = async (
           outcome: Outcome | Awaited<ReturnType<typeof inputRequired>>,
           late?: Promise<undefined>,

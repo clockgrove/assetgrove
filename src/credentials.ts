@@ -1,5 +1,5 @@
 /**
- * C2PA content credentials (design section 6, assetgrove#251): a signed manifest in each PNG,
+ * C2PA content credentials (design section 6): a signed manifest in each PNG,
  * JPEG and WebP hand-off writes, beside the IPTC mark. The manifest is built, embedded and read
  * by the Content Authenticity Initiative's SDK (`@contentauth/c2pa-wasm`, c2pa-rs in
  * WebAssembly); its signer callback must return a whole COSE_Sign1, which `src/cose.ts` builds.
@@ -23,7 +23,7 @@ import { hasC2paChunk, modelText } from "./metadata.ts";
 import { SettingsError } from "./errors.ts";
 import type { CoseAlg } from "./cose.ts";
 
-/** The media types C2PA credentials are written into; `audio/mp4` is an AAC rendition (#553). */
+/** The media types C2PA credentials are written into; `audio/mp4` is an AAC rendition. */
 const SIGNABLE = new Set(["image/png", "image/jpeg", "image/webp", "audio/wav", "audio/mp4"]);
 /** The assertion that names the sha256 of the bytes a manifest was signed over. */
 export const INPUT_ASSERTION = "org.clockgrove.assetgrove.input";
@@ -336,7 +336,7 @@ export interface CredentialClaim {
   /** For an adopted hand edit: the AI-made original, carried as the `parentOf` ingredient. */
   original?: { bytes: Uint8Array; mediaType: string; title: string };
   /**
-   * For a master decoded from a provider's file (Lyria's MP3, #1115): that file as received. When
+   * For a master decoded from a provider's file (Lyria's MP3): that file as received. When
    * it carries the vendor's C2PA manifest, it is the `componentOf` ingredient.
    */
   vendor?: { bytes: Uint8Array; mediaType: string; title: string };

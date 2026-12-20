@@ -1,7 +1,7 @@
 /**
- * `look sample` (#923): measures the colours of the art in a reference image into look tokens that
+ * `look sample`: measures the colours of the art in a reference image into look tokens that
  * `init --look` takes unchanged. Without a `#mask=` it first segments the image as `look segment`
- * does (#932) and measures only the art. Local, deterministic and free.
+ * does and measures only the art. Local, deterministic and free.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -69,7 +69,7 @@ async function readMeasured(value: string) {
   let image: Raster;
   try {
     bytes = new Uint8Array(await readFile(full));
-    // A local image is read as usual and recorded by sha256 (#939).
+    // A local image is read as usual and recorded by sha256.
     noteRead(full, path, bytes, use === "local" ? suffixSource("--image") : undefined);
     image = await decodeAs(bytes, sniffMediaType(bytes), path);
   } catch (error) {

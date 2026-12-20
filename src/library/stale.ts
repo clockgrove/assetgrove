@@ -1,5 +1,5 @@
 /**
- * Whether the art direction changed in a way that means an asset should be redone (#366).
+ * Whether the art direction changed in a way that means an asset should be redone.
  *
  * "Made under another bible version" is an exact count: the card's `bible` differs from the style
  * bible's current `version`, compared for equality, never order, so a rollback or a renamed

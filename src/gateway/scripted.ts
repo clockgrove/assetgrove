@@ -51,7 +51,7 @@ import {
  */
 export interface Script {
   /**
-   * Whether its images are checked against what each call asked (#915, src/image-output.ts). A
+   * Whether its images are checked against what each call asked (src/image-output.ts). A
    * script's images are fixtures, not made to the request, so they are not unless it sets this.
    */
   outputChecked?: boolean;

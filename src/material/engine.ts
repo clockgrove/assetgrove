@@ -44,7 +44,7 @@ export async function targetCommand(
   workDir = cwd,
 ): Promise<CommandRecord> {
   // The program (argv[0]) is left to resolveProgram, as the approval names it; an argument naming
-  // an existing file or directory of the profile's directory is made absolute (#768 review).
+  // an existing file or directory of the profile's directory is made absolute.
   const resource = (arg: string, index: number): string => {
     if (index === 0 || workDir === cwd || arg.includes("{{") || isAbsolute(arg)) return arg;
     const path = resolve(cwd, arg);

@@ -209,11 +209,11 @@ function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
  */
 export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
   return withLocalScope(spec.name, async () => {
-    // The project's own bible marks images local for every command, named or not (#939).
+    // The project's own bible marks images local for every command, named or not.
     const target = (args as { target?: unknown }).target;
     await markProjectBible(typeof target === "string" ? target : undefined);
     const outcome = await runInScope(spec, args, ctx);
-    // Provenance of the images marked `use: local` the command read (#939), by sha256, and of
+    // Provenance of the images marked `use: local` the command read, by sha256, and of
     // those it left out of what it sent rather than refusing (a hosted search index).
     const local = localReads();
     const leftOut = localLeftOut();
@@ -239,7 +239,7 @@ async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promi
     }
     // The server starts in any environment: each of its tool calls that sends a key checks it.
     if (spec.name !== "mcp" && sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
-    // A dry run sends no key (#1140): a refused environment is a notice, and its plan step
+    // A dry run sends no key: a refused environment is a notice, and its plan step
     // refuses only if it would read an account with a key. With a remote store its near-match
     // search could read redirected index data, so the refusal stands.
     const dryRun = args["dryRun"] === true && spends(spec, args, ctx);

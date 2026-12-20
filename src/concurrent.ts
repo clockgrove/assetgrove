@@ -5,7 +5,7 @@ import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
 export interface ConcurrentOptions {
   /**
    * The most tasks running at once: a positive integer. Unset, every task starts at once: no
-   * provider rate limit has been measured, so no pool cap is set (docs/decisions.md, #877).
+   * provider rate limit has been measured, so no pool cap is set (docs/decisions.md).
    */
   limit?: number;
 }
@@ -34,7 +34,7 @@ export function throwIfStopped(): void {
 }
 
 /**
- * Runs independent tasks concurrently and returns their results in input order (#877).
+ * Runs independent tasks concurrently and returns their results in input order.
  *
  * A task makes its paid calls through a `Caller` (src/calls.ts), so each call reserves against the
  * run's Budget and the spend ledger before it is sent, one request per reservation, whatever runs
@@ -89,7 +89,7 @@ export async function runConcurrently<T>(
 }
 
 /**
- * Which of a concurrent run's tasks makes a decision they share (#878). A task that finds the
+ * Which of a concurrent run's tasks makes a decision they share. A task that finds the
  * decision neither made nor being made waits until every task before it has settled or one of them
  * has started it, so the lowest-indexed task that asks makes it, as in a serial loop: its record,
  * and the journal key its Caller's index is part of, do not depend on which task gets there first.

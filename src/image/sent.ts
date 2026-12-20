@@ -1,5 +1,5 @@
 /**
- * An image as it leaves for a provider (#1088): without its metadata, and a developer's own image
+ * An image as it leaves for a provider: without its metadata, and a developer's own image
  * as displayed. The one place that decides it, so no caller keeps its own copy:
  *
  * - Every loader of a developer's image goes through `sentImage` (`loadReference`,

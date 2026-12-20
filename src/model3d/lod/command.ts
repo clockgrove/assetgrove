@@ -1,6 +1,6 @@
 /**
  * `assetgrove lod`: makes the detail-level chain and tier renditions the target profile declares
- * (assetgrove#136) from a staged candidate or a given `.glb`, checks each level against the full
+ * from a staged candidate or a given `.glb`, checks each level against the full
  * model, and stages the result as a one-candidate run that `pick` hands off. No model is called
  * and nothing is spent.
  */
@@ -326,7 +326,7 @@ export async function lodChain(
     reason: `${chain.artifacts.length} render(s) of the levels and tiers: ${chain.artifacts.map((a) => a.name).join(", ")}`,
     source: "deterministic",
   });
-  // The phone preview of the main file (#1087), beside the level renders.
+  // The phone preview of the main file, beside the level renders.
   chain.artifacts.push(
     await phonePreview(main, { candidate: "c1", spec, forward: settings.forward, resources }),
   );

@@ -360,7 +360,7 @@ export async function executeRun(options: {
       const stored = previous.outcome;
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
       // The previews are listed again from the run's files as they are now: a candidate whose
-      // staged bytes changed since, and the shared picture that shows it, are left out (#1197).
+      // staged bytes changed since, and the shared picture that shows it, are left out.
       const listed = stored.exitCode === 0;
       const kept = Object.fromEntries(
         Object.entries(stored.fields).filter(([key]) => !listed || !PREVIEW_FIELDS.has(key)),
@@ -444,7 +444,7 @@ export async function executeRun(options: {
       outcome = options.toOutcome(error);
     }
     progress.finish();
-    // What the agent sends the person before the run's pick (#1079), as the pick's form lists it.
+    // What the agent sends the person before the run's pick, as the pick's form lists it.
     const previews = outcome.exitCode === 0 ? previewFields(await runPreviews(plan.runDir)) : {};
     outcome = {
       ...outcome,

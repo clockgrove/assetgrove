@@ -703,9 +703,8 @@ function keepC2paChunks(input: Uint8Array, written: Uint8Array): Uint8Array {
 
 const ktx2Key = "XMP";
 /**
- * ktx-parse 1.1.0 writes each key-value entry's length through `new Uint8Array(Uint32Array)`, which
- * keeps only its low byte, so an entry of 256 bytes or more reads back corrupt. This writes with
- * ktx-parse and then sets the true length of each entry (docs/decisions.md); the reader is correct.
+ * Writes with ktx-parse, then sets each key-value entry's length from its bytes, so an entry of 256
+ * bytes or more reads back whole whatever length the writer stored (docs/decisions.md).
  */
 function writeKtx2Container(container: ReturnType<typeof readKtx2>): Uint8Array {
   const bytes = writeKtx2(container, { keepWriter: true });

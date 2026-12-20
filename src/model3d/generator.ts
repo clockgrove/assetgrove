@@ -532,7 +532,7 @@ export const character3dGenerator: Generator = {
       durationMs: Math.round(c.durationS * 1000),
       loop: delivered.find((p) => p.family === c.name)?.loop ?? false,
     }));
-    // The provider's clips, each as a loop a person plays before the pick (#1079).
+    // The provider's clips, each as a loop a person plays before the pick.
     const loopPreviews = await clipPreviews(written, {
       sizePx: settings.turntablePx,
       forwardYawDeg: (yawBetween("+z", settings.forward) * 180) / Math.PI,

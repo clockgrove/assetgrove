@@ -360,11 +360,11 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
       summaries.push({ source: `candidates.${candidate.id}.summary.tags`, text: tag });
     return { ...candidate, summary: { operation: summary.operation, model: summary.model } };
   });
-  // `filtered` lists the candidates QA filtered (their media, cost and every reason; #779) in place
+  // `filtered` lists the candidates QA filtered (their media, cost and every reason) in place
   // of run.json's count, as run.json's `rejections` (still returned) does; a candidate that failed
   // to generate is in `errors`.
   const filtered = run.rejections ?? [];
-  // What the run paid for that no staged candidate can use (#1090), totalled from the record.
+  // What the run paid for that no staged candidate can use, totalled from the record.
   const unusable = unusableSpend(run);
   const masked = withSharedText(
     { runDir, ...run, candidates, filtered, unusableSpend: unusable },

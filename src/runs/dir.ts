@@ -46,7 +46,7 @@ export interface CommandRunRecord {
   promptPolicy?: PromptPolicyRecord;
   /** The person's confirmation of the request's spend (design section 7), when it needed one. */
   confirmation?: import("../types.ts").ConfirmationRecord;
-  /** Each image marked `use: local` the run read, by sha256 (#939). */
+  /** Each image marked `use: local` the run read, by sha256. */
   localImages?: LocalImage[];
 }
 
@@ -55,7 +55,7 @@ export async function writeRunRecord(record: CommandRunRecord): Promise<void> {
   await writeFile(join(record.runDir, RUN_RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-/** Adds the local images a run read to its `run.json`, whoever wrote it (#939); none, no change. */
+/** Adds the local images a run read to its `run.json`, whoever wrote it; none, no change. */
 export async function recordLocalImages(runDir: string, images: LocalImage[]): Promise<void> {
   if (images.length === 0) return;
   const path = join(runDir, RUN_RECORD_FILE);

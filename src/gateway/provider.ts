@@ -33,7 +33,7 @@ export interface ImageRequest {
    */
   languageImage?: LanguageImageSettings;
   /**
-   * Set only on the labelled layout (#886, a Gemini image route): the message in order, each part
+   * Set only on the labelled layout (a Gemini image route): the message in order, each part
    * a text or the reference at that index of `references`. `prompt` holds the text parts joined,
    * so an adapter that sends one prompt still sends every word.
    */
@@ -80,7 +80,7 @@ export interface ProviderResult {
   /** The token counts the provider reported for the call, when it reports them. */
   tokens?: TokenCounts;
   /**
-   * Where a router sent the request (OpenRouter, #1115): the upstream provider it reports serving
+   * Where a router sent the request (OpenRouter): the upstream provider it reports serving
    * it, when it reports one, and the data-collection setting the request carried.
    */
   upstream?: { provider?: string; dataCollection: "deny" };
@@ -89,7 +89,7 @@ export interface ProviderResult {
 }
 
 /**
- * A call's token counts as the provider reported them (#869): `output` counts every output token,
+ * A call's token counts as the provider reported them: `output` counts every output token,
  * the image's and the `reasoning` (thinking) tokens included.
  */
 export interface TokenCounts {
@@ -98,13 +98,13 @@ export interface TokenCounts {
   reasoning?: number;
 }
 
-/** The output settings a provider reports it used for an image (#915), each only when reported. */
+/** The output settings a provider reports it used for an image, each only when reported. */
 export interface ReportedImageSettings {
   size?: string;
   quality?: string;
   background?: string;
   outputFormat?: string;
-  /** The thinking level the model ran at (#1020), where the provider reports it. */
+  /** The thinking level the model ran at, where the provider reports it. */
   thinkingLevel?: string;
 }
 
@@ -379,7 +379,7 @@ export interface GenerationProvider {
   /**
    * False on a stand-in whose images are fixtures rather than made to the request (the scripted
    * provider, unless its script asks): its image calls record what they asked and got, and compare
-   * nothing (#915). Every other provider's are compared.
+   * nothing. Every other provider's are compared.
    */
   readonly outputChecked?: boolean;
   /**

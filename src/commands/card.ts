@@ -264,7 +264,7 @@ async function prepareDescribe(args: CardDescribeArgs, ctx: RunContext) {
   const jobs = [jobOf("vision", provider.routes["vision"] as Route, pending.length)];
   const work = await buildWorkPlan(cardDescribeCommand, args, {
     inputs: [],
-    // Each view is the asset's media or a render of it: a media file marked local is refused (#939).
+    // Each view is the asset's media or a render of it: a media file marked local is refused.
     sends: pending.map((p) => ({ path: p.location.mediaPath })),
     hashes: {
       pending: sha256Hex(

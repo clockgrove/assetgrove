@@ -46,7 +46,7 @@ async function shownRequest(
   if (!verifiedRequest(request)) return undefined;
   const { body } = request;
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
-  // The target profile a pick named or used, as its body records it (#659).
+  // The target profile a pick named or used, as its body records it.
   const profileOf = (value: unknown) =>
     value !== null && typeof value === "object" && !Array.isArray(value)
       ? text((value as Record<string, unknown>)["path"])

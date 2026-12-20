@@ -1,5 +1,5 @@
 /**
- * The `sheet-blob` decision (#364): what a blob slicing cannot tell by its area is. A clean sheet
+ * The `sheet-blob` decision: what a blob slicing cannot tell by its area is. A clean sheet
  * makes no call; each ambiguous blob (src/sheet/slice.ts, `ambiguousBlobs`) is shown in its cell
  * with the blob outlined, and the answer becomes the slice's verdict for it.
  */
@@ -138,7 +138,7 @@ export async function judgeBlobs(
     const image = outlinedCrop(sheet, blob.crop, blob.box);
     const bytes = encodeModelPng(image);
     const name = `sheet-blob-${blob.box.x}-${blob.box.y}.png`;
-    // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images (#27).
+    // Enlarged (crisp) to MIN_DECISION_EDGE: some decision models reject small images.
     const reference: LoadedReference = forDecision(
       {
         role: "sheet cell with the blob outlined",

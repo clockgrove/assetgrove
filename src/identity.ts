@@ -34,7 +34,7 @@ export const DEFAULT_CAST_IDENTITY_THRESHOLD = 0.5;
 /** Why identity never filters a 3D character: an `enforce` request runs in shadow with this reason. */
 export const IDENTITY_3D_SHADOW_REASON =
   "enforce does not filter 3D characters: no identity question separates lit renders of the right character from their drift";
-/** Images shorter than this on a side are upscaled first; some decision models reject small images (#27). */
+/** Images shorter than this on a side are upscaled first; some decision models reject small images. */
 export const MIN_DECISION_EDGE = 384;
 export const IDENTITY_OPERATION = "identity";
 export const IDENTITY_CHECK = "identity-lock";

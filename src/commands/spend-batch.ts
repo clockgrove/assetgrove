@@ -1,5 +1,5 @@
 /**
- * One spend confirmation for a named list of runs (issue #1078). Each entry is a paid command and
+ * One spend confirmation for a named list of runs. Each entry is a paid command and
  * its tool arguments, as `estimate` takes them, and is planned by that command's own free plan
  * step, so its request digest is the one the run itself will compute. One request, kind `spend`,
  * whose digest covers every run's command, arguments, request digest, forecast and cap, the order

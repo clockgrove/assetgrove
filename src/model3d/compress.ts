@@ -1,5 +1,5 @@
 /**
- * Compressed delivery of a handed-off `.glb` (#732; docs/characters-3d.md, "Compression"): geometry
+ * Compressed delivery of a handed-off `.glb` (docs/characters-3d.md, "Compression"): geometry
  * with meshopt (`EXT_meshopt_compression`) and the textures a material uses as KTX2
  * (`KHR_texture_basisu`), each asked for on its own in the profile's `model3d.handoff`. The file is
  * rewritten through glTF-Transform with meshoptimizer's WebAssembly encoder and the pinned Basis

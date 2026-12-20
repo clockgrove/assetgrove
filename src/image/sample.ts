@@ -1,5 +1,5 @@
 /**
- * Measures the colours of a reference image's art (#923): the included pixels are adapted to a
+ * Measures the colours of a reference image's art: the included pixels are adapted to a
  * white point (Bradford), clustered in OKLab, the clusters closer than MERGE_DELTA_E merged, and each
  * colour given one role. Colour spaces, the colour difference (ΔE OK) and the chromatic adaptation are
  * colorjs.io's. No model is called; the same pixels and options give the same result.

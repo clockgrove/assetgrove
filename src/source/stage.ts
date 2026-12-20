@@ -89,7 +89,7 @@ export interface SourceInput {
   digitalSourceType: DigitalSourceType;
   /** The region of the file `bytes` crops, when `--source` names one. */
   region?: SourceRegion;
-  /** Set when `--source` is marked `#use=local` (#939). */
+  /** Set when `--source` is marked `#use=local`. */
   local?: boolean;
 }
 

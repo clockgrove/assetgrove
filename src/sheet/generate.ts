@@ -1,5 +1,5 @@
 /**
- * Sheet generation, the first animation technique (owner decision, 2026-11-07): one request asks
+ * Sheet generation, the first animation technique: one request asks
  * the model for a whole cycle as one contact sheet, which keeps identity consistent across frames,
  * and the sheet then goes through the same import path as a sheet made anywhere else.
  */
@@ -193,7 +193,7 @@ const FACING_GLOSS: Record<string, string> = {
 };
 
 /**
- * The labelled layout's frame-by-frame guidance (#918): each of the family's beats on its nearest
+ * The labelled layout's frame-by-frame guidance: each of the family's beats on its nearest
  * frame, and each other frame named as the in-between of the beats around it, so a model spreads
  * one cycle over every frame and draws every beat. None without beats or for one frame.
  */
@@ -289,7 +289,7 @@ export function buildSheetPrompt(
 }
 
 /**
- * The sheet's labelled layout (#886), `buildSheetPrompt`'s counterpart on a Gemini image route:
+ * The sheet's labelled layout, `buildSheetPrompt`'s counterpart on a Gemini image route:
  * one label per reference in `generateSheet`'s order (key pose, subject references, existing
  * directions, perspective sample, palette swatch).
  */
@@ -334,7 +334,7 @@ export function sheetLayout(
       [
         description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
         `Draw one complete "${spec.animationFamily}" animation cycle of ${grid.count} frames, as one sheet of ${columns} columns and ${rows} rows of equal cells, frames in reading order (left to right, then top to bottom); leave any cell after the last frame empty.`,
-        // Every faced sheet states its facing on this route (#918), and restates it last.
+        // Every faced sheet states its facing on this route, and restates it last.
         ...facingLines(spec),
         "The same character in every frame: identical design, colours, proportions and scale. One whole, uncropped figure per cell, centred in its cell, with the feet on the same ground line in every cell. Consecutive frames change only the pose, so the last frame flows back into the first.",
         ...motion,
@@ -611,7 +611,7 @@ export async function importGenerated(
         identity: { ...options.identity, caller: call, ...(recordCheck && { recordCheck }) },
       }),
       frame: grid.frame,
-      // Under pixel rendering, each frame's art is fitted to the asked art height (#913).
+      // Under pixel rendering, each frame's art is fitted to the asked art height.
       ...(grid.artHeight !== undefined && { artHeight: grid.artHeight }),
       ...(spec.frames?.durationMs !== undefined && { durationMs: spec.frames.durationMs }),
       ...(spec.anchor !== undefined && { anchor: spec.anchor }),

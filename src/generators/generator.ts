@@ -78,7 +78,7 @@ export interface PlannedCall {
   operation: string;
   model: string;
   estimatedCostUsd: number;
-  /** The thinking level the call's route asks of its model (#1020); absent when it asks none. */
+  /** The thinking level the call's route asks of its model; absent when it asks none. */
   thinkingLevel?: string;
   /**
    * The typed parameters the call will pass (src/call-parameters.ts), so they enter the request

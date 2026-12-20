@@ -1,5 +1,5 @@
 /**
- * Which way an animation family faces (#690): one of a named set of directions, so a game asks for
+ * Which way an animation family faces: one of a named set of directions, so a game asks for
  * "walk, facing north" whatever the character's sheet looked like. The four cardinal directions come
  * first; the eight-direction set adds the diagonals. A faced family also names its action, and its
  * engine animation is named `<action>_<facing>` (docs/animation.md#facing), by the engine pack's

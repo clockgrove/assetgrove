@@ -329,7 +329,7 @@ export interface WorkPlanParts {
   /** The request's style references (src/style-references.ts); kept out of the digest. */
   styleReferences?: StyleReferencePlan;
   /**
-   * The images the request would send to a provider (#939): one marked `use: local` is refused
+   * The images the request would send to a provider: one marked `use: local` is refused
    * here, exit 2 `invalid_input`, before anything is reserved. Absent, every input file and every
    * file of `reads` counts as sent, each to every route of `jobs`.
    */
@@ -420,7 +420,7 @@ export function specReads(
   const image = (spec.value.composition as { image?: unknown } | undefined)?.image;
   const parent = (spec.value.edit as { parent?: unknown } | undefined)?.parent;
   return {
-    // A music edit's parent and reference (#1116): a changed master is another request.
+    // A music edit's parent and reference: a changed master is another request.
     ...(typeof parent === "string" && { [`${arg}/edit.parent`]: resolve(spec.dir, parent) }),
     ...(typeof spec.value.reference === "string" && {
       [`${arg}/reference`]: resolve(spec.dir, spec.value.reference),
@@ -428,7 +428,7 @@ export function specReads(
     ...(typeof spec.value.keyPose === "string" && {
       [`${arg}/keyPose`]: resolve(spec.dir, spec.value.keyPose),
     }),
-    // A still's composition reference (#916): a changed layout image is another request.
+    // A still's composition reference: a changed layout image is another request.
     ...(typeof image === "string" && { [`${arg}/composition.image`]: resolve(spec.dir, image) }),
   };
 }

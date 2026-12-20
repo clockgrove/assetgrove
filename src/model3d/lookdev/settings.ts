@@ -1,7 +1,7 @@
 /**
  * The target profile's look-dev fields: `model3d.groom` (a contract shared with the target's
- * fur material) and `model3d.lookdev`
- * (added by assetgrove#82). See docs/look-dev.md.
+ * fur material) and `model3d.lookdev`.
+ * See docs/look-dev.md.
  */
 import { InputError } from "../../errors.ts";
 import type { TargetProfile } from "../../types.ts";
@@ -27,7 +27,7 @@ export interface LookdevProfile {
   capUsd?: number;
   /** The target's closest zoom on desktop, for the close-up check render. */
   closestZoom?: { screenHeightPx?: number; characterScreenFraction?: number };
-  /** The lighting of the before-and-after renders (assetgrove#122); neutral and well exposed by default. */
+  /** The lighting of the before-and-after renders; neutral and well exposed by default. */
   previewLighting?: {
     ambient?: number;
     key?: number;

@@ -1,5 +1,5 @@
 /**
- * The handedness check (#820): a candidate direction is judged against the identity lock's
+ * The handedness check: a candidate direction is judged against the identity lock's
  * approved turnaround for each feature that must stay on one side of the character.
  */
 import { loadBible } from "../bible.ts";

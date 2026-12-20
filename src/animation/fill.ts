@@ -1,5 +1,5 @@
 /**
- * Filling a character's facings (#820): which missing facings are generated and which are the
+ * Filling a character's facings: which missing facings are generated and which are the
  * horizontal mirror of one that exists, and the import of a mirrored strip.
  */
 import { join } from "node:path";

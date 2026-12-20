@@ -1,7 +1,7 @@
 /**
  * glTF-Transform's reader and writer over bytes in memory: a model and its external resources by
- * uri, with no file system. Core's model checks read through it (#542), and the hand-off's
- * compression rewrites a `.glb` through it (#732).
+ * uri, with no file system. Core's model checks read through it, and the hand-off's
+ * compression rewrites a `.glb` through it.
  */
 import { Logger, PlatformIO } from "@gltf-transform/core";
 

@@ -51,7 +51,7 @@ export function channelLayout(count: number): string {
  * Decodes a WAV with wavefile; throws when the bytes are not a PCM or float WAV it reads. Samples
  * are read once in the file's own depth and scaled to −1..1 as wavefile's `toBitDepth("32f")`
  * scales them: that conversion repacks the whole file twice, many seconds of blocked event loop for
- * a track (#1232), so it serves only the compressed depths (`4`, `8a`, `8m`) this scaling can't read.
+ * a track, so it serves only the compressed depths (`4`, `8a`, `8m`) this scaling can't read.
  */
 export function decodeWav(bytes: Uint8Array): AudioContext {
   const wav = new WaveFile(bytes);

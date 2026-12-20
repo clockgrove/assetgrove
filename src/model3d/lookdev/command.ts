@@ -1,8 +1,7 @@
 /**
  * `assetgrove look-dev`: gives a picked, rigged 3D character a base colour in the target's
  * character look on its own UVs, fur groom maps per season, and eyes that catch light, checks
- * them, and stages the result as a one-candidate run that `pick` hands off (assetgrove#82;
- * docs/look-dev.md). The mesh, UVs and rig are never regenerated. Assetgrove never approves it.
+ * them, and stages the result as a one-candidate run that `pick` hands off (docs/look-dev.md). The mesh, UVs and rig are never regenerated. Assetgrove never approves it.
  */
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -132,8 +131,8 @@ export const SINGLE_GROOM = "default";
  * The views look-dev restyles and projects back, in the order it restyles them: the four turntable
  * views, the other side, and a high view of the back. The square-on views come first, so each
  * diagonal view continues markings that a square-on view already placed along the body
- * (assetgrove#129: restyled before the side, a diagonal view placed markings the side view then
- * redrew elsewhere, and the blend mixed the two).
+ * (restyled before the side, a diagonal view placed markings the side view then redrew
+ * elsewhere, and the blend mixed the two).
  */
 export const LOOKDEV_VIEWS = [
   { name: "front", yawDeg: 0, elevationDeg: 15 },
@@ -149,8 +148,8 @@ export const LOOKDEV_VIEWS = [
  * The detail pass: a view framed on the head (the rig template's head region, where the eyes and
  * nose are), from the close-up's direction, restyled after the views above and projected with
  * them. It sees the face at several times the turntable views' resolution, so the projection
- * hands the face to it (assetgrove#143: the front view painted the face about 200 px across, and
- * the close-up enlarged that). Without a head region it falls back to the close-up at the
+ * hands the face to it (the front view painted the face about 200 px across, and the close-up
+ * enlarged that). Without a head region it falls back to the close-up at the
  * target's closest zoom. `reference` names the turnaround view it is restyled against. Close-ups
  * from the diagonals were tried: each painted the cheeks its own way and took the face's sides
  * from the front one, so the mask came out as a hard bar.
@@ -243,7 +242,7 @@ export function planLookdev(
   // Which view each undeclared reference shows: judged before the first restyle.
   calls.push(...viewCalls);
   add(LOOKDEV_LOCATE_OPERATION);
-  // Each restyle sends its flat render and at most three references: forecast at that (#915).
+  // Each restyle sends its flat render and at most three references: forecast at that.
   const restyle = routes[LOOKDEV_OPERATION];
   if (!restyle) throw new InputError(`no model route for operation "${LOOKDEV_OPERATION}"`);
   const restyleThinking = thinkingLevelOf(restyle);
@@ -673,7 +672,7 @@ export function register(
   return { image: out, overlap: iou(fit, 1) };
 }
 
-/** The restyle request of one view (exported for the #1015 bench, which sends it as is). */
+/** The restyle request of one view (exported for the bench, which sends it as is). */
 export function restylePrompt(
   spec: AssetSpec,
   bible: StyleBible,
@@ -1445,7 +1444,7 @@ export async function lookDev(
 
   // 2. Albedo: restyle flat-lit renders and project them back onto the UVs. The views are
   // restyled in turn: each later view starts from the model carrying what the earlier views
-  // painted, so it extends their markings instead of placing its own (assetgrove#122: restyled
+  // painted, so it extends their markings instead of placing its own (restyled
   // independently, the side view put the eye mask where the three-quarter view put pale coat,
   // and the blend averaged the two to grey).
   const source =
@@ -1682,7 +1681,7 @@ export async function lookDev(
   };
 
   // 5. After: per season, turntables with map-driven shell fur, and the close-up; and the phone
-  // preview of the textured model (#1087).
+  // preview of the textured model.
   const artifacts: Array<{ name: string; bytes: Uint8Array }> = [
     ...viewArtifacts,
     await phonePreview(written, {

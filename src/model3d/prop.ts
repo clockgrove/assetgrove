@@ -1,9 +1,9 @@
 /**
- * The `prop-3d` generator (#543): a static `.glb` prop or structure (furniture, plants, fences, small
+ * The `prop-3d` generator: a static `.glb` prop or structure (furniture, plants, fences, small
  * buildings) from its approved references, made like a 3D character without the rig and clip
  * stages. One candidate makes a 3D generation call, a facing decision on renders of the raw mesh
- * beside the subject's front reference (which turns the model once qualified, and never rejects it,
- * #649) and an identity call in shadow mode; nothing else. Core's model checks hold it to the spec's
+ * beside the subject's front reference (which turns the model once qualified, and never rejects it)
+ * and an identity call in shadow mode; nothing else. Core's model checks hold it to the spec's
  * tier under its class (`prop` by default) and to its size (`heightM`, or a `bounds` box), and
  * every candidate gets turntable renders and a turning preview (docs/props-3d.md).
  */
@@ -256,7 +256,7 @@ export const prop3dGenerator: Generator = {
       throw new ProviderError(`the provider returned no usable glTF: ${(error as Error).message}`);
     }
     const routeForward = call.route(MODEL_OPERATION).forward ?? "+z";
-    // The prop question: which render shows the side the approved front reference shows (#649).
+    // The prop question: which render shows the side the approved front reference shows.
     const front = references.find((r) => r.view === "front") as ViewedReference;
     const facing = await judgePropFacing(call, source, front, settings.turntablePx);
     // Its answer turns the model only once the question is measured and qualifies on the run's

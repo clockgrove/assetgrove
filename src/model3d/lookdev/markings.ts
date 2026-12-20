@@ -1,5 +1,5 @@
 /**
- * The look-dev markings check (assetgrove#122, assetgrove#365): a vision call boxes each identity
+ * The look-dev markings check: a vision call boxes each identity
  * marking in the turnaround view and the lit after renders; a decision model then judges each
  * marking per view and render from the two crops (kept, drifted or missing, with its probability).
  * The colour difference in CIELAB between the boxes is measured as evidence only.

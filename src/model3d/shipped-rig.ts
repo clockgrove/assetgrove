@@ -1,5 +1,5 @@
 /**
- * The skeleton templates and gaits the package ships in `rig/` (assetgrove#1083). A target profile
+ * The skeleton templates and gaits the package ships in `rig/`. A target profile
  * names one as `assetgrove:<name>`, so a project installed from npm holds no copy of the file.
  * This module sits two levels below the package root, as the readers of `policy/` do, so a CLI
  * bundled into one file under `dist/<dir>/` finds `rig/` beside `dist/` as well.

@@ -42,7 +42,7 @@ async function frameHashes(importDir: string, files: readonly string[]) {
  * The write request (design section 7): its digest covers the import, its frame files' bytes, the
  * grouping's digest, the target, the jitter bound and a third-party origin's terms, and it shows
  * the families, the grouping digest and those terms, so the person who confirms the write confirms
- * the terms (issue #683).
+ * the terms.
  */
 export async function writeRequest(options: {
   importDir: string;

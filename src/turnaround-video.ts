@@ -1,5 +1,5 @@
 /**
- * A turnaround from a walk-around video (#1081): the developer films a slow circle around the
+ * A turnaround from a walk-around video: the developer films a slow circle around the
  * subject instead of posing it for each photo, which suits an animal that will not hold four
  * poses. The video is sampled by the developer's FFmpeg (the core tool `video:ffmpeg`, a fixed argv
  * under approval, as a generated clip is decoded: src/animation/video-decode.ts), as displayed:

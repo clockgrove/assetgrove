@@ -35,13 +35,13 @@ export interface IdentityLock {
   kind?: SubjectKind;
   /** The subject's declared size (`subjects.<subject>.bounds` wins where both are set). */
   bounds?: SubjectBounds;
-  /** Features that must stay on one side of the character, by the character's own left and right (#820). */
+  /** Features that must stay on one side of the character, by the character's own left and right. */
   sidedFeatures?: { feature: string; side: "left" | "right" }[];
-  /** `local`: the turnaround and every reference may be read and measured, never sent to a provider (#939). */
+  /** `local`: the turnaround and every reference may be read and measured, never sent to a provider. */
   use?: ImageUse;
 }
 /**
- * A lock's signature features with the subject's `description` in them (#1194): kept as they are
+ * A lock's signature features with the subject's `description` in them: kept as they are
  * when they hold it, else it takes the place of the feature that was the description before
  * (`previous`), else it comes first. Every other feature (one a person wrote) stays.
  */
@@ -152,7 +152,7 @@ function choice(value: unknown, allowed: string[], label: string) {
   if (typeof value !== "string" || !allowed.includes(value))
     throw new InputError(`${label} must be one of ${allowed.join(", ")}`);
 }
-/** A subject's optional `kind` and `bounds` (#627). */
+/** A subject's optional `kind` and `bounds`. */
 function subjectShape(subject: Obj, label: string): void {
   if (subject["kind"] !== undefined) choice(subject["kind"], [...SUBJECT_KINDS], `${label}.kind`);
   if (subject["bounds"] !== undefined) {
@@ -441,7 +441,7 @@ export function bibleReferences(bible: ArtBible): BibleReference[] {
 
 /**
  * The licence of each listed reference, as provenance records it; empty when none is listed. Each
- * path is resolved against `bibleDir`, the bible's folder, so a hand-off judges it against the target (#802).
+ * path is resolved against `bibleDir`, the bible's folder, so a hand-off judges it against the target.
  */
 export function referenceLicenses(
   referenceLicense: string | undefined,
