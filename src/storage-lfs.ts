@@ -468,7 +468,7 @@ export async function lfsEvict(
       `version https://git-lfs.github.com/spec/v1\noid sha256:${f.oid}\nsize ${f.bytes.length}\n`,
     );
   }
-  const added = git(repoDir, ["add", "--", ...rels], gitStoreEnv());
+  const added = git(repoDir, ["--literal-pathspecs", "add", "--", ...rels], gitStoreEnv());
   if (added.status !== 0) throw lfsFailed("add", added, rels);
   addFetchExclude(repoDir, rels);
 }

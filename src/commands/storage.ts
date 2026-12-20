@@ -4,7 +4,7 @@
  * settings name.
  */
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
@@ -37,7 +37,7 @@ import {
 } from "../storage.ts";
 import type { ResolvedFile, StorageField, StorageLevel } from "../storage.ts";
 import { pin, unpin } from "../storage-cache.ts";
-import { dropFetchExclude, lfsEvict } from "../storage-lfs.ts";
+import { dropFetchExclude, lfsEvict, lfsFetch } from "../storage-lfs.ts";
 import type { LfsEvictFile } from "../storage-lfs.ts";
 import { storageStatus } from "../storage-status.ts";
 import { defineCommand } from "./types.ts";
@@ -240,7 +240,7 @@ Returns pushed (the sha256 of each new object) and assets. No model call, no spe
 export const storageFetchCommand = defineCommand<StorageArgs>({
   name: "storage fetch",
   tool: "storage_fetch",
-  summary: "fetch and verify every private asset's media from the store",
+  summary: "fetch every private asset's media from the store and every public asset's from Git LFS",
   details: `For each private asset of the library of --target's profile, writes each file its card's
 storage.files lists that is missing here, or here with other bytes, from the store (settings
 storage.store: a Git address, or { "use": name } of storage.stores), after checking the store's copy
@@ -248,7 +248,8 @@ against the card's sha256. A copy that does not match exits 6 storage_checksum, 
 exits 6 storage_missing, and either writes nothing; a store that refuses exits 2 storage_denied,
 storage_unauthenticated or storage_expired, and one that fails storage_failed. Local assets are listed under local and not fetched: only the machine that made them has
 them. Media to fetch with no store named exits 2 storage_unset, and into a repository the settings
-call public exits 2 restricted_media_public, before anything is written. Returns fetched and present (paths relative to the
+call public exits 2 restricted_media_public, before anything is written. A public asset's file that is a Git LFS
+pointer is fetched through Git LFS, verified, and lifted from lfs.fetchexclude. Returns fetched and present (paths relative to the
 target), and local. No model call, no spend.`,
   input: LIBRARY_INPUT,
   effect: { readOnly: false, spends: "never", writes: "target" },
@@ -263,11 +264,26 @@ target), and local. No model call, no spend.`,
       ctx.settings.stateDir,
     );
     const rel = (abs: string) => relPosix(targetDir, abs);
+    const status = await storageStatus(await readLibrary(profile, targetDir), {
+      targetDir,
+      settings,
+      stateDir: ctx.settings.stateDir,
+      remote: false,
+    });
+    const pointers = status.assets
+      .filter((a) => a.level === "public")
+      .flatMap((a) => a.files)
+      .filter((f) => f.state === "pointer" && f.matches !== false && f.sha256 !== "");
+    lfsFetch(
+      targetDir,
+      pointers.map((f) => ({ rel: f.path, oid: f.sha256 })),
+    );
+    const fetched = [...result.fetched.map(rel), ...pointers.map((f) => f.path)];
     const local = assets.filter((a) => a.level === "local").map((a) => a.id);
     return {
       exitCode: 0,
-      fields: { fetched: result.fetched.map(rel), present: result.present.map(rel), local },
-      human: `fetched ${result.fetched.length} file(s), ${result.present.length} already here`,
+      fields: { fetched, present: result.present.map(rel), local },
+      human: `fetched ${fetched.length} file(s), ${result.present.length} already here`,
     };
   },
 });
@@ -474,7 +490,8 @@ interface EvictArgs extends StorageArgs {
 export const storageEvictCommand = defineCommand<EvictArgs>({
   name: "storage evict",
   tool: "storage_evict",
-  summary: "turn a public asset's media back into Git LFS pointers, freeing the bytes here",
+  summary:
+    "free the bytes of an asset's media here: public becomes Git LFS pointers, private is deleted",
   details: `For each picked asset in <assets> (ids) of the library of --target's profile, replaces each
 media file that is here (the asset's media and the sidecars Git routes through LFS) with its Git LFS
 pointer, stages the pointer and adds the path to this clone's lfs.fetchexclude, so a plain pull does not
@@ -483,7 +500,9 @@ storage_pinned, and bytes that differ from the recorded sha256 exit 6 storage_ch
 pointer or missing is skipped. Settings storage.lfs.access read-write (the default) runs git lfs push, which
 sends an object the server lacks; read only asks, and an object the server does not hold exits 6
 storage_missing (storage_denied, exit 2, when it refuses the question). A failed push exits 2 storage_failed.
-Any refusal writes nothing. Only public assets are evicted: a private or local one exits 2. Returns evicted
+A private asset's file that is here is deleted (Git ignores it; the machine cache keeps its copy) once the
+store settings name holds its object: one it lacks exits 6 storage_missing. Local media has no store and exits 2.
+Any refusal writes nothing. Returns evicted
 and skipped (paths relative to the target). An unknown asset exits 2. No model call, no spend.`,
   input: {
     type: "object",
@@ -518,12 +537,16 @@ and skipped (paths relative to the target). An unknown asset exits 2. No model c
       const named = ids.map((id) => {
         const asset = status.assets.find((a) => a.id === id);
         if (asset === undefined) throw new InputError(`no picked asset "${id}" in the library`);
-        if (asset.level !== "public") {
-          throw new InputError(`${id} is ${asset.level}: only public media is evicted`);
+        if (asset.level === "local") {
+          throw new InputError(`${id} is local: its media has no store to come back from`);
         }
         return asset;
       });
       const files = named.flatMap((a) => a.files);
+      const privateHere = named
+        .filter((a) => a.level === "private")
+        .flatMap((a) => a.files)
+        .filter((f) => f.state === "hydrated");
       const pinned = files.filter((f) => f.pinned).map((f) => f.path);
       if (pinned.length > 0) {
         throw new StorageError(
@@ -541,9 +564,26 @@ and skipped (paths relative to the target). An unknown asset exits 2. No model c
           paths,
         );
       }
+      if (privateHere.length > 0) {
+        const lacking: string[] = [];
+        try {
+          const { store } = await openStore(settings, ctx.settings.stateDir, targetDir);
+          for (const f of privateHere) if (!(await store.has(f.sha256))) lacking.push(f.path);
+        } catch (error) {
+          throw storeErrorOf(error);
+        }
+        if (lacking.length > 0) {
+          throw new StorageError(
+            "storage_missing",
+            `refused: the store holds no copy of ${lacking.join(", ")}; run storage push first`,
+            lacking,
+          );
+        }
+      }
       const skipped = files.filter((f) => f.state !== "hydrated").map((f) => f.path);
       const evict: LfsEvictFile[] = [];
-      for (const f of files.filter((f) => f.state === "hydrated")) {
+      const publicHere = new Set(named.filter((a) => a.level === "public").flatMap((a) => a.files));
+      for (const f of files.filter((f) => f.state === "hydrated" && publicHere.has(f))) {
         const bytes = await readFile(join(targetDir, f.path));
         if (createHash("sha256").update(bytes).digest("hex") !== f.sha256) {
           throw new StorageError("storage_checksum", `refused: ${f.path} changed while reading`, [
@@ -553,7 +593,8 @@ and skipped (paths relative to the target). An unknown asset exits 2. No model c
         evict.push({ rel: f.path, oid: f.sha256, bytes });
       }
       await lfsEvict(targetDir, evict, settings.lfs?.access ?? "read-write");
-      const evicted = evict.map((f) => f.rel);
+      for (const f of privateHere) await rm(join(targetDir, f.path), { force: true });
+      const evicted = [...evict.map((f) => f.rel), ...privateHere.map((f) => f.path)];
       return {
         exitCode: 0,
         fields: { evicted, skipped },

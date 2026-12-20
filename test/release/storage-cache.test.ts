@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
+import { measureMedia } from "../../src/library/media-metadata.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import { cachePut } from "../../src/storage-cache.ts";
 import {
@@ -591,4 +592,39 @@ test("storage evict refuses a hydrated file whose bytes differ from the recorded
   assert.equal((await p.run(["storage", "evict", "fern-idle"])).error?.code, "storage_checksum");
   assert.equal(await readFile(join(p.root, MEDIA), "utf8"), "edited");
   assert.deepEqual(readFetchExclude(p.root), []);
+});
+
+test("an evicted public file stays a pointer through lfs pull and a branch switch, and storage fetch restores the same bytes", async () => {
+  const p = await publicAsset();
+  assert.equal((await p.run(["storage", "evict", "fern-idle"])).error, undefined);
+  await rm(join(p.root, ".git", "lfs", "objects"), { recursive: true, force: true });
+  const measured = async () =>
+    (await measureMedia(join(p.root, MEDIA), p.hex)) as { reason?: string };
+  assert.equal((await measured()).reason, "lfs_pointer");
+  git(p.root, ["lfs", "pull"]);
+  git(p.root, ["checkout", "-q", "-b", "other"]);
+  git(p.root, ["checkout", "-q", "-"]);
+  assert.equal((await measured()).reason, "lfs_pointer");
+  const r = await p.run(["storage", "fetch"]);
+  assert.deepEqual(r["fetched"], [MEDIA]);
+  assert.equal(sha(await readFile(join(p.root, MEDIA))), p.hex);
+  assert.deepEqual(readFetchExclude(p.root), []);
+  assert.equal((await measured()).reason, undefined);
+  assert.ok(clean(p.root));
+});
+
+test("storage evict of private media deletes the file only once the store holds it, and storage fetch restores it", async () => {
+  const a = await privateAsset();
+  const file = join(a.root, MEDIA);
+  assert.equal((await a.run(["storage", "evict", "fern-idle"])).error?.code, "storage_missing");
+  assert.deepEqual(await readFile(file), a.bytes);
+  assert.equal((await a.run(["storage", "push"])).error, undefined);
+  await writeFile(file, "edited");
+  assert.equal((await a.run(["storage", "evict", "fern-idle"])).error?.code, "storage_checksum");
+  assert.equal(await readFile(file, "utf8"), "edited");
+  await writeFile(file, a.bytes);
+  assert.deepEqual((await a.run(["storage", "evict", "fern-idle"]))["evicted"], [MEDIA]);
+  assert.equal(existsSync(file), false);
+  assert.deepEqual((await a.run(["storage", "fetch"]))["fetched"], [MEDIA]);
+  assert.deepEqual(await readFile(file), a.bytes);
 });
