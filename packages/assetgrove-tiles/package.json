@@ -61,7 +61,7 @@
     "@clockgrove/assetgrove": "^1.0.0-rc.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@clockgrove/assetgrove": "link:../..",
     "@types/node": "24.19.5",
     "typescript": "7.0.2"
