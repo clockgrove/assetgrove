@@ -71,9 +71,18 @@ export interface StorageSettings {
   stores: Record<string, { uri: string; access: "read" | "read-write" }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
   repositories: Record<string, Visibility>;
+  /** Whether a command that needs an LFS pointer's bytes fetches them (`on-demand`) or makes no network call (`explicit`). */
+  fetch: "explicit" | "on-demand";
+  /** The size limit of the private-media cache under the state directory. */
+  cache: { maxBytes?: number };
 }
 
-export const EMPTY_STORAGE: StorageSettings = { repositories: {}, stores: {} };
+export const EMPTY_STORAGE: StorageSettings = {
+  repositories: {},
+  stores: {},
+  fetch: "explicit",
+  cache: {},
+};
 
 export const storageSettingsSchema = z.strictObject({
   store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
@@ -84,6 +93,8 @@ export const storageSettingsSchema = z.strictObject({
     )
     .optional(),
   repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
+  fetch: z.enum(["explicit", "on-demand"]).optional(),
+  cache: z.strictObject({ maxBytes: z.number().int().nonnegative().optional() }).optional(),
 });
 
 /** A storage refusal; its code names the exit (src/errors.ts). */

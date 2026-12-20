@@ -351,6 +351,8 @@ test("a fetch from a file store reads only the objects asked for", async () => {
   };
   const settings = {
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     ...{
       store: storage.store,
       stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
@@ -463,6 +465,8 @@ test("a new store under a symlink to the state directory, or in a child named ..
   mkdirSync(state);
   const settings = (uri: string) => ({
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     store: { use: "m" },
     stores: { m: { uri, access: "read-write" as const } },
   });
@@ -484,6 +488,8 @@ test("a new store under a symlink to the state directory, or in a child named ..
 test("a store's scheme is read in any case: GIT: names a git store, refused when public", () => {
   const settings = {
     repositories: { "git.example.test/studio/game": "public" as const },
+    fetch: "explicit" as const,
+    cache: {},
     store: { use: "m" },
     stores: { m: { uri: `GIT:${PUBLIC_REMOTE}`, access: "read-write" as const } },
   };
@@ -537,6 +543,8 @@ test("a file changed while it is pushed is storage_checksum and is never stored"
   };
   const settings = {
     repositories: {},
+    fetch: "explicit" as const,
+    cache: {},
     store: storage.store,
     stores: { media: { uri: storage.stores.media.uri, access: "read-write" as const } },
   };
