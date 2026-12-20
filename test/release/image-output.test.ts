@@ -141,23 +141,29 @@ test("outside a candidate check, an image whose pixels differ from what was aske
     image: () => ({ images: [{ mediaType: "image/png", bytes: encodePng(transparent) }] }),
     vision: () => ({ text: "" }),
   });
-  const caller = new Caller({
-    provider,
-    providerName: "scripted",
-    budget: new Budget(10),
-    routes: defaultRoutes,
-  });
-  const refused = await caller.image("still", "a fern", []).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-  assert.ok(refused instanceof OutputSettingsError);
-  assert.equal(refused.check, "output-settings");
-  assert.deepEqual(
-    refused.mismatches.map(({ setting, asked, returned }) => [setting, asked, returned]),
-    [["imageSize", "1K", "32x32"]],
-  );
-  assert.equal(caller.records.length, 1, "the call and its cost are recorded");
+  const refusal = async (still: Route) => {
+    const caller = new Caller({
+      provider,
+      providerName: "scripted",
+      budget: new Budget(10),
+      routes: { ...defaultRoutes, still },
+    });
+    const refused = await caller.image("still", "a fern", []).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    assert.ok(refused instanceof OutputSettingsError);
+    assert.equal(refused.check, "output-settings");
+    assert.equal(caller.records.length, 1, "the call and its cost are recorded");
+    return refused.mismatches.map(({ setting, asked, returned }) => [setting, asked, returned]);
+  };
+  // The default Nano Banana still asks a 1K image.
+  assert.deepEqual(await refusal(defaultRoutes["still"]!), [["imageSize", "1K", "32x32"]]);
+  // A route asking an opaque background refuses transparent pixels too.
+  assert.deepEqual(await refusal(OPENAI_DEFAULT_ROUTES["still"]!), [
+    ["size", "1024x1024", "32x32"],
+    ["background", "opaque", "transparent"],
+  ]);
 });
 
 const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
