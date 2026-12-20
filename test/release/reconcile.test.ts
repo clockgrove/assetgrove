@@ -422,35 +422,47 @@ test("a pending lookup is retried at the next paid run's start", async () => {
   );
 });
 
-test("a pending lookup without its confirmed caps stops the next paid run and settles nothing", async () => {
-  const stateDir = await freshState();
-  settings(stateDir, { reconcile: { marginUsd: 0.01 } });
-  const { args, dir } = await stageArgs();
-  const flag = join(dir, "reported-cost.txt");
-  const script = await paidScript(dir, { flag });
+const broken: Array<[string, (r: Record<string, unknown>) => Record<string, unknown>, RegExp]> = [
+  ["its confirmed caps", ({ caps: _caps, ...r }) => r, /confirmed caps/],
+  [
+    "a call's reservation",
+    (r) => ({
+      ...r,
+      calls: (r["calls"] as Array<Record<string, unknown>>).map(({ id: _id, ...c }) => c),
+    }),
+    /a call's reservation/,
+  ],
+];
+for (const [what, strip, message] of broken)
+  test(`a pending lookup without ${what} stops the next paid run and settles nothing`, async () => {
+    const stateDir = await freshState();
+    settings(stateDir, { reconcile: { marginUsd: 0.01 } });
+    const { args, dir } = await stageArgs();
+    const flag = join(dir, "reported-cost.txt");
+    const script = await paidScript(dir, { flag });
 
-  const first = await cli([...args, "--provider-script", script]);
-  assert.equal(first.code, 0, first.stderr);
-  const [entry] = await runReconcile(first);
-  assert.equal(entry?.status, "pending");
+    const first = await cli([...args, "--provider-script", script]);
+    assert.equal(first.code, 0, first.stderr);
+    const [entry] = await runReconcile(first);
+    assert.equal(entry?.status, "pending");
 
-  // The record loses its caps; the provider now reports costs above the ledger.
-  const path = join(stateDir, "reconcile.jsonl");
-  const records = await readLines<Record<string, unknown>>(path);
-  await writeFile(path, records.map(({ caps: _caps, ...r }) => `${JSON.stringify(r)}\n`).join(""));
-  await writeFile(flag, "2");
-  const ledger = await readFile(join(stateDir, "spend.jsonl"), "utf8");
-  const other = await stageArgs(2);
-  const next = await cli([...other.args, "--provider-script", script]);
-  assert.notEqual(next.code, 0, next.stdout);
-  assert.match(next.stdout + next.stderr, /confirmed caps/);
-  assert.equal(await readFile(join(stateDir, "spend.jsonl"), "utf8"), ledger, "nothing settled");
-  // It stays pending: every retry stops the same way until a person looks.
-  assert.deepEqual(
-    (await readLines<{ op: string }>(path)).map((r) => r.op),
-    ["pending"],
-  );
-});
+    // The record loses a field; the provider now reports costs above the ledger.
+    const path = join(stateDir, "reconcile.jsonl");
+    const records = await readLines<Record<string, unknown>>(path);
+    await writeFile(path, records.map((r) => `${JSON.stringify(strip(r))}\n`).join(""));
+    await writeFile(flag, "2");
+    const ledger = await readFile(join(stateDir, "spend.jsonl"), "utf8");
+    const other = await stageArgs(2);
+    const next = await cli([...other.args, "--provider-script", script]);
+    assert.notEqual(next.code, 0, next.stdout);
+    assert.match(next.stdout + next.stderr, message);
+    assert.equal(await readFile(join(stateDir, "spend.jsonl"), "utf8"), ledger, "nothing settled");
+    // It stays pending: every retry stops the same way until a person looks.
+    assert.deepEqual(
+      (await readLines<{ op: string }>(path)).map((r) => r.op),
+      ["pending"],
+    );
+  });
 
 test("spend reconcile retries a pending lookup", async () => {
   const stateDir = await freshState();

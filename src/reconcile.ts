@@ -572,7 +572,7 @@ export function pendingLookups(stateDir: string): PendingRecord[] {
     // and the paid run with it, rather than settle corrections with no cap to hold them to.
     if (!isPendingRecord(v))
       throw new InputError(
-        `pending reconcile lookup ${typeof v.id === "string" ? v.id : "(no id)"} in ${reconcilePath(stateDir)} lacks its provider, run, calls or confirmed caps; nothing was settled`,
+        `pending reconcile lookup ${typeof v.id === "string" ? v.id : "(no id)"} in ${reconcilePath(stateDir)} lacks its provider, run, calls, a call's reservation, cost source, route or estimate, or its confirmed caps; nothing was settled`,
       );
     latest.set(v.id, v);
   }
@@ -583,7 +583,22 @@ function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
-/** A pending record of the current shape, its confirmed caps included. */
+/** A pending call of the current shape: its reservation, cost source, route and estimate. */
+function isPendingCall(v: unknown): v is PendingCall {
+  if (typeof v !== "object" || v === null) return false;
+  const c = v as Partial<PendingCall>;
+  return (
+    typeof c.requestId === "string" &&
+    isFiniteNumber(c.ledgerUsd) &&
+    typeof c.id === "string" &&
+    (c.costSource === "provider" || c.costSource === "estimate") &&
+    typeof c.route === "string" &&
+    isFiniteNumber(c.ceilingUsd) &&
+    (c.workItem === undefined || typeof c.workItem === "string")
+  );
+}
+
+/** A pending record of the current shape, each call and its confirmed caps included. */
 function isPendingRecord(v: PendingRecord): boolean {
   const caps = v.caps as Partial<RunCaps> | undefined;
   const limits = caps?.limits as Partial<LedgerLimits> | undefined;
@@ -593,6 +608,7 @@ function isPendingRecord(v: PendingRecord): boolean {
     typeof v.provider === "string" &&
     typeof v.runId === "string" &&
     Array.isArray(v.calls) &&
+    (v.calls as unknown[]).every(isPendingCall) &&
     isFiniteNumber(v.unmatched) &&
     typeof caps === "object" &&
     caps !== null &&
