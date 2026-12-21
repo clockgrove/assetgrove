@@ -39,7 +39,6 @@ import {
   modelsDir,
   localDir,
   Opened,
-  recordedCollections,
   sharedFresh,
   sharedKey,
 } from "./stores.ts";
@@ -67,9 +66,9 @@ async function find(q: SearchQuery, ctx: SearchContext): Promise<SearchFindResul
     const shared = store ? await opened.shared(ctx, store, embedder, { guard: true }) : undefined;
     const searched = shared ? [local, shared] : [local];
     if (q.allGames) {
-      for (const key of await recordedCollections(ctx)) {
-        if (key !== localKey(ctx.worktree)) searched.push(await opened.other(ctx, embedder, key));
-      }
+      searched.push(
+        ...(await opened.other(ctx, embedder, local, shared && store && { index: shared, store })),
+      );
     }
 
     let like: Example | undefined;

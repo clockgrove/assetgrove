@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@clockgrove/groveindex':
-        specifier: 0.1.0
-        version: 0.1.0(@types/node@24.19.5)
+        specifier: 0.1.1
+        version: 0.1.1(@types/node@24.19.5)
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.11
@@ -278,8 +278,8 @@ packages:
       ai:
         optional: true
 
-  '@clockgrove/groveindex@0.1.0':
-    resolution: {integrity: sha512-IreiHSCLew8PagDih/rTP/yzn/EcDzbrDhKeJWm30slHwOfK37+k1iiGv+eRbiWkU6X1LYudt18qUQv1yf7E/Q==}
+  '@clockgrove/groveindex@0.1.1':
+    resolution: {integrity: sha512-rg+Ne9aLK/C7kKmBAovDPgRfGjXj64en8a2vCxtkiMpu9JI59RukLZMZH6uxa5Pi1apE0KW2eHWlOYnuzDGZIg==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -1934,7 +1934,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@clockgrove/groveindex@0.1.0(@types/node@24.19.5)':
+  '@clockgrove/groveindex@0.1.1(@types/node@24.19.5)':
     dependencies:
       '@clockgrove/groveconvert': 0.3.0
       '@clockgrove/grovestore': 0.1.0

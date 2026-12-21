@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -156,5 +157,28 @@ describe("a shared remote store (a local folder URI)", () => {
       searchSlot.find({ words: "lantern", limit: 1 }, shallow),
       (e) => e instanceof SearchError && /root commit/.test(e.message),
     );
+  });
+
+  it("find --game all reaches another game's picks in the shared store; without it they stay out", async () => {
+    const b = await makeProject();
+    try {
+      await writeFile(join(b.root, "pick/zebra.png"), "striped zebra on a plain");
+      await writeFile(
+        join(b.root, "pick/zebra.card.json"),
+        JSON.stringify({ kind: "sprite", title: "Zebra", text: "A striped zebra." }),
+      );
+      const ctxB = { ...b.context(settings(true)), game: "other" };
+      await searchSlot.index({}, ctxB);
+
+      const a = p.context(settings(false));
+      const addresses = async (allGames?: true) =>
+        (await searchSlot.find({ limit: 50, ...(allGames && { allGames }) }, a)).hits.map(
+          (h) => h.address,
+        );
+      assert.ok(!(await addresses()).includes("asset://g/pick/zebra"));
+      assert.ok((await addresses(true)).includes("asset://g/pick/zebra"));
+    } finally {
+      await cleanup(b.root, b.stateDir);
+    }
   });
 });

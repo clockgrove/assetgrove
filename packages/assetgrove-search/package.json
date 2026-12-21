@@ -96,7 +96,7 @@
     "@clockgrove/assetgrove": "^1.0.0-rc.5"
   },
   "dependencies": {
-    "@clockgrove/groveindex": "0.1.0"
+    "@clockgrove/groveindex": "0.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

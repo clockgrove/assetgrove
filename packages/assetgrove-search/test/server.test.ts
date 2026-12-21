@@ -1,6 +1,8 @@
 /** The shared store as a GroveIndex server: the slot over HTTP, the server or this machine embedding. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
 import { LocalIndex, ScriptedEmbedder, startServer } from "@clockgrove/groveindex";
 import { FIELDS } from "../src/documents.ts";
@@ -23,7 +25,18 @@ for (const embeds of ["here", "server"] as const) {
       embedder: new ScriptedEmbedder(),
       fields: FIELDS,
     });
-    const server = await startServer({ indexes: [served], key: KEY, port: 0, host: "127.0.0.1" });
+    const servedB = await LocalIndex.open({
+      dir,
+      collection: createHash("sha256").update("game:other\0origin:root-1").digest("hex"),
+      embedder: new ScriptedEmbedder(),
+      fields: FIELDS,
+    });
+    const server = await startServer({
+      indexes: [served, servedB],
+      key: KEY,
+      port: 0,
+      host: "127.0.0.1",
+    });
     process.env[KEY_VARIABLE] = KEY;
     try {
       const ctx = p.context({
@@ -69,10 +82,30 @@ for (const embeds of ["here", "server"] as const) {
       assert.equal(status.remote.writer, true);
       assert.equal(status.remote.collection, collection);
       assert.equal(status.remote.fresh, true);
+
+      const b = await makeProject();
+      try {
+        await writeFile(join(b.root, "pick/zebra.png"), "striped zebra on a plain");
+        await writeFile(
+          join(b.root, "pick/zebra.card.json"),
+          JSON.stringify({ kind: "sprite", title: "Zebra", text: "A striped zebra." }),
+        );
+        const ctxB = { ...b.context({ store: ctx.settings.store }), game: "other", env: ctx.env };
+        await searchSlot.index({}, ctxB);
+        const addresses = async (allGames?: true) =>
+          (await searchSlot.find({ limit: 50, ...(allGames && { allGames }) }, ctx)).hits.map(
+            (h) => h.address,
+          );
+        assert.ok(!(await addresses()).includes("asset://g/pick/zebra"));
+        assert.ok((await addresses(true)).includes("asset://g/pick/zebra"));
+      } finally {
+        await cleanup(b.root, b.stateDir);
+      }
     } finally {
       delete process.env[KEY_VARIABLE];
       await server.close();
       served.close();
+      servedB.close();
       await cleanup(p.root, p.stateDir, dir);
     }
   });

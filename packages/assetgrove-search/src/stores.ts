@@ -3,7 +3,6 @@
  * (a bucket GroveIndex opens, or a GroveIndex server), and the embedder both are built by.
  */
 import { realpathSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SearchContext, SearchStoreSettings } from "@clockgrove/assetgrove/extension";
 import {
@@ -74,24 +73,6 @@ export async function sharedKey(ctx: SearchContext): Promise<string> {
   return sha256Hex(`game:${ctx.game}\0origin:${origin}`);
 }
 
-const collectionsFile = (ctx: SearchContext): string => join(localDir(ctx), "collections.json");
-
-/** The collection keys this machine's local index holds, as recorded when each was opened writable. */
-export async function recordedCollections(ctx: SearchContext): Promise<string[]> {
-  try {
-    return JSON.parse(await readFile(collectionsFile(ctx), "utf8")) as string[];
-  } catch {
-    return [];
-  }
-}
-
-async function recordCollection(ctx: SearchContext, key: string): Promise<void> {
-  const known = await recordedCollections(ctx);
-  if (known.includes(key)) return;
-  await mkdir(localDir(ctx), { recursive: true });
-  await writeFile(collectionsFile(ctx), JSON.stringify([...known, key]));
-}
-
 /**
  * A find ranks a store another embedder built in tables of its own and so finds nothing; an
  * empty listing makes GroveIndex refuse it with `embedder_changed` instead.
@@ -121,21 +102,38 @@ export class Opened {
       ...(o.readOnly && { readOnly: true }),
     });
     this.open.push(index);
-    if (!o.readOnly) await recordCollection(ctx, key);
     return o.guard ? refuseOtherEmbedder(index) : index;
   }
 
-  /** Another collection of the local store, for `--game all`: read only, never refreshed. */
-  async other(ctx: SearchContext, embedder: Embedder, key: string): Promise<Index> {
-    const index = await LocalIndex.open({
-      dir: localDir(ctx),
-      collection: key,
-      embedder,
-      fields: FIELDS,
-      readOnly: true,
-    });
-    this.open.push(index);
-    return index;
+  /** Every collection of the local and shared stores but the two the call already opened, read only and never refreshed, for `--game all`. */
+  async other(
+    ctx: SearchContext,
+    embedder: Embedder,
+    local: Index,
+    shared?: { index: Index; store: SearchStoreSettings },
+  ): Promise<Index[]> {
+    const ownLocal = localKey(ctx.worktree);
+    const ownShared = shared ? await sharedKey(ctx) : undefined;
+    const others: Index[] = [];
+    for (const { name } of await local.collections()) {
+      if (name === ownLocal) continue;
+      const index = await LocalIndex.open({
+        dir: localDir(ctx),
+        collection: name,
+        embedder,
+        fields: FIELDS,
+        readOnly: true,
+      });
+      this.open.push(index);
+      others.push(index);
+    }
+    if (shared) {
+      for (const { name } of await shared.index.collections()) {
+        if (name === ownShared) continue;
+        others.push(await this.shared(ctx, shared.store, embedder, { collection: name }));
+      }
+    }
+    return others;
   }
 
   /** The shared collection; written only by the machine whose settings say `writer` and only when `write` asks. */
@@ -143,9 +141,9 @@ export class Opened {
     ctx: SearchContext,
     store: SearchStoreSettings,
     embedder: Embedder,
-    o: { write?: boolean; guard?: boolean } = {},
+    o: { write?: boolean; guard?: boolean; collection?: string } = {},
   ): Promise<Index> {
-    const collection = await sharedKey(ctx);
+    const collection = o.collection ?? (await sharedKey(ctx));
     if (/^https?:\/\//.test(store.uri)) {
       const variable = store.credentialsEnv.serverKey;
       if (variable === undefined || !ctx.env[variable]) {
