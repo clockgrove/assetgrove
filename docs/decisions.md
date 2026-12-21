@@ -634,9 +634,9 @@ The cut is recorded in `policy/prompt-policy-cuts.json`, because a probability i
 - A route with no entry is refused at the plan step (exit 2 `route_unavailable`) for any request with prompt text.
 - The real check counts a borderline row as stopped, so the rates are those of one cut at `confirmAt`.
 
-### The data-dependent 1.0 bars
+### The data-dependent bars
 
-Three 1.0 measures need a number only real use can test. They are fixed before the records exist, so a result cannot shape its own bar. They are read once at the 1.0 gate, when each bar's minimum count is reached. A bar the records show is wrong is corrected there.
+Three measures need a number only real use can test. They are fixed before the records exist, so a result cannot shape its own bar. Each is read once its minimum count is reached. No release waits for them: the counts come from people using a release. A bar the records show is wrong is corrected then.
 
 ```json
 {

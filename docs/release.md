@@ -71,7 +71,7 @@ A release candidate is a pre-release version such as `1.0.0-rc.1`. Raise core an
 | ------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | automated    | `check`, `test`, `skill-install`, `package`, `ci-main`          | Run on the clean working tree; `ci-main` reads the commit's `ci.yml` merge-queue run.                                                      |
 | dispatch     | `release-suite`, `quick-start`, `real-checks`, `release-verify` | The latest successful run of its workflow on the commit, by one `gh api` call. Dispatch each with `gh workflow run <workflow> --ref main`. |
-| evidence     | `sample-set`, `measures`, `confirmations`                       | [The evidence file](#the-evidence-file); a missing file or record is `owed`.                                                               |
+| evidence     | `sample-set`, `confirmations`                                   | [The evidence file](#the-evidence-file); a missing file or record is `owed`.                                                               |
 | manual-owner | `publish`                                                       | The owner approves the 1.0.0 publish.                                                                                                      |
 
 `package` fails until every package is at `1.0.0`.
@@ -83,10 +83,9 @@ The owner's agent records the evidence in a JSON file outside the repository, na
 - `format`: `"assetgrove-gate-evidence/1"`.
 - `entries`: records by entry id. Each has `commits` (40-character shas of the release candidate) and may have `runs` (run ids).
 - `sample-set`: `runs`, and `samples.<item>.<engine>` set to `"loaded"` or `"failed"`. The items are `static-prop`, `character` (rigged and animated), `sprite-strip`, `tile-set` and `sound`; the engines `godot` and `threejs`. It passes when every item loaded in both.
-- `measures`: `runs`, and one `{ "bar", "value" }` per bar of the `dataBars` block in [decisions.md](decisions.md#the-data-dependent-10-bars), by dotted path. A `min…` bar is met at or above its value, a `max…` bar at or below. An unknown or unmeasured bar fails.
 - `confirmations`: `local` and `remote`, each `{ "run", "method" }` with the method its confirmation record names: `elicitation`, `tty`, `terminal` or `headless`. It passes when both are recorded and neither is `headless`. A `delegated` pick is not evidence: the entry proves that a person confirms.
 
-A synthetic example, with one of the bars under `measures`:
+A synthetic example:
 
 ```json
 {
@@ -102,11 +101,6 @@ A synthetic example, with one of the bars under `measures`:
         "tile-set": { "godot": "loaded", "threejs": "loaded" },
         "sound": { "godot": "loaded", "threejs": "loaded" }
       }
-    },
-    "measures": {
-      "commits": ["2222222222222222222222222222222222222222"],
-      "runs": ["run-0001", "run-0002"],
-      "measures": [{ "bar": "qa.minPrecision", "value": 0.68 }]
     },
     "confirmations": {
       "commits": ["2222222222222222222222222222222222222222"],
