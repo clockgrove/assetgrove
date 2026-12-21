@@ -10,8 +10,6 @@ Nugget, from a 21-second phone video. `turnaround --video` picked a sharp frame 
 
 Assetgrove is free (MIT) and has no hosted service. You pay only the AI providers you use, and they bill you directly. A game never depends on Assetgrove at runtime.
 
-**Pre-1.0:** this is a release candidate (`1.0.0-rc.N`), published under npm's `latest` and `next` tags. Commands and file formats may change before 1.0.
-
 ## Requirements
 
 - Node 26 or later.

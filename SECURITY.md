@@ -19,4 +19,4 @@ Never post secrets, credentials, tokens or personal data in an issue, pull reque
 
 ## Supported versions
 
-There is no supported release line yet. Report against the commit you tested.
+The latest 1.x release is supported. Report against that version, or against the commit you tested.
