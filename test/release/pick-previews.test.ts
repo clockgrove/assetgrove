@@ -193,6 +193,17 @@ test("a turnaround pick's previews are each passing candidate's views above the 
   namesPreviews(message!, previews);
 });
 
+test("a long turnaround subject leaves room for the preview reminder", async () => {
+  const subject = "a".repeat(350);
+  const run = await turnaround(await world(), subject);
+  const request = await pickRequest({ run: run.runDir });
+  const { lines, unshown } = formLines(request);
+  assert.ok(lines.length <= FORM_MAX_LINES);
+  assert.ok(lines.join("\n").length <= FORM_MAX_CHARS);
+  assert.ok(unshown.includes(`Subject: ${subject}`));
+  assert.ok(unshown.at(-1)?.includes(basename(run.previews![0]!.path)));
+});
+
 test("a batch pick of named candidates names, of every preview sent, those it picks, as the runs captioned them", async () => {
   const w = await world();
   const script = await bothPass();

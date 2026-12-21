@@ -259,7 +259,7 @@ export function formLines(request: ConfirmRequest): { lines: string[]; unshown: 
     ...(request.points ?? []).map(formText),
     ...(previews !== undefined ? [previews] : []),
   ];
-  const question = questionOf(request);
+  let question = questionOf(request);
   const build = (shown: number): string[] => {
     const lines = [question, ...items.slice(0, shown).map((item) => `- ${item}`)];
     const left = items.length - shown;
@@ -274,6 +274,13 @@ export function formLines(request: ConfirmRequest): { lines: string[]; unshown: 
   const fits = (lines: string[]) =>
     lines.length <= FORM_MAX_LINES &&
     lines.reduce((n, line) => n + line.length, 0) + lines.length - 1 <= FORM_MAX_CHARS;
+  // A turnaround subject has no length limit. Keep the choices ahead of it when even
+  // the question and the overflow reminder alone would exceed the form budget.
+  const subject = request.details["subject"];
+  if (request.final === "turnaround" && typeof subject === "string" && !fits(build(0))) {
+    question = "Pick a turnaround?";
+    items.splice(request.facts?.length ?? 0, 0, formText(`Subject: ${subject}`));
+  }
   let shown = items.length;
   while (shown > 0 && !fits(build(shown))) shown -= 1;
   return { lines: build(shown), unshown: items.slice(shown) };
