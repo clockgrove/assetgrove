@@ -74,4 +74,4 @@ The plan step of `plan`, `stage`, `apply` and `generate-sheet` says whether it s
 
 ### Shared store
 
-`search.store` is an `s3://` bucket or a GroveIndex server by its `https://` URL, with `credentialsEnv.serverKey` naming the variable that holds its API key. `gs://` and `az://` are not supported. `embeds` is `"here"` (the default: Assetgrove embeds and sends vectors, fields and text, never media) or `"server"` (the server embeds and receives the image views it lacks). Keys are in [settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#search).
+`search.store` is an `s3://` bucket or a GroveIndex server by its `https://` URL, with `credentialsEnv.serverKey` naming the variable that holds its API key. Azure and Google Cloud stores come after 1.0; settings refuse `gs://` and `az://` with `settings_invalid`. `embeds` is `"here"` (the default: Assetgrove embeds and sends vectors, fields and text, never media) or `"server"` (the server embeds and receives the image views it lacks). Keys are in [settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#search).

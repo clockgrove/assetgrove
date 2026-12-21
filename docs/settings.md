@@ -63,7 +63,7 @@ Present, `search` defaults to `embedder: "local"`, `model: "siglip2-base"`, `can
 
 ### Shared search store
 
-`store.uri` is `s3://`, or a GroveIndex server's `https://` URL (`http://` on a loopback host). The URL carries no user name, password or query. `gs://` and `az://` are refused.
+`store.uri` is `s3://`, or a GroveIndex server's `https://` URL (`http://` on a loopback host). The URL carries no user name, password or query. Azure and Google Cloud stores come after 1.0; `gs://` and `az://` are refused with `settings_invalid`.
 
 - `store.credentialsEnv` (required): the variables that hold the credentials. `s3://` takes `accessKeyId`, `secretAccessKey` and optional `sessionToken`; a server takes `serverKey`, the variable holding its API key. A key in the file is refused, as everywhere.
 - `store.options` (`s3://` only): `endpoint` (https, no user name, password or query) and `region`.

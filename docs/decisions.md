@@ -1456,7 +1456,7 @@ An engine pack runs the engine headless; a pack such as search needs files it do
 
 ### The search pack adapts GroveIndex
 
-`@clockgrove/assetgrove-search` is an adapter over [GroveIndex](https://github.com/clockgrove/groveindex) (`@clockgrove/groveindex`), pinned at exactly 0.1.0 with core as the pack's peer. The search engine is GroveIndex's: embedder, store, indexer, ranking, filter parser, write lock, model download and freshness. Its facts, bars and bench are in [GroveIndex's docs](https://github.com/clockgrove/groveindex/tree/main/docs). A GroveIndex release reaches the adapter only when Assetgrove raises the pin in a pull request.
+`@clockgrove/assetgrove-search` is an adapter over [GroveIndex](https://github.com/clockgrove/groveindex) (`@clockgrove/groveindex`), pinned at exactly 0.1.1 with core as the pack's peer. The search engine is GroveIndex's: embedder, store, indexer, ranking, filter parser, write lock, model download and freshness. Its facts, bars and bench are in [GroveIndex's docs](https://github.com/clockgrove/groveindex/tree/main/docs). A GroveIndex release reaches the adapter only when Assetgrove raises the pin in a pull request.
 
 - **The adapter holds** the slot wiring, the field schema and the library-to-document mapping, hit mapping, the shared-store collection key and source split, settings translation, error mapping, the near-match composition and the paid route embedder.
 - **Node 26.** GroveIndex needs Node 26 or later, so the pack declares `engines.node` `>=26`; core keeps its Node 24 floor.
@@ -1465,7 +1465,7 @@ An engine pack runs the engine headless; a pack such as search needs files it do
 
 ### The shared search store has a collection key and a source split
 
-The collection key is the sha256 of the game id and the repository's root commits, so a game's clones share one collection. Picks and references go to the shared store; candidates and folders stay local. `search.store` is an `s3://` bucket (GroveIndex's object store) or a GroveIndex server by its `https://` URL, with `credentialsEnv.serverKey` naming the variable that holds its API key. `gs://` and `az://` stores are not supported, because GroveIndex opens only `s3://` and `file://`.
+The collection key is the sha256 of the game id and the repository's root commits, so a game's clones share one collection. Picks and references go to the shared store; candidates and folders stay local. `search.store` is an `s3://` bucket (GroveIndex's object store) or a GroveIndex server by its `https://` URL, with `credentialsEnv.serverKey` naming the variable that holds its API key. Azure and Google Cloud stores come after 1.0; settings refuse `gs://` and `az://` with `settings_invalid`.
 
 `embeds` is `"here"` (the default) or `"server"`. With `"here"`, Assetgrove embeds and sends vectors, fields and text, never media. With `"server"`, the server embeds and receives the image views it lacks. The settings are in [settings.md](settings.md#search).
 
