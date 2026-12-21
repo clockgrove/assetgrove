@@ -159,6 +159,35 @@ test("fitting places the template's joints on the mesh, and finds legs the templ
   }
 });
 
+test("a head below the mesh fits inside and every joint reports its full travel", async () => {
+  const template = quadrupedTemplate();
+  template.joints.find((j) => j.name === "head")!.rest[1] = 0.1;
+  const { skeleton, fit } = await rigCharacter({
+    source: model({ splayedHindL: 0.07 }),
+    yaw: 0,
+    rig: loaded(template, walkGait()),
+    families: [],
+    sizePx: 16,
+  });
+  const head = skeleton.rest[skeleton.names.indexOf("head")]!;
+  // The head ring has radius 0.055 around (0, 0.38, 0.32).
+  assert.ok(
+    Math.hypot(
+      ...head.map(
+        (v, c) => (v - skeleton.origin[c]!) / fit.bodyLengthM - QUADRUPED_JOINTS.head![c]!,
+      ),
+    ) < 0.055,
+  );
+  assert.ok(fit.movedBodyLengths.head! > 0.2);
+  assert.ok(fit.movedBodyLengths.ankle_l! > 0.04);
+  template.joints.forEach(({ name, rest }, j) => {
+    const distance = Math.hypot(
+      ...rest.map((v, c) => (skeleton.rest[j]![c]! - skeleton.origin[c]!) / fit.bodyLengthM - v),
+    );
+    assert.ok(Math.abs(fit.movedBodyLengths[name]! - distance) < 1e-9);
+  });
+});
+
 test("a curled tail does not move the midline, and a splayed foot is found on the ground", () => {
   const mesh = bakeMesh(model({ curledTail: true, splayedHindL: 0.07 }), 0);
   const fitted = fitSkeleton(quadrupedTemplate(), mesh);
@@ -222,7 +251,7 @@ function restMirrored(template: SkeletonTemplate, label: string): void {
     // Mirrored across the midline: the same flex (x), opposite yaw (y) and roll (z).
     const mirror = [left[0] - right[0], left[1] + right[1], left[2] + right[2]];
     assert.ok(
-      mirror.every((d) => Math.abs(d) < 0.5),
+      mirror.every((d) => Math.abs(d) < 0.1),
       `${label}: ${joint.name} ${left.map((a) => a.toFixed(1))} vs ${right.map((a) => a.toFixed(1))}`,
     );
     const ranges = [joint.limits, joint.stanceLimits];

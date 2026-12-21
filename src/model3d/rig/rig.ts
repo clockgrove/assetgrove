@@ -50,7 +50,12 @@ export interface RiggedCharacter {
   /** The fitted skeleton the clips were generated on. */
   skeleton: Skeleton;
   /** Fitted joints, in body lengths moved from the template. */
-  fit: { bodyLengthM: number; joints: number; maxMovedBodyLengths: number };
+  fit: {
+    bodyLengthM: number;
+    joints: number;
+    movedBodyLengths: Record<string, number>;
+    maxMovedBodyLengths: number;
+  };
 }
 
 export async function rigCharacter(options: {
@@ -189,6 +194,9 @@ export async function rigCharacter(options: {
     fit: {
       bodyLengthM: skeleton.bodyLength,
       joints: skeleton.names.length,
+      movedBodyLengths: Object.fromEntries(
+        skeleton.names.map((name, j) => [name, skeleton.moved[j]!]),
+      ),
       maxMovedBodyLengths: Math.max(...skeleton.moved),
     },
   };

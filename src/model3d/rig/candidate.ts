@@ -171,6 +171,7 @@ export async function riggedCandidate(options: {
         fit: {
           bodyLengthM: round(rigged.fit.bodyLengthM),
           joints: rigged.fit.joints,
+          movedBodyLengths: rigged.fit.movedBodyLengths,
           maxMovedBodyLengths: round(rigged.fit.maxMovedBodyLengths),
         },
       },

@@ -6,6 +6,7 @@
 import { InputError } from "../../errors.ts";
 import type { Glb } from "../glb.ts";
 import { posedPrimitives } from "../scene.ts";
+import { interiorFit } from "./interior.ts";
 import { add, cross, dot, length, normalize, rotY, rotate, scale, sub } from "./math.ts";
 import type { V3 } from "./math.ts";
 import type { SkeletonTemplate, TemplateFoot } from "./template.ts";
@@ -282,13 +283,12 @@ function raisedUnderside(
 
 const SEARCH_BODY_LENGTHS = 0.1;
 const SLAB_BODY_LENGTHS = 0.02;
-const MAX_MOVE_BODY_LENGTHS = 0.04;
 const MIDLINE_BODY_LENGTHS = 0.02;
 const MIN_SLAB_VERTICES = 8;
 
 /**
  * Places the template on the mesh: rest positions × body length from the origin, then each joint
- * moves (across its bone, at most 0.05 body lengths) to the centroid of the mesh slab across the
+ * moves across its bone to the centroid of the mesh slab across the
  * bone at the joint, searching only its own side of the body.
  */
 export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skeleton {
@@ -324,7 +324,7 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
   });
   const children = names.map((_, i) => parent.flatMap((p, c) => (p === i ? [c] : [])));
   const rest: V3[] = initial.map((p) => [...p] as V3);
-  const moved: number[] = names.map(() => 0);
+
   template.joints.forEach((joint, j) => {
     const p = initial[j]!;
     // The joint's bones: from its parent and to its children. It moves only across them, so a
@@ -359,11 +359,13 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
     if (n < MIN_SLAB_VERTICES) return;
     let shift = sub(scale(sum, 1 / n), p);
     for (const e of basis) shift = sub(shift, scale(e, dot(shift, e)));
-    const distance = length(shift);
-    const limit = MAX_MOVE_BODY_LENGTHS * L;
-    if (distance > limit) shift = scale(shift, limit / distance);
     rest[j] = add(p, shift);
-    moved[j] = length(shift) / L;
+  });
+  const inside = interiorFit(mesh, L);
+  const moved = template.joints.map((joint, j) => {
+    const fitted = inside(rest[j]!);
+    rest[j] = fitted;
+    return length(sub(fitted, add(origin, scale(joint.rest, L)))) / L;
   });
   const feet = template.feet.map((foot) => ({
     ...foot,
