@@ -236,7 +236,7 @@ export async function withValidatorSpend<T>(
   const runDir = await realpath(input.runDir);
   const journal = new Journal(runDir, runId);
   const scope: RunScope = { journal };
-  const budget = withRunScope(scope, () => new Budget(capUsd, input.ledger));
+  const budget = await withRunScope(scope, async () => new Budget(capUsd, input.ledger));
   const previous = journal.validatorCheckpoint();
   const request = digestOf({ job, image, question });
   const journaledUsd = journal.spentUsd();
