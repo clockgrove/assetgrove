@@ -85,6 +85,21 @@ async function refuseOtherEmbedder(index: Index): Promise<Index> {
 /** Every index a call opened, closed together when it ends. */
 export class Opened {
   private readonly open: LocalIndex[] = [];
+  /** Server indexes this machine embeds for (`embeds: "here"`): no image is ever sent to them. */
+  private readonly pixelFree = new Set<Index>();
+
+  /**
+   * The vector an index already holds for an image, from the first of `indexes` that has one,
+   * embedding nothing. A server this machine embeds for is never asked: asking sends the image.
+   */
+  async storedVector(indexes: Index[], image: string): Promise<number[] | null> {
+    for (const index of indexes) {
+      if (this.pixelFree.has(index)) continue;
+      const vector = await index.exampleVector({ image }, undefined, { embedQuery: false });
+      if (vector !== null) return vector;
+    }
+    return null;
+  }
 
   /** The project's local collection; with a `source`, a find refreshes it from that source. */
   async local(
@@ -165,6 +180,7 @@ export class Opened {
         collection,
         ...(store.embeds === "here" && { embedder }),
       });
+      if (store.embeds === "here") this.pixelFree.add(remote);
       return o.guard ? refuseOtherEmbedder(remote) : remote;
     }
     const { accessKeyId, secretAccessKey, sessionToken } = store.credentialsEnv;

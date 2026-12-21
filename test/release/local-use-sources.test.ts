@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { crc32 } from "node:zlib";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -176,5 +177,50 @@ test("a hosted search leaves out every image the project's bible marks local, an
       ],
     );
     assert.ok(left.every((i) => i.route === "p:embed:m" && i.sha256.length === 64));
+  });
+});
+
+test("a server that embeds receives no image marked local, and each pick's view without its metadata", async () => {
+  const lib = fixtureLibrary();
+  await writeFile(join(lib.dir, "anchor.png"), encodePng(createRaster(4, 4)));
+  await projectBible(lib.dir, (data) => {
+    data.anchors.positive = [{ path: "../../anchor.png", role: "mood", use: "local" }];
+    data.styleReferences = [{ asset: "lantern", rights: "own", use: "local" }];
+  });
+  const settings = { folders: [], candidates: false };
+  await withLocalScope("search index", async () => {
+    await markProjectBible(lib.dir);
+    const reader = await createLibraryReader({
+      dir: lib.dir,
+      stateDir,
+      settings,
+      serverSendsTo: "https://idx.example.com",
+    });
+    const sent = await reader.list();
+    assert.ok(!sent.some((i) => i.id === "lantern" || i.path === "anchor.png"));
+    const left = localLeftOut();
+    assert.equal(left.length, 2);
+    assert.ok(left.every((i) => i.route === "https://idx.example.com"));
+
+    // A pick whose file carries a text chunk: the file keeps it, the view the server gets does not.
+    const fern = sent.find((i) => i.id === "fern");
+    assert.ok(fern);
+    const png = Buffer.from(encodePng(createRaster(4, 4)));
+    const data = Buffer.from("Comment\0GPSLatitude 51.5 SerialNumber SN-1234");
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write("tEXt", 4, "latin1");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+    const tagged = Buffer.concat([png.subarray(0, 33), head, data, crc, png.subarray(33)]);
+    await writeFile(join(lib.dir, fern.path), tagged);
+    const loaded = await reader.load(fern);
+    assert.deepEqual(Buffer.from(loaded.bytes), tagged, "the file's own bytes name it");
+    const view = Buffer.from(loaded.views[0]?.image ?? []);
+    assert.ok(view.length > 0);
+    assert.ok(!view.includes("GPSLatitude") && !view.includes("SN-1234"));
+    const plain = await createLibraryReader({ dir: lib.dir, stateDir, settings });
+    const own = (await plain.list()).find((i) => i.id === "fern");
+    assert.deepEqual(Buffer.from((await plain.load(own!)).views[0]?.image ?? []), tagged);
   });
 });

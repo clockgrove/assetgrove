@@ -72,25 +72,28 @@ async function find(q: SearchQuery, ctx: SearchContext): Promise<SearchFindResul
     }
 
     let like: Example | undefined;
-    if (q.like && "address" in q.like) like = { id: q.like.address };
-    else if (q.like) {
-      like = { image: toBase64(q.like.image) };
-      if (paid && !spends) {
-        const held = await Promise.all(
-          searched.map((i) => i.exampleVector(like as Example, undefined, { embedQuery: false })),
+    if (q.like && "address" in q.like) {
+      like = { id: q.like.address };
+      // GroveIndex resolves the address before any index's find refreshes it: a free refresh comes first.
+      // A local index opened with its source refreshes before each find, so this one-hit find
+      // refreshes it as the find itself would, rewriting nothing when nothing changed.
+      if (!paid) await local.find({ limit: 1 });
+    } else if (q.like && paid && !spends) {
+      // Embedding the image is a paid call: only a vector already stored ranks, found by asking
+      // no server this machine embeds for, since asking sends the image.
+      const vector = await opened.storedVector(searched, toBase64(q.like.image));
+      if (vector === null) {
+        throw new SearchError(
+          "invalid_input",
+          "This image is not in the index, and the hosted embedder embeds only in a paid request.",
+          {
+            details: { sha256: sha256Hex(q.like.image), reason: "not_indexed" },
+            hint: "Use the find tool (assetgrove find --like <file>), which asks before it spends.",
+          },
         );
-        if (held.every((v) => v === null)) {
-          throw new SearchError(
-            "invalid_input",
-            "This image is not in the index, and the hosted embedder embeds only in a paid request.",
-            {
-              details: { sha256: sha256Hex(q.like.image), reason: "not_indexed" },
-              hint: "Use the find tool (assetgrove find --like <file>), which asks before it spends.",
-            },
-          );
-        }
       }
-    }
+      like = { vector };
+    } else if (q.like) like = { image: toBase64(q.like.image) };
     const filter: FilterTerm[] = [];
     const sources = q.sources ?? [];
     if (sources.length === 1)
@@ -183,6 +186,15 @@ function routeIdentity(e: Embedder): Record<string, string> {
     : { id, revision };
 }
 
+/** The embedder a collection records, with a route embedder's route and model read back from its revision (`route/model`). */
+function recordedIdentity(
+  r: { id: string; revision: string; dimension: number } | null,
+): Record<string, unknown> | null {
+  if (r === null || r.id !== "route") return r;
+  const at = r.revision.indexOf("/");
+  return at < 0 ? r : { ...r, route: r.revision.slice(0, at), model: r.revision.slice(at + 1) };
+}
+
 async function status(ctx: SearchContext): Promise<Record<string, unknown>> {
   const store = ctx.settings.store;
   const useModel = ctx.settings.embedder === "local";
@@ -200,7 +212,7 @@ async function status(ctx: SearchContext): Promise<Record<string, unknown>> {
   const opened = new Opened();
   try {
     const local = await (await opened.local(ctx, embedder, { readOnly: true })).status();
-    out.recordedEmbedder = local.recordedEmbedder;
+    out.recordedEmbedder = recordedIdentity(local.recordedEmbedder);
     out.files = local.documents;
     out.builtFrom = local.builtFrom;
     if (store) {
@@ -209,7 +221,7 @@ async function status(ctx: SearchContext): Promise<Record<string, unknown>> {
         uri: store.uri,
         writer: store.writer,
         collection: shared.collection,
-        recordedEmbedder: shared.recordedEmbedder,
+        recordedEmbedder: recordedIdentity(shared.recordedEmbedder),
         builtFrom: shared.builtFrom,
         fresh: await sharedFresh(shared.builtFrom, ctx.library),
       };

@@ -707,6 +707,13 @@ function checkSearch(file: SettingsFile, path: string): void {
           `${path}: search.store.options is for s3:// stores, not a server URL.`,
         );
       }
+      // The hosted embedder embeds only in a paid request core confirms and records: a server
+      // that embeds would embed the library and each query outside that confirmation.
+      if (store.embeds === "server" && file.search?.embedder === "route") {
+        throw new SettingsError(
+          `${path}: search.store.embeds "server" is for the local model; under search.embedder "route" Assetgrove embeds and sends vectors (embeds "here").`,
+        );
+      }
     }
     const { required, optional } = STORE_CREDENTIALS[scheme];
     const named = Object.keys(store.credentialsEnv) as (keyof StoreCredentialsEnv)[];

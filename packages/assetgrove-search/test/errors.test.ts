@@ -62,6 +62,14 @@ test("maps each GroveIndex refusal to the code, hint and details core reads", ()
   assert.match(map("embedder_changed").hint ?? "", /search index --rebuild/);
   assert.match(map("source_unclean").hint ?? "", /Commit or stash/);
   assert.match(map("model_missing").hint ?? "", /extensions setup search/);
+  const missing = searchError(
+    new GroveIndexError("model_missing", "Run `gidx setup` (or the MCP setup tool).", {
+      details: { missing: ["model.onnx"] },
+    }),
+  ).message;
+  assert.match(missing, /assetgrove extensions setup search/);
+  assert.match(missing, /model\.onnx/);
+  assert.doesNotMatch(missing, /gidx|MCP/);
   assert.match(map("unauthorized").hint ?? "", /serverKey/);
   assert.deepEqual(map("platform_unsupported", { platform: "darwin", arch: "x64" }).details, {
     reason: "platform",

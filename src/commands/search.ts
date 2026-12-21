@@ -108,6 +108,10 @@ export async function searchCall(
       embedder !== undefined && {
         sendsTo: `${embedder.route}:${EMBED_OPERATION}:${embedder.model}`,
       }),
+    // A server that embeds receives the shared index's media: the same exclusion, for picks and references.
+    ...(settings.store?.embeds === "server" && {
+      serverSendsTo: new URL(settings.store.uri).origin,
+    }),
   }).catch((error: unknown) => {
     // Setup downloads the model, which needs no project.
     if (needsProject) throw error;

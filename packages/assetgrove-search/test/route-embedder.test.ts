@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { after, before, describe, it, test } from "node:test";
 import type { SearchContext, SearchRouteEmbedder } from "@clockgrove/assetgrove/extension";
 import { SearchError } from "../src/errors.ts";
 import { searchSlot } from "../src/extension.ts";
-import { cleanup } from "./helpers/fixture.ts";
+import { cleanup, tempDir } from "./helpers/fixture.ts";
 import { makeProject, PROJECT, type Project, routePort as port } from "./helpers/project.ts";
 
 const isCode = (code: string) => (e: unknown) => e instanceof SearchError && e.code === code;
@@ -140,6 +142,37 @@ describe("the route embedder", () => {
     await searchSlot.index({ rebuild: true }, other);
     assert.equal(calls.n, files * 2, "the new route embeds everything once");
     const status = await searchSlot.status(other);
-    assert.equal((status["recordedEmbedder"] as { revision: string }).revision, "openai/model-b");
+    const recorded = status["recordedEmbedder"] as { route?: string; model?: string };
+    assert.equal(recorded.route, "openai");
+    assert.equal(recorded.model, "model-b");
   });
+});
+
+test("a confirmed find embeds its words once, however many indexes it searches", async () => {
+  const p = await makeProject();
+  const remote = join(await tempDir("route-shared"), "remote");
+  try {
+    const calls = { n: 0 };
+    const ctx: SearchContext = {
+      ...p.context({
+        embedder: "route",
+        store: {
+          uri: pathToFileURL(remote).href,
+          options: {},
+          credentialsEnv: {},
+          embeds: "here",
+          writer: true,
+        },
+      }),
+      embedder: port("model-a", calls),
+    };
+    await searchSlot.index({}, ctx);
+    const f = await searchSlot.forecast!({ find: { words: "glowing lantern", limit: 3 } }, ctx);
+    calls.n = 0;
+    const r = await searchSlot.find({ words: "glowing lantern", limit: 3 }, ctx);
+    assert.equal(r.hits[0]?.address, "asset://g/pick/lantern");
+    assert.equal(calls.n, f.queries, "the local and the shared index share one query embedding");
+  } finally {
+    await cleanup(p.root, p.stateDir, remote, join(remote, ".."));
+  }
 });

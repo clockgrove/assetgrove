@@ -39,13 +39,10 @@ export async function nearMatch(q: NearMatchQuery, ctx: SearchContext): Promise<
         referenceOf.push(i);
         continue;
       }
-      for (const index of searched) {
-        const vector = await index.exampleVector({ image }, undefined, { embedQuery: false });
-        if (vector === null) continue;
-        like.push({ vector });
-        referenceOf.push(i);
-        break;
-      }
+      const vector = await opened.storedVector(searched, image);
+      if (vector === null) continue;
+      like.push({ vector });
+      referenceOf.push(i);
     }
 
     const found = await findAcross(searched, {

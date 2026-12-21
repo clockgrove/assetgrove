@@ -17,6 +17,7 @@ import type {
   SearchSource,
 } from "../extension/api.ts";
 import { decodeImage } from "../image/raster.ts";
+import { sentImage } from "../image/sent.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { currentCommand, localMarkOf, localSends, noteLeftOut } from "../local-use.ts";
 import { measureMedia } from "../library/media-metadata.ts";
@@ -85,16 +86,28 @@ export async function createLibraryReader(options: {
    * one: an image marked `use: local` is then left out of every list, and noted as left out.
    */
   sendsTo?: string;
+  /**
+   * The GroveIndex server (its origin) that embeds the shared index's media when settings say
+   * `embeds: "server"`: a pick or reference image marked `use: local` is then left out of every
+   * list, and each one's image view loads without its metadata, as a provider call sends it.
+   */
+  serverSendsTo?: string;
 }): Promise<LibraryReader> {
   const project: Project = await openProject(options.dir, options.stateDir);
   const { game } = project.library;
   const known = new Map<string, string>();
 
-  /** Whether the file at `abs` is left out, as a local image a hosted embedder would receive. */
-  const leftOut = (abs: string): boolean => {
-    if (options.sendsTo === undefined || localMarkOf(abs) === undefined) return false;
+  /** What receives an item's media: the hosted embedder, or for a pick or reference a server that embeds. */
+  const sentTo = (source: SearchSource): string | undefined =>
+    options.sendsTo ?? (sentToServer(source) ? options.serverSendsTo : undefined);
+  const sentToServer = (source: SearchSource): boolean =>
+    options.serverSendsTo !== undefined && (source === "pick" || source === "reference");
+  /** Whether the file at `abs` is left out, as a local image a hosted embedder or a server would receive. */
+  const leftOut = (abs: string, source: SearchSource): boolean => {
+    const to = sentTo(source);
+    if (to === undefined || localMarkOf(abs) === undefined) return false;
     const command = currentCommand() ?? "search";
-    for (const image of localSends(command, [{ path: abs }], [options.sendsTo])) noteLeftOut(image);
+    for (const image of localSends(command, [{ path: abs }], [to])) noteLeftOut(image);
     return true;
   };
   const base = (
@@ -105,7 +118,7 @@ export async function createLibraryReader(options: {
     address: string,
   ): SearchLibraryItem | undefined => {
     const s = stat(abs);
-    if (!s || leftOut(abs)) return undefined;
+    if (!s || leftOut(abs, source)) return undefined;
     known.set(path, abs);
     return { path, size: s.size, mtimeMs: s.mtimeMs, source, id, address, origin: "unknown" };
   };
@@ -121,7 +134,7 @@ export async function createLibraryReader(options: {
         if (error instanceof InputError) continue;
         throw error;
       }
-      if (leftOut(abs)) continue;
+      if (leftOut(abs, "pick")) continue;
       const item = base("pick", abs, rel(abs), asset.id, `asset://${game}/${asset.id}`) ?? {
         path: rel(abs),
         size: 0,
@@ -318,7 +331,16 @@ export async function createLibraryReader(options: {
     } catch {
       return { bytes: got, views: [] };
     }
-    return { bytes: got, views: [{ view: "", image: got }] };
+    if (!sentToServer(item.source)) return { bytes: got, views: [{ view: "", image: got }] };
+    // The view leaves for the server: without its metadata, drawn as stored. `bytes` stays the
+    // file's own, so the index still knows the file by its hash. What cannot be cleaned is not sent.
+    try {
+      const sent = await sentImage(got, item.path, { asStored: true });
+      return { bytes: got, views: [{ view: "", image: sent.bytes }] };
+    } catch (error) {
+      if (error instanceof InputError) return { bytes: got, views: [] };
+      throw error;
+    }
   }
 
   return {

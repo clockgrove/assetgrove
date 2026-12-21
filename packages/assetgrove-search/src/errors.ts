@@ -1,4 +1,4 @@
-import { GroveIndexError, type GroveIndexErrorCode } from "@clockgrove/groveindex";
+import { GroveIndexError, type GroveIndexErrorCode, MODEL_MANIFEST } from "@clockgrove/groveindex";
 
 /** A structured failure of the search package. `code` is stable; `hint` names the fix. */
 export type SearchErrorCode =
@@ -33,6 +33,7 @@ export class SearchError extends Error {
 const REBUILD_HINT =
   "Run `assetgrove search index --rebuild` to rebuild it under the new embedder.";
 const UNCLEAN_HINT = "Commit or stash the changes, then run `assetgrove search index` again.";
+const SETUP_HINT = "Run `assetgrove extensions setup search` to download the model.";
 const CREDENTIALS_HINT =
   "Set the variables search.store.credentialsEnv names in the developer settings.";
 
@@ -78,12 +79,17 @@ export function searchError(error: GroveIndexError): SearchError {
         details,
         cause: error,
       });
-    case "model_missing":
-      return new SearchError("model_missing", message, {
-        hint: "Run `assetgrove extensions setup search` to download the model.",
-        details,
-        cause: error,
-      });
+    case "model_missing": {
+      // GroveIndex's message names its own setup command; the one that installs the model here is Assetgrove's.
+      const missing = Array.isArray(details?.missing)
+        ? ` (missing ${details.missing.join(", ")})`
+        : "";
+      return new SearchError(
+        "model_missing",
+        `The ${MODEL_MANIFEST.id} model is not installed${missing}. ${SETUP_HINT}`,
+        { hint: SETUP_HINT, details, cause: error },
+      );
+    }
     case "download_failed":
       return new SearchError("setup_failed", message, options());
     default:

@@ -67,7 +67,7 @@ Present, `search` defaults to `embedder: "local"`, `model: "siglip2-base"`, `can
 
 - `store.credentialsEnv` (required): the variables that hold the credentials. `s3://` takes `accessKeyId`, `secretAccessKey` and optional `sessionToken`; a server takes `serverKey`, the variable holding its API key. A key in the file is refused, as everywhere.
 - `store.options` (`s3://` only): `endpoint` (https, no user name, password or query) and `region`.
-- `store.embeds` (server only): `here` (default) or `server`.
+- `store.embeds` (server only): `here` (default) or `server`. `server` is for the local model: under `embedder: "route"` it is refused, since every hosted embedding is a confirmed paid request.
 - `store.writer`: `true` on the one machine that builds the shared index. Default `false`, read-only here.
 
 The store gets only the named credentials, never ones found on the machine. A named variable that is unset exits 2 `settings_invalid`.
@@ -76,7 +76,7 @@ What leaves the machine:
 
 - `s3://`: the shared index's rows go to the bucket, the vectors, card text and fields of every pick and reference.
 - Server, `embeds: "here"`: Assetgrove sends each pick's and reference's id, address, card text, fields and vectors, and the server key in the Authorization header. Never media bytes. Each find sends the server its words and vectors.
-- Server, `embeds: "server"`: it also sends the image views the server does not already hold, base64. The server embeds them, and the words and example images of each find.
+- Server, `embeds: "server"`: it also sends the image views of picks and references the server does not already hold, base64, without their metadata (as a provider call sends an image). An image marked `use: local` is left out of the shared index. The server embeds the views, and the words and example images of each find.
 
 ## Content credentials
 

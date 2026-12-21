@@ -10,7 +10,7 @@ This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetg
 
 ## Requirements
 
-- Node 26 or later (GroveIndex's floor; core keeps Node 24).
+- Node 26 or later (core's floor and GroveIndex's).
 - `@clockgrove/assetgrove`, installed beside it (a peer dependency).
 - Not on Intel Macs (exit 2 `extension_unavailable`, naming the platform): GroveIndex does not build for them.
 - A one-time model download, saved to `<stateDir>/models` and checked against GroveIndex's pinned hashes. Its details are in [GroveIndex's docs](https://github.com/clockgrove/groveindex/tree/main/docs).

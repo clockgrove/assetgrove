@@ -582,6 +582,23 @@ test("a GroveIndex server URL with a serverKey variable loads, embedding here by
   assert.equal(store({ embeds: "server" })?.embeds, "server");
 });
 
+test("a server that embeds is refused under the hosted embedder, whose every embedding core confirms", () => {
+  const settings = (embedder: "local" | "route") =>
+    load({
+      format: FORMAT,
+      search: {
+        embedder,
+        store: {
+          uri: "https://idx.example.com/v1",
+          credentialsEnv: { serverKey: "AG_IDX_KEY" },
+          embeds: "server",
+        },
+      },
+    });
+  assert.throws(() => settings("route"), invalid(/embeds "server" is for the local model/));
+  assert.equal(settings("local").search?.store?.embeds, "server");
+});
+
 test("a server store refuses a key in the file, a credentialed or queried URL, plain http off loopback, options, and embeds on s3://", () => {
   const store = (uri: string, rest: object) =>
     load({

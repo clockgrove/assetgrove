@@ -1459,7 +1459,7 @@ An engine pack runs the engine headless; a pack such as search needs files it do
 `@clockgrove/assetgrove-search` is an adapter over [GroveIndex](https://github.com/clockgrove/groveindex) (`@clockgrove/groveindex`), pinned at exactly 0.1.1 with core as the pack's peer. The search engine is GroveIndex's: embedder, store, indexer, ranking, filter parser, write lock, model download and freshness. Its facts, bars and bench are in [GroveIndex's docs](https://github.com/clockgrove/groveindex/tree/main/docs). A GroveIndex release reaches the adapter only when Assetgrove raises the pin in a pull request.
 
 - **The adapter holds** the slot wiring, the field schema and the library-to-document mapping, hit mapping, the shared-store collection key and source split, settings translation, error mapping, the near-match composition and the paid route embedder.
-- **Node 26.** GroveIndex needs Node 26 or later, so the pack declares `engines.node` `>=26`; core keeps its Node 24 floor.
+- **Node 26.** GroveIndex needs Node 26 or later, and so do core and every pack: the pack declares `engines.node` `>=26`, core's floor.
 - **Model setup** goes through core's pinned download with GroveIndex's pinned SigLIP2 manifest; the fallback mirror is GroveIndex's release `models-siglip2-base` on clockgrove/groveindex. The pack's `assetgrove.downloads` equals that manifest, held by the pack's release check.
 - **Errors map onto Assetgrove's codes.** Store settings are `settings_invalid`; a platform GroveIndex does not build for is `extension_unavailable` naming the platform (an Intel Mac); an embedder change is `embedder_changed`; a missing model is `model_missing` naming `assetgrove extensions setup search`; an unclean library is `invalid_input`.
 
