@@ -17,8 +17,8 @@ import { digestOf } from "../../src/confirm/records.ts";
 import { withConfirmedSpend } from "../fixtures/clearance.ts";
 import { ledgerFor, SpendLedger } from "../../src/spend.ts";
 
-export const TOTAL_USD = 25;
-export const SHARES = { ci: 15, local: 10, reserve: 0 } as const;
+export const TOTAL_USD = 35;
+export const SHARES = { ci: 25, local: 10, reserve: 0 } as const;
 export const RUN_USD = 10;
 export const ANIMATION_QA_CAP = 0.32;
 export function qaBatch(repeats: number): number {

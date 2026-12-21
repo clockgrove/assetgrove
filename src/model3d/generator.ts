@@ -34,6 +34,7 @@ import type { Routes } from "../routes.ts";
 import type { AssetSpec, LoadedReference, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { ClipMapCache, familiesToMap, clipPlan, resolveClipPlan } from "./clip-map.ts";
 import { judgeFacing } from "./facing.ts";
+import { dequantize } from "./dequantize.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
 import {
@@ -276,7 +277,7 @@ export const character3dGenerator: Generator = {
     );
     let source: Glb;
     try {
-      source = parseGlb(made.glb);
+      source = dequantize(parseGlb(made.glb));
     } catch (error) {
       throw new ProviderError(`the provider returned no usable glTF: ${(error as Error).message}`);
     }
@@ -342,7 +343,7 @@ export const character3dGenerator: Generator = {
       );
       const parse = (bytes: Uint8Array): Glb => {
         try {
-          return parseGlb(bytes);
+          return dequantize(parseGlb(bytes));
         } catch (error) {
           throw new ProviderError(
             `the provider returned no usable glTF: ${(error as Error).message}`,

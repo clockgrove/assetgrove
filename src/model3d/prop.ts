@@ -35,6 +35,7 @@ import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
 import { judgePropFacing } from "./facing.ts";
 import type { PropFacingAnswer } from "./facing.ts";
 import { MODEL_OPERATION, identityRecordOf } from "./generator.ts";
+import { dequantize } from "./dequantize.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
 import { PROP_3D_KIND, model3dSettings } from "./profile.ts";
@@ -250,7 +251,7 @@ export const prop3dGenerator: Generator = {
     );
     let source: Glb;
     try {
-      source = parseGlb(made.glb);
+      source = dequantize(parseGlb(made.glb));
     } catch (error) {
       throw new ProviderError(`the provider returned no usable glTF: ${(error as Error).message}`);
     }
