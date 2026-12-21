@@ -1,4 +1,4 @@
-/** The release check: each failure it names, and the five real packages. */
+/** The release check: each failure it names, and the four real packages. */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -145,10 +145,10 @@ test("publint errors fail the release check", async () => {
   assert.ok(!codes(await releaseProblems(dir)).includes("publint"));
 });
 
-test("the five real packages have complete manifests and absolute README links", async () => {
+test("the four real packages have complete manifests and absolute README links", async () => {
   const core = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
   const dirs = [".", ...listPacks(ROOT).map((pack) => pack.dir)];
-  assert.equal(dirs.length, 5);
+  assert.equal(dirs.length, 4);
   for (const dir of dirs) {
     const manifest = JSON.parse(await readFile(join(ROOT, dir, "package.json"), "utf8"));
     const readme = await readFile(join(ROOT, dir, "README.md"), "utf8");
