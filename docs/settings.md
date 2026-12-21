@@ -54,6 +54,8 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 
 Set `storage.runs` to `{ "use": "archive" }` to select a `file` or `s3` entry named `archive` in `storage.stores`. Settings refuse a root equal to, inside or containing the library store root, even under a different name. Omitting the selector leaves [run archiving](storage.md#run-archives) disabled.
 
+With `storage.runs.archive` omitted or set to `explicit`, only `runs push` uploads a run. To enable `automatic`, use `assetgrove settings change --runs-archive automatic`. A person must confirm sharing prompts, journal entries and unpicked media with the selected store. Editing the mode alone cannot enable uploads. A read-only store refuses automatic archiving.
+
 ### Repositories for pruning
 
 [Storage prune](storage.md#pruning-the-media-store) treats every `storage.repositories` entry as a repository sharing `storage.store`. Supply a complete local clone for each, regardless of visibility. Each mapped address must be a fetch remote with a local remote-tracking branch. A push URL alone does not count. A store with `access` set to `read` can report candidates but cannot apply the report.
