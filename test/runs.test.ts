@@ -1,7 +1,7 @@
 import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { PROFILE_PRESETS } from "../src/init.ts";
-import { archiveTarget } from "../src/storage.ts";
+import { confirmArchive } from "./fixtures/archive.ts";
 import { writeSettings, approve, approveProfile, ledgerPath } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -850,19 +850,11 @@ async function archiveStage(archive: "automatic" | "explicit") {
   writeSettings({
     caps: { dailyUsd: 100 },
     storage: {
-      runs: { use: "archive", archive },
+      runs: { use: "archive", ...(archive === "explicit" && { archive }) },
       stores: { archive: { uri, auth: { kind: "local" } } },
     },
-    ...(archive === "automatic" && {
-      confirmedBy: {
-        "storage.runs.archive": {
-          method: "terminal",
-          at: new Date().toISOString(),
-          archiveTarget: archiveTarget("archive", uri),
-        },
-      },
-    }),
   });
+  if (archive === "automatic") await confirmArchive();
   const { world, flags, runs } = await stageRequest();
   const { script, stop } = await countingScript(world.dir);
   const args = ["stage", ...flags, "--candidates", "2", "--provider-script", script, "--json"];

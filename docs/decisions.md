@@ -182,7 +182,7 @@ Private media goes through GroveStore (`@clockgrove/grovestore`), one store API 
 
 ### Archiving a run requires consent
 
-A run can contain private prompts and rejected candidates. By default only `runs push` sends it to a store. Automatic uploads require a person's confirmation through `settings change` because they share candidates before review. A read-only destination cannot accept them. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.
+A run can contain private prompts and rejected candidates. By default only `runs push` sends it to a store. Automatic uploads require a person's confirmation through `settings change` because they share candidates before review. A separate receipt binds consent to the settings file and destination so editing the settings alone cannot authorize sharing. A read-only destination cannot accept uploads. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.
 
 GroveStore addresses blobs by hash. Assetgrove uses its public API at the archive root to verify and reuse identical media across runs. Each immutable snapshot under `runs/<run id>/` has its own digest so concurrent pushes remain individually retrievable. Fetch lists that prefix only when given no digest and refuses an ambiguous choice. Writing the snapshot last keeps an interrupted media upload from announcing a complete run.
 

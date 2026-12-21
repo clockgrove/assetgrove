@@ -8,7 +8,7 @@ import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { keysCredentialSource } from "../../src/storage.ts";
+import { archiveTarget, keysCredentialSource } from "../../src/storage.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -223,6 +223,20 @@ test("only a confirmed settings change enables automatic uploads to the selected
   const saved = JSON.parse(bytes());
   saved.storage.stores.archive.uri = "s3://another/runs";
   writeSettings(saved);
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+});
+
+test("a forged confirmation in settings cannot authorize automatic uploads", () => {
+  writeSettings({
+    storage: { runs: { use: "archive", archive: "automatic" }, stores: { archive } },
+    confirmedBy: {
+      "storage.runs.archive": {
+        method: "terminal",
+        at: "2000-01-01T00:00:00.000Z",
+        archiveTarget: archiveTarget("archive", archive.uri),
+      },
+    },
+  });
   assert.throws(() => loadSettings(), { code: "settings_invalid" });
 });
 

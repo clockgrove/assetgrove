@@ -31,7 +31,7 @@ import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
 import { adapterOf, CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
 import type { ProviderAdapter } from "./providers/adapter.ts";
-import { LIMIT_KINDS, loadSettings } from "./settings.ts";
+import { archiveReceipt, LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
 import { readHolds } from "./spend.ts";
 import { redactAddress } from "./git-store.ts";
@@ -1200,13 +1200,15 @@ export async function applySettingsChange(
   }
   unchanged.push(...sameStores);
   if (written.length === 0) return { path, written, notWritten, unchanged };
+  const archive = change.runsArchive;
+  const consent =
+    archive?.mode === "automatic"
+      ? { ...confirmedBy, archiveTarget: archiveTarget(archive.use, archive.uri) }
+      : undefined;
   for (const field of written) {
-    const archive = change.runsArchive;
     set(
       ["confirmedBy", field],
-      field === "storage.runs.archive" && archive?.mode === "automatic"
-        ? { ...confirmedBy, archiveTarget: archiveTarget(archive.use, archive.uri) }
-        : confirmedBy,
+      field === "storage.runs.archive" && consent ? consent : confirmedBy,
     );
   }
 
@@ -1214,7 +1216,15 @@ export async function applySettingsChange(
   await mkdir(dirname(path), { recursive: true });
   const trial = `${path}.${process.pid}.tmp`;
   await writeFile(trial, text);
+  // An unrelated change can carry forward only the consent verified at load time.
+  const prior =
+    settings.storage?.runs?.archive === "automatic"
+      ? settings.confirmedBy["storage.runs.archive"]
+      : undefined;
+  const approval = archive ? consent : prior;
+  const trialReceipt = approval && archiveReceipt(trial, approval);
   try {
+    if (trialReceipt) await writeFile(trialReceipt.path, trialReceipt.text);
     const env = withConfigOverride(trial);
     const loaded = loadSettings({ env });
     for (const id of created) createProvider(id, loaded.providers[id]!, { env, path });
@@ -1223,7 +1233,14 @@ export async function applySettingsChange(
     if (added.length > 0) await loadExtensions({ ...loaded, path }, cwd);
   } finally {
     await rm(trial, { force: true });
+    if (trialReceipt) await rm(trialReceipt.path, { force: true });
+  }
+  if (consent) {
+    const receipt = archiveReceipt(path, consent);
+    await writeFile(receipt.path, receipt.text);
   }
   await writeFile(path, text);
+  if (archive?.mode === "explicit")
+    await rm(archiveReceipt(path, confirmedBy).path, { force: true });
   return { path, written, notWritten, unchanged };
 }

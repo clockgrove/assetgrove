@@ -367,6 +367,24 @@ export function settingsPath(env?: Env, platform: string = process.platform): st
   return join(configHome(env, platform), "assetgrove", "settings.json");
 }
 
+/** A settings file cannot supply its own evidence of permission to upload. */
+export function archiveReceipt(path: string, consent: Settings["confirmedBy"][string]) {
+  const real = realPathOf(path);
+  return {
+    path: `${real}.runs-archive`,
+    text: JSON.stringify([real, consent.archiveTarget, consent.method, consent.at]),
+  };
+}
+
+function hasArchiveReceipt(path: string, consent: Settings["confirmedBy"][string]): boolean {
+  const receipt = archiveReceipt(path, consent);
+  try {
+    return readFileSync(receipt.path, "utf8") === receipt.text;
+  } catch {
+    return false;
+  }
+}
+
 /** Finds, validates and completes the developer settings. Throws `SettingsError` on any refusal. */
 export function loadSettings(options: LoadOptions = {}): Settings {
   // Left undefined unless a test passes one, so src/env.ts supplies the process environment.
@@ -443,7 +461,8 @@ export function loadSettings(options: LoadOptions = {}): Settings {
     if (
       !consent ||
       !["terminal", "elicitation", "github"].includes(consent.method) ||
-      consent.archiveTarget !== archiveTarget(runs.use, uri)
+      consent.archiveTarget !== archiveTarget(runs.use, uri) ||
+      !hasArchiveReceipt(real, consent)
     )
       throw new SettingsError(
         `${path}: enable automatic archiving with settings change --runs-archive automatic for this store`,
