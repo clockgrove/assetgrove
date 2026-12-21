@@ -180,6 +180,12 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 
 Private media goes through GroveStore (`@clockgrove/grovestore`), one store API over folders, HTTPS, buckets and Git, so anyone can write an adapter. Assetgrove uses only its public API and has no private hooks; it keeps the storage levels, cards, the `.gitignore` block and its `git` adapter. Core pins GroveStore to one exact version and never imports GroveIndex. A store is opt-in per repository; the Git host's LFS stays the default for media.
 
+### Only a person can authorize pruning a report
+
+A media store may serve several repositories. Prune checks all locally reachable history in the target and supplied clones, including remote-tracking refs, and refuses incomplete coverage of mapped repositories. A report warns that forks and outside clones are invisible. The runs root is outside this scan.
+
+Prune binds confirmation to a saved report and shows the store, count, bytes and versioning because deletion can be permanent. Neither headless settings nor delegation can answer. Apply checks references again and uses GroveStore’s write identities and guarded removal so a stale report cannot authorize deleting a replacement. It never requests deletion of an earlier S3 version.
+
 ### A store names one auth source, and only a person writes it
 
 Every store definition names one auth source (`keys`, `local`, `git` or `none`), the one its URI scheme takes; a definition with none, or the wrong one, is refused, so a store never falls back to whatever credentials the process happens to hold. Keys come only from environment variables the definition names, read at each call, never from a file, and ambient AWS variables are refused as for the search store.
@@ -188,7 +194,7 @@ Every store definition names one auth source (`keys`, `local`, `git` or `none`),
 
 ### The AWS SDK is an optional peer of core
 
-A bucket store needs the AWS SDK, which is large and which most installs never use. `@aws-sdk/client-s3` and `@aws-sdk/lib-storage` are optional peers of GroveStore, pinned to one exact version, so a default install holds no cloud SDK. A command that needs them is refused before any transfer, naming the packages, the version and the install command.
+A bucket store needs the AWS SDK, which is large and which most installs never use. `@aws-sdk/client-s3`, `@aws-sdk/lib-storage` and `@aws-sdk/s3-request-presigner` are optional peers of GroveStore, pinned to one exact version, so a default install holds no cloud SDK. A command that needs them is refused before any transfer, naming the packages, the version and the install command.
 
 ### A cloud session holds only a bucket-scoped credential for a protected bucket
 
