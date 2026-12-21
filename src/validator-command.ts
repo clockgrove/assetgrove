@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { promisify } from "node:util";
+import { CORE_ADAPTERS } from "./providers/adapter.ts";
+import type { ValidatorContext } from "./validator-decision.ts";
 import { loadSettings } from "./settings.ts";
 import { withoutVariables } from "./env.ts";
 import { keyFreeEnv, redact } from "./redact.ts";
@@ -35,15 +37,19 @@ export async function validatorCommand(
   args: string[],
   cwd: string,
   decide?: (question: string) => Promise<Reply>,
+  context: ValidatorContext = {},
 ): Promise<{ accepted: boolean; output: string }> {
   let pending = Promise.resolve();
   try {
     // Direct picks can run without the CLI context that registers custom key names.
-    const names = decide
-      ? Object.values(loadSettings().providers).flatMap((provider) =>
-          provider.keyEnv ? [provider.keyEnv] : [],
-        )
-      : [];
+    const names = (context.extensions?.adapters ?? CORE_ADAPTERS).flatMap((adapter) =>
+      adapter.defaultKeyEnv ? [adapter.defaultKeyEnv] : [],
+    );
+    if (decide) {
+      const settings = loadSettings(context.env ? { env: context.env } : {});
+      for (const provider of Object.values(settings.providers))
+        if (provider.keyEnv) names.push(provider.keyEnv);
+    }
     const running = run(program, args, { cwd, env: withoutVariables(names, keyFreeEnv()) });
     const { stdin, stdout } = running.child;
     if (decide && stdin && stdout) {

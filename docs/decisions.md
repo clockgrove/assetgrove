@@ -283,6 +283,8 @@ A gated command runs only when its hash is in `settings.commands.approved`, or a
 
 A validator may need a visual judgement to choose its exit status. Assetgrove supplies only the current image and makes one Boolean decision through the settings' `decisions` role under the generating run's remaining cap and the spend ledger. A paid call also needs spend confirmation under the developer's settings. This keeps keys out of the child and bounds spending per invocation. A refusal leaves the verdict to the validator.
 
+The lower of the staged cap and today's run limit applies. Each paid confirmation belongs to one run directory and invocation. Under the run lock, `calls/validator.json` checkpoints prior spend and the call index. A retry can replay an interrupted answer from the journal. Unanswered reservations still count, and a finished invocation cannot lend its answer or confirmation to the next pick.
+
 The exact argument `{{decide}}` opts the command into running before the library commit so its judgement can go into the version record. The command hash covers this choice. The [exchange](handoff.md#validator-exchange) uses Node's child process streams and built-in JSON. The line prefix distinguishes an Assetgrove request from ordinary output. No external service or protocol library is needed. The write's provenance stores the answer and call under `validatorDecision`, separate from generation calls because the written media already carries their hash.
 
 ### Every paid command has a free plan step; its request digest names the run

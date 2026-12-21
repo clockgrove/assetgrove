@@ -130,6 +130,15 @@ function writeAtomic(path: string, data: string | Uint8Array): void {
   renameSync(temporary, path);
 }
 
+/** One validator invocation at a time under the run lock. */
+export interface ValidatorCheckpoint {
+  index: number;
+  request: string;
+  priorSpentUsd: number;
+  journaledUsd: number;
+  finished: boolean;
+}
+
 /** A run directory's call journal. */
 export class Journal {
   readonly dir: string;
@@ -151,6 +160,16 @@ export class Journal {
     const occurrence = this.occurrences.get(base) ?? 0;
     this.occurrences.set(base, occurrence + 1);
     return occurrence === 0 ? base : callKey({ ...input, occurrence });
+  }
+
+  validatorCheckpoint(): ValidatorCheckpoint | undefined {
+    const path = join(this.dir, "validator.json");
+    return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+  }
+
+  writeValidatorCheckpoint(checkpoint: ValidatorCheckpoint): void {
+    mkdirSync(this.dir, { recursive: true });
+    writeAtomic(join(this.dir, "validator.json"), JSON.stringify(checkpoint));
   }
 
   /** The stored call of a key, with its media restored; undefined when the run has none. */

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { ConfirmationError, type ApprovalGate } from "./approvals.ts";
-import { Budget, BudgetExceededError } from "./budget.ts";
+import { BudgetExceededError } from "./budget.ts";
+import type { RunContext } from "./commands/types.ts";
 import { Caller } from "./calls.ts";
 import { checkEnvironment } from "./env.ts";
 import type { DecisionAnswer, ImageInput } from "./gateway/provider.ts";
@@ -18,18 +19,34 @@ import type { CallRecord } from "./types.ts";
 
 export const VALIDATOR_DECIDE_OPERATION = "validator-decide";
 
+export type ValidatorContext = Pick<RunContext, "env" | "workItem" | "extensions">;
+
 export async function validatorDecision(
   runDir: string,
   image: ImageInput,
   question: string,
   script?: Script,
   gate?: ApprovalGate,
+  context: ValidatorContext = {},
 ): Promise<{ question: string; answer: DecisionAnswer; call: CallRecord } | { refusal: string }> {
   try {
-    const settings = loadSettings({ inputs: [runDir] });
-    checkEnvironment(settings.environment.allow);
+    const { extensions, env, workItem } = context;
+    const settings = loadSettings({ inputs: [runDir], ...(env && { env }) });
+    checkEnvironment(settings.environment.allow, env);
     const provider = ProviderSet.fromSettings(settings, {
-      operations: { ...OPERATION_ROLES, [VALIDATOR_DECIDE_OPERATION]: "decisions" },
+      ...(env && { env }),
+      ...(extensions && {
+        adapters: extensions.adapters,
+        toolScope: {
+          tools: extensions.tools,
+          gate: { ...gate, settings },
+          projectDir: process.cwd(),
+        },
+      }),
+      operations: {
+        ...(extensions?.operations ?? OPERATION_ROLES),
+        [VALIDATOR_DECIDE_OPERATION]: "decisions",
+      },
       ...(script && { script }),
     });
     const route = provider.routes[VALIDATOR_DECIDE_OPERATION];
@@ -46,7 +63,10 @@ export async function validatorDecision(
       const paid = paidBy(provider, [job]);
       if (paid) assertNoOpenHold(settings);
       const ledger = ledgerFor(
-        SpendLedger.fromSettings(settings),
+        SpendLedger.fromSettings(settings, {
+          ...(env && { env }),
+          ...(workItem !== undefined && { workItem }),
+        }),
         provider,
         await spendProfile(run),
       );
@@ -63,30 +83,29 @@ export async function validatorDecision(
           runId: run.runId,
           image: reference.sha256,
           question: sha256(Buffer.from(question)),
-          capUsd: run.capUsd,
+          runDir,
+          ledger,
+          capUsd: Math.min(run.capUsd, settings.caps.runUsd),
           priorSpentUsd: run.spentUsd,
         },
         { ...gate, settings },
-        async () => {
-          const budget = new Budget(run.capUsd, ledger);
-          const caller = new Caller({ provider, budget, routes: provider.routes });
-          try {
-            const { result, record } = await caller.decide(
-              VALIDATOR_DECIDE_OPERATION,
-              question,
-              [reference],
-              {
-                type: "boolean",
-                instructions: question,
-              },
-            );
-            return { question, answer: result.answer, call: record };
-          } finally {
-            // A provider failure can still settle a reservation at its estimate.
-            if (budget.spentUsd !== run.spentUsd) {
-              run.spentUsd = budget.spentUsd;
-              await writeRun(runDir, run);
-            }
+        async (budget, index) => {
+          const caller = new Caller({ provider, budget, routes: provider.routes, index });
+          const { result, record } = await caller.decide(
+            VALIDATOR_DECIDE_OPERATION,
+            question,
+            [reference],
+            {
+              type: "boolean",
+              instructions: question,
+            },
+          );
+          return { question, answer: result.answer, call: record };
+        },
+        async (spentUsd) => {
+          if (spentUsd !== run.spentUsd) {
+            run.spentUsd = spentUsd;
+            await writeRun(runDir, run);
           }
         },
       );

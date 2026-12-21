@@ -51,7 +51,7 @@ import type { ApprovalGate, CommandStep } from "./approvals.ts";
 import { requireLicensable } from "./license.ts";
 import { bindingOf, callsSha256 } from "./provenance-binding.ts";
 import { validatorCommand } from "./validator-command.ts";
-import { validatorDecision } from "./validator-decision.ts";
+import { validatorDecision, type ValidatorContext } from "./validator-decision.ts";
 import type { Script } from "./gateway/scripted.ts";
 import { manifestPreset } from "./handoff/presets/manifest.ts";
 import { presetToolRunner } from "./extension/tools.ts";
@@ -105,7 +105,7 @@ import type {
   ResolvedPreset,
   TargetRead,
 } from "./handoff/presets/index.ts";
-import { CORE_REGISTRY } from "./extensions/registry.ts";
+import { CORE_REGISTRY, ExtensionRegistry } from "./extensions/registry.ts";
 import { frameLayoutOf, framesOf } from "./frames.ts";
 import type { HandoffProblem, PresetFile } from "./handoff/presets/index.ts";
 import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from "./types.ts";
@@ -113,6 +113,7 @@ import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from ".
 export interface PickOptions {
   /** Script for a decision route served by the scripted provider. */
   validatorScript?: Script;
+  validatorContext?: ValidatorContext;
   runDir: string;
   candidateId: string;
   /** The target repository (or directory) the pick is written into. */
@@ -548,7 +549,7 @@ async function undone(journal: WriteJournal, error: unknown): Promise<unknown> {
 
 /** A hand-off checked and rendered, with nothing written yet (see `prepareTargetWrite`). */
 export interface PreparedTargetWrite {
-  validatorRun?: { runDir: string; script?: Script };
+  validatorRun?: { runDir: string; script?: Script; context: ValidatorContext };
   libraryInput?: LibraryVersionInput;
   ruleFindings?: RuleFinding[];
   /** Every path the hand-off writes, relative to the target. */
@@ -558,6 +559,7 @@ export interface PreparedTargetWrite {
   gate: ApprovalGate;
   guard: TargetGuard;
   presets: ResolvedPreset[];
+  embedsRecord: boolean;
   /** Each profile entry the kind once ran that this hand-off left out (`skippedWarnings`). */
   handoffWarnings: string[];
   /** A music master's layer-set warnings: a member unmeasured, or its frames not the root's. */
@@ -657,15 +659,22 @@ function layoutContext(
   };
 }
 
+function embedsRecordInManifest(profile: TargetProfile, presets: ResolvedPreset[]): boolean {
+  return (
+    presets.some(({ preset }) => preset === manifestPreset) && embedsProvenance(profile.manifest)
+  );
+}
+
 /** The provenance file of its own a hand-off writes, relative to the target; undefined when the manifest embeds it. */
 function ownProvenanceRel(
   profile: TargetProfile,
   context: Record<string, unknown>,
   mediaRel: string,
+  embedsRecord: boolean,
 ): string | undefined {
   return profile.layout.provenance !== undefined
     ? renderString(profile.layout.provenance, context, "layout.provenance")
-    : embedsProvenance(profile.manifest)
+    : embedsRecord
       ? undefined
       : `${mediaRel}.provenance.json`;
 }
@@ -677,14 +686,21 @@ function ownProvenanceRel(
  */
 export function provenanceLayout(write: TargetWrite, mediaRel: string): string | undefined {
   try {
-    const context = layoutContext(write, write.provenance, write.output);
-    return (
-      ownProvenanceRel(write.profile, context, mediaRel) ??
-      renderString(layoutFor(write.profile, write.spec.kind).manifest, context, "layout.manifest")
-    );
+    const presets = presetsFor(resolveHandoff(write.profile, write.registry), write.spec.kind, {
+      kinds: write.registry?.kinds ?? CORE_REGISTRY.kinds,
+    });
+    return recordLayout(write, mediaRel, embedsRecordInManifest(write.profile, presets));
   } catch {
     return undefined;
   }
+}
+
+function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolean): string {
+  const context = layoutContext(write, write.provenance, write.output);
+  return (
+    ownProvenanceRel(write.profile, context, mediaRel, embedsRecord) ??
+    renderString(layoutFor(write.profile, write.spec.kind).manifest, context, "layout.manifest")
+  );
 }
 
 /**
@@ -692,7 +708,7 @@ export function provenanceLayout(write: TargetWrite, mediaRel: string): string |
  * from the media as given, before it is marked; the target when the layout cannot be rendered,
  * which the hand-off then refuses.
  */
-function handoffRecordDir(write: TargetWrite): string {
+function handoffRecordDir(write: TargetWrite, embedsRecord: boolean): string {
   const targetDir = resolve(write.targetDir);
   let rel: string | undefined;
   try {
@@ -702,7 +718,7 @@ function handoffRecordDir(write: TargetWrite): string {
       context,
       "layout.media",
     );
-    rel = provenanceLayout(write, mediaRel);
+    rel = recordLayout(write, mediaRel, embedsRecord);
   } catch {
     rel = undefined;
   }
@@ -970,7 +986,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   // The record names each absolute path relative to its own directory, and a file outside
   // the target by its name and sha256, before the mark's calls sha256 and the binding are
   // taken of it, so both describe the record as written.
-  const recordDir = handoffRecordDir(write);
+  const embedsRecord = embedsRecordInManifest(profile, presets);
+  const recordDir = handoffRecordDir(write, embedsRecord);
   const portable = targetPaths(write.provenance, recordDir, resolve(write.targetDir));
   // Before anything is written: the output must be declarable under a licence the target takes.
   const licensed = requireLicensable(profile, portable, write.registry?.operations);
@@ -1088,7 +1105,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const mediaRel = renderString(layout.media, context, "layout.media");
   if (sign && canCarryCredentials(output.mediaType)) signed.push(mediaRel);
   const manifestRel = renderString(layout.manifest, context, "layout.manifest");
-  const provenanceRel = ownProvenanceRel(profile, context, mediaRel);
+  const provenanceRel = ownProvenanceRel(profile, context, mediaRel, embedsRecord);
   if (dirname(resolve(targetDir, provenanceRel ?? manifestRel)) !== recordDir) {
     // The mark already carries the sha256 of calls whose paths are relative to recordDir.
     throw new InputError(
@@ -1373,6 +1390,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     gate,
     guard,
     presets,
+    embedsRecord,
     handoffWarnings: skippedWarnings(resolved, presets, spec.kind),
     ...(layers !== undefined && layers.warnings.length > 0 && { layerWarnings: layers.warnings }),
     presetContext,
@@ -1723,7 +1741,7 @@ async function recordValidatorDecision(
     libraryVersionInput(p).provenanceBytes = p.provenanceBytes;
     await writeAtomic(targetPath(p.guard, rel), p.provenanceBytes);
   }
-  if (manifestPreset.scope !== "families" && embedsProvenance(p.write.profile.manifest)) {
+  if (p.embedsRecord && manifestPreset.scope !== "families") {
     const files = await manifestPreset.write(p.presetContext, {}, targetRead(p.guard));
     for (const file of files) await writeAtomic(targetPath(p.guard, file.path), file.content);
   }
@@ -1759,12 +1777,19 @@ async function runValidator(prepared: PreparedTargetWrite): Promise<ValidatorRes
         question,
         validatorRun.script,
         prepared.gate,
+        validatorRun.context,
       );
       if ("refusal" in result) return result;
       decision = result;
       return { answer: result.answer };
     };
-    const verdict = await validatorCommand(program, args, targetDir, enabled ? decide : undefined);
+    const verdict = await validatorCommand(
+      program,
+      args,
+      targetDir,
+      enabled ? decide : undefined,
+      prepared.validatorRun?.context,
+    );
     if (decision) await recordValidatorDecision(prepared, decision);
     return { ...verdict, command, approval };
   }
@@ -1938,6 +1963,10 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     now,
   });
   prepared.validatorRun = {
+    context: {
+      ...(options.registry instanceof ExtensionRegistry && { extensions: options.registry }),
+      ...options.validatorContext,
+    },
     runDir: options.runDir,
     ...(options.validatorScript && { script: options.validatorScript }),
   };
