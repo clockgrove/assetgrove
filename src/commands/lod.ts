@@ -1,3 +1,4 @@
+import { archiveStagedRun } from "../runs/execute.ts";
 import { resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { readJson, readModel, loadProfile } from "../inputs.ts";
@@ -65,7 +66,7 @@ a one-candidate run that pick hands off. No model is called and nothing is spent
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "runs" },
-  async run(args) {
+  async run(args, ctx) {
     const runsDir = resolve(args.runs ?? ".assetgrove/runs");
     const profile = typeof args.profile === "string" ? await loadProfile(args.profile) : undefined;
     let result;
@@ -96,7 +97,7 @@ a one-candidate run that pick hands off. No model is called and nothing is spent
       });
     }
     const { run, runDir, passed } = result;
-    const fields = { runDir, ...run };
+    const fields = { runDir, ...run, ...(await archiveStagedRun(ctx, runDir)) };
     const human = formatRun(run, runDir);
     if (passed) return { exitCode: 0, fields, human };
     return refusal("qa_found_nothing", "the detail-level chain did not pass QA", fields, human);

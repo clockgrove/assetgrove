@@ -18,7 +18,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { checkStoreEnvironment } from "../commands/context.ts";
+import { resolveRunStores, StorageError } from "../storage.ts";
+import { checkpointRun } from "./archive.ts";
 import { CONTACT_SHEET_FILE } from "../contact.ts";
 import { previewFields, runPreviews } from "../previews.ts";
 import type { Outcome, RunContext } from "../commands/types.ts";
@@ -58,6 +61,60 @@ import type { RunScope } from "./journal.ts";
 import { RunInProgressError, acquireRunLock } from "./lock.ts";
 
 export const STATE_FILE = "state.json";
+
+function runArchive(ctx: RunContext, runDir: string, runId: string, resuming = false) {
+  const storage = ctx.settings.storage;
+  const failures: { record: string; code: string }[] = [];
+  if (storage?.runs?.archive !== "automatic") return { failures };
+  // Concurrent provider answers share a single chain of snapshots under the run lock.
+  let pending = Promise.resolve();
+  function checkpoint(record: string, dir?: string) {
+    if (dir !== undefined && resolve(dir) !== resolve(runDir)) return Promise.resolve();
+    pending = pending.then(async () => {
+      try {
+        checkStoreEnvironment(ctx);
+        const stores = resolveRunStores(
+          storage!,
+          ctx.settings.stateDir,
+          resolve("."),
+          runId,
+          ctx.env,
+        );
+        await checkpointRun(runDir, stores, resuming);
+      } catch (error) {
+        failures.push({
+          record,
+          code: error instanceof StorageError ? error.code : "storage_failed",
+        });
+      }
+    });
+    return pending;
+  }
+  return { failures, checkpoint };
+}
+
+/** A standalone staging command has written its candidate and record without an executor lock. */
+export async function archiveStagedRun(ctx: RunContext, runDir: string) {
+  const runId = runIdOfDir(runDir);
+  const { checkpoint, failures } = runArchive(ctx, runDir, runId);
+  if (!checkpoint) return {};
+  try {
+    const lock = acquireRunLock(runDir);
+    try {
+      await checkpoint(RUN_RECORD_FILE);
+    } finally {
+      lock.release();
+    }
+  } catch (error) {
+    failures.push({
+      record: RUN_RECORD_FILE,
+      code: error instanceof RunInProgressError ? "run_in_progress" : "storage_failed",
+    });
+  }
+  if (!failures.length) return {};
+  ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
+  return { archiveFailures: failures };
+}
 
 export type RunStatus = "running" | "finished" | "failed";
 
@@ -423,6 +480,8 @@ export async function executeRun(options: {
     ) {
       // A finished request is returned as it ended: no provider call, no ledger entry.
       const stored = previous.outcome;
+      if (stored.fields["archiveFailures"])
+        ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
       // The previews are listed again from the run's files as they are now: a candidate whose
       // staged bytes changed since, and the shared picture that shows it, are left out.
@@ -465,10 +524,13 @@ export async function executeRun(options: {
     await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
 
+    const { failures, checkpoint } = runArchive(ctx, plan.runDir, runId, previous !== undefined);
+    await checkpoint?.(STATE_FILE);
     const progress = progressReporter(plan, ctx);
     const journal = new Journal(plan.runDir, runId);
     const scope: RunScope = {
       journal,
+      ...(checkpoint && { checkpoint }),
       onCall: progress.onCall,
       ...(ctx.signal !== undefined && { signal: ctx.signal }),
       ...(confirmation && { clearance: { digest: plan.digest, record: confirmation } }),
@@ -534,18 +596,25 @@ export async function executeRun(options: {
           contactSheet: CONTACT_SHEET_FILE,
         }),
       });
+      await checkpoint?.(RUN_RECORD_FILE);
     }
-    await recordLocalImages(plan.runDir, localReads());
+    const images = localReads();
+    await recordLocalImages(plan.runDir, images);
+    if (images.length) await checkpoint?.(RUN_RECORD_FILE);
     if (reconcileCtx !== undefined && reconcile !== undefined) {
       const entries = await reconciled(reconcileCtx, reconcile);
       await recordReconcile(plan.runDir, entries);
+      await checkpoint?.(RUN_RECORD_FILE);
       for (const e of entries)
         if (isHeld(e))
           ctx.log(
             `spend hold ${e.holdId}: ${e.why}; paid runs are refused until it is acknowledged`,
           );
     }
-    if (confirmation) await recordConfirmation(plan.runDir, confirmation);
+    if (confirmation) {
+      await recordConfirmation(plan.runDir, confirmation);
+      await checkpoint?.(RUN_RECORD_FILE);
+    }
     const ok = outcome.exitCode === 0;
     // A finished run consumes its confirmation: it pays for no further run.
     if (ok && confirmation)
@@ -556,7 +625,7 @@ export async function executeRun(options: {
         plan.runDir,
         true,
       );
-    await writeState(plan.runDir, {
+    const finalState: RunState = {
       ...state,
       status: ok ? "finished" : "failed",
       finishedAt,
@@ -564,7 +633,17 @@ export async function executeRun(options: {
       ...(ok && {
         outcome: { exitCode: outcome.exitCode, fields: outcome.fields, human: outcome.human },
       }),
-    });
+    };
+    if (failures.length) outcome.fields["archiveFailures"] = failures;
+    await writeState(plan.runDir, finalState);
+    const priorFailures = failures.length;
+    await checkpoint?.(STATE_FILE);
+    if (failures.length) {
+      outcome.fields["archiveFailures"] = failures;
+      // The terminal upload can itself fail. Persist its result without triggering another upload.
+      if (ok && failures.length !== priorFailures) await writeState(plan.runDir, finalState);
+      ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
+    }
     return outcome;
   } finally {
     lock.release();

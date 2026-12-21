@@ -10,7 +10,7 @@ Each step's id is marked `key:<id>`. `init` fills in your directories, packs' ke
 
 ## Run archive credentials
 
-For a [run archive](storage.md#run-archives) in a bucket, supply the variables named by the archive store's `auth.env`. Grant read access to the archive and list access under `runs/`. Add write access only for a machine that pushes. Neither command needs deletion rights.
+For a [run archive](storage.md#run-archives) in a bucket, supply the variables named by the archive store's `auth.env`. Grant read access to the archive and list access under `runs/`. Add write access only on machines that run `runs push` or use [automatic archiving](storage.md#automatic-archiving). Neither mode needs deletion rights.
 
 ## Store credentials for pruning
 

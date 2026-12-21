@@ -180,11 +180,13 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 
 Private media goes through GroveStore (`@clockgrove/grovestore`), one store API over folders, HTTPS, buckets and Git, so anyone can write an adapter. Assetgrove uses only its public API and has no private hooks; it keeps the storage levels, cards, the `.gitignore` block and its `git` adapter. Core pins GroveStore to one exact version and never imports GroveIndex. A store is opt-in per repository; the Git host's LFS stays the default for media.
 
-### Only an explicit push archives a run
+### Archiving a run requires consent
 
-A run can contain private prompts and rejected candidates. Only `runs push` sends it to a store. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.
+A run can contain private prompts and rejected candidates. By default only `runs push` sends it to a store. Automatic uploads require a person's confirmation through `settings change` because they share candidates before review. A separate receipt binds consent to the settings file and destination so editing the settings alone cannot authorize sharing. A read-only destination cannot accept uploads. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.
 
 GroveStore addresses blobs by hash. Assetgrove uses its public API at the archive root to verify and reuse identical media across runs. Each immutable snapshot under `runs/<run id>/` has its own digest so concurrent pushes remain individually retrievable. Fetch lists that prefix only when given no digest and refuses an ambiguous choice. Writing the snapshot last keeps an interrupted media upload from announcing a complete run.
+
+Automatic uploads link successive snapshots so fetch can recover the latest staged work after a session ends without a final push. The runner waits for each checkpoint and reports upload failures separately so a storage failure never turns successful generation into a failed run. A manual push reuses verified media to complete the archive.
 
 ### Only a person can authorize pruning a report
 

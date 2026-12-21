@@ -12,6 +12,7 @@ import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { GATEWAY_DEFAULT_ROUTES, defaultRoutes, resolveRoutes } from "../../src/routes.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
+import { withRunScope } from "../../src/runs/journal.ts";
 import { resolveStyle } from "../../src/style.ts";
 import {
   NOT_SUBJECT_CHECK,
@@ -337,6 +338,40 @@ test("a photo the contact sheet cannot show is refused before any edit is paid f
   const path = join(dir, "photo.webp");
   await writeFile(path, webp);
   await assert.rejects(loadPhotos([path]), /cannot be shown on the contact sheet.*PNG or JPEG/);
+});
+
+test("turnaround checkpoints each complete set of views before the contact sheet", async () => {
+  const { doc, photoPath, provider, runDir, world } = await arrange();
+  const counts: number[] = [];
+  await withRunScope(
+    {
+      async checkpoint(file) {
+        if (file !== TURNAROUND_FILE) return;
+        const record = await readTurnaround(runDir);
+        if (record.contactSheet) return;
+        counts.push(record.candidates.length);
+        for (const c of record.candidates) {
+          assert.deepEqual(Object.keys(c.views), TURNAROUND_VIEWS);
+          for (const view of Object.values(c.views)) assert.ok(existsSync(join(runDir, view.file)));
+        }
+      },
+    },
+    async () =>
+      runTurnaround({
+        subject: "fern",
+        photos: await loadPhotos([photoPath]),
+        bible: styleBibleOf(doc),
+        biblePath: doc.path,
+        bibleSha256: doc.hash,
+        profile: world.profile,
+        routes: defaultRoutes,
+        provider,
+        capUsd: 1,
+        runDir,
+        candidates: 2,
+      }),
+  );
+  assert.deepEqual(counts, [1, 2]);
 });
 
 test("a run writes the sheets, views, contact sheet and record, and never the photo's path", async () => {

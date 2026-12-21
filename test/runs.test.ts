@@ -1,6 +1,7 @@
 import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { PROFILE_PRESETS } from "../src/init.ts";
+import { confirmArchive } from "./fixtures/archive.ts";
 import { writeSettings, approve, approveProfile, ledgerPath } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -841,4 +842,125 @@ test("only runs push archives a staged run and a read-only fetch restores identi
   assert.equal(await readFile(join(restored, run, "extra.bin"), "utf8"), "second");
   const { tools } = await (await connect()).listTools();
   for (const name of ["runs_push", "runs_fetch"]) assert.ok(tools.some((t) => t.name === name));
+});
+
+async function archiveStage(archive: "automatic" | "explicit") {
+  const store = fs.realpathSync(await tempDir("archive-"));
+  const uri = pathToFileURL(store).href;
+  writeSettings({
+    caps: { dailyUsd: 100 },
+    storage: {
+      runs: { use: "archive", ...(archive === "explicit" && { archive }) },
+      stores: { archive: { uri, auth: { kind: "local" } } },
+    },
+  });
+  if (archive === "automatic") await confirmArchive();
+  const { world, flags, runs } = await stageRequest();
+  const { script, stop } = await countingScript(world.dir);
+  const args = ["stage", ...flags, "--candidates", "2", "--provider-script", script, "--json"];
+  return { store, args, script, runs, stop };
+}
+
+test("automatic staging survives a stop before the second candidate and fetch restores the first", async () => {
+  const { args, script, runs, stop } = await archiveStage("automatic");
+  // Stop the child at the second candidate's media write, before contact sheet or final run record.
+  await writeFile(
+    script,
+    `
+import fs from 'node:fs/promises';
+import { basename } from 'node:path';
+import { syncBuiltinESMExports } from 'node:module';
+const write = fs.writeFile;
+fs.writeFile = (path, ...rest) => {
+  if (existsSync(stop) && typeof path === "string") {
+    const prefix = readFileSync(stop, "utf8") === "Infinity" ? "c2." : "c1.";
+    if (basename(path).startsWith(prefix)) process.kill(process.pid,"SIGKILL");
+  }
+  return write(path,...rest);
+};
+syncBuiltinESMExports();
+`,
+    { flag: "a" },
+  );
+  approve(script);
+  await writeFile(stop, "Infinity");
+  const stopped = await cli(args, { process: true });
+  assert.ok(killed(stopped), stopped.stderr + stopped.stdout);
+  const [runId] = await readdir(runs);
+  const restored = await tempDir("restored-");
+  const fetch = await cli(["runs", "fetch", runId!, "--runs", restored, "--json"]);
+  assert.equal(fetch.code, 0, fetch.stdout);
+  const dir = join(restored, runId!);
+  const record = JSON.parse(await readFile(join(dir, "run.json"), "utf8"));
+  assert.equal(JSON.parse(await readFile(join(dir, "state.json"), "utf8")).status, "running");
+  assert.deepEqual(
+    record.candidates.map((c: Doc) => c.id),
+    ["c1"],
+  );
+  const file = record.candidates[0].file;
+  assert.deepEqual(await readFile(join(dir, file)), await readFile(join(runs, runId!, file)));
+  assert.deepEqual(await journal(dir), await journal(join(runs, runId!)));
+  // Interrupt the replay before it can recreate even the first candidate.
+  await writeFile(stop, "1e99");
+  const interrupted = await cli(args, { process: true });
+  assert.ok(killed(interrupted), interrupted.stderr + interrupted.stdout);
+  const again = await tempDir("again-");
+  const second = await cli(["runs", "fetch", runId!, "--runs", again, "--json"]);
+  assert.equal(second.code, 0, second.stdout);
+  const recovered = join(again, runId!);
+  assert.deepEqual(JSON.parse(await readFile(join(recovered, "run.json"), "utf8")), record);
+  assert.deepEqual(await readFile(join(recovered, file)), await readFile(join(dir, file)));
+  await rm(stop);
+  const resumed = await cli(args, { process: true });
+  assert.equal(resumed.code, 0, resumed.stdout);
+  assert.equal(doc(resumed).archiveFailures, undefined);
+  const latest = await tempDir("finished-");
+  const final = await cli(["runs", "fetch", runId!, "--runs", latest, "--json"]);
+  assert.equal(final.code, 0, final.stdout);
+  const finished = join(latest, runId!);
+  assert.equal(JSON.parse(await readFile(join(finished, "state.json"), "utf8")).status, "finished");
+  const { candidates } = JSON.parse(await readFile(join(finished, "run.json"), "utf8"));
+  assert.deepEqual(
+    candidates.map((c: Doc) => c.id),
+    ["c1", "c2"],
+  );
+  for (const c of candidates)
+    assert.deepEqual(
+      await readFile(join(finished, c.file)),
+      await readFile(join(runs, runId!, c.file)),
+    );
+});
+
+test("explicit staging leaves the runs store empty", async () => {
+  const { args, store } = await archiveStage("explicit");
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  assert.deepEqual(await readdir(store), []);
+});
+
+test("archive failures are reported separately from a successful stage and runs push repairs it", async () => {
+  const { args, store, runs } = await archiveStage("automatic");
+  const blocker = join(store, "sha256");
+  await writeFile(blocker, "blocked");
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  const { archiveFailures, candidates, runId } = doc(result);
+  assert.equal(candidates.length, 2);
+  assert.ok(
+    archiveFailures.some((f: Doc) => f.record === "run.json" && f.code === "storage_failed"),
+  );
+  const reused = await cli(args);
+  assert.equal(reused.code, 0, reused.stdout);
+  assert.equal(doc(reused).reused, true);
+  assert.deepEqual(doc(reused).archiveFailures, archiveFailures);
+  await rm(blocker);
+  const push = await cli(["runs", "push", runId, "--runs", runs, "--json"]);
+  assert.equal(push.code, 0, push.stdout);
+  const restored = await tempDir("restored-");
+  const fetch = await cli(["runs", "fetch", runId, "--runs", restored, "--json"]);
+  assert.equal(fetch.code, 0, fetch.stdout);
+  assert.equal(
+    JSON.parse(await readFile(join(restored, runId, "state.json"), "utf8")).status,
+    "finished",
+  );
 });

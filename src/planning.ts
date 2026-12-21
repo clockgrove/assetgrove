@@ -81,6 +81,7 @@ import { mediaOf } from "./media.ts";
 import type { KindTraits } from "./frames.ts";
 import { CORE_REGISTRY } from "./extensions/registry.ts";
 import { recordSpend, writeRun } from "./loop.ts";
+import { currentRunScope } from "./runs/journal.ts";
 import { canonicalJson, jobOf } from "./runs/plan.ts";
 import type { PlanJob } from "./runs/plan.ts";
 import {
@@ -1903,6 +1904,10 @@ export async function applyPlan(
         },
         provenance,
       });
+      if (currentRunScope()?.checkpoint) {
+        recordSpend(run, budget);
+        await writeRun(runDir, run);
+      }
     }
     if (failed) throw failed.error;
   } finally {

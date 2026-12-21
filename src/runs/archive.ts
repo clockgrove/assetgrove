@@ -13,6 +13,7 @@ import { basename, dirname, join } from "node:path";
 import type { BlobStore } from "@clockgrove/grovestore";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
+import { writeAtomic } from "../library/write.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { checkWrites } from "../paths.ts";
 import { pushToStore, StorageError, storeErrorOf, type ResolvedStore } from "../storage.ts";
@@ -25,7 +26,10 @@ interface RunStores {
 }
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const CURSOR = "archive-cursor.json";
+const cursor = z.strictObject({ store: digest, hash: digest, parent: digest.nullable() });
 const snapshot = z.strictObject({
+  parent: digest.nullable().optional(),
   records: z.array(z.strictObject({ path: z.string(), text: z.string() })),
   media: z.array(z.strictObject({ path: z.string(), sha256: digest })),
 });
@@ -46,6 +50,8 @@ function isRecord(path: string): boolean {
 
 function transient(path: string): boolean {
   return (
+    path === CURSOR ||
+    /^\.archive-cursor\.json\.\d+\.[a-f0-9]{12}\.tmp$/.test(path) ||
     path === LOCK_FILE ||
     path === `${LOCK_FILE}.takeover` ||
     /^calls\/(?:validator\.json|[a-f0-9]{64}\.(?:bin|(?:job\.)?json))\.\d+\.tmp$/.test(path)
@@ -109,34 +115,69 @@ function collect(runDir: string): Snapshot {
   return result;
 }
 
-// GroveStore lists content hashes. Never choose arbitrarily between concurrent publishers.
-async function snapshotHash(store: BlobStore): Promise<string | undefined> {
-  if (!store.list)
-    throw new StorageError("storage_failed", "run records require a store that supports list");
-  let found: string | undefined;
-  for await (const hash of store.list()) {
-    if (found && found !== hash)
-      throw new StorageError(
-        "storage_failed",
-        "multiple snapshots for this run, select one with --snapshot",
-      );
-    found = hash;
+async function readSnapshot(store: BlobStore, hash: string, runId: string): Promise<Snapshot> {
+  const bytes = await store.get(hash);
+  try {
+    return snapshot.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
+  } catch {
+    throw new StorageError("storage_checksum", `invalid snapshot for ${runId}`);
   }
-  return found;
 }
 
-export async function pushRun(runDir: string, stores: RunStores) {
+// Each automatic checkpoint supersedes only its own parent, never a concurrent publisher.
+async function latest(store: BlobStore, runId: string) {
+  if (!store.list)
+    throw new StorageError("storage_failed", "run records require a store that supports list");
+  const heads = new Set<string>();
+  const parents = new Set<string>();
+  for await (const hash of store.list()) {
+    heads.add(hash);
+    const { parent } = await readSnapshot(store, hash, runId);
+    if (parent) parents.add(parent);
+  }
+  for (const parent of parents) heads.delete(parent);
+  if (heads.size > 1)
+    throw new StorageError(
+      "storage_failed",
+      "multiple snapshots for this run, select one with --snapshot",
+    );
+  return heads.values().next().value;
+}
+
+function checkSource(runDir: string, stores: RunStores) {
   if (stores.media.access === "read" || stores.records.access === "read")
     throw new StorageError("storage_denied", "runs push requires a writable archive");
   if (!existsSync(runDir)) throw new StorageError("storage_missing", `no run at ${runDir}`);
   if (!lstatSync(runDir).isDirectory())
     throw new StorageError("storage_path_unsafe", "expected a run directory", [runDir]);
+}
+
+export async function pushRun(runDir: string, stores: RunStores) {
+  checkSource(runDir, stores);
   const lock = acquireRunLock(runDir);
+  try {
+    return await publishRun(runDir, stores, false);
+  } finally {
+    lock.release();
+  }
+}
+
+/** Only the runner, already holding the run lock, publishes checkpoints. */
+export async function checkpointRun(runDir: string, stores: RunStores, resuming = false) {
+  checkSource(runDir, stores);
+  return publishRun(runDir, stores, true, resuming);
+}
+
+function stagedIds(data: Snapshot, path: string): string[] {
+  const record = data.records.find((r) => r.path === path);
+  const candidates = record && JSON.parse(record.text)?.candidates;
+  return Array.isArray(candidates) ? candidates.map((c) => c.id) : [];
+}
+
+async function publishRun(runDir: string, stores: RunStores, automatic: boolean, resuming = false) {
   try {
     const runId = basename(runDir);
     const data = collect(runDir);
-    const bytes = Buffer.from(JSON.stringify(data));
-    const hash = sha256Hex(bytes);
     const result = await pushToStore(
       () => stores.media,
       data.media.map((f) => ({ abs: join(runDir, f.path), sha256: f.sha256 })),
@@ -149,6 +190,33 @@ export async function pushRun(runDir: string, stores: RunStores) {
       }
     }
     const records = await stores.records.open();
+    const path = join(runDir, CURSOR);
+    const store = sha256Hex(stores.records.uri);
+    const prior =
+      existsSync(path) && lstatSync(path).isFile()
+        ? cursor.parse(JSON.parse(readFileSync(path, "utf8")))
+        : undefined;
+    if (prior?.store === store) {
+      data.parent = prior.parent;
+      // The cursor precedes the put so a crash just after it cannot orphan a snapshot.
+      // Repeating an unchanged push or repairing a missed put uses the same parent.
+      if (sha256Hex(JSON.stringify(data)) !== prior.hash && (await records.store.has(prior.hash)))
+        data.parent = prior.hash;
+      // Replay rebuilds candidate lists from scratch. Keep the last complete snapshot
+      // fetchable until every previously staged candidate is present again.
+      if (resuming && data.parent) {
+        const previous = await readSnapshot(records.store, data.parent, runId);
+        for (const path of [RUN_RECORD_FILE, "turnaround.json"]) {
+          const staged = new Set(stagedIds(data, path));
+          if (stagedIds(previous, path).some((id) => !staged.has(id)))
+            return { runId, runDir, snapshot: data.parent, ...result };
+        }
+      }
+    } else if (automatic) data.parent = null;
+    const bytes = Buffer.from(JSON.stringify(data));
+    const hash = sha256Hex(bytes);
+    if (data.parent !== undefined)
+      await writeAtomic(path, JSON.stringify({ store, hash, parent: data.parent }));
     if (await records.store.has(hash)) {
       await records.store.get(hash);
     } else {
@@ -158,8 +226,6 @@ export async function pushRun(runDir: string, stores: RunStores) {
     return { runId, runDir, snapshot: hash, ...result };
   } catch (error) {
     throw storeErrorOf(error);
-  } finally {
-    lock.release();
   }
 }
 
@@ -171,20 +237,11 @@ export async function fetchRun(runDir: string, stores: RunStores, selected?: str
   let staging: string | undefined;
   try {
     const { store } = await stores.records.open();
-    const hash = selected ?? (await snapshotHash(store));
+    const hash = selected ?? (await latest(store, runId));
     if (!hash) throw new StorageError("storage_missing", `no archived run ${runId}`);
-    const bytes = await store.get(hash);
-    let value: unknown;
-    try {
-      value = JSON.parse(Buffer.from(bytes).toString("utf8"));
-    } catch {
-      value = undefined;
-    }
-    const parsed = snapshot.safeParse(value);
-    if (!parsed.success)
-      throw new StorageError("storage_checksum", `invalid snapshot for ${runId}`);
-    validate(parsed.data, runId);
-    const { records, media } = parsed.data;
+    const data = await readSnapshot(store, hash, runId);
+    validate(data, runId);
+    const { records, media } = data;
     mkdirSync(dirname(runDir), { recursive: true });
     staging = mkdtempSync(join(dirname(runDir), ".fetch-"));
     for (const { path, text } of records) {
@@ -200,6 +257,11 @@ export async function fetchRun(runDir: string, stores: RunStores, selected?: str
         await opened.store.getFile(file.sha256, abs);
       }
     }
+    if (data.parent !== undefined)
+      await writeAtomic(
+        join(staging, CURSOR),
+        JSON.stringify({ store: sha256Hex(stores.records.uri), hash, parent: data.parent }),
+      );
     renameSync(staging, runDir);
     staging = undefined;
     return { runId, runDir, files: records.length + media.length };

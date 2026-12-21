@@ -84,7 +84,11 @@ Bucket protection preserves history. Anyone with a [review link](storage.md#revi
 
 ## Keeping a run
 
-Before the session ends, run `assetgrove runs push <run-id>` for each run you want to keep. Use a dedicated archive prefix with the [bucket safeguards](#bucket-scoped-store-credentials) above. The archive includes unpicked media and prompts. On another machine, select that archive with read and list access and [fetch the run before picking](storage.md#run-archives). The session's spend ledger stays behind.
+Use a dedicated archive prefix with the [bucket safeguards](#bucket-scoped-store-credentials) above. The archive includes unpicked media and prompts. By default, run `assetgrove runs push <run-id>` for each run you want to keep before the session ends.
+
+If the session might end mid-run, confirm [automatic archiving](storage.md#automatic-archiving) before starting. Each staged candidate then survives in the archive as soon as its upload completes. If the result lists `archiveFailures`, retry with `runs push` while the local files remain available.
+
+On another machine, select that archive with read and list access and [fetch the run before picking](storage.md#run-archives). The session's spend ledger stays behind.
 
 ## Git LFS
 

@@ -85,6 +85,7 @@ import {
   specReads,
   styleBibleReads,
 } from "../runs/plan.ts";
+import { currentRunScope } from "../runs/journal.ts";
 import type { PlanJob } from "../runs/plan.ts";
 import { roleOf } from "../routes.ts";
 import { estimateClause, estimatedUsd, ledgerFor } from "../spend.ts";
@@ -858,6 +859,7 @@ version is appended with answers naming the requests. The run that made the asse
     const shown: Array<{ number: number; images: Raster[] }> = [];
     const outside: Record<string, unknown>[] = [];
     let before: Raster | undefined;
+    const changeRequest = { asset: asset.assetId, version: version.sha256, answers };
     let run: RunRecord;
 
     if (job === "3d-round" || job === "audio-round") {
@@ -1091,6 +1093,28 @@ version is appended with answers naming the requests. The run that made the asse
       } catch (error) {
         fatal ??= { index: 0, error };
       }
+      const createdAt = new Date().toISOString();
+      const editRecord = (): RunRecord => ({
+        runId,
+        runDir: dir,
+        ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
+        createdAt,
+        spec: source.spec,
+        specDir: source.specDir,
+        profile: source.profile,
+        ...(source.profileDir !== undefined && { profileDir: source.profileDir }),
+        bibleVersion: editBibleVersion,
+        capUsd,
+        estimateUsd: work.forecastUsd,
+        spentUsd: budget.spentUsd,
+        requested: candidates,
+        candidates: staged,
+        filtered: errors.length + rejections.length,
+        errors,
+        ...(rejections.length > 0 && { rejections }),
+        ...(filtering.length > 0 && { filtering }),
+        changeRequest,
+      });
       // Serial from here: a candidate's checks, files and record are made in index order, and a
       // fatal error is thrown after the candidates before it, where a serial run would have thrown it.
       for (let index = 0; index < (fatal?.index ?? candidates); index++) {
@@ -1287,6 +1311,7 @@ version is appended with answers naming the requests. The run that made the asse
                 : (sourceCandidate?.fields ?? {}),
             provenance: made.provenance,
           });
+          if (currentRunScope()?.checkpoint) await writeRun(dir, editRecord());
           if (made.comparison) {
             rows.push({ number: index + 1, comparison: made.comparison });
             outside.push({ id, ...numbers });
@@ -1302,29 +1327,10 @@ version is appended with answers naming the requests. The run that made the asse
       }
       if (fatal) throw fatal.error;
       const contact = await writeContactRows(dir, shown, [before]);
-      run = {
-        runId,
-        runDir: dir,
-        ...(work.promptPolicy && { promptPolicy: work.promptPolicy }),
-        createdAt: new Date().toISOString(),
-        spec: source.spec,
-        specDir: source.specDir,
-        profile: source.profile,
-        ...(source.profileDir !== undefined && { profileDir: source.profileDir }),
-        bibleVersion: editBibleVersion,
-        capUsd,
-        estimateUsd: work.forecastUsd,
-        spentUsd: budget.spentUsd,
-        requested: candidates,
-        candidates: staged,
-        filtered: errors.length + rejections.length,
-        errors,
-        ...(rejections.length > 0 && { rejections }),
-        ...(filtering.length > 0 && { filtering }),
-        ...(contact && { contactSheet: contact.file }),
-      };
+      run = editRecord();
+      if (contact) run.contactSheet = contact.file;
     }
-    run.changeRequest = { asset: asset.assetId, version: version.sha256, answers };
+    run.changeRequest = changeRequest;
     await writeRun(dir, run);
     const compareSheet = rows.length > 0 ? await writeCompareSheet(dir, rows) : undefined;
     const fields = {

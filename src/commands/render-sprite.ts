@@ -1,3 +1,4 @@
+import { archiveStagedRun } from "../runs/execute.ts";
 import { declarationOption } from "../inputs.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { renderSprite } from "../sprite/render.ts";
@@ -64,6 +65,7 @@ one the .glb embeds, else it stays undeclared and pick refuses it. Calls no mode
       fields: {
         runDir,
         runId: run.runId,
+        ...(await archiveStagedRun(ctx, runDir)),
         candidate: candidate.id,
         sha256: candidate.sha256,
         groundPoint,

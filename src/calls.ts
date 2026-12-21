@@ -463,6 +463,7 @@ export class Caller {
       });
       // The answer is journaled: the job's record has served its purpose.
       if (jobs !== undefined) journal.removeJob(callKey);
+      await scope?.checkpoint?.(`calls/${callKey}.json`);
       scope?.onCall?.({ operation, reused: false });
     }
     return { result, record };
@@ -515,8 +516,11 @@ export class Caller {
     const { operation, journal, callKey } = call;
     const journaling = journal !== undefined && callKey !== undefined;
     const runId = journal?.runId ?? `unjournaled-${randomUUID()}`;
-    const save = (entry: JobEntry): JobEntry => {
-      if (journaling) journal.writeJob(entry);
+    const save = async (entry: JobEntry): Promise<JobEntry> => {
+      if (journaling) {
+        journal.writeJob(entry);
+        await currentRunScope()?.checkpoint?.(`calls/${entry.callKey}.job.json`);
+      }
       return entry;
     };
     const where = journaling ? ` (${join(journal.dir, `${callKey}.job.json`)})` : "";
@@ -524,7 +528,7 @@ export class Caller {
     const submit = async (attempt: number): Promise<[JobEntry, Reservation]> => {
       const reserved = await call.reserve();
       const key = jobKey(runId, callKey ?? operation, attempt);
-      const intent = save({
+      const intent = await save({
         callKey: callKey ?? "",
         operation,
         provider: call.provider,
@@ -542,14 +546,14 @@ export class Caller {
           // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
           // limit), which did no work; the next attempt has a new key.
           this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
-          save({ ...intent, failed: true });
+          await save({ ...intent, failed: true });
           throw providerError(operation, error);
         }
         // Lost on the way (no answer, no task id, a server error): the provider may hold the job.
         // The intent stays journaled with its reservation open, like a crash before the handle.
         throw lostSubmit(key, error);
       }
-      return [save({ ...intent, handle, submittedAt: this.now().toISOString() }), reserved];
+      return [await save({ ...intent, handle, submittedAt: this.now().toISOString() }), reserved];
     };
     const lostSubmit = (key: string, cause?: unknown): JobStoppedError => {
       const detail = cause instanceof Error ? `: ${cause.message}` : "";
@@ -590,7 +594,7 @@ export class Caller {
             throw lostSubmit(key, error);
           }
         }
-        entry = save({ ...entry, handle, submittedAt: this.now().toISOString() });
+        entry = await save({ ...entry, handle, submittedAt: this.now().toISOString() });
       }
     } else {
       [entry, reservation] = await submit((entry?.attempt ?? 0) + 1);
@@ -626,7 +630,7 @@ export class Caller {
         this.log(
           `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
         );
-      entry = save({ ...entry, failed: true });
+      entry = await save({ ...entry, failed: true });
       if (entry.attempt >= JOB_ATTEMPTS)
         throw new ProviderError(
           `the ${operation} call's job failed ${entry.attempt} times (last ${handle}); repeating the request submits it again`,

@@ -152,7 +152,7 @@ A store that fails mid-push can leave objects already copied; the refusals befor
 
 ## Run archives
 
-Only `runs push` (MCP `runs_push`) archives a run. Check the run before sharing it. Readers can see prompts, journal entries and unpicked candidates. Generating, picking and pushing library media never archive a run.
+By default, only `runs push` (MCP `runs_push`) archives a run. Check the run before sharing it. Readers can see prompts, journal entries and unpicked candidates.
 
 Select a separate [named store](#named-stores) in developer settings on both machines. Use a shared folder or an S3 or R2 prefix with [store credentials](#store-credentials). For a folder, use a block like this one.
 
@@ -178,11 +178,17 @@ assetgrove pick --run .assetgrove/runs/r-0123456789abcdef --candidate c1 --targe
 
 Fetch requires a new local run directory. A store with `"access": "read"` allows fetch and refuses push.
 
+### Automatic archiving
+
+After selecting a writable runs store, run `assetgrove settings change --runs-archive automatic` and confirm the destination. This shares even rejected candidates before you can review them. Each staged candidate uploads immediately and the archive follows changes to the run's records. If the session stops, use the fetch command above on another machine to restore the last complete snapshot.
+
+Upload failures appear in `archiveFailures` in the run result and leave the run's exit code unchanged. Correct the storage problem and run `runs push` from the original machine. It sends only missing objects. To return to manual uploads, confirm `assetgrove settings change --runs-archive explicit`.
+
 ### Archive layout
 
 Push verifies the hash of media already present at `sha256/<hex>` under the archive root and refuses corrupt objects without uploading them again. It writes the run's records together as a JSON snapshot at `runs/<run id>/sha256/<digest>` after the media. Identical pushes reuse the same snapshot.
 
-Save the digest that push returns as `snapshot`. If several versions share a run ID, select one with `runs fetch <run-id> --snapshot <digest>` or the MCP `snapshot` argument. Only fetch without a digest needs list access under the run prefix.
+Save the digest that push returns as `snapshot`. Fetch follows automatic updates to the latest complete snapshot. If several independent versions share a run ID, select one with `runs fetch <run-id> --snapshot <digest>` or the MCP `snapshot` argument. Only fetch without a digest needs list access under the run prefix.
 
 ## Review links
 

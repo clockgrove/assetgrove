@@ -316,6 +316,7 @@ test("the extensions_add tool takes the name and settings change's options, and 
     const tool = tools.find((t) => t.name === "extensions_add")!;
     for (const arg of ["name", "runUsd", "limits", "acknowledgeHolds", "acknowledgeBlobs"])
       assert.ok(arg in (tool.inputSchema.properties ?? {}), arg);
+    assert.equal("runsArchive" in (tool.inputSchema.properties ?? {}), false);
     const refused = await client.callTool({
       name: "extensions_add",
       arguments: { name: "Not A Name" },

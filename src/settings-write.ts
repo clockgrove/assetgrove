@@ -31,11 +31,11 @@ import { loadExtensions, proposedPack } from "./extensions/registry.ts";
 import { formatLine } from "./formats.ts";
 import { adapterOf, CORE_ADAPTERS, createProvider, holdsKey } from "./providers/adapter.ts";
 import type { ProviderAdapter } from "./providers/adapter.ts";
-import { LIMIT_KINDS, loadSettings } from "./settings.ts";
+import { archiveReceipt, LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
 import { readHolds } from "./spend.ts";
 import { redactAddress } from "./git-store.ts";
-import { storageSettingsSchema } from "./storage.ts";
+import { archiveTarget, storageSettingsSchema } from "./storage.ts";
 import type { StoreAuth } from "./storage.ts";
 import { isDeepStrictEqual } from "node:util";
 
@@ -88,6 +88,7 @@ export interface SettingsChange {
   stores?: ProposedStore[];
   /** The store `storage.store` names (`{ use }`): one the settings hold or this change defines. */
   useStore?: string;
+  runsArchive?: { mode: "automatic" | "explicit"; use: string; uri: string };
 }
 
 /** How a change was confirmed, as each `confirmedBy` entry records it. */
@@ -184,7 +185,7 @@ function checkShownLines(details: Record<string, unknown>): void {
 export function checkChange(
   change: SettingsChange,
   settings: Pick<Settings, "providers" | "stateDir" | "environment"> & {
-    storage?: { stores: Record<string, unknown> };
+    storage?: { runs?: unknown; stores: Record<string, unknown> };
   },
   proposedIn?: ProposedIn,
 ): void {
@@ -205,13 +206,49 @@ export function checkChange(
     blobs.length === 0 &&
     packs.length === 0 &&
     (change.stores ?? []).length === 0 &&
-    change.useStore === undefined
+    change.useStore === undefined &&
+    change.runsArchive === undefined
   )
     throw new InputError(
       "settings change proposes nothing: give a cap, an FFmpeg path, a provider limit, a provider's rate, a store, a hold or a file's blob id to acknowledge, an extension package, or an environment variable to allow",
     );
   checkAllow(allow, settings, proposedIn);
   checkStores(change, settings.storage?.stores ?? {});
+  const selected = settings.storage?.runs;
+  if (change.runsArchive) {
+    const { use, uri, mode } = change.runsArchive;
+    const stores = {
+      ...settings.storage?.stores,
+      ...Object.fromEntries((change.stores ?? []).map((s) => [s.name, s.definition])),
+    };
+    const target = storageSettingsSchema.safeParse({ runs: { use, archive: mode }, stores });
+    if (!target.success || !target.data.runs?.archive)
+      throw new InputError(
+        "choose explicit or automatic archiving; automatic requires a writable runs store",
+      );
+    if (
+      !selected ||
+      typeof selected !== "object" ||
+      !("use" in selected) ||
+      selected.use !== use ||
+      target.data.stores?.[use]?.uri !== uri
+    )
+      throw new InputError("the selected runs store has changed");
+  } else if (change.stores && selected) {
+    const held = storageSettingsSchema.safeParse({
+      runs: selected,
+      stores: settings.storage?.stores,
+    });
+    const runs = held.data?.runs;
+    if (runs?.archive === "automatic") {
+      const replacement = change.stores.find((s) => s.name === runs.use)?.definition;
+      if (
+        replacement &&
+        (replacement.access === "read" || replacement.uri !== held.data?.stores?.[runs.use]?.uri)
+      )
+        throw new InputError("changing the automatic runs destination requires --runs-archive");
+    }
+  }
   for (const pack of packs) {
     if (
       typeof pack?.package !== "string" ||
@@ -510,6 +547,7 @@ export function normalChange(change: SettingsChange): SettingsChange {
     ...(packs.length > 0 && { extensions: packs }),
     ...(stores.length > 0 && { stores }),
     ...(change.useStore !== undefined && { useStore: change.useStore }),
+    ...(change.runsArchive && { runsArchive: change.runsArchive }),
   };
 }
 
@@ -567,6 +605,10 @@ function limitWords(limit: ProviderLimit): string {
   return `${amount}, kind ${limit.kind}${period}${unlimited}`;
 }
 
+function archiveWords({ mode, use, uri }: NonNullable<SettingsChange["runsArchive"]>): string {
+  return `Run archive ${use} (${redactAddress(uri)}): ${mode === "automatic" ? "automatically upload runs including private prompts and rejected candidates" : "upload only with runs push"}`;
+}
+
 /**
  * The flat fields a person is shown for a change, in order: each named by the field path its
  * `confirmedBy` entry records (the packages share `extensions`), each cap and each provider's limit
@@ -596,6 +638,7 @@ function changeDetails(change: SettingsChange): Record<string, unknown> {
     details["extensions"] = change.extensions.map(packLabel).join(", ");
   for (const { name, definition } of change.stores ?? [])
     details[storeField(name)] = `store ${name}: ${storeWords(definition)}`;
+  if (change.runsArchive) details["storage.runs.archive"] = archiveWords(change.runsArchive);
   if (change.useStore !== undefined) details["storage.store"] = `use store ${change.useStore}`;
   return details;
 }
@@ -625,6 +668,7 @@ export function changeFields(change: SettingsChange): string[] {
     ...(change.extensions ?? []).map((pack) => `extensions.${pack.package}`),
     ...(change.stores ?? []).map((store) => storeField(store.name)),
     ...(change.useStore !== undefined ? ["storage.store"] : []),
+    ...(change.runsArchive ? ["storage.runs.archive"] : []),
   ];
 }
 
@@ -680,6 +724,7 @@ function changePoints(change: SettingsChange): { facts: string[]; points: string
     points.push(`Add extensions ${change.extensions.map(packLabel).join(", ")}`);
   for (const { name, definition } of change.stores ?? [])
     facts.push(`Store ${name}: ${storeWords(definition)}`);
+  if (change.runsArchive) facts.push(archiveWords(change.runsArchive));
   if (change.useStore !== undefined) facts.push(`Use store ${change.useStore}`);
   return { facts, points };
 }
@@ -719,7 +764,9 @@ export function settingsRequest(settingsPath: string, change: SettingsChange): S
  * a store only from a form that shows it whole.
  */
 function checkStoresShown(request: SettingsRequest): void {
-  const unshown = formLines(request).unshown.filter((line) => /^(Store|Use store) /.test(line));
+  const unshown = formLines(request).unshown.filter((line) =>
+    /^(Store|Use store|Run archive) /.test(line),
+  );
   if (unshown.length === 0) return;
   throw new InputError(
     `refused: a confirmation form cannot show ${unshown.join("; ")} whole; propose each store in a change of its own, with a shorter URI`,
@@ -909,6 +956,7 @@ export function editedChange(
     // The form offers no field for a store: it is accepted as shown or declined.
     ...(proposed.stores !== undefined && { stores: proposed.stores }),
     ...(proposed.useStore !== undefined && { useStore: proposed.useStore }),
+    ...(proposed.runsArchive && { runsArchive: proposed.runsArchive }),
   });
 }
 
@@ -965,7 +1013,7 @@ export function setInPlace(text: string, path: string[], value: unknown): string
 
 /** The parts of the file being edited a change depends on, read from its text, not the context. */
 function current(text: string): Pick<Settings, "providers" | "extensions"> & {
-  storage: { store: unknown; stores: Record<string, unknown> };
+  storage: { runs: unknown; store: unknown; stores: Record<string, unknown> };
   acknowledgedHolds: string[];
   acknowledgedBlobs: string[];
   allowedEnvironment: AllowedVariable[];
@@ -981,7 +1029,7 @@ function current(text: string): Pick<Settings, "providers" | "extensions"> & {
     Array.isArray(v) ? v.filter((id): id is string => typeof id === "string") : [];
   const storage = object(object(doc)["storage"]);
   return {
-    storage: { store: storage["store"], stores: object(storage["stores"]) },
+    storage: { runs: storage["runs"], store: storage["store"], stores: object(storage["stores"]) },
     extensions: strings(packs),
     providers: object(object(doc)["providers"]) as Settings["providers"],
     acknowledgedHolds: strings(holds),
@@ -1146,15 +1194,37 @@ export async function applySettingsChange(
       written.push("storage.store");
     }
   }
+  if (change.runsArchive) {
+    set(["storage", "runs", "archive"], change.runsArchive.mode);
+    written.push("storage.runs.archive");
+  }
   unchanged.push(...sameStores);
   if (written.length === 0) return { path, written, notWritten, unchanged };
-  for (const field of written) set(["confirmedBy", field], confirmedBy);
+  const archive = change.runsArchive;
+  const consent =
+    archive?.mode === "automatic"
+      ? { ...confirmedBy, archiveTarget: archiveTarget(archive.use, archive.uri) }
+      : undefined;
+  for (const field of written) {
+    set(
+      ["confirmedBy", field],
+      field === "storage.runs.archive" && consent ? consent : confirmedBy,
+    );
+  }
 
   // Check the result as the settings would load it before it replaces the file.
   await mkdir(dirname(path), { recursive: true });
   const trial = `${path}.${process.pid}.tmp`;
   await writeFile(trial, text);
+  // An unrelated change can carry forward only the consent verified at load time.
+  const prior =
+    settings.storage?.runs?.archive === "automatic"
+      ? settings.confirmedBy["storage.runs.archive"]
+      : undefined;
+  const approval = archive ? consent : prior;
+  const trialReceipt = approval && archiveReceipt(trial, approval);
   try {
+    if (trialReceipt) await writeFile(trialReceipt.path, trialReceipt.text);
     const env = withConfigOverride(trial);
     const loaded = loadSettings({ env });
     for (const id of created) createProvider(id, loaded.providers[id]!, { env, path });
@@ -1163,7 +1233,14 @@ export async function applySettingsChange(
     if (added.length > 0) await loadExtensions({ ...loaded, path }, cwd);
   } finally {
     await rm(trial, { force: true });
+    if (trialReceipt) await rm(trialReceipt.path, { force: true });
+  }
+  if (consent) {
+    const receipt = archiveReceipt(path, consent);
+    await writeFile(receipt.path, receipt.text);
   }
   await writeFile(path, text);
+  if (archive?.mode === "explicit")
+    await rm(archiveReceipt(path, confirmedBy).path, { force: true });
   return { path, written, notWritten, unchanged };
 }

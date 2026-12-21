@@ -470,6 +470,28 @@ const unlabelled = (prompt: string) =>
     "",
   );
 
+test("apply checkpoints each completed candidate before staging the next", async () => {
+  const f = await fixture();
+  const provider = scripted();
+  const { plan } = await create(f, { runOptions: { candidates: 2 } }, { provider });
+  const counts: number[] = [];
+  await withRunScope(
+    {
+      async checkpoint(record, dir) {
+        if (record !== "run.json") return;
+        const saved = JSON.parse(await readFile(join(dir!, record), "utf8"));
+        counts.push(saved.candidates.length);
+        if (saved.candidates.length === 1) {
+          assert.ok((await readdir(dir!)).includes("c1.png.provenance.json"));
+          assert.ok(!(await readdir(dir!)).includes("c2.png"));
+        }
+      },
+    },
+    () => applyPlan(plan, { provider, outDir: join(f.root, "runs") }),
+  );
+  assert.deepEqual(counts, [1, 2, 2]);
+});
+
 test("apply sends exact planned inputs and preserves provenance; a plan has no approved field", async () => {
   const f = await fixture();
   const provider = scripted();

@@ -9,7 +9,7 @@
  * the route's provider (and, for the photo check of src/turnaround-photos.ts, the `reference-view`
  * route's); Assetgrove never copies them.
  */
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { ArtBible, IdentityLock } from "./bible.ts";
@@ -35,6 +35,7 @@ import {
   TURNAROUND_OPERATION,
   TURNAROUND_SUBJECT_OPERATION,
 } from "./routes.ts";
+import { currentRunScope } from "./runs/journal.ts";
 import type { Route, Routes } from "./routes.ts";
 import { applyStability } from "./qa/stability.ts";
 import type { FilteringState, StabilityEntry } from "./qa/stability.ts";
@@ -654,8 +655,35 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     ...(options.now !== undefined && { now: options.now }),
   });
   const now = options.now ?? (() => new Date());
-  const results: TurnaroundCandidate[] = [];
-  const filtering = new Map<string, FilteringState>();
+  const checkpoint = currentRunScope()?.checkpoint;
+  const completed: { candidate: TurnaroundCandidate; states: FilteringState[] }[] = [];
+  let pending = Promise.resolve();
+  let createdAt: string | undefined;
+  async function save(completions: typeof completed, contactSheet?: string) {
+    const filtering = new Map<string, FilteringState>();
+    for (const { states } of completions) {
+      for (const state of states) filtering.set(state.check, state);
+    }
+    const record: TurnaroundRecord = {
+      format: TURNAROUND_FORMAT,
+      runId: basename(runDir),
+      subject,
+      bible: { path: resolve(options.biblePath), sha256: options.bibleSha256 },
+      photos: photoRecords(photos),
+      ...(options.frames !== undefined && { frames: options.frames }),
+      layout,
+      candidates: completions.map(({ candidate }) => candidate),
+      filtering: [...filtering.values()],
+      ...(contactSheet && { contactSheet }),
+      spentUsd: budget.spentUsd,
+      createdAt: (createdAt ??= now().toISOString()),
+      ...(options.promptPolicy !== undefined && { promptPolicy: options.promptPolicy }),
+    };
+    // Journal checkpoints can collect files between awaits, so replace the record in one turn.
+    writeFileSync(join(runDir, TURNAROUND_FILE), `${JSON.stringify(record, null, 2)}\n`);
+    await checkpoint?.(TURNAROUND_FILE, runDir);
+    return record;
+  }
   const rows: { number: number; images: Raster[] }[] = [];
   const ran = await concurrentCalls(
     Array.from({ length: candidates }, (_, n) => async () => {
@@ -732,16 +760,22 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
       }
       candidate.calls = calls;
       candidate.costUsd = candidate.calls.reduce((sum, r) => sum + r.costUsd, 0);
+      if (checkpoint) {
+        // Sheets finish concurrently. Serialize each record with its upload, retaining index order.
+        pending = pending.then(async () => {
+          completed[n] = { candidate, states };
+          await save(completed.filter(Boolean));
+        });
+        await pending;
+      }
       return { candidate, states, row };
     }),
   );
   // Only a passing candidate can be picked, so only its comparison picture is written.
   const passing = new Set<number>();
-  for (const { candidate, states, row } of ran) {
-    for (const state of states) filtering.set(state.check, state);
+  for (const { candidate, row } of ran) {
     if (row) rows.push(row);
     if (row && candidate.passed) passing.add(row.number);
-    results.push(candidate);
   }
   const contact = await writeContactRows(
     runDir,
@@ -749,23 +783,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     photos.map((p) => decodeImage(p.bytes)),
     { comparisons: passing },
   );
-  const record: TurnaroundRecord = {
-    format: TURNAROUND_FORMAT,
-    runId: basename(runDir),
-    subject,
-    bible: { path: resolve(options.biblePath), sha256: options.bibleSha256 },
-    photos: photoRecords(photos),
-    ...(options.frames !== undefined && { frames: options.frames }),
-    layout,
-    candidates: results,
-    filtering: [...filtering.values()],
-    ...(contact && { contactSheet: contact.file }),
-    spentUsd: budget.spentUsd,
-    createdAt: now().toISOString(),
-    ...(options.promptPolicy !== undefined && { promptPolicy: options.promptPolicy }),
-  };
-  await writeFile(join(runDir, TURNAROUND_FILE), `${JSON.stringify(record, null, 2)}\n`);
-  return record;
+  return save(ran, contact?.file);
 }
 
 export function isTurnaroundRun(runDir: string): boolean {
