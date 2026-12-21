@@ -708,7 +708,8 @@ export const defaultRoutes: Routes = {
   sheet: { ...nanoBanana3("1536x1024"), styleReferences: 4 },
   vision: {
     model: "google/gemini-3-flash",
-    estimatedCostUsd: 0.02,
+    // Uncapped vision calls settled at $0.0201 in real checks and $0.0319 in look-dev.
+    estimatedCostUsd: 0.032,
     // The gateway's prices (GET /v1/models); Gemini 3 counts an image at its default
     // (high) media resolution as at most 1120 tokens. Only a call that caps its output uses them.
     tokenPricing: { inputUsdPerMillion: 0.5, outputUsdPerMillion: 3, imageTokens: 1120 },
