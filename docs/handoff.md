@@ -23,20 +23,20 @@ ASSETGROVE_DECIDE {"question":"Does a pale halo surround the cut-out?","shape":"
 Read one JSON line from stdin before exiting. For example, this answer gives a 90% probability that a halo is present.
 
 ```json
-{"answer":{"type":"boolean","probability":0.9}}
+{ "answer": { "type": "boolean", "probability": 0.9 } }
 ```
 
 A refusal looks like `{"refusal":"cap_reached"}`.
 
-| Refusal | Meaning |
-| --- | --- |
-| `cap_reached` | The call would exceed the budget. |
-| `no_provider` | No decision provider is available in settings. |
-| `confirmation_required` | The required spend confirmation was missing or declined. |
-| `provider_error` | The provider call failed. |
-| `invalid_request` | The request is malformed or asks for an unsupported shape. Only `boolean` is supported. |
-| `unavailable` | The write lacks a generating run or image. |
-| `limit_reached` | Only one request is allowed per invocation. |
+| Refusal                 | Meaning                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `cap_reached`           | The call would exceed the budget.                                                       |
+| `no_provider`           | No decision provider is available in settings.                                          |
+| `confirmation_required` | The required spend confirmation was missing or declined.                                |
+| `provider_error`        | The provider call failed.                                                               |
+| `invalid_request`       | The request is malformed or asks for an unsupported shape. Only `boolean` is supported. |
+| `unavailable`           | The write lacks a generating run or image.                                              |
+| `limit_reached`         | Only one request is allowed per invocation.                                             |
 
 The validator chooses its threshold and what to do on refusal. Exit zero to accept or non-zero to reject. A rejection does not refund spend. Assetgrove supplies the image and uses the settings' `decisions` role under the run cap and ledger limits. The validator receives no provider keys.
 
