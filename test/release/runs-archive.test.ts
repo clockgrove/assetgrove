@@ -208,6 +208,9 @@ test("archive inventory counts shared media and staged candidates once and notic
     picked: true,
     incomplete: false,
   });
+  const references = await inventory(options, true);
+  assert.equal(references.objects.size, 0);
+  assert.deepEqual(references.runs[0]?.refs, new Set([hash]));
   rmSync(blob);
   const { runs } = await inventory(options);
   assert.equal(runs[0]?.summary.incomplete, true);

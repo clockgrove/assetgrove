@@ -84,6 +84,7 @@ async function discover(options: InventoryOptions, name: string) {
   const root = decodeURIComponent(url.pathname.replace(/^\/+|\/+$/g, ""));
   const prefix = root ? root + "/runs/" : "runs/";
   const ids = new Set<string>();
+  const tokens = new Set<string>();
   try {
     for await (const page of paginateListObjectsV2(
       { client },
@@ -94,8 +95,10 @@ async function discover(options: InventoryOptions, name: string) {
         const id = Key.slice(prefix.length).split("/")[0];
         if (id && isArchiveRunId(id)) ids.add(id);
       }
-      if (page.IsTruncated && !page.NextContinuationToken)
+      const token = page.NextContinuationToken;
+      if ((page.IsTruncated && !token) || (token && tokens.has(token)))
         throw new StorageError("storage_failed", "incomplete archive listing");
+      if (token) tokens.add(token);
     }
     return [...ids];
   } catch (error) {
@@ -125,7 +128,7 @@ async function* entries(store: BlobStore, root?: string) {
   }
 }
 
-async function scan(options: InventoryOptions) {
+async function scan(options: InventoryOptions, recordsOnly: boolean) {
   const { settings, stateDir, targetDir, env } = options;
   const store = settings.runs;
   if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
@@ -185,6 +188,10 @@ async function scan(options: InventoryOptions) {
     });
   }
   const objects = new Map<string, ArchiveObject>();
+  if (recordsOnly) {
+    if (root) await directory(join(root, "sha256"));
+    return { media, objects, runs };
+  }
   if (referenced.size) {
     for await (const entry of entries(media.store, root)) {
       if (!referenced.has(entry.hash)) continue;
@@ -203,9 +210,10 @@ async function scan(options: InventoryOptions) {
   return { media, objects, runs };
 }
 
-export async function inventory(options: InventoryOptions) {
+/** For reference checks, recordsOnly leaves objects empty and summaries cover records alone. */
+export async function inventory(options: InventoryOptions, recordsOnly = false) {
   try {
-    return await scan(options);
+    return await scan(options, recordsOnly);
   } catch (error) {
     throw storeErrorOf(error);
   }
