@@ -74,7 +74,7 @@ export const storageFieldSchema = z.strictObject({
 
 /** The one source of a store's credentials: variables for `s3`, the disk, Git's own, or none. */
 export type StoreAuth =
-  | { kind: "keys"; env: { id: string; secret: string; sessionToken?: string } }
+  | { kind: "keys"; env: { id: string; secret: string; sessionToken?: string; expiresAt?: string } }
   | { kind: "local" }
   | { kind: "git" }
   | { kind: "none" };
@@ -126,6 +126,7 @@ const storeAuthSchema = z.discriminatedUnion("kind", [
       id: variableName,
       secret: variableName,
       sessionToken: variableName.optional(),
+      expiresAt: variableName.optional(),
     }),
   }),
   z.strictObject({ kind: z.literal("local") }),
@@ -167,19 +168,19 @@ export const storageSettingsSchema = z
     lfs: z.strictObject({ access: z.enum(["read", "read-write"]).optional() }).optional(),
   })
   .superRefine((storage, ctx) => {
-    // An identity is shown in output: no store's id variable may hold another's secret or token.
+    // An identity is shown in output: no store's id variable may hold another's secret, token or expiry.
     const secrets = new Set(storeSecretEnv(storage.stores ?? {}));
     for (const [name, entry] of Object.entries(storage.stores ?? {})) {
       if (entry.auth?.kind !== "keys" || !secrets.has(entry.auth.env.id)) continue;
       ctx.addIssue({
         code: "custom",
         path: ["stores", name, "auth", "env", "id"],
-        message: `${entry.auth.env.id} is also a store's secret or session token; an id variable names the public key id only`,
+        message: `${entry.auth.env.id} is also a store's secret, session token or expiry; an id variable names the public key id only`,
       });
     }
   });
 
-/** The variables that hold a store's secret or session token, for every `keys` store: never shown. */
+/** The variables that hold a store's secret, session token or expiry, for every `keys` store: never shown. */
 export function storeSecretEnv(
   stores: Record<string, { auth?: StoreAuth | undefined }> | undefined,
 ): string[] {
@@ -188,6 +189,7 @@ export function storeSecretEnv(
     if (entry.auth?.kind !== "keys") continue;
     names.add(entry.auth.env.secret);
     if (entry.auth.env.sessionToken !== undefined) names.add(entry.auth.env.sessionToken);
+    if (entry.auth.env.expiresAt !== undefined) names.add(entry.auth.env.expiresAt);
   }
   return [...names];
 }
@@ -649,11 +651,23 @@ export function keysCredentialSource(
       const secret = read(auth.env.secret);
       const sessionToken =
         auth.env.sessionToken === undefined ? undefined : read(auth.env.sessionToken);
+      let expiresAt: Date | undefined;
+      if (auth.env.expiresAt !== undefined) {
+        const expiry = z.iso.datetime({ offset: true }).safeParse(read(auth.env.expiresAt));
+        if (!expiry.success || !Number.isFinite(Date.parse(expiry.data))) {
+          throw new StoreError(
+            "invalid_input",
+            `${auth.env.expiresAt} must hold an ISO timestamp with a timezone (storage.stores.${name})`,
+          );
+        }
+        expiresAt = new Date(expiry.data);
+      }
       return {
         kind: "key",
         id,
         secret,
         ...(sessionToken !== undefined && { sessionToken }),
+        ...(expiresAt !== undefined && { expiresAt }),
         identity: id,
       };
     },

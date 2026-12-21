@@ -7,6 +7,7 @@ import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
+import { keysCredentialSource } from "../../src/storage.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -112,4 +113,31 @@ test("a store without auth, a scheme's wrong auth, a bad name and an unknown use
     assert.equal(result.error?.code, "invalid_input");
   }
   assert.deepEqual([asked, bytes()], [0, before]);
+});
+
+test("a confirmed store passes its named expiry to the signing credential source", async () => {
+  useAttended();
+  const auth = { ...AUTH, env: { ...AUTH.env, expiresAt: "ART_EXPIRY" } };
+  const asked = await run("settings change", flags({ ...STORE, auth }));
+  assert.equal(asked.exitCode, 8);
+  const done = await run("confirm", [(asked.error!.confirmation as Doc)["id"]], {
+    method: "tty",
+    confirm: async () => true,
+  });
+  assert.equal(done.exitCode, 0);
+  const saved = loadSettings().storage!.stores["art"]!.auth;
+  assert.equal(saved.kind, "keys");
+  const env = {
+    ART_KEY_ID: "id",
+    ART_KEY_SECRET: "synthetic",
+    ART_EXPIRY: "2030-01-02T03:04:05+02:00",
+  };
+  const source = keysCredentialSource("art", saved, env);
+  const resolve = () =>
+    source.resolve({ scheme: "s3", uri: STORE.uri, accepts: ["key"], operations: ["share"] });
+  const answer = await resolve();
+  assert.equal(answer?.kind, "key");
+  assert.equal(answer.expiresAt?.toISOString(), "2030-01-02T01:04:05.000Z");
+  env.ART_EXPIRY = "2030-01-02T03:04:05";
+  await assert.rejects(resolve(), { kind: "invalid_input" });
 });

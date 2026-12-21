@@ -380,7 +380,7 @@ export const storageWhoamiCommand = defineCommand<WhoamiArgs>({
   summary: "show the identity the store uses and what it may do",
   details: `Opens the store settings storage.store names and asks it who it is acting as. Returns store (the storage.stores name, or the Git
 address without any password), credentialSource (for keys, { kind, env } naming the variables of id,
-secret and sessionToken, never their values; else { kind } local, git or none), uri
+secret, sessionToken and expiresAt, never their values; else { kind } local, git or none), uri
 (any password in it removed), scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
 read-write), operations (put, get, has, list, remove and share, each with its state, allowed,
 denied, unsupported or unknown, and learnedBy: adapter, probe or credential) and, when the store

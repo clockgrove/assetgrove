@@ -491,6 +491,7 @@ export function normalChange(change: SettingsChange): SettingsChange {
                     ...(d.auth.env.sessionToken !== undefined && {
                       sessionToken: d.auth.env.sessionToken,
                     }),
+                    ...(d.auth.env.expiresAt !== undefined && { expiresAt: d.auth.env.expiresAt }),
                   },
                 }
               : ({ kind: d.auth?.kind } as StoreAuth),
@@ -521,7 +522,7 @@ export function storeField(name: string): string {
 function storeWords({ uri, access, auth }: ProposedStore["definition"]): string {
   const variables =
     auth.kind === "keys"
-      ? ` (variables ${[auth.env.id, auth.env.secret, auth.env.sessionToken].filter(Boolean).join(", ")})`
+      ? ` (variables ${[auth.env.id, auth.env.secret, auth.env.sessionToken, auth.env.expiresAt].filter(Boolean).join(", ")})`
       : "";
   return `${redactAddress(uri)}, access ${access ?? "read-write"}, auth ${auth.kind}${variables}`;
 }
