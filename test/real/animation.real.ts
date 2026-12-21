@@ -6,7 +6,7 @@
  *   (default: a temporary directory, printed).
  * Without ANIMATION_SHEET and ANIMATION_GROUPING the test skips. With VERCEL_AI_GATEWAY_API_KEY as well, it
  * runs the identity-flicker check on one family and one per-frame fix through the product's spend
- * controls (test/real/budget.ts): the shared budget, with its 1.50 USD run cap across both.
+ * controls (test/real/budget.ts): the shared budget, with its run cap across both.
  * Run with `pnpm test:real`.
  */
 import assert from "node:assert/strict";
@@ -18,7 +18,7 @@ import { importTargets, runAnimationQa, runFixFrame } from "../../src/animation/
 import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { TargetProfile } from "../../src/types.ts";
-import { realBudget, RUN_USD, skipWithout } from "./budget.ts";
+import { ANIMATION_QA_CAP, realBudget, RUN_USD, skipWithout } from "./budget.ts";
 
 const sheetPath = process.env["ANIMATION_SHEET"];
 const groupingPath = process.env["ANIMATION_GROUPING"];
@@ -111,7 +111,7 @@ test("real art: a four-legged character's families through animation QA, preview
       targets: [first],
       outDir: qaDir,
       routes: defaultRoutes,
-      capUsd: Math.min(1, rb.runLeftUsd()),
+      capUsd: Math.min(ANIMATION_QA_CAP, rb.runLeftUsd()),
       provider,
       ledger: rb.ledger,
     }),

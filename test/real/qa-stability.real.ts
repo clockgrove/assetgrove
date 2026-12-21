@@ -16,8 +16,8 @@
  * - QA_STABILITY_OUT: a file the measured entries are written to as a JSON array.
  * Calls run through the product's spend controls (test/real/budget.ts). Before any call the check
  * forecasts its whole spend, cases x repeats x the vision route's estimate, and sizes this run's
- * batch of cases so its forecast fits what is left of the 1.50 USD run cap and of the budget; it
- * refuses when not one case fits. 60 cases x 3 repeats do not fit one run cap, so the cases judged
+ * batch to leave room for later checks and fit what is left of the run cap and budget. It
+ * refuses when not one case fits. 60 cases x 3 repeats span multiple batches, so the cases judged
  * in full are kept in the state file and the next run continues from them; the entries are made
  * once every case is judged, and the state file is then removed. Run with `pnpm test:real`.
  *
@@ -42,7 +42,7 @@ import {
 import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { LoadedReference } from "../../src/types.ts";
-import { realBudget, skipWithout } from "./budget.ts";
+import { qaBatch, realBudget, skipWithout } from "./budget.ts";
 
 const skip = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 const FRAME = 32;
@@ -172,9 +172,11 @@ test("QA stability: the image QA vision checks, repeated on synthetic strips", {
     `forecast: ${left} case(s) left x $${perCase.toFixed(4)} = $${(left * perCase).toFixed(4)}`,
   );
   const fits = Math.floor((Math.min(rb.runLeftUsd(), rb.budgetLeftUsd()) + 1e-9) / perCase);
-  const batch = Math.min(left, fits);
+  const limit = qaBatch(repeats);
+  assert.ok(!left || limit > 0, "QA_STABILITY_REPEATS exceeds the stability allocation");
+  const batch = Math.min(left, limit, fits);
   // Refuses before any call when not one case fits (a forecast above the run cap or budget left).
-  const { caller } = rb.caller(gateway, Math.max(batch, 1) * perCase, "qa stability");
+  const { caller } = rb.caller(gateway, Math.max(batch, left ? 1 : 0) * perCase, "qa stability");
 
   try {
     for (let i = done; i < done + batch; i++) {

@@ -691,8 +691,9 @@ test("a vision QA call keeps its route's flat estimate and sends no output cap",
   );
   assert.equal(w.ledger.runCalls(RUN_ID)[0]?.costUsd, 0.0319);
   assert.equal(request.maxOutputTokens, undefined);
-  // The replay: a look-dev locate call booked at its $0.02 estimate settled at $0.0319.
-  assert.equal(defaultRoutes.vision.estimatedCostUsd, 0.02);
+  assert.equal(request.model, "google/gemini-3-flash");
+  assert.equal(defaultRoutes.vision.estimatedCostUsd, 0.032);
+  assert.equal(w.ledger.runCalls(RUN_ID)[0]?.ceilingUsd, defaultRoutes.vision.estimatedCostUsd);
   assert.equal(existsSync(join(w.stateDir, HOLDS_FILE)), false, "within the caps it holds nothing");
 });
 

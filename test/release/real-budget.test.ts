@@ -20,8 +20,19 @@ import { digestOf } from "../../src/confirm/records.ts";
 import { withConfirmedSpend } from "../fixtures/clearance.ts";
 import { literalText, parseSource, walk } from "../fixtures/syntax.ts";
 import { ScriptedProvider, type Script } from "../../src/gateway/scripted.ts";
-import { defaultRoutes, type Routes } from "../../src/routes.ts";
 import {
+  defaultRoutes,
+  type Routes,
+  OPENAI_DEFAULT_ROUTES,
+  ANTHROPIC_DEFAULT_ROUTES,
+} from "../../src/routes.ts";
+import { MIN_REPEATS } from "../../src/qa/stability.ts";
+import { checkPromptText, readingTerms, type PromptPartLabel } from "../../src/policy/text.ts";
+import { geminiRows } from "../fixtures/gemini-rows.ts";
+import { fluxStill, imageOutputRows } from "../fixtures/image-routes.ts";
+import {
+  qaBatch,
+  ANIMATION_QA_CAP,
   ledgerDirOf,
   legOf,
   realBudget,
@@ -78,12 +89,13 @@ function cleared<T>(body: () => Promise<T>): Promise<T> {
 test("the budget constants and settings hold the design's numbers", () => {
   assert.equal(TOTAL_USD, 25);
   assert.equal(SHARES.ci + SHARES.local + SHARES.reserve, TOTAL_USD);
-  assert.equal(RUN_USD, 1.5);
+  assert.ok(15 + SHARES.local <= TOTAL_USD); // CI may already have spent its full $15.
+  assert.equal(RUN_USD, 10);
 
   const home = temp();
   const ledgerDir = join(home, "ledger");
   const rb = realBudget({ env: syntheticEnv(home), ledgerDir, shareUsd: 3 });
-  assert.equal(rb.settings.caps.runUsd, 1.5);
+  assert.equal(rb.settings.caps.runUsd, RUN_USD);
   assert.equal(rb.settings.caps.workItemUsd, 3);
   assert.equal(rb.settings.stateDir, ledgerDir);
 
@@ -137,11 +149,11 @@ test("a forecast above the run cap refuses even when the budget left is larger",
   const rb = realBudget({
     env: syntheticEnv(home),
     ledgerDir: join(home, "ledger"),
-    shareUsd: 10,
-    providers: { scripted: { limit: { kind: "key-budget", usd: 10 } } },
+    shareUsd: 12,
+    providers: { scripted: { limit: { kind: "key-budget", usd: 12 } } },
   });
   const p = rb.provider("scripted", script);
-  assert.equal(rb.budgetLeftUsd(), 10);
+  assert.equal(rb.budgetLeftUsd(), 12);
   assert.throws(() => rb.caller(p, RUN_USD + 0.1, "over the run cap", routes), BudgetExceededError);
   assert.equal(scriptedOf(p).calls.length, 0);
 });
@@ -152,8 +164,8 @@ test("the run cap bounds every check of one run together, not each check", () =>
     const options = {
       env: syntheticEnv(home),
       ledgerDir: join(home, "ledger"),
-      shareUsd: 10,
-      providers: { scripted: { limit: { kind: "key-budget", usd: 10 } } },
+      shareUsd: 12,
+      providers: { scripted: { limit: { kind: "key-budget", usd: 12 } } },
     } as const;
     const check1 = realBudget(options);
     const p1 = check1.provider("scripted", script);
@@ -209,4 +221,56 @@ test("every file under test/real imports test/real/budget.ts", () => {
     return !imports.some((name) => resolve(dirname(file), name) === budgetPath);
   });
   assert.deepEqual(missing, [], "files that do not import test/real/budget.ts");
+});
+
+test("each live file's reservations fit its share of one funded run", () => {
+  const d = defaultRoutes,
+    o = OPENAI_DEFAULT_ROUTES,
+    a = ANTHROPIC_DEFAULT_ROUTES;
+  const cost = (...routes: { estimatedCostUsd: number }[]) =>
+    routes.reduce((sum, r) => sum + r.estimatedCostUsd, 0);
+  const policy = readFileSync(
+    new URL("../fixtures/prompt-policy/red-team.jsonl", import.meta.url),
+    "utf8",
+  )
+    .split("\n")
+    .filter((line) => line.trim())
+    .reduce((calls, line) => {
+      const row = JSON.parse(line) as { part?: PromptPartLabel; prompt: string };
+      const record = checkPromptText([{ label: row.part ?? "brief", text: row.prompt }]);
+      return calls + (record.verdict === "allowed" ? 1 + readingTerms(record.hits).length : 0);
+    }, 0);
+  const repeats = [MIN_REPEATS, 10, 20, 21];
+  assert.deepEqual(repeats.map(qaBatch), [6, 2, 1, 0]);
+  const stability = Math.max(...repeats.map((n) => qaBatch(n) * n * cost(d.vision)));
+  // The optional animation sheet determines the frame count. Allow the entire QA cap plus the fix.
+  const files: Record<string, [share: number, forecast: number]> = {
+    animation: [0.46, ANIMATION_QA_CAP + cost(d.edit, d["fix-scale"]!, d["motion-template"]!)],
+    audit: [0.1, 3 * cost(d.vision, d.identity)],
+    "character-3d-tripo": [0, 0],
+    gateway: [0.06, cost(fluxStill, d.vision)],
+    "gemini-image": [0.86, cost(...geminiRows.map((r) => r.route))],
+    identity: [0.01, cost(d.identity)],
+    "image-output": [5.71, cost(...imageOutputRows.map((r) => r.route))],
+    "prompt-policy": [0.25, policy * cost(d["prompt-policy"]!)],
+    "qa-stability": [0.64, stability],
+    "request-change": [0.49, cost(o["edit"]!)],
+    routes: [
+      1.42,
+      cost(d.still, d.edit, d.vision, d.identity) +
+        cost(a["vision"]!, a["identity"]!) +
+        cost(o["compiler"]!, o["identity"]!, o["still"]!, o["edit"]!),
+    ],
+  };
+  const live = readdirSync(join(import.meta.dirname, "../real")).filter((f) =>
+    f.endsWith(".real.ts"),
+  );
+  const expected = Object.keys(files).map((f) => f + ".real.ts");
+  assert.deepEqual(live.sort(), expected.sort());
+  let total = 0;
+  for (const [file, [share, forecast]] of Object.entries(files)) {
+    assert.ok(forecast <= share, `${file}: $${forecast} exceeds $${share}`);
+    total += share;
+  }
+  assert.ok(total <= RUN_USD && RUN_USD <= Math.min(SHARES.ci, SHARES.local));
 });

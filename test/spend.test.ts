@@ -489,8 +489,8 @@ async function cliJson(args: string[]): Promise<Record<string, unknown>> {
  * settings declare its limit.
  */
 /** One shelter run: its forecast (six edits at their estimates and a QA call), what it spends, and a limit that holds one run but not two. */
-const RUN_USD = 6 * defaultRoutes["edit"]!.estimatedCostUsd + 0.02;
-const SPENT_USD = 0.608474;
+const RUN_USD = 6 * defaultRoutes["edit"]!.estimatedCostUsd + defaultRoutes.vision.estimatedCostUsd;
+const SPENT_USD = 0.588474 + defaultRoutes.vision.estimatedCostUsd;
 const WORK_ITEM_USD = 1.2;
 
 async function stageWorld(paid: boolean) {
@@ -516,7 +516,7 @@ export default {
 };`,
   );
   approve(script);
-  // One shelter candidate: six edits on the default edit route and one QA call at $0.02.
+  // One shelter candidate: six edits on the default edit route and one QA call.
   const args = [
     "stage",
     ...["--spec", spec, "--bible", bible, "--profile", profile, "--runs", world.runsDir],

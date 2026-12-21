@@ -1,17 +1,7 @@
 /**
- * The one budget every real check runs under (design section 20). Real checks cost money, so each
- * runs through the product's own spend controls: this module writes temporary developer settings
- * whose `stateDir` is a persistent ledger directory, whose caps hold this leg's share of the fixed
- * 25 USD total, whose run cap is 1.50 USD and whose paid providers declare their limits. Every call
- * reserves against `<ledger dir>/spend.jsonl` under the work item `real-checks`, so spend
- * accumulates across runs, and a forecast above the budget left is refused before any call.
- *
- * One `pnpm test:real` invocation is one run: it runs every check in one process
- * (`--test-isolation=none`), and the 1.50 USD run cap bounds what all of them spend together, read
- * from the ledger's spend since the invocation's first `realBudget()` on that ledger directory.
- *
- * Leg: `ci` when `CI` is set (15 USD), else `local` (8 USD); 2 USD stays in reserve. Ledger
- * directory: `ASSETGROVE_REAL_LEDGER` (a CI cache entry), else `<state home>/assetgrove/real-checks/<leg>`.
+ * Real checks share one run cap in one process. The leg's ledger persists across runs, under
+ * ASSETGROVE_REAL_LEDGER or <state home>/assetgrove/real-checks/<leg>. Every check reserves
+ * through the product against both what remains of the run and what remains of the leg.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,8 +18,12 @@ import { withConfirmedSpend } from "../fixtures/clearance.ts";
 import { ledgerFor, SpendLedger } from "../../src/spend.ts";
 
 export const TOTAL_USD = 25;
-export const SHARES = { ci: 15, local: 8, reserve: 2 } as const;
-export const RUN_USD = 1.5;
+export const SHARES = { ci: 15, local: 10, reserve: 0 } as const;
+export const RUN_USD = 10;
+export const ANIMATION_QA_CAP = 0.32;
+export function qaBatch(repeats: number): number {
+  return Math.floor(0.64 / (repeats * defaultRoutes.vision.estimatedCostUsd));
+}
 export const WORK_ITEM = "real-checks";
 export const LEDGER_ENV = "ASSETGROVE_REAL_LEDGER";
 
@@ -84,7 +78,7 @@ export interface RealBudget {
   ledger: SpendLedger;
   /** What is left of this leg's share, from the ledger as it is now. */
   budgetLeftUsd(): number;
-  /** What is left of the 1.50 USD run cap, which every check in this process (one run) shares. */
+  /** What is left of the run cap, which every check in this process (one run) shares. */
   runLeftUsd(): number;
   /** The provider the settings make for an adapter. */
   provider(adapter: string, script?: Script): ConfiguredProvider;

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { fluxStill } from "../fixtures/image-routes.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { LoadedReference } from "../../src/types.ts";
 import { realBudget, RUN_STARTED_AT, skipWithout } from "./budget.ts";
@@ -52,14 +53,9 @@ test("real gateway: one image generation", { skip }, async () => {
   const gw = rb.provider("vercel-ai-gateway");
   const routes = {
     ...defaultRoutes,
-    still: {
-      ...defaultRoutes.still,
-      model: "bfl/flux-3-image-klein",
-      size: "768x768",
-      estimatedCostUsd: 0.02,
-    },
+    still: { ...fluxStill, provider: gw.id },
   };
-  const { caller } = rb.caller(gw, 0.02, "real gateway image", routes);
+  const { caller } = rb.caller(gw, fluxStill.estimatedCostUsd, "real gateway image", routes);
   const image = await rb.cleared("real gateway image", () =>
     caller.image("still", "a small red apple on a plain background", []),
   );
