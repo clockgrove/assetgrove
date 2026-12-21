@@ -1,20 +1,40 @@
 ---
 name: art-direction
-description: Load when generating or reviewing art for a world using Assetgrove, or when reading, writing or changing its style bible (BIBLE.md).
+description: Sets and changes the look of a game's art through its Assetgrove style bible (BIBLE.md), the palette, rendering, mood, limits and reference pictures every generated asset follows. Use when someone wants their game's art to look a certain way ("make everything storybook", "match this painting", "use these colours"), gives a picture of how the game should look, says assets don't match each other or the style, or when reading, writing, changing or checking a BIBLE.md, and before generating or reviewing art for a game that has one. Not for the look of a web page or app, or for making the assets themselves, which the assetgrove skill covers.
+license: MIT
 ---
 
 # Art direction
 
-A world's look lives in its style bible, `.assetgrove/art-direction/BIBLE.md`, which `assetgrove init` writes and the target owns. To read, write or change it, follow [the BIBLE.md reference](references/bible-format.md); `assetgrove bible describe` validates it without a model call.
+A game's look lives in its style bible, `.assetgrove/art-direction/BIBLE.md`: data at the top that every generation follows, then prose. `assetgrove init` writes it and the game owns it, so the person agrees to each change.
 
-Before generating or reviewing art, read the bible, its anchor images and Do's and Don'ts. A brief adjusts only what `adjustable` allows.
+Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. Everything here is free and calls no model.
 
-## A bible from a reference image
+## Before generating or reviewing art
 
-1. [Measure the image](references/from-reference.md) with `look sample`, write its look as a [look file](references/bible-format.md#passing-a-look) and run `assetgrove init --look <file.json>`.
-2. Show the person `assetgrove bible swatch --bible BIBLE.md --out swatch.png`: the palette models receive.
-3. Add it: `assetgrove bible anchor add --bible BIBLE.md --image <file>[#xywh=…] --role positive --license <id>`. `bible anchor remove` unlists an anchor. Bump `version` yourself.
+Read the bible, look at its anchor images and follow its Do's and Don'ts. A brief can change only what `adjustable` allows; anything else belongs in the bible. `bible describe --bible BIBLE.md` checks the file and prints what the commands read.
 
-Presets: [Cozy storybook](presets/cozy-storybook.md), [Flat cartoon, kids](presets/flat-cartoon-kids.md), [Dark gritty isometric](presets/dark-gritty-isometric.md). `assetgrove bible preset` rewrites a bible's look and tone from one, keeping palette, anchors and locks. `init` copies the [prompt template](default.md).
+## Set the look
 
-List the game's approved art under `styleReferences` to steer generation; drop rejected assets. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
+**From a picture** they have (a painting, sketch or screenshot):
+
+1. [Measure the picture](references/from-reference.md) with `look sample`. Write the axes, tone and subjects from looking at it, beside the measured colours, as a [look file](references/bible-format.md#passing-a-look).
+2. `init --look <file.json>` writes the bible. If the project already has one, change it instead, as below.
+3. Show the person the palette: `bible swatch --bible BIBLE.md --out swatch.png`. It is exactly what the models receive.
+4. Add the picture itself: `bible anchor add --bible BIBLE.md --image <file> --role positive --license <id>`. Ask whether it is theirs; that sets the licence.
+
+**Without a picture**, describe the three presets in a line each and let them choose: [cozy storybook](presets/cozy-storybook.md), [flat cartoon for kids](presets/flat-cartoon-kids.md) or [dark gritty isometric](presets/dark-gritty-isometric.md). `init --style-preset <id>` starts from one. `bible preset` changes an existing bible's look and tone to one, keeping its palette, anchors and identity locks.
+
+Then show them the swatch and the look in a few plain bullets, and ask what is off.
+
+## Change it
+
+1. Use the `bible` action for the field, or, where there is none, show the exact lines and edit them after their yes: [changing the bible](references/bible-format.md#changing-the-bible).
+2. Run `bible describe` and read its `warnings`.
+3. Raise `version` when the look changed. Nothing does it for you, and it is how the library knows which assets were made under the old look.
+
+## Keep new art matching the old
+
+List the game's best approved art under `styleReferences`, and new pictures are steered toward it. Suggest a refresh when newer approved art shows the look better, and drop an entry whose asset was rejected. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
+
+`init` also copies the [prompt template](default.md) to `.assetgrove/prompts/default.md`, which `plan` uses unless `--template` names another.

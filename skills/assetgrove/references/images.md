@@ -1,0 +1,162 @@
+# Pictures and reference views
+
+Read this to make a still, icon or scene, to turn photos into a character's reference views, or to change or vary a picture. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
+
+## Contents
+
+- [Which command](#which-command)
+- [A still from a fresh bible](#a-still-from-a-fresh-bible)
+- [Reference views from photos](#reference-views-from-photos)
+- [Steering toward the game's look](#steering-toward-the-games-look)
+- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`vary`](#vary), [`request-change`](#request-change), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
+
+## Which command
+
+| Need | Use |
+| --- | --- |
+| A still, and the bible has no reference pictures of its subject (as just after `init`) | `plan`, then `apply` |
+| A still in the look of approved references | `stage` |
+| Reference views of a subject, from photos or a video | `turnaround` |
+| More like one candidate | `vary` |
+| A marked part of a picked asset changed | `request-change` |
+
+`stage`, `generate-sheet`, `import` with `--bible` and `look-dev` send reference images: at least one positive anchor or identity lock naming the subject and, for 2D, the bible's `perspective` sample. A bible fresh from `init` has neither. A dry run doesn't check this for 2D, so check the bible first with `bible describe`. A 3D spec needs only the subject's `front` view, and its dry run does check.
+
+Add an approved picture as a reference with `bible anchor add --role positive --subject <id>` ([style-bible.md](style-bible.md)).
+
+## A still from a fresh bible
+
+1. Write the spec: `{"kind": "still", "assetId": "fern", "animationFamily": "idle"}`. `animationFamily` is needed when the profile's file layout names it, as the sprite presets do. Set `"fullFrame": true` for a whole opaque scene, which suits the `painted` profile preset.
+2. Check the bible with `bible describe`, and write a brief if the person has a mood or setting in mind.
+3. `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
+4. Show them the plan's prompts and anything it clamped, then `apply <plan.json>`.
+5. Show the run's `contact.png` and any `previews`, then `pick`.
+
+## Reference views from photos
+
+1. Ask for the whole subject from the front, a three-quarter turn, the side and the back, at its eye level. Scene photos work; name a box with `photo.jpg#xywh=…` when others are in frame. For a pet, a slow 15-second circle filmed around it works too (`--video`, needs FFmpeg).
+2. Forecast, then run `turnaround --check-photos`: it reports each view as covered or `missing`. A missing view is drawn from the others, so more photos are optional.
+3. Forecast, then run `turnaround`. Show the `previews`.
+4. They pick with `pick --run <run>` and no `--target`. That writes the views and the subject's identity lock into the bible.
+
+For several subjects, confirm every check, then every sheet, once with `spend_batch`, and start each listed run before any pick, because a pick rewrites the bible. After the picks, batch the runs that use the views.
+
+Photos go only to the `turnaround` and `reference-view` providers, without their metadata. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+
+## Steering toward the game's look
+
+New-image calls also send the bible's `styleReferences`, approved art to match, up to the route's count. Never edit that list without the person; suggest a refresh when newer approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
+
+## Commands
+
+### `plan`
+
+```text
+plan --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> --out <plan.json> [--brief <brief.json>] [--run-options <run-options.json>] [--template <template.md>] [--identity-mode <off|shadow|enforce>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+```
+
+Compiles a reviewable generation plan (`assetgrove-plan/1`) into `--out`. Never generates images.
+
+- The compiler model writes the prompt and negatives in one call, recorded in the run's `compiler.json`. Without a provider, a marked template fallback is recorded.
+- `--run-options` holds only `candidates`, `seed`, `strictness`, `exploration` and `capUsd` (exit 2 otherwise).
+- The forecast covers the later `apply`'s calls too.
+
+Show the person the plan's prompts, clamps and forecast.
+
+MCP tool: `plan`, arguments `spec`, `bible`, `profile`, `out`, `brief`, `runOptions`, `template`, `identityMode`, `workItem`, `runs`, `round`.
+
+### `apply`
+
+```text
+apply <plan.json> [--out <runs directory>] [--note <text>] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+```
+
+Generates exactly a saved plan, staged under `--out` (default `.assetgrove/runs`).
+
+- A changed input exits 2; changed routes, estimates, output grants or cap exit 2 `plan_changed`.
+- The prompt policy checks the plan's prompts before any spend (exit 9).
+- The plan's spend confirmation covers one default-round `apply` with matching inputs and no higher forecast; any other asks again.
+- Needs its routes' provider key (`VERCEL_AI_GATEWAY_API_KEY` by default) or `--provider-script`, else exit 4.
+
+MCP tool: `apply`, arguments `plan`, `out`, `note`, `workItem`, `round`.
+
+### `stage`
+
+```text
+stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--candidates 4] [--note <text>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+```
+
+Generates candidates within the cap and stages those passing QA, with reasons and provenance. Image kinds call the gateway. 3D previews are `compare-views.png`, then each candidate's `compare-c<n>.png`, and each loop's `<loop>-frames.png`.
+
+- Filtered candidates stay in the run (`run.json`'s `rejections`), listed under `filtered`, tinted in `contact.png`. None passing exits 5.
+- A `sprite-strip` spec needs an approved `keyPose`.
+- `fullFrame` (`still`, default with `composition`): opaque, uncut.
+- `character-3d` makes rigged, animated `.glb` candidates through Tripo (`TRIPO_API_KEY`); `prop-3d`, static props sized by `heightM` or `bounds`. With no possible `front` reference, both exit 2 before spend, `--dry-run` included: run `turnaround`.
+- Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
+
+MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `cap`, `runs`, `workItem`, `round`.
+
+### `vary`
+
+```text
+vary --run <run> --candidate <id> [--count 4] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+```
+
+Makes variations of one still candidate: one reference-guided edit each, with fresh seeds. Writes `v<n>.<ext>`, `contact.png` and `compare.png` into its own run, reporting each `outsideChange`. Variations are not QA-filtered.
+
+MCP tool: `vary`, arguments `run`, `candidate`, `count`, `cap`, `workItem`, `runs`, `round`.
+
+### `request-change`
+
+```text
+request-change <address> --region "<x,y,w,h|mask=PATH|t=START,END> [frame N|view N] [ref PATH]... : <note>" [--region ...] [--keep-rest] [--candidates 2] [--bible <path>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+```
+
+Makes a new version's candidates from regions marked on the current one. A box is pixels, or percent when every value ends in `%`.
+
+- Image, box or `mask=PATH`: a masked edit when the `edit` route's adapter declares `mask` (core's `openai` and `scripted` do); else a whole-image edit.
+- Strip, every region names `frame N`: `fix-frame`'s path, one edit per frame.
+- 3D (`.glb`), every region names `view N`: another round of the 3D kind with the note. Needs `--bible`.
+- Audio, `t=START,END` in seconds: another round of the kind from its brief, with the notes.
+
+Mixed region types or an overflowing region exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
+
+MCP tool: `request_change`, arguments `address`, `region`, `keepRest`, `candidates`, `bible`, `cap`, `workItem`, `runs`, `round`.
+
+### `compare`
+
+```text
+compare <before> <candidate> [--region "<region>"]... [--frame <n>] [--view <n>] [--frame-width <px>] [--out .assetgrove/compare] [--json]
+```
+
+Writes `<out>/compare.png`: the version before, the candidate and a difference map. Reports `identical`, `changed` and `outsideChange` (the figure's share changed outside all regions); with regions, above 0.05 it adds the advisory reason `changed_outside_region`. `--frame` names a strip's frame, `--view` a 3D asset's turntable view. Regions take `request-change`'s form; a malformed one exits 2. Free.
+
+MCP tool: `compare`, arguments `before`, `candidate`, `region`, `frame`, `view`, `frameWidth`, `out`.
+
+### `turnaround`
+
+```text
+turnaround --subject <id> [--photo <file>...] [--video <file>...] --bible <BIBLE.md> --profile <profile.json> [--candidates 3] [--cap <usd>] [--max-halo <fraction>] [--check-photos] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+```
+
+Turns a subject's photos or walk-around video into turnaround candidates, one image call each: a four-view sheet (front, three-quarter, side, back; flat: no side) in the bible's look.
+
+- `--video` (FFmpeg: `audio.ffmpeg`, else `ffmpeg` on PATH): each view's sharpest frame judged whole goes as a photo.
+- `--check-photos`: no sheet; one `reference-view` decision per photo; returns `coverage`, `missing`, `spentUsd`. `--dry-run`: `plan.shots`, `plan.photoCheck`.
+- Rejected: an empty cell, a figure on its cell's edge, a background edge (`--max-halo`), more than the subject (`turnaround:not-subject`).
+- Writes each candidate's sheet, views, `turnaround.json` and `contact.png`. Exits 5 when none passes.
+- Photos reach only the turnaround or check provider, as displayed, without metadata; records name label, sha256, never path.
+
+See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
+
+MCP tool: `turnaround`, arguments `subject`, `photo`, `video` (path arrays), `bible`, `profile`, `candidates`, `cap`, `maxHalo`, `checkPhotos`, `workItem`, `runs`, `round`.
+
+### `materials`
+
+```text
+materials --albedo <painted.png> --spec <spec.json> --profile <profile.json> --derivation <derivation.json> --out <directory> [--cap <usd>] [--work-item <label>] [--digital-source-type <IPTC code or URI>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+```
+
+Derives and checks the material channels `style.materials` requests from a painted albedo: writes renditions to `--out`, runs the target's compression and lit-preview commands (each hash-approved, exit 8) and judges them with vision QA. Rejected materials exit 5. See [materials](https://github.com/clockgrove/assetgrove/blob/main/docs/materials.md).
+
+MCP tool: `materials`, arguments `albedo`, `spec`, `profile`, `derivation`, `out`, `cap`, `workItem`, `digitalSourceType`, `runs`, `round`.

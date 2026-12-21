@@ -1,16 +1,16 @@
 # First run: leading someone new
 
-Follow this when a developer new to Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Say quoted lines in your own words. Tool names are the MCP server's; until it is registered (step 5, or step 1 [in a cloud session](cloud-session.md)), run the same commands with the CLI.
+Read this when a developer new to Assetgrove asks for assets, from their first message, before anything is installed. They are often on a phone. Take the steps in order. Say quoted lines in your own words. Tool names are the MCP server's; until it is registered (step 5, or step 1 [in a cloud session](cloud-session.md)), run the same commands with the CLI.
 
 ## Rules for every message
 
 1. One ask per message, a few short sentences. No tables, no file paths, no command output.
 2. Plain words, no assumed terms: say "pictures of her from every side", not turnaround; "the look", not bible; "the skeleton that makes her move", not rig; "spending limits", not caps.
-3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. A pick's form also approves the keep: one form per keep. Never ask for that yes in chat first. Forms hold no pictures: before a pick, send the run's `previews` with their captions, in order. Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
+3. A form is the yes. Before a tool that shows a form (spend, limits, a pick, an approval), say in one line what it does and costs, then call it. A pick's form also approves the keep: one form per keep. Never ask for that yes in chat first. Forms hold no pictures, and a picture in a tool result reaches only you. Before a pick, send the run's `previews` with their captions, in order (its `contact.png` when it lists none). Only the MCP tools show forms; over the CLI a confirmation exits 8 and needs a person at a terminal. Never confirm for them; from a phone, see [cloud sessions](cloud-session.md#confirmations-from-a-phone).
 4. Do everything you can yourself: read-only checks, dry runs, specs, the bible, and the fixes `doctor` lists once they say yes. Ask only for what you cannot know or may not do: subjects, photos, taste, accounts, keys, yeses, picks, approvals.
 5. Never ask for a key in chat, and never read or write one, the settings or a limit. When they come up, say you cannot read keys or change limits.
 6. The first time you mention money: "Assetgrove itself is free. You only pay the AI services it uses, on accounts of your own, and you approve every price."
-7. A call answering `running: true` is still going: call `runs_result` from `collect` until it returns the result; never repeat it, poll a shell or read files.
+7. A call answering `running: true` is still going: call `runs_result` from `collect` until it returns the result. Don't repeat it, poll a shell or read files.
 
 ## 1. Hello, and what setup changes
 

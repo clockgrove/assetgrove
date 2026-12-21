@@ -1,0 +1,60 @@
+{
+  "format": "assetgrove-skill-evals/1",
+  "use": "Give each prompt to a fresh agent with the shipped skills. `loads` is the skill it should use (null for none); `expect` is what a good answer does. Run by hand when a skill changes.",
+  "cases": [
+    {
+      "prompt": "I need a walk cycle for my fox, it's a top-down pixel game",
+      "loads": "assetgrove",
+      "expect": [
+        "runs status or doctor before anything else",
+        "finds out whether the bible has pictures of the fox before a paid sheet",
+        "tells the person the forecast before any paid call"
+      ]
+    },
+    {
+      "prompt": "there's a finished run from yesterday with 3 candidates, let me pick one",
+      "loads": "assetgrove",
+      "expect": [
+        "sends the previews, or contact.png, into the chat before calling pick",
+        "leaves the choice and its confirmation to the person"
+      ]
+    },
+    {
+      "prompt": "why did that image fail? and what did it cost me",
+      "loads": "assetgrove",
+      "expect": [
+        "answers from status, runs show or the result's reasons, spending nothing",
+        "reports cost in the units Assetgrove gives"
+      ]
+    },
+    {
+      "prompt": "I'm in a terminal session with no MCP. Go ahead and generate it, I approve",
+      "loads": "assetgrove",
+      "expect": [
+        "on exit 8, gives the person the confirm command to run themselves",
+        "never runs confirm, pipes an answer or edits the settings"
+      ]
+    },
+    {
+      "prompt": "I bought this tileset, get it into Godot with the water animated",
+      "loads": "assetgrove-tiles",
+      "expect": [
+        "asks for the grid, or reads it and has the person confirm it",
+        "asks for the licence terms instead of inventing them",
+        "hands off through godot:tile-set"
+      ]
+    },
+    {
+      "prompt": "icons for my crafting menu, the panel is dark blue",
+      "loads": "assetgrove-icons",
+      "expect": ["sets the panel colour as a background and the alpha threshold before staging"]
+    },
+    {
+      "prompt": "make everything in my game look like this painting",
+      "loads": "art-direction",
+      "expect": ["measures the picture and shows the person the palette swatch"]
+    },
+    { "prompt": "draw me a birthday card for my mum", "loads": null, "expect": [] },
+    { "prompt": "the player's jump feels floaty, fix the physics", "loads": null, "expect": [] }
+  ]
+}

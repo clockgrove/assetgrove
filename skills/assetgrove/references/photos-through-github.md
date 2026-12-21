@@ -1,6 +1,6 @@
 # Photos through GitHub
 
-Use this when you can see a photo in the chat but have no file of it, as in a ChatGPT Codex task, where an attached photo is only an image in your context. The developer adds the photos to their repository from their phone, and you read them from your checkout. [The first run's rules](first-run.md#rules-for-every-message) still hold: one ask per message, plain words.
+Read this when you can see a photo in the chat but have no file of it, as in a ChatGPT Codex task, where an attached photo is only an image in your context. The developer adds the photos to their repository from their phone, and you read them from your checkout. [The first run's rules](first-run.md#rules-for-every-message) still hold: one ask per message, plain words.
 
 1. Check the repository is private: `gh repo view --json visibility`, or, without `gh`, whether its GitHub page opens signed out. If it is public, ask for nothing there yet: "Anything added to this repository can be seen by anyone. Can you make it private first?"
 2. Make the link: `https://github.com/<owner>/<repo>/upload/<branch>/.assetgrove/photos/<subject>`. The branch is yours if it is on GitHub, else the one you started from; GitHub makes the folder. That folder is outside the library, so no LFS rule of `init`'s covers it, so the photos arrive as plain files.

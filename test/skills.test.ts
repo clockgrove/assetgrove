@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 import { commandNames, commands } from "../src/commands/registry.ts";
 import { cliFlags, toolInputSchema } from "../src/commands/runner.ts";
 import { writeProjectFiles } from "../src/init.ts";
+import { listPacks } from "../scripts/packs.ts";
 import { FIRST_RUN_GUIDE, mainUsage } from "../src/cli/main.ts";
 import { FRONT_MATTER } from "./fixtures/front-matter.ts";
 
@@ -25,7 +26,59 @@ async function checkSkill(path: string): Promise<void> {
   assert.equal(typeof data.description, "string", `${path}: description`);
   assert.ok((data.description as string).length <= 1024, `${path}: description length`);
   assert.ok(text.split("\n").length < 500, `${path}: under 500 lines`);
+  // At about four characters a token: a harness may keep only a skill's first 5,000 after compaction.
+  assert.ok(text.length < 4 * 5000, `${path}: under about 5,000 tokens`);
 }
+
+/** The headings outside fences, as the anchors GitHub gives them. */
+function anchors(text: string): Set<string> {
+  return new Set(
+    [...text.replace(/^```.*?^```$/gms, "").matchAll(/^#{1,6} (.*)$/gm)].map((m) =>
+      m[1]!
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, "")
+        .replaceAll(" ", "-"),
+    ),
+  );
+}
+
+test("every shipped skill's links resolve, SKILL.md links each reference, and a long one has contents", async () => {
+  const repo = fileURLToPath(new URL("..", import.meta.url));
+  const skills = [
+    ...["assetgrove", "art-direction"].map((name) => join(repo, "skills", name)),
+    ...listPacks(repo).flatMap((pack) => pack.skills.map((skill) => join(repo, skill.dir))),
+  ];
+  const problems: string[] = [];
+  for (const dir of skills) {
+    await checkSkill(join(dir, "SKILL.md"));
+    const files = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith(".md"));
+    const linked = new Set<string>();
+    for (const file of files) {
+      const path = join(dir, file);
+      const text = await readFile(path, "utf8");
+      if (dirname(file) === "references" && text.split("\n").length > 100)
+        if (!anchors(text).has("contents")) problems.push(`${path}: over 100 lines, no contents`);
+      for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+        // A link to this repository on GitHub is checked against the file here.
+        const local = link!.replace(
+          /^https:\/\/github\.com\/clockgrove\/assetgrove\/blob\/main\//,
+          `${repo}/`,
+        );
+        if (/^[a-z]+:/.test(local)) continue;
+        const [to, anchor] = local.split("#") as [string, string?];
+        const target = to === "" ? path : resolve(dirname(path), to);
+        if (file === "SKILL.md") linked.add(target);
+        if (!existsSync(target)) problems.push(`${path}: ${link} names no file`);
+        else if (anchor !== undefined && !anchors(await readFile(target, "utf8")).has(anchor))
+          problems.push(`${path}: ${link} names no heading`);
+      }
+    }
+    for (const file of files)
+      if (dirname(file) === "references" && !linked.has(join(dir, file)))
+        problems.push(`${dir}/SKILL.md does not link ${file}`);
+  }
+  assert.deepEqual(problems, []);
+});
 
 test("every skill the package ships meets the Agent Skills rules", async () => {
   const root = fileURLToPath(new URL("../skills/", import.meta.url));
@@ -202,8 +255,8 @@ test("the CLI's help names the first-run guide, which the package ships", () => 
 
 test("the reference check fails when a command has no section or a section lacks a flag", async () => {
   const skill = await shippedSkill();
-  const reference = skill.get("references/commands.md")!;
-  const withOut = (text: string) => referenceProblems([skill.get("SKILL.md")!, text]);
+  const reference = [...skill.values()].join("\n");
+  const withOut = (text: string) => referenceProblems([text]);
   const noSection = reference.replace(/^### `ops`$/m, "#### ops");
   assert.notEqual(noSection, reference);
   assert.ok(withOut(noSection).includes("no section for ops"));
@@ -241,28 +294,30 @@ test("the skill's metadata.version is the package version", async () => {
 });
 
 // The issue asks for these prose checks, so matching doc text is intended here.
-const root = fileURLToPath(new URL("../skills/", import.meta.url));
-const commandsDoc = () => readFile(join(root, "assetgrove/references/commands.md"), "utf8");
+const commandsDoc = async () => [...(await shippedSkill()).values()].join("\n");
 
 function entryOf(doc: string, name: string): string | undefined {
   const start = doc.indexOf(`### \`${name}\`\n`);
   if (start < 0) return undefined;
   const rest = doc.slice(start + 1);
-  return rest.slice(0, rest.search(/\n##+ /) < 0 ? undefined : rest.search(/\n##+ /));
+  return rest.slice(0, rest.search(/\n#+ /) < 0 ? undefined : rest.search(/\n#+ /));
 }
 
-test("each command only a person runs says so in its commands.md entry", async () => {
-  const skill = await readFile(join(root, "assetgrove/SKILL.md"), "utf8");
-  const list = /^Only a person:\n\n((?:- .*\n)+)/m.exec(skill)?.[1] ?? "";
-  const names = [...list.matchAll(/runs ([^;]*)/g)].flatMap((m) =>
-    [...m[1]!.matchAll(/`([^`]+)`/g)].map((n) => n[1]!.replace(/^assetgrove /, "")),
-  );
-  assert.ok(names.length > 0, "no commands found in SKILL.md's Only a person list");
+test("each command a person must answer says so in its entry", async () => {
+  // A spend is every paid command's, said once under "How paid commands run".
+  const names = commands
+    .filter((c) => c.confirm !== undefined && c.confirm !== "spend")
+    .map((c) => c.name);
+  assert.ok(names.includes("pick") && names.includes("approve"), names.join(", "));
   const doc = await commandsDoc();
-  const missing = names.filter(
-    (n) => !entryOf(doc, n)?.toLowerCase().includes("only a person runs it"),
-  );
-  assert.deepEqual(missing, [], `entries not saying only a person runs it: ${missing.join(", ")}`);
+  const says = (name: string, words: string) =>
+    entryOf(doc, name)?.toLowerCase().includes(words) === true;
+  const missing = [
+    ...names.filter((n) => !says(n, "only a person confirms")),
+    // The commands no agent can run: each needs a terminal.
+    ...["confirm", "keys"].filter((n) => !says(n, "only a person runs it")),
+  ];
+  assert.deepEqual(missing, []);
 });
 
 test("commands recorded as spending nothing still say so", async () => {
