@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { satisfies } from "semver";
 import manifest from "../package.json" with { type: "json" };
@@ -65,21 +65,6 @@ export function testRuns(files: readonly string[]): TestRun[] {
   ];
 }
 
-/** An older launcher can still run the tests with the development Node installed by mise. */
-export function testNode(
-  major: number,
-  env: NodeJS.ProcessEnv,
-  exists: (path: string) => boolean,
-): string {
-  if (major >= 26) return process.execPath;
-  const data = env["XDG_DATA_HOME"] || join(homedir(), ".local", "share");
-  const mise = env["MISE_DATA_DIR"] || join(data, "mise");
-  if (!isAbsolute(mise)) return process.execPath;
-  const root = join(mise, "installs", "node", "26.15.0");
-  const node = process.platform === "win32" ? join(root, "node.exe") : join(root, "bin", "node");
-  return exists(node) ? node : process.execPath;
-}
-
 function git(args: string[]): string | undefined {
   const run = spawnSync("git", args, { encoding: "utf8" });
   return run.status === 0 ? run.stdout : undefined;
@@ -105,12 +90,8 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     process.exit(0);
   }
   console.log(`test:touched: ${files.join(" ")}`);
-  const node =
-    process.env.PENDULUM_NODE_VERSION === undefined
-      ? testNode(Number.parseInt(process.versions.node, 10), process.env, existsSync)
-      : validationNode(process.versions.node, process.env, existsSync);
+  const node = validationNode(process.versions.node, process.env, existsSync);
   if (node !== process.execPath) {
-    console.log(`test:touched: using ${node} instead of Node ${process.versions.node}`);
     process.env.PATH = [dirname(node), process.env.PATH].filter(Boolean).join(delimiter);
   }
   let failed = false;
