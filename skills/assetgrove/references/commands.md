@@ -764,6 +764,18 @@ Returns `store`, `objects` (`{path, sha256, size}`), `bytes`, `fetched`, `presen
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
+### `storage prune`
+
+```text
+storage prune [--target <target directory>] [--repo <path>] [--apply <report>] [--json]
+```
+
+Lists unreferenced media hashes and sizes, saves the report in developer state and returns its digest. Repeat `--repo` to cover every mapped repository. Update local refs first. Forks and outside clones are invisible.
+
+Only a person can confirm `--apply` for that digest. Check store, count, bytes and versioning. Without versioning deletion is permanent. Apply skips newly referenced or rewritten objects and lists individual refusals.
+
+MCP tool: `storage_prune`, arguments `target`, `repo`, `apply`.
+
 ### `storage whoami`
 
 ```text

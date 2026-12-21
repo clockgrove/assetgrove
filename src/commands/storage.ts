@@ -18,6 +18,9 @@ import {
 import { rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { isStoreError } from "@clockgrove/grovestore";
+import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
+import type { KindRequest } from "../confirm/index.ts";
+import { pruneStore, pruneSummary } from "../storage-prune.ts";
 import { gitStoreEnv } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
@@ -364,6 +367,87 @@ No model call, no spend.`,
         local,
       },
       human: `${dry ? `would fetch ${objects.length}` : `fetched ${fetched.length}`} file(s)${result.bytes === null ? "" : `, ${result.bytes} byte(s)`} from ${storeNameOf(settings) ?? "no store"}, ${result.present.length} already here`,
+    };
+  },
+});
+
+export function pruneRequest(
+  body: Record<string, unknown>,
+  summary = pruneSummary(body),
+): KindRequest {
+  const { store, count, bytes, versioning, consequence, report } = body;
+  return {
+    kind: "write",
+    id: digestOf(body),
+    body,
+    summary,
+    question: `Remove ${count} objects (${bytes} bytes) from ${store}?`,
+    facts: [`Versioning ${versioning}. ${consequence}`],
+    details: { report },
+  };
+}
+
+interface PruneArgs {
+  target?: string;
+  repo?: string[];
+  apply?: string;
+}
+
+export const storagePruneCommand = defineCommand<PruneArgs>({
+  name: "storage prune",
+  tool: "storage_prune",
+  summary: "report unreferenced media objects or apply a confirmed prune report",
+  details: `Scans all locally reachable history in the target and each additional --repo directory.
+Supply a complete clone for every mapped repository. Returns a report digest, object hashes
+and sizes without deleting anything. Forks and outside clones are invisible.
+--apply <report> needs a person's confirmation (exit 8 confirmation_required) and checks
+references and writes again. Without versioning deletion is permanent. No model call, no spend.`,
+  input: {
+    type: "object",
+    properties: {
+      target: TARGET,
+      repo: {
+        type: "array",
+        items: { type: "string" },
+        description: "additional repository to scan (repeatable)",
+        placeholder: "<path>",
+      },
+      apply: { type: "string", description: "apply this saved report", placeholder: "<report>" },
+    },
+    additionalProperties: false,
+  },
+  effect: { readOnly: false, spends: "never", writes: "state" },
+  async run(args, ctx) {
+    const fields = await pruneStore({
+      targetDir: resolve(args.target ?? "."),
+      repos: (args.repo ?? []).map((path) => resolve(path)),
+      settings: storageSettings(ctx),
+      stateDir: ctx.settings.stateDir,
+      env: ctx.env,
+      apply: args.apply,
+      async confirm(summary, body) {
+        await requireConfirmation(pruneRequest(body, summary), gateOf(ctx), {
+          person: true,
+          undelegated: true,
+        });
+      },
+    });
+    const lines =
+      "objects" in fields
+        ? [
+            `${fields.count} objects (${fields.bytes} bytes), versioning ${fields.versioning}`,
+            ...fields.objects.map(({ hash, size }) => `${hash}  ${size} bytes`),
+            fields.warning,
+          ]
+        : [
+            ...fields.removed.map((hash) => `removed ${hash}`),
+            ...fields.skipped.map(({ hash, reason }) => `skipped ${hash} (${reason})`),
+            ...fields.denied.map(({ hash, code }) => `${code} ${hash}`),
+          ];
+    return {
+      exitCode: 0,
+      fields,
+      human: [`store ${fields.store}  report ${fields.report}`, ...lines].join("\n"),
     };
   },
 });

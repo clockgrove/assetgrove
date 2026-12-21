@@ -23,6 +23,7 @@ import { refusal } from "./result.ts";
 import { SPEND_BATCH, batchRuns, spendBatchRequest } from "./spend-batch.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
+import { pruneRequest } from "./storage.ts";
 import { writeRequest } from "./write-families.ts";
 import { rebuildAcceptRequest } from "../library/suggestions.ts";
 import { rebuildAdoptRequest } from "../library/adopt.ts";
@@ -167,6 +168,8 @@ async function shownRequest(
         usage,
         loudness,
       );
+    } else if (request.kind === "write" && body["command"] === "storage prune") {
+      rebuilt = pruneRequest(body);
     } else if (
       request.kind === "write" &&
       (body["command"] === "bible edit" || body["command"] === "spec edit")
