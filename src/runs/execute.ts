@@ -40,7 +40,7 @@ import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { SpendHoldError, ledgerFor } from "../spend.ts";
 import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
-import type { KindRequest } from "../confirm/index.ts";
+import type { ConfirmGate, KindRequest } from "../confirm/index.ts";
 import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
@@ -213,6 +213,43 @@ export function spendRequest(command: string, round: number, plan: WorkPlan): Ki
     ...spendShown(plan.digest, body, plan.candidates, plan.nearMatches),
     body,
   };
+}
+
+/** A validator asks after generation, so its call needs its own confirmation under the same cap. */
+export async function withValidatorSpend<T>(
+  input: {
+    job: WorkPlan["jobs"][number];
+    paid: boolean;
+    runId: string;
+    image: string;
+    question: string;
+    capUsd: number;
+    priorSpentUsd: number;
+  },
+  gate: ConfirmGate,
+  run: () => Promise<T>,
+): Promise<T> {
+  const { job, paid, runId, image, question, capUsd, priorSpentUsd } = input;
+  const forecastUsd = job.estimatedCostUsd;
+  const scope: RunScope = { priorSpentUsd };
+  if (paid || forecastUsd > 0) {
+    const body = {
+      command: job.operation,
+      round: DEFAULT_ROUND,
+      inputs: { image, question },
+      options: { runId, priorSpentUsd },
+      jobs: [job],
+      forecastUsd,
+      capUsd,
+    };
+    const digest = digestOf(body);
+    const record = await requireConfirmation(
+      { kind: "spend", id: digest, ...spendShown(digest, body), body },
+      gate,
+    );
+    scope.clearance = { digest, record };
+  }
+  return withRunScope(scope, run);
 }
 
 /** The policy request of a borderline prompt-policy answer: what a person confirms to go on. */
