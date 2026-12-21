@@ -176,7 +176,10 @@ async function shownRequest(
         until = text(body["until"]);
       if (!asset || !target || !profile || !until) return undefined;
       rebuilt = (await sharePlan({ asset, target, profile, until }, ctx)).request;
-    } else if (request.kind === "write" && body["command"] === "storage prune") {
+    } else if (
+      request.kind === "write" &&
+      (body["command"] === "storage prune" || body["command"] === "runs remove")
+    ) {
       rebuilt = pruneRequest(body);
     } else if (
       request.kind === "write" &&

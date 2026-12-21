@@ -18,8 +18,9 @@ import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { checkpointRun, fetchRun, pushRun } from "../../src/runs/archive.ts";
+import { inventory } from "../../src/runs/inventory.ts";
 import { acquireRunLock } from "../../src/runs/lock.ts";
-import { EMPTY_STORAGE, resolveStore } from "../../src/storage.ts";
+import { EMPTY_STORAGE, resolveRunStores } from "../../src/storage.ts";
 
 const runId = "r-0123456789abcdef";
 const bytes = Buffer.from("[]\r\n");
@@ -31,19 +32,18 @@ function fixture(t: TestContext) {
   const dest = join(root, "dest", runId);
   const media = join(root, "store");
   const records = join(media, "runs", runId);
-  const resolve = (path: string) =>
-    resolveStore(
-      {
-        ...EMPTY_STORAGE,
-        store: { use: "archive" },
-        stores: {
-          archive: { uri: pathToFileURL(path).href, auth: { kind: "none" }, access: "read-write" },
-        },
+  const stores = resolveRunStores(
+    {
+      ...EMPTY_STORAGE,
+      runs: { use: "archive" },
+      stores: {
+        archive: { uri: pathToFileURL(media).href, auth: { kind: "none" }, access: "read-write" },
       },
-      stateDir,
-      root,
-    );
-  const stores = { media: resolve(media), records: resolve(records) };
+    },
+    stateDir,
+    root,
+    runId,
+  );
   mkdirSync(join(source, "calls"), { recursive: true });
   writeFileSync(join(source, "run.json"), JSON.stringify({ runId }) + "\r\n");
   writeFileSync(join(source, "artifact.json"), bytes);
@@ -169,4 +169,49 @@ test("a repaired checkpoint supersedes its parent and reuses the successful medi
   const older = join(dirname(dest), "old", runId);
   await fetchRun(older, stores, first.snapshot);
   assert.equal(existsSync(join(older, "second.bin")), false);
+});
+
+test("archive inventory counts shared media and staged candidates once and notices expiry", async (t) => {
+  const { source, stores, records, blob } = fixture(t);
+  const options = {
+    stateDir,
+    targetDir: dirname(source),
+    settings: {
+      ...EMPTY_STORAGE,
+      runs: { use: "archive" },
+      stores: {
+        archive: {
+          uri: stores.media.uri,
+          auth: { kind: "local" as const },
+          access: "read-write" as const,
+        },
+      },
+    },
+  };
+  const record = { runId, candidates: [{ id: "c1" }] };
+  writeFileSync(join(source, "run.json"), JSON.stringify(record));
+  await checkpointRun(source, stores);
+  writeFileSync(
+    join(source, "run.json"),
+    JSON.stringify({ ...record, picked: { candidateId: "c1" } }),
+  );
+  await checkpointRun(source, stores);
+  const dir = join(records, "sha256");
+  const stats = readdirSync(dir).map((hash) => statSync(join(dir, hash)));
+  const size = stats.reduce((n, s) => n + s.size, 0);
+  assert.deepEqual((await inventory(options)).runs[0]?.summary, {
+    runId,
+    archivedAt: new Date(Math.max(...stats.map((s) => s.mtimeMs))).toISOString(),
+    bytes: size + bytes.length,
+    candidates: 1,
+    picked: true,
+    incomplete: false,
+  });
+  const references = await inventory(options, true);
+  assert.equal(references.objects.size, 0);
+  assert.deepEqual(references.runs[0]?.refs, new Set([hash]));
+  rmSync(blob);
+  const { runs } = await inventory(options);
+  assert.equal(runs[0]?.summary.incomplete, true);
+  assert.equal(runs[0]?.summary.bytes, size);
 });

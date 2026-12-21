@@ -90,6 +90,8 @@ If the session might end mid-run, confirm [automatic archiving](storage.md#autom
 
 On another machine, select that archive with read and list access and [fetch the run before picking](storage.md#run-archives). The session's spend ledger stays behind.
 
+Use `assetgrove runs list --remote` to check what survived. Keep delete credentials out of generation sessions. [Remove archived runs](storage.md#removing-archived-runs) from a machine where a person can review and confirm the report.
+
 ## Git LFS
 
 Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact. `pick` sends media to LFS as `init`'s `.gitattributes` rules say.

@@ -190,6 +190,36 @@ Push verifies the hash of media already present at `sha256/<hex>` under the arch
 
 Save the digest that push returns as `snapshot`. Fetch follows automatic updates to the latest complete snapshot. If several independent versions share a run ID, select one with `runs fetch <run-id> --snapshot <digest>` or the MCP `snapshot` argument. Only fetch without a digest needs list access under the run prefix.
 
+### Removing archived runs
+
+Run `assetgrove runs list --remote` (MCP `runs_list` with `remote: true`). Each row gives the run ID, latest snapshot time, size, candidate count and whether a candidate was picked. Size includes all snapshots and counts shared media once per run. Missing media makes a run incomplete. Once all its records expire, the run disappears from the list.
+
+Choose one report command. The second selects runs whose latest snapshot predates the given time. Include a time zone.
+
+```sh
+assetgrove runs remove r-0123456789abcdef
+assetgrove runs remove --before 2027-03-10T18:00:00Z
+```
+
+Both save a report in developer state without deleting anything. Review all selected snapshots and the media exclusive to those runs. Other runs' media, library objects and local runs stay in place.
+
+Run `assetgrove runs remove --apply <report>` with the report digest. Until a person confirms, it exits 8. Run `assetgrove confirm <id>` with the confirmation ID, then repeat the apply command. MCP `runs_remove` takes one of `run`, `before` or `apply`.
+
+### Retrying a removal
+
+Check for skipped objects and denied deletes, including locks. After unlocking media, apply the same report from the same developer state. Versioned S3 retains earlier versions. Treat deletion as permanent when versioning is off or unknown.
+
+Concurrent uploads and removal can refuse one another. Retry after the other operation finishes. Keep lifecycle rules off `runs/operations/`. Each push, checkpoint and confirmed apply writes two small coordination objects there. After an interruption or to clear accumulated markers, stop all writers on every machine and clear only `runs/operations/` before restarting them.
+
+### Optional bucket lifecycle rules
+
+Assetgrove keeps archives by default. A bucket rule acts independently of reports and confirmation. For an archive rooted at `archive/`, either example expires old records while leaving shared media intact.
+
+- AWS S3 — filter the rule by prefix `archive/runs/r-` and expire current versions 90 days after creation.
+- Cloudflare R2 — set the object lifecycle rule prefix to `archive/runs/r-` and delete objects 90 days after upload.
+
+For timestamped rig and LOD runs, use `archive/runs/2` as the prefix instead. Keep `archive/runs/operations/` out of expiry rules. Each snapshot ages separately. These rules can leave unreferenced media behind. Expiring the entire archive prefix can break newer runs that reuse older media. Use confirmed removal for reference-aware cleanup before records expire, or for a file store.
+
 ## Review links
 
 Run `assetgrove storage share <asset> --until <time>` (MCP `storage_share`) to share the current version's main file. The store signs a read link for the SHA-256 recorded on the card. A later version leaves that link pointing to the same bytes.

@@ -27,6 +27,7 @@ import type { SourceImage } from "./image/region.ts";
 import type { FrameChoice } from "./turnaround-video.ts";
 import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
+import { writeAtomic } from "./library/write.ts";
 import type { ReferenceView } from "./model3d/views.ts";
 import { referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
 import {
@@ -90,6 +91,7 @@ export interface TurnaroundCandidate {
 }
 
 export interface TurnaroundRecord {
+  picked?: { candidateId: string };
   format: string;
   runId: string;
   subject: string;
@@ -967,5 +969,7 @@ async function commitTurnaroundPick(
   const text = applyTextEdits(source, edits);
   parseBible(text, "style-bible", doc.path);
   await writeFile(doc.path, text);
+  record.picked = { candidateId: chosen.id };
+  await writeAtomic(join(options.runDir, TURNAROUND_FILE), `${JSON.stringify(record, null, 2)}\n`);
   return { bible: doc.path, subject, views, lock };
 }

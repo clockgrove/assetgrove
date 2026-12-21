@@ -974,12 +974,28 @@ MCP tool: `spend_batch`, arguments `runs`.
 ### `runs list`
 
 ```text
-runs list [--runs <dir>] [--json]
+runs list [--runs <dir> | --remote] [--json]
 ```
 
 Lists each run directory under `--runs` (default `.assetgrove/runs`) with its command, digest, `status` (`running`, `finished`, `failed` or `interrupted`), times, attempts, call count, forecast and cap. Read-only.
 
-MCP tool: `runs_list`, argument `runs`.
+Use `--remote` without `--runs` to list archived runs by ID, latest archive time, size in bytes, candidate count and whether a candidate was picked. Missing objects mark a run incomplete.
+
+MCP tool: `runs_list`, arguments `runs`, `remote`.
+
+### `runs remove`
+
+```text
+runs remove <run> [--json]
+runs remove --before <time> [--json]
+runs remove --apply <report> [--json]
+```
+
+Supply one archived run ID or use `--before` with an ISO timestamp including a time zone to select runs last archived before that time. Both forms save a report of all selected records and media no other archived run names. Neither deletes anything.
+
+Pause uploads before applying the report digest with `--apply`. The command exits 8 until a person confirms that report. Without versioning, deletion is permanent. Library objects stay untouched.
+
+MCP tool: `runs_remove`, arguments `run`, `before`, `apply`.
 
 ### `runs show`
 

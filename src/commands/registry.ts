@@ -63,6 +63,7 @@ import { recipeCommand } from "./recipe.ts";
 import { rigCommand } from "./rig.ts";
 import {
   runsPushCommand,
+  runsRemoveCommand,
   runsFetchCommand,
   runsListCommand,
   runsResultCommand,
@@ -161,6 +162,7 @@ export const commands: readonly CommandSpec[] = [
   runsListCommand,
   runsShowCommand,
   runsPushCommand,
+  runsRemoveCommand,
   runsFetchCommand,
   runsStatusCommand,
   runsResultCommand,

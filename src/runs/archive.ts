@@ -16,11 +16,19 @@ import { InputError } from "../errors.ts";
 import { writeAtomic } from "../library/write.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { checkWrites } from "../paths.ts";
-import { pushToStore, StorageError, storeErrorOf, type ResolvedStore } from "../storage.ts";
+import {
+  pushToStore,
+  StorageError,
+  storeErrorOf,
+  type ArchiveMarkers,
+  type ResolvedStore,
+} from "../storage.ts";
+import { coordinate } from "./coordination.ts";
 import { REQUEST_FILE, RUN_RECORD_FILE, runIdOf } from "./dir.ts";
 import { acquireRunLock, LOCK_FILE } from "./lock.ts";
 
 interface RunStores {
+  markers: ArchiveMarkers;
   media: ResolvedStore;
   records: ResolvedStore;
 }
@@ -116,7 +124,10 @@ function collect(runDir: string): Snapshot {
 }
 
 async function readSnapshot(store: BlobStore, hash: string, runId: string): Promise<Snapshot> {
-  const bytes = await store.get(hash);
+  return parseSnapshot(await store.get(hash), runId);
+}
+
+function parseSnapshot(bytes: Uint8Array, runId: string): Snapshot {
   try {
     return snapshot.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
   } catch {
@@ -174,59 +185,79 @@ function stagedIds(data: Snapshot, path: string): string[] {
   return Array.isArray(candidates) ? candidates.map((c) => c.id) : [];
 }
 
+export function inspectSnapshot(bytes: Uint8Array, runId: string) {
+  const data = parseSnapshot(bytes, runId);
+  validate(data, runId);
+  const paths = [RUN_RECORD_FILE, "turnaround.json"];
+  return {
+    parent: data.parent,
+    refs: data.media.map((f) => f.sha256),
+    candidates: paths.flatMap((path) => stagedIds(data, path)),
+    picked: data.records.some(
+      ({ path, text }) => paths.includes(path) && Boolean(JSON.parse(text)?.picked?.candidateId),
+    ),
+  };
+}
+
 async function publishRun(runDir: string, stores: RunStores, automatic: boolean, resuming = false) {
   try {
-    const runId = basename(runDir);
-    const data = collect(runDir);
-    const result = await pushToStore(
-      () => stores.media,
-      data.media.map((f) => ({ abs: join(runDir, f.path), sha256: f.sha256 })),
+    return await coordinate(stores.markers, "publish", () =>
+      upload(runDir, stores, automatic, resuming),
     );
-    if (result.present.length) {
-      const { store } = await stores.media.open();
-      // GroveStore verifies a stream's hash only when it reaches the end.
-      for (const file of result.present) {
-        await (await store.getStream(file.sha256)).pipeTo(new WritableStream());
-      }
-    }
-    const records = await stores.records.open();
-    const path = join(runDir, CURSOR);
-    const store = sha256Hex(stores.records.uri);
-    const prior =
-      existsSync(path) && lstatSync(path).isFile()
-        ? cursor.parse(JSON.parse(readFileSync(path, "utf8")))
-        : undefined;
-    if (prior?.store === store) {
-      data.parent = prior.parent;
-      // The cursor precedes the put so a crash just after it cannot orphan a snapshot.
-      // Repeating an unchanged push or repairing a missed put uses the same parent.
-      if (sha256Hex(JSON.stringify(data)) !== prior.hash && (await records.store.has(prior.hash)))
-        data.parent = prior.hash;
-      // Replay rebuilds candidate lists from scratch. Keep the last complete snapshot
-      // fetchable until every previously staged candidate is present again.
-      if (resuming && data.parent) {
-        const previous = await readSnapshot(records.store, data.parent, runId);
-        for (const path of [RUN_RECORD_FILE, "turnaround.json"]) {
-          const staged = new Set(stagedIds(data, path));
-          if (stagedIds(previous, path).some((id) => !staged.has(id)))
-            return { runId, runDir, snapshot: data.parent, ...result };
-        }
-      }
-    } else if (automatic) data.parent = null;
-    const bytes = Buffer.from(JSON.stringify(data));
-    const hash = sha256Hex(bytes);
-    if (data.parent !== undefined)
-      await writeAtomic(path, JSON.stringify({ store, hash, parent: data.parent }));
-    if (await records.store.has(hash)) {
-      await records.store.get(hash);
-    } else {
-      await records.store.put(bytes);
-      await records.publish();
-    }
-    return { runId, runDir, snapshot: hash, ...result };
   } catch (error) {
     throw storeErrorOf(error);
   }
+}
+
+async function upload(runDir: string, stores: RunStores, automatic: boolean, resuming: boolean) {
+  const runId = basename(runDir);
+  const data = collect(runDir);
+  const result = await pushToStore(
+    () => stores.media,
+    data.media.map((f) => ({ abs: join(runDir, f.path), sha256: f.sha256 })),
+  );
+  if (result.present.length) {
+    const { store } = await stores.media.open();
+    // GroveStore verifies a stream's hash only when it reaches the end.
+    for (const file of result.present) {
+      await (await store.getStream(file.sha256)).pipeTo(new WritableStream());
+    }
+  }
+  const records = await stores.records.open();
+  const path = join(runDir, CURSOR);
+  const store = sha256Hex(stores.records.uri);
+  const prior =
+    existsSync(path) && lstatSync(path).isFile()
+      ? cursor.parse(JSON.parse(readFileSync(path, "utf8")))
+      : undefined;
+  if (prior?.store === store) {
+    data.parent = prior.parent;
+    // The cursor precedes the put so a crash just after it cannot orphan a snapshot.
+    // Repeating an unchanged push or repairing a missed put uses the same parent.
+    if (sha256Hex(JSON.stringify(data)) !== prior.hash && (await records.store.has(prior.hash)))
+      data.parent = prior.hash;
+    // Replay rebuilds candidate lists from scratch. Keep the last complete snapshot
+    // fetchable until every previously staged candidate is present again.
+    if (resuming && data.parent) {
+      const previous = await readSnapshot(records.store, data.parent, runId);
+      for (const path of [RUN_RECORD_FILE, "turnaround.json"]) {
+        const staged = new Set(stagedIds(data, path));
+        if (stagedIds(previous, path).some((id) => !staged.has(id)))
+          return { runId, runDir, snapshot: data.parent, ...result };
+      }
+    }
+  } else if (automatic) data.parent = null;
+  const bytes = Buffer.from(JSON.stringify(data));
+  const hash = sha256Hex(bytes);
+  if (data.parent !== undefined)
+    await writeAtomic(path, JSON.stringify({ store, hash, parent: data.parent }));
+  if (await records.store.has(hash)) {
+    await records.store.get(hash);
+  } else {
+    await records.store.put(bytes);
+    await records.publish();
+  }
+  return { runId, runDir, snapshot: hash, ...result };
 }
 
 export async function fetchRun(runDir: string, stores: RunStores, selected?: string) {
