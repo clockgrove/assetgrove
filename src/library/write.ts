@@ -878,6 +878,10 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
     // as changed against a version it still matches.
     record = updateVersionLineage(record, sha256, plan.lineage);
   }
+  // The same media can have a new sidecar, for example when a validator's answer changes.
+  if (!appended && input.provenanceBytes !== undefined) {
+    record.versions.at(-1)!.provenanceSha256 = sha256Hex(input.provenanceBytes);
+  }
   // 4. The card: machine fields from the records; person fields set once, then kept.
   const fields = machineFields({
     resource,

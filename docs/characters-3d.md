@@ -214,8 +214,8 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 
 ### What the rig does
 
-1. **Fit.** The model is normalised and baked at rest without its skins and clips. The template scales by body length. Each foot moves to the mesh's nearest ground contact; each joint re-centres in the mesh around it.
-2. **Skin.** Inverse-distance weights (power 4), four rounds of smoothing, then the four largest weights, normalised. A plantigrade foot's bone starts 0.6 of its length behind the ankle, so the heel moves with the foot.
+1. **Fit.** Bake the normalised model at rest without skins or clips. Scale the template by body length, place feet at ground contacts and re-centre joints. Move outside joints into enclosed mesh without a travel cap. `parameters.rig.fit.movedBodyLengths` records each joint's displacement.
+2. **Skin.** [Bone heat](decisions.md#bone-heat-follows-the-mesh) spreads weights along the welded surface for 80 rounds. Disconnected pieces diffuse separately. Subtract the fifth weight from the top four and normalise. A plantigrade foot's bone extends 0.6 of its length behind the ankle to carry the heel.
 3. **Generate.** Each clip is deterministic and in place, keyed at 30 fps, its last key equal to its first. Legs are solved by two-bone inverse kinematics. In stance the skinned sole stays on y = 0 and moves back at the clip's speed; a plantigrade foot stays flat.
 4. **QA**, per clip, on the written file's deformed mesh, 24 or more samples per cycle:
    - `contact-<clip>`: each stance sole stays within `contactBodyLengths` of the ground, slides at most `slideBodyLengths`, and a plantigrade heel stays within `heelBodyLengths` of its toe. A foot with under two stance samples fails.

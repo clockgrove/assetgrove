@@ -250,7 +250,7 @@ Every library write rewrites the report: a pick, `write-families`, `library adop
 
 ## Writes
 
-`pick`, `write-families` and the 3D hand-off write the library after every hand-off preset check passes and before the target's validator runs. The profile's [`library`](target-profile.md#library) block sets the root, the game id and whether logs are kept.
+`pick`, `write-families` and the 3D hand-off write the library after preset checks, before ordinary validators and after [`{{decide}}` validators](handoff.md#validator-exchange), even on rejection. The profile's [`library`](target-profile.md#library) block sets the root, the game id and whether logs are kept.
 
 - **Asset id.** The spec's `assetId`, or `<assetId>-<animationFamily>` for an animation family. Before any write, an id of `index`, `log`, a view name or a search path (`find`, `like`, `where`), in any case, exits 2 `asset_id_reserved`. An id carded in another folder, or for other media in the same folder, exits 2 `asset_conflict`.
 - **One lock.** The whole hand-off holds the library write lock: `assetgrove/library.lock` in the repository's common Git directory. A library outside Git locks a file under `<stateDir>/library-locks/` instead. A second writer exits 2 `run_in_progress`; a lock held by a dead process is taken over. `review`, `approve`, `card edit` and `library rebuild` take the same lock.

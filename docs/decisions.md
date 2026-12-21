@@ -285,6 +285,14 @@ A gated command runs only when its hash is in `settings.commands.approved`, or a
 - Headless settings honour only `commands.approved`.
 - Approval is checked before anything is written or any model called. Provenance records each command step as `{kind, hash, method}`.
 
+### An approved validator can ask once about the picked image
+
+A validator may need a visual judgement to choose its exit status. Assetgrove supplies only the current image and makes one Boolean decision through the settings' `decisions` role under the generating run's remaining cap and the spend ledger. A paid call also needs spend confirmation under the developer's settings. This keeps keys out of the child and bounds spending per invocation. A refusal leaves the verdict to the validator.
+
+The lower of the staged cap and today's run limit applies. Each paid confirmation belongs to one run directory and invocation. Under the run lock, `calls/validator.json` checkpoints prior spend and the call index. A retry can replay an interrupted answer from the journal. Unanswered reservations still count, and a finished invocation cannot lend its answer or confirmation to the next pick.
+
+The exact argument `{{decide}}` opts the command into running before the library commit so its judgement can go into the version record. The command hash covers this choice. The [exchange](handoff.md#validator-exchange) uses Node's child process streams and built-in JSON. The line prefix distinguishes an Assetgrove request from ordinary output. No external service or protocol library is needed. The write's provenance stores the answer and call under `validatorDecision`, separate from generation calls because the written media already carries their hash.
+
 ### Every paid command has a free plan step; its request digest names the run
 
 Confirmation, the run journal, estimates and the gate need a request's work and cost before anything is spent. So every paid command has a plan step (`CommandSpec.plan`) that spends nothing, adds no ledger entry and writes nothing. Its only provider calls are free account readings (`checkAccounts`: an ElevenLabs tier); one refuses a route the account lacks, exit 2 `route_unavailable`.
@@ -978,6 +986,24 @@ Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarg
 - Between: the fox lifting 0.1 body lengths, 3.9, its tail tip drawn thin. It passes.
 
 **The ratio grows with mesh density.** The same 0.1 body-length drag reads 3.4 on the 430-vertex synthetic and 12.8 on the 13,600-vertex fox, whose seam triangles are smaller. So the limit sits nearer the clean side; a coarse model can still tear under it, and its target can lower `maxAreaStretch`.
+
+### Bone heat follows the mesh
+
+On a thick body, straight-line distances can give five or more bones nearly equal influence over the same patch of skin. Small changes then swap the four bones that move it. Bone heat lets neighbouring vertices share influence along the surface.
+
+At each vertex, depth is `hypot(nearest bone distance, 0.017 body lengths)`. This soft floor keeps a bone touching the skin from pinning one vertex. Heat input tapers to zero 20% of that depth beyond the nearest bone distance. With full cotangent sums the source strength is `2 × area / depth²`, so deeper bones spread heat farther. Mixed Voronoi area uses cotangent dual areas except on obtuse triangles, which give half their area to the obtuse vertex and a quarter to each other vertex.
+
+Cotangent diffusion crosses seams welded by position. Disconnected pieces diffuse independently, but a nearby bone can still seed the wrong piece. The solver runs 80 damped rounds with 0.85 momentum to spread heat faster. Very fine meshes may still fall short of convergence. Stretch QA still checks each written clip.
+
+A joint below the head can seed the neck instead. After local fitting, oriented triangle crossings along lines through the joint locate enclosed intervals. Outside joints move just inside without a travel cap, even when the local search missed the body. Open or inconsistently wound meshes can leave the interior ambiguous. Each reported displacement includes foot placement and all corrections from the scaled template.
+
+### A joint enters a vertex's four skin weights at zero
+
+glTF carries four joints per vertex, so the rig keeps each vertex's four largest positive weights. Kept whole and normalised, a joint dropped at one vertex and kept at its neighbour opens a seam: on a 35,000-vertex quadruped a joint jumped by 0.1 to 0.2 between vertices under a millimetre apart, and a gentle idle tore the back 6.3x. The seam is the same size on any mesh while the triangles shrink, so the tear grew with density. Subtracting the fifth weight from each of the four before normalising lets a joint enter or leave at zero weight.
+
+Diffusion weights each edge by the nonnegative cotangents of its opposite angles, so the diagonal splitting a rectangle weighs nothing. Otherwise the diagonal can bias mirrored legs differently. Sole selection keeps every vertex tied at the height cutoff for the lowest tenth, including in each heel-to-toe bin. Breaking ties by vertex order can plant mirrored feet on different corners.
+
+Where five or more joints weigh nearly the same, as on skin far from every bone, the four still change quickly from vertex to vertex, and `stretch-<clip>` measures that as stretch, because the written file stretches there.
 
 ### A motion's foot contact is measured on every planted key
 
