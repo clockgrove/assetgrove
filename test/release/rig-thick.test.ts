@@ -118,8 +118,16 @@ test("stage keeps a dense thick quadruped within 4x stretch through idle, walk a
 });
 
 test("every fitted joint lies inside a tetrahedron even when the head misses all three axes", () => {
+  assertInsideTetrahedron([2, 3, 4]);
+});
+
+test("a fallback ray exiting through a shared edge brings the head inside", () => {
+  assertInsideTetrahedron([0.25, 0.75, 0.25]);
+});
+
+function assertInsideTetrahedron(head: [number, number, number]) {
   const template = quadrupedTemplate();
-  template.joints.find((j) => j.name === "head")!.rest = [2, 3, 4];
+  template.joints.find((j) => j.name === "head")!.rest = head;
   const facing = Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1);
   const indices = Uint32Array.of(0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3);
   const fitted = fitSkeleton(template, {
@@ -131,4 +139,4 @@ test("every fitted joint lies inside a tetrahedron even when the head misses all
   for (const [x, y, z] of fitted.rest) {
     assert.ok(x > 0 && y > 0 && z > 0 && x + y + z < 1, String([x, y, z]));
   }
-});
+}

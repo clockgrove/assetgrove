@@ -37,7 +37,15 @@ export function interiorFit(mesh: BakedMesh, bodyLength: number) {
     let winding = 0;
     let start = 0;
     let best = Infinity;
-    for (const { at, sign } of hits) {
+    for (let i = 0; i < hits.length; ) {
+      const { at, sign } = hits[i++]!;
+      // Adjacent faces sharing an edge or vertex describe one crossing.
+      // Opposite signs at the same point indicate a grazing contact.
+      let grazing = false;
+      while (i < hits.length && hits[i]!.at - at <= tolerance) {
+        if (hits[i++]!.sign !== sign) grazing = true;
+      }
+      if (grazing) continue;
       if (!winding) start = at;
       winding += sign;
       if (winding || at - start <= tolerance) continue;
