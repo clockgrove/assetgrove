@@ -62,7 +62,7 @@ import { RunInProgressError, acquireRunLock } from "./lock.ts";
 
 export const STATE_FILE = "state.json";
 
-function runArchive(ctx: RunContext, runDir: string, runId: string) {
+function runArchive(ctx: RunContext, runDir: string, runId: string, resuming = false) {
   const storage = ctx.settings.storage;
   const failures: { record: string; code: string }[] = [];
   if (storage?.runs?.archive !== "automatic") return { failures };
@@ -80,7 +80,7 @@ function runArchive(ctx: RunContext, runDir: string, runId: string) {
           runId,
           ctx.env,
         );
-        await checkpointRun(runDir, stores);
+        await checkpointRun(runDir, stores, resuming);
       } catch (error) {
         failures.push({
           record,
@@ -457,6 +457,8 @@ export async function executeRun(options: {
     ) {
       // A finished request is returned as it ended: no provider call, no ledger entry.
       const stored = previous.outcome;
+      if (stored.fields["archiveFailures"])
+        ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
       // The previews are listed again from the run's files as they are now: a candidate whose
       // staged bytes changed since, and the shared picture that shows it, are left out.
@@ -499,7 +501,7 @@ export async function executeRun(options: {
     await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
 
-    const { failures, checkpoint } = runArchive(ctx, plan.runDir, runId);
+    const { failures, checkpoint } = runArchive(ctx, plan.runDir, runId, previous !== undefined);
     await checkpoint?.(STATE_FILE);
     const progress = progressReporter(plan, ctx);
     const journal = new Journal(plan.runDir, runId);
@@ -600,7 +602,7 @@ export async function executeRun(options: {
         plan.runDir,
         true,
       );
-    await writeState(plan.runDir, {
+    const finalState: RunState = {
       ...state,
       status: ok ? "finished" : "failed",
       finishedAt,
@@ -608,10 +610,15 @@ export async function executeRun(options: {
       ...(ok && {
         outcome: { exitCode: outcome.exitCode, fields: outcome.fields, human: outcome.human },
       }),
-    });
+    };
+    if (failures.length) outcome.fields["archiveFailures"] = failures;
+    await writeState(plan.runDir, finalState);
+    const priorFailures = failures.length;
     await checkpoint?.(STATE_FILE);
     if (failures.length) {
       outcome.fields["archiveFailures"] = failures;
+      // The terminal upload can itself fail. Persist its result without triggering another upload.
+      if (ok && failures.length !== priorFailures) await writeState(plan.runDir, finalState);
       ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
     }
     return outcome;

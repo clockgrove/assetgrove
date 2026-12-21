@@ -163,12 +163,18 @@ export async function pushRun(runDir: string, stores: RunStores) {
 }
 
 /** Only the runner, already holding the run lock, publishes checkpoints. */
-export async function checkpointRun(runDir: string, stores: RunStores) {
+export async function checkpointRun(runDir: string, stores: RunStores, resuming = false) {
   checkSource(runDir, stores);
-  return publishRun(runDir, stores, true);
+  return publishRun(runDir, stores, true, resuming);
 }
 
-async function publishRun(runDir: string, stores: RunStores, automatic: boolean) {
+function stagedIds(data: Snapshot, path: string): string[] {
+  const record = data.records.find((r) => r.path === path);
+  const candidates = record && JSON.parse(record.text)?.candidates;
+  return Array.isArray(candidates) ? candidates.map((c) => c.id) : [];
+}
+
+async function publishRun(runDir: string, stores: RunStores, automatic: boolean, resuming = false) {
   try {
     const runId = basename(runDir);
     const data = collect(runDir);
@@ -196,6 +202,16 @@ async function publishRun(runDir: string, stores: RunStores, automatic: boolean)
       // Repeating an unchanged push or repairing a missed put uses the same parent.
       if (sha256Hex(JSON.stringify(data)) !== prior.hash && (await records.store.has(prior.hash)))
         data.parent = prior.hash;
+      // Replay rebuilds candidate lists from scratch. Keep the last complete snapshot
+      // fetchable until every previously staged candidate is present again.
+      if (resuming && data.parent) {
+        const previous = await readSnapshot(records.store, data.parent, runId);
+        for (const path of [RUN_RECORD_FILE, "turnaround.json"]) {
+          const staged = new Set(stagedIds(data, path));
+          if (stagedIds(previous, path).some((id) => !staged.has(id)))
+            return { runId, runDir, snapshot: data.parent, ...result };
+        }
+      }
     } else if (automatic) data.parent = null;
     const bytes = Buffer.from(JSON.stringify(data));
     const hash = sha256Hex(bytes);

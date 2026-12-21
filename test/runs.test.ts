@@ -872,7 +872,10 @@ import { basename } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 const write = fs.writeFile;
 fs.writeFile = (path, ...rest) => {
-  if (existsSync(stop) && typeof path === "string" && basename(path).startsWith("c2.")) process.kill(process.pid,"SIGKILL");
+  if (existsSync(stop) && typeof path === "string") {
+    const prefix = readFileSync(stop, "utf8") === "Infinity" ? "c2." : "c1.";
+    if (basename(path).startsWith(prefix)) process.kill(process.pid,"SIGKILL");
+  }
   return write(path,...rest);
 };
 syncBuiltinESMExports();
@@ -897,6 +900,16 @@ syncBuiltinESMExports();
   const file = record.candidates[0].file;
   assert.deepEqual(await readFile(join(dir, file)), await readFile(join(runs, runId!, file)));
   assert.deepEqual(await journal(dir), await journal(join(runs, runId!)));
+  // Interrupt the replay before it can recreate even the first candidate.
+  await writeFile(stop, "1e99");
+  const interrupted = await cli(args, { process: true });
+  assert.ok(killed(interrupted), interrupted.stderr + interrupted.stdout);
+  const again = await tempDir("again-");
+  const second = await cli(["runs", "fetch", runId!, "--runs", again, "--json"]);
+  assert.equal(second.code, 0, second.stdout);
+  const recovered = join(again, runId!);
+  assert.deepEqual(JSON.parse(await readFile(join(recovered, "run.json"), "utf8")), record);
+  assert.deepEqual(await readFile(join(recovered, file)), await readFile(join(dir, file)));
   await rm(stop);
   const resumed = await cli(args, { process: true });
   assert.equal(resumed.code, 0, resumed.stdout);
@@ -936,6 +949,10 @@ test("archive failures are reported separately from a successful stage and runs 
   assert.ok(
     archiveFailures.some((f: Doc) => f.record === "run.json" && f.code === "storage_failed"),
   );
+  const reused = await cli(args);
+  assert.equal(reused.code, 0, reused.stdout);
+  assert.equal(doc(reused).reused, true);
+  assert.deepEqual(doc(reused).archiveFailures, archiveFailures);
   await rm(blocker);
   const push = await cli(["runs", "push", runId, "--runs", runs, "--json"]);
   assert.equal(push.code, 0, push.stdout);
