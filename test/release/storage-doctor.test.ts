@@ -1,7 +1,7 @@
 import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { S3_SDK_PACKAGES, S3_SDK_VERSION, createS3Adapter } from "@clockgrove/grovestore";
+import { SDK_PACKAGES, createS3Adapter } from "@clockgrove/grovestore";
 import { checkPrerequisites } from "../../src/prerequisites.ts";
 import type { PrerequisiteInput } from "../../src/prerequisites.ts";
 import { EMPTY_STORAGE } from "../../src/storage.ts";
@@ -61,9 +61,9 @@ test("a missing SDK is missing with the install command and version, a missing v
   assert.deepEqual([store.status, store.blocks], ["missing", "storage"]);
   assert.equal(
     store.fix,
-    `npm install --save-exact ${S3_SDK_PACKAGES.map((p) => `${p}@${S3_SDK_VERSION}`).join(" ")}`,
+    `npm install ${SDK_PACKAGES.s3.base.map((p) => `${p.name}@${p.version}`).join(" ")}`,
   );
-  for (const pkg of S3_SDK_PACKAGES) assert.ok(store.detail.includes(pkg));
+  for (const pkg of SDK_PACKAGES.s3.base) assert.ok(store.detail.includes(pkg.name));
   const unset = await doctor({ sdkInstalled: () => true }, { S3_ID: "FAKEID" });
   assert.equal(unset.byId("storage-store:m")?.status, "missing");
   assert.ok(unset.byId("storage-store:m")!.detail.includes("S3_SECRET"));

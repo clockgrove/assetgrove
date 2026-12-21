@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { S3_SDK_PACKAGES, S3_SDK_VERSION } from "@clockgrove/grovestore";
+import { SDK_PACKAGES } from "@clockgrove/grovestore";
 import { shellWord } from "./bible-edit.ts";
 import type { Env } from "./env.ts";
 import { checkEnvironment, envUses, gitReadOnlyEnv, gitStoreEnv, keyValue } from "./env.ts";
@@ -361,12 +361,12 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
     const problems: string[] = [];
     let fix = "";
     if (scheme === "s3") {
-      const absent = S3_SDK_PACKAGES.filter((pkg) => !installed(pkg));
+      const absent = SDK_PACKAGES.s3.base.filter((pkg) => !installed(pkg.name));
       if (absent.length > 0) {
         problems.push(
-          `${absent.map((pkg) => `${pkg}@${S3_SDK_VERSION}`).join(", ")} not installed`,
+          `${absent.map((pkg) => `${pkg.name}@${pkg.version}`).join(", ")} not installed`,
         );
-        fix = `npm install --save-exact ${S3_SDK_PACKAGES.map((pkg) => `${pkg}@${S3_SDK_VERSION}`).join(" ")}`;
+        fix = `npm install ${SDK_PACKAGES.s3.base.map((pkg) => `${pkg.name}@${pkg.version}`).join(" ")}`;
       }
     }
     if (entry.auth.kind === "keys") {

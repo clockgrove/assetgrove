@@ -194,8 +194,8 @@ importers:
         specifier: 1.3.1
         version: 1.3.1
       '@clockgrove/grovestore':
-        specifier: 0.3.0
-        version: 0.3.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)
+        specifier: 1.0.0
+        version: 1.0.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/credential-provider-ini@3.974.2)(@aws-sdk/credential-provider-node@3.973.2)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)
       '@contentauth/c2pa-wasm':
         specifier: 0.15.3
         version: 0.15.3
@@ -718,19 +718,37 @@ packages:
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
 
-  '@clockgrove/grovestore@0.3.0':
-    resolution: {integrity: sha512-gpL4L5nSbeDCCfzP7XejqBNhe8vEYsMAnw+unbqGAaOKtGWMmKHwlhcNeKeLSWxeX1M9th6eMuuuAufQMz6qlA==}
+  '@clockgrove/grovestore@1.0.0':
+    resolution: {integrity: sha512-GKXphbUXNbwToEL0bo1TdzOjWQnRCpxzWWeYtYLKiFhjkYVjgnwVU3+Ndo8vivddHnAmbPiUUnumazgPiPRjPg==}
     engines: {node: '>=26'}
     peerDependencies:
-      '@aws-sdk/client-s3': 3.1194.0
-      '@aws-sdk/lib-storage': 3.1194.0
-      '@aws-sdk/s3-request-presigner': 3.1194.0
+      '@aws-sdk/client-s3': ^3.1194.0
+      '@aws-sdk/credential-provider-ini': ^3.974.2
+      '@aws-sdk/credential-provider-node': ^3.973.2
+      '@aws-sdk/lib-storage': ^3.1194.0
+      '@aws-sdk/s3-request-presigner': ^3.1194.0
+      '@azure/identity': ^4.14.1
+      '@azure/storage-blob': ^12.34.0
+      '@google-cloud/storage': ^9.1.0
+      google-auth-library: ^11.4.1
     peerDependenciesMeta:
       '@aws-sdk/client-s3':
+        optional: true
+      '@aws-sdk/credential-provider-ini':
+        optional: true
+      '@aws-sdk/credential-provider-node':
         optional: true
       '@aws-sdk/lib-storage':
         optional: true
       '@aws-sdk/s3-request-presigner':
+        optional: true
+      '@azure/identity':
+        optional: true
+      '@azure/storage-blob':
+        optional: true
+      '@google-cloud/storage':
+        optional: true
+      google-auth-library:
         optional: true
 
   '@contentauth/c2pa-wasm@0.15.3':
@@ -2000,9 +2018,11 @@ snapshots:
 
   '@borewit/text-codec@0.2.3': {}
 
-  '@clockgrove/grovestore@0.3.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)':
+  '@clockgrove/grovestore@1.0.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/credential-provider-ini@3.974.2)(@aws-sdk/credential-provider-node@3.973.2)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)':
     optionalDependencies:
       '@aws-sdk/client-s3': 3.1194.0
+      '@aws-sdk/credential-provider-ini': 3.974.2
+      '@aws-sdk/credential-provider-node': 3.973.2
       '@aws-sdk/lib-storage': 3.1194.0
       '@aws-sdk/s3-request-presigner': 3.1194.0
 
