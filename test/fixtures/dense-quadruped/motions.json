@@ -1,0 +1,427 @@
+{
+  "gaits": {
+    "walk": {
+      "footfall": ["hind_l", "fore_l", "hind_r", "fore_r"],
+      "dutyFactor": 0.68,
+      "strideBodyLengths": 0.26,
+      "stepHeightBodyLengths": 0.025,
+      "backArchDeg": 22,
+      "hipHeightRatio": 1.1,
+      "headPitchDeg": 28,
+      "tailPitchDeg": 18,
+      "tailSwayDeg": 8,
+      "speedBodyLengthsPerSecond": 0.35,
+      "swingCurlDeg": {
+        "fore": 45,
+        "hind": 10
+      }
+    }
+  },
+  "motions": {
+    "idle": {
+      "loop": true,
+      "durationS": 4,
+      "keys": [
+        {
+          "at": 0,
+          "pose": {
+            "backArchDeg": 14,
+            "headPitchDeg": 18,
+            "tailPitchDeg": 14,
+            "tailYawDeg": -6
+          }
+        },
+        {
+          "at": 0.5,
+          "pose": {
+            "backArchDeg": 17,
+            "headPitchDeg": 14,
+            "headYawDeg": 8,
+            "tailPitchDeg": 12,
+            "tailYawDeg": 8,
+            "joints": {
+              "ear_l": {
+                "x": -4
+              },
+              "ear_r": {
+                "x": -4
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sniff": {
+      "loop": false,
+      "idle": "idle",
+      "entryS": 0.5,
+      "durationS": 2,
+      "exitS": 0.6,
+      "keys": [
+        {
+          "at": 0,
+          "pose": {
+            "backArchDeg": 10,
+            "headPitchDeg": 52,
+            "body": {
+              "pitchDeg": 6
+            },
+            "tailPitchDeg": 10
+          }
+        },
+        {
+          "at": 0.3,
+          "pose": {
+            "backArchDeg": 10,
+            "headPitchDeg": 56,
+            "headYawDeg": 12,
+            "body": {
+              "pitchDeg": 6
+            },
+            "tailPitchDeg": 10,
+            "tailYawDeg": 6
+          }
+        },
+        {
+          "at": 0.65,
+          "pose": {
+            "backArchDeg": 10,
+            "headPitchDeg": 54,
+            "headYawDeg": -12,
+            "body": {
+              "pitchDeg": 6
+            },
+            "tailPitchDeg": 10,
+            "tailYawDeg": -6
+          }
+        },
+        {
+          "at": 1,
+          "pose": {
+            "backArchDeg": 10,
+            "headPitchDeg": 50,
+            "body": {
+              "pitchDeg": 5
+            },
+            "tailPitchDeg": 10
+          }
+        }
+      ]
+    },
+    "eat": {
+      "loop": false,
+      "idle": "idle",
+      "entryS": 0.5,
+      "durationS": 2.4,
+      "exitS": 0.6,
+      "keys": [
+        {
+          "at": 0,
+          "pose": {
+            "backArchDeg": 12,
+            "headPitchDeg": 55,
+            "body": {
+              "pitchDeg": 7
+            },
+            "tailPitchDeg": 12
+          }
+        },
+        {
+          "at": 0.25,
+          "pose": {
+            "backArchDeg": 14,
+            "headPitchDeg": 40,
+            "body": {
+              "pitchDeg": 3
+            },
+            "tailPitchDeg": 12,
+            "feet": {
+              "fore_r": {
+                "liftBodyLengths": 0.06,
+                "forwardBodyLengths": 0.02,
+                "curlDeg": 40.0
+              }
+            }
+          }
+        },
+        {
+          "at": 0.45,
+          "pose": {
+            "backArchDeg": 14,
+            "headPitchDeg": 46,
+            "body": {
+              "pitchDeg": 3
+            },
+            "tailPitchDeg": 12,
+            "feet": {
+              "fore_r": {
+                "liftBodyLengths": 0.06,
+                "forwardBodyLengths": 0.02,
+                "curlDeg": 40.0
+              }
+            }
+          }
+        },
+        {
+          "at": 0.65,
+          "pose": {
+            "backArchDeg": 14,
+            "headPitchDeg": 40,
+            "body": {
+              "pitchDeg": 3
+            },
+            "tailPitchDeg": 12,
+            "feet": {
+              "fore_r": {
+                "liftBodyLengths": 0.06,
+                "forwardBodyLengths": 0.02,
+                "curlDeg": 40.0
+              }
+            }
+          }
+        },
+        {
+          "at": 0.85,
+          "pose": {
+            "backArchDeg": 14,
+            "headPitchDeg": 46,
+            "body": {
+              "pitchDeg": 3
+            },
+            "tailPitchDeg": 12,
+            "feet": {
+              "fore_r": {
+                "liftBodyLengths": 0.06,
+                "forwardBodyLengths": 0.02,
+                "curlDeg": 40.0
+              }
+            }
+          }
+        },
+        {
+          "at": 1,
+          "pose": {
+            "backArchDeg": 14,
+            "headPitchDeg": 30,
+            "tailPitchDeg": 14
+          }
+        }
+      ]
+    },
+    "play": {
+      "loop": false,
+      "idle": "idle",
+      "entryS": 0.3,
+      "durationS": 1.6,
+      "exitS": 0.5,
+      "keys": [
+        {
+          "at": 0,
+          "pose": {
+            "backArchDeg": 4,
+            "headPitchDeg": 0,
+            "body": {
+              "pitchDeg": 14.0,
+              "raiseBodyLengths": -0.025
+            },
+            "tailPitchDeg": -25,
+            "tailYawDeg": 15
+          }
+        },
+        {
+          "at": 0.35,
+          "pose": {
+            "backArchDeg": 4,
+            "headPitchDeg": 0,
+            "body": {
+              "pitchDeg": 14.0,
+              "raiseBodyLengths": -0.025
+            },
+            "tailPitchDeg": -25,
+            "tailYawDeg": -15
+          }
+        },
+        {
+          "at": 0.55,
+          "pose": {
+            "backArchDeg": 10,
+            "headPitchDeg": 5,
+            "body": {
+              "pitchDeg": 0,
+              "raiseBodyLengths": 0.035
+            },
+            "tailPitchDeg": -20,
+            "feet": {
+              "fore_l": {
+                "liftBodyLengths": 0.03
+              },
+              "fore_r": {
+                "liftBodyLengths": 0.03
+              },
+              "hind_l": {
+                "liftBodyLengths": 0.03
+              },
+              "hind_r": {
+                "liftBodyLengths": 0.03
+              }
+            }
+          }
+        },
+        {
+          "at": 0.75,
+          "pose": {
+            "backArchDeg": 4,
+            "headPitchDeg": 0,
+            "body": {
+              "pitchDeg": 14.0,
+              "raiseBodyLengths": -0.025
+            },
+            "tailPitchDeg": -25,
+            "tailYawDeg": 10
+          }
+        },
+        {
+          "at": 1,
+          "pose": {
+            "backArchDeg": 8,
+            "headPitchDeg": 8,
+            "body": {
+              "pitchDeg": 8
+            },
+            "tailPitchDeg": -15
+          }
+        }
+      ]
+    },
+    "shelter": {
+      "loop": true,
+      "durationS": 2.4,
+      "keys": [
+        {
+          "at": 0,
+          "pose": {
+            "backArchDeg": 30,
+            "headPitchDeg": 34,
+            "body": {
+              "raiseBodyLengths": -0.03
+            },
+            "tailPitchDeg": 30,
+            "tailYawDeg": 30,
+            "joints": {
+              "ear_l": {
+                "x": 5
+              },
+              "ear_r": {
+                "x": 5
+              }
+            }
+          }
+        },
+        {
+          "at": 0.45,
+          "pose": {
+            "backArchDeg": 30,
+            "headPitchDeg": 34,
+            "body": {
+              "raiseBodyLengths": -0.03
+            },
+            "tailPitchDeg": 30,
+            "tailYawDeg": 30,
+            "joints": {
+              "ear_l": {
+                "x": 5
+              },
+              "ear_r": {
+                "x": 5
+              }
+            }
+          }
+        },
+        {
+          "at": 0.5,
+          "pose": {
+            "backArchDeg": 31,
+            "headPitchDeg": 34,
+            "body": {
+              "raiseBodyLengths": -0.03,
+              "rollDeg": 2
+            },
+            "tailPitchDeg": 30,
+            "tailYawDeg": 30,
+            "joints": {
+              "ear_l": {
+                "x": 5
+              },
+              "ear_r": {
+                "x": 5
+              }
+            }
+          }
+        },
+        {
+          "at": 0.55,
+          "pose": {
+            "backArchDeg": 30,
+            "headPitchDeg": 34,
+            "body": {
+              "raiseBodyLengths": -0.03,
+              "rollDeg": -2
+            },
+            "tailPitchDeg": 30,
+            "tailYawDeg": 30,
+            "joints": {
+              "ear_l": {
+                "x": 5
+              },
+              "ear_r": {
+                "x": 5
+              }
+            }
+          }
+        },
+        {
+          "at": 0.6,
+          "pose": {
+            "backArchDeg": 31,
+            "headPitchDeg": 34,
+            "body": {
+              "raiseBodyLengths": -0.03,
+              "rollDeg": 1.5
+            },
+            "tailPitchDeg": 30,
+            "tailYawDeg": 30,
+            "joints": {
+              "ear_l": {
+                "x": 5
+              },
+              "ear_r": {
+                "x": 5
+              }
+            }
+          }
+        },
+        {
+          "at": 0.65,
+          "pose": {
+            "backArchDeg": 30,
+            "headPitchDeg": 34,
+            "body": {
+              "raiseBodyLengths": -0.03
+            },
+            "tailPitchDeg": 30,
+            "tailYawDeg": 30,
+            "joints": {
+              "ear_l": {
+                "x": 5
+              },
+              "ear_r": {
+                "x": 5
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "rigQa": null
+}
