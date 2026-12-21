@@ -36,6 +36,12 @@ import { GAME, writeLibrary } from "./helpers/core-library.ts";
 const pkgRoot = fileURLToPath(new URL("..", import.meta.url));
 const coreRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const NAME = "@clockgrove/assetgrove-search";
+/** The fetch trap's import URL, naming the file it logs each fetched URL to. */
+const trap = (log: string) => {
+  const url = pathToFileURL(join(pkgRoot, "test", "fixtures", "fetch-trap.ts"));
+  url.searchParams.set("log", log);
+  return url.href;
+};
 
 const project = tempProject();
 const stage = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-search-core-")));
@@ -109,8 +115,7 @@ test("extensions setup search fetches each pinned file through core, mirror afte
   try {
     const bad = await project.cli(["extensions", "setup", "search", "--json"], {
       env: {
-        FETCH_LOG: log,
-        NODE_OPTIONS: `--import ${pathToFileURL(join(pkgRoot, "test", "fixtures", "fetch-trap.ts")).href}`,
+        NODE_OPTIONS: `--import ${trap(log)}`,
       },
     });
     assert.equal(bad.code, 4, bad.stderr + bad.stdout);

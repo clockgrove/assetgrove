@@ -11,7 +11,12 @@ import { searchSlot } from "../src/extension.ts";
 import { cleanup, tempDir } from "./helpers/fixture.ts";
 import { makeProject } from "./helpers/project.ts";
 
-const KEY_VARIABLE = "AG_TEST_SERVER_KEY";
+/**
+ * The variable search.store.credentialsEnv.serverKey names here. GroveIndex's remote backend reads it from
+ * process.env, so the test sets it there; it is one of the names test/env-names.test.ts allows, and the test
+ * puts back what it held.
+ */
+const KEY_VARIABLE = "TRIPO_API_KEY";
 const KEY = "a-key-for-the-test-server";
 const collection = createHash("sha256").update("game:demo\0origin:root-1").digest("hex");
 
@@ -37,7 +42,8 @@ for (const embeds of ["here", "server"] as const) {
       port: 0,
       host: "127.0.0.1",
     });
-    process.env[KEY_VARIABLE] = KEY;
+    const held = process.env.TRIPO_API_KEY;
+    process.env.TRIPO_API_KEY = KEY;
     try {
       const ctx = p.context({
         store: {
@@ -102,7 +108,8 @@ for (const embeds of ["here", "server"] as const) {
         await cleanup(b.root, b.stateDir);
       }
     } finally {
-      delete process.env[KEY_VARIABLE];
+      if (held === undefined) delete process.env.TRIPO_API_KEY;
+      else process.env.TRIPO_API_KEY = held;
       await server.close();
       served.close();
       servedB.close();
