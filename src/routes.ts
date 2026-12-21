@@ -27,11 +27,6 @@ export const LOOKDEV_LOCATE_OPERATION = "lookdev-locate";
 export const LOOKDEV_GROOM_OPERATION = "lookdev-groom";
 export const LOOKDEV_MARKINGS_OPERATION = "lookdev-markings";
 export const IDENTITY_CHECK_OPERATION = "identity-check";
-/**
- * Hosted search embeddings (design section 7.7): one operation for images and texts alike, so both
- * always land in one model's space. No adapter routes it by default: the `embeddings` role does.
- */
-export const EMBED_OPERATION = "embed";
 /** The prompt policy's model check: one Boolean decision on a request's prompt text. */
 export const PROMPT_POLICY_OPERATION = "prompt-policy";
 /** The brief policy's model check: Boolean decisions on whether text departs from the style bible. */
@@ -55,12 +50,6 @@ export const STALENESS_OPERATION = "bible-staleness";
  * family with no declared template and no template of its exact name, text only.
  */
 export const MOTION_TEMPLATE_OPERATION = "motion-template";
-/**
- * Whether a member of a set is drawn in a different art style from the rest: one Boolean decision
- * per member among the five most distant of the set's ranking, made only by `find --outliers`
- * (src/search/style-outliers.ts).
- */
-export const STYLE_OUTLIER_OPERATION = "style-outlier";
 /**
  * Whether stage's background removal cut part of the subject away or left background attached
  *: one Boolean decision per still or sprite-strip candidate, shown the source image and the
@@ -843,20 +832,6 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
     providerTermsAsOf: "2026-11-16",
   },
-  // Whether a set member is drawn in another art style: one Boolean decision per member
-  // among the five most distant, shown it and a contact sheet; same model and bound as identity.
-  [STYLE_OUTLIER_OPERATION]: {
-    model: "perplexity/pplx-decider-v1.2",
-    estimatedCostUsd: 0.001,
-    outputGrant: {
-      license: "LicenseRef-perplexity-api",
-      plan: "api",
-      commercial: true,
-      relabel: true,
-    },
-    providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-16)",
-    providerTermsAsOf: "2026-11-16",
-  },
   // Whether stage's cut-out lost part of the subject or kept background: one Boolean
   // decision per still or sprite-strip candidate, on the same typed decision model and bound.
   [CUTOUT_OPERATION]: {
@@ -1279,7 +1254,6 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   [LOOKDEV_MARKING_OPERATION]: "decisions",
   [STALENESS_OPERATION]: "decisions",
   [MOTION_TEMPLATE_OPERATION]: "decisions",
-  [STYLE_OUTLIER_OPERATION]: "decisions",
   [CUTOUT_OPERATION]: "decisions",
   [LANDMARK_OPERATION]: "decisions",
   [HANDEDNESS_OPERATION]: "decisions",
@@ -1294,7 +1268,6 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   model3d: "model3d",
   rig3d: "rig3d",
   clips3d: "clips3d",
-  [EMBED_OPERATION]: "embeddings",
   [AUDIO_OPERATION]: "audio",
   [VIDEO_OPERATION]: "video",
 };
@@ -1305,7 +1278,7 @@ export const SENT_KINDS = {
   references:
     "images the style bible lists: anchors, a subject's references, an identity lock's turnaround and references (a picked turnaround's views among them)",
   sources:
-    "other files a command or a spec names: a key pose, a sheet, a mask, an albedo, a first or last frame, an image to search like",
+    "other files a command or a spec names: a key pose, a sheet, a mask, an albedo, a first or last frame",
   library: "approved assets of the project's library, or renders of them",
   generated:
     "what Assetgrove made in this or an earlier run: candidates, renders, crops, contact sheets, palette swatches, a model's handle at its provider",
@@ -1344,7 +1317,6 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   [LOOKDEV_MARKING_OPERATION]: ["references", "library", "generated"],
   [STALENESS_OPERATION]: ["library"],
   [MOTION_TEMPLATE_OPERATION]: [],
-  [STYLE_OUTLIER_OPERATION]: ["library", "generated"],
   [CUTOUT_OPERATION]: ["generated"],
   [LANDMARK_OPERATION]: ["generated"],
   [HANDEDNESS_OPERATION]: ["references", "generated"],
@@ -1359,7 +1331,6 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   model3d: ["references"],
   rig3d: ["generated"],
   clips3d: ["generated"],
-  [EMBED_OPERATION]: ["references", "sources", "library", "generated"],
   // A music edit's parent and a new track's reference are picked library masters.
   [AUDIO_OPERATION]: ["library"],
   [VIDEO_OPERATION]: ["references", "sources"],
@@ -1375,7 +1346,6 @@ export const ROLE_CAPABILITY: Readonly<Record<string, string>> = {
   model3d: "model",
   rig3d: "rig",
   clips3d: "animate",
-  embeddings: "embed",
   audio: "audio",
   video: "video",
 };
@@ -1393,7 +1363,6 @@ export const ROLE_DEFAULT_OPERATION: Readonly<Record<string, string>> = {
   model3d: "model3d",
   rig3d: "rig3d",
   clips3d: "clips3d",
-  embeddings: EMBED_OPERATION,
   audio: AUDIO_OPERATION,
   video: VIDEO_OPERATION,
 };
@@ -1461,8 +1430,6 @@ export interface RouteProvider {
     id: string;
     capabilities: readonly string[];
     defaultRoutes?: Readonly<Record<string, Route>>;
-    /** Which of its models embed images and text in one space; every model when absent. */
-    embedsModel?: (model: string) => boolean;
     /** Its routes by model beyond its defaults (`ProviderAdapter.modelRoutes`). */
     modelRoutes?: Readonly<Record<string, Route>>;
   };
@@ -1713,12 +1680,6 @@ export function resolveRoute(
       `route unavailable: ${what} names provider "${provider.id}", whose ${provider.adapter.id} adapter has no ${capability} capability; set ${fields} in the developer settings to a provider that has it`,
     );
   }
-  if (capability === "embed" && provider.adapter.embedsModel?.(route.model) === false) {
-    throw new RouteUnavailableError(
-      operation,
-      `route unavailable: ${what} names model "${route.model}" of provider "${provider.id}", which its ${provider.adapter.id} adapter cannot embed images and text with in one space; set ${fields} in the developer settings to a model that can`,
-    );
-  }
   if (route.imageModel !== undefined) {
     const name = `${provider.id}:${operation}:${route.model}`;
     const refuse = (reason: string) =>
@@ -1947,7 +1908,7 @@ const OPENROUTER_MODELS: Readonly<Record<string, string>> = {
   "google/gemini-3-flash": "google/gemini-3-flash-preview",
 };
 
-/** The roles OpenRouter serves from the core defaults: every 2D role but embeddings and video. */
+/** The roles OpenRouter serves from the core defaults: every 2D role but video. */
 const OPENROUTER_ROLES = new Set(["image", "edit", "vision", "planning", "decisions"]);
 
 /**

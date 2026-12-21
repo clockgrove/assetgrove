@@ -158,7 +158,7 @@ export const TLS_PROXY_VARIABLES = [
   "ALL_PROXY",
 ] as const;
 
-/** The AWS variables Lance's object store reads; refused when the search store is s3://. */
+/** The AWS variables refused when an S3 store is configured. */
 export const AWS_STORE_VARIABLES = [
   "AWS_ENDPOINT_URL",
   "AWS_ENDPOINT_URL_S3",
@@ -180,9 +180,8 @@ export const ANTHROPIC_BASE_URL_VARIABLE = "ANTHROPIC_BASE_URL";
 export const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
 
 /**
- * Every variable that can redirect or unwrap the TLS carrying a key, or redirect search index data
- * (design section 7.2); each is refused unless allowed, only when there is something it could
- * redirect (`EnvUses`): a key this process holds, or a remote search store's index data.
+ * Variables that can redirect or unwrap a held key or a remote store's data. Each is
+ * refused unless allowed, and only when the configured adapters or stores use it.
  */
 export const REFUSED_VARIABLES = [
   ...TLS_PROXY_VARIABLES,
@@ -193,9 +192,7 @@ export const REFUSED_VARIABLES = [
 
 /** What the configuration uses, so the variables only those read are refused only then. */
 export interface EnvUses {
-  /** An s3:// search store: the AWS variables its object store reads. */
-  s3Store: boolean;
-  /** Any remote search store (s3://, gs:// or az://): index data and its credentials leave the machine. */
+  /** An s3:// store: the AWS variables its object store reads. */
   remoteStore: boolean;
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
@@ -208,17 +205,16 @@ export interface EnvUses {
 }
 
 /**
- * The uses of `settings`: an s3:// or other remote search store, each provider's adapter (`adapter`, else its id),
+ * The uses of `settings`: an s3:// store, each provider's adapter (`adapter`, else its id),
  * and whether this process holds a key one of them sends (`keysHeld`).
  */
 export function envUses(
-  settings: Pick<Settings, "providers" | "search" | "storage">,
+  settings: Pick<Settings, "providers" | "storage">,
   keysHeld: boolean,
 ): EnvUses {
   const storesS3 = Object.values(settings.storage?.stores ?? {}).some((s) => /^s3:/i.test(s.uri));
   return {
-    s3Store: (settings.search?.store?.uri.startsWith("s3://") ?? false) || storesS3,
-    remoteStore: /^(s3|gs|az):\/\//.test(settings.search?.store?.uri ?? "") || storesS3,
+    remoteStore: storesS3,
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
     keysHeld,
   };
@@ -226,11 +222,11 @@ export function envUses(
 
 function inUse(name: string, uses: EnvUses | undefined): boolean {
   if (uses === undefined) return true;
-  if ((AWS_STORE_VARIABLES as readonly string[]).includes(name)) return uses.s3Store;
+  if ((AWS_STORE_VARIABLES as readonly string[]).includes(name)) return uses.remoteStore;
   if (name === ANTHROPIC_BASE_URL_VARIABLE)
     return uses.keysHeld && uses.adapters.includes("anthropic");
   if (name === OPENAI_BASE_URL_VARIABLE) return uses.keysHeld && uses.adapters.includes("openai");
-  // A TLS or proxy variable could redirect a held key, or a remote store's index data and credentials.
+  // A TLS or proxy variable could redirect a held key, or a remote store's data and credentials.
   return uses.keysHeld || uses.remoteStore;
 }
 
@@ -458,7 +454,7 @@ export function checkEnvironment(
     return now === undefined ? `${name} (${bindingProblem(name, env)})` : bindingWords(now);
   });
   throw new EnvironmentRefusedError(
-    `${shown.join(", ")} ${refused.length === 1 ? "is" : "are"} set and not allowed for that value; each can redirect a key or index data, or unwrap the TLS that carries a key. Unset ${them}, or allow ${them} once: call ${step.tool} with ${JSON.stringify(step.arguments)} (${step.command}); a person confirms the values shown in one form, which writes them to environment.allow in ${file}, and a different value is refused again.`,
+    `${shown.join(", ")} ${refused.length === 1 ? "is" : "are"} set and not allowed for that value; each can redirect a key or store data, or unwrap the TLS that carries a key. Unset ${them}, or allow ${them} once: call ${step.tool} with ${JSON.stringify(step.arguments)} (${step.command}); a person confirms the values shown in one form, which writes them to environment.allow in ${file}, and a different value is refused again.`,
     step,
   );
 }

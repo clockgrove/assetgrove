@@ -10,12 +10,11 @@ A pack (extension) adds asset kinds, engine presets and provider adapters. Core 
 
 The packs in this repository, each under `packages/` with its own skill:
 
-| Pack                                                                       | Name     | What it adds                                                                                                                                            |
-| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@clockgrove/assetgrove-search`](../packages/assetgrove-search/README.md) | `search` | The [search slot](#the-search-slot) and its model setup.                                                                                                |
-| [`@clockgrove/assetgrove-godot`](../packages/assetgrove-godot/README.md)   | `godot`  | The `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio` presets, built by the `godot:engine` [tool](#tools) (Godot 4.7.2 headless). |
-| [`@clockgrove/assetgrove-icons`](../packages/assetgrove-icons/README.md)   | `icons`  | The `icons:family` kind: one icon per asset at one size.                                                                                                |
-| [`@clockgrove/assetgrove-tiles`](../packages/assetgrove-tiles/README.md)   | `tiles`  | Tile sheets: the `tiles:terrain` and `tiles:objects` kinds generate them, `tiles:sheet` imports one.                                                    |
+| Pack                                                                     | Name    | What it adds                                                                                                                                            |
+| ------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@clockgrove/assetgrove-godot`](../packages/assetgrove-godot/README.md) | `godot` | The `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio` presets, built by the `godot:engine` [tool](#tools) (Godot 4.7.2 headless). |
+| [`@clockgrove/assetgrove-icons`](../packages/assetgrove-icons/README.md) | `icons` | The `icons:family` kind: one icon per asset at one size.                                                                                                |
+| [`@clockgrove/assetgrove-tiles`](../packages/assetgrove-tiles/README.md) | `tiles` | Tile sheets: the `tiles:terrain` and `tiles:objects` kinds generate them, `tiles:sheet` imports one.                                                    |
 
 ## Contract
 
@@ -23,7 +22,7 @@ The contract is api 3. `@clockgrove/assetgrove/extension` exports `EXTENSION_API
 
 | Type               | Shape                                                                                                                                                                                                                                                                       |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, search?, settingsSchema?, tools?, setup?, downloadOrigins?, unsupported? }`                                                                                                                                                   |
+| `Extension`        | `{ api: 3, name, kinds?, presets?, adapters?, settingsSchema?, tools?, setup?, downloadOrigins?, unsupported? }`                                                                                                                                                            |
 | `ExtensionContext` | `{ api: 3, z, raster, qa, prompt, audio, http, run, log, settings }` ([below](#the-context))                                                                                                                                                                                |
 | `AssetKind`        | `kind`, `planCandidate(spec, profile, routes)`, `generate(ctx)`, and optional `checks`, `stability`, `operations`, `specSchema`, `profileSchema`, `frames`, `media` and import hooks                                                                                        |
 | `EnginePreset`     | `name`, `optionsSchema`, async `write(ctx, options, read)`, `check(ctx, options, files, read)`, and optional `scope`, `supports`, `warnings`, `seal`, `usage` and `doctor` ([engine presets](#engine-presets))                                                              |
@@ -133,7 +132,7 @@ A reason naming a check neither its kind nor core declares is advisory and never
 
 ## Operations and roles
 
-A kind declares the operations it calls: `operations: { "<pack>:<op>": "<role>" }`. The roles are core's: `image`, `edit`, `vision`, `decisions`, `planning`, `model3d`, `rig3d`, `clips3d`, `embeddings`, `audio`, `video` ([settings.md](settings.md#roles-and-routes)).
+A kind declares the operations it calls: `operations: { "<pack>:<op>": "<role>" }`. The roles are core's: `image`, `edit`, `vision`, `decisions`, `planning`, `model3d`, `rig3d`, `clips3d`, `audio`, `video` ([settings.md](settings.md#roles-and-routes)).
 
 Core resolves a pack operation like its own: `routes.<op>`, then `roles.<role>`, then the default route of the role's core operation (`still` for `image`). The kind reads `routes["pixel:still"]` in `planCandidate` and calls `call.image("pixel:still", ...)`. Core's own operations need no declaration.
 
@@ -278,7 +277,7 @@ An adapter gets the same runner as `c.run` for its own pack's tools ([local styl
 
 Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platforms?}]`). Progress: stderr lines, or `{event, extension, file, downloaded, total}` with `--json`. Results add `setup: [{file, bytes, sha256, path, seconds}]` and `totalBytes`.
 
-`SetupContext` is `{ stateDir, dir, search, download, log }`, `dir` = `<stateDir>/models`. Files come only through `download({ urls, version, sha256 | sha512, path })`:
+`SetupContext` is `{ stateDir, dir, download, log }`, `dir` = `<stateDir>/models`. Files come only through `download({ urls, version, sha256 | sha512, path })`:
 
 - A file already there with that hash is kept.
 - Bytes are hashed before the file moves into place; a mismatch deletes it and exits 4 (`hash_mismatch`), trying no other URL.
@@ -335,11 +334,3 @@ Why settings alone load code: [decisions](decisions.md#extensions-load-only-from
 `assetgrove extensions [--json]` (MCP tool `extensions`) lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, plus `tools`, `setup: true` and `downloads` when present. `assetgrove init` lists every loaded pack's adapters, accepts them in `--providers`, and includes their hosts and key variables in the key recipes.
 
 Commands, transform operations, formats, spend, confirmation, licences, the prompt policy and provenance stay in core.
-
-## The search slot
-
-`search?: SearchSlot` is filled by `@clockgrove/assetgrove-search`; at most one loaded extension may fill it. Its `find`, `index` and `status` back core's `find`, `search index` and `search status`. While the slot is empty, `--help` and the MCP tool list leave those commands out, and a call exits 2 `extension_unavailable`. A factory throwing `extension_unavailable` is refused with that code. A pack loaded where it cannot run (search on darwin-x64) sets `unsupported` to why; `doctor` reports it.
-
-Each call gets a `SearchContext` (`src/extension/api.ts`). Its `library` lists and loads indexable files, reading Git LFS objects locally only, and tells a shared index whether it is fresh. A shared remote store keys its rows by the game id and the repository's root commits (`origin()`), and is refused without them. `outliers` only ranks; core judges which members are drawn in another style. `nearMatch` ranks picks for the plan step, each hit's `why` naming whether the words or which references ranked it; core makes that the step's `nearMatches`.
-
-With `search.embedder: "route"`, the context's `embedder` carries the `embeddings` role's route. Its `embed(input)` exists only inside a confirmed paid run of `search index` or `find`, where each call is capped and recorded in the ledger. The optional `forecast(request, context)` counts what a request would embed; its `state` hash enters the request digest. An index built by another embedder exits 2 `embedder_changed`.

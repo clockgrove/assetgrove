@@ -51,7 +51,7 @@ The plan step chooses per request:
 
 1. Entries whose look matches the spec's look exactly (no look matches only no look), less those already among the request's references.
 2. Entries whose `kind` matches the spec's or its subject's kind come first, entries with no `kind` next, the others last.
-3. When more match than the largest route takes, the search pack's `find` ranks them by the subject's first reference image. Without it, they keep the listed order.
+3. Within each group, entries keep their listed order.
 
 Changing a chosen file makes a new request.
 
@@ -60,9 +60,8 @@ Changing a chosen file makes a new request.
 Every paid command's dry run has `styleReferences`:
 
 - `matched`: how many entries matched.
-- `ranking`: `nearest` or `listed`.
-- `searchError`: set when the search failed.
-- `references`: the ranked list, each with its source (`anchor` or `asset`), path, asset id, kind and sha256.
+- `ranking`: `listed`.
+- `references`: the ordered list, each with its source (`anchor` or `asset`), path, asset id, kind and sha256.
 - `calls`: per image operation, the model and how many it sends.
 - `unsupported`: operations whose route's model takes none.
 

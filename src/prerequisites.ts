@@ -51,7 +51,7 @@ export interface PrerequisiteInput {
   targetDir: string;
   /** A context built without them (a preset's own doctor run) checks no packs or keys. */
   settings: Partial<
-    Pick<Settings, "extensions" | "providers" | "storage" | "stateDir" | "environment" | "search">
+    Pick<Settings, "extensions" | "providers" | "storage" | "stateDir" | "environment">
   >;
   extensions?: Pick<ExtensionRegistry, "extensions" | "unloaded" | "adapters">;
   env?: Env;
@@ -188,7 +188,7 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
   }
 
   const unloaded = new Map((input.extensions?.unloaded ?? []).map((u) => [u.package, u]));
-  // A pack that loads but cannot run here (search on darwin-x64) says so in `unsupported`.
+  // A pack that loads but cannot run here says so in `unsupported`.
   for (const [, loaded] of input.extensions?.extensions ?? new Map())
     if (loaded.extension.unsupported !== undefined && !unloaded.has(loaded.package))
       unloaded.set(loaded.package, {

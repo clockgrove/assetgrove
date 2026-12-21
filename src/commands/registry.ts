@@ -63,7 +63,6 @@ import { runsListCommand, runsResultCommand, runsShowCommand, runsStatusCommand 
 import { settingsChangeCommand, settingsCommand } from "./settings.ts";
 import { spendCommand, spendReconcileCommand } from "./spend.ts";
 import { spendBatchCommand } from "./spend-batch.ts";
-import { findCommand, searchIndexCommand, searchStatusCommand } from "./search.ts";
 import { requestChangeCommand } from "./request-change.ts";
 import { stageCommand } from "./stage.ts";
 import { statusCommand } from "./status.ts";
@@ -155,9 +154,6 @@ export const commands: readonly CommandSpec[] = [
   statusCommand,
   lsCommand,
   catCommand,
-  findCommand,
-  searchIndexCommand,
-  searchStatusCommand,
   estimateCommand,
   disclosureCommand,
   confirmCommand,

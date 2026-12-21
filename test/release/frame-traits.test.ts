@@ -357,10 +357,7 @@ test("thumbnails: stripShape reads the trait, and a run candidate or library ass
           void handlers.set(method, handler),
       },
     };
-    new TreeServer(l.dir, stateDir, undefined, traits).attach(
-      fake as unknown as McpServer,
-      "modern",
-    );
+    new TreeServer(l.dir, stateDir, traits).attach(fake as unknown as McpServer, "modern");
     const uri = `asset://${GAME}/runs/r-00000000000000bb/c1`;
     const read = (await handlers.get("resources/read")!({ params: { uri } })) as {
       contents: Content[];

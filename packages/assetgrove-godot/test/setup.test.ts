@@ -30,7 +30,6 @@ function context(dir: string, zip: Uint8Array, pins: PinnedDownload[]): SetupCon
   return {
     stateDir: dir,
     dir: join(dir, "models"),
-    search: {} as SetupContext["search"],
     log: () => {},
     download: async (pin) => {
       pins.push(pin);

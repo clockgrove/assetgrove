@@ -67,19 +67,11 @@ test("the gate holds exactly the 1.0 entries, each with its kind", () => {
     report.entries.map((entry) => entry.id),
     dataIds,
   );
-  assert.deepEqual(byKind("automated"), [
-    "check",
-    "test",
-    "skill-install",
-    "core-without-search",
-    "package",
-    "ci-main",
-  ]);
+  assert.deepEqual(byKind("automated"), ["check", "test", "skill-install", "package", "ci-main"]);
   assert.deepEqual(byKind("dispatch"), [
     "release-suite",
     "quick-start",
     "real-checks",
-    "search-bars",
     "release-verify",
   ]);
   assert.deepEqual(byKind("evidence"), ["sample-set", "measures", "confirmations"]);
@@ -193,8 +185,14 @@ test("an automated entry whose command fails makes ok false", () => {
   assert.match(report.entries[1]!.detail, /exited 3/);
 });
 
-test("search-bars fails when the latest search-bench.yml run is not a bench-step run", () => {
-  const entry = readEntries().find((e) => e.id === "search-bars")!;
+test("a named dispatch rejects another run of the same workflow", () => {
+  const entry: GateEntry = {
+    id: "d",
+    kind: "dispatch",
+    title: "d",
+    workflow: "w.yml",
+    runName: "Verify",
+  };
   const run = { id: 3, status: "completed", conclusion: "success", html_url: "u" };
   const answering =
     (title: string): Runner =>
@@ -205,9 +203,9 @@ test("search-bars fails when the latest search-bench.yml run is not a bench-step
     });
   const status = (title: string) =>
     runGate({ entries: [entry], run: answering(title), commit: COMMIT }).entries[0]!;
-  assert.equal(status("Search bench: bench").status, "pass");
-  assert.equal(status("Search bench: card-texts").status, "fail");
-  assert.match(status("Search bench: card-texts").detail, /not "Search bench: bench"/);
+  assert.equal(status("Verify").status, "pass");
+  assert.equal(status("Build").status, "fail");
+  assert.match(status("Build").detail, /not "Verify"/);
 });
 
 test("a dispatch entry with no run on the commit, or one still running, makes ok false", () => {
@@ -236,7 +234,7 @@ test("a dispatch entry with no run on the commit, or one still running, makes ok
 
 test("the CI entry reads the merge-queue run on the commit and fails when a Linux leg is not green", () => {
   const ci = readEntries().find((e) => e.check === "ci-main")!;
-  assert.ok(requiredJobs(root, ci).includes("pack (assetgrove-search, ubuntu-26.04)"));
+  assert.ok(requiredJobs(root, ci).includes("pack (assetgrove-godot, ubuntu-26.04)"));
   assert.ok(!requiredJobs(root, ci).some((job) => /macos|windows/.test(job)));
   const paths: string[] = [];
   const shardRed: Runner = (argv) => {
@@ -310,7 +308,6 @@ test("the skills step installs assetgrove and every pack's skill from the reposi
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove"],
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-godot"],
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-icons"],
-      ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-search"],
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-tiles"],
     ],
   );

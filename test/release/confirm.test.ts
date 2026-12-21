@@ -192,6 +192,9 @@ test("a paid command with attended settings, no TTY and no record exits 8 with c
   const pendingPath = join(stateDir, "pending", `${id}.json`);
   const pending = JSON.parse(await readFile(pendingPath, "utf8"));
   const forecastUsd = pending.body.forecastUsd as number;
+  assert.ok(!("nearMatches" in pending.details));
+  assert.equal(pending.details.forecastUsd, forecastUsd);
+  assert.equal(pending.details.capUsd, pending.body.capUsd);
   assert.ok(forecastUsd > 0);
   await writeFile(
     pendingPath,

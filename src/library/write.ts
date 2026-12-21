@@ -95,9 +95,6 @@ export const RESERVED_IDS = [
   "by-tag",
   "stale",
   "runs",
-  "find",
-  "like",
-  "where",
 ] as const;
 
 /**

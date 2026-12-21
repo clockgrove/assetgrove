@@ -49,12 +49,12 @@ Docs whose commands a test runs:
 - The key steps in [docs/keys.md](docs/keys.md), [docs/quick-start.md](docs/quick-start.md) and [docs/testing-hosts.md](docs/testing-hosts.md) carry the ids of `keyRecipe` in `src/keys.ts`; `test/release/keys.test.ts` checks they agree.
 - [docs/launch-guide.md](docs/launch-guide.md) runs in `test/release/launch-guide.test.ts`, on the files in `docs/examples/launch/`, and in the Godot pack's `test/launch-guide.test.ts`.
 
-Skills follow the Agent Skills format. `test/skills.test.ts` checks those under `skills/`, the skill `init` writes and the search pack's skill:
+Skills follow the Agent Skills format. `test/skills.test.ts` checks those under `skills/` and the skill `init` writes:
 
 - The front matter is strict YAML, and its `name` matches the folder (`a-z`, `0-9` and `-`, at most 64 characters).
 - The `description` is at most 1,024 characters.
 - `SKILL.md` is under 500 lines; detail goes in linked reference files.
-- Each command has a `### <name>` section in `references/commands.md` (the search pack's for search-only commands). It names exactly its flags, its MCP tool and that tool's arguments. A new command or flag updates the skill in the same change.
+- Each command has a `### <name>` section in `references/commands.md`. It names exactly its flags, its MCP tool and that tool's arguments. A new command or flag updates the skill in the same change.
 
 ### Scripts
 

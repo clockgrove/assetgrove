@@ -20,12 +20,6 @@
       "check": "skill-install"
     },
     {
-      "id": "core-without-search",
-      "kind": "automated",
-      "title": "The packed core, installed alone, passes the package test and its find exits 2 extension_unavailable",
-      "command": ["pnpm", "test", "test/package.test.ts"]
-    },
-    {
       "id": "package",
       "kind": "automated",
       "title": "Every package.json is at 1.0.0: core ships dist, skills, policy and rig; each pack (scripts/packs.ts) ships dist, and skills when it has a skill, with its peer on core at ^1.0.0",
@@ -69,14 +63,6 @@
       "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, and the prompt-policy check fails rather than skips on that run's CI leg when VERCEL_AI_GATEWAY_API_KEY is unset, so that check ran and passed; it fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
     },
     {
-      "id": "search-bars",
-      "kind": "dispatch",
-      "title": "Search meets its bars on the labelled library",
-      "workflow": "search-bench.yml",
-      "runName": "Search bench: bench",
-      "evidence": "The latest search-bench.yml run on this commit is a bench-step run (its run name \"Search bench: bench\") and succeeded: the bench runs with --fail-on-miss, so a bar its report counts as missed fails the run."
-    },
-    {
       "id": "release-verify",
       "kind": "dispatch",
       "title": "The release workflow packs, attests and verifies the 1.0.0 tarballs on three systems",
@@ -105,7 +91,7 @@
       "id": "publish",
       "kind": "manual-owner",
       "title": "The owner publishes the verified 1.0.0 tarballs",
-      "evidence": "npm view shows @clockgrove/assetgrove@1.0.0, @clockgrove/assetgrove-godot@1.0.0, @clockgrove/assetgrove-icons@1.0.0, @clockgrove/assetgrove-search@1.0.0 and @clockgrove/assetgrove-tiles@1.0.0, each the tarball the release run verified (sha256 and attestation checked as docs/release.md says), and the commit is tagged v1.0.0."
+      "evidence": "npm view shows @clockgrove/assetgrove@1.0.0, @clockgrove/assetgrove-godot@1.0.0, @clockgrove/assetgrove-icons@1.0.0 and @clockgrove/assetgrove-tiles@1.0.0, each the tarball the release run verified (sha256 and attestation checked as docs/release.md says), and the commit is tagged v1.0.0."
     }
   ]
 }

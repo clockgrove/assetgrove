@@ -3,8 +3,7 @@
  * any tree folder. Each member is scored for style against the bible's look and the set's other
  * members, and for identity where its subject has a lock; the audit reports each score's spread
  * and, against the set-consistency bar docs/decisions.md records, the members beyond it. Model-backed
- * scores stay advisory until measured stable. With the search slot loaded it adds the set's
- * embedding ranking, uncut, at no cost (no style judgement: that is find --outliers). `audit.json` and a score-ordered sheet go in the run folder; nothing goes in
+ * scores stay advisory until measured stable. The audit and a score-ordered sheet go in the run folder, outside
  * the project. The audit informs a person: it never rejects or approves.
  */
 import { existsSync } from "node:fs";
@@ -68,7 +67,6 @@ import { ledgerFor } from "../spend.ts";
 import { openProject, projectDir } from "../tree/project.ts";
 import type { CallRecord, LoadedReference, Reason } from "../types.ts";
 import { dryRunOutcome, formatWork, refusal } from "./result.ts";
-import { setOutliers } from "./search.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 
@@ -582,8 +580,7 @@ decision whose level probabilities audit.json keeps) and, where its subject has 
 identity decision, never filtering). Reports each score's spread (standard deviation and range) and,
 against the set-consistency bar docs/decisions.md records, the members beyond it; under the bar's set
 size, or with no bar, it judges nothing. Each score is advisory until its check has a qualifying
-entry in the stability file. With the search package loaded it adds the set's free embedding ranking, uncut (outliers:
-{members, ranking}); it judges no style: find --outliers does.
+entry in the stability file.
 Sound effects (sfx members with a WAV) are grouped by subject, each group one variant set, and
 judged by the free loudness check (audio:set-loudness): every member within the profile's
 audio.setSpreadLu (default 2 LU) of the set's median momentary maximum, with no model call; a clip
@@ -754,17 +751,6 @@ forecast, and needs no key.`,
     ];
     const loudnessResults = loudnessSets(loudness, audioSetSpread(project.profile));
     const summary = summarize(audited, checks, filtering, SET_CONSISTENCY_BAR);
-    let outliers: Record<string, unknown> | null = null;
-    try {
-      const found = await setOutliers(
-        members.map((m) => m.address),
-        args.target,
-        ctx,
-      );
-      if (found !== undefined) outliers = { ...found };
-    } catch (error) {
-      outliers = { error: error instanceof Error ? error.message : String(error) };
-    }
     const byAddress = new Map(members.map((m) => [m.address, m]));
     const rows = summary.sheet.map((s) => {
       const images: Raster[] = [];
@@ -786,7 +772,6 @@ forecast, and needs no key.`,
       checks,
       ...summary,
       ...(checks.includes(LOUDNESS_CHECK) && { loudness: loudnessResults }),
-      outliers,
       auditFile: join(dir, AUDIT_FILE),
       sheetFile: join(dir, AUDIT_SHEET),
       spentUsd: budget.spentUsd,
@@ -808,20 +793,6 @@ forecast, and needs no key.`,
           .map((r) => `${SET_LOUDNESS_CHECK} (${set.subject}): ${r.reason}`),
       ),
       ...summary.beyond.map((b) => `beyond the bar: ${b.address} (${b.checks.join(", ")})`),
-      // The free ranking, uncut; which are drawn in another style is find --outliers' judgement.
-      ...(outliers && Array.isArray(outliers["ranking"])
-        ? (outliers["ranking"] as { address: string; distance: number }[])
-            .slice(0, 5)
-            .map(
-              (o) =>
-                `most distant by embedding: ${o.address} (distance ${o.distance.toFixed(4)}; not judged, see find --outliers)`,
-            )
-        : []),
-      ...(outliers && Array.isArray(outliers["unranked"]) && outliers["unranked"].length > 0
-        ? [
-            `not ranked by embedding, no indexed image (run search index): ${(outliers["unranked"] as string[]).join(", ")}`,
-          ]
-        : []),
       ...errors,
       `advisory: an audit informs a person and never rejects or approves; $${budget.spentUsd.toFixed(4)} spent; ${join(dir, AUDIT_FILE)}`,
     ].join("\n");

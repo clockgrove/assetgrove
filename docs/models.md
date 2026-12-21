@@ -42,7 +42,6 @@ Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed 
 | `cutout`                                   | Whether `stage`'s background removal cut the subject or left background.                                              |
 | `handedness`                               | Which side a one-sided feature is on in a filled facing ([animation.md](animation.md#filling-a-direction-set)).       |
 | `sheet-blob`                               | What a blob on a contact sheet is ([sheet-import.md](sheet-import.md)).                                               |
-| `style-outlier`                            | Whether a set member is drawn in another style (`find --outliers`).                                                   |
 | `map-flicker`                              | Whether a material map flickers between frames ([materials.md](materials.md)).                                        |
 | `turnaround-subject`                       | Whether each turnaround view shows its subject alone ([turnaround.md](turnaround.md)).                                |
 

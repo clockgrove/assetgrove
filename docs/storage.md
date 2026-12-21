@@ -86,7 +86,7 @@ Every store definition names one auth source, and a definition with none is refu
 | `git:`     | `{ "kind": "git" }`: Git's own credentials                       |
 | `https:`   | `{ "kind": "none" }`                                             |
 
-`keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. Ambient AWS variables (`AWS_ACCESS_KEY_ID` and the like) are refused as for the search store. Never put a key in a file in the repository.
+`keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. Ambient AWS variables (`AWS_ACCESS_KEY_ID` and the like) are refused. Never put a key in a file in the repository.
 
 A person alone adds or changes a store: `assetgrove settings change --store <name>=<json> --use-store <name>` (MCP `settings_change` `stores` and `useStore`), confirmed like other protected settings ([settings.md](settings.md#who-writes-the-file)).
 

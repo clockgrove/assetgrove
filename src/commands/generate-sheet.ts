@@ -1,8 +1,12 @@
-import { chooseStyleReferences, fileHashes, routesFor, stillSends } from "../style-references.ts";
+import {
+  chooseStyleReferences,
+  fileHashes,
+  subjectReferencePaths,
+  routesFor,
+  stillSends,
+} from "../style-references.ts";
 import type { ImageSend } from "../local-use.ts";
-import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { resolve } from "node:path";
-import type { GenerationBrief } from "../planning.ts";
 import { readJson, lockFor, loadProfile, loadStyleBible } from "../inputs.ts";
 import { runCapParts } from "../budget.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -130,13 +134,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : { source: "undecided" as const };
   const motionTemplates = known ? [known.template] : templates;
   const bibleFiles = styleBibleReads("bible", bible);
-  const styleQuery = await subjectReferencePaths(spec, lockBible, bible);
-  const near = await nearMatchesFor(
-    spec.value,
-    styleQuery,
-    ctx,
-    args.brief === undefined ? undefined : (await readJson<GenerationBrief>(args.brief)).value,
-  );
+  const subjectPaths = await subjectReferencePaths(spec, lockBible, bible);
   // Style references steer a new image; the video route animates from given frames and sends none.
   const choice = await chooseStyleReferences({
     bible: bible.value,
@@ -145,9 +143,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     operations: video ? [] : ["sheet"],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    queryPaths: styleQuery,
-    ctx,
-    own: await fileHashes(styleQuery),
+    own: await fileHashes(subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined
@@ -181,7 +177,6 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
     })),
   ];
   const work = await buildWorkPlan(generateSheetCommand, args, {
-    near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends,
     promptAllow: ctx.settings.promptPolicy.allow,

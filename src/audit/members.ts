@@ -12,15 +12,14 @@ import { loadAssets, mediaPath } from "../tree/project.ts";
 import type { Project } from "../tree/project.ts";
 import { readTree, runCandidateFiles } from "../tree/read.ts";
 
-/** One child of a folder that is a member of its set: its address as the search index names it. */
+/** One child of a folder that is a member of its set: its address without a trailing slash. */
 export interface MemberAddress {
   address: string;
   kind: "asset" | "candidate";
 }
 
 /**
- * The asset and candidate children of a tree folder, every page of it, as the search index names
- * them (no trailing slash). An address that is not a folder exits 2 `invalid_input`; `label` names
+ * The asset and candidate children of a tree folder, every page of it, without a trailing slash. An address that is not a folder exits 2 `invalid_input`; `label` names
  * the argument in that message.
  */
 export async function folderChildren(

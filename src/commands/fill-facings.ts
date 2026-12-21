@@ -40,8 +40,13 @@ import { declarer } from "../machine-identity.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { clips } from "../model3d/scene.ts";
 import { libraryConfig, libraryFile } from "../library/write.ts";
-import { subjectReferencePaths } from "../search/near-match.ts";
-import { chooseStyleReferences, fileHashes, routesFor, stillSends } from "../style-references.ts";
+import {
+  chooseStyleReferences,
+  fileHashes,
+  subjectReferencePaths,
+  routesFor,
+  stillSends,
+} from "../style-references.ts";
 import type { ImageSend } from "../local-use.ts";
 import { checkSpecValues } from "../paths.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
@@ -243,7 +248,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
   const known = family ? knownTemplate(family, templates, spec.value.template) : undefined;
   const motionTemplates = known ? [known.template] : templates;
   // Each generated facing is a new sheet image, so it takes the style references chosen once here.
-  const queryPaths = await subjectReferencePaths(spec, lockBible, bible);
+  const subjectPaths = await subjectReferencePaths(spec, lockBible, bible);
   const choice = await chooseStyleReferences({
     bible: bible.value,
     bibleDir: bible.dir,
@@ -251,9 +256,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     operations: directionSpecs.length > 0 && !rendering ? ["sheet"] : [],
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    queryPaths,
-    ctx,
-    own: await fileHashes(queryPaths),
+    own: await fileHashes(subjectPaths),
   });
   const lockReads =
     lock && lockBible !== undefined
