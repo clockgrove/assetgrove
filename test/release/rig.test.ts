@@ -470,6 +470,52 @@ test("skinning QA fails volume collapsing at a bent joint", () => {
   assert.match(r.skinning.reason, /volume collapses at knee_l/);
 });
 
+test("a joint enters or leaves a vertex's four weights at zero, so dense skin has no seam", () => {
+  // Five bones side by side, and a strip of skin above them sampled every 0.01 across them, so
+  // which joints are a vertex's four largest changes many times along it.
+  const xs = [-2, -1, 0, 1, 2];
+  const skeleton = {
+    names: ["root", ...xs.flatMap((_, i) => [`a${i}`, `b${i}`])],
+    parent: [-1, ...xs.flatMap((_, i) => [0, 1 + 2 * i])],
+    rest: [
+      [0, 0, -3],
+      ...xs.flatMap((x) => [
+        [x, 0, 0],
+        [x, 0, 1],
+      ]),
+    ],
+    bodyLength: 6,
+    feet: [],
+  } as unknown as Skeleton;
+  const n = 601;
+  const facing = new Float64Array(n * 6);
+  const indices: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const x = -3 + (6 * k) / (n - 1);
+    facing.set([x, 1.5, 0.4, x, 1.5, 0.6], k * 6);
+    if (k + 1 < n) indices.push(2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2);
+  }
+  const mesh = {
+    primitives: [{ positions: facing, indices: Uint32Array.from(indices), first: 0 }],
+    facing,
+    count: 2 * n,
+    yaw: 0,
+  } as unknown as BakedMesh;
+  const skin = skinWeights(skeleton, mesh);
+  const weight = (v: number, j: number) =>
+    [0, 1, 2, 3].reduce(
+      (w, k) => w + (skin.joints[v * 4 + k] === j ? skin.weights[v * 4 + k]! : 0),
+      0,
+    );
+  let jump = 0;
+  for (let v = 0; v + 2 < mesh.count; v += 2) {
+    for (let j = 0; j < skeleton.names.length; j++) {
+      jump = Math.max(jump, Math.abs(weight(v, j) - weight(v + 2, j)));
+    }
+  }
+  assert.ok(jump < 0.02, `a joint's weight jumps ${jump.toFixed(3)} between neighbouring vertices`);
+});
+
 test("stretch QA fails skin torn away anywhere, such as from the rump, naming region and frame", () => {
   const r = pipeline({}, quadrupedTemplate(), walkGait());
   assert.equal(r.stretch.passed, true, r.stretch.reason);

@@ -398,7 +398,8 @@ const SMOOTHING_ROUNDS = 4;
 
 /**
  * Smooth weights: inverse distance to each bone (power 4), then rounds of averaging across the
- * mesh with vertices welded by position, then the four largest, normalised.
+ * mesh with vertices welded by position, each edge weighed by its cotangents, then the four
+ * largest less the fifth, normalised.
  */
 /** A plantigrade foot's bone reaches this share of its length behind the ankle, to the heel. */
 const HEEL_SHARE = 0.6;
@@ -439,11 +440,25 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
     if (id === undefined) ids.set(k, (id = ids.size));
     weldId[v] = id;
   }
-  const neighbours: Array<Set<number>> = Array.from({ length: ids.size }, () => new Set());
+  // Each edge weighs the cotangent of the angle facing it in each of its triangles (none when
+  // obtuse), so the diagonal splitting a flat rectangle, facing right angles, weighs nothing: the
+  // smoothing follows the surface, not which way its quads were split, so a mirrored body skins
+  // mirrored.
+  const neighbours: Array<Map<number, number>> = Array.from({ length: ids.size }, () => new Map());
   for (const prim of mesh.primitives) {
     for (let t = 0; t + 2 < prim.indices.length; t += 3) {
-      const tri = [0, 1, 2].map((k) => weldId[prim.first + prim.indices[t + k]!]!);
-      for (const a of tri) for (const b of tri) if (a !== b) neighbours[a]!.add(b);
+      const corners = [0, 1, 2].map((k) => prim.first + prim.indices[t + k]!);
+      for (let k = 0; k < 3; k++) {
+        const [a, b, c] = [corners[k]!, corners[(k + 1) % 3]!, corners[(k + 2) % 3]!];
+        const [ia, ib] = [weldId[a]!, weldId[b]!];
+        if (ia === ib) continue;
+        const u = sub(vertex(mesh, a), vertex(mesh, c));
+        const w = sub(vertex(mesh, b), vertex(mesh, c));
+        const sin = length(cross(u, w));
+        const cot = sin > 0 ? Math.max(0, dot(u, w) / sin) : 0;
+        neighbours[ia]!.set(ib, (neighbours[ia]!.get(ib) ?? 0) + cot);
+        neighbours[ib]!.set(ia, (neighbours[ib]!.get(ia) ?? 0) + cot);
+      }
     }
   }
   // Weights per welded vertex: the mean of its copies.
@@ -461,13 +476,13 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
     const next = new Float64Array(welded.length);
     for (let id = 0; id < ids.size; id++) {
       const around = neighbours[id]!;
+      let sum = 0;
+      for (const c of around.values()) sum += c;
       for (let j = 0; j < J; j++) {
         let mean = 0;
-        for (const n of around) mean += welded[n * J + j]!;
+        for (const [n, c] of around) mean += c * welded[n * J + j]!;
         next[id * J + j] =
-          around.size > 0
-            ? 0.5 * welded[id * J + j]! + (0.5 * mean) / around.size
-            : welded[id * J + j]!;
+          sum > 0 ? 0.5 * welded[id * J + j]! + (0.5 * mean) / sum : welded[id * J + j]!;
       }
     }
     welded = next;
@@ -485,14 +500,21 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
       top.push([j, w]);
     }
     top.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-    const kept = top.slice(0, 4).filter(([, w]) => w > 1e-4);
+    // Each of the four less the fifth, so a joint enters or leaves the four at zero weight. Kept
+    // whole, a joint dropped at one vertex and kept at its neighbour opens a seam the skin tears
+    // along when the two joints move apart, and the finer the mesh, the worse the tear.
+    const fifth = top[4]?.[1] ?? 0;
+    const kept = top
+      .slice(0, 4)
+      .map(([j, w]): [number, number] => [j, w - fifth])
+      .filter(([, w]) => w > 0);
     const total = kept.reduce((s, [, w]) => s + w, 0) || 1;
     kept.forEach(([j, w], k) => {
       joints[v * 4 + k] = j;
       weights[v * 4 + k] = w / total;
     });
     if (kept.length === 0) {
-      joints[v * 4] = 0;
+      joints[v * 4] = top[0]?.[0] ?? 0;
       weights[v * 4] = 1;
     }
   }
