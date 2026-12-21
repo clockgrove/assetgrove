@@ -623,13 +623,9 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
   }
 });
 
-test("a gs:// or az:// store refuses an unallowed proxy with no key held: its index data and credentials could be redirected", async () => {
+test("a GroveIndex server store refuses an unallowed proxy with no key held: its index data and credentials could be redirected", async () => {
   for (const store of [
-    { uri: "gs://synthetic-bucket/index", credentialsEnv: { serviceAccountKey: "SYNTHETIC_SA" } },
-    {
-      uri: "az://synthetic-container/index",
-      credentialsEnv: { accountName: "SYNTHETIC_ACCOUNT", accountKey: "SYNTHETIC_KEY" },
-    },
+    { uri: "https://index.invalid/v1", credentialsEnv: { serverKey: "SYNTHETIC_KEY" } },
   ]) {
     const env: NodeJS.ProcessEnv = {
       ...cleanEnv(),
@@ -684,7 +680,7 @@ test("AWS variables are refused only with an s3:// search store", () => {
   for (const name of ["AWS_REGION", "AWS_PROFILE", "AWS_ACCESS_KEY_ID"]) {
     const env = { [name]: "synthetic" };
     assert.deepEqual(refusedVariables([], env, uses(undefined, {})), []);
-    assert.deepEqual(refusedVariables([], env, uses("gs://bucket/index", {})), []);
+    assert.deepEqual(refusedVariables([], env, uses("https://index.invalid/v1", {})), []);
     assert.deepEqual(refusedVariables([], env, uses("s3://bucket/index", {})), [name]);
     assert.deepEqual(
       refusedVariables([bindingOf(name, "synthetic")!], env, uses("s3://bucket/index", {})),
@@ -717,7 +713,7 @@ test("TLS and proxy variables are refused whatever is configured while a key is 
   const env = { HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca.pem" };
   const both = ["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"];
   assert.deepEqual(refusedVariables([], env, uses(undefined, {})), both);
-  for (const uri of ["s3://bucket/index", "gs://bucket/index", "az://container/index"])
+  for (const uri of ["s3://bucket/index", "https://index.invalid/v1"])
     assert.deepEqual(refusedVariables([], env, uses(uri, {}, false)), both, uri);
   assert.deepEqual(refusedVariables([], env, uses(undefined, { anthropic: {} }, false)), []);
   assert.deepEqual(

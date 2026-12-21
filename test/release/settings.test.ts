@@ -542,6 +542,7 @@ test("a /2 file with a full search block loads with defaults filled", () => {
       uri: "s3://bucket/prefix",
       options: { endpoint: "https://acct.r2.cloudflarestorage.com", region: "auto" },
       credentialsEnv: { accessKeyId: "AG_R2_KEY_ID", secretAccessKey: "AG_R2_SECRET" },
+      embeds: "here",
       writer: true,
     },
     embedder: "scripted",
@@ -557,17 +558,66 @@ test("a /2 file with a full search block loads with defaults filled", () => {
     nearMatch: true,
     folders: [],
   });
-  assert.deepEqual(
+});
+
+test("a GroveIndex server URL with a serverKey variable loads, embedding here by default", () => {
+  const store = (extra: object = {}) =>
     load({
       format: FORMAT,
-      search: { store: { uri: "gs://b/p", credentialsEnv: { serviceAccountKey: "AG_GCS_KEY" } } },
-    }).search?.store,
-    {
-      uri: "gs://b/p",
-      options: {},
-      credentialsEnv: { serviceAccountKey: "AG_GCS_KEY" },
-      writer: false,
-    },
+      search: {
+        store: {
+          uri: "https://idx.example.com/v1",
+          credentialsEnv: { serverKey: "AG_IDX_KEY" },
+          ...extra,
+        },
+      },
+    }).search?.store;
+  assert.deepEqual(store(), {
+    uri: "https://idx.example.com/v1",
+    options: {},
+    credentialsEnv: { serverKey: "AG_IDX_KEY" },
+    embeds: "here",
+    writer: false,
+  });
+  assert.equal(store({ embeds: "server" })?.embeds, "server");
+});
+
+test("a server store refuses a key in the file, a credentialed or queried URL, plain http off loopback, options, and embeds on s3://", () => {
+  const store = (uri: string, rest: object) =>
+    load({
+      format: FORMAT,
+      search: { store: { uri, credentialsEnv: { serverKey: "K" }, ...rest } },
+    });
+  assert.throws(() => store("https://idx.example.com", { apiKey: "secret" }), invalid());
+  assert.throws(
+    () => store("https://u:p@idx.example.com", {}),
+    invalid(/user name, password or query/),
+  );
+  assert.throws(
+    () => store("https://idx.example.com/?k=1", {}),
+    invalid(/user name, password or query/),
+  );
+  assert.throws(() => store("http://idx.example.com", {}), invalid(/https, or http on a loopback/));
+  assert.equal(store("http://127.0.0.1:8080", {}).search?.store?.uri, "http://127.0.0.1:8080");
+  assert.throws(
+    () => store("https://idx.example.com", { options: { region: "auto" } }),
+    invalid(/options/),
+  );
+  assert.throws(() => store("gs://b/p", {}), invalid());
+  assert.throws(() => store("az://b/p", {}), invalid());
+  assert.throws(
+    () =>
+      load({
+        format: FORMAT,
+        search: {
+          store: {
+            uri: "s3://b/p",
+            credentialsEnv: { accessKeyId: "K", secretAccessKey: "S" },
+            embeds: "server",
+          },
+        },
+      }),
+    invalid(/embeds/),
   );
 });
 
@@ -578,27 +628,22 @@ test("a remote store must name the credential variables its scheme reads, and on
       search: { store: { uri, ...(credentialsEnv && { credentialsEnv }) } },
     });
   assert.throws(() => store("s3://b/p"), invalid(/search\.store\.credentialsEnv/));
-  assert.throws(() => store("gs://b/p"), invalid(/search\.store\.credentialsEnv/));
+  assert.throws(() => store("https://idx.example.com"), invalid(/search\.store\.credentialsEnv/));
   assert.throws(
     () => store("s3://b/p", { accessKeyId: "K" }),
     invalid(/credentialsEnv for a s3:\/\/ store .*missing secretAccessKey/),
   );
   assert.throws(
-    () => store("gs://b/p", { accessKeyId: "K", secretAccessKey: "S" }),
-    invalid(
-      /credentialsEnv for a gs:\/\/ store names serviceAccountKey; missing serviceAccountKey/,
-    ),
+    () => store("https://idx.example.com", { accessKeyId: "K", secretAccessKey: "S" }),
+    invalid(/credentialsEnv for a https:\/\/ store names serverKey; missing serverKey/),
   );
   assert.throws(
-    () => store("az://b/p", { accountName: "N", accountKey: "K", sessionToken: "T" }),
-    invalid(/credentialsEnv for a az:\/\/ store .*sessionToken is not one/),
+    () => store("https://idx.example.com", { serverKey: "K", sessionToken: "T" }),
+    invalid(/credentialsEnv for a https:\/\/ store .*sessionToken is not one/),
   );
   assert.deepEqual(
-    store("az://b/p", { accountName: "N", accountKey: "K" }).search?.store?.credentialsEnv,
-    {
-      accountName: "N",
-      accountKey: "K",
-    },
+    store("https://idx.example.com", { serverKey: "K" }).search?.store?.credentialsEnv,
+    { serverKey: "K" },
   );
   assert.deepEqual(
     store("s3://b/p", { accessKeyId: "K", secretAccessKey: "S", sessionToken: "T" }).search?.store
@@ -626,8 +671,8 @@ test("a store option other than endpoint and region is refused, naming the field
   }
 });
 
-test("a store uri that is not s3, gs or az is refused", () => {
-  for (const uri of ["https://b/p", "file:///tmp/x", "s3://", "b/p"]) {
+test("a store uri that is not s3:// or a server URL is refused", () => {
+  for (const uri of ["gs://b/p", "az://b/p", "file:///tmp/x", "s3://", "b/p"]) {
     assert.throws(
       () =>
         load({

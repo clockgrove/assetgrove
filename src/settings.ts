@@ -114,16 +114,18 @@ const allowedVariableSchema = z
 const storeSchema = z.strictObject({
   uri: z
     .string()
-    .refine((uri) => /^(s3|gs|az):\/\/\S+$/.test(uri), "must be an s3://, gs:// or az:// URI"),
+    .refine(
+      (uri) => /^(s3|https?):\/\/\S+$/.test(uri),
+      "must be an s3:// URI or a GroveIndex server's https:// URL",
+    ),
   options: z.strictObject({ endpoint: z.url().optional(), region: name.optional() }).optional(),
   credentialsEnv: z.strictObject({
     accessKeyId: envName.optional(),
     secretAccessKey: envName.optional(),
     sessionToken: envName.optional(),
-    serviceAccountKey: envName.optional(),
-    accountName: envName.optional(),
-    accountKey: envName.optional(),
+    serverKey: envName.optional(),
   }),
+  embeds: z.enum(["here", "server"]).optional(),
   writer: z.boolean().optional(),
 });
 
@@ -371,34 +373,37 @@ export interface StoreCredentialsEnv {
   accessKeyId?: string;
   secretAccessKey?: string;
   sessionToken?: string;
-  /** gs://: a variable holding the service account key JSON. */
-  serviceAccountKey?: string;
-  /** az:// */
-  accountName?: string;
-  accountKey?: string;
+  /** A GroveIndex server: the variable holding its API key. */
+  serverKey?: string;
 }
 
 /** Per URI scheme, the credential fields a store must name and those it may also name. */
 export const STORE_CREDENTIALS: Record<
-  "s3" | "gs" | "az",
+  "s3" | "https" | "http",
   { required: (keyof StoreCredentialsEnv)[]; optional: (keyof StoreCredentialsEnv)[] }
 > = {
   s3: { required: ["accessKeyId", "secretAccessKey"], optional: ["sessionToken"] },
-  gs: { required: ["serviceAccountKey"], optional: [] },
-  az: { required: ["accountName", "accountKey"], optional: [] },
+  https: { required: ["serverKey"], optional: [] },
+  http: { required: ["serverKey"], optional: [] },
 };
 
 /** A shared remote search store (design sections 7.2 and 7.8). */
 export interface SearchStoreSettings {
-  /** `s3://`, `gs://` or `az://`. */
+  /** `s3://`, or a GroveIndex server's `https://` URL (`http://` on a loopback host). */
   uri: string;
-  /** The only object-store options Lance is given. */
+  /** s3:// only. */
   options: { endpoint?: string; region?: string };
   /**
    * The names of the variables holding the store's credentials, never the values; the fields
    * follow the URI's scheme (STORE_CREDENTIALS).
    */
   credentialsEnv: StoreCredentialsEnv;
+  /**
+   * A GroveIndex server only. "here" (default): Assetgrove embeds and sends vectors, fields and
+   * text, never media; "server": the server embeds and receives the image views it does not
+   * already hold.
+   */
+  embeds: "here" | "server";
   /** True on the one machine that builds the shared index; false makes the store read-only here. */
   writer: boolean;
 }
@@ -655,6 +660,7 @@ function completeSearch(search: NonNullable<SettingsFile["search"]>): SearchSett
         uri: store.uri,
         options: store.options ?? {},
         credentialsEnv: store.credentialsEnv,
+        embeds: store.embeds ?? "here",
         writer: store.writer ?? false,
       },
     }),
@@ -673,6 +679,35 @@ function checkSearch(file: SettingsFile, path: string): void {
     // Every remote store is handed its credentials explicitly, in the fields its scheme reads, so
     // the object store never falls back to credentials it finds on the machine.
     const scheme = store.uri.slice(0, store.uri.indexOf(":")) as keyof typeof STORE_CREDENTIALS;
+    if (scheme === "s3") {
+      if (store.embeds !== undefined)
+        throw new SettingsError(
+          `${path}: search.store.embeds is for a GroveIndex server URL, not s3://.`,
+        );
+    } else {
+      let url: URL;
+      try {
+        url = new URL(store.uri);
+      } catch {
+        throw new SettingsError(`${path}: search.store.uri is not a valid URL.`);
+      }
+      const shown = `${url.protocol}//${url.host}${url.pathname}`;
+      if (url.username !== "" || url.password !== "" || url.search !== "") {
+        throw new SettingsError(
+          `${path}: search.store.uri ${shown} carries a user name, password or query; settings never hold a key. Name the variable with credentialsEnv.serverKey.`,
+        );
+      }
+      if (scheme === "http" && !isLoopback(url.hostname)) {
+        throw new SettingsError(
+          `${path}: search.store.uri must be https, or http on a loopback host; got ${shown}.`,
+        );
+      }
+      if (store.options !== undefined) {
+        throw new SettingsError(
+          `${path}: search.store.options is for s3:// stores, not a server URL.`,
+        );
+      }
+    }
     const { required, optional } = STORE_CREDENTIALS[scheme];
     const named = Object.keys(store.credentialsEnv) as (keyof StoreCredentialsEnv)[];
     const missing = required.filter((field) => !named.includes(field));

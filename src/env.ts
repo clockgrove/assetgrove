@@ -195,7 +195,7 @@ export const REFUSED_VARIABLES = [
 export interface EnvUses {
   /** An s3:// search store: the AWS variables its object store reads. */
   s3Store: boolean;
-  /** Any remote search store (s3://, gs:// or az://): index data and its credentials leave the machine. */
+  /** Any remote search store (s3:// or a GroveIndex server): index data and its credentials leave the machine. */
   remoteStore: boolean;
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
@@ -218,7 +218,7 @@ export function envUses(
   const storesS3 = Object.values(settings.storage?.stores ?? {}).some((s) => /^s3:/i.test(s.uri));
   return {
     s3Store: (settings.search?.store?.uri.startsWith("s3://") ?? false) || storesS3,
-    remoteStore: /^(s3|gs|az):\/\//.test(settings.search?.store?.uri ?? "") || storesS3,
+    remoteStore: settings.search?.store !== undefined || storesS3,
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
     keysHeld,
   };

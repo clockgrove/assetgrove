@@ -869,7 +869,10 @@ export function searchSteps(directory: string, settings: Settings): InitStep[] {
     steps.push({
       id: "notice.shared-index",
       status: "notice",
-      detail: `A shared index exposes embeddings to whoever can read the bucket: ${store.uri} will hold the card fields, text, paths and embeddings of every pick and bible reference (never images), readable by anyone with read access to it.`,
+      detail:
+        store.embeds === "server" && /^https?:/.test(store.uri)
+          ? `A shared index exposes your library to the GroveIndex server: ${store.uri} will hold the card fields, text, paths and embeddings of every pick and bible reference and receive the images it does not already hold, readable by anyone with access to it.`
+          : `A shared index exposes embeddings to whoever can read the bucket: ${store.uri} will hold the card fields, text, paths and embeddings of every pick and bible reference (never images), readable by anyone with read access to it.`,
     });
   }
   return steps;

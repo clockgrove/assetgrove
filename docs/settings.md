@@ -57,14 +57,26 @@ Present, `search` defaults to `embedder: "local"`, `model: "siglip2-base"`, `can
 
 - `embedder`: `local`, `scripted` (tests) or `route` (hosted, below).
 - `folders`: absolute folders whose images are indexed beside the library.
-- `store.uri`: a shared remote store, `s3://`, `gs://` or `az://`.
-- `store.options`: only `endpoint` (https, no user name, password or query) and `region`.
-- `store.credentialsEnv` (required): the variables that hold the credentials. `s3://` takes `accessKeyId`, `secretAccessKey` and optional `sessionToken`; `gs://` takes `serviceAccountKey` (the key JSON); `az://` takes `accountName` and `accountKey`.
+- `store`: a shared remote store ([Shared search store](#shared-search-store)).
+
+**Hosted embeddings** (`embedder: "route"`) go through the `embeddings` role (or `routes.embed`), whose adapter needs the `embed` capability. On the gateway only a Google multimodal model, such as `google/gemini-embedding-2`, qualifies. The provider receives every indexed image and every query, and `search index` and `find` become paid requests ([search commands](../packages/assetgrove-search/skills/assetgrove-search/references/commands.md)). `find --outliers` is paid under every embedder, for its `style-outlier` decisions. An index built by another embedder exits 2 `embedder_changed` until `search index --rebuild`.
+
+### Shared search store
+
+`store.uri` is `s3://`, or a GroveIndex server's `https://` URL (`http://` on a loopback host). The URL carries no user name, password or query. `gs://` and `az://` are refused.
+
+- `store.credentialsEnv` (required): the variables that hold the credentials. `s3://` takes `accessKeyId`, `secretAccessKey` and optional `sessionToken`; a server takes `serverKey`, the variable holding its API key. A key in the file is refused, as everywhere.
+- `store.options` (`s3://` only): `endpoint` (https, no user name, password or query) and `region`.
+- `store.embeds` (server only): `here` (default) or `server`.
 - `store.writer`: `true` on the one machine that builds the shared index. Default `false`, read-only here.
 
 The store gets only the named credentials, never ones found on the machine. A named variable that is unset exits 2 `settings_invalid`.
 
-**Hosted embeddings** (`embedder: "route"`) go through the `embeddings` role (or `routes.embed`), whose adapter needs the `embed` capability. On the gateway only a Google multimodal model, such as `google/gemini-embedding-2`, qualifies. The provider receives every indexed image and every query, and `search index` and `find` become paid requests ([search commands](../packages/assetgrove-search/skills/assetgrove-search/references/commands.md)). `find --outliers` is paid under every embedder, for its `style-outlier` decisions. An index built by another embedder exits 2 `embedder_changed` until `search index --rebuild`.
+What leaves the machine:
+
+- `s3://`: the shared index's rows go to the bucket, the vectors, card text and fields of every pick and reference.
+- Server, `embeds: "here"`: Assetgrove sends each pick's and reference's id, address, card text, fields and vectors, and the server key in the Authorization header. Never media bytes. Each find sends the server its words and vectors.
+- Server, `embeds: "server"`: it also sends the image views the server does not already hold, base64. The server embeds them, and the words and example images of each find.
 
 ## Content credentials
 
