@@ -990,6 +990,26 @@ Shows one run: its `request`, `state`, `record` and each journaled call's operat
 
 MCP tool: `runs_show`, arguments `run`, `runs`.
 
+### `runs push`
+
+```text
+runs push <r-16hex> [--runs <dir>] [--json]
+```
+
+Archive a run from the runs directory to the separate `storage.runs` store. Only push a run the user wants to share, including prompts and unpicked candidates. Existing media is reused.
+
+MCP tool: `runs_push`, arguments `run`, `runs`.
+
+### `runs fetch`
+
+```text
+runs fetch <r-16hex> [--runs <dir>] [--json]
+```
+
+Restore an archived run from `storage.runs` into a new directory under `--runs`. Read and list access suffice. Pass the restored directory to `pick`.
+
+MCP tool: `runs_fetch`, arguments `run`, `runs`.
+
 ### `status`
 
 ```text

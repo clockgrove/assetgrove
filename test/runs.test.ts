@@ -1,5 +1,7 @@
 import "./fixtures/env.ts";
-import { approve, approveProfile, ledgerPath } from "./fixtures/env.ts";
+import { gitTarget } from "./fixtures/git.ts";
+import { PROFILE_PRESETS } from "../src/init.ts";
+import { writeSettings, approve, approveProfile, ledgerPath } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs, { existsSync } from "node:fs";
@@ -751,4 +753,73 @@ test("a run lock another thread of this process holds is live from this thread",
   } finally {
     await thread.terminate();
   }
+});
+
+test("only runs push archives a staged run and a read-only fetch restores identical pick bytes", async () => {
+  const archive = await tempDir("run-archive-");
+  const configure = (access: string) =>
+    writeSettings({
+      storage: {
+        runs: { use: "archive" },
+        stores: { archive: { uri: pathToFileURL(archive).href, auth: { kind: "local" }, access } },
+      },
+    });
+  configure("read-write");
+  const first = await stageRequest();
+  const second = await stageRequest();
+  // A GLB is handed off byte for byte. PNG hand-offs get a fresh C2PA signature per pick.
+  const script = join(root, "test", "fixtures", "model3d-script.ts");
+  approve(script);
+  await writeStyleBible(first.bible, {
+    ...first.world.bible,
+    references: [{ path: "refs/den.png", role: "turnaround-front", subject: "den", view: "front" }],
+  });
+  await writeFile(first.profile, JSON.stringify(PROFILE_PRESETS["model-3d"]!()));
+  await writeFile(
+    first.spec,
+    JSON.stringify({ kind: "prop-3d", assetId: "den", subject: "den", heightM: 1 }),
+  );
+  const staged = await cli([
+    "stage",
+    ...first.flags,
+    "--candidates",
+    "1",
+    "--provider-script",
+    script,
+    "--json",
+  ]);
+  assert.equal(staged.code, 0, staged.stdout);
+  const run = doc(staged).runId as string;
+  async function pick({ runs, world }: typeof first) {
+    const target = gitTarget(fs.realpathSync(world.targetDir));
+
+    const result = await cli([
+      "pick",
+      "--run",
+      join(runs, run),
+      "--candidate",
+      "c1",
+      "--target",
+      target,
+      "--json",
+    ]);
+    assert.equal(result.code, 0, result.stdout);
+    const picked = doc(result);
+    assert.ok(picked.library);
+    return readFile(picked.mediaPath);
+  }
+  const original = await pick(first);
+  assert.deepEqual(await readdir(archive), []);
+  const push = ["runs", "push", run, "--runs", first.runs, "--json"];
+  const pushed = await cli(push);
+  assert.equal(pushed.code, 0, pushed.stdout);
+  assert.equal((await readdir(join(archive, "runs", run, "sha256"))).length, 1);
+  configure("read");
+  assert.equal(doc(await cli(push)).error.code, "storage_denied");
+  await rm(first.world.dir, { recursive: true, force: true });
+  const fetched = await cli(["runs", "fetch", run, "--runs", second.runs, "--json"]);
+  assert.equal(fetched.code, 0, fetched.stdout);
+  assert.deepEqual(await pick(second), original);
+  const { tools } = await (await connect()).listTools();
+  for (const name of ["runs_push", "runs_fetch"]) assert.ok(tools.some((t) => t.name === name));
 });

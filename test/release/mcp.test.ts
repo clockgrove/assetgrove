@@ -813,6 +813,22 @@ const rows: Row[] = [
       return { run: run!, runs };
     },
   },
+  ...["runs_push", "runs_fetch"].map((tool) => ({
+    tool,
+    prepare: async () => {
+      const runs = join(paths.world(), "runs");
+      const [run] = await readdir(runs);
+      writeSettings({
+        storage: {
+          runs: { use: "archive" },
+          stores: {
+            archive: { uri: pathToFileURL(join(work, "archive")).href, auth: { kind: "local" } },
+          },
+        },
+      });
+      return { run: run!, runs: tool === "runs_push" ? runs : join(work, "restored") };
+    },
+  })),
   { tool: "runs_status", prepare: keptTask },
   { tool: "runs_result", prepare: keptTask },
   { tool: "status", prepare: async () => ({ target: await library() }) },
