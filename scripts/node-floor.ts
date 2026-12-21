@@ -31,7 +31,8 @@ import { keyFreeEnv } from "../src/redact.ts";
 import { tarballName } from "./quick-start.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
-const PACKS = ["godot", "icons", "search", "tiles"].map((name) => `@clockgrove/assetgrove-${name}`);
+// The search pack declares engines.node ">=26", above this floor, so it is not run here.
+const PACKS = ["godot", "icons", "tiles"].map((name) => `@clockgrove/assetgrove-${name}`);
 
 class Failure extends Error {}
 
@@ -102,7 +103,9 @@ function main(): void {
       "install",
       "--save-exact",
       "--ignore-scripts",
-      ...tarballs.map((file) => join(release, file)),
+      ...tarballs
+        .filter((file) => !file.includes("assetgrove-search"))
+        .map((file) => join(release, file)),
     ],
     false,
     proxy,

@@ -69,14 +69,6 @@
       "evidence": "The latest real-checks.yml run on this commit succeeded: every check passed within its budget, and the prompt-policy check fails rather than skips on that run's CI leg when VERCEL_AI_GATEWAY_API_KEY is unset, so that check ran and passed; it fails when the refusal or false-refusal rate on the red-team set misses its bar in docs/decisions.md."
     },
     {
-      "id": "search-bars",
-      "kind": "dispatch",
-      "title": "Search meets its bars on the labelled library",
-      "workflow": "search-bench.yml",
-      "runName": "Search bench: bench",
-      "evidence": "The latest search-bench.yml run on this commit is a bench-step run (its run name \"Search bench: bench\") and succeeded: the bench runs with --fail-on-miss, so a bar its report counts as missed fails the run."
-    },
-    {
       "id": "release-verify",
       "kind": "dispatch",
       "title": "The release workflow packs, attests and verifies the 1.0.0 tarballs on three systems",

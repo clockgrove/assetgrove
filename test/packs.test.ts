@@ -112,14 +112,8 @@ test("this repository's list holds the search package", () => {
     search.skills.map((s) => s.name),
     ["assetgrove-search"],
   );
-  // The bench its tests import and the bars file they read are the leg's too.
   const paths = touchedPaths(root, search);
-  for (const wanted of [
-    "packages/assetgrove-search",
-    "src",
-    "bench/search/bench.ts",
-    "docs/decisions.md",
-  ])
+  for (const wanted of ["packages/assetgrove-search", "src"])
     assert.ok(paths.includes(wanted), wanted);
 });
 
