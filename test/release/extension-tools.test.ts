@@ -18,7 +18,7 @@ import { failureOutcome } from "../../src/commands/result.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { toolRunner, type ToolResult, type ToolRunner } from "../../src/extension/tools.ts";
 import type { RegisteredTool } from "../../src/extensions/registry.ts";
-import { writeToTarget } from "../../src/handoff.ts";
+import { preflightPick, writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type {
@@ -388,6 +388,7 @@ const provenance: Provenance = {
 async function toolHandoff(to: string, script: string): Promise<TargetWrite> {
   const preset: HandoffPreset = {
     name: "tooler:build",
+    requiredTools: ["tooler:node"],
     optionsSchema: z.strictObject({}),
     write: async (ctx) => {
       const ran = await ctx.run!("tooler:node", {
@@ -435,6 +436,34 @@ async function toolHandoff(to: string, script: string): Promise<TargetWrite> {
     targetDir: await project(),
   };
 }
+
+test("pick checks a required tool setting only for an applicable preset without running it", async () => {
+  const { script, marker } = await packScript();
+  const { profile, spec, targetDir, registry, output } = await toolHandoff(
+    "engine/seen.json",
+    script,
+  );
+  assert.ok(registry);
+  const declared = tools(process.execPath);
+  declared.get("tooler:node")!.settings = {};
+  const check = () =>
+    preflightPick(profile, spec, targetDir, loadSettings(), { ...registry, tools: declared }, [
+      {
+        id: "c1",
+        file: "c1.png",
+        mediaType: output.mediaType,
+        extension: "png",
+        fields: output.fields,
+        sha256: "a".repeat(64),
+        reasons: [],
+        provenance,
+      },
+    ]);
+  await assert.rejects(check(), { code: "command_refused" });
+  profile.handoff![1]!.kinds = ["other"];
+  await check();
+  assert.equal(await runs(marker), 0);
+});
 
 test("a preset's tool output reaches the target only through the hand-off's path checks", async () => {
   const { script } = await packScript();

@@ -402,7 +402,7 @@ Delegation answers a confirmation by the agent's own call, for the scopes in `de
 
 ### Pick checks and previews
 
-Before asking, pick checks the effective profile’s hand-off presets, extensions, required settings and target for every entry. This avoids saving a choice that cannot be used. If a later step fails, the same unchanged request can reuse its saved choice.
+Before asking, pick checks the effective profile’s hand-off presets, extensions, required settings and target for every entry. A preset lists its unconditional tool dependencies in `requiredTools` so pick can check their executable settings without running them. This avoids saving a choice that cannot be used. If a later step fails, the same unchanged request can reuse its saved choice.
 
 The agent sends run previews before asking, including the staged master for a sound. Assetgrove cannot know what reached the person. The terminal prints paths, and the form names files in the run previews. Even when the names overflow, the form says to ask for any missing previews.
 

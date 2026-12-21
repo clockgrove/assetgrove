@@ -55,7 +55,7 @@ import { validatorCommand } from "./validator-command.ts";
 import { validatorDecision, type ValidatorContext } from "./validator-decision.ts";
 import type { Script } from "./gateway/scripted.ts";
 import { manifestPreset } from "./handoff/presets/manifest.ts";
-import { presetToolRunner } from "./extension/tools.ts";
+import { checkPresetTools, presetToolRunner } from "./extension/tools.ts";
 import type { ToolRunner, ToolStep } from "./extension/tools.ts";
 import { GLB_MEDIA_TYPE } from "./model3d/glb.ts";
 import { shapeModelHandoff } from "./model3d/handoff.ts";
@@ -995,7 +995,8 @@ export async function preflightPick(
   registry: PresetRegistry | undefined,
   candidates: readonly StagedCandidate[],
 ): Promise<void> {
-  handoffPresets(profile, spec, registry);
+  const { presets } = handoffPresets(profile, spec, registry);
+  for (const { preset } of presets) checkPresetTools(preset, registry?.tools);
   checkLayout(profile, spec);
   const guard = targetGuard(targetDir, settings, profile.validator?.command);
   if (existsSync(targetDir) && !statSync(targetDir).isDirectory())
