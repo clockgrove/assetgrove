@@ -100,18 +100,9 @@ test("stage keeps a dense thick quadruped within 4x stretch through idle, walk a
   );
   const result = await cli([
     "stage",
-    "--spec",
-    spec,
-    "--bible",
-    bible,
-    "--profile",
-    profile,
-    "--runs",
-    join(dir, "runs"),
-    "--candidates",
-    "1",
-    "--provider-script",
-    script,
+    ...["--spec", spec, "--bible", bible, "--profile", profile],
+    ...["--runs", join(dir, "runs"), "--candidates", "1"],
+    ...["--provider-script", script],
     "--json",
   ]);
   const run = JSON.parse(result.stdout);
