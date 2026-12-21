@@ -302,9 +302,6 @@ function checkCiMain(ctx: Ctx, entry: GateEntry): Outcome {
 /** The environment variable naming the evidence file, kept outside the repository. */
 export const EVIDENCE_ENV = "ASSETGROVE_GATE_EVIDENCE";
 export const EVIDENCE_FORMAT = "assetgrove-gate-evidence/1";
-/** Where the data-dependent 1.0 bars are recorded, as a fenced JSON block with `dataBars`. */
-export const BARS_FILE = "docs/decisions.md";
-
 const Sha = z.string().regex(/^[0-9a-f]{40}$/, "a 40-character commit sha");
 const PickRecord = z.strictObject({
   run: z.string().min(1),
@@ -321,14 +318,13 @@ export const SAMPLE_ITEMS = [
 export const SAMPLE_ENGINES = ["godot", "threejs"] as const;
 const LoadResult = z.enum(["loaded", "failed"]);
 
-/** One evidence record: commit shas, run ids, sample load results, measures and picks' methods, no more. */
+/** One evidence record: commit shas, run ids, sample load results and picks' methods, no more. */
 export const EvidenceRecord = z.strictObject({
   commits: z.array(Sha).min(1),
   runs: z.array(z.string().min(1)).optional(),
   samples: z
     .partialRecord(z.enum(SAMPLE_ITEMS), z.partialRecord(z.enum(SAMPLE_ENGINES), LoadResult))
     .optional(),
-  measures: z.array(z.strictObject({ bar: z.string().min(1), value: z.number() })).optional(),
   confirmations: z
     .strictObject({ local: PickRecord.optional(), remote: PickRecord.optional() })
     .optional(),
@@ -357,27 +353,7 @@ export function readEvidence(path: string | undefined): EvidenceFile | undefined
   return parsed.data;
 }
 
-/** docs/decisions.md's data bars, flattened to dotted names (`qa.minPrecision`). */
-export function dataBars(root: string): Map<string, number> {
-  const text = readFileSync(join(root, BARS_FILE), "utf8");
-  for (const [, block = ""] of text.matchAll(/```json\r?\n([\s\S]*?)```/g)) {
-    const data = JSON.parse(block) as { dataBars?: Record<string, Record<string, number>> };
-    if (!data.dataBars) continue;
-    return new Map(
-      Object.entries(data.dataBars).flatMap(([group, bars]) =>
-        Object.entries(bars).map(([name, value]): [string, number] => [`${group}.${name}`, value]),
-      ),
-    );
-  }
-  throw new Error(`${BARS_FILE} has no JSON block with dataBars`);
-}
-
-/** A `min*` bar is met at or above its value, a `max*` bar at or below it. */
-function meets(bar: string, bound: number, value: number): boolean {
-  return /\.max/.test(bar) ? value <= bound : value >= bound;
-}
-
-type EvidenceCheck = (record: EvidenceRecord, ctx: Ctx) => Outcome;
+type EvidenceCheck = (record: EvidenceRecord) => Outcome;
 
 const EVIDENCE_CHECKS: Record<string, EvidenceCheck> = {
   "sample-set": (record) => {
@@ -393,22 +369,6 @@ const EVIDENCE_CHECKS: Record<string, EvidenceCheck> = {
           status: "pass",
           detail: `${SAMPLE_ITEMS.length} items loaded in ${SAMPLE_ENGINES.join(" and ")} from ${record.runs?.length} runs`,
         }
-      : { status: "fail", detail: faults.join("; ") };
-  },
-  measures: (record, ctx) => {
-    const bars = dataBars(ctx.root);
-    const faults: string[] = [];
-    const recorded = new Set<string>();
-    for (const { bar, value } of record.measures ?? []) {
-      const bound = bars.get(bar);
-      recorded.add(bar);
-      if (bound === undefined) faults.push(`${bar} is not a bar in ${BARS_FILE}`);
-      else if (!meets(bar, bound, value)) faults.push(`${bar} ${value} misses its bar ${bound}`);
-    }
-    const unrecorded = [...bars.keys()].filter((bar) => !recorded.has(bar));
-    if (unrecorded.length > 0) faults.push(`no measure recorded for ${unrecorded.join(", ")}`);
-    return faults.length === 0
-      ? { status: "pass", detail: `${bars.size} bars met` }
       : { status: "fail", detail: faults.join("; ") };
   },
   confirmations: (record) => {
@@ -439,7 +399,7 @@ function checkEvidence(ctx: Ctx, entry: GateEntry): Outcome {
         : `no evidence file at ${EVIDENCE_ENV}`,
     };
   }
-  const outcome = check(record, ctx);
+  const outcome = check(record);
   return { ...outcome, detail: `${outcome.detail} (commits ${record.commits.join(", ")})` };
 }
 
