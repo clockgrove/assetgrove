@@ -7,7 +7,10 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
-import { gatewayAdapter } from "../../src/providers/adapter.ts";
+import { createServer } from "node:http";
+import { json } from "node:stream/consumers";
+import { VercelGateway } from "../../src/gateway/vercel.ts";
+import { fluxStill, imageOutputRows, viaSettings, type Row } from "../fixtures/image-routes.ts";
 import { languageImageSettings } from "../../src/image-model.ts";
 import {
   imagePricingForecastUsd,
@@ -21,7 +24,7 @@ import {
   GATEWAY_MODEL_ROUTES,
   GPT_IMAGE_2_PRICING,
   OPENAI_DEFAULT_ROUTES,
-  resolveRoute,
+  type Routes,
   roleOf,
   type Route,
 } from "../../src/routes.ts";
@@ -166,15 +169,6 @@ test("outside a candidate check, an image whose pixels differ from what was aske
   ]);
 });
 
-const gateway = [{ id: "gateway", adapter: gatewayAdapter }];
-/** The `operation` route of settings whose `field` entry `key` routes to the gateway. */
-const viaSettings = (operation: string, route: object, field = "routes", key = operation) =>
-  resolveRoute(
-    { routes: {}, roles: {}, [field]: { [key]: { provider: "gateway", ...route } } },
-    operation,
-    gateway,
-  );
-
 test("a gpt-image-2 route built from settings still asks high quality, its other output options and a size", () => {
   const model = "openai/gpt-image-2";
   const changedPair = viaSettings("edit", { model, estimatedCostUsd: 0.25 });
@@ -271,3 +265,72 @@ test("a low-thinking call sends and records its level beside the thinking tokens
     [["thinkingLevel", "low", "high", "reported"]],
   );
 });
+
+async function imageRequest(row: Omit<Row, "label">) {
+  const { operation, route, prompt, references, mismatch } = row;
+  const flux = route === fluxStill;
+  const model = flux ? "bfl/flux-3-image-klein" : "openai/gpt-image-2";
+  const size = flux ? "768x768" : "1024x1024";
+  const quality = mismatch ? "auto" : "high";
+  const options = { quality, background: "opaque", outputFormat: "png" };
+  const raster = flux ? createRaster(768, 768) : createRaster(1024, 1024);
+  raster.data.fill(255);
+  const reported = flux ? undefined : { size, ...options, quality: mismatch ? "low" : "high" };
+  const requests: unknown[] = [];
+  await using server = createServer(async (req, res) => {
+    const body = (await json(req)) as Record<string, unknown>;
+    requests.push([req.url, req.headers["ai-model-id"], body["size"], body["providerOptions"]]);
+    const providerMetadata = {
+      gateway: { cost: "0.01", generationId: "gen_image" },
+      ...(!flux && { openai: { images: [reported] } }),
+    };
+    res.setHeader("content-type", "application/json");
+    const images = [Buffer.from(encodePng(raster)).toString("base64")];
+    res.end(JSON.stringify({ images, providerMetadata }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const adapter = "vercel-ai-gateway";
+  const provider = new VercelGateway({
+    apiKey: "test-key",
+    baseURL: `http://127.0.0.1:${address.port}/v4/ai`,
+    billing: {
+      adapter,
+      providerId: "gateway",
+      paid: false,
+      settle: "reported",
+      reconcile: "lookup",
+    },
+  });
+  const routes: Routes = { ...defaultRoutes, [operation]: route };
+  const caller = new Caller({ provider, providerName: "gateway", budget: new Budget(10), routes });
+  const call = caller.image(operation, prompt, references, 7);
+  if (mismatch) {
+    const error = await call.catch((e: unknown) => e);
+    assert.ok(error instanceof OutputSettingsError);
+    assert.deepEqual(error.mismatches, [
+      { setting: "quality", asked: "auto", returned: "low", source: "reported" },
+    ]);
+    assert.deepEqual(caller.records[0]?.output?.mismatches, error.mismatches);
+  } else await call;
+  const sent = flux ? {} : { openai: options };
+  assert.deepEqual(requests, [["/v4/ai/image-model", model, size, sent]]);
+  assert.deepEqual(caller.records[0]?.output?.requested, flux ? { size } : { size, ...options });
+  assert.deepEqual(caller.records[0]?.output?.reported, reported);
+}
+
+test("a configured Flux Klein still calls the gateway image API", () =>
+  imageRequest({ operation: "still", route: fluxStill, prompt: "apple", references: [] }));
+
+test("gateway GPT Image sends and records size and each output option for every live operation", async () => {
+  const rows = imageOutputRows.filter((r) => !r.direct && r.reports && !r.mismatch);
+  assert.deepEqual(
+    rows.map((r) => r.operation),
+    ["still", "sheet", "turnaround", "lookdev"],
+  );
+  for (const row of rows) await imageRequest(row);
+});
+
+test("gateway GPT Image refuses quality auto reported as low and records both", () =>
+  imageRequest(imageOutputRows.find((r) => r.mismatch)!));
