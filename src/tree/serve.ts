@@ -32,11 +32,6 @@ import type { Project } from "./project.ts";
 import { canonicalAddress, readTree } from "./read.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import type { KindTraits } from "../frames.ts";
-import { parseSearchPath, searchTemplates } from "./search.ts";
-import type { PathQuery } from "./search.ts";
-
-/** Runs a find for a search path: the same call as the `find` command, without a sheet. */
-export type SearchRunner = (query: PathQuery) => Promise<Record<string, unknown>>;
 
 /** The most entries one `resources/list` page returns. */
 export const LIST_PAGE = 200;
@@ -46,7 +41,7 @@ const LIBRARY_WRITERS: ReadonlySet<string> = new Set(["pick", "write_families"])
 
 /**
  * The JSON-RPC error a refused read answers with: Invalid Params, carrying the CLI's code. An
- * error with a code of the exit table (a search slot's refusal, say) keeps it, and its hint, if it
+ * error with a code of the exit table keeps it, and its hint, if it
  * has one, follows the message.
  */
 function readError(error: unknown, uri: string): ProtocolError {
@@ -82,20 +77,12 @@ export class TreeServer {
   /** The fingerprint steps, one at a time. */
   private queue: Promise<void> = Promise.resolve();
 
-  private readonly search: SearchRunner | undefined;
   /** The loaded kinds' `frames` traits, which a strip kind's thumbnails read; core's when absent. */
   private readonly traits: KindTraits;
 
-  /** `search` is given only while a loaded extension fills the search slot. */
-  constructor(
-    dir: string,
-    stateDir: string,
-    search?: SearchRunner,
-    traits: KindTraits = CORE_REGISTRY,
-  ) {
+  constructor(dir: string, stateDir: string, traits: KindTraits = CORE_REGISTRY) {
     this.dir = dir;
     this.stateDir = stateDir;
-    this.search = search;
     this.traits = traits;
   }
 
@@ -299,7 +286,6 @@ export class TreeServer {
           template("by-subject/{subject}/", "the assets of a subject", "application/json"),
           template("by-tag/{tag}/", "the assets with a tag", "application/json"),
           template("runs/{run}/{candidate}", "a run's candidate", "application/json"),
-          ...(this.search ? searchTemplates(base) : []),
         ],
       };
     });
@@ -328,15 +314,6 @@ export class TreeServer {
                 await this.candidateLinks(join(project.runsDir, run));
           }
           return await this.candidateRead(uri);
-        }
-        const path = this.search && parseSearchPath(uri, (await this.project()).library.game);
-        if (path && this.search) {
-          const document = { address: path.address, ...(await this.search(path.query)) };
-          return {
-            contents: [
-              { uri: path.address, mimeType: "application/json", text: JSON.stringify(document) },
-            ],
-          };
         }
         const result = await readTree(await this.project(), uri, this.traits);
         return { contents: result.contents };

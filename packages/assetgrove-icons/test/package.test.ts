@@ -1,5 +1,5 @@
 /**
- * The release candidate's tarball (as the search pack's): the package packs at its
+ * The release candidate's tarball: the package packs at its
  * version with its compiled dist/, and its skill and nothing else, and the
  * entry core loads imports from the packed files with type stripping off, as Node runs a package
  * under node_modules.

@@ -8,7 +8,6 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import type { Route } from "../routes.ts";
 import { chooseStyleReferences } from "../style-references.ts";
-import { nearMatchFailure, nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import type { AssetSpec } from "../types.ts";
 import type { Routes } from "../routes.ts";
 import type { StyleReferenceChoice } from "../style-references.ts";
@@ -19,7 +18,7 @@ import {
   plannedReferenceHashes,
   withoutLocalStyle,
 } from "../planning.ts";
-import type { GenerationBrief, SavedPlan } from "../planning.ts";
+import type { SavedPlan } from "../planning.ts";
 import { bindingAllows, readConfirmation, writeConfirmation } from "../confirm/records.ts";
 import { sharedTexts, withSharedText } from "../request.ts";
 import type { ConfirmationRecord } from "../types.ts";
@@ -46,23 +45,6 @@ interface ApplyArgs {
   note?: string;
 }
 
-/** The near matches of the spec a saved plan names, with its key pose and identity turnaround. */
-async function savedPlanNearMatches(planPath: string, ctx: RunContext) {
-  try {
-    const saved = JSON.parse(await readFile(planPath, "utf8")) as SavedPlan;
-    const specPath = saved.inputs["spec"]?.path;
-    if (specPath === undefined) throw new Error(`${planPath} names no spec`);
-    const spec = await readJson<AssetSpec>(specPath);
-    const references = await subjectReferencePaths(spec, saved.inputs["bible"]?.path);
-    const briefPath = saved.inputs["brief"]?.path;
-    const brief =
-      briefPath === undefined ? undefined : (await readJson<GenerationBrief>(briefPath)).value;
-    return await nearMatchesFor(spec.value, references, ctx, brief);
-  } catch (error) {
-    return await nearMatchFailure(error, ctx);
-  }
-}
-
 /**
  * The style references of the spec a saved plan names, chosen as the plan step chose them. A plan
  * whose files cannot be read has none: the saved-plan check reports it.
@@ -75,7 +57,6 @@ async function savedPlanStyleReferences(
   const none = { references: [], reads: {} };
   let spec: Awaited<ReturnType<typeof readJson<AssetSpec>>>;
   let doc: Awaited<ReturnType<typeof loadBible>>;
-  let queryPaths: string[];
   let own: string[];
   try {
     const saved = JSON.parse(await readFile(planPath, "utf8")) as SavedPlan;
@@ -84,7 +65,6 @@ async function savedPlanStyleReferences(
     if (specPath === undefined || biblePath === undefined) return none;
     spec = await readJson<AssetSpec>(specPath);
     doc = await loadBible(biblePath);
-    queryPaths = await subjectReferencePaths(spec, biblePath);
     own = await plannedReferenceHashes(doc, spec.value, spec.dir);
   } catch {
     return none;
@@ -98,8 +78,6 @@ async function savedPlanStyleReferences(
     operations: ["planned"],
     routes: { planned: routes.still as Route },
     stateDir: ctx.settings.stateDir,
-    queryPaths,
-    ctx,
     own,
   });
 }
@@ -113,10 +91,8 @@ async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     ...(ctx.extensions && { kinds: ctx.extensions }),
   });
-  const near = await savedPlanNearMatches(plan, ctx);
   const choice = await savedPlanStyleReferences(plan, providers.routes, ctx);
   const work: WorkPlan = await buildWorkPlan(applyCommand, args, {
-    near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     ...(Object.keys(choice.reads).length > 0 && { reads: choice.reads }),
     inputs: ["plan"],

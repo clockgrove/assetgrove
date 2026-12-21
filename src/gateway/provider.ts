@@ -173,7 +173,6 @@ export type CallKind =
   | "model"
   | "rig"
   | "animate"
-  | "embed"
   | "audio"
   | "video";
 
@@ -362,7 +361,6 @@ export interface CallTypes {
   image: [ImageRequest, ImageResult];
   vision: [VisionRequest, VisionResult];
   decide: [DecisionRequest, DecisionResult];
-  embed: [EmbedRequest, EmbedResult];
   model: [ModelRequest, ModelResult];
   rig: [RigRequest, ModelResult];
   animate: [AnimateRequest, ModelResult];
@@ -406,11 +404,6 @@ export interface GenerationProvider {
   analyzeImages(request: VisionRequest): Promise<VisionResult>;
   /** A typed decision (Score, Boolean or Choice); providers without decision models leave it out. */
   decide?(request: DecisionRequest): Promise<DecisionResult>;
-  /**
-   * One embedding: an image or a text, in the one vector space the model puts both in. Providers
-   * without the `embed` capability leave it out.
-   */
-  embed?(request: EmbedRequest): Promise<EmbedResult>;
   /** Image-to-3D: a textured model from reference images. Providers without 3D leave it out. */
   generateModel?(request: ModelRequest): Promise<ModelResult>;
   /** Rigs a model the provider made earlier (by its handle) for a gait. */
@@ -430,19 +423,6 @@ export interface GenerationProvider {
    * Core calls it at plan and `doctor`; providers whose plan cannot limit a route leave it out.
    */
   checkAccount?(route?: AccountRoute): Promise<AccountReading>;
-}
-
-export interface EmbedRequest {
-  model: string;
-  /** One image (encoded bytes) or one text. */
-  input: { image: ImageInput } | { text: string };
-  /** The vector width asked for. */
-  dimensions: number;
-  providerOptions?: Record<string, Record<string, unknown>>;
-}
-
-export interface EmbedResult extends ProviderResult {
-  vector: number[];
 }
 
 /** Reference views for image-to-3D, by the view each image shows. */

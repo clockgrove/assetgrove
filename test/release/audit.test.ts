@@ -1,15 +1,14 @@
 /**
  * The set-level audit (design section 8): a tree folder's members scored for style
  * and, where the subject has a lock, for identity; one spend confirmation, a repeat reused with no
- * call; each score's spread and the members beyond the set-consistency bar; advisory scores; search
- * ranking at no cost when the slot is loaded; nothing written into the target.
+ * call; each score's spread and the members beyond the set-consistency bar; advisory scores; nothing written into the target.
  */
 import "../fixtures/env.ts";
-import { approve, ledgerPath, writeSettings, SCRIPTED_LIMIT } from "../fixtures/env.ts";
+import { approve, ledgerPath } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -206,7 +205,6 @@ test("an audit scores the set once, reports the spread and the members beyond th
       ["audit-identity", "advisory"],
     ],
   );
-  assert.equal(audit.outliers, null, "without search the audit runs unchanged");
   // The sheet orders the set weakest first, numbers only.
   assert.deepEqual(audit.sheet[0], { number: 1, address: OFF });
   assert.equal(audit.sheet.length, 6);
@@ -223,65 +221,6 @@ test("an audit scores the set once, reports the spread and the members beyond th
     ledger,
     "no ledger entry",
   );
-});
-
-test("with the search slot loaded the audit adds the free embedding ranking, uncut, and no call", async () => {
-  const pkg = join(lib.dir, "node_modules", "audit-search-stub");
-  mkdirSync(pkg, { recursive: true });
-  writeFileSync(
-    join(pkg, "package.json"),
-    JSON.stringify({
-      name: "audit-search-stub",
-      version: "1.0.0",
-      type: "module",
-      peerDependencies: { "@clockgrove/assetgrove": ">=0.2.0" },
-      assetgrove: { api: 3, entry: "./index.js" },
-    }),
-  );
-  writeFileSync(
-    join(pkg, "index.js"),
-    `export default function extension() {
-  return {
-    api: 3,
-    name: "audit-search-stub",
-    search: {
-      async find() { return { hits: [], fresh: true, builtFrom: null }; },
-      async outliers(addresses) {
-        const ranked = [...addresses].sort((a, b) => (a.endsWith("bulk-005") ? -1 : b.endsWith("bulk-005") ? 1 : 0));
-        return { members: addresses.length, ranking: ranked.map((address, i) => ({ address, distance: 0.9 - i / 10 })) };
-      },
-      async index() { return {}; },
-      async status() { return {}; },
-      async setup() { return {}; },
-    },
-  };
-}
-`,
-  );
-  writeSettings({
-    providers: { scripted: { limit: { ...SCRIPTED_LIMIT } } },
-    extensions: ["audit-search-stub"],
-  });
-  try {
-    const before = calls().length;
-    const r = await cli([...base, "--checks", "style", "--json"]);
-    assert.equal(r.code, 0, r.stderr + r.stdout);
-    const d = doc(r);
-    assert.equal(d.outliers.members, 6);
-    assert.equal(d.outliers.ranking.length, 6, "every member, uncut");
-    assert.deepEqual(d.outliers.ranking[0], { address: OFF, distance: 0.9 });
-    assert.equal(d.outliers.outliers, undefined, "the audit judges no style");
-    assert.equal(
-      calls()
-        .slice(before)
-        .filter((c) => c.kind === "vision").length,
-      6,
-      "outliers add no model call",
-    );
-    assert.match(r.stdout, /"members"/);
-  } finally {
-    writeSettings({});
-  }
 });
 
 test("a folder that is not a set, or an unknown check, exits 2 before any call", async () => {

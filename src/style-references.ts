@@ -1,16 +1,13 @@
 /**
  * The style references of one request (docs/style-references.md): the bible's approved art that
  * steers a new-image generation. The plan step resolves and refuses entries, orders the ones that
- * match the request's look, ranks them by image search when more match than a route takes, and
+ * match the request's look, groups them by kind, and
  * hands the loaded files to the `Caller` and the choice to the WorkPlan.
  */
-import { realpathSync } from "node:fs";
+import { loadBible } from "./bible.ts";
 import { readFile } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
-import { calling, searchCall } from "./commands/search.ts";
-import type { RunContext } from "./commands/types.ts";
 import { InputError } from "./errors.ts";
-import { CORE_REGISTRY } from "./extensions/registry.ts";
 import { termsProblems } from "./origin.ts";
 import type { LibraryOrigin } from "./origin.ts";
 import {
@@ -44,8 +41,7 @@ export interface PlannedStyleReference {
 export interface StyleReferencePlan {
   /** Entries matching the request's look (all usable ones). */
   matched: number;
-  ranking: "nearest" | "listed";
-  searchError?: string;
+  ranking: "listed";
   /** Ranked; at most the largest `sends`. */
   references: PlannedStyleReference[];
   /** Per image operation: min(route.styleReferences ?? 0, references.length). */
@@ -78,10 +74,6 @@ export async function chooseStyleReferences(input: {
   routes: Readonly<Record<string, Route>>;
   /** To open the project for assets. */
   stateDir: string;
-  /** The subject's reference images (absolute), for ranking. */
-  queryPaths?: readonly string[];
-  /** For the search slot; absent, the listed order. */
-  ctx?: RunContext;
   /**
    * The sha256 of each reference the request's calls already send as their own (anchors, subject
    * references, key pose): such an entry is left out before the cut, so the recorded choice is what
@@ -183,48 +175,10 @@ export async function chooseStyleReferences(input: {
     0,
     ...input.operations.map((op) => input.routes[op]?.styleReferences ?? 0),
   );
-  let ranking: "nearest" | "listed" = "listed";
-  let searchError: string | undefined;
-  let ordered = grouped.flat();
-  const slot = (input.ctx?.extensions ?? CORE_REGISTRY).search;
-  const queryPath = input.queryPaths?.[0];
-  if (
-    sendable.length > limit &&
-    limit > 0 &&
-    input.ctx !== undefined &&
-    slot?.find !== undefined &&
-    queryPath !== undefined
-  ) {
-    try {
-      const { context } = await searchCall("find", undefined, input.ctx);
-      const image = new Uint8Array(await readFile(queryPath));
-      const result = await calling(() =>
-        slot.find({ like: { image }, sources: ["pick", "reference"], limit: 100 }, context),
-      );
-      const root = projectDir(undefined);
-      const rank = new Map<string, number>();
-      for (const hit of result.hits) {
-        const real = realOf(resolve(root, hit.path));
-        if (real !== undefined && !rank.has(real)) rank.set(real, rank.size);
-      }
-      const position = (r: Resolved): number => rank.get(realOf(r.planned.path) ?? "") ?? Infinity;
-      ordered = grouped.flatMap((g) =>
-        g
-          .map((r, i) => ({ r, i }))
-          .sort((a, b) => position(a.r) - position(b.r) || a.i - b.i)
-          .map((x) => x.r),
-      );
-      ranking = "nearest";
-    } catch (error) {
-      searchError = error instanceof Error ? error.message : String(error);
-    }
-  }
-
-  const chosen = ordered.slice(0, limit);
+  const chosen = grouped.flat().slice(0, limit);
   const plan: StyleReferencePlan = {
     matched: matching.length,
-    ranking,
-    ...(searchError !== undefined && { searchError }),
+    ranking: "listed",
     references: chosen.map((r) => r.planned),
     calls: input.operations.map((operation) => ({
       operation,
@@ -274,14 +228,6 @@ export async function fileHashes(paths: readonly string[]): Promise<string[]> {
     }
   }
   return hashes;
-}
-
-function realOf(path: string): string | undefined {
-  try {
-    return realpathSync(path);
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -356,4 +302,33 @@ export async function localStyleAssets(
     images.push({ path: mark.path, sha256: sha256(bytes), use: "local", from: mark.from });
   }
   return images;
+}
+
+/** Subject files already sent by the request, excluded from its style references. */
+export async function subjectReferencePaths(
+  spec: { value: AssetSpec; dir: string },
+  biblePath?: string,
+  styleBible?: { value: StyleBible; dir: string },
+): Promise<string[]> {
+  const paths: string[] = [];
+  const subject = subjectOf(spec.value);
+  for (const r of Array.isArray(styleBible?.value.references) ? styleBible.value.references : []) {
+    if (
+      r.subject === subject &&
+      r.role !== "perspective" &&
+      (r.look === undefined || r.look === spec.value.look)
+    )
+      paths.push(resolve(styleBible!.dir, r.path));
+  }
+  if (biblePath !== undefined) {
+    try {
+      const doc = await loadBible(biblePath);
+      const lock = doc.data.identities[subject];
+      if (lock) paths.push(resolve(doc.dir, lock.turnaround));
+    } catch {
+      // A bible that does not load has no identity to compare; the plan step reports it itself.
+    }
+  }
+  if (typeof spec.value.keyPose === "string") paths.push(resolve(spec.dir, spec.value.keyPose));
+  return paths;
 }

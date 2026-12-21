@@ -1,9 +1,9 @@
-// The Node floor: installs the release's five tarballs into a fresh project with npm,
+// The Node floor: installs the release's four tarballs into a fresh project with npm,
 // as a third-party developer would, and exercises them on the oldest Node the packages' engines allow.
 //
 //   node scripts/node-floor.ts --release <dir>
 //
-// <dir> holds the tarballs the release packs: core's (clockgrove-assetgrove-<v>.tgz) and the four
+// <dir> holds the tarballs the release packs: core's (clockgrove-assetgrove-<v>.tgz) and the three
 // packs'. The run installs them with npm, then runs `assetgrove --version`, `doctor --json` (its
 // node prerequisite must be ok; other prerequisites may be missing and doctor's exit code is not
 // judged) and a scripted dry run of init and plan, then imports each package's entry points from
@@ -31,7 +31,7 @@ import { keyFreeEnv } from "../src/redact.ts";
 import { tarballName } from "./quick-start.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
-const PACKS = ["godot", "icons", "search", "tiles"].map((name) => `@clockgrove/assetgrove-${name}`);
+const PACKS = ["godot", "icons", "tiles"].map((name) => `@clockgrove/assetgrove-${name}`);
 
 class Failure extends Error {}
 
@@ -46,9 +46,9 @@ function main(): void {
   const tarballs = readdirSync(release)
     .filter((file) => file.endsWith(".tgz"))
     .sort();
-  if (tarballs.length !== 5 || !tarballs.includes(tarballName(core)))
+  if (tarballs.length !== PACKS.length + 1 || !tarballs.includes(tarballName(core)))
     throw new Failure(
-      `${release} holds ${tarballs.join(", ") || "no tarballs"}, not core's ${tarballName(core)} and four packs`,
+      `${release} holds ${tarballs.join(", ") || "no tarballs"}, not core's ${tarballName(core)} and three packs`,
     );
 
   const root = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-node-floor-")));
@@ -92,7 +92,7 @@ function main(): void {
   writeFileSync(join(project, "package.json"), '{ "name": "node-floor", "private": true }\n');
   // The machine's own proxy, if it has one, reaches only the registry; the commands under test see none.
   // No install scripts, as the repository installs (docs/decisions.md#language-and-tooling): the run
-  // checks that the packages load without them, and onnxruntime-node's would download from NuGet.
+  // checks that the packages load without them.
   const proxy = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => /_proxy$/i.test(name)),
   );

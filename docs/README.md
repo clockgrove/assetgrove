@@ -52,7 +52,6 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 - [Godot pack](../packages/assetgrove-godot/README.md): Godot resources from picked assets.
 - [Tiles pack](../packages/assetgrove-tiles/README.md): tile sheets.
 - [Icons pack](../packages/assetgrove-icons/README.md): icon families.
-- [Search pack](../packages/assetgrove-search/README.md): finding assets you have.
 - [extensions.md](extensions.md): writing a pack; [local-style.md](local-style.md) is an example pack running your own image graph.
 
 ## The project

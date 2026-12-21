@@ -208,11 +208,6 @@ export interface CommandSpec<A = Record<string, unknown>> {
    */
   personOnly?: true | readonly string[];
   /**
-   * The extension slot the command needs (design section 7.1): while it is empty, help and the
-   * tool list leave the command out and a call exits 2 `extension_unavailable`.
-   */
-  requires?: "search";
-  /**
    * True when a listed pack that cannot load is reported by the command (doctor's prerequisites)
    * rather than refused before it runs (`extensions.unloaded`).
    */
@@ -227,21 +222,9 @@ export interface CommandSpec<A = Record<string, unknown>> {
   /** The free plan step of a paid command: no provider call, no ledger entry (design section 6). */
   plan?(args: A, ctx: RunContext): Promise<WorkPlan>;
   /**
-   * Whether this call takes the plan step and runs through the executor; always when absent. A
-   * command that pays only in some calls (find and search index with a hosted embedder) runs the
-   * others directly, with no run directory.
-   */
-  planned?(args: A, ctx: RunContext): boolean;
-  /**
-   * Whether the command can spend under these settings; always when absent. Find and search index
-   * spend only with a hosted embedder: with the local model they take neither the tracked-key
-   * guard nor the paid tool annotations.
-   */
-  spendsWith?(ctx: RunContext): boolean;
-  /**
    * False when a finished run of the same digest runs again (in its run directory, the journal
-   * answering every call it holds) instead of being returned as it ended. Search's index is a
-   * projection that can be deleted or changed, so its finished runs are not replayed.
+   * answering every call it holds) instead of being returned as it ended. A
+   * command that updates mutable state may need to repeat the update.
    */
   replayFinished?: false;
   /**

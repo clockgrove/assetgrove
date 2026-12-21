@@ -1,6 +1,6 @@
 # Release
 
-Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-search`, `-godot`, `-icons` and `-tiles`. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions.md#packaging).
+Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-godot`, `-icons` and `-tiles`. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions.md#packaging).
 
 ## Packs
 
@@ -46,7 +46,7 @@ A change (pull request and merge queue) runs on Linux only:
 
 `node scripts/packs.ts list <base>` gives `touched` and `tested` for each pack. A push to `main` runs no tests.
 
-The release suite (`release-suite.yml`) calls `ci.yml` with `full: true`. It runs both suites (`pnpm test:all`) and every pack leg on Linux, macOS and Windows. It also runs the search bench with the real SigLIP2 model and the REUSE licence lint. It runs in every release run, weekly, and on `gh workflow run release-suite.yml`. `test/suites.json` assigns each core test file to a suite ([AGENTS.md](../AGENTS.md#tests)).
+The release suite (`release-suite.yml`) calls `ci.yml` with `full: true`. It runs both suites (`pnpm test:all`) and every pack leg on Linux, macOS and Windows. It also runs the REUSE licence lint. It runs in every release run, weekly, and on `gh workflow run release-suite.yml`. `test/suites.json` assigns each core test file to a suite ([AGENTS.md](../AGENTS.md#tests)).
 
 The Three.js load test (`test/release/three-load.test.ts`) loads a synthetic hand-off with Three.js's own loaders. It holds a meshopt and KTX2 `.glb`, an atlas with PNG and KTX2 pages, a sprite strip and audio. `gh workflow run release-suite.yml -f three-handoff=<dir>` also loads a hand-off directory of the checkout (`ASSETGROVE_THREE_HANDOFF`). Locally, `node scripts/three-load.ts <dir>` prints one line per item and exits 1 when any fails. `test/release/threejs-guide.test.ts` runs the calls of [threejs.md](threejs.md) on a picked character.
 
@@ -67,12 +67,12 @@ A release candidate is a pre-release version such as `1.0.0-rc.1`. Raise core an
 
 `pnpm gate` checks the 1.0 exit on the checked-out commit; `pnpm gate --json` prints the same report. Each entry has a status: `pass`, `fail`, `missing`, `pending` or `owed`. It exits 0 when every entry but `publish` passes. `scripts/gate-entries.json` lists the entries with their titles and the evidence each needs.
 
-| Kind         | Entries                                                                        | How it is read                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| automated    | `check`, `test`, `skill-install`, `core-without-search`, `package`, `ci-main`  | Run on the clean working tree; `ci-main` reads the commit's `ci.yml` merge-queue run.                                                      |
-| dispatch     | `release-suite`, `quick-start`, `real-checks`, `search-bars`, `release-verify` | The latest successful run of its workflow on the commit, by one `gh api` call. Dispatch each with `gh workflow run <workflow> --ref main`. |
-| evidence     | `sample-set`, `measures`, `confirmations`                                      | [The evidence file](#the-evidence-file); a missing file or record is `owed`.                                                               |
-| manual-owner | `publish`                                                                      | The owner approves the 1.0.0 publish.                                                                                                      |
+| Kind         | Entries                                                         | How it is read                                                                                                                             |
+| ------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| automated    | `check`, `test`, `skill-install`, `package`, `ci-main`          | Run on the clean working tree; `ci-main` reads the commit's `ci.yml` merge-queue run.                                                      |
+| dispatch     | `release-suite`, `quick-start`, `real-checks`, `release-verify` | The latest successful run of its workflow on the commit, by one `gh api` call. Dispatch each with `gh workflow run <workflow> --ref main`. |
+| evidence     | `sample-set`, `measures`, `confirmations`                       | [The evidence file](#the-evidence-file); a missing file or record is `owed`.                                                               |
+| manual-owner | `publish`                                                       | The owner approves the 1.0.0 publish.                                                                                                      |
 
 `package` fails until every package is at `1.0.0`.
 

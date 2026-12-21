@@ -22,7 +22,6 @@
 | `lookdev-marking`    | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `bible-staleness`    | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `motion-template`    | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `style-outlier`      | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `cutout`             | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `landmark`           | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `handedness`         | `vercel-ai-gateway` | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
@@ -58,7 +57,6 @@
 | `lookdev-marking`    | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `bible-staleness`    | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `motion-template`    | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
-| `style-outlier`      | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `cutout`             | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `landmark`           | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
 | `handedness`         | `openrouter`        | `perplexity/pplx-decider-v1.2`         | call            | 0.001  |         |           |            | 0.001       |               |          | 2026-11-08 |
@@ -91,7 +89,6 @@
 | `lookdev-marking`    | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `bible-staleness`    | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `motion-template`    | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
-| `style-outlier`      | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `cutout`             | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `landmark`           | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `handedness`         | `anthropic`         | `claude-haiku-5-5`                     | call            | 0.01   |         |           |            | 0.01        |               |          | 2026-11-14 |
@@ -124,7 +121,6 @@
 | `lookdev-marking`    | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `bible-staleness`    | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `motion-template`    | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |
-| `style-outlier`      | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `cutout`             | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `landmark`           | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `handedness`         | `openai`            | `gpt-6.1-terra`                        | call            | 0.02   |         |           |            | 0.02        |               |          | 2026-11-14 |

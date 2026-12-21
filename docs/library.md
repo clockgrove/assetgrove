@@ -101,8 +101,6 @@ media: { format: assetgrove-media/1, sha256: "<picked version sha256>", status: 
 
 PNG and JPEG record `width` and `height`; a WAV records `durationS`, `sampleRate` and `channels`; a GLB records only its media type. The media type comes from the bytes, never the filename or a provider's claim. Otherwise `status: unavailable` gives a reason: `missing_file`, `lfs_pointer`, `hash_mismatch`, `invalid_media` or `unsupported_media`. No embedded metadata (GPS, camera serials, EXIF/XMP text) is copied into the library.
 
-With the search extension, `find --where 'width>=512'` filters on `width`, `height`, `durationS`, `mediaType` and a music card's `tempo` and `form`. An absent dimension never matches, even `!=`.
-
 ### Summaries
 
 A card's `description` and `tags` can be a model-written summary: one or two plain sentences and up to 12 lower-case tags. A `verified` entry names the operation and model and holds the sha256 of the `{description, tags}` it wrote:
@@ -252,7 +250,7 @@ Every library write rewrites the report: a pick, `write-families`, `library adop
 
 `pick`, `write-families` and the 3D hand-off write the library after preset checks, before ordinary validators and after [`{{decide}}` validators](handoff.md#validator-exchange), even on rejection. The profile's [`library`](target-profile.md#library) block sets the root, the game id and whether logs are kept.
 
-- **Asset id.** The spec's `assetId`, or `<assetId>-<animationFamily>` for an animation family. Before any write, an id of `index`, `log`, a view name or a search path (`find`, `like`, `where`), in any case, exits 2 `asset_id_reserved`. An id carded in another folder, or for other media in the same folder, exits 2 `asset_conflict`.
+- **Asset id.** The spec's `assetId`, or `<assetId>-<animationFamily>` for an animation family. Before any write, an id of `index`, `log` or a view name, in any case, exits 2 `asset_id_reserved`. An id carded in another folder, or for other media in the same folder, exits 2 `asset_conflict`.
 - **One lock.** The whole hand-off holds the library write lock: `assetgrove/library.lock` in the repository's common Git directory. A library outside Git locks a file under `<stateDir>/library-locks/` instead. A second writer exits 2 `run_in_progress`; a lock held by a dead process is taken over. `review`, `approve`, `card edit` and `library rebuild` take the same lock.
 - **Order.** Each file is written to a temporary file and renamed over the target: media and hand-off files, provenance, then the review record (the commit point), then the card, each `index.md` from the root down, and `log.md`.
 - **Versions.** The version is appended with a `moderating` annotation: `pick` for the first version, `replace` for a later one. A later hand-off replaces the media at the same path; the card's person fields and body are kept. Media equal to an older version, before or after signing, exits 2 `version_exists`.
@@ -337,7 +335,7 @@ asset://<game>/                          views, counts and the root index.md
 - **Card text** in JSON documents appears only under `sharedText: [{source, text}]`.
 - **Files.** `card` and `log` are Markdown; `provenance` and `review` are JSON. `image` is a PNG thumbnail of at most 512 px (a strip's key frames, a 3D asset's turntable row); `image/full` is the file. `versions/<n>` is a version record, with a thumbnail when its bytes are on this machine.
 - **Size.** A read's encoded content stays at or under 64 KB. Thumbnails shrink to fit; other oversized content returns a stub with `tooLarge: true`. `cat --out <file>` (CLI only) writes the whole file. Thumbnails are cached in `<stateDir>/thumbs/`.
-- **Listing.** `resources/list` pages the root, folders and cards 200 at a time. The `find/`, `like/` and `where/` paths belong to the search package.
+- **Listing.** `resources/list` pages the root, folders and cards 200 at a time.
 - **Live updates.** After each of its own tool calls, the server sends `notifications/resources/updated` for each subscribed `<asset>/` or `runs/<run>/` that changed. It sends `notifications/resources/list_changed` after a `pick` or `write_families`. Other changes show at the next read.
 
 ### Facets and staged candidate links
@@ -350,7 +348,7 @@ Forms hold no pictures: a run's result `previews` lists what to send first, capt
 
 ## Read-only MCP mounting
 
-`assetgrove mcp --read-only --target <project>` serves only tools whose registry effect is read-only, never spends and writes nothing, plus `cat` without its `--out` option. A call to any other tool is refused, not just hidden. Resource reads stay available and may fill the thumbnail cache. Search resources that would run a search are unavailable. The mount limits effects, not filesystem access: paths in tool inputs are local to the server.
+`assetgrove mcp --read-only --target <project>` serves only tools whose registry effect is read-only, never spends and writes nothing, plus `cat` without its `--out` option. A call to any other tool is refused, not just hidden. Resource reads stay available and may fill the thumbnail cache. The mount limits effects, not filesystem access: paths in tool inputs are local to the server.
 
 ## Review actions
 
@@ -409,7 +407,7 @@ A project can replace free-form tags with a shared vocabulary in `.assetgrove/la
 
 `card edit --label` and `--tag` resolve through the vocabulary: `--label lamp` writes `light`. A new unknown label is refused; one already on the card may stay until the vocabulary adds it. A first pick checks the spec's tags too. Without a vocabulary, any tag is accepted.
 
-Labels live only in the card's `tags`. The `by-tag` views and search use canonical names, and `find --where label=lamp` resolves aliases. Summaries write only known labels.
+Labels live only in the card's `tags`. The `by-tag` views use canonical names. Summaries write only known labels.
 
 ## Typed asset relationships
 

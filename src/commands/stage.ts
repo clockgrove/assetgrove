@@ -1,4 +1,3 @@
-import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
 import { withSettingsLoudness } from "../audio/profile.ts";
@@ -22,7 +21,12 @@ import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import type { SharedText } from "../request.ts";
 import { CLIP_MAP_OPERATION } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
-import { chooseStyleReferences, fileHashes, stillSends } from "../style-references.ts";
+import {
+  chooseStyleReferences,
+  fileHashes,
+  subjectReferencePaths,
+  stillSends,
+} from "../style-references.ts";
 import { dryRunOutcome, formatPlan, formatRun, formatStyleReferences, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { JsonSchemaObject, Outcome, RunContext, WorkPlan } from "./types.ts";
@@ -139,8 +143,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     ...jobsOf(plan.perRequest, routes),
   ]);
   const bibleFiles = styleBibleReads("bible", bible);
-  const queryPaths = await subjectReferencePaths(spec, undefined, bible);
-  const near = await nearMatchesFor(spec.value, queryPaths, ctx);
+  const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
   const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
   const operations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image")
@@ -152,12 +155,9 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     operations,
     routes: routes as unknown as Record<string, Route>,
     stateDir: ctx.settings.stateDir,
-    queryPaths,
-    ctx,
-    own: await fileHashes(queryPaths),
+    own: await fileHashes(subjectPaths),
   });
   const work: WorkPlan = await buildWorkPlan(built?.command ?? stageCommand, args, {
-    near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     sends: stillSends({ spec, bible, jobs, operations, choice }),
     promptAllow: ctx.settings.promptPolicy.allow,

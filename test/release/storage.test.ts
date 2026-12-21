@@ -12,7 +12,6 @@ import type { StoreAdapter } from "@clockgrove/grovestore";
 import { planDelivery } from "../../src/delivery.ts";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { readLibrary } from "../../src/library/maintain.ts";
-import { createLibraryReader } from "../../src/search/reader.ts";
 import {
   fetchFromStore,
   openStore,
@@ -174,19 +173,12 @@ test("doctor finds restricted media tracked in a repository the settings call pu
   assert.deepEqual(await findings(), [MEDIA]);
 });
 
-test("search, review, the asset tree and delivery read a restricted asset's media as they read a public one", async () => {
+test("review, the asset tree and delivery read a restricted asset's media as they read a public one", async () => {
   const t = await target("no");
   await t.handOff();
   const media = await readFile(join(t.root, MEDIA));
   const hex = createHash("sha256").update(media).digest("hex");
   const card = join(t.root, "assets", "fern-idle.md");
-  const reader = await createLibraryReader({
-    dir: t.root,
-    stateDir,
-    settings: { folders: [], candidates: false },
-  });
-  const hit = (await reader.list()).find((item) => item.id === "fern-idle");
-  assert.deepEqual([hit?.mediaStatus, hit?.mediaSha256], ["available", hex]);
   const reviewed = await cli(["review", card, "--comment", "edge is soft", "--json"]);
   assert.equal(reviewed.code, 0);
   const read = await t.run(["cat", `asset://${GAME}/fern-idle/image/full`]);

@@ -21,7 +21,6 @@ import type {
   Extension,
   ExtensionContext,
   ProviderAdapter,
-  SearchSlot,
 } from "../extension/api.ts";
 import { SettingsError } from "../env.ts";
 import { FRAMES_TRAITS } from "../frames.ts";
@@ -48,8 +47,6 @@ export interface LoadedExtension {
   kinds: string[];
   presets: string[];
   adapters: string[];
-  /** True when the extension fills the search slot. */
-  search?: true;
   /** The tools it declares, when it declares any. */
   tools?: string[];
   /** True when it declares a setup (`assetgrove extensions setup <name>`). */
@@ -94,9 +91,6 @@ export interface UnloadedPack {
   message: string;
 }
 
-/** The package that fills the search slot, named when a search-only command is refused. */
-export const SEARCH_PACKAGE = "@clockgrove/assetgrove-search";
-
 const EXTENSION_NAME = /^[a-z][a-z0-9-]*$/;
 /** An npm package name, with no path parts beyond its scope. */
 const PACKAGE_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
@@ -107,8 +101,6 @@ export class ExtensionRegistry {
   readonly kinds: readonly AssetKind[];
   readonly presets: ReadonlyMap<string, EnginePreset>;
   readonly adapters: readonly ProviderAdapter[];
-  /** The search slot (design section 7.1), when a loaded extension fills it. */
-  readonly search: SearchSlot | undefined;
   /** The settings file, named when an id's extension is not loaded. */
   readonly settingsPath: string | undefined;
   /** Every operation with its role: core's table plus the operations the kinds declare. */
@@ -137,7 +129,6 @@ export class ExtensionRegistry {
       string,
       { extension: Extension; package: string; settings: Readonly<Record<string, unknown>> }
     >();
-    let search: { slot: SearchSlot; by: string } | undefined;
     const operations: Record<string, string> = { ...OPERATION_ROLES };
     const declared = new Map<string, { role: string; by: string }>();
     const add = <T>(table: Map<string, T>, what: string, id: string, value: T, ext: string) => {
@@ -191,21 +182,12 @@ export class ExtensionRegistry {
       }
       for (const p of extension.presets ?? []) add(presets, "preset", p.name, p, extension.name);
       for (const a of extension.adapters ?? []) add(adapters, "adapter", a.id, a, extension.name);
-      if (extension.search !== undefined) {
-        if (search !== undefined)
-          throw new ExtensionError(
-            "extension_conflict",
-            `the search slot of extension "${extension.name}" is already filled by "${search.by}"`,
-          );
-        search = { slot: extension.search, by: extension.name };
-      }
       loaded.push({
         name: extension.name,
         ...info,
         kinds: (extension.kinds ?? []).map((k) => k.kind),
         presets: (extension.presets ?? []).map((p) => p.name),
         adapters: (extension.adapters ?? []).map((a) => a.id),
-        ...(extension.search !== undefined && { search: true as const }),
         ...(extension.tools !== undefined &&
           extension.tools.length > 0 && { tools: extension.tools.map((t) => t.id) }),
         ...(extension.setup !== undefined && { setup: true as const }),
@@ -215,7 +197,6 @@ export class ExtensionRegistry {
     this.kinds = [...kinds.values()];
     this.presets = presets;
     this.adapters = [...adapters.values()];
-    this.search = search?.slot;
     this.settingsPath = settingsPath;
     this.operations = operations;
     this.packSettings = packSettings;
@@ -289,19 +270,6 @@ export class ExtensionRegistry {
   requireKind(kind: string): void {
     if (extensionOf(kind) !== undefined && !this.kinds.some((k) => k.kind === kind))
       throw unavailableId(kind, "asset kind", this.settingsPath);
-  }
-
-  /**
-   * The search slot; throws `extension_unavailable` naming the settings line that would load it
-   * when no loaded extension fills it (design section 7.1).
-   */
-  requireSearch(command: string): SearchSlot {
-    if (this.search !== undefined) return this.search;
-    const where = this.settingsPath ?? "the developer settings";
-    throw new ExtensionError(
-      "extension_unavailable",
-      `${command} needs the search package, which is not loaded; add "${SEARCH_PACKAGE}" to the extensions list in ${where} (install it in the project first)`,
-    );
   }
 }
 
@@ -494,7 +462,7 @@ async function loadOne(
         ? await (module.default as (c: ExtensionContext) => unknown)(context)
         : module.default;
   } catch (error) {
-    // An extension that cannot run here (the search package on darwin-x64) says so itself.
+    // An extension that cannot run here says so itself.
     if ((error as { code?: unknown } | null)?.code === "extension_unavailable")
       throw new ExtensionError("extension_unavailable", `${line}: ${messageOf(error)}`, {
         cause: error,
@@ -736,12 +704,6 @@ export function checkExtension(value: unknown, line: string): Extension {
           `operation "${op}" of kind ${kind.kind} has role ${JSON.stringify(role)}; the roles are ${Object.keys(ROLE_CAPABILITY).join(", ")}`,
         );
     }
-  }
-  if (ext.search !== undefined) {
-    const slot = ext.search as unknown as Record<string, unknown> | null;
-    for (const op of ["find", "index", "status"])
-      if (slot === null || typeof slot !== "object" || typeof slot[op] !== "function")
-        throw refuse(`its search slot must have a ${op} function`);
   }
   return ext as Extension;
 }

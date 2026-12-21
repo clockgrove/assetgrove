@@ -131,12 +131,3 @@ export function editLabels(
       throw new InputError(`unknown label "${value}"; add it to ${vocabulary!.path} first`);
   return canonicalLabels(values, vocabulary);
 }
-export function labelFilters(filters: string[], vocabulary: Vocabulary | undefined): string[] {
-  return filters.map((filter) =>
-    filter.replace(
-      /^\s*(tag|label)\s*=(.*)$/s,
-      (_all, _field: string, value: string) =>
-        `tag=${canonicalLabel(value.trim(), vocabulary) ?? value.trim()}`,
-    ),
-  );
-}

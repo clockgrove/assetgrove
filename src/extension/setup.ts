@@ -10,7 +10,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { InputError, ProviderError } from "../errors.ts";
-import type { SearchSettings } from "../settings.ts";
 
 /** One file a pack's setup downloads, pinned to a version and a sha256 or sha512 the pack ships. */
 export interface PinnedDownload {
@@ -109,8 +108,6 @@ export interface SetupContext {
   stateDir: string;
   /** Where downloads land: `<stateDir>/models`. */
   dir: string;
-  /** The settings' search block, defaults filled (the search package reads its embedder). */
-  search: SearchSettings;
   /**
    * Downloads one pinned file to `dir`/`path` and returns its absolute path. A file already there
    * with the pinned hash (sha256 or sha512) is not fetched again. The bytes are hashed before the file is moved into
@@ -352,7 +349,6 @@ export function progressLine(p: DownloadProgress): string {
  */
 export function setupContext(input: {
   stateDir: string;
-  search: SearchSettings;
   name: string;
   log?: (line: string) => void;
   fetch?: typeof fetch;
@@ -367,7 +363,6 @@ export function setupContext(input: {
   return {
     stateDir: input.stateDir,
     dir,
-    search: input.search,
     download: async (file) => {
       const total = input.declared?.find((d) => d.path === file.path)?.bytes;
       const record = await recordedDownload(dir, file, {

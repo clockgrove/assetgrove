@@ -37,8 +37,8 @@ describe("core never imports the search stack", () => {
     ["static import", 'import "@lancedb/lancedb";'],
     ["re-export", 'export * from "@huggingface/transformers";'],
     ["dynamic import", 'await import("@huggingface/transformers");'],
-    ["dynamic import of the package", 'await import("@clockgrove/assetgrove-search");'],
-    ["type-only import type", 'export type S = import("@clockgrove/assetgrove-search").Store;'],
+    ["dynamic import of GroveIndex", 'await import("@clockgrove/groveindex");'],
+    ["type-only import type", 'export type S = import("@clockgrove/groveindex").Store;'],
   ];
   for (const [name, code] of cases) {
     it(`fails lint on a ${name}`, () => {

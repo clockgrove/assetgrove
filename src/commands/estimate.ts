@@ -1,5 +1,5 @@
 import { InputError } from "../errors.ts";
-import { canSpend } from "./context.ts";
+import { isPaid } from "./context.ts";
 import { runCommand, toolInputSchema, validateArgs } from "./runner.ts";
 import type { CommandSpec, Outcome, RunContext } from "./types.ts";
 import { defineCommand } from "./types.ts";
@@ -12,15 +12,14 @@ interface EstimateArgs {
 }
 
 /**
- * The paid command an estimate names; a free or unknown command, or one that spends nothing under
- * these settings (find and search index with the local model), is invalid input.
+ * The paid command an estimate names; a free or unknown command is invalid input.
  */
-async function paidCommand(name: string, ctx: RunContext): Promise<CommandSpec> {
+async function paidCommand(name: string): Promise<CommandSpec> {
   // Loaded when called: the registry imports this module, and the commands that plan through it.
   const { commands } = await import("./registry.ts");
   const spec = commands.find((c) => c.name === name || (c.tool !== null && c.tool === name));
   if (spec === undefined) throw new InputError(`unknown command "${name}"`);
-  if (!canSpend(spec, ctx) || spec.plan === undefined)
+  if (!isPaid(spec) || spec.plan === undefined)
     throw new InputError(`${spec.name} spends nothing, so it has no estimate`);
   return spec;
 }
@@ -36,15 +35,12 @@ export async function estimateOutcome(
   ctx: RunContext,
   fill: { workItem?: string | undefined; providerScript?: string | undefined } = {},
 ): Promise<{ spec: CommandSpec; outcome: Outcome }> {
-  const spec = await paidCommand(command, ctx);
+  const spec = await paidCommand(command);
   if (given === null || typeof given !== "object" || Array.isArray(given))
     throw new InputError("--args must be a JSON object");
   const args = given as Record<string, unknown>;
   // The arguments are the command's tool arguments: no CLI-only option such as --dry-run.
   await validateArgs({ ...spec, input: toolInputSchema(spec) }, args);
-  // A call that takes no plan step spends nothing (find without --outliers, local model).
-  if (spec.planned?.(args, ctx) === false)
-    throw new InputError(`${spec.name} spends nothing, so it has no estimate`);
   const workItem = fill.workItem ?? ctx.workItem;
   const providerScript = fill.providerScript ?? ctx.providerScript;
   const properties = spec.input.properties;
@@ -69,9 +65,7 @@ export const estimateCommand = defineCommand<EstimateArgs>({
 command's tool arguments) and returns the same document as that command's --dry-run: its jobs,
 forecast, cap, whether it is paid, input hashes, request digest and run directory, under that
 command's name. Makes no
-provider call, adds no ledger entry and writes nothing. A call that spends nothing under these
-settings has no estimate and exits 2: a free or unknown command, find and search index with the
-local model, except find with --outliers, which asks paid style-outlier decisions.`,
+provider call, adds no ledger entry and writes nothing. A free or unknown command has no estimate and exits 2.`,
   input: {
     type: "object",
     properties: {

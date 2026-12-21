@@ -1,5 +1,5 @@
 /** The commands that send an image refuse exactly the local ones they would send. */
-import { approve, stateDir } from "../fixtures/env.ts";
+import { approve } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
@@ -11,9 +11,6 @@ import { fileURLToPath } from "node:url";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import type { ArtBible } from "../../src/bible.ts";
 import { BIBLE_PATH } from "../../src/init.ts";
-import { markProjectBible } from "../../src/local-marks.ts";
-import { localLeftOut, withLocalScope } from "../../src/local-use.ts";
-import { createLibraryReader } from "../../src/search/reader.ts";
 import { fixtureLibrary } from "../fixtures/library.ts";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -144,37 +141,4 @@ test("card describe refuses an asset whose media a style reference marks local",
   assert.deepEqual(image.from, { bible, entry: "styleReferences[0]" });
   assert.equal(image.command, "card describe");
   assert.match(image.route, /:vision:/);
-});
-
-test("a hosted search leaves out every image the project's bible marks local, and lists each", async () => {
-  const lib = fixtureLibrary();
-  await writeFile(join(lib.dir, "anchor.png"), encodePng(createRaster(4, 4)));
-  const bible = await projectBible(lib.dir, (data) => {
-    data.anchors.positive = [{ path: "../../anchor.png", role: "mood", use: "local" }];
-    // A library asset marked local through its style-reference entry is marked by its file too.
-    data.styleReferences = [{ asset: "lantern", rights: "own", use: "local" }];
-  });
-  const settings = { folders: [], candidates: false };
-  await withLocalScope("search index", async () => {
-    await markProjectBible(lib.dir);
-    const all = await (await createLibraryReader({ dir: lib.dir, stateDir, settings })).list();
-    assert.ok(all.some((i) => i.id === "lantern") && all.some((i) => i.path === "anchor.png"));
-    const reader = await createLibraryReader({
-      dir: lib.dir,
-      stateDir,
-      settings,
-      sendsTo: "p:embed:m",
-    });
-    const sent = await reader.list();
-    assert.ok(!sent.some((i) => i.id === "lantern" || i.path === "anchor.png"));
-    const left = localLeftOut();
-    assert.deepEqual(
-      left.map((i) => i.from).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
-      [
-        { bible, entry: "anchors.positive[0]" },
-        { bible, entry: "styleReferences[0]" },
-      ],
-    );
-    assert.ok(left.every((i) => i.route === "p:embed:m" && i.sha256.length === 64));
-  });
 });

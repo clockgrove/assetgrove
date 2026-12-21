@@ -54,12 +54,10 @@ interface LocalScope {
   /** Each loaded bible's marks, by the bible's path: a file's real path, or `asset:<id>`. */
   bibles: Map<string, Map<string, Mark>>;
   reads: Map<string, LocalImage>;
-  /** The local images a command left out of what it sends, rather than refusing (search's reader). */
-  leftOut: Map<string, RefusedLocalImage>;
 }
 
 const storage = new AsyncLocalStorage<LocalScope>();
-const processScope: LocalScope = { bibles: new Map(), reads: new Map(), leftOut: new Map() };
+const processScope: LocalScope = { bibles: new Map(), reads: new Map() };
 
 function current(): LocalScope {
   return storage.getStore() ?? processScope;
@@ -67,7 +65,7 @@ function current(): LocalScope {
 
 /** Runs `fn` as command `command`, with its own marks and reads. */
 export function withLocalScope<T>(command: string, fn: () => Promise<T>): Promise<T> {
-  return storage.run({ command, bibles: new Map(), reads: new Map(), leftOut: new Map() }, fn);
+  return storage.run({ command, bibles: new Map(), reads: new Map() }, fn);
 }
 
 /** The command running, when one is. */
@@ -208,16 +206,6 @@ export function noteRead(
 /** Notes a local image read elsewhere (a library asset's file). */
 export function noteLocalImage(image: LocalImage): void {
   current().reads.set(`${image.sha256}\0${image.path}`, image);
-}
-
-/** Notes a local image the command left out of what it sends. */
-export function noteLeftOut(image: RefusedLocalImage): void {
-  current().leftOut.set(`${image.sha256}\0${image.path}\0${image.route}`, image);
-}
-
-/** Every local image the command left out of what it sends, in the order left out. */
-export function localLeftOut(): RefusedLocalImage[] {
-  return [...current().leftOut.values()];
 }
 
 /** Every local image the command has read, in the order read. */
