@@ -584,6 +584,12 @@ export interface EditableSource {
 }
 
 export interface Provenance {
+  /** Judgement of the finished media, separate from the generation calls hashed into it. */
+  validatorDecision?: {
+    question: string;
+    answer: import("./gateway/provider.ts").DecisionAnswer;
+    call: CallRecord;
+  };
   origin?: import("./origin.ts").OriginRecord;
   digitalSourceType?: DigitalSourceType;
   /** The prompt policy's check of the prompts that made the file (design section 16). */

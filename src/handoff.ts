@@ -28,11 +28,9 @@ import {
 import type { StorageField } from "./storage.ts";
 import { parseCard } from "./library/card.ts";
 import { originOf } from "./origin.ts";
-import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
-import { promisify } from "node:util";
 import type { DigitalSourceType } from "./metadata.ts";
 import {
   combineDigitalSourceTypes,
@@ -52,7 +50,10 @@ import { commandIdentity, defaultGate, requireApproval, resolveProgram } from ".
 import type { ApprovalGate, CommandStep } from "./approvals.ts";
 import { requireLicensable } from "./license.ts";
 import { bindingOf, callsSha256 } from "./provenance-binding.ts";
-import { keyFreeEnv, redact } from "./redact.ts";
+import { validatorCommand } from "./validator-command.ts";
+import { validatorDecision } from "./validator-decision.ts";
+import type { Script } from "./gateway/scripted.ts";
+import { manifestPreset } from "./handoff/presets/manifest.ts";
 import { presetToolRunner } from "./extension/tools.ts";
 import type { ToolRunner, ToolStep } from "./extension/tools.ts";
 import { GLB_MEDIA_TYPE } from "./model3d/glb.ts";
@@ -76,7 +77,7 @@ import { renderString, setPath } from "./template.ts";
 import { SharedPages, shareAtlasPages, shareLayerFiles } from "./handoff/shared-pages.ts";
 import { pickProfile } from "./handoff/current-profile.ts";
 import type { CurrentProfile } from "./handoff/current-profile.ts";
-import { acquireLibraryLock } from "./runs/lock.ts";
+import { acquireLibraryLock, waitForLock, LOCK_FILE } from "./runs/lock.ts";
 import {
   assetgroveVersion,
   commitLibraryWrite,
@@ -109,9 +110,9 @@ import { frameLayoutOf, framesOf } from "./frames.ts";
 import type { HandoffProblem, PresetFile } from "./handoff/presets/index.ts";
 import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from "./types.ts";
 
-const run = promisify(execFile);
-
 export interface PickOptions {
+  /** Script for a decision route served by the scripted provider. */
+  validatorScript?: Script;
   runDir: string;
   candidateId: string;
   /** The target repository (or directory) the pick is written into. */
@@ -547,6 +548,7 @@ async function undone(journal: WriteJournal, error: unknown): Promise<unknown> {
 
 /** A hand-off checked and rendered, with nothing written yet (see `prepareTargetWrite`). */
 export interface PreparedTargetWrite {
+  validatorRun?: { runDir: string; script?: Script };
   libraryInput?: LibraryVersionInput;
   ruleFindings?: RuleFinding[];
   /** Every path the hand-off writes, relative to the target. */
@@ -1678,11 +1680,13 @@ async function commitWritten(
     if (steps.length > 0) entry.tools = [...steps];
   }
   if (problems.length > 0) throw new HandoffCheckError(problems);
-  // An adopt's validator runs before the library, so a rejection records no version.
-  if (write.adopt !== undefined) {
+  // The library hashes the completed provenance. Only an adopt rolls back on rejection.
+  const beforeLibrary =
+    write.adopt !== undefined || write.profile.validator?.command.includes("{{decide}}");
+  if (beforeLibrary) {
     const validator = await runValidator(prepared);
     if (validator !== undefined) result.validator = validator;
-    if (validator?.accepted === false) return result;
+    if (write.adopt !== undefined && validator?.accepted === false) return result;
   }
   // Every preset check passed: the version goes into the library.
   const library = await commitLibraryWrite(
@@ -1700,11 +1704,29 @@ async function commitWritten(
       })),
     }),
   };
-  if (write.adopt === undefined) {
+  if (!beforeLibrary) {
     const validator = await runValidator(prepared);
     if (validator !== undefined) result.validator = validator;
   }
   return result;
+}
+
+async function recordValidatorDecision(
+  p: PreparedTargetWrite,
+  decision: NonNullable<Provenance["validatorDecision"]>,
+) {
+  p.provenance.validatorDecision = decision;
+  p.provenance.binding = bindingOf(p.provenance, p.mediaBytes);
+  if (p.provenancePath !== undefined) {
+    const rel = relative(p.targetDir, p.provenancePath);
+    p.provenanceBytes = provenanceText(p.provenance);
+    libraryVersionInput(p).provenanceBytes = p.provenanceBytes;
+    await writeAtomic(targetPath(p.guard, rel), p.provenanceBytes);
+  }
+  if (manifestPreset.scope !== "families" && embedsProvenance(p.write.profile.manifest)) {
+    const files = await manifestPreset.write(p.presetContext, {}, targetRead(p.guard));
+    for (const file of files) await writeAtomic(targetPath(p.guard, file.path), file.content);
+  }
 }
 
 /** Runs the profile's approved validator on the written target, when it declares one. */
@@ -1719,20 +1741,32 @@ async function runValidator(prepared: PreparedTargetWrite): Promise<ValidatorRes
         ? prepared.validatorStep
         : await requireApproval(identity, prepared.gate);
     const vars = { manifest: prepared.manifestRel, media: prepared.mediaRel };
-    const command = profile.validator.command.map((part) => renderString(part, vars, "validator"));
+    const enabled = profile.validator.command.includes("{{decide}}");
+    const command = profile.validator.command.map((part) =>
+      part === "{{decide}}" ? "--assetgrove-decide" : renderString(part, vars, "validator"),
+    );
     const [file, ...args] = command;
     if (!file) throw new InputError("the profile's validator command is empty");
     const program = resolveProgram(file, targetDir);
-    // The validator runs without any key variable, and its output is redacted before it is kept.
-    try {
-      const { stdout, stderr } = await run(program, args, { cwd: targetDir, env: keyFreeEnv() });
-      const output = redact(`${stdout}${stderr}`.trim());
-      return { accepted: true, command, output, approval };
-    } catch (error) {
-      const e = error as { stdout?: string; stderr?: string; message: string };
-      const out = redact(`${e.stdout ?? ""}${e.stderr ?? ""}`.trim() || e.message);
-      return { accepted: false, command, output: out, approval };
-    }
+    let decision: Provenance["validatorDecision"];
+    const decide = async (question: string) => {
+      const { validatorRun, mediaBytes, write } = prepared;
+      const { mediaType } = write.output;
+      if (!validatorRun || !mediaType.startsWith("image/")) return { refusal: "unavailable" };
+      const result = await validatorDecision(
+        validatorRun.runDir,
+        { mediaType, bytes: mediaBytes },
+        question,
+        validatorRun.script,
+        prepared.gate,
+      );
+      if ("refusal" in result) return result;
+      decision = result;
+      return { answer: result.answer };
+    };
+    const verdict = await validatorCommand(program, args, targetDir, enabled ? decide : undefined);
+    if (decision) await recordValidatorDecision(prepared, decision);
+    return { ...verdict, command, approval };
   }
   return undefined;
 }
@@ -1903,18 +1937,29 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
     },
     now,
   });
+  prepared.validatorRun = {
+    runDir: options.runDir,
+    ...(options.validatorScript && { script: options.validatorScript }),
+  };
   const audioWarnings = [...(audio?.warnings ?? []), ...(prepared.layerWarnings ?? [])];
   return {
     prepared,
     async commit() {
       const { files, ...rest } = await commitTargetWrite(prepared);
-      record.picked = {
-        candidateId: candidate.id,
-        at: now().toISOString(),
-        target: targetDir,
-        files,
-      };
-      await writeRun(options.runDir, record);
+      // A validator or another pick may have spent from the run since preparation.
+      const lock = await waitForLock(join(options.runDir, LOCK_FILE));
+      try {
+        const latest = await readRun(options.runDir);
+        latest.picked = {
+          candidateId: candidate.id,
+          at: now().toISOString(),
+          target: targetDir,
+          files,
+        };
+        await writeRun(options.runDir, latest);
+      } finally {
+        lock.release();
+      }
       return {
         candidate,
         ...rest,
