@@ -447,18 +447,26 @@ test("pick checks a required tool setting only for an applicable preset without 
   const declared = tools(process.execPath);
   declared.get("tooler:node")!.settings = {};
   const check = () =>
-    preflightPick(profile, spec, targetDir, loadSettings(), { ...registry, tools: declared }, [
-      {
-        id: "c1",
-        file: "c1.png",
-        mediaType: output.mediaType,
-        extension: "png",
-        fields: output.fields,
-        sha256: "a".repeat(64),
-        reasons: [],
-        provenance,
-      },
-    ]);
+    preflightPick(
+      profile,
+      spec,
+      targetDir,
+      loadSettings(),
+      { ...registry, tools: declared },
+      [
+        {
+          id: "c1",
+          file: "c1.png",
+          mediaType: output.mediaType,
+          extension: "png",
+          fields: output.fields,
+          sha256: "a".repeat(64),
+          reasons: [],
+          provenance,
+        },
+      ],
+      targetDir,
+    );
   await assert.rejects(check(), { code: "command_refused" });
   profile.handoff![1]!.kinds = ["other"];
   await check();

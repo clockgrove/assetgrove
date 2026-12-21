@@ -260,3 +260,63 @@ test("a missing target filter stops a pick before the question", async () => {
   assert.equal(result.error?.code, "lfs_required");
   assert.deepEqual(asked, []);
 });
+
+for (const problem of ["changed bytes", "incompatible grant", "untracked sidecar"] as const) {
+  test(`a named candidate with ${problem} is refused before asking`, async () => {
+    const run = join(dir, `run-${problem}`);
+    await cp(runDir, run, { recursive: true });
+    const file = join(run, "run.json");
+    const staged = JSON.parse(await readFile(file, "utf8"));
+    const candidate = staged.candidates[0];
+    const into = await target(problem, profile("{{output.clips?}}"));
+    if (problem === "changed bytes") await writeFile(join(run, candidate.file), "changed");
+    if (problem === "incompatible grant")
+      candidate.provenance.calls[0].outputGrant = {
+        license: "LicenseRef-Test",
+        plan: "test",
+        commercial: true,
+        relabel: false,
+      };
+    if (problem === "untracked sidecar") {
+      await writeFile(join(into, ".gitattributes"), "*.glb filter=lfs diff=lfs merge=lfs -text\n");
+      const bytes = encodePng(drawSubject(64, 0));
+      await writeFile(join(run, "texture.png"), bytes);
+      candidate.sidecars = [
+        {
+          name: "texture.png",
+          file: "texture.png",
+          field: "texture",
+          mediaType: "image/png",
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        },
+      ];
+    }
+    await writeFile(file, JSON.stringify(staged));
+    const { ctx, asked } = attended();
+    const result = await runCommand(pickCommand, { run, candidate: "c1", target: into }, ctx);
+    const codes = {
+      "changed bytes": "invalid_input",
+      "incompatible grant": "license_refused",
+      "untracked sidecar": "lfs_required",
+    };
+    assert.deepEqual(asked, []);
+    assert.equal(result.error?.code, codes[problem], result.error?.message);
+  });
+}
+
+test("a directory at the media path or a file at its parent stops a batch before asking", async () => {
+  const { ctx, asked } = attended();
+  for (const name of ["directory", "parent"]) {
+    const into = await target(name, profile("{{output.clips?}}"));
+    if (name === "directory")
+      await mkdir(join(into, "props", "bench", "bench.glb"), { recursive: true });
+    else await writeFile(join(into, "props"), "file");
+    const result = await runCommand(
+      pickBatchCommand,
+      { entries: [{ run: runDir, candidate: "c1", target: into }] },
+      ctx,
+    );
+    assert.equal(result.error?.code, "invalid_input", result.error?.message);
+  }
+  assert.deepEqual(asked, []);
+});

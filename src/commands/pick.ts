@@ -42,6 +42,7 @@ import { defineCommand } from "./types.ts";
 /** The loaded presets and settings for hand-off checks and the replacement usage scan. */
 export interface UsageInput extends Pick<RunContext["settings"], "contentCredentials"> {
   registry?: PresetRegistry;
+  prompt?: RunContext["prompt"];
   stateDir: string;
   configDir: string;
 }
@@ -115,13 +116,25 @@ export async function pickRequest(
   usageInput?: UsageInput,
   loudness?: AudioLoudness,
 ): Promise<KindRequest> {
+  const { request, preflight } = await planPick(args, usageInput, loudness);
+  usageInput?.prompt?.checkDigest?.(request);
+  await preflight?.();
+  return request;
+}
+
+/** A batch must compare its whole sealed digest before checking any entry's staged bytes. */
+export async function planPick(
+  args: PickArgs,
+  usageInput?: UsageInput,
+  loudness?: AudioLoudness,
+): Promise<{ request: KindRequest; preflight?: () => Promise<string[]> }> {
   if (
     args.duplicate !== undefined &&
     !["existing-version", "keep-separate", "exit"].includes(args.duplicate)
   )
     throw new InputError("--duplicate must be existing-version, keep-separate or exit");
   const runDir = resolve(args.run);
-  if (isTurnaroundRun(runDir)) return turnaroundPickRequest(args, runDir);
+  if (isTurnaroundRun(runDir)) return { request: await turnaroundPickRequest(args, runDir) };
   if (args.labels !== undefined && args.candidate === undefined)
     throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
   const labels = args.labels === undefined ? undefined : await readLabels(args.labels);
@@ -194,22 +207,6 @@ export async function pickRequest(
       : undefined;
   if (args.duplicate === "existing-version" && selected === undefined)
     throw new InputError("choose a reported match with --existing-version <assetId>@<version>");
-  if (
-    usageInput &&
-    args.duplicate !== "exit" &&
-    selected === undefined &&
-    (duplicates.length === 0 || args.duplicate === "keep-separate")
-  ) {
-    if (!candidates.length) throw new InputError(`run ${run.runId} has no QA-passing candidates`);
-    await preflightPick(
-      profile,
-      run.spec,
-      resolve(target),
-      usageInput,
-      usageInput.registry,
-      candidates,
-    );
-  }
   const terms = run.candidates
     .filter((c) => args.candidate === undefined || c.id === args.candidate)
     .flatMap((c) => {
@@ -274,7 +271,7 @@ export async function pickRequest(
   const warning =
     [outsideChange, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
   const final: PickFinal = selected === undefined ? "offered" : "existing-version";
-  return {
+  const request: KindRequest = {
     kind: "pick",
     id,
     final,
@@ -357,6 +354,30 @@ export async function pickRequest(
     body,
     choices: ids,
   };
+  async function preflight(): Promise<string[]> {
+    if (
+      usageInput &&
+      args.duplicate !== "exit" &&
+      selected === undefined &&
+      (duplicates.length === 0 || args.duplicate === "keep-separate")
+    ) {
+      if (!candidates.length) throw new InputError(`run ${run.runId} has no QA-passing candidates`);
+      const candidate = candidates.length === 1 ? candidates[0] : undefined;
+      if (candidate && !verified.has(candidate.id))
+        throw new InputError(`staged file ${candidate.file} changed since it was staged`);
+      return preflightPick(
+        profile,
+        run.spec,
+        resolve(target),
+        usageInput,
+        usageInput.registry,
+        candidates,
+        runDir,
+      );
+    }
+    return [];
+  }
+  return { request, preflight };
 }
 
 /** The pick request of a turnaround run: its candidates' sheets, the bible it rewrites and the subject. */
@@ -582,6 +603,7 @@ A human runs pick; agents never do.`,
         args,
         {
           ...(ctx.extensions && { registry: ctx.extensions }),
+          prompt: ctx.prompt,
           ...(ctx.settings.contentCredentials && {
             contentCredentials: ctx.settings.contentCredentials,
           }),

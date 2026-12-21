@@ -101,6 +101,8 @@ export interface ChannelFields {
 export interface ConfirmPort {
   /** How an accept is recorded: `tty` for an inline prompt, `elicitation` for an MCP form. */
   method: "tty" | "elicitation";
+  /** Check a resumed form's digest before preflight, without consuming the answer. */
+  checkDigest?(request: Pick<ConfirmRequest, "kind" | "id">): void;
   /** What the channel adds to the record of `request` it answered; absent on the TTY. */
   recordFields?(request: ConfirmRequest): ChannelFields;
   /** True when the person accepts. */

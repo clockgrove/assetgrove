@@ -58,7 +58,7 @@ import { manifestPreset } from "./handoff/presets/manifest.ts";
 import { checkPresetTools, presetToolRunner } from "./extension/tools.ts";
 import type { ToolRunner, ToolStep } from "./extension/tools.ts";
 import { GLB_MEDIA_TYPE } from "./model3d/glb.ts";
-import { shapeModelHandoff } from "./model3d/handoff.ts";
+import { handoffSettings, shapeModelHandoff } from "./model3d/handoff.ts";
 import { readRun, writeRun } from "./loop.ts";
 import type { StagedCandidate } from "./loop.ts";
 import type { CandidateSummary } from "./library/summary.ts";
@@ -375,9 +375,20 @@ export interface BatchCollision {
 export function checkBatchWrites(
   prepared: readonly { index: number; write: PreparedTargetWrite }[],
 ): BatchCollision | undefined {
+  return checkBatchPaths(
+    prepared.map(({ index, write }) => ({
+      index,
+      paths: [...write.writes.map(([p]) => p), ...libraryFiles(write.library)],
+    })),
+  );
+}
+
+export function checkBatchPaths(
+  entries: readonly { index: number; paths: string[] }[],
+): BatchCollision | undefined {
   const seen = new Map<string, number>();
-  for (const { index, write } of prepared)
-    for (const path of [...write.writes.map(([p]) => p), ...libraryFiles(write.library)]) {
+  for (const { index, paths } of entries)
+    for (const path of paths) {
       const key = realOf(path).toLowerCase();
       const other = seen.get(key);
       if (other !== undefined && other !== index) return { first: other, second: index, path };
@@ -671,12 +682,12 @@ function embedsRecordInManifest(profile: TargetProfile, presets: ResolvedPreset[
 function ownProvenanceRel(
   profile: TargetProfile,
   context: Record<string, unknown>,
-  mediaRel: string,
+  mediaRel: string | undefined,
   embedsRecord: boolean,
 ): string | undefined {
   return profile.layout.provenance !== undefined
     ? renderString(profile.layout.provenance, context, "layout.provenance")
-    : embedsRecord
+    : embedsRecord || mediaRel === undefined
       ? undefined
       : `${mediaRel}.provenance.json`;
 }
@@ -986,6 +997,39 @@ function handoffPresets(profile: TargetProfile, spec: AssetSpec, registry?: Pres
   return { kinds, resolved, presets };
 }
 
+function declaredOutput(profile: TargetProfile, provenance: Provenance, registry?: PresetRegistry) {
+  const licensed = requireLicensable(profile, provenance, registry?.operations);
+  if (provenance.digitalSourceType === "undeclared") requireDeclared("undeclared");
+  return licensed;
+}
+
+function binarySidecar({ mediaType }: { mediaType: string }): boolean {
+  return (
+    !mediaType.startsWith("text/") &&
+    mediaType !== "application/json" &&
+    !mediaType.endsWith("+json")
+  );
+}
+
+function checkDestination(path: string): void {
+  if (existsSync(path) && !statSync(path).isFile())
+    throw new InputError(`the destination ${path} is not a file`);
+  let parent = dirname(path);
+  while (!existsSync(parent) && parent !== dirname(parent)) parent = dirname(parent);
+  if (!statSync(parent).isDirectory())
+    throw new InputError(`the parent ${parent} is not a directory`);
+}
+
+function knownPath(render: () => string | undefined): string | undefined {
+  try {
+    return render();
+  } catch (error) {
+    // A path that needs the rendered output is checked in full at write time.
+    if (!(error instanceof TemplateValueError)) throw error;
+    return undefined;
+  }
+}
+
 /** Check the hand-off without writing, asking for command approval or creating a signer. */
 export async function preflightPick(
   profile: TargetProfile,
@@ -994,30 +1038,64 @@ export async function preflightPick(
   settings: Pick<ApprovalGate["settings"], "configDir" | "stateDir" | "contentCredentials">,
   registry: PresetRegistry | undefined,
   candidates: readonly StagedCandidate[],
-): Promise<void> {
+  runDir: string,
+): Promise<string[]> {
   const { presets } = handoffPresets(profile, spec, registry);
   for (const { preset } of presets) checkPresetTools(preset, registry?.tools);
   checkLayout(profile, spec);
   const guard = targetGuard(targetDir, settings, profile.validator?.command);
   if (existsSync(targetDir) && !statSync(targetDir).isDirectory())
     throw new InputError(`the target ${targetDir} is not a directory`);
+  const candidate = candidates.length === 1 ? candidates[0] : undefined;
+  const licensed = candidate && declaredOutput(profile, candidate.provenance, registry);
+  if (candidate) {
+    for (const sidecar of candidate.sidecars ?? []) await stagedBytes(runDir, sidecar);
+    await providerSource(runDir, candidate);
+  }
   // Only values shared by every possible answer are known before the pick.
   const extension = candidates.every((c) => c.extension === candidates[0]?.extension)
     ? candidates[0]?.extension
     : undefined;
   const context = {
     spec: { ...spec.fields, ...spec },
-    profile: { ...profile.values, name: profile.name, license: undefined, style: profile.style },
-    output: { extension },
+    profile: {
+      ...profile.values,
+      name: profile.name,
+      license: licensed?.license,
+      style: profile.style,
+    },
+    output: { extension, mediaType: candidate?.mediaType },
   };
-  try {
-    const media = renderString(layoutFor(profile, spec.kind).media, context, "layout.media");
-    requireLfsMedia([targetPath(guard, media)]);
-  } catch (error) {
-    // A path that needs the rendered output is checked in full at write time.
-    if (!(error instanceof TemplateValueError)) throw error;
-    requireWorkTree(targetDir);
+  const layout = layoutFor(profile, spec.kind);
+  const media = knownPath(() => renderString(layout.media, context, "layout.media"));
+  const rels: string[] = [];
+  const binary: string[] = [];
+  if (media !== undefined) {
+    rels.push(media);
+    binary.push(media);
+    const embedded =
+      candidate?.mediaType === GLB_MEDIA_TYPE && handoffSettings(profile).sideImages === "embedded";
+    for (const sidecar of candidate?.sidecars ?? []) {
+      if (embedded && sidecar.mediaType !== GLB_MEDIA_TYPE) continue;
+      const rel = sidecarPath(media, sidecar.name);
+      rels.push(rel);
+      if (binarySidecar(sidecar)) binary.push(rel);
+    }
   }
+  const provenance = knownPath(() =>
+    ownProvenanceRel(profile, context, media, embedsRecordInManifest(profile, presets)),
+  );
+  if (provenance !== undefined) rels.push(provenance);
+  if (presets.some(({ preset }) => preset === manifestPreset)) {
+    const manifest = knownPath(() => renderString(layout.manifest, context, "layout.manifest"));
+    if (manifest !== undefined) rels.push(manifest);
+  }
+  checkWrites(rels);
+  const paths = rels.map((rel) => targetPath(guard, rel));
+  for (const path of paths) checkDestination(path);
+  sameFile(paths);
+  if (media === undefined) requireWorkTree(targetDir);
+  else requireLfsMedia(binary.map((rel) => targetPath(guard, rel)));
   if (profile.validator) {
     const template = profile.validator.command;
     if (!template[0]) throw new InputError("the profile's validator command is empty");
@@ -1032,6 +1110,13 @@ export async function preflightPick(
     )
   )
     await existingSigner(settings);
+  return paths;
+}
+
+function sidecarPath(media: string, name: string): string {
+  if (name === "" || /[\\/]/.test(name) || name.includes(".."))
+    throw new InputError(`sidecar name "${name}" must be a bare file name`);
+  return posix.join(posix.dirname(media.replaceAll("\\", "/")), name);
 }
 
 /** One hand-off checked and rendered, its `scope: "families"` presets not yet run. */
@@ -1045,8 +1130,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const recordDir = handoffRecordDir(write, embedsRecord);
   const portable = targetPaths(write.provenance, recordDir, resolve(write.targetDir));
   // Before anything is written: the output must be declarable under a licence the target takes.
-  const licensed = requireLicensable(profile, portable, write.registry?.operations);
-  if (write.provenance.digitalSourceType === "undeclared") requireDeclared("undeclared");
+  const licensed = declaredOutput(profile, portable, write.registry);
   const known = [
     write.provenance.digitalSourceType,
     readDigitalSourceType(write.output.bytes, write.output.mediaType),
@@ -1218,10 +1302,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const credentialFiles: Array<[string, Uint8Array]> = [];
   const sidecarCredentialRels: Array<[string, string]> = [];
   for (const sidecar of sidecars) {
-    if (sidecar.name === "" || /[\\/]/.test(sidecar.name) || sidecar.name.includes("..")) {
-      throw new InputError(`sidecar name "${sidecar.name}" must be a bare file name`);
-    }
-    const rel = posix.join(posix.dirname(mediaRel.replaceAll("\\", "/")), sidecar.name);
+    const rel = sidecarPath(mediaRel, sidecar.name);
     const type = markableMediaType(sidecar.name);
     if (sign && type !== undefined && canCarryCredentials(type)) {
       sidecar.bytes = await sign(rel, sidecar.bytes, type);
@@ -1405,12 +1486,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       // The list the writes walk, so a KTX2 made here is asked about too.
       ...sidecars
         .map((sidecar, i) => [sidecar, sidecarRels[i] as string] as const)
-        .filter(
-          ([sidecar]) =>
-            !sidecar.mediaType.startsWith("text/") &&
-            sidecar.mediaType !== "application/json" &&
-            !sidecar.mediaType.endsWith("+json"),
-        )
+        .filter(([sidecar]) => binarySidecar(sidecar))
         .map(([, rel]) => targetPath(guard, rel)),
     ]);
   }
@@ -1921,6 +1997,18 @@ async function providerSource(
   return { bytes, mediaType: source["mediaType"], name: posix.basename(file) };
 }
 
+async function stagedBytes(
+  runDir: string,
+  staged: { file: string; sha256: string },
+): Promise<Uint8Array> {
+  const bytes = new Uint8Array(
+    await readFile(join(runDir, readRecordPath(staged.file, "staged file"))),
+  );
+  if (sha256(bytes) !== staged.sha256)
+    throw new InputError(`staged file ${staged.file} changed since it was staged`);
+  return bytes;
+}
+
 /** Checks and renders the author's pick (see `prepareTargetWrite`); `commit` writes it and records it. */
 export async function preparePick(options: PickOptions): Promise<PreparedPick> {
   const record = await readRun(options.runDir);
@@ -1934,20 +2022,10 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
   // The snapshot, or the target's current profile where only its hand-off fields changed.
   const chosen = pickProfile(record.profile, options.currentProfile, record.runId);
   const profile = chosen.profile;
-  const bytes = new Uint8Array(
-    await readFile(join(options.runDir, readRecordPath(candidate.file, "staged file"))),
-  );
-  if (sha256(bytes) !== candidate.sha256) {
-    throw new InputError(`staged file ${candidate.file} changed since it was staged`);
-  }
+  const bytes = await stagedBytes(options.runDir, candidate);
   const sidecars = [];
   for (const staged of candidate.sidecars ?? []) {
-    const sidecarBytes = new Uint8Array(
-      await readFile(join(options.runDir, readRecordPath(staged.file, "staged file"))),
-    );
-    if (sha256(sidecarBytes) !== staged.sha256) {
-      throw new InputError(`staged file ${staged.file} changed since it was staged`);
-    }
+    const sidecarBytes = await stagedBytes(options.runDir, staged);
     sidecars.push({
       name: staged.name,
       bytes: sidecarBytes,

@@ -261,6 +261,20 @@ async function stillBatch(
   return { batch, entries };
 }
 
+test("an undeclared sole candidate is refused before asking", async () => {
+  const project = tempProject();
+  try {
+    const { stage } = await setup(project);
+    const staged = await stage("crate");
+    assert.equal(staged.code, 0, staged.stderr);
+    project.writeSettings({}, { attended: true });
+    const result = await project.run("pick", { run: staged.json!["runDir"], target: project.dir });
+    assert.equal(result.error?.code, "invalid_input", result.error?.message);
+  } finally {
+    project.close();
+  }
+});
+
 test("a batch that stops after the entry writing the shared atlas pages names the entries whose sprites the pages hold unwritten, and picking them again completes the target", async () => {
   const project = tempProject();
   try {
@@ -268,20 +282,30 @@ test("a batch that stops after the entry writing the shared atlas pages names th
     const { entries } = await stillBatch(project, stage, ["crate", "barrel", "lamp"]);
     const all = join(project.dir, "all.json");
     await writeFile(all, JSON.stringify(entries));
-    // Entry 1's media path is taken by a directory, so its write fails after entry 3's.
+    // The directory appears only while the person answers, after the destination check.
     const blocked = join(project.dir, "assets", "crate.png");
-    await mkdir(blocked, { recursive: true });
-    const stopped = await project.cli(["pick", "--batch", all, "--json"]);
-    assert.notEqual(stopped.code, 0, stopped.stdout + stopped.stderr);
-    assert.deepEqual(stopped.json?.["unwrittenInAtlas"], {
+    project.writeSettings({}, { attended: true });
+    const stopped = await project.run(
+      "pick --batch",
+      { file: all },
+      {
+        confirm: async () => {
+          await mkdir(blocked, { recursive: true });
+          return true;
+        },
+      },
+    );
+    project.writeSettings();
+    assert.notEqual(stopped.exitCode, 0, stopped.human);
+    assert.deepEqual(stopped.fields["unwrittenInAtlas"], {
       writer: 3,
       entries: [1, 2],
       files: ["atlas/sprites-0.png", "atlas/sprites.json"],
     });
-    const message = (stopped.json!["error"] as { message: string }).message;
+    const message = stopped.error!.message;
     assert.match(message, /Entries 1, 2 were not written, yet entry 3 wrote their sprites/);
     assert.deepEqual(
-      (stopped.json!["entries"] as Array<{ entry: number }>).map((e) => e.entry),
+      (stopped.fields["entries"] as Array<{ entry: number }>).map((e) => e.entry),
       [3],
     );
     // The recovery the refusal names: pick the unwritten entries again.

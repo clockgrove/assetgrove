@@ -5,9 +5,9 @@ import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { checkTrackedKeys } from "../guard.ts";
-import { checkBatchWrites, preparePick } from "../handoff.ts";
+import { checkBatchWrites, checkBatchPaths, preparePick } from "../handoff.ts";
 import { ProfileChangedError, readCurrentProfile } from "../handoff/current-profile.ts";
-import type { PickResult, PreparedPick } from "../handoff.ts";
+import type { BatchCollision, PickResult, PreparedPick } from "../handoff.ts";
 import {
   SharedPages,
   shareAtlasPages,
@@ -27,7 +27,7 @@ import type { AudioLoudness } from "../audio/profile.ts";
 import {
   afterPickConfirmation,
   confirmedHead,
-  pickRequest,
+  planPick,
   targetPicked,
   turnaroundPicked,
 } from "./pick.ts";
@@ -109,6 +109,20 @@ async function forEntry<T>(i: number, entry: BatchEntry, step: () => Promise<T>)
     if (error instanceof ConfirmationError || error instanceof PlanChangedError) throw error;
     throw new EntryError(i, entry, error);
   }
+}
+
+function collisionError(
+  entries: readonly BatchEntry[],
+  { first, second, path }: BatchCollision,
+): EntryError {
+  return new EntryError(
+    second,
+    entries[second]!,
+    new InputError(
+      `it writes ${path}, which entry ${first + 1} (${entries[first]!.run}) also writes; ` +
+        "pick one of them alone",
+    ),
+  );
 }
 
 /** The refusal of an entry's error: its pick's code, the entry named in the message and fields. */
@@ -210,13 +224,15 @@ export async function pickBatchRequest(
   loudness?: AudioLoudness,
 ): Promise<{ request: KindRequest; picks: KindRequest[] }> {
   const picks: KindRequest[] = [];
+  const checks: Array<() => Promise<string[]>> = [];
   const lines: Record<string, string> = {};
   // Each entry's previews, as its run's result captions them.
   const previews: Array<PickPreview & { entry: number }> = [];
   const previewsSkipped: Array<SkippedPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {
     const pick = await forEntry(i, entry, async () => {
-      const planned = await pickRequest(entry, usage, loudness);
+      const { request: planned, preflight } = await planPick(entry, usage, loudness);
+      checks.push(preflight ?? (async () => []));
       if (planned.details["duplicates"] !== undefined)
         throw new InputError(
           "exact bytes already tracked: pick this run alone to choose --duplicate existing-version, keep-separate or exit",
@@ -237,6 +253,12 @@ export async function pickBatchRequest(
     entries: picks.map((p, i) => ({ ...p.body, staged: staged[i] })),
   };
   const id = digestOf(body);
+  usage?.prompt?.checkDigest?.({ kind: "pick", id });
+  const paths = [];
+  for (const [index, check] of checks.entries())
+    paths.push({ index, paths: await forEntry(index, entries[index]!, check) });
+  const collision = checkBatchPaths(paths);
+  if (collision) throw collisionError(entries, collision);
   const offersFinal = picks.some((p) => p.final === "offered");
   return {
     picks,
@@ -333,6 +355,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
   const gate = gateOf(ctx);
   const usage: UsageInput = {
+    prompt: ctx.prompt,
     ...(ctx.extensions && { registry: ctx.extensions }),
     ...(ctx.settings.contentCredentials && { contentCredentials: ctx.settings.contentCredentials }),
     stateDir: ctx.settings.stateDir,
@@ -441,19 +464,7 @@ async function finishBatch(
   const collision = checkBatchWrites(
     prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
   );
-  if (collision !== undefined) {
-    const { first, second, path } = collision;
-    return entryRefusal(
-      new EntryError(
-        second,
-        entries[second]!,
-        new InputError(
-          `it writes ${path}, which entry ${first + 1} (${entries[first]!.run}) also writes; ` +
-            "pick one of them alone",
-        ),
-      ),
-    );
-  }
+  if (collision !== undefined) return entryRefusal(collisionError(entries, collision));
   const outcomes: Record<string, unknown>[] = [];
   const lines: string[][] = [];
   let rejected = false;
