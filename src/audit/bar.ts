@@ -1,13 +1,13 @@
 /**
  * The set-consistency bar of the set-level audit (design section 8) and the statistics it judges.
  *
- * The bar is the `dataBars.setConsistency` block under "The data-dependent 1.0 bars" of
+ * The bar is the `dataBars.setConsistency` block under "The data-dependent bars" of
  * docs/decisions.md. docs/ is not shipped, so core carries the bar as `SET_CONSISTENCY_BAR`, which
  * a test holds equal to that block. Without a bar the audit judges nothing.
  */
 
 /** The heading in docs/decisions.md whose fenced JSON block holds the data-dependent bars. */
-export const DATA_BARS_HEADING = "## The data-dependent 1.0 bars";
+export const DATA_BARS_HEADING = "## The data-dependent bars";
 
 export interface SetConsistencyBar {
   /** The largest standard deviation a score may have across a consistent set. */

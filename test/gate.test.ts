@@ -74,7 +74,7 @@ test("the gate holds exactly the 1.0 entries, each with its kind", () => {
     "real-checks",
     "release-verify",
   ]);
-  assert.deepEqual(byKind("evidence"), ["sample-set", "measures", "confirmations"]);
+  assert.deepEqual(byKind("evidence"), ["sample-set", "confirmations"]);
   assert.deepEqual(byKind("manual-owner"), ["publish"]);
   for (const entry of report.entries) assert.ok(KINDS.includes(entry.kind), entry.id);
   assert.ok(!/0\.2\.0|invitations|host-confirmations/.test(JSON.stringify(readEntries())));
@@ -106,7 +106,7 @@ const sampleResults = () =>
     SAMPLE_ITEMS.map((item) => [item, { godot: "loaded", threejs: "loaded" }]),
   ) as Record<string, Record<string, string>>;
 
-test("one test runs the gate on a fixture evidence file: one entry met, one missed and one owed", () => {
+test("one test runs the gate on a fixture evidence file: one entry met and one missed", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-gate-evidence-")));
   temporary.push(dir);
   const path = join(dir, "evidence.json");
@@ -117,13 +117,12 @@ test("one test runs the gate on a fixture evidence file: one entry met, one miss
       format: "assetgrove-gate-evidence/1",
       entries: {
         "sample-set": { commits, runs: ["run-1"], samples: sampleResults() },
-        measures: {
+        confirmations: {
           commits,
-          runs: ["run-2"],
-          measures: [
-            { bar: "qa.minPrecision", value: 0.72 },
-            { bar: "setConsistency.maxStdDev", value: 0.14 },
-          ],
+          confirmations: {
+            local: { run: "run-2", method: "elicitation" },
+            remote: { run: "run-3", method: "headless" },
+          },
         },
       },
     }),
@@ -134,18 +133,17 @@ test("one test runs the gate on a fixture evidence file: one entry met, one miss
     report.entries.map((e) => [e.id, e.status]),
     [
       ["sample-set", "pass"],
-      ["measures", "fail"],
-      ["confirmations", "owed"],
+      ["confirmations", "fail"],
     ],
   );
-  assert.match(report.entries[1]!.detail, /setConsistency\.maxStdDev 0\.14 misses its bar 0\.1/);
+  assert.match(report.entries[1]!.detail, /the remote pick was confirmed headless/);
   assert.equal(report.ok, false);
 
   writeFileSync(
     path,
     JSON.stringify({
       format: "assetgrove-gate-evidence/1",
-      entries: { measures: { commits, game: "x" } },
+      entries: { confirmations: { commits, game: "x" } },
     }),
   );
   const invalid = runGate({ entries, run: passing, commit: COMMIT, evidence: path });

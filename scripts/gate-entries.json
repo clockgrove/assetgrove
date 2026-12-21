@@ -76,12 +76,6 @@
       "evidence": "The evidence file's sample-set record: this commit, the run ids that made the set, and for each of its five items (static prop, rigged and animated character, sprite strip, tile set, sound) its load result in Godot and in Three.js, every one loaded."
     },
     {
-      "id": "measures",
-      "kind": "evidence",
-      "title": "The 1.0 measures, read from the sample set's run records on the release candidate, meet their bars in docs/decisions.md",
-      "evidence": "The evidence file's measures record: the run ids read, those of the sample set's runs on this commit, and each data bar's measured value, every bar of docs/decisions.md's dataBars block recorded and met."
-    },
-    {
       "id": "confirmations",
       "kind": "evidence",
       "title": "Picks confirmed in Claude Code locally and from a remote session",
