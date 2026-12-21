@@ -87,16 +87,20 @@ async function script(
   sheets: string[],
   log: string,
   families: object[] = [{ name: "walk", frames: [1, 2, 3, 4, 5, 6] }],
+  /** Sheets by the text their prompt holds; directions run at once, so their order is not fixed. */
+  byPrompt: Record<string, string> = {},
 ) {
   const path = join(dir, "script.mjs");
   await writeFile(
     path,
     `import { appendFileSync } from "node:fs";
-     const sheets = ${JSON.stringify(sheets)}; let n = 0;
+     const sheets = ${JSON.stringify(sheets)}, byPrompt = ${JSON.stringify(byPrompt)}; let n = 0;
      export default {
        image: (r) => {
          appendFileSync(${JSON.stringify(log)}, JSON.stringify({ prompt: r.prompt, references: r.references.length }) + "\\n");
-         return { images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(sheets[n++ % sheets.length], "base64")) }] };
+         const named = Object.keys(byPrompt).find((text) => r.prompt.includes(text));
+         const sheet = named === undefined ? sheets[n++ % sheets.length] : byPrompt[named];
+         return { images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(sheet, "base64")) }] };
        },
        vision: () => ({ text: ${JSON.stringify(JSON.stringify({ families }))} }) };`,
   );
@@ -346,7 +350,7 @@ test("a generated sheet's only family named for its mirror's facing is renamed t
 test("fill-facings lists a direction whose sheet does not slice as failed with its spend, runs the others and exits 5", async () => {
   const { w, args } = await world();
   const log = join(w.dir, "image-calls.jsonl");
-  const path = await script(w.dir, [png, sheet(4)], log);
+  const path = await script(w.dir, [png], log, undefined, { "facing south": sheet(4) });
   const r = await cli([...args, "--provider-script", path, "--json"]);
   assert.equal(r.code, 5, r.stdout + r.stderr);
   const d = JSON.parse(r.stdout);
