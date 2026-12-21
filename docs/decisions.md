@@ -129,10 +129,10 @@ Git LFS pointers are parsed by hand: three lines of text, and the `git-lfs` bina
 
 ### Real checks share one 25 USD budget
 
-Real-provider checks run through Assetgrove's own spend controls, under 25 USD in total (`test/real/budget.ts`). That is 15 USD for CI, 8 USD for local runs and 2 USD in reserve.
+Real-provider checks run through Assetgrove's own spend controls, under 25 USD in total (`test/real/budget.ts`). That is 12 USD for CI, 11 USD for local runs and 2 USD in reserve.
 
 - The leg is `ci` when `CI` is set, else `local`. Its ledger persists: `ASSETGROVE_REAL_LEDGER` when set, else `<state home>/assetgrove/real-checks/<leg>`. The remainder under the work-item cap is the budget left.
-- `caps.workItemUsd` and `caps.dailyUsd` are the leg's share, and `caps.runUsd` is 1.50 USD. One `pnpm test:real` runs every check in one process (`--test-isolation=none`), so the run cap bounds them together.
+- `caps.workItemUsd` and `caps.dailyUsd` are the leg's share, and `caps.runUsd` is 11 USD. Each file's forecast fits its allocation at the route prices, including up to ten QA stability cases per batch so later checks have room. One `pnpm test:real` runs every check in one process (`--test-isolation=none`), so the run cap bounds them together.
 - Each check calls through the product (`Caller`, `Budget`, the ledger) under the work item `real-checks`. A forecast above what is left is refused before a provider is reached.
 - With no keys, every check skips and `pnpm test:real` exits 0.
 
