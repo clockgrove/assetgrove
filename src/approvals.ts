@@ -56,12 +56,7 @@ export interface CommandIdentity {
 
 /** How a command came to be approved. */
 export type ApprovalMethod =
-  | "settings"
-  | "tty"
-  | "terminal"
-  | "elicitation"
-  | "delegated"
-  | "github";
+  "settings" | "tty" | "terminal" | "elicitation" | "delegated" | "github";
 
 /** A command step as provenance records it. */
 export interface CommandStep {
@@ -150,9 +145,7 @@ export type Confirmation = (CommandConfirmation | RequestConfirmation | Settings
 
 /** The exit-8 codes: no one confirmed, a person declined, or it waits for a GitHub approval. */
 export type ConfirmationCode =
-  | "confirmation_required"
-  | "confirmation_declined"
-  | "github_approval_pending";
+  "confirmation_required" | "confirmation_declined" | "github_approval_pending";
 
 /**
  * Exit 8: a person must confirm (`confirmation_required` or `_declined`). A paid call outside any

@@ -61,8 +61,7 @@ export const PREVIEW_FPS = 10;
 export const PREVIEW_FILE = loopFile("turntable");
 
 export type PropSize =
-  | { heightM: number }
-  | { bounds: { widthM: number; heightM: number; depthM: number } };
+  { heightM: number } | { bounds: { widthM: number; heightM: number; depthM: number } };
 
 /** The spec's prop fields (`PROP_3D_SPEC_SCHEMA`): its size; throws an InputError naming what is wrong. */
 export function propSpec(spec: AssetSpec): PropSize {

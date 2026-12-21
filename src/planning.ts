@@ -124,8 +124,7 @@ export interface PlanChoices {
 
 /** A decision a plan needs that its `PlanChoices` do not answer. */
 export type PlanQuestion =
-  | { kind: "clamp"; field: string; requested: string; allowed: string[] }
-  | { kind: "ui" };
+  { kind: "clamp"; field: string; requested: string; allowed: string[] } | { kind: "ui" };
 
 /** The ui-asset question. */
 const UI_ASSET_QUESTION = {

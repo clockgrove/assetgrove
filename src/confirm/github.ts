@@ -143,8 +143,7 @@ export interface GithubReview {
 
 /** A decision on a request: who made it, where and when; or none. */
 export type Verdict =
-  | { decision: "approved" | "declined"; by: string; url: string; at: string }
-  | { decision: "none" };
+  { decision: "approved" | "declined"; by: string; url: string; at: string } | { decision: "none" };
 
 /**
  * The decision the comments and reviews of one pull request make on request `id`, counting only
