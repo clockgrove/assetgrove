@@ -123,7 +123,7 @@ test("a write probe into a missing bucket fails; a read probe's forbidden answer
   const { error } = await missing.run("whoami", "--probe-write");
   assert.equal(error.code, "storage_missing");
   assert.equal(missing.fake.objects.size, 0);
-  const forbidden = await setup(R2, { ID: { forbid: ["HeadObject"] } });
+  const forbidden = await setup(R2, { ID: { forbid: ["HeadObject", "GetObject"] } });
   const who = await forbidden.run("whoami", "--remote");
   assert.deepEqual(who.operations.has, { state: "denied", learnedBy: "probe", mayBeAbsent: true });
 });
@@ -222,7 +222,7 @@ test("status and doctor --remote name the store and sizes, keep mayBeAbsent, and
   const human = (await cli(["storage", "status", "--remote", "--target", s.t.root])).stdout;
   assert.ok(human.includes("store m") && human.includes(`${object.size} bytes`), human);
 
-  const forbidden = await setup(AWS, { ID: { forbid: ["HeadObject"] } });
+  const forbidden = await setup(AWS, { ID: { forbid: ["HeadObject", "GetObject"] } });
   const denied = (await forbidden.run("status", "--remote")).assets[0].files[0];
   assert.deepEqual([denied.remote, denied.mayBeAbsent], ["denied", true]);
   const findings = (await forbidden.t.run(["doctor", "--remote"])).findings as Doc[];
@@ -271,7 +271,7 @@ test("a store with no auth, or an auth its scheme does not take, is settings_inv
 test("a store's refusals keep their codes and name the store, operation and identity", async () => {
   const cases: Array<[Record<string, FakeKey>, string, string, boolean?]> = [
     [{ ID: { forbid: ["PutObject"] } }, "storage_denied", "put"],
-    [{ ID: { forbid: ["HeadObject"] } }, "storage_denied", "has", true],
+    [{ ID: { forbid: ["HeadObject", "GetObject"] } }, "storage_denied", "has", true],
     [{ ID: { expired: true } }, "storage_expired", "has"],
     [{}, "storage_unauthenticated", "has"],
   ];
