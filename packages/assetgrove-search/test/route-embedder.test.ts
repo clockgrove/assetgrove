@@ -3,32 +3,8 @@ import { after, before, describe, it } from "node:test";
 import type { SearchContext, SearchRouteEmbedder } from "@clockgrove/assetgrove/extension";
 import { SearchError } from "../src/errors.ts";
 import { searchSlot } from "../src/extension.ts";
-import { ScriptedEmbedder } from "../src/scripted.ts";
 import { cleanup } from "./helpers/fixture.ts";
-import { makeProject, PROJECT, type Project } from "./helpers/project.ts";
-
-const scripted = new ScriptedEmbedder();
-
-/** A fake hosted route: scripted vectors, one counted call per input. */
-function port(
-  model: string,
-  calls: { n: number },
-  withEmbed = true,
-  via = "vercel",
-): SearchRouteEmbedder {
-  const p: SearchRouteEmbedder = { route: via, model, dimension: 768 };
-  if (withEmbed) {
-    p.embed = async (input) => {
-      calls.n++;
-      const [v] =
-        "image" in input
-          ? await scripted.embedImages([input.image])
-          : await scripted.embedTexts([input.text]);
-      return Array.from(v as Float32Array);
-    };
-  }
-  return p;
-}
+import { makeProject, PROJECT, type Project, routePort as port } from "./helpers/project.ts";
 
 const isCode = (code: string) => (e: unknown) => e instanceof SearchError && e.code === code;
 
@@ -164,6 +140,6 @@ describe("the route embedder", () => {
     await searchSlot.index({ rebuild: true }, other);
     assert.equal(calls.n, files * 2, "the new route embeds everything once");
     const status = await searchSlot.status(other);
-    assert.equal((status["recordedEmbedder"] as { route?: string }).route, "openai");
+    assert.equal((status["recordedEmbedder"] as { revision: string }).revision, "openai/model-b");
   });
 });

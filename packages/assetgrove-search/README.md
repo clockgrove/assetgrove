@@ -4,16 +4,16 @@
 
 Find the assets a project already has, by words, by an image or by card fields, before you pay to generate another.
 
-This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetgrove). Before a paid generation it lists near matches, so a person sees whether an asset they own would serve. With the local SigLIP2 model, a search spends nothing.
+This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetgrove). Before a paid generation it lists near matches, so a person sees whether an asset they own would serve. The search engine is [GroveIndex](https://github.com/clockgrove/groveindex), pinned exactly; this pack adapts it to Assetgrove. With the local model, a search spends nothing.
 
 **Pre-1.0.** This is a release candidate (`1.0.0-rc.N`, published on the `next` tag). Names and options may change before 1.0.
 
 ## Requirements
 
-- Node 24 or later (26 recommended).
+- Node 26 or later (GroveIndex's floor; core keeps Node 24).
 - `@clockgrove/assetgrove`, installed beside it (a peer dependency).
-- Not on Intel Macs (exit 2 `extension_unavailable`): LanceDB and onnxruntime-node do not build for darwin-x64.
-- A one-time model download: the pinned SigLIP2 files, 689,657,771 bytes (about 690 MB) in all, saved to `<stateDir>/models` and checked against pinned hashes.
+- Not on Intel Macs (exit 2 `extension_unavailable`, naming the platform): GroveIndex does not build for them.
+- A one-time model download, saved to `<stateDir>/models` and checked against GroveIndex's pinned hashes. Its details are in [GroveIndex's docs](https://github.com/clockgrove/groveindex/tree/main/docs).
 
 ## Quick start
 
@@ -24,7 +24,7 @@ npm install -D --save-exact @clockgrove/assetgrove@next
 npx assetgrove extensions add search
 ```
 
-It installs the pack at the version your core loads, proposes listing it under `extensions` in the developer settings and, once a person accepts that change, downloads the model. If the change waits on `npx assetgrove confirm <id>`, confirming only lists the pack: then run `npx assetgrove extensions setup search` to download the model. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run. Under pnpm the command allows this pack's `assetgrove.allowBuilds`.
+It installs the pack at the version your core loads, with GroveIndex, proposes listing it under `extensions` in the developer settings and, once a person accepts that change, downloads the model. If the change waits on `npx assetgrove confirm <id>`, confirming only lists the pack: then run `npx assetgrove extensions setup search` to download the model. Queries never fetch a model, so a search exits 2 `invalid_input` until setup has run. Under pnpm the command allows this pack's `assetgrove.allowBuilds`.
 
 ### Claude Code and the MCP server
 
@@ -60,14 +60,18 @@ npx assetgrove search status
 
 The `search` block of the [developer settings](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md) configures the pack:
 
-| Key          | Default   | What                                                                                      |
-| ------------ | --------- | ----------------------------------------------------------------------------------------- |
-| `embedder`   | `"local"` | `local` (SigLIP2), `scripted` (tests) or `route` (a hosted embedder, paid per embedding). |
-| `candidates` | `true`    | Whether run candidates are indexed beside picks and the style bible's references.         |
-| `folders`    | `[]`      | Absolute paths whose images are indexed too.                                              |
-| `nearMatch`  | `true`    | Whether the plan step lists near matches.                                                 |
-| `store`      | none      | A shared remote store for the team, built only on the machine with `writer: true`.        |
+| Key          | Default   | What                                                                                                                                               |
+| ------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `embedder`   | `"local"` | `local`, `scripted` (tests) or `route` (a hosted embedder, paid per embedding).                                                                    |
+| `candidates` | `true`    | Whether run candidates are indexed beside picks and the style bible's references.                                                                  |
+| `folders`    | `[]`      | Absolute paths whose images are indexed too.                                                                                                       |
+| `nearMatch`  | `true`    | Whether the plan step lists near matches.                                                                                                          |
+| `store`      | none      | A shared store for the team, built only on the machine with `writer: true`: an `s3://` bucket or a GroveIndex server's `https://` URL (see below). |
 
 ### Near matches before paid generation
 
-The plan step of `plan`, `stage`, `apply` and `generate-sheet` says whether it searched. With `search.nearMatch` on, it lists up to three picked assets of the spec's kind, ranked closest to the request. The person at the spend confirmation judges whether one serves. A failed search never stops the plan. With no pick of the kind, nothing loads the model. A shared index exposes embeddings to whoever can read its bucket.
+The plan step of `plan`, `stage`, `apply` and `generate-sheet` says whether it searched. With `search.nearMatch` on, it lists up to three picked assets of the spec's kind, ranked closest to the request. The person at the spend confirmation judges whether one serves. A failed search never stops the plan. With no pick of the kind, nothing loads the model. A shared index exposes embeddings to whoever can read its store.
+
+### Shared store
+
+`search.store` is an `s3://` bucket or a GroveIndex server by its `https://` URL, with `credentialsEnv.serverKey` naming the variable that holds its API key. `gs://` and `az://` are not supported. `embeds` is `"here"` (the default: Assetgrove embeds and sends vectors, fields and text, never media) or `"server"` (the server embeds and receives the image views it lacks). Keys are in [settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#search).

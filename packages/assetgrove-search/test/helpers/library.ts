@@ -1,20 +1,25 @@
 import { execFileSync } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import type { Embedder } from "../../src/embedder.ts";
-import type { Library, LibraryItem, LoadedItem } from "../../src/library.ts";
-import { ScriptedEmbedder } from "../../src/scripted.ts";
+import type {
+  SearchLibrary,
+  SearchLibraryItem,
+  SearchLoadedItem,
+} from "@clockgrove/assetgrove/extension";
 
 /**
  * A fixture library: every `*.png` under a folder is an item. With the scripted embedder a
  * file's bytes are its caption. A `<name>.card.json` beside it holds card fields, and its
  * optional `views` maps view names to captions (a turntable); otherwise the file is one view.
  */
-export function folderLibrary(root: string, source: LibraryItem["source"] = "pick"): Library {
+export function folderLibrary(
+  root: string,
+  source: SearchLibraryItem["source"] = "pick",
+): Pick<SearchLibrary, "load" | "head"> & { list(): Promise<SearchLibraryItem[]> } {
   const cards = new Map<string, { views?: Record<string, string> }>();
   return {
     async list() {
-      const items: LibraryItem[] = [];
+      const items: SearchLibraryItem[] = [];
       for (const name of (await readdir(root, { recursive: true })).sort()) {
         if (!name.endsWith(".png") || name.split(sep).includes(".git")) continue;
         const abs = join(root, name);
@@ -38,7 +43,7 @@ export function folderLibrary(root: string, source: LibraryItem["source"] = "pic
       }
       return items;
     },
-    async load(item): Promise<LoadedItem> {
+    async load(item): Promise<SearchLoadedItem> {
       const bytes = new Uint8Array(await readFile(join(root, item.path)));
       const views = cards.get(item.path)?.views;
       return {
@@ -56,26 +61,4 @@ export function folderLibrary(root: string, source: LibraryItem["source"] = "pic
       }
     },
   };
-}
-
-/** The scripted embedder, counting what it is asked to embed. */
-export class CountingEmbedder implements Embedder {
-  readonly inner = new ScriptedEmbedder();
-  readonly id = this.inner.id;
-  readonly revision = this.inner.revision;
-  readonly dimension = this.inner.dimension;
-  images = 0;
-  texts = 0;
-  async embedImages(images: Uint8Array[]): Promise<Float32Array[]> {
-    this.images += images.length;
-    return this.inner.embedImages(images);
-  }
-  async embedTexts(texts: string[]): Promise<Float32Array[]> {
-    this.texts += texts.length;
-    return this.inner.embedTexts(texts);
-  }
-  reset(): void {
-    this.images = 0;
-    this.texts = 0;
-  }
 }

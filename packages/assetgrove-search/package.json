@@ -89,7 +89,6 @@
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json",
     "check": "biome check . && tsc --noEmit",
     "format": "biome format --write .",
-    "pin-model": "node scripts/pin-model.ts",
     "prepack": "pnpm build && node ../../scripts/release-check.ts",
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
@@ -97,16 +96,14 @@
     "@clockgrove/assetgrove": "^1.0.0-rc.5"
   },
   "dependencies": {
-    "@huggingface/transformers": "4.3.2",
-    "@lancedb/lancedb": "0.42.1",
-    "apache-arrow": "21.2.0",
-    "pngjs": "7.0.0"
+    "@clockgrove/groveindex": "0.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@clockgrove/assetgrove": "link:../..",
     "@types/node": "24.19.5",
     "@types/pngjs": "6.0.5",
+    "pngjs": "7.0.0",
     "typescript": "7.0.2"
   }
 }

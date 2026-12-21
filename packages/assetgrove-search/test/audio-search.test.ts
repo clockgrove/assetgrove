@@ -7,9 +7,10 @@ import { tempProject } from "@clockgrove/assetgrove/testing";
 import { measureMediaBytes } from "../../../src/library/media-metadata.ts";
 import { createLibraryReader } from "../../../src/search/reader.ts";
 import { toneWav } from "../../../test/fixtures/wav.ts";
-import { SearchIndex } from "../src/find.ts";
-import { ScriptedEmbedder } from "../src/scripted.ts";
+import { searchSlot } from "../src/extension.ts";
+import type { SearchQuery } from "@clockgrove/assetgrove/extension";
 import { writeLibrary } from "./helpers/core-library.ts";
+import { searchContext } from "./helpers/project.ts";
 
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const RATE = 8000;
@@ -82,32 +83,27 @@ test("search finds audio by card text, kind, form, duration and tempo", async (t
     stateDir: project.stateDir,
     settings: { folders: [], candidates: false },
   });
-  const index = await SearchIndex.open({
-    dir: join(project.stateDir, "audio"),
-    worktree: project.dir,
-    library: reader,
-    embedder: new ScriptedEmbedder(),
-  });
-  t.after(() => index.close());
-  const ids = async (query: Parameters<typeof index.find>[0]) =>
-    (await index.find(query)).hits.map((h) => h.address.split("/").at(-1)).sort();
+  const ctx = searchContext(reader, project.dir, project.stateDir);
+  type Query = Omit<SearchQuery, "limit">;
+  const find = (query: Query, limit = 20) => searchSlot.find({ ...query, limit }, ctx);
+  const ids = async (query: Query) =>
+    (await find(query)).hits.map((h) => h.address.split("/").at(-1)).sort();
   const audio = ["door-slam", "forest-theme", "victory-sting"];
   // Words rank every row the filters keep; the card whose text matches comes first.
-  const first = async (query: Parameters<typeof index.find>[0]) =>
-    (await index.find(query)).hits[0]?.address.split("/").at(-1);
-  assert.equal(await first({ words: "victory", where: "kind=music" }), "victory-sting");
-  assert.deepEqual(await ids({ where: "kind=music" }), ["forest-theme", "victory-sting"]);
-  assert.deepEqual(await ids({ where: "form=cue" }), ["victory-sting"]);
+  const first = async (query: Query) => (await find(query)).hits[0]?.address.split("/").at(-1);
+  assert.equal(await first({ words: "victory", where: ["kind=music"] }), "victory-sting");
+  assert.deepEqual(await ids({ where: ["kind=music"] }), ["forest-theme", "victory-sting"]);
+  assert.deepEqual(await ids({ where: ["form=cue"] }), ["victory-sting"]);
   assert.equal(await first({ words: "cue" }), "victory-sting");
   assert.deepEqual(await ids({ where: ["kind=music", "durationS<20"] }), ["victory-sting"]);
   assert.deepEqual(await ids({ where: ["durationS>=15", "durationS<=15"] }), ["victory-sting"]);
-  assert.deepEqual(await ids({ where: "durationS>10" }), ["forest-theme", "victory-sting"]);
-  assert.deepEqual(await ids({ where: "tempo>=100" }), ["forest-theme"]);
-  assert.deepEqual(await ids({ where: "tempo=120" }), ["forest-theme"]);
-  const hit = (await index.find({ where: "form=cue" })).hits[0]!;
+  assert.deepEqual(await ids({ where: ["durationS>10"] }), ["forest-theme", "victory-sting"]);
+  assert.deepEqual(await ids({ where: ["tempo>=100"] }), ["forest-theme"]);
+  assert.deepEqual(await ids({ where: ["tempo=120"] }), ["forest-theme"]);
+  const hit = (await find({ where: ["form=cue"] })).hits[0]!;
   assert.equal(hit.fields.durationS, 15);
   assert.equal(hit.fields.form, "cue");
   assert.equal(hit.fields.mediaType, "audio/wav");
-  const all = (await index.find({ where: "durationS>0", limit: 50 })).hits;
+  const all = (await find({ where: ["durationS>0"] }, 50)).hits;
   assert.deepEqual(all.map((h) => h.address.split("/").at(-1)).sort(), audio);
 });

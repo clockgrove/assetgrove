@@ -6,9 +6,9 @@ import { test } from "node:test";
 import jpeg from "jpeg-js";
 import { extensionContext, tempProject } from "@clockgrove/assetgrove/testing";
 import { createLibraryReader } from "../../../src/search/reader.ts";
-import { SearchIndex } from "../src/find.ts";
-import { ScriptedEmbedder } from "../src/scripted.ts";
+import { searchSlot } from "../src/extension.ts";
 import { GAME, writeLibrary } from "./helpers/core-library.ts";
+import { searchContext } from "./helpers/project.ts";
 
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -56,15 +56,9 @@ test("real library bytes feed numeric Lance filters, unavailable evidence and pr
     stateDir: project.stateDir,
     settings: { folders: [], candidates: false },
   });
-  const open = (name: string) =>
-    SearchIndex.open({
-      dir: join(project.stateDir, name),
-      worktree: project.dir,
-      library: reader,
-      embedder: new ScriptedEmbedder(),
-    });
-  const index = await open("first");
-  t.after(() => index.close());
+  const stateOf = (name: string) =>
+    searchContext(reader, project.dir, join(project.stateDir, name));
+  const first = stateOf("first");
   const ids = (hits: { address: string }[]) => hits.map((h) => h.address.split("/").at(-1)).sort();
   for (const [where, expected] of [
     ["width<10", ["small"]],
@@ -75,9 +69,13 @@ test("real library bytes feed numeric Lance filters, unavailable evidence and pr
     ["width!=10", ["embedded", "small"]],
     ["height=7", ["embedded"]],
   ] as Array<[string, string[]]>) {
-    assert.deepEqual(ids((await index.find({ where })).hits), expected, where);
+    assert.deepEqual(
+      ids((await searchSlot.find({ where: [where], limit: 20 }, first)).hits),
+      expected,
+      where,
+    );
   }
-  const all = (await index.find({ limit: 50 })).hits;
+  const all = (await searchSlot.find({ limit: 50 }, first)).hits;
   for (const [id, reason] of [
     ["missing", "missing_file"],
     ["pointer", "lfs_pointer"],
@@ -95,13 +93,10 @@ test("real library bytes feed numeric Lance filters, unavailable evidence and pr
   assert.equal(measured.mediaType, "image/jpeg");
   assert.equal(measured.mediaSha256, hash(embedded));
   assert.notEqual(measured.mediaSha256, hash(image));
-  const rebuilt = await open("rebuilt");
-  t.after(() => rebuilt.close());
-  const again = (await rebuilt.find({ limit: 50 })).hits;
+  const again = (await searchSlot.find({ limit: 50 }, stateOf("rebuilt"))).hits;
   assert.deepEqual(again, all);
-  const persisted = await index.store.query({ limit: 50 });
   for (const value of [...privateValues, "GPSLatitude", "SerialNumber"])
-    assert.equal(JSON.stringify({ all, again, persisted, logs }).includes(value), false, value);
+    assert.equal(JSON.stringify({ all, again, logs }).includes(value), false, value);
   for (const { id } of files)
     for (const value of [...privateValues, "GPSLatitude", "SerialNumber"])
       assert.equal(readFileSync(join(root, `${id}.md`), "utf8").includes(value), false);

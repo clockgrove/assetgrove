@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assertConformance } from "@clockgrove/assetgrove/testing";
 import entry from "../src/extension.ts";
-import { assertSupportedPlatform } from "../src/platform.ts";
+import { assertSupportedPlatform } from "../src/errors.ts";
 
 test("the entry passes the conformance suite", async (t) => {
   try {

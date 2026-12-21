@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { after, before, describe, it, mock } from "node:test";
-import { nearMatchesWith, searchSlot } from "../src/extension.ts";
-import { ScriptedEmbedder } from "../src/scripted.ts";
-import { cleanup } from "./helpers/fixture.ts";
-import { makeProject, type Project } from "./helpers/project.ts";
+import type { NearMatchQuery, SearchContext } from "@clockgrove/assetgrove/extension";
+import { searchSlot } from "../src/extension.ts";
+import { cleanup, tempDir } from "./helpers/fixture.ts";
+import { pathToFileURL } from "node:url";
+import { makeProject, type Project, routeContext, routePort } from "./helpers/project.ts";
+
+const near = (q: NearMatchQuery, ctx: SearchContext) => searchSlot.nearMatch!(q, ctx);
 
 const addr = (name: string) => `asset://g/pick/${name}`;
 
@@ -69,7 +72,7 @@ describe("near matches by rank", () => {
   const addresses = (r: { hits: { address: string }[] }) => r.hits.map((h) => h.address);
 
   it("lists a pick of another subject that ranks close", async () => {
-    const r = await nearMatchesWith(query(), p.context(), { paid: false });
+    const r = await near(query(), p.context());
     // Six sprite picks against a limit of three: the garden lantern is listed by its rank.
     assert.equal(r.hits.length, 3);
     assert.ok(addresses(r).slice(0, 2).includes(addr("garden-lantern")));
@@ -80,22 +83,22 @@ describe("near matches by rank", () => {
   });
 
   it("says which signals ranked each hit", async () => {
-    const w = await nearMatchesWith(query(), p.context(), { paid: false });
+    const w = await near(query(), p.context());
     for (const h of w.hits) assert.deepEqual(h.why, { words: true, references: [] });
     // Each signal marks only the assets at the top of its own ranking: the words rank a lantern,
-    // the reference ranks the oak.
-    const r = await nearMatchesWith(
-      query({ subject: "glowing lantern", references: [Buffer.from("green oak tree")], limit: 3 }),
+    // the references (the oak twice: GroveIndex weighs the words as several signals) rank the oak.
+    const oak = Buffer.from("green oak tree");
+    const r = await near(
+      query({ subject: "glowing lantern", references: [oak, oak], limit: 3 }),
       p.context(),
-      { paid: false },
     );
     const why = new Map(r.hits.map((h) => [h.address, h.why]));
-    assert.deepEqual(why.get(addr("oak")), { words: false, references: [0] });
+    assert.deepEqual(why.get(addr("oak")), { words: false, references: [0, 1] });
     assert.deepEqual(why.get(addr("lantern")), { words: true, references: [] });
   });
 
   it("never lists another kind", async () => {
-    const r = await nearMatchesWith(query({ limit: 10 }), p.context(), { paid: false });
+    const r = await near(query({ limit: 10 }), p.context());
     assert.ok(!addresses(r).includes(addr("lantern-tile")));
     assert.ok(!addresses(r).includes(addr("bridge")));
   });
@@ -105,30 +108,31 @@ describe("near matches by rank", () => {
   });
 
   it("uses the brief as words", async () => {
-    const r = await nearMatchesWith(
-      query({ subject: "thing", brief: "green oak tree" }),
-      p.context(),
-      {
-        paid: false,
-      },
-    );
+    const r = await near(query({ subject: "thing", brief: "green oak tree" }), p.context());
     assert.equal(r.hits[0]?.address, addr("oak"));
   });
 
   it("ranks the pick a reference image matches above one that only shares the words", async () => {
     const words = query({ subject: "glowing lantern", brief: "tree" });
     const pos = (r: { hits: { address: string }[] }) => addresses(r).indexOf(addr("oak"));
-    const without = await nearMatchesWith({ ...words, limit: 10 }, p.context(), { paid: false });
+    const without = await near({ ...words, limit: 10 }, p.context());
     assert.ok(pos(without) > 0, "without the reference a lantern ranks above the oak");
-    const r = await nearMatchesWith(
-      { ...words, references: [Buffer.from("green oak tree")] },
-      p.context(),
-      { paid: false },
-    );
+    const r = await near({ ...words, references: [Buffer.from("green oak tree")] }, p.context());
     assert.equal(r.hits[0]?.address, addr("oak"));
   });
 
   describe("with a paid embedder", () => {
+    const calls = { n: 0 };
+    let state: string;
+    const paid = () => routeContext(p, routePort("model-a", calls), state);
+    before(async () => {
+      state = await tempDir("paid-state");
+      // An index built beforehand, as `search index` builds it in a confirmed paid run.
+      await searchSlot.index({}, paid());
+      calls.n = 0;
+    });
+    after(() => cleanup(state));
+
     it("embeds nothing on a fresh project: no refresh, reported not fresh", async () => {
       const fresh = await makeProject();
       await put(fresh, "garden-lantern", "red lantern glowing beside a wooden door", {
@@ -137,60 +141,34 @@ describe("near matches by rank", () => {
         title: "Garden lantern",
         text: "A red lantern glowing beside a door.",
       });
-      const texts = mock.method(ScriptedEmbedder.prototype, "embedTexts");
-      const images = mock.method(ScriptedEmbedder.prototype, "embedImages");
       try {
-        const r = await nearMatchesWith(
+        const r = await near(
           query({ references: [Buffer.from("green oak tree")] }),
-          fresh.context(),
-          { paid: true },
+          routeContext(fresh, routePort("model-a", calls)),
         );
-        assert.equal(texts.mock.callCount(), 0);
-        assert.equal(images.mock.callCount(), 0);
+        assert.equal(calls.n, 0);
         assert.equal(r.fresh, false);
       } finally {
-        texts.mock.restore();
-        images.mock.restore();
         await cleanup(fresh.root, fresh.stateDir);
       }
     });
 
     it("embeds nothing about the request and still ranks by full text", async () => {
-      const ctx = p.context();
-      // An index built beforehand, as `search index` or an unpaid plan step builds it.
-      await searchSlot.index({}, ctx);
-      const texts = mock.method(ScriptedEmbedder.prototype, "embedTexts");
-      const images = mock.method(ScriptedEmbedder.prototype, "embedImages");
-      try {
-        const r = await nearMatchesWith(
-          query({ references: [Buffer.from("green oak tree")] }),
-          ctx,
-          { paid: true },
-        );
-        assert.equal(texts.mock.callCount(), 0);
-        assert.equal(images.mock.callCount(), 0);
-        assert.ok(lanterns.has(r.hits[0]?.address as string));
-      } finally {
-        texts.mock.restore();
-        images.mock.restore();
-      }
+      const r = await near(query({ references: [Buffer.from("green oak tree")] }), paid());
+      assert.equal(calls.n, 0);
+      assert.ok(lanterns.has(r.hits[0]?.address as string));
     });
 
     it("ranks first the pick whose file bytes a reference equals", async () => {
-      const r = await nearMatchesWith(
+      const r = await near(
         query({ subject: "thing", references: [Buffer.from("green oak tree")] }),
-        p.context(),
-        { paid: true },
+        paid(),
       );
       assert.equal(r.hits[0]?.address, addr("oak"));
     });
 
     it("skips a reference that is not indexed", async () => {
-      const r = await nearMatchesWith(
-        query({ references: [Buffer.from("never indexed bytes")] }),
-        p.context(),
-        { paid: true },
-      );
+      const r = await near(query({ references: [Buffer.from("never indexed bytes")] }), paid());
       assert.ok(lanterns.has(r.hits[0]?.address as string));
     });
   });
@@ -198,6 +176,7 @@ describe("near matches by rank", () => {
 
 describe("a library whose assets share one subject", () => {
   let p: Project;
+  let routeState: string;
   before(async () => {
     p = await makeProject();
     const hero = (title: string, text: string) => ({
@@ -212,13 +191,15 @@ describe("a library whose assets share one subject", () => {
     await put(p, "h4", "hero asleep", hero("Sleeper", "asleep"));
     await put(p, "h5", "hero eating soup", hero("Eater", "eating soup"));
     await put(p, "h6", "hero juggling", hero("Juggler", "juggling"));
-    // A paid embedder searches the index as it stands: build it first.
     await searchSlot.index({}, p.context());
+    // A paid embedder searches the index as it stands: build it first.
+    routeState = await tempDir("paid-state");
+    await searchSlot.index({}, routeContext(p, routePort("model-a", { n: 0 }), routeState));
   });
-  after(() => cleanup(p.root, p.stateDir));
+  after(() => cleanup(p.root, p.stateDir, routeState));
 
   it("lists the three closest to the brief, in order", async () => {
-    const r = await nearMatchesWith(
+    const r = await near(
       {
         kind: "sprite",
         subject: "hero",
@@ -226,8 +207,7 @@ describe("a library whose assets share one subject", () => {
         references: [],
         limit: 3,
       },
-      p.context(),
-      { paid: true },
+      routeContext(p, routePort("model-a", { n: 0 }, false), routeState),
     );
     const top = r.hits.map((h) => h.address);
     assert.equal(top.length, 3);
@@ -236,7 +216,7 @@ describe("a library whose assets share one subject", () => {
   });
 
   it("does the same with the embedder", async () => {
-    const r = await nearMatchesWith(
+    const r = await near(
       {
         kind: "sprite",
         subject: "hero",
@@ -245,7 +225,6 @@ describe("a library whose assets share one subject", () => {
         limit: 3,
       },
       p.context(),
-      { paid: false },
     );
     // The scripted embedder is deterministic: the brief's own sprite first, then the next two
     // by its similarity, and none of the other three that share the subject.
@@ -257,5 +236,70 @@ describe("a library whose assets share one subject", () => {
         [addr("h1"), 3],
       ],
     );
+  });
+});
+
+describe("near matches over a shared store", () => {
+  const projects: Project[] = [];
+  let remoteDir: string;
+  // The same library twice: ten unrelated door candidates and thirty relevant rock picks.
+  async function library(): Promise<Project> {
+    const p = await makeProject();
+    projects.push(p);
+    await mkdir(join(p.root, "candidate"), { recursive: true });
+    for (let i = 0; i < 10; i++) {
+      const base = join(p.root, "candidate", `door${i}`);
+      await writeFile(`${base}.png`, `wooden door number ${i}`);
+      await writeFile(
+        `${base}.card.json`,
+        JSON.stringify({ kind: "sprite", title: `Door ${i}`, text: "A wooden door." }),
+      );
+    }
+    for (let i = 0; i < 30; i++) {
+      const base = join(p.root, "pick", `rock${i}`);
+      await writeFile(`${base}.png`, `mossy rock number ${i}`);
+      await writeFile(
+        `${base}.card.json`,
+        JSON.stringify({
+          kind: "sprite",
+          subject: "rock",
+          title: `Rock ${i}`,
+          text: "A mossy rock.",
+        }),
+      );
+    }
+    return p;
+  }
+  before(async () => {
+    remoteDir = join(await tempDir("remote-near"), "remote");
+  });
+  after(() =>
+    cleanup(...projects.flatMap((p) => [p.root, p.stateDir]), remoteDir, join(remoteDir, "..")),
+  );
+
+  it("lists the relevant remote picks as one store gives them", async () => {
+    const q = { kind: "sprite", subject: "mossy rock", references: [], limit: 20 };
+    const shared = await library();
+    const ctx = shared.context({
+      store: {
+        uri: pathToFileURL(remoteDir).href,
+        options: {},
+        credentialsEnv: {},
+        embeds: "here",
+        writer: true,
+      },
+    });
+    await searchSlot.index({}, ctx);
+    const across = await near(q, ctx);
+    const alone = await near(q, (await library()).context());
+
+    assert.equal(across.hits.length, 20);
+    for (const h of across.hits) {
+      assert.match(h.address, /\/pick\/rock\d+$/, `${h.address} ranked among the relevant picks`);
+    }
+    const addresses = (r: { hits: { address: string }[] }) => r.hits.map((h) => h.address);
+    // Scores of near-tied picks differ in the last places between one store and two.
+    assert.deepEqual(addresses(across).slice(0, 10), addresses(alone).slice(0, 10));
+    assert.deepEqual(addresses(across).sort(), addresses(alone).sort());
   });
 });

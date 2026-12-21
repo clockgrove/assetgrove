@@ -3,8 +3,10 @@ import { dirname, join } from "node:path";
 import type {
   SearchContext,
   SearchLibrary,
+  SearchRouteEmbedder,
   SearchSettings,
 } from "@clockgrove/assetgrove/extension";
+import { ScriptedEmbedder } from "@clockgrove/groveindex";
 import { folderLibrary } from "./library.ts";
 import { tempDir } from "./fixture.ts";
 
@@ -70,6 +72,31 @@ export function projectLibrary(root: string, state: ProjectState): SearchLibrary
   };
 }
 
+/** What core hands a slot call for a project: the scripted embedder unless the settings say another. */
+export function searchContext(
+  library: SearchLibrary,
+  worktree: string,
+  stateDir: string,
+  overrides: Partial<SearchSettings> = {},
+): SearchContext {
+  return {
+    stateDir,
+    worktree,
+    game: "demo",
+    settings: {
+      embedder: "scripted",
+      model: "siglip2-base",
+      candidates: true,
+      nearMatch: true,
+      folders: [],
+      ...overrides,
+    },
+    library,
+    env: {},
+    log: () => undefined,
+  };
+}
+
 export interface Project {
   root: string;
   stateDir: string;
@@ -87,22 +114,42 @@ export async function makeProject(): Promise<Project> {
     stateDir,
     state,
     context(overrides = {}, own = state) {
-      return {
-        stateDir,
-        worktree: root,
-        game: "demo",
-        settings: {
-          embedder: "scripted",
-          model: "siglip2-base",
-          candidates: true,
-          nearMatch: true,
-          folders: [],
-          ...overrides,
-        },
-        library: projectLibrary(root, own),
-        env: {},
-        log: () => undefined,
-      };
+      return searchContext(projectLibrary(root, own), root, stateDir, overrides);
     },
+  };
+}
+
+const scripted = new ScriptedEmbedder();
+
+/** A fake hosted route: scripted vectors, one counted call per input. */
+export function routePort(
+  model: string,
+  calls: { n: number },
+  withEmbed = true,
+  via = "vercel",
+): SearchRouteEmbedder {
+  const p: SearchRouteEmbedder = { route: via, model, dimension: 768 };
+  if (withEmbed) {
+    p.embed = async (input) => {
+      calls.n++;
+      const [v] =
+        "image" in input
+          ? await scripted.embedImages([input.image])
+          : await scripted.embedTexts([input.text]);
+      return Array.from(v as Float32Array);
+    };
+  }
+  return p;
+}
+
+/** The project's slot context under the hosted embedder `port`, with its own state folder when given. */
+export function routeContext(
+  p: Project,
+  port: SearchRouteEmbedder,
+  stateDir = p.stateDir,
+): SearchContext {
+  return {
+    ...searchContext(projectLibrary(p.root, p.state), p.root, stateDir, { embedder: "route" }),
+    embedder: port,
   };
 }

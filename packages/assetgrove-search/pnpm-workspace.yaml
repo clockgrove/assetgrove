@@ -9,3 +9,7 @@ ignoredOptionalDependencies:
 allowBuilds:
   onnxruntime-node: false
   protobufjs: false
+minimumReleaseAgeExclude:
+  - "@clockgrove/groveconvert@0.3.0"
+  - "@clockgrove/groveindex@0.1.0"
+  - "@clockgrove/grovestore@0.1.0"

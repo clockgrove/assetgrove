@@ -1,4 +1,4 @@
-/** Several sources filter in the store, and `<`/`>` order values as versions (issue #374). */
+/** Several sources filter in the store, so every ranking's pool is drawn from them (issue #374). */
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -68,40 +68,5 @@ describe("several --source values", () => {
       p.ctx,
     );
     assert.equal(both.hits.length, 303);
-  });
-});
-
-describe("< and > on version values", () => {
-  let p: Awaited<ReturnType<typeof project>>;
-  const numbered = Array.from({ length: 10 }, (_, i) => String(i + 1));
-  before(async () => {
-    const files: Record<string, { caption: string; card: object }> = {};
-    for (const b of numbered) {
-      files[`pick/n-${b}.png`] = { caption: `crate ${b}`, card: { kind: "num", bible: b } };
-    }
-    for (const b of ["v2", "v3", "v10", "v11"]) {
-      files[`pick/${b}.png`] = { caption: `barrel ${b}`, card: { kind: "v", bible: b } };
-    }
-    p = await project(files);
-  });
-  after(() => cleanup(p.root, p.stateDir));
-
-  const bibles = async (where: string[]) =>
-    (await searchSlot.find({ where, limit: 50 }, p.ctx)).hits
-      .map((h) => h.fields["bible"] as string)
-      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-
-  it("bible<10 keeps every bible from 1 to 9", async () => {
-    assert.deepEqual(await bibles(["kind=num", "bible<10"]), numbered.slice(0, 9));
-    assert.deepEqual(await bibles(["kind=num", "bible>9"]), ["10"]);
-  });
-
-  it("bible<v3 does not count v10 and v11 as older", async () => {
-    assert.deepEqual(await bibles(["kind=v", "bible<v3"]), ["v2"]);
-    assert.deepEqual(await bibles(["kind=v", "bible>v3"]), ["v10", "v11"]);
-  });
-
-  it("a bound no value passes keeps no row", async () => {
-    assert.deepEqual(await bibles(["kind=v", "bible<v1"]), []);
   });
 });

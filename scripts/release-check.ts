@@ -7,7 +7,8 @@
 //   node scripts/release-check.ts --all     check core and every pack
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
@@ -23,6 +24,30 @@ export interface ManifestOptions {
   pack: boolean;
   /** `engines.node` of core, which every package repeats. */
   coreNode: string;
+  /** What a pack depending on `@clockgrove/groveindex` takes from it; see `groveindexOf`. */
+  groveindex?: { node: string; downloads: { path: string; bytes: number }[] };
+}
+
+/**
+ * The floor and the model files of the GroveIndex a pack in `dir` has installed: the pack's
+ * `engines.node` is GroveIndex's, and its `assetgrove.downloads` are GroveIndex's manifest files,
+ * each as `<manifest id>/<file path>` with its size.
+ */
+export function groveindexOf(dir: string): NonNullable<ManifestOptions["groveindex"]> {
+  const manifestPath = createRequire(join(dir, "package.json")).resolve(
+    "@clockgrove/groveindex/package.json",
+  );
+  const own = JSON.parse(readFileSync(manifestPath, "utf8")) as Manifest;
+  const model = JSON.parse(
+    readFileSync(join(dirname(manifestPath), "dist", "model-manifest.json"), "utf8"),
+  ) as {
+    id: string;
+    files: { path: string; bytes: number }[];
+  };
+  return {
+    node: String(record(own.engines)?.node),
+    downloads: model.files.map(({ path, bytes }) => ({ path: `${model.id}/${path}`, bytes })),
+  };
 }
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -49,12 +74,25 @@ export function manifestProblems(manifest: Manifest, options: ManifestOptions): 
   if (!text(repository?.url)) missing("repository.url");
   if (options.pack && !text(repository?.directory)) missing("repository.directory");
   if (!text(record(manifest.bugs)?.url)) missing("bugs.url");
+  // A pack built on GroveIndex takes its floor (`releaseProblems` passes it); any other repeats core's.
+  const onGroveindex = "@clockgrove/groveindex" in (record(manifest.dependencies) ?? {});
+  const expectedNode = options.groveindex?.node ?? (onGroveindex ? undefined : options.coreNode);
   const node = record(manifest.engines)?.node;
   if (!text(node)) missing("engines.node");
-  else if (node !== options.coreNode)
+  else if (expectedNode !== undefined && node !== expectedNode)
     problems.push({
       code: "engines-mismatch",
-      detail: `engines.node is ${String(node)}, core's is ${options.coreNode}`,
+      detail: `engines.node is ${String(node)}, ${options.groveindex ? "GroveIndex's" : "core's"} is ${expectedNode}`,
+    });
+  if (
+    options.groveindex &&
+    JSON.stringify(record(manifest.assetgrove)?.downloads) !==
+      JSON.stringify(options.groveindex.downloads)
+  )
+    problems.push({
+      code: "downloads-mismatch",
+      detail:
+        "assetgrove.downloads is not GroveIndex's model manifest, each file as <id>/<path> with its bytes",
     });
   const description = manifest.description;
   if (typeof description === "string" && description.length > MAX_DESCRIPTION)
@@ -233,7 +271,12 @@ export async function releaseProblems(dir: string): Promise<Problem[]> {
   const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Manifest;
   const core = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as Manifest;
   const coreNode = String(record(core.engines)?.node);
-  const problems = manifestProblems(manifest, { pack: resolve(dir) !== resolve(ROOT), coreNode });
+  const onGroveindex = "@clockgrove/groveindex" in (record(manifest.dependencies) ?? {});
+  const problems = manifestProblems(manifest, {
+    pack: resolve(dir) !== resolve(ROOT),
+    coreNode,
+    ...(onGroveindex && { groveindex: groveindexOf(dir) }),
+  });
   const readme = readOptional(join(dir, "README.md"));
   if (readme === undefined) problems.push({ code: "missing-readme", detail: "README.md" });
   else problems.push(...readmeProblems(readme));

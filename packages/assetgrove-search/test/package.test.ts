@@ -68,7 +68,6 @@ test("the tarball packs at its own version with dist/ and the skill, and its ent
       "dist/index.js",
       "dist/index.d.ts",
       "dist/extension.js",
-      "dist/model-manifest.json",
       "skills/assetgrove-search/SKILL.md",
     ])
       assert.ok(paths.includes(wanted), `package lacks ${wanted}`);
@@ -101,7 +100,7 @@ test("the tarball packs at its own version with dist/ and the skill, and its ent
     assert.equal(manifest.peerDependencies["@clockgrove/assetgrove"], CORE_PEER);
     const probe = `const e = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.assetgrove.entry)).href)});
 const m = await import(${JSON.stringify(pathToFileURL(join(unpacked, manifest.main)).href)});
-console.log(typeof e.default, typeof m.SearchIndex);`;
+console.log(typeof e.default, typeof m.searchSlot.find);`;
     const run = await exec(process.execPath, [
       "--no-experimental-strip-types",
       "--input-type=module",

@@ -1,0 +1,106 @@
+/** The shared store as a GroveIndex server: the slot over HTTP, the server or this machine embedding. */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { LocalIndex, ScriptedEmbedder, startServer } from "@clockgrove/groveindex";
+import { FIELDS } from "../src/documents.ts";
+import { SearchError } from "../src/errors.ts";
+import { searchSlot } from "../src/extension.ts";
+import { cleanup, tempDir } from "./helpers/fixture.ts";
+import { makeProject } from "./helpers/project.ts";
+
+const KEY_VARIABLE = "AG_TEST_SERVER_KEY";
+const KEY = "a-key-for-the-test-server";
+const collection = createHash("sha256").update("game:demo\0origin:root-1").digest("hex");
+
+for (const embeds of ["here", "server"] as const) {
+  test(`search index, find, a near match and status run over a GroveIndex server that embeds ${embeds === "here" ? "nothing: this machine sends vectors" : "the media it receives"}`, async () => {
+    const p = await makeProject();
+    const dir = await tempDir("server");
+    const served = await LocalIndex.open({
+      dir,
+      collection,
+      embedder: new ScriptedEmbedder(),
+      fields: FIELDS,
+    });
+    const server = await startServer({ indexes: [served], key: KEY, port: 0, host: "127.0.0.1" });
+    process.env[KEY_VARIABLE] = KEY;
+    try {
+      const ctx = p.context({
+        store: {
+          uri: server.url,
+          options: {},
+          credentialsEnv: { serverKey: KEY_VARIABLE },
+          embeds,
+          writer: true,
+        },
+      });
+      ctx.env = { [KEY_VARIABLE]: KEY };
+
+      const indexed = (await searchSlot.index({}, ctx)) as {
+        remote: { written: boolean; stats: { written: number }; builtFrom: { head: string } };
+      };
+      assert.equal(indexed.remote.written, true);
+      assert.ok(indexed.remote.stats.written > 0);
+      assert.equal(indexed.remote.builtFrom.head, "head-1");
+
+      const found = await searchSlot.find({ words: "lantern lamp", limit: 5 }, ctx);
+      const sources = new Map(found.hits.map((h) => [h.address, h.source]));
+      assert.equal(sources.get("asset://g/pick/lantern"), "pick");
+      assert.equal(sources.get("asset://g/candidate/lamp"), "candidate");
+      assert.equal(found.fresh, true);
+      assert.equal(found.builtFrom?.head, "head-1");
+      const like = await searchSlot.find(
+        { like: { address: "asset://g/pick/bridge" }, limit: 2 },
+        ctx,
+      );
+      assert.equal(like.hits[0]?.address, "asset://g/pick/bridge");
+
+      const near = await searchSlot.nearMatch!(
+        { kind: "sprite", subject: "lantern", references: [], limit: 5 },
+        ctx,
+      );
+      assert.equal(near.hits[0]?.address, "asset://g/pick/lantern");
+
+      const status = (await searchSlot.status(ctx)) as {
+        remote: { uri: string; writer: boolean; collection: string; fresh: boolean };
+      };
+      assert.equal(status.remote.uri, server.url);
+      assert.equal(status.remote.writer, true);
+      assert.equal(status.remote.collection, collection);
+      assert.equal(status.remote.fresh, true);
+    } finally {
+      delete process.env[KEY_VARIABLE];
+      await server.close();
+      served.close();
+      await cleanup(p.root, p.stateDir, dir);
+    }
+  });
+}
+
+test("a server store whose key variable is not named or not set is settings_invalid, naming the variable", async () => {
+  const p = await makeProject();
+  try {
+    const store = (credentialsEnv: { serverKey?: string }) => ({
+      uri: "http://127.0.0.1:1",
+      options: {},
+      credentialsEnv,
+      embeds: "here" as const,
+      writer: false,
+    });
+    const refused = (variable?: string) => (e: unknown) =>
+      e instanceof SearchError &&
+      e.code === "settings_invalid" &&
+      (variable === undefined || e.message.includes(variable));
+    await assert.rejects(
+      searchSlot.find({ words: "x", limit: 1 }, p.context({ store: store({}) })),
+      refused(),
+    );
+    const unset = p.context({ store: store({ serverKey: KEY_VARIABLE }) });
+    await assert.rejects(searchSlot.find({ words: "x", limit: 1 }, unset), refused(KEY_VARIABLE));
+    unset.env = { [KEY_VARIABLE]: "" };
+    await assert.rejects(searchSlot.status(unset), refused(KEY_VARIABLE));
+  } finally {
+    await cleanup(p.root, p.stateDir);
+  }
+});

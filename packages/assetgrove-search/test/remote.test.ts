@@ -2,16 +2,13 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import extension, { searchSlot, storageOptions } from "../src/extension.ts";
+import { LocalIndex, ScriptedEmbedder } from "@clockgrove/groveindex";
+import { FIELDS } from "../src/documents.ts";
 import { SearchError } from "../src/errors.ts";
-import { LanceStore } from "../src/lance-store.ts";
-import { ScriptedEmbedder } from "../src/scripted.ts";
+import { searchSlot } from "../src/extension.ts";
 import { cleanup, snapshot, tempDir } from "./helpers/fixture.ts";
 import { makeProject, type Project } from "./helpers/project.ts";
-
-void extension;
 
 describe("a shared remote store (a local folder URI)", () => {
   let p: Project;
@@ -26,7 +23,7 @@ describe("a shared remote store (a local folder URI)", () => {
   after(() => cleanup(p.root, p.stateDir, remoteDir, join(remoteDir, "..")));
 
   const settings = (writer: boolean) => ({
-    store: { uri, options: {}, credentialsEnv: {}, writer },
+    store: { uri, options: {}, credentialsEnv: {}, embeds: "here" as const, writer },
   });
 
   it("refuses to build from uncommitted changes and writes nothing", async () => {
@@ -46,58 +43,25 @@ describe("a shared remote store (a local folder URI)", () => {
     const r = (await searchSlot.index({}, ctx)) as { remote: { written: boolean } };
     assert.equal(r.remote.written, true);
 
-    const remote = await LanceStore.open(remoteDir, { embedder: new ScriptedEmbedder() });
-    const rows = await remote.query({ filter: [], limit: 100 });
-    remote.close();
+    const remote = await LocalIndex.open({
+      dir: await tempDir("remote-read"),
+      collection: tree,
+      embedder: new ScriptedEmbedder(),
+      fields: FIELDS,
+      store: { uri },
+      readOnly: true,
+    });
+    const rows = (await remote.find({ limit: 100 })).hits;
     assert.ok(rows.length > 0);
-    assert.deepEqual(new Set(rows.map((h) => h.row.source)), new Set(["pick", "reference"]));
-    assert.ok(rows.every((h) => h.row.tree === tree));
-    assert.equal(
-      rows.some((h) => h.row.imageVec === undefined),
-      false,
-    );
+    assert.deepEqual(new Set(rows.map((h) => h.fields.source)), new Set(["pick", "reference"]));
+    for (const h of rows) assert.notEqual(await remote.exampleVector({ id: h.id }), null);
+    remote.close();
 
     const local = await searchSlot.find({ limit: 20 }, ctx);
     assert.deepEqual(
       new Set(local.hits.map((h) => h.source)),
       new Set(["pick", "reference", "candidate", "folder"]),
     );
-  });
-
-  it("a rebuild records its embedder, local and shared, under each store's write lock", async () => {
-    const ctx = p.context(settings(true));
-    const locks = {
-      [join(p.stateDir, "search")]: join(p.stateDir, "search", "write.lock"),
-      [remoteDir]: join(
-        p.stateDir,
-        "search",
-        "remote",
-        createHash("sha256").update(uri).digest("hex"),
-        "write.lock",
-      ),
-    };
-    const seen: { dir: string; held: boolean }[] = [];
-    const original = LanceStore.prototype.recordEmbedder;
-    LanceStore.prototype.recordEmbedder = async function (this: LanceStore, record) {
-      const lock = locks[this.dir];
-      const text = lock ? await readFile(lock, "utf8").catch(() => "") : "";
-      seen.push({ dir: this.dir, held: text.trim() === String(process.pid) });
-      return original.call(this, record);
-    };
-    try {
-      await searchSlot.index({ rebuild: true }, ctx);
-    } finally {
-      LanceStore.prototype.recordEmbedder = original;
-    }
-    assert.deepEqual(
-      seen.map((s) => s.dir).sort(),
-      Object.keys(locks).sort(),
-      "both stores record their embedder",
-    );
-    for (const s of seen) assert.equal(s.held, true, `${s.dir}: recorded while the lock is held`);
-    for (const lock of Object.values(locks)) {
-      await assert.rejects(readFile(lock), { code: "ENOENT" }, "released after");
-    }
   });
 
   it("fuses both stores in one query", async () => {
@@ -148,6 +112,7 @@ describe("a shared remote store (a local folder URI)", () => {
         uri: "s3://bucket/search",
         options: { region: "r" },
         credentialsEnv: { accessKeyId: "AG_KEY", secretAccessKey: "AG_SECRET" },
+        embeds: "here",
         writer: false,
       },
     });
@@ -162,64 +127,15 @@ describe("a shared remote store (a local folder URI)", () => {
     );
   });
 
-  it("hands each scheme's named credentials to Lance under that scheme's keys, and only those", () => {
-    const env = {
-      K: "k",
-      S: "s",
-      T: "t",
-      G: "{json}",
-      N: "acct",
-      A: "key",
-      AWS_ACCESS_KEY_ID: "no",
-    };
-    const store = (uri: string, credentialsEnv?: Record<string, string>) => ({
-      uri,
-      options: { region: "auto" },
-      credentialsEnv: credentialsEnv ?? {},
-      writer: false,
-    });
-    assert.deepEqual(
-      storageOptions(
-        store("s3://b/p", { accessKeyId: "K", secretAccessKey: "S", sessionToken: "T" }),
-        env,
-      ),
-      {
-        region: "auto",
-        aws_access_key_id: "k",
-        aws_secret_access_key: "s",
-        aws_session_token: "t",
-      },
-    );
-    assert.deepEqual(storageOptions(store("gs://b/p", { serviceAccountKey: "G" }), env), {
-      region: "auto",
-      google_service_account_key: "{json}",
-    });
-    assert.deepEqual(
-      storageOptions(store("az://b/p", { accountName: "N", accountKey: "A" }), env),
-      {
-        region: "auto",
-        azure_storage_account_name: "acct",
-        azure_storage_account_key: "key",
-      },
-    );
-    for (const s of [
-      store("s3://b/p"),
-      store("gs://b/p", { accessKeyId: "K", secretAccessKey: "S" }),
-      store("az://b/p", { accountName: "N" }),
-    ]) {
-      assert.throws(
-        () => storageOptions(s, env),
-        (e) =>
-          e instanceof SearchError &&
-          e.code === "settings_invalid" &&
-          /never opened without explicit credentials/.test(e.message),
-      );
-    }
-  });
-
   it("refuses to open a remote store with no credentials named", async () => {
     const ctx = p.context({
-      store: { uri: "gs://bucket/search", options: {}, credentialsEnv: {}, writer: false },
+      store: {
+        uri: "s3://bucket/search",
+        options: {},
+        credentialsEnv: {},
+        embeds: "here",
+        writer: false,
+      },
     });
     await assert.rejects(
       searchSlot.find({ words: "x", limit: 1 }, ctx),

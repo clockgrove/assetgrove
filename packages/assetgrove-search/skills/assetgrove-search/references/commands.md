@@ -76,7 +76,7 @@ MCP tool: `search_status`, arguments `target`.
 assetgrove extensions setup search [--json]
 ```
 
-Downloads the pinned SigLIP2 model to `<stateDir>/models` from Hugging Face, else the project's release mirror, and checks each file's sha256. A failed download or a mismatch exits 4 `provider_error`. Needs no project.
+Downloads GroveIndex's pinned model to `<stateDir>/models` from Hugging Face, else GroveIndex's release `models-siglip2-base`, and checks each file's sha256. A failed download or a mismatch exits 4 `provider_error`. Needs no project.
 
 MCP tool: `extensions_setup`, argument `name` (`search`).
 

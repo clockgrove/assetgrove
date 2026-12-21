@@ -21,7 +21,7 @@ The library reader core supplies lists picks (each card's fields and text), the 
 
 ## Setup and the index
 
-`assetgrove extensions setup search` downloads the pinned SigLIP2 model to `<stateDir>/models` and checks every file's hash. Queries never fetch a model, so a missing model exits 2 `invalid_input` until setup runs. `search index` brings the index up to date (`--rebuild` starts afresh); `search status` reports it. Deleting the store is safe: the next query rebuilds it.
+`assetgrove extensions setup search` downloads GroveIndex's pinned model to `<stateDir>/models` and checks every file's hash. The pack needs Node 26 or later. Queries never fetch a model, so a missing model exits 2 `model_missing`, naming this command, until setup runs. `search index` brings the index up to date (`--rebuild` starts afresh); `search status` reports it. Deleting the store is safe: the next query rebuilds it.
 
 ## Near matches
 
@@ -29,7 +29,7 @@ The plan step of `plan`, `stage`, `apply` and `generate-sheet` uses this package
 
 ## The shared index
 
-With `search.store` in the settings, pick and reference rows go to the team's bucket; candidate and folder rows stay local, and a query searches both. Only the machine whose settings say `writer: true` builds it, and only from a clean HEAD. A shared index exposes embeddings to whoever can read the bucket. A reader gets `fresh: false` when a file under the library root, the style bible or one of its references changed since the index's `builtFrom`; a code-only commit leaves it fresh.
+With `search.store` in the settings, pick and reference rows go to the team's shared store (an `s3://` bucket or a GroveIndex server's `https://` URL, with `embeds` `"here"` or `"server"`); candidate and folder rows stay local, and a query searches both. Only the machine whose settings say `writer: true` builds it, and only from a clean HEAD. A shared index exposes embeddings to whoever can read the store. A reader gets `fresh: false` when a file under the library root, the style bible or one of its references changed since the index's `builtFrom`; a code-only commit leaves it fresh.
 
 ## Refusals
 

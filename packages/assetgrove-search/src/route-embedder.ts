@@ -1,6 +1,6 @@
-import { normalize, type Embedder } from "./embedder.ts";
 import type { SearchRouteEmbedder } from "@clockgrove/assetgrove/extension";
-import { SearchError } from "./errors.ts";
+import { type Embedder, type EmbedderInput, normalize } from "@clockgrove/groveindex";
+import { paidRunRequired, SearchError } from "./errors.ts";
 
 /**
  * Embeds through the provider route core resolved. Built per call: the port differs between a
@@ -10,6 +10,7 @@ export class RouteEmbedder implements Embedder {
   readonly id = "route";
   /** Every call is a provider call that costs money. */
   readonly paid = true;
+  readonly inputs: readonly EmbedderInput[] = ["image", "text"];
   readonly revision: string;
   readonly route: string;
   readonly model: string;
@@ -28,13 +29,7 @@ export class RouteEmbedder implements Embedder {
 
   private async embedEach(inputs: ({ image: Uint8Array } | { text: string })[]) {
     if (inputs.length > 0 && !this.port.embed) {
-      throw new SearchError(
-        "invalid_input",
-        "This needs the hosted embedder, which embeds only in a paid request that was confirmed first.",
-        {
-          hint: "Use the find tool (assetgrove find) with words, or search index; both ask before they spend.",
-        },
-      );
+      throw paidRunRequired();
     }
     const embed = this.port.embed as NonNullable<SearchRouteEmbedder["embed"]>;
     // Every call starts at once; each reserves in core before it sends, so the caps still hold.
