@@ -1,3 +1,4 @@
+import { archiveStagedRun } from "../runs/execute.ts";
 import { basename, dirname, extname, resolve } from "node:path";
 import { InputError } from "../errors.ts";
 import { readRun } from "../loop.ts";
@@ -48,7 +49,7 @@ and nothing is spent (docs/characters-3d.md).`,
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "runs" },
-  async run(args) {
+  async run(args, ctx) {
     const model = await readModel(args.model).catch(async (error) => {
       throw (await failedBeforeModel(args.model)) ?? error;
     });
@@ -63,7 +64,7 @@ and nothing is spent (docs/characters-3d.md).`,
       profileDir: profile.dir,
       runsDir: resolve(args.runs ?? ".assetgrove/runs"),
     });
-    const fields = { runDir, ...run };
+    const fields = { runDir, ...run, ...(await archiveStagedRun(ctx, runDir)) };
     const human = formatRun(run, runDir);
     if (passed) {
       // What the agent sends the person before the pick; a paid run's come from executeRun.

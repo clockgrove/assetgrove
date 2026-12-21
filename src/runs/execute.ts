@@ -93,6 +93,29 @@ function runArchive(ctx: RunContext, runDir: string, runId: string, resuming = f
   return { failures, checkpoint };
 }
 
+/** A standalone staging command has written its candidate and record without an executor lock. */
+export async function archiveStagedRun(ctx: RunContext, runDir: string) {
+  const runId = runIdOfDir(runDir);
+  const { checkpoint, failures } = runArchive(ctx, runDir, runId);
+  if (!checkpoint) return {};
+  try {
+    const lock = acquireRunLock(runDir);
+    try {
+      await checkpoint(RUN_RECORD_FILE);
+    } finally {
+      lock.release();
+    }
+  } catch (error) {
+    failures.push({
+      record: RUN_RECORD_FILE,
+      code: error instanceof RunInProgressError ? "run_in_progress" : "storage_failed",
+    });
+  }
+  if (!failures.length) return {};
+  ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
+  return { archiveFailures: failures };
+}
+
 export type RunStatus = "running" | "finished" | "failed";
 
 /** A run's state (`state.json`): where it is, who runs it and, once it ends, how it ended. */

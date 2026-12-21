@@ -886,7 +886,9 @@ export function resolveRunStores(
 ): { media: ResolvedStore; records: ResolvedStore } {
   const store = settings.runs;
   if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
-  if (!/^r-[0-9a-f]{16}$/.test(run)) throw new InputError("invalid run id");
+  // Rig and LOD use a filename-safe ISO timestamp and three random bytes.
+  const modelRun = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{6}$/;
+  if (!/^r-[0-9a-f]{16}$/.test(run) && !modelRun.test(run)) throw new InputError("invalid run id");
   const options = env ? { env } : {};
   const media = resolveStore({ ...settings, store }, stateDir, targetDir, options);
   const entry = settings.stores[store.use]!;

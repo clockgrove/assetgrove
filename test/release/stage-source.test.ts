@@ -1,4 +1,7 @@
-import "../fixtures/env.ts";
+import { writeSettings } from "../fixtures/env.ts";
+import { confirmArchive } from "../fixtures/archive.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { copyFile, mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -50,6 +53,25 @@ async function candidateOf(result: CliResult) {
   const run = JSON.parse(await readFile(join(runDir, "run.json"), "utf8"));
   return { runDir, run, candidate: run.candidates[0] };
 }
+
+test("stage-source automatically archives its candidate for runs fetch", async () => {
+  const s = await setup();
+  const uri = pathToFileURL(join(s.dir, "archive")).href;
+  writeSettings({
+    storage: { runs: { use: "local" }, stores: { local: { uri, auth: { kind: "local" } } } },
+  });
+  await confirmArchive();
+  const staged = await cli(stageArgs(s, fixture));
+  assert.equal(staged.code, 0, staged.stdout);
+  const { runId, runDir, archiveFailures } = JSON.parse(staged.stdout);
+  assert.equal(archiveFailures, undefined);
+  const dest = join(s.dir, "restore");
+  const fetched = await cli(["runs", "fetch", runId, "--runs", dest, "--json"]);
+  assert.equal(fetched.code, 0, fetched.stdout);
+  for (const file of ["run.json", "c1.png"]) {
+    assert.deepEqual(await readFile(join(dest, runId, file)), await readFile(join(runDir, file)));
+  }
+});
 
 test("stage-source renders a tag of the fixture as a strip with its editable source recorded", async () => {
   const project = tempProject();
