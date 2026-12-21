@@ -621,7 +621,19 @@ function sharedRunRoot(
   // Region, credentials and endpoint spelling do not establish that two buckets are distinct.
   if (target.protocol === "s3:") return overlaps(root(name, key));
   const endpoint = bucket.searchParams.get("endpoint");
-  if (target.protocol !== "https:" || !endpoint) return false;
+  if (target.protocol !== "https:") return false;
+  if (!endpoint) {
+    // A default AWS bucket can also be read via the global or regional HTTPS aliases,
+    // regardless of which addressing style the archive client uses.
+    const aws = /^s3(?:[.-][a-z0-9]+)*\.amazonaws\.com(?:\.cn)?$/;
+    const host = target.host;
+    return (
+      (aws.test(host) && overlaps(root(host, name, key))) ||
+      (host.startsWith(name + ".") &&
+        aws.test(host.slice(name.length + 1)) &&
+        overlaps(root(host, key)))
+    );
+  }
   const base = new URL(endpoint);
   // The SDK can fall back to path addressing even when it isn't forced.
   return (

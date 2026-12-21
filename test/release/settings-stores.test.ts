@@ -170,7 +170,8 @@ test("settings reject shared or nested runs and library roots, including aliases
 });
 
 test("settings reject HTTPS library aliases of S3 archive endpoints", () => {
-  function configure(hostPath: string, options: string) {
+  const endpoint = "endpoint=https://objects.example.test";
+  function configure(hostPath: string, query: string) {
     writeSettings({
       storage: {
         store: { use: "library" },
@@ -178,18 +179,24 @@ test("settings reject HTTPS library aliases of S3 archive endpoints", () => {
         stores: {
           library: { uri: "https://" + hostPath, auth: { kind: "none" }, access: "read" },
           archive: {
-            uri: "s3://art/private?endpoint=https://objects.example.test" + options,
+            uri: "s3://art/private?" + query,
             auth: AUTH,
           },
         },
       },
     });
   }
-  configure("objects.example.test/art/private", "&forcePathStyle=true");
+  configure("objects.example.test/art/private", endpoint + "&forcePathStyle=true");
   assert.throws(() => loadSettings(), { code: "settings_invalid" });
-  configure("art.objects.example.test/base/%70rivate/media", "/base/");
+  configure("art.objects.example.test/base/%70rivate/media", endpoint + "/base/");
   assert.throws(() => loadSettings(), { code: "settings_invalid" });
-  configure("objects.example.test/art/private-library", "&forcePathStyle=true");
+  configure("art.s3.us-west-2.amazonaws.com/private", "region=us-west-2");
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  configure("s3.amazonaws.com/art/private/sub", "forcePathStyle=true");
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  configure("art.s3.us-west-2.amazonaws.com/private-library", "region=us-west-2");
+  assert.deepEqual(loadSettings().storage?.runs, { use: "archive" });
+  configure("objects.example.test/art/private-library", endpoint + "&forcePathStyle=true");
   assert.deepEqual(loadSettings().storage?.runs, { use: "archive" });
 });
 
