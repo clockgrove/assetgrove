@@ -279,6 +279,12 @@ A gated command runs only when its hash is in `settings.commands.approved`, or a
 - Headless settings honour only `commands.approved`.
 - Approval is checked before anything is written or any model called. Provenance records each command step as `{kind, hash, method}`.
 
+### An approved validator can ask once about the picked image
+
+A validator may need a visual judgement to choose its exit status. Assetgrove supplies only the current image and makes one Boolean decision through the settings' `decisions` role under the generating run's remaining cap and the spend ledger. A paid call also needs spend confirmation under the developer's settings. This keeps keys out of the child and bounds spending per invocation. A refusal leaves the verdict to the validator.
+
+The exact argument `{{decide}}` opts the command into running before the library commit so its judgement can go into the version record. The command hash covers this choice. The [exchange](handoff.md#validator-exchange) uses Node's child process streams and built-in JSON. The line prefix distinguishes an Assetgrove request from ordinary output. No external service or protocol library is needed. The write's provenance stores the answer and call under `validatorDecision`, separate from generation calls because the written media already carries their hash.
+
 ### Every paid command has a free plan step; its request digest names the run
 
 Confirmation, the run journal, estimates and the gate need a request's work and cost before anything is spent. So every paid command has a plan step (`CommandSpec.plan`) that spends nothing, adds no ledger entry and writes nothing. Its only provider calls are free account readings (`checkAccounts`: an ElevenLabs tier); one refuses a route the account lacks, exit 2 `route_unavailable`.

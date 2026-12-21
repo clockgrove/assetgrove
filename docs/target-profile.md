@@ -117,6 +117,12 @@ Other fields: `identity` ([generation-knobs.md](generation-knobs.md#identity-loc
 - **Review.** Assetgrove sets the field at `review.path` to `review.pending`, and never another value.
 - **Media.** Each output declares its media type and extension; the target's `.gitattributes` decides what Git LFS stores.
 
+### Validator decisions
+
+On a generated image pick, including a batch pick, the approved `validator.command` can ask one Boolean question about the image. Opt in by adding `"{{decide}}"` as a separate argument, for example `["node", "check.mjs", "{{media}}", "{{decide}}"]`. Assetgrove passes `--assetgrove-decide` in its place. Approve the changed command before use. Write an `ASSETGROVE_DECIDE` line to stdout and read the probability or refusal from stdin before choosing the exit status. See [the validator exchange](handoff.md#validator-exchange) for the exact lines.
+
+Assetgrove keeps provider keys out of the command's environment, selects the model through the developer's `decisions` role and charges the generating run under its cap. A successful answer adds `validatorDecision` to the write's provenance with the question, answer and call record, including model and cost.
+
 ### Kind-specific layout
 
 `kinds.<kind>.layout` overrides `media` and, optionally, `manifest` for that kind; an omitted `manifest` uses `layout.manifest`. `layout.provenance` and the manifest template stay global. For example, icons through `still` without an animation family:
