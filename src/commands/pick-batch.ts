@@ -395,6 +395,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
               loudness,
             ),
             gate,
+            validatorContext: ctx,
             ...(ctx.extensions && { registry: ctx.extensions }),
             confirmation: own(i),
             requireLfs: true,

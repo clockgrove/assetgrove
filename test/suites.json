@@ -322,6 +322,7 @@
   { "file": "test/release/settings-stores.test.ts", "suite": "release" },
   { "file": "test/release/shared-settings.test.ts", "suite": "release" },
   { "file": "test/release/sheet-blob.test.ts", "suite": "release" },
+  { "file": "test/release/validator-decision.test.ts", "suite": "release" },
   { "file": "test/release/video-call.test.ts", "suite": "release" },
   { "file": "test/release/video-cycle.test.ts", "suite": "release" },
   { "file": "test/release/video-decode.test.ts", "suite": "release" },

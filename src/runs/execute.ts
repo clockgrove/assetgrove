@@ -17,7 +17,7 @@
  * The run executes in the process that received the request: there is no detached process.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CONTACT_SHEET_FILE } from "../contact.ts";
 import { previewFields, runPreviews } from "../previews.ts";
@@ -38,9 +38,9 @@ import { checkPromptModel } from "../policy/model.ts";
 import type { PromptPart, PromptPolicyRecord } from "../policy/text.ts";
 import { loadProfile } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { SpendHoldError, ledgerFor } from "../spend.ts";
+import { SpendHoldError, ledgerFor, type SpendLedger } from "../spend.ts";
 import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
-import type { KindRequest } from "../confirm/index.ts";
+import type { ConfirmGate, KindRequest } from "../confirm/index.ts";
 import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
@@ -213,6 +213,81 @@ export function spendRequest(command: string, round: number, plan: WorkPlan): Ki
     ...spendShown(plan.digest, body, plan.candidates, plan.nearMatches),
     body,
   };
+}
+
+/** A validator asks after generation, so its call needs its own confirmation under the same cap. */
+export async function withValidatorSpend<T>(
+  input: {
+    job: WorkPlan["jobs"][number];
+    paid: boolean;
+    runId: string;
+    runDir: string;
+    image: string;
+    question: string;
+    capUsd: number;
+    priorSpentUsd: number;
+    ledger: SpendLedger | undefined;
+  },
+  gate: ConfirmGate,
+  run: (budget: Budget, index: number) => Promise<T>,
+  saveSpend: (spentUsd: number) => Promise<void>,
+): Promise<T> {
+  const { job, paid, runId, image, question, capUsd } = input;
+  const runDir = await realpath(input.runDir);
+  const journal = new Journal(runDir, runId);
+  const scope: RunScope = { journal };
+  const budget = await withRunScope(scope, async () => new Budget(capUsd, input.ledger));
+  const previous = journal.validatorCheckpoint();
+  const request = digestOf({ job, image, question });
+  const journaledUsd = journal.spentUsd();
+  // Direct stages can have generation spend outside the journal. Keep that baseline and
+  // count later answers plus Budget's unanswered reservations exactly once. On an
+  // interrupted identical request Caller adds the answer itself when it replays the key.
+  const resumed = previous?.request === request && !previous.finished;
+  const recovered = previous
+    ? previous.priorSpentUsd + Math.max(0, journaledUsd - previous.journaledUsd)
+    : journaledUsd;
+  const priorSpentUsd = resumed
+    ? previous.priorSpentUsd
+    : Math.max(recovered, input.priorSpentUsd - budget.unansweredUsd);
+  const index = resumed ? previous.index : (previous?.index ?? 0) + 1;
+  const checkpoint = { request, index, priorSpentUsd, journaledUsd, finished: false };
+  const forecastUsd = job.estimatedCostUsd;
+  let started = false;
+  try {
+    budget.addPrior(priorSpentUsd, "the generating run");
+    if (!resumed) budget.check(forecastUsd, "the validator decision");
+    if (paid || forecastUsd > 0) {
+      const body = {
+        command: job.operation,
+        round: DEFAULT_ROUND,
+        inputs: { image, question },
+        options: { runId, runDir, priorSpentUsd, index },
+        jobs: [job],
+        forecastUsd,
+        capUsd,
+      };
+      const digest = digestOf(body);
+      const record = await requireConfirmation(
+        { kind: "spend", id: digest, ...spendShown(digest, body), body },
+        gate,
+        { runDir },
+      );
+      scope.clearance = { digest, record };
+    }
+    if (!resumed) journal.writeValidatorCheckpoint(checkpoint);
+    started = true;
+    return await withRunScope(scope, () => run(budget, index));
+  } finally {
+    await saveSpend(
+      Math.max(input.priorSpentUsd, budget.spentUsd, recovered + budget.unansweredUsd),
+    );
+    if (scope.clearance) {
+      await bindConfirmation(gate.settings.configDir, scope.clearance.digest, "run", runDir, true);
+    }
+    if (started)
+      journal.writeValidatorCheckpoint({ ...(resumed ? previous : checkpoint), finished: true });
+  }
 }
 
 /** The policy request of a borderline prompt-policy answer: what a person confirms to go on. */
