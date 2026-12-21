@@ -1,5 +1,4 @@
 import type { BakedMesh, Skeleton, SkinWeights } from "./fit.ts";
-import { bones } from "./fit.ts";
 import { add, cross, dot, length, scale, sub } from "./math.ts";
 import type { V3 } from "./math.ts";
 
@@ -8,6 +7,15 @@ const vertex = (mesh: BakedMesh, v: number): V3 => [
   mesh.facing[v * 3 + 1]!,
   mesh.facing[v * 3 + 2]!,
 ];
+
+/** Bones as segments, each owned by the joint at its start (leaf joints own no segment). */
+export function bones(skeleton: Skeleton): Array<{ joint: number; a: V3; b: V3 }> {
+  const out: Array<{ joint: number; a: V3; b: V3 }> = [];
+  skeleton.parent.forEach((p, c) => {
+    if (p >= 0) out.push({ joint: p, a: skeleton.rest[p]!, b: skeleton.rest[c]! });
+  });
+  return out;
+}
 
 function segmentDistance(p: V3, a: V3, b: V3): number {
   const ab = sub(b, a);
@@ -18,6 +26,9 @@ function segmentDistance(p: V3, a: V3, b: V3): number {
 
 // Bound the heat solve even on very fine or poorly shaped triangles.
 const HEAT_ROUNDS = 80;
+// Carry part of the previous step to spread heat farther on fine meshes
+// within that bound. Below one, momentum decays between updates.
+const MOMENTUM = 0.85;
 
 /** A plantigrade foot's bone reaches this share of its length behind the ankle, to the heel. */
 const HEEL_SHARE = 0.6;
@@ -64,9 +75,13 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
         const u = sub(vertex(mesh, a), vertex(mesh, c));
         const w = sub(vertex(mesh, b), vertex(mesh, c));
         const sin = length(cross(u, w));
-        // A third of the triangle's area per corner.
-        area[ia]! += sin / 6;
         const cot = sin > 0 ? Math.max(0, dot(u, w) / sin) : 0;
+        // Use the cotangent dual area so the diagonal of a rectangular quad
+        // contributes nothing to source strength either.
+        const edge = sub(u, w);
+        const share = (cot * dot(edge, edge)) / 8;
+        area[ia]! += share;
+        area[ib]! += share;
         neighbours[ia]!.set(ib, (neighbours[ia]!.get(ib) ?? 0) + cot);
         neighbours[ib]!.set(ia, (neighbours[ib]!.get(ia) ?? 0) + cot);
       }
@@ -101,23 +116,29 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
     for (let j = 0; j < J; j++) source[id * J + j]! /= total || 1;
     anchor[id] = area[id]! / (depth * depth);
   }
-  // Damped Jacobi keeps each update a convex combination and treats both sides equally.
+  const diagonal = anchor.slice();
+  for (const [id, around] of neighbours.entries()) {
+    for (const cot of around.values()) diagonal[id]! += cot;
+  }
   let welded = source.slice();
-  let next = new Float64Array(welded.length);
+  let previous = source.slice();
+  const heat = new Float64Array(J);
   for (let round = 0; round < HEAT_ROUNDS; round++) {
     for (let id = 0; id < ids.size; id++) {
       const row = id * J;
-      let sum = anchor[id]!;
-      for (let j = 0; j < J; j++) next[row + j] = sum * source[row + j]!;
+      const sum = diagonal[id]!;
+      if (!sum) continue;
+      for (let j = 0; j < J; j++) heat[j] = anchor[id]! * source[row + j]!;
       for (const [n, cot] of neighbours[id]!) {
-        sum += cot;
-        for (let j = 0; j < J; j++) next[row + j]! += cot * welded[n * J + j]!;
+        for (let j = 0; j < J; j++) heat[j]! += cot * welded[n * J + j]!;
       }
       for (let j = 0; j < J; j++) {
-        next[row + j] = sum > 0 ? (welded[row + j]! + next[row + j]! / sum) / 2 : source[row + j]!;
+        const current = welded[row + j]!;
+        const step = current - previous[row + j]!;
+        previous[row + j] = (current + heat[j]! / sum) / 2 + MOMENTUM * step;
       }
     }
-    [welded, next] = [next, welded];
+    [welded, previous] = [previous, welded];
   }
 
   const joints = new Uint16Array(mesh.count * 4);

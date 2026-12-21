@@ -499,6 +499,33 @@ test("skinning QA fails volume collapsing at a bent joint", () => {
   assert.match(r.skinning.reason, /volume collapses at knee_l/);
 });
 
+test("bone heat crosses a surface bridge but cannot diffuse between disconnected patches", () => {
+  const skeleton = {
+    names: ["left", "right", "end"],
+    parent: [-1, 0, 1],
+    rest: [
+      [-1, 0, 0],
+      [0, 0, 0],
+      [1, 0, 0],
+    ],
+    bodyLength: 2,
+    feet: [],
+  } as unknown as Skeleton;
+  const influence = (bridge: number[]) => {
+    const mesh = {
+      facing: new Float64Array([
+        -1, 0.5, 0, -1, 0.5, 1, -0.5, 0.5, 0, 0.5, 0.5, 0, 1, 0.5, 1, 1, 0.5, 0,
+      ]),
+      primitives: [{ indices: Uint32Array.from([0, 1, 2, 3, 4, 5, ...bridge]), first: 0 }],
+      count: 6,
+    } as unknown as BakedMesh;
+    const skin = skinWeights(skeleton, mesh);
+    return [0, 1, 2, 3].reduce((w, k) => w + (skin.joints[k] === 1 ? skin.weights[k]! : 0), 0);
+  };
+  assert.equal(influence([]), 0);
+  assert.ok(influence([1, 3, 2, 1, 4, 3]) > 0);
+});
+
 test("a joint enters or leaves a vertex's four weights at zero, so dense skin has no seam", () => {
   // Five bones side by side, and a strip of skin above them sampled every 0.01 across them, so
   // which joints are a vertex's four largest changes many times along it.

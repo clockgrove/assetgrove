@@ -380,148 +380,7 @@ export interface SkinWeights {
   weights: Float32Array;
 }
 
-function segmentDistance(p: V3, a: V3, b: V3): number {
-  const ab = sub(b, a);
-  const l2 = dot(ab, ab);
-  const t = l2 > 0 ? Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2)) : 0;
-  return length(sub(p, add(a, scale(ab, t))));
-}
-
-/** Bones as segments, each owned by the joint at its start (leaf joints own no segment). */
-export function bones(skeleton: Skeleton): Array<{ joint: number; a: V3; b: V3 }> {
-  const out: Array<{ joint: number; a: V3; b: V3 }> = [];
-  skeleton.parent.forEach((p, c) => {
-    if (p >= 0) out.push({ joint: p, a: skeleton.rest[p]!, b: skeleton.rest[c]! });
-  });
-  return out;
-}
-
-const SMOOTHING_ROUNDS = 4;
-
-/**
- * Smooth weights: inverse distance to each bone (power 4), then rounds of averaging across the
- * mesh with vertices welded by position, each edge weighed by its cotangents, then the four
- * largest less the fifth, normalised.
- */
-/** A plantigrade foot's bone reaches this share of its length behind the ankle, to the heel. */
-const HEEL_SHARE = 0.6;
-
-export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
-  const J = skeleton.names.length;
-  // The heel lies behind a plantigrade ankle and moves with the foot, not the shin, so the foot's
-  // bone starts behind the ankle.
-  const heels = new Set(skeleton.feet.filter((f) => f.plantigrade).map((f) => f.chain[2]));
-  const segments = bones(skeleton).map((s) =>
-    heels.has(s.joint) ? { ...s, a: sub(s.a, scale(sub(s.b, s.a), HEEL_SHARE)) } : s,
-  );
-  const epsilon = 0.01 * skeleton.bodyLength;
-  const dense = new Float64Array(mesh.count * J);
-  for (let v = 0; v < mesh.count; v++) {
-    const p = vertex(mesh, v);
-    const row = v * J;
-    for (const s of segments) {
-      const d = segmentDistance(p, s.a, s.b) + epsilon;
-      const w = 1 / (d * d * d * d);
-      if (w > dense[row + s.joint]!) dense[row + s.joint] = w;
-    }
-    let total = 0;
-    for (let j = 0; j < J; j++) total += dense[row + j]!;
-    for (let j = 0; j < J; j++) dense[row + j]! /= total || 1;
-  }
-
-  // Weld by position so seams (split UVs, separate primitives) smooth together.
-  const key = (v: number) =>
-    [0, 1, 2]
-      .map((c) => Math.round(mesh.facing[v * 3 + c]! / (skeleton.bodyLength * 1e-5)))
-      .join(",");
-  const weldId = new Int32Array(mesh.count);
-  const ids = new Map<string, number>();
-  for (let v = 0; v < mesh.count; v++) {
-    const k = key(v);
-    let id = ids.get(k);
-    if (id === undefined) ids.set(k, (id = ids.size));
-    weldId[v] = id;
-  }
-  // Each edge weighs the cotangent of the angle facing it in each of its triangles (none when
-  // obtuse), so the diagonal splitting a flat rectangle, facing right angles, weighs nothing: the
-  // smoothing follows the surface, not which way its quads were split, so a mirrored body skins
-  // mirrored.
-  const neighbours: Array<Map<number, number>> = Array.from({ length: ids.size }, () => new Map());
-  for (const prim of mesh.primitives) {
-    for (let t = 0; t + 2 < prim.indices.length; t += 3) {
-      const corners = [0, 1, 2].map((k) => prim.first + prim.indices[t + k]!);
-      for (let k = 0; k < 3; k++) {
-        const [a, b, c] = [corners[k]!, corners[(k + 1) % 3]!, corners[(k + 2) % 3]!];
-        const [ia, ib] = [weldId[a]!, weldId[b]!];
-        if (ia === ib) continue;
-        const u = sub(vertex(mesh, a), vertex(mesh, c));
-        const w = sub(vertex(mesh, b), vertex(mesh, c));
-        const sin = length(cross(u, w));
-        const cot = sin > 0 ? Math.max(0, dot(u, w) / sin) : 0;
-        neighbours[ia]!.set(ib, (neighbours[ia]!.get(ib) ?? 0) + cot);
-        neighbours[ib]!.set(ia, (neighbours[ib]!.get(ia) ?? 0) + cot);
-      }
-    }
-  }
-  // Weights per welded vertex: the mean of its copies.
-  let welded = new Float64Array(ids.size * J);
-  const copies = new Uint32Array(ids.size);
-  for (let v = 0; v < mesh.count; v++) {
-    const id = weldId[v]!;
-    copies[id]!++;
-    for (let j = 0; j < J; j++) welded[id * J + j]! += dense[v * J + j]!;
-  }
-  for (let id = 0; id < ids.size; id++) {
-    for (let j = 0; j < J; j++) welded[id * J + j]! /= copies[id]! || 1;
-  }
-  for (let round = 0; round < SMOOTHING_ROUNDS; round++) {
-    const next = new Float64Array(welded.length);
-    for (let id = 0; id < ids.size; id++) {
-      const around = neighbours[id]!;
-      let sum = 0;
-      for (const c of around.values()) sum += c;
-      for (let j = 0; j < J; j++) {
-        let mean = 0;
-        for (const [n, c] of around) mean += c * welded[n * J + j]!;
-        next[id * J + j] =
-          sum > 0 ? 0.5 * welded[id * J + j]! + (0.5 * mean) / sum : welded[id * J + j]!;
-      }
-    }
-    welded = next;
-  }
-
-  const joints = new Uint16Array(mesh.count * 4);
-  const weights = new Float32Array(mesh.count * 4);
-  const top: Array<[number, number]> = [];
-  for (let v = 0; v < mesh.count; v++) {
-    const row = weldId[v]! * J;
-    top.length = 0;
-    for (let j = 0; j < J; j++) {
-      const w = welded[row + j]!;
-      if (w <= 0) continue;
-      top.push([j, w]);
-    }
-    top.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-    // Each of the four less the fifth, so a joint enters or leaves the four at zero weight. Kept
-    // whole, a joint dropped at one vertex and kept at its neighbour opens a seam the skin tears
-    // along when the two joints move apart, and the finer the mesh, the worse the tear.
-    const fifth = top[4]?.[1] ?? 0;
-    const kept = top
-      .slice(0, 4)
-      .map(([j, w]): [number, number] => [j, w - fifth])
-      .filter(([, w]) => w > 0);
-    const total = kept.reduce((s, [, w]) => s + w, 0) || 1;
-    kept.forEach(([j, w], k) => {
-      joints[v * 4 + k] = j;
-      weights[v * 4 + k] = w / total;
-    });
-    if (kept.length === 0) {
-      joints[v * 4] = top[0]?.[0] ?? 0;
-      weights[v * 4] = 1;
-    }
-  }
-  return { joints, weights };
-}
+export { bones, skinWeights } from "./surface.ts";
 
 /** The joint carrying most of a vertex's weight. */
 export function dominantJoint(skin: SkinWeights, v: number): number {
@@ -565,7 +424,18 @@ export function soles(skeleton: Skeleton, mesh: BakedMesh, skin: SkinWeights): n
     }
     const own = firm.length >= 3 ? firm : dominant;
     own.sort((a, b) => mesh.facing[a * 3 + 1]! - mesh.facing[b * 3 + 1]! || a - b);
-    const lowest = own.slice(0, Math.max(3, Math.ceil(own.length / 10)));
+    // Keep every vertex tied at the cutoff. Choosing only the first corner of
+    // a flat sole by vertex order makes mirrored feet plant differently.
+    const lowestTenth = (vertices: number[], minimum: number) => {
+      let end = Math.max(minimum, Math.ceil(vertices.length / 10));
+      while (
+        end < vertices.length &&
+        mesh.facing[vertices[end]! * 3 + 1] === mesh.facing[vertices[end - 1]! * 3 + 1]
+      )
+        end++;
+      return vertices.slice(0, end);
+    };
+    const lowest = lowestTenth(own, 3);
     if (!foot.plantigrade || dominant.length === 0) return lowest;
     // Along the foot: the lowest tenth (at least one) of each bin, heel to toe, of the vertices
     // the ankle and toe carry most (a heel is carried partly by the shin too).
@@ -581,7 +451,7 @@ export function soles(skeleton: Skeleton, mesh: BakedMesh, skin: SkinWeights): n
       bins[b]!.push(v); // `own` is sorted lowest first, so each bin is too.
     });
     const sole = new Set(lowest);
-    for (const bin of bins) for (const v of bin.slice(0, Math.ceil(bin.length / 10))) sole.add(v);
+    for (const bin of bins) for (const v of lowestTenth(bin, 1)) sole.add(v);
     return [...sole].sort((a, b) => a - b);
   });
 }
