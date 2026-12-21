@@ -150,6 +150,7 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
     for (const sdk of [
       "@aws-sdk/client-s3",
       "@aws-sdk/lib-storage",
+      "@aws-sdk/s3-request-presigner",
       "@elevenlabs/elevenlabs-js",
       "h264-mp4-encoder",
     ]) {
