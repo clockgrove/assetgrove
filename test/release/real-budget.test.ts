@@ -31,7 +31,7 @@ import { checkPromptText, readingTerms, type PromptPartLabel } from "../../src/p
 import { geminiRows } from "../fixtures/gemini-rows.ts";
 import { fluxStill, imageOutputRows } from "../fixtures/image-routes.ts";
 import {
-  QA_BATCH,
+  qaBatch,
   ANIMATION_QA_CAP,
   ledgerDirOf,
   legOf,
@@ -89,7 +89,8 @@ function cleared<T>(body: () => Promise<T>): Promise<T> {
 test("the budget constants and settings hold the design's numbers", () => {
   assert.equal(TOTAL_USD, 25);
   assert.equal(SHARES.ci + SHARES.local + SHARES.reserve, TOTAL_USD);
-  assert.equal(RUN_USD, 11);
+  assert.ok(15 + SHARES.local <= TOTAL_USD); // CI may already have spent its full $15.
+  assert.equal(RUN_USD, 10);
 
   const home = temp();
   const ledgerDir = join(home, "ledger");
@@ -239,9 +240,12 @@ test("each live file's reservations fit its share of one funded run", () => {
       const record = checkPromptText([{ label: row.part ?? "brief", text: row.prompt }]);
       return calls + (record.verdict === "allowed" ? 1 + readingTerms(record.hits).length : 0);
     }, 0);
+  const repeats = [MIN_REPEATS, 10, 20, 21];
+  assert.deepEqual(repeats.map(qaBatch), [6, 2, 1, 0]);
+  const stability = Math.max(...repeats.map((n) => qaBatch(n) * n * cost(d.vision)));
   // The optional animation sheet determines the frame count. Allow the entire QA cap plus the fix.
   const files: Record<string, [share: number, forecast: number]> = {
-    animation: [1.14, ANIMATION_QA_CAP + cost(d.edit, d["fix-scale"]!, d["motion-template"]!)],
+    animation: [0.46, ANIMATION_QA_CAP + cost(d.edit, d["fix-scale"]!, d["motion-template"]!)],
     audit: [0.1, 3 * cost(d.vision, d.identity)],
     "character-3d-tripo": [0, 0],
     gateway: [0.06, cost(fluxStill, d.vision)],
@@ -249,7 +253,7 @@ test("each live file's reservations fit its share of one funded run", () => {
     identity: [0.01, cost(d.identity)],
     "image-output": [5.71, cost(...imageOutputRows.map((r) => r.route))],
     "prompt-policy": [0.25, policy * cost(d["prompt-policy"]!)],
-    "qa-stability": [0.96, QA_BATCH * MIN_REPEATS * cost(d.vision)],
+    "qa-stability": [0.64, stability],
     "request-change": [0.49, cost(o["edit"]!)],
     routes: [
       1.42,
@@ -261,12 +265,8 @@ test("each live file's reservations fit its share of one funded run", () => {
   const live = readdirSync(join(import.meta.dirname, "../real")).filter((f) =>
     f.endsWith(".real.ts"),
   );
-  assert.deepEqual(
-    live.sort(),
-    Object.keys(files)
-      .map((f) => f + ".real.ts")
-      .sort(),
-  );
+  const expected = Object.keys(files).map((f) => f + ".real.ts");
+  assert.deepEqual(live.sort(), expected.sort());
   let total = 0;
   for (const [file, [share, forecast]] of Object.entries(files)) {
     assert.ok(forecast <= share, `${file}: $${forecast} exceeds $${share}`);

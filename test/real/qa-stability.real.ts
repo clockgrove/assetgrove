@@ -42,7 +42,7 @@ import {
 import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import type { LoadedReference } from "../../src/types.ts";
-import { QA_BATCH, realBudget, skipWithout } from "./budget.ts";
+import { qaBatch, realBudget, skipWithout } from "./budget.ts";
 
 const skip = skipWithout("VERCEL_AI_GATEWAY_API_KEY");
 const FRAME = 32;
@@ -172,9 +172,11 @@ test("QA stability: the image QA vision checks, repeated on synthetic strips", {
     `forecast: ${left} case(s) left x $${perCase.toFixed(4)} = $${(left * perCase).toFixed(4)}`,
   );
   const fits = Math.floor((Math.min(rb.runLeftUsd(), rb.budgetLeftUsd()) + 1e-9) / perCase);
-  const batch = Math.min(left, QA_BATCH, fits);
+  const limit = qaBatch(repeats);
+  assert.ok(!left || limit > 0, "QA_STABILITY_REPEATS exceeds the stability allocation");
+  const batch = Math.min(left, limit, fits);
   // Refuses before any call when not one case fits (a forecast above the run cap or budget left).
-  const { caller } = rb.caller(gateway, Math.max(batch, 1) * perCase, "qa stability");
+  const { caller } = rb.caller(gateway, Math.max(batch, left ? 1 : 0) * perCase, "qa stability");
 
   try {
     for (let i = done; i < done + batch; i++) {

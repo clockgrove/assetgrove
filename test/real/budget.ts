@@ -18,10 +18,12 @@ import { withConfirmedSpend } from "../fixtures/clearance.ts";
 import { ledgerFor, SpendLedger } from "../../src/spend.ts";
 
 export const TOTAL_USD = 25;
-export const SHARES = { ci: 12, local: 11, reserve: 2 } as const;
-export const RUN_USD = 11;
-export const QA_BATCH = 10;
-export const ANIMATION_QA_CAP = 1;
+export const SHARES = { ci: 15, local: 10, reserve: 0 } as const;
+export const RUN_USD = 10;
+export const ANIMATION_QA_CAP = 0.32;
+export function qaBatch(repeats: number): number {
+  return Math.floor(0.64 / (repeats * defaultRoutes.vision.estimatedCostUsd));
+}
 export const WORK_ITEM = "real-checks";
 export const LEDGER_ENV = "ASSETGROVE_REAL_LEDGER";
 
