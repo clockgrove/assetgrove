@@ -16,7 +16,7 @@ import { loadSettings } from "./settings.ts";
 import { assertNoOpenHold, ledgerFor, SpendLedger } from "./spend.ts";
 import type { CallRecord } from "./types.ts";
 
-const operation = "validator-decide";
+export const VALIDATOR_DECIDE_OPERATION = "validator-decide";
 
 export async function validatorDecision(
   runDir: string,
@@ -29,10 +29,10 @@ export async function validatorDecision(
     const settings = loadSettings({ inputs: [runDir] });
     checkEnvironment(settings.environment.allow);
     const provider = ProviderSet.fromSettings(settings, {
-      operations: { ...OPERATION_ROLES, [operation]: "decisions" },
+      operations: { ...OPERATION_ROLES, [VALIDATOR_DECIDE_OPERATION]: "decisions" },
       ...(script && { script }),
     });
-    const route = provider.routes[operation];
+    const route = provider.routes[VALIDATOR_DECIDE_OPERATION];
     if (!route || !provider.callable(route) || !provider.declares(route, "decide"))
       return { refusal: "no_provider" };
 
@@ -42,7 +42,7 @@ export async function validatorDecision(
       const run = await readRun(runDir);
       if (!Number.isFinite(run.spentUsd) || run.spentUsd < 0 || !Number.isFinite(run.capUsd))
         return { refusal: "unavailable" };
-      const job = jobOf(operation, route);
+      const job = jobOf(VALIDATOR_DECIDE_OPERATION, route);
       const paid = paidBy(provider, [job]);
       if (paid) assertNoOpenHold(settings);
       const ledger = ledgerFor(
@@ -71,10 +71,15 @@ export async function validatorDecision(
           const budget = new Budget(run.capUsd, ledger);
           const caller = new Caller({ provider, budget, routes: provider.routes });
           try {
-            const { result, record } = await caller.decide(operation, question, [reference], {
-              type: "boolean",
-              instructions: question,
-            });
+            const { result, record } = await caller.decide(
+              VALIDATOR_DECIDE_OPERATION,
+              question,
+              [reference],
+              {
+                type: "boolean",
+                instructions: question,
+              },
+            );
             return { question, answer: result.answer, call: record };
           } finally {
             // A provider failure can still settle a reservation at its estimate.
