@@ -17,7 +17,9 @@ test("CLI and MCP share the confirmed private version, capped by the credential 
   const bytes = await readFile(join(library.root, "assets", "fern-idle.png"));
   const key = "/bucket/media/sha256/" + sha(bytes);
   const requests: string[] = [];
+  let headDelay = 0;
   const server = createServer((request, response) => {
+    if (headDelay && request.method === "HEAD") t.mock.timers.tick(headDelay);
     requests.push(request.method + " " + request.url);
     response.writeHead(request.method === "HEAD" && request.url === key ? 200 : 404).end();
   });
@@ -106,4 +108,19 @@ test("CLI and MCP share the confirmed private version, capped by the credential 
   assert.deepEqual(await list(), records);
   t.mock.timers.enable({ apis: ["Date"], now: expires });
   assert.deepEqual(await list(), []);
+
+  await t.test("a slow object check cannot extend the confirmed expiry", async () => {
+    process.env["LINK_EXPIRY"] = new Date(expires + 120000).toISOString();
+    headDelay = 5000;
+    const delayed = JSON.parse((await cli(args)).stdout);
+    assert.equal(delayed.expiresAt, until);
+    assert.equal(delayed.limitedBy, undefined);
+    assert.equal(new URL(delayed.url).searchParams.get("X-Amz-Expires"), "55");
+    const live = (await list()) as Record<string, unknown>[];
+    assert.equal(live.length, 1);
+    assert.equal(live[0]?.["expiresAt"], until);
+    assert.equal(live[0]?.["limitedBy"], undefined);
+    t.mock.timers.tick(55000);
+    assert.deepEqual(await list(), []);
+  });
 });

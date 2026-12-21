@@ -699,7 +699,7 @@ export interface ResolvedStore {
   /** The store's URI as the settings give it, without any password. */
   uri: string;
   access: "read" | "read-write";
-  open(): Promise<OpenedStore>;
+  open(options?: { limitCredentialExpiry: (expiry?: Date) => Date }): Promise<OpenedStore>;
 }
 
 /**
@@ -760,14 +760,28 @@ export function resolveStore(
   return {
     uri: shown,
     access,
-    async open() {
+    async open(limits) {
       const git = createGitAdapter(stateDir, { deferred: true });
       try {
         const registry = new StoreRegistry().registerAdapter(git);
         for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
           registry.registerAdapter(adapter);
         }
-        if (credentials !== undefined) registry.registerCredentialSource(credentials);
+        if (credentials !== undefined) {
+          const source = credentials;
+          registry.registerCredentialSource(
+            limits === undefined
+              ? source
+              : {
+                  name: source.name,
+                  async resolve(request) {
+                    const answer = await source.resolve(request);
+                    if (answer?.kind !== "key") return answer;
+                    return { ...answer, expiresAt: limits.limitCredentialExpiry(answer.expiresAt) };
+                  },
+                },
+          );
+        }
         return {
           store: await registry.open(uri),
           uri: shown,

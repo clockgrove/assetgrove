@@ -158,18 +158,29 @@ credential can shorten. --list shows local records of unexpired links without UR
     }
     const { request, details, resolved } = await sharePlan(args, ctx);
     await requireConfirmation(request, gateOf(ctx), { person: true, undelegated: true });
-    const { store } = await resolved.open();
+    // GroveStore checks the object before signing the relative lifetime. Bound the
+    // credential for this operation so a slow check cannot extend the confirmed deadline.
+    const deadline = new Date(details.until);
+    let credentialLimited = false;
+    const { store } = await resolved.open({
+      limitCredentialExpiry(expiry) {
+        const limit = expiry && expiry < deadline ? expiry : deadline;
+        credentialLimited = limit < deadline;
+        return limit;
+      },
+    });
     if (!store.share) unsupported(details.store);
     const link = await store
       .share(details.sha256, { expiresInS: remaining(details.until) })
       .catch((error) => {
         throw storeErrorOf(error);
       });
+    const limitedBy = credentialLimited ? link.limitedBy : undefined;
     const record = {
       ...details,
       issuedAt: new Date().toISOString(),
       expiresAt: link.expiresAt.toISOString(),
-      ...(link.limitedBy && { limitedBy: link.limitedBy }),
+      ...(limitedBy && { limitedBy }),
     };
     withStateLock(stateDir, () =>
       appendFileSync(path, JSON.stringify(record) + "\n", { mode: 0o600 }),
@@ -177,7 +188,7 @@ credential can shorten. --list shows local records of unexpired links without UR
     return {
       exitCode: 0,
       fields: { ...record, url: link.url },
-      human: `${link.url}\nExpires ${record.expiresAt}${link.limitedBy ? " (credential expires sooner)" : ""}`,
+      human: `${link.url}\nExpires ${record.expiresAt}${limitedBy ? " (credential expires sooner)" : ""}`,
     };
   },
 });
