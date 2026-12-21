@@ -47,8 +47,12 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `commands.approved`: approved commands, matched by `hash`; `kind`, `argv`, `cwd` and `note` are for the reader. Headless settings honour no other approval, except a `command` delegation.
 - `promptPolicy`: `allow`: allow terms. `cuts`: measured cuts by `<adapter>:<model>` ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 - `contentCredentials`: `certificate`, `privateKey`. See [Content credentials](#content-credentials). Default: a development certificate.
-- `storage`: `store`, `stores`, `repositories`, `fetch`, `cache.maxBytes` (least recently used unpinned objects go first) and `lfs.access` (`read`) ([storage.md](storage.md)). Default: no store; every repository not public.
+- `storage`: `store`, `runs`, `stores`, `repositories`, `fetch`, `cache.maxBytes` (least recently used unpinned objects go first) and `lfs.access` (`read`) ([storage.md](storage.md)). Default: no store; every repository not public.
 - `confirmedBy.<path>`: who confirmed a written field: `method`, `at`, `client`; `approver`, `url` for `github`.
+
+### Run archive
+
+Set `storage.runs` to `{ "use": "archive" }` to select a `file` or `s3` entry named `archive` in `storage.stores`. Settings refuse a root equal to, inside or containing the library store root, even under a different name. Omitting the selector leaves [run archiving](storage.md#run-archives) disabled.
 
 ### Repositories for pruning
 

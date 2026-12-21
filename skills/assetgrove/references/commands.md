@@ -990,6 +990,26 @@ Shows one run: its `request`, `state`, `record` and each journaled call's operat
 
 MCP tool: `runs_show`, arguments `run`, `runs`.
 
+### `runs push`
+
+```text
+runs push <r-16hex> [--runs <dir>] [--json]
+```
+
+Archive a run from the runs directory to the separate `storage.runs` store. Only push a run the user wants to share, including prompts and unpicked candidates. Push verifies existing media before reuse. Save the returned `snapshot` digest.
+
+MCP tool: `runs_push`, arguments `run`, `runs`.
+
+### `runs fetch`
+
+```text
+runs fetch <r-16hex> [--runs <dir>] [--snapshot <digest>] [--json]
+```
+
+Restore an archived run from `storage.runs` into a new directory under `--runs`. Use `--snapshot` with the digest from push to choose among versions. Fetch needs read access and only lists snapshots when no digest is given. Pass the restored directory to `pick`.
+
+MCP tool: `runs_fetch`, arguments `run`, `runs`, `snapshot`.
+
 ### `status`
 
 ```text

@@ -97,6 +97,8 @@ export function storeScheme(uri: string): string | undefined {
 export interface StorageSettings {
   /** A Git address (a URL or an absolute path), or the name of an entry of `stores`. */
   store?: string | { use: string };
+  /** Separate named store for explicitly archived runs. */
+  runs?: { use: string };
   /** Named stores by URI, with what each may do. */
   stores: Record<string, { uri: string; access: "read" | "read-write"; auth: StoreAuth }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
@@ -161,6 +163,7 @@ const storeEntrySchema = z
 export const storageSettingsSchema = z
   .strictObject({
     store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
+    runs: z.strictObject({ use: z.string().min(1) }).optional(),
     stores: z.record(z.string().min(1), storeEntrySchema).optional(),
     repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
     fetch: z.enum(["explicit", "on-demand"]).optional(),
@@ -168,6 +171,31 @@ export const storageSettingsSchema = z
     lfs: z.strictObject({ access: z.enum(["read", "read-write"]).optional() }).optional(),
   })
   .superRefine((storage, ctx) => {
+    if (storage.runs) {
+      const archive = storage.stores?.[storage.runs.use];
+      const library = storage.store;
+      try {
+        if (!archive || !["file", "s3"].includes(storeScheme(archive.uri) ?? "")) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["runs"],
+            message: "select a named file or s3 store for runs",
+          });
+        } else if (library && sharedRunRoot(archive.uri, library, storage.stores ?? {})) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["runs"],
+            message: "runs and library store roots must be separate",
+          });
+        }
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          path: ["runs"],
+          message: "could not compare runs and library store roots",
+        });
+      }
+    }
     // An identity is shown in output: no store's id variable may hold another's secret, token or expiry.
     const secrets = new Set(storeSecretEnv(storage.stores ?? {}));
     for (const [name, entry] of Object.entries(storage.stores ?? {})) {
@@ -550,6 +578,43 @@ function parseStoreUri(uri: string): { scheme: string; address?: string; local?:
   return local === undefined ? { scheme, address } : { scheme, address, local };
 }
 
+function sharedRunRoot(
+  archive: string,
+  library: string | { use: string },
+  stores: Record<string, { uri: string }>,
+): boolean {
+  const runs = parseStoreUri(archive);
+  const uri = typeof library === "string" ? undefined : stores[library.use]?.uri;
+  const media =
+    typeof library === "string" ? { local: localPath(library) } : uri && parseStoreUri(uri);
+  if (!media) return false;
+  if (runs.local && media.local) {
+    const a = realPathOf(runs.local);
+    const b = realPathOf(media.local);
+    return isInside(a, b) || isInside(b, a);
+  }
+  if (runs.scheme !== "s3" || !uri) return false;
+  const bucket = new URL(archive);
+  const target = new URL(uri);
+  const prefix = (url: URL) => decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, "");
+  const root = (...parts: string[]) => parts.filter(Boolean).join("/") + "/";
+  const libraryRoot = root(target.host.toLowerCase(), prefix(target));
+  const overlaps = (path: string) => path.startsWith(libraryRoot) || libraryRoot.startsWith(path);
+  const name = bucket.host.toLowerCase();
+  const key = prefix(bucket);
+  // Region, credentials and endpoint spelling do not establish that two buckets are distinct.
+  if (target.protocol === "s3:") return overlaps(root(name, key));
+  const endpoint = bucket.searchParams.get("endpoint");
+  if (target.protocol !== "https:" || !endpoint) return false;
+  const base = new URL(endpoint);
+  // The SDK can fall back to path addressing even when it isn't forced.
+  return (
+    overlaps(root(base.host, prefix(base), name, key)) ||
+    (bucket.searchParams.get("forcePathStyle") !== "true" &&
+      overlaps(root(name + "." + base.host, prefix(base), key)))
+  );
+}
+
 /** The folders the settings keep data in, each with its name: the state directory and each local store. */
 export function storageRoots(
   settings: StorageSettings,
@@ -792,6 +857,29 @@ export function resolveStore(
         throw storeErrorOf(error);
       }
     },
+  };
+}
+
+/** Media and snapshots share the runs store's credentials, access and adapter options. */
+export function resolveRunStores(
+  settings: StorageSettings,
+  stateDir: string,
+  targetDir: string,
+  run: string,
+  env?: Env,
+): { media: ResolvedStore; records: ResolvedStore } {
+  const store = settings.runs;
+  if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
+  if (!/^r-[0-9a-f]{16}$/.test(run)) throw new InputError("invalid run id");
+  const options = env ? { env } : {};
+  const media = resolveStore({ ...settings, store }, stateDir, targetDir, options);
+  const entry = settings.stores[store.use]!;
+  const url = new URL(entry.uri);
+  url.pathname = url.pathname.replace(/\/+$/, "") + `/runs/${run}`;
+  const stores = { ...settings.stores, [store.use]: { ...entry, uri: url.href } };
+  return {
+    media,
+    records: resolveStore({ ...settings, stores, store }, stateDir, targetDir, options),
   };
 }
 

@@ -6,6 +6,9 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { fetchRun, pushRun } from "../runs/archive.ts";
+import { EMPTY_STORAGE, resolveRunStores } from "../storage.ts";
+import { checkStoreEnvironment } from "./context.ts";
 import { InputError } from "../errors.ts";
 import { RUN_RECORD_FILE, REQUEST_FILE } from "../runs/dir.ts";
 import { STATE_FILE, readRunState } from "../runs/execute.ts";
@@ -15,7 +18,7 @@ import { runLockLive } from "../runs/lock.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
 import { runningOutcome, taskResult, taskStatus } from "../runs/tasks.ts";
 import { costText, usd } from "./result.ts";
-import { defineCommand } from "./types.ts";
+import { defineCommand, type JsonSchemaObject } from "./types.ts";
 
 const RUN_ID = /^r-[0-9a-f]{16}$/;
 
@@ -36,7 +39,7 @@ function journalCost(c: { costUsd: unknown; costSource: unknown; credits?: unkno
 
 const RUNS_DIR_PROPERTY = {
   type: "string",
-  description: "the runs directory to read",
+  description: "the runs directory",
   default: DEFAULT_RUNS,
 } as const;
 
@@ -140,12 +143,71 @@ times, attempts and how many calls its journal holds. Spends nothing and writes 
   },
 });
 
-interface RunsShowArgs {
+interface RunArgs {
   run: string;
   runs?: string;
 }
 
-export const runsShowCommand = defineCommand<RunsShowArgs>({
+const runInput: JsonSchemaObject = {
+  type: "object",
+  properties: {
+    run: { type: "string", description: "the run id", placeholder: "<r-16hex>" },
+    runs: RUNS_DIR_PROPERTY,
+  },
+  required: ["run"],
+  additionalProperties: false,
+};
+
+function archiveCommand(operation: "push" | "fetch") {
+  const push = operation === "push";
+  return defineCommand<RunArgs & { snapshot?: string }>({
+    name: `runs ${operation}`,
+    tool: `runs_${operation}`,
+    summary: push
+      ? "archive one run including prompts and unpicked media"
+      : "restore an archived run to a new run directory",
+    details: push
+      ? "Uploads the run under --runs to the separate storage.runs store. This includes prompts, journal entries and rejected candidates. Verifies existing media and returns the snapshot digest."
+      : "Restores the run from storage.runs under --runs. Requires read access and, without --snapshot, list access. Refuses an existing run directory.",
+    input: push
+      ? runInput
+      : {
+          ...runInput,
+          properties: {
+            ...runInput.properties,
+            snapshot: {
+              type: "string",
+              description: "snapshot digest from runs push, required when several versions exist",
+              placeholder: "<digest>",
+            },
+          },
+        },
+    positionals: [{ name: "run" }],
+    effect: { readOnly: false, spends: "never", writes: push ? "state" : "runs" },
+    async run(args, ctx) {
+      checkStoreEnvironment(ctx);
+      const stores = resolveRunStores(
+        ctx.settings.storage ?? EMPTY_STORAGE,
+        ctx.settings.stateDir,
+        resolve("."),
+        args.run,
+        ctx.env,
+      );
+      const runDir = join(resolve(args.runs ?? DEFAULT_RUNS), args.run);
+      if (push) {
+        const fields = await pushRun(runDir, stores);
+        return { exitCode: 0, fields, human: `archived ${args.run} snapshot ${fields.snapshot}` };
+      }
+      const fields = await fetchRun(runDir, stores, args.snapshot);
+      return { exitCode: 0, fields, human: `restored ${runDir}` };
+    },
+  });
+}
+
+export const runsPushCommand = archiveCommand("push");
+export const runsFetchCommand = archiveCommand("fetch");
+
+export const runsShowCommand = defineCommand<RunArgs>({
   name: "runs show",
   tool: "runs_show",
   summary: "show one run: its request, state, record and journaled calls",
@@ -153,15 +215,7 @@ export const runsShowCommand = defineCommand<RunsShowArgs>({
 WorkPlan), the state (state.json), the run record (run.json) and each call in its journal
 (calls/<callKey>.json) with its operation, provider, model and cost. Spends nothing and writes
 nothing.`,
-  input: {
-    type: "object",
-    properties: {
-      run: { type: "string", description: "the run id", placeholder: "<r-16hex>" },
-      runs: RUNS_DIR_PROPERTY,
-    },
-    required: ["run"],
-    additionalProperties: false,
-  },
+  input: runInput,
   positionals: [{ name: "run" }],
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args) {

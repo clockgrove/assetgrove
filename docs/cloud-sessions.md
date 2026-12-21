@@ -82,6 +82,10 @@ For a [prune report](storage.md#pruning-the-media-store), grant list and read ac
 
 Bucket protection preserves history. Anyone with a [review link](storage.md#review-links) can still read that version, so keep the URL out of session logs. Even in a cloud session, only a person can confirm `storage share`.
 
+## Keeping a run
+
+Before the session ends, run `assetgrove runs push <run-id>` for each run you want to keep. Use a dedicated archive prefix with the [bucket safeguards](#bucket-scoped-store-credentials) above. The archive includes unpicked media and prompts. On another machine, select that archive with read and list access and [fetch the run before picking](storage.md#run-archives). The session's spend ledger stays behind.
+
 ## Git LFS
 
 Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact. `pick` sends media to LFS as `init`'s `.gitattributes` rules say.
