@@ -24,7 +24,13 @@ import { isTurnaroundRun, prepareTurnaroundPick, readTurnaround } from "../turna
 import type { TurnaroundPickResult } from "../turnaround.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
-import { confirmedHead, pickRequest, targetPicked, turnaroundPicked } from "./pick.ts";
+import {
+  afterPickConfirmation,
+  confirmedHead,
+  pickRequest,
+  targetPicked,
+  turnaroundPicked,
+} from "./pick.ts";
 import { approvedLine, pickApproval } from "./review.ts";
 import { notFinalLine } from "../confirm/prompt.ts";
 import type { PickFinal } from "../confirm/prompt.ts";
@@ -205,7 +211,7 @@ export async function pickBatchRequest(
 ): Promise<{ request: KindRequest; picks: KindRequest[] }> {
   const picks: KindRequest[] = [];
   const lines: Record<string, string> = {};
-  // Each entry's previews, as its run's result captions them: the agent sent those.
+  // Each entry's previews, as its run's result captions them.
   const previews: Array<PickPreview & { entry: number }> = [];
   const previewsSkipped: Array<SkippedPreview & { entry: number }> = [];
   for (const [i, entry] of entries.entries()) {
@@ -328,6 +334,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const gate = gateOf(ctx);
   const usage: UsageInput = {
     ...(ctx.extensions && { registry: ctx.extensions }),
+    ...(ctx.settings.contentCredentials && { contentCredentials: ctx.settings.contentCredentials }),
     stateDir: ctx.settings.stateDir,
     configDir: ctx.settings.configDir,
   };
@@ -349,6 +356,21 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const confirmation = await requireConfirmation(request, gate, {
     person: turnaround.includes(true),
   });
+  return afterPickConfirmation(confirmation, () =>
+    finishBatch(entries, ctx, turnaround, request, picks, confirmation),
+  );
+}
+
+async function finishBatch(
+  entries: BatchEntry[],
+  ctx: RunContext,
+  turnaround: boolean[],
+  request: KindRequest,
+  picks: KindRequest[],
+  confirmation: ConfirmationRecord,
+): Promise<Outcome> {
+  const gate = gateOf(ctx);
+  const loudness = ctx.settings.audio?.loudness;
   const recheck = await pickBatchRequest(entries, undefined, loudness).then(
     (rebuilt) => rebuilt.request.id,
     () => undefined,

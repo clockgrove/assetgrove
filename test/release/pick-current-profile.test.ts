@@ -8,7 +8,7 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { before, test } from "node:test";
@@ -23,8 +23,12 @@ import {
 import { loadProfile } from "../../src/inputs.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { approve } from "../fixtures/env.ts";
-import { gitTarget } from "../fixtures/git.ts";
+import { pickCommand } from "../../src/commands/pick.ts";
+import { pickBatchCommand } from "../../src/commands/pick-batch.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { approve, useAttended, confirmationsDir } from "../fixtures/env.ts";
+import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
@@ -192,4 +196,67 @@ test("the settings' loudness is merged only where the snapshot carries it, so an
   assert.deepEqual(pickProfile(snapshot, current, "r1"), { profile: snapshot });
   const merged = withSettingsLoudness(snapshot, loudness);
   assert.deepEqual(pickProfile(merged, current, "r2"), { profile: merged });
+});
+
+function attended() {
+  useAttended();
+  const asked: string[] = [];
+  const ctx = {
+    settings: loadSettings(),
+    log: () => {},
+    prompt: {
+      method: "tty" as const,
+      confirm: async ({ id }: { id: string }) => {
+        asked.push(id);
+        return true;
+      },
+    },
+  };
+  return { ctx, asked };
+}
+
+test("an unloaded extension stops pick and pick_batch before asking or recording a choice", async () => {
+  const run = join(dir, "extension");
+  await cp(runDir, run, { recursive: true });
+  const file = join(run, "run.json");
+  const staged = JSON.parse(await readFile(file, "utf8"));
+  staged.profile.handoff = [{ preset: "manifest" }, { preset: "godot:sprite-frames" }];
+  await writeFile(file, JSON.stringify(staged));
+  const { ctx, asked } = attended();
+  const entry = { run, candidate: "c1", target: await target("unloaded") };
+  const saved = () => (existsSync(confirmationsDir) ? readdir(confirmationsDir) : []);
+  const before = await saved();
+  for (const result of [
+    await runCommand(pickCommand, entry, ctx),
+    await runCommand(pickBatchCommand, { entries: [entry] }, ctx),
+  ]) {
+    assert.equal(result.error?.code, "extension_unavailable", result.error?.message);
+  }
+  assert.deepEqual(asked, []);
+  assert.deepEqual(await saved(), before);
+});
+
+test("a failed pick explains its saved choice and retries without another question", async () => {
+  const entry = { run: runDir, candidate: "c1", target: await target("retry") };
+  const failure = await cli(pickArgs(await target("headless")));
+  const { ctx, asked } = attended();
+  for (let i = 0; i < 2; i++) {
+    const result = await runCommand(pickCommand, entry, ctx);
+    assert.equal(result.error?.code, "invalid_input");
+    assert.equal(result.error?.template?.field, "output.clips");
+    assert.ok(result.error?.message.startsWith(doc(failure)["error"].message));
+    assert.notEqual(result.error?.message, doc(failure)["error"].message);
+  }
+  assert.equal(asked.length, 1);
+});
+
+test("a missing target filter stops a pick before the question", async () => {
+  const { ctx, asked } = attended();
+  const result = await runCommand(
+    pickCommand,
+    { run: runDir, target: bareGitTarget(join(dir, "no-filter")), candidate: "c1" },
+    ctx,
+  );
+  assert.equal(result.error?.code, "lfs_required");
+  assert.deepEqual(asked, []);
 });

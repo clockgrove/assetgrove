@@ -8,13 +8,14 @@ import {
   credentialProblem,
   sidecarCredentialProblem,
   DEVELOPMENT_SIGNER_WARNING,
+  existingSigner,
   resolveSigner,
   sidecarCredentialed,
   sidecarName,
   takesSidecar,
 } from "./credentials.ts";
 import type { ContentSigner, SignerRecord } from "./credentials.ts";
-import { requireLfsMedia } from "./gitlfs.ts";
+import { requireLfsMedia, requireWorkTree } from "./gitlfs.ts";
 import {
   defaultLevel,
   EMPTY_STORAGE,
@@ -28,7 +29,7 @@ import {
 import type { StorageField } from "./storage.ts";
 import { parseCard } from "./library/card.ts";
 import { originOf } from "./origin.ts";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import type { DigitalSourceType } from "./metadata.ts";
@@ -62,6 +63,7 @@ import { readRun, writeRun } from "./loop.ts";
 import type { StagedCandidate } from "./loop.ts";
 import type { CandidateSummary } from "./library/summary.ts";
 import {
+  checkLayout,
   checkSpecValues,
   checkKindLayoutPaths,
   layoutFor,
@@ -73,7 +75,7 @@ import {
 } from "./paths.ts";
 import { sha256 } from "./request.ts";
 import { isInside } from "./settings.ts";
-import { renderString, setPath } from "./template.ts";
+import { renderString, setPath, TemplateValueError } from "./template.ts";
 import { SharedPages, shareAtlasPages, shareLayerFiles } from "./handoff/shared-pages.ts";
 import { pickProfile } from "./handoff/current-profile.ts";
 import type { CurrentProfile } from "./handoff/current-profile.ts";
@@ -967,22 +969,74 @@ async function recordFamilyToolSteps(p: PreparedTargetWrite, steps: ToolStep[]):
   }
 }
 
-/** One hand-off checked and rendered, its `scope: "families"` presets not yet run. */
-async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
-  const { profile, spec } = write;
+function handoffPresets(profile: TargetProfile, spec: AssetSpec, registry?: PresetRegistry) {
   // First: every spec value the layout and manifest name is set (a run staged before stage
   // checked this reaches here with a spec that lacks one).
   checkSpecValues(profile, spec);
   checkFacing("the spec", spec);
   // Then: the profile's hand-off presets and their options, and those that apply to this kind.
-  const kinds = write.registry?.kinds ?? CORE_REGISTRY.kinds;
-  const resolved = resolveHandoff(profile, write.registry);
+  const kinds = registry?.kinds ?? CORE_REGISTRY.kinds;
+  const resolved = resolveHandoff(profile, registry);
   const presets = presetsFor(resolved, spec.kind, { kinds });
   if (presets.length === 0) {
     throw new InputError(
       `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,
     );
   }
+  return { kinds, resolved, presets };
+}
+
+/** Check the hand-off without writing, asking for command approval or creating a signer. */
+export async function preflightPick(
+  profile: TargetProfile,
+  spec: AssetSpec,
+  targetDir: string,
+  settings: Pick<ApprovalGate["settings"], "configDir" | "stateDir" | "contentCredentials">,
+  registry: PresetRegistry | undefined,
+  candidates: readonly StagedCandidate[],
+): Promise<void> {
+  handoffPresets(profile, spec, registry);
+  checkLayout(profile, spec);
+  const guard = targetGuard(targetDir, settings, profile.validator?.command);
+  if (existsSync(targetDir) && !statSync(targetDir).isDirectory())
+    throw new InputError(`the target ${targetDir} is not a directory`);
+  // Only values shared by every possible answer are known before the pick.
+  const extension = candidates.every((c) => c.extension === candidates[0]?.extension)
+    ? candidates[0]?.extension
+    : undefined;
+  const context = {
+    spec: { ...spec.fields, ...spec },
+    profile: { ...profile.values, name: profile.name, license: undefined, style: profile.style },
+    output: { extension },
+  };
+  try {
+    const media = renderString(layoutFor(profile, spec.kind).media, context, "layout.media");
+    requireLfsMedia([targetPath(guard, media)]);
+  } catch (error) {
+    // A path that needs the rendered output is checked in full at write time.
+    if (!(error instanceof TemplateValueError)) throw error;
+    requireWorkTree(targetDir);
+  }
+  if (profile.validator) {
+    const template = profile.validator.command;
+    if (!template[0]) throw new InputError("the profile's validator command is empty");
+    resolveProgram(template[0], targetDir);
+    commandIdentity("validator", template, targetDir);
+  }
+  if (
+    candidates.some(
+      (c) =>
+        canCarryCredentials(c.mediaType) ||
+        c.sidecars?.some((sidecar) => canCarryCredentials(markableMediaType(sidecar.name) ?? "")),
+    )
+  )
+    await existingSigner(settings);
+}
+
+/** One hand-off checked and rendered, its `scope: "families"` presets not yet run. */
+async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
+  const { profile, spec } = write;
+  const { kinds, resolved, presets } = handoffPresets(profile, spec, write.registry);
   // The record names each absolute path relative to its own directory, and a file outside
   // the target by its name and sha256, before the mark's calls sha256 and the binding are
   // taken of it, so both describe the record as written.
