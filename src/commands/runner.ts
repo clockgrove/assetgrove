@@ -182,6 +182,7 @@ const STORE_COMMANDS: ReadonlySet<string> = new Set([
   "storage fetch",
   "storage evict",
   "storage whoami",
+  "storage prune",
 ]);
 
 /**

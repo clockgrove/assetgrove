@@ -66,12 +66,12 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 }
 ```
 
-| Store URI                                    | Store                                                                                        |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                               |
-| `https://...`                                | Read-only.                                                                                   |
-| `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the optional `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`, both 3.1194.0. |
-| `git:<Git address>`                          | The `git` store.                                                                             |
+| Store URI                                    | Store                                                                            |
+| -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                   |
+| `https://...`                                | Read-only.                                                                       |
+| `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the three optional [AWS SDK packages](#the-aws-sdk) at 3.1194.0. |
+| `git:<Git address>`                          | The `git` store.                                                                 |
 
 A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for every check. A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another by real path (a folder not made yet by its nearest existing ancestor's), are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
 
@@ -95,7 +95,7 @@ A person alone adds or changes a store: `assetgrove settings change --store <nam
 A default install holds no cloud SDK. An `s3` store needs GroveStore's optional peers, installed beside Assetgrove, in the project or, for a global install, with `-g`:
 
 ```sh
-npm install --save-exact @aws-sdk/client-s3@3.1194.0 @aws-sdk/lib-storage@3.1194.0
+npm install --save-exact @aws-sdk/client-s3@3.1194.0 @aws-sdk/lib-storage@3.1194.0 @aws-sdk/s3-request-presigner@3.1194.0
 ```
 
 Without them the command is refused before any transfer, naming the packages, the version and this command (fields `packages`, `install`).
@@ -149,6 +149,22 @@ A build with access runs `storage fetch` first, then reads the media.
 - exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
 A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.
+
+## Pruning the media store
+
+Run `assetgrove storage prune` from the target. Add `--repo <path>` for each additional clone. The command lists unreferenced objects in `storage.store` by hash and size, saves a report in developer state and returns its digest as `report`. It deletes nothing and never lists the runs root.
+
+Update local refs first. Prune never fetches. It checks every reachable commit on every local ref, including remote-tracking branches, for LFS pointers, card `lock.sha256` and `storage.files` hashes and review records. Supply complete history for every repository in `storage.repositories`. Prune refuses a missing repository or shallow history. It cannot see forks or outside clones. Check for unpublished work before proceeding.
+
+### Applying a report
+
+Run `assetgrove storage prune --apply <report>` with the same repositories. Check the store, count, total bytes and versioning. A person must confirm the report. Without confirmation the command exits 8 `confirmation_required`, even with delegation or headless settings.
+
+Apply checks Git refs before each removal and rescans changed history. Avoid concurrent commits because a store delete and a Git update cannot be atomic. For file objects, prune checks both modification and status change times to detect backdated writes. It lists removed hashes, skips newly referenced objects and objects written since reporting began, and reports refused deletes individually as `storage_denied`. On versioned S3, removal leaves earlier versions available for recovery. Without versioning, including on a file store, deletion is permanent. Treat unknown versioning as permanent.
+
+### Prune permissions
+
+The report needs listing and reads to measure candidates. Apply needs `read-write` access and guarded removal. Missing list or remove permission yields `storage_denied`. For S3, grant `s3:ListBucket` and `s3:GetObject`, plus `s3:GetBucketVersioning` to check recovery. Only apply needs `s3:DeleteObject`. Keep `s3:DeleteObjectVersion` out of the grant.
 
 ## Cache and pins
 

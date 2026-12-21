@@ -353,6 +353,7 @@
   { "file": "test/release/storage-cache.test.ts", "suite": "release" },
   { "file": "test/release/storage.test.ts", "suite": "release" },
   { "file": "test/release/storage-doctor.test.ts", "suite": "release" },
+  { "file": "test/release/storage-prune.test.ts", "suite": "release" },
   { "file": "test/release/storage-s3.test.ts", "suite": "release" },
   { "file": "test/release/style-references.test.ts", "suite": "release" },
   { "file": "test/release/test-lint.test.ts", "suite": "release" },

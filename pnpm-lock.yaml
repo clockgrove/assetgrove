@@ -194,8 +194,8 @@ importers:
         specifier: 1.3.1
         version: 1.3.1
       '@clockgrove/grovestore':
-        specifier: 0.2.0
-        version: 0.2.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/lib-storage@3.1194.0)
+        specifier: 0.3.0
+        version: 0.3.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)
       '@contentauth/c2pa-wasm':
         specifier: 0.15.3
         version: 0.15.3
@@ -321,6 +321,9 @@ importers:
         specifier: 3.1194.0
         version: 3.1194.0
       '@aws-sdk/lib-storage':
+        specifier: 3.1194.0
+        version: 3.1194.0
+      '@aws-sdk/s3-request-presigner':
         specifier: 3.1194.0
         version: 3.1194.0
       '@babel/parser':
@@ -602,6 +605,10 @@ packages:
     resolution: {integrity: sha512-WMKqcts+bR+F6tWUuQD7k/B1W5swrHzB2sB0zrq+CqweUd6yLYsAPVHXXAeDZ43/yir0pJiWmmSZAb384JZ55g==}
     engines: {node: '>=20.0.0'}
 
+  '@aws-sdk/s3-request-presigner@3.1194.0':
+    resolution: {integrity: sha512-HdGZ8zAS3UJDEgaUCIArNvoBVk8CrOtqTTjQveApz3XPY0mX0ay36u5ZUm8RViMbhF9OBbj2oYiAT67shOuxhA==}
+    engines: {node: '>=20.0.0'}
+
   '@aws-sdk/signature-v4-multi-region@3.996.53':
     resolution: {integrity: sha512-Qsy2NibCVCoacZk3thQzWJ9OIsec64cCRhH+6vO/ugqty71Km/w+vnqX4dcJzj6ExaTmE4C1t6qei8Xg6I0W7w==}
     engines: {node: '>=20.0.0'}
@@ -711,8 +718,8 @@ packages:
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
 
-  '@clockgrove/grovestore@0.2.0':
-    resolution: {integrity: sha512-MqG7XbJ+9qbN7ku7iJEO3ezd0BdAMSZsCaCnMosgDN/UxC6OaGji5Zes9FM9eyAiiYrkI7BnXwxpLHzIPfHx0A==}
+  '@clockgrove/grovestore@0.3.0':
+    resolution: {integrity: sha512-gpL4L5nSbeDCCfzP7XejqBNhe8vEYsMAnw+unbqGAaOKtGWMmKHwlhcNeKeLSWxeX1M9th6eMuuuAufQMz6qlA==}
     engines: {node: '>=26'}
     peerDependencies:
       '@aws-sdk/client-s3': 3.1194.0
@@ -1894,6 +1901,15 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@aws-sdk/s3-request-presigner@3.1194.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.3
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
   '@aws-sdk/signature-v4-multi-region@3.996.53':
     dependencies:
       '@aws-sdk/types': 3.975.2
@@ -1980,10 +1996,11 @@ snapshots:
 
   '@borewit/text-codec@0.2.3': {}
 
-  '@clockgrove/grovestore@0.2.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/lib-storage@3.1194.0)':
+  '@clockgrove/grovestore@0.3.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)':
     optionalDependencies:
       '@aws-sdk/client-s3': 3.1194.0
       '@aws-sdk/lib-storage': 3.1194.0
+      '@aws-sdk/s3-request-presigner': 3.1194.0
 
   '@contentauth/c2pa-wasm@0.15.3': {}
 
