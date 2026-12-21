@@ -177,7 +177,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 
 ## Environment
 
-- Node 24 or later is required; 26 is recommended.
+- Node 26 or later is required.
 - `VERCEL_AI_GATEWAY_API_KEY` or `OPENROUTER_API_KEY`: the gateway's or OpenRouter's key. Not needed for `--dry-run` or `--provider-script`.
 - `TRIPO_API_KEY`: the Tripo key, for the 3D calls of a `character-3d` or `prop-3d` stage.
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.

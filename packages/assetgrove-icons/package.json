@@ -47,7 +47,7 @@
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json",
@@ -62,7 +62,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@clockgrove/assetgrove": "link:../..",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }

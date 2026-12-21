@@ -98,7 +98,7 @@ jobs:
           lfs: true # the pages and media are in Git LFS
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - run: npx --yes @clockgrove/assetgrove@<version> atlas check --target . --profile .assetgrove/profile.json
 ```
 

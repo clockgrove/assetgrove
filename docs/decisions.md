@@ -8,11 +8,11 @@ How Assetgrove is built, checked, packed and run from the command line, how its 
 
 ### Language and tooling
 
-Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnpm (pinned through `packageManager`, enabled with corepack). Node runs the `.ts` sources directly with type stripping, so development has no build step. The published packages run on Node 24 or later. The code therefore uses erasable syntax only (no enums, namespaces or parameter properties), and imports name their `.ts` files.
+Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnpm (pinned through `packageManager`, enabled with corepack). Node runs the `.ts` sources directly with type stripping, so development has no build step. The published packages run on Node 26 or later. The code therefore uses erasable syntax only (no enums, namespaces or parameter properties), and imports name their `.ts` files.
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .`, then `tsc --noEmit`, then the LFS budget check (`scripts/lfs-budget.ts`); `pnpm format` runs `biome format --write .`. Each pack runs the Biome and `tsc` steps in its own folder.
-- TypeScript 7.0 in core and every pack, moved together; `@types/node` 24 in core and every pack, all five declaring `engines.node` `>=24`, so `tsc` refuses an API Node 24 lacks; Dependabot ignores `@types/node` majors. Tests read syntax trees with `@babel/parser`: TypeScript 7 drops the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
+- TypeScript 7.0 in core and every pack, moved together; `@types/node` 26 in core and every pack, all five declaring `engines.node` `>=26`, so `tsc` refuses an API Node 26 lacks; Dependabot ignores `@types/node` majors. Tests read syntax trees with `@babel/parser`: TypeScript 7 drops the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
 ### Biome formats and lints: a dev-only native binary
 

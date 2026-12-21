@@ -8,7 +8,7 @@ One icon per asset, at one size, checked for contrast against the backgrounds it
 
 ## Quick start
 
-Requirements: Node 24 or later (26 recommended), a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
+Requirements: Node 26 or later, a project that uses [`@clockgrove/assetgrove`](https://www.npmjs.com/package/@clockgrove/assetgrove) (a peer dependency), and a provider key for paid generation.
 
 ```sh
 npm install -D --save-exact @clockgrove/assetgrove@next @clockgrove/assetgrove-icons@next

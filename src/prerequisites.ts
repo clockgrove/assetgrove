@@ -301,7 +301,7 @@ export function readiness(list: Prerequisite[]): {
   };
 }
 
-/** The `node` prerequisite for a running `version` against a package.json `engines.node` range (`>=24`). */
+/** The `node` prerequisite for a running `version` against a package.json `engines.node` range (`>=26`). */
 export function nodePrerequisite(version: string, engines: unknown): Prerequisite {
   const match = /(\d+)/.exec(String(engines ?? ""));
   const minimum = match ? Number(match[1]) : undefined;

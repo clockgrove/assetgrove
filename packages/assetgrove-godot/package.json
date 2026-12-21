@@ -87,7 +87,7 @@
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "build": "tsc -p ../../tsconfig.build.json --emitDeclarationOnly && tsc -p tsconfig.build.json && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; copyFileSync('src/build.gd', 'dist/build.gd');\"",
@@ -106,7 +106,7 @@
     "@biomejs/biome": "2.6.11",
     "@clockgrove/assetgrove": "link:../..",
     "@gltf-transform/core": "4.5.1",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }
