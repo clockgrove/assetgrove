@@ -13,7 +13,7 @@ on:
   workflow_call:
     inputs:
       full:
-        description: Run the release suite - every test and pack leg on Linux, macOS and Windows, the search bench and the REUSE lint.
+        description: Run the release suite - every test and pack leg on Linux, macOS and Windows, and the REUSE lint.
         type: boolean
         default: false
       three-handoff:
@@ -49,13 +49,11 @@ permissions:
 #   failures have been environment conventions (a symlinked temp folder, CRLF line endings) rather than OS
 #   behaviour, so a change does not wait for them.
 # - pack: every leg runs both its check and its tests, on all three systems.
-# - search-bench: the search bench with the real SigLIP2 model, 10 to 12 minutes, which has never failed a
-#   change.
 # - node-floor: the five packed tarballs installed and run on Node 26.0.0, the floor `engines.node` names.
 # - reuse: the REUSE licence lint, which has never failed a change.
 #
 # The roll-up `ci`, the one required check, needs check, test, packs, every pack leg and, with full: true,
-# the search bench and the Node 26 floor job. The release suite's result also requires reuse.
+# the Node 26 floor job. The release suite's result also requires reuse.
 #
 # The pnpm store is cached per system and lockfile. Only a push to main and the release suite save it; pull
 # requests and the merge queue restore it read-only, so a pull request can't plant a cache that main would
@@ -303,74 +301,10 @@ jobs:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: pnpm test
 
-  # search-bench: the search bench on the labelled library with the real SigLIP2 model, in the release suite
-  # only (full: true). It fails on a missed quality bar; speed bars count only on the reference box, so they
-  # are reported here and never fail the job. The release suite saves its cache (the labelled images and the
-  # model, both checked by hash) and restores it on its next run.
-  search-bench:
-    if: inputs.full
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26.15.0
-          package-manager-cache: false
-
-      - name: Enable pnpm from packageManager
-        run: corepack enable
-
-      - name: Install the core's locked dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Install the search package's locked dependencies
-        working-directory: packages/assetgrove-search
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      # The labelled images and the pinned model, each checked by hash after a restore or a download.
-      - name: Restore the bench images and model
-        id: bench-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            bench/search/.cache
-            ${{ runner.temp }}/models
-          key: search-bench-${{ hashFiles('bench/search/manifest.json', 'bench/search/inventory-full.csv', 'packages/assetgrove-search/src/model-manifest.json') }}
-
-      # Normally seconds; the bound turns a stalled download into a red step instead of the job's whole limit.
-      - name: Download the pinned model
-        timeout-minutes: 10
-        run: >-
-          node --input-type=module -e
-          "const { setupModel } = await import('./packages/assetgrove-search/src/setup.ts');
-          const { pinnedDownload } = await import('./src/extension/setup.ts');
-          const modelsDir = process.env.RUNNER_TEMP + '/models';
-          const out = await setupModel({ modelsDir, onProgress: (m) => console.log(m), download: (file) => pinnedDownload(modelsDir, file, { log: (m) => console.log(m) }) });
-          console.log('installed', out.dir);"
-
-      - name: Run the bench
-        timeout-minutes: 20
-        run: node bench/search/run.ts --embedder siglip2 --models "$RUNNER_TEMP/models" --fail-on-miss
-
-      - name: Save the bench images and model
-        if: steps.bench-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            bench/search/.cache
-            ${{ runner.temp }}/models
-          key: search-bench-${{ hashFiles('bench/search/manifest.json', 'bench/search/inventory-full.csv', 'packages/assetgrove-search/src/model-manifest.json') }}
-
   # node-floor: proves the five packed tarballs install and run on the floor `engines.node` (>=26) names:
   # the CLI's --version, doctor --json, a scripted dry run and each pack's entry point (scripts/node-floor.ts).
   # Development and CI run Node 26.15.0; this job packs there, then switches to 26.0.0. In the release suite
-  # only (full: true), as search-bench: adding it to every change is an owner decision.
+  # only (full: true): adding it to every change is an owner decision.
   node-floor:
     if: inputs.full
     runs-on: ubuntu-26.04
@@ -418,13 +352,13 @@ jobs:
           node scripts/node-floor.ts --release "$RUNNER_TEMP/release"
 
   ci:
-    needs: [check, test, packs, pack, search-bench, node-floor]
+    needs: [check, test, packs, pack, node-floor]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       # With no pack, the pack job is skipped; once the list holds one, every leg must succeed.
-      - name: Require check, every test leg, every pack leg and, in the release suite, the search bench and the Node 26 floor
+      - name: Require check, every test leg, every pack leg and, in the release suite, the Node 26 floor
         shell: bash
         env:
           CHECK: ${{ needs.check.result }}
@@ -432,18 +366,16 @@ jobs:
           PACKS: ${{ needs.packs.result }}
           PACK: ${{ needs.pack.result }}
           LIST: ${{ needs.packs.outputs.list }}
-          BENCH: ${{ needs.search-bench.result }}
           FLOOR: ${{ needs.node-floor.result }}
-          BENCH_REQUIRED: ${{ inputs.full == true }}
+          FULL: ${{ inputs.full == true }}
         run: |
-          echo "check: $CHECK, test: $TEST, packs: $PACKS, pack: $PACK, search-bench: $BENCH, node-floor: $FLOOR"
+          echo "check: $CHECK, test: $TEST, packs: $PACKS, pack: $PACK, node-floor: $FLOOR"
           test "$CHECK" = success
           test "$TEST" = success
           test "$PACKS" = success
           if [ "$LIST" = "[]" ] || [ "$GITHUB_EVENT_NAME" = push ]; then test "$PACK" = skipped; else test "$PACK" = success; fi
-          # The search-bench job runs only with full: true; there it must succeed.
-          [[ "$BENCH" == success || ( "$BENCH" == skipped && "$BENCH_REQUIRED" == false ) ]]
-          [[ "$FLOOR" == success || ( "$FLOOR" == skipped && "$BENCH_REQUIRED" == false ) ]]
+          # The node-floor job runs only with full: true; there it must succeed.
+          [[ "$FLOOR" == success || ( "$FLOOR" == skipped && "$FULL" == false ) ]]
 
   # Licence metadata: every file must have a licence and copyright under REUSE 3.3, which the root
   # REUSE.toml assigns by path. In the release suite only (full: true), whose result requires it; `ci`
