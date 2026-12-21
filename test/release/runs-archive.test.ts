@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { sha256Hex } from "../../src/library/canonical.ts";
-import { fetchRun, pushRun } from "../../src/runs/archive.ts";
+import { checkpointRun, fetchRun, pushRun } from "../../src/runs/archive.ts";
 import { acquireRunLock } from "../../src/runs/lock.ts";
 import { EMPTY_STORAGE, resolveStore } from "../../src/storage.ts";
 
@@ -145,4 +145,28 @@ test("turnaround, reconciliation and reviews stay in records alongside JSON medi
   await fetchRun(dest, stores);
   for (const path of paths) assert.equal(readFileSync(join(dest, path), "utf8"), "{}\r\n");
   assert.deepEqual(readFileSync(join(dest, "artifact.json")), bytes);
+});
+
+test("a repaired checkpoint supersedes its parent and reuses the successful media", async (t) => {
+  const { source, dest, stores, records, blob } = fixture(t);
+  const lock = acquireRunLock(source);
+  const first = await checkpointRun(source, stores);
+  utimesSync(blob, 100, 100);
+  const next = join(source, "second.bin");
+  writeFileSync(next, "second");
+  const blocked = join(dirname(blob), sha256Hex("second"));
+  writeFileSync(blocked, "corrupt");
+  await assert.rejects(checkpointRun(source, stores), { code: "storage_checksum" });
+  lock.release();
+  rmSync(blocked);
+  const repaired = await pushRun(source, stores);
+  assert.deepEqual(repaired.objects, [{ sha256: sha256Hex("second"), size: 6 }]);
+  assert.equal(statSync(blob).mtimeMs, 100000);
+  assert.equal((await pushRun(source, stores)).snapshot, repaired.snapshot);
+  assert.equal(readdirSync(join(records, "sha256")).length, 2);
+  await fetchRun(dest, stores);
+  assert.equal(readFileSync(join(dest, "second.bin"), "utf8"), "second");
+  const older = join(dirname(dest), "old", runId);
+  await fetchRun(older, stores, first.snapshot);
+  assert.equal(existsSync(join(older, "second.bin")), false);
 });
