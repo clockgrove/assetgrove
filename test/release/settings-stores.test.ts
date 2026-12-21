@@ -168,3 +168,27 @@ test("settings reject shared or nested runs and library roots, including aliases
   });
   assert.deepEqual(loadSettings().storage?.runs, runs);
 });
+
+test("settings reject HTTPS library aliases of S3 archive endpoints", () => {
+  function configure(hostPath: string, options: string) {
+    writeSettings({
+      storage: {
+        store: { use: "library" },
+        runs: { use: "archive" },
+        stores: {
+          library: { uri: "https://" + hostPath, auth: { kind: "none" }, access: "read" },
+          archive: {
+            uri: "s3://art/private?endpoint=https://objects.example.test" + options,
+            auth: AUTH,
+          },
+        },
+      },
+    });
+  }
+  configure("objects.example.test/art/private", "&forcePathStyle=true");
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  configure("art.objects.example.test/base/%70rivate/media", "/base/");
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  configure("objects.example.test/art/private-library", "&forcePathStyle=true");
+  assert.deepEqual(loadSettings().storage?.runs, { use: "archive" });
+});

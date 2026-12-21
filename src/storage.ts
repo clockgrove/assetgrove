@@ -593,16 +593,26 @@ function sharedRunRoot(
     const b = realPathOf(media.local);
     return isInside(a, b) || isInside(b, a);
   }
-  if (runs.scheme !== "s3" || !uri || new URL(uri).protocol !== "s3:") return false;
+  if (runs.scheme !== "s3" || !uri) return false;
+  const bucket = new URL(archive);
+  const target = new URL(uri);
+  const prefix = (url: URL) => decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, "");
+  const root = (...parts: string[]) => parts.filter(Boolean).join("/") + "/";
+  const libraryRoot = root(target.host.toLowerCase(), prefix(target));
+  const overlaps = (path: string) => path.startsWith(libraryRoot) || libraryRoot.startsWith(path);
+  const name = bucket.host.toLowerCase();
+  const key = prefix(bucket);
   // Region, credentials and endpoint spelling do not establish that two buckets are distinct.
-  const root = (address: string) => {
-    const url = new URL(address);
-    const prefix = decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, "");
-    return url.host.toLowerCase() + "/" + (prefix ? prefix + "/" : "");
-  };
-  const a = root(archive);
-  const b = root(uri);
-  return a.startsWith(b) || b.startsWith(a);
+  if (target.protocol === "s3:") return overlaps(root(name, key));
+  const endpoint = bucket.searchParams.get("endpoint");
+  if (target.protocol !== "https:" || !endpoint) return false;
+  const base = new URL(endpoint);
+  // The SDK can fall back to path addressing even when it isn't forced.
+  return (
+    overlaps(root(base.host, prefix(base), name, key)) ||
+    (bucket.searchParams.get("forcePathStyle") !== "true" &&
+      overlaps(root(name + "." + base.host, prefix(base), key)))
+  );
 }
 
 /** The folders the settings keep data in, each with its name: the state directory and each local store. */
