@@ -4,12 +4,7 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
-import {
-  S3_SDK_PACKAGES,
-  S3_SDK_VERSION,
-  StoreError,
-  createS3Adapter,
-} from "@clockgrove/grovestore";
+import { SDK_PACKAGES, StoreError, createS3Adapter } from "@clockgrove/grovestore";
 import type { StoreAdapter } from "@clockgrove/grovestore";
 import { Client } from "@modelcontextprotocol/client";
 import { configuredKeyEnv } from "../../src/guard.ts";
@@ -291,7 +286,7 @@ test("a store's refusals keep their codes and name the store, operation and iden
 });
 
 test("a missing SDK is storage_failed naming the packages and the install command, before any request", async () => {
-  const packages = S3_SDK_PACKAGES.map((name) => ({ name, version: S3_SDK_VERSION }));
+  const packages = [...SDK_PACKAGES.s3.base];
   const missing = (): StoreAdapter => ({
     scheme: "s3",
     open() {
