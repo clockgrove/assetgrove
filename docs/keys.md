@@ -8,6 +8,10 @@ Register the server at user scope with the key in its `env`, never in the projec
 
 Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. A store's credentials are variables its `auth.env` names ([storage.md](storage.md#store-credentials)); they reach the server the same way, never in a file in the repository. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
 
+## Run archive credentials
+
+For a [run archive](storage.md#run-archives) in a bucket, supply the variables named by the archive store's `auth.env`. Grant read access to the archive and list access under `runs/`. Add write access only for a machine that pushes. Neither command needs deletion rights.
+
 ## Store credentials for pruning
 
 [Storage prune](storage.md#prune-permissions) uses the selected store's existing credentials. Give a reporting session only list and read access. Reserve object deletion for the person applying the report. Keep permission to delete earlier versions out of both credentials.

@@ -180,6 +180,12 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 
 Private media goes through GroveStore (`@clockgrove/grovestore`), one store API over folders, HTTPS, buckets and Git, so anyone can write an adapter. Assetgrove uses only its public API and has no private hooks; it keeps the storage levels, cards, the `.gitignore` block and its `git` adapter. Core pins GroveStore to one exact version and never imports GroveIndex. A store is opt-in per repository; the Git host's LFS stays the default for media.
 
+### Only an explicit push archives a run
+
+A run can contain private prompts and rejected candidates. Only `runs push` sends it to a store. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.
+
+GroveStore addresses blobs by hash. Assetgrove uses its public API at the archive root to reuse identical media across runs and under `runs/<run id>/` to find the run's records by listing just that prefix. Writing the snapshot last keeps an interrupted media upload from announcing a complete run.
+
 ### Only a person can authorize pruning a report
 
 A media store may serve several repositories. Prune checks all locally reachable history in the target and supplied clones, including remote-tracking refs, and refuses incomplete coverage of mapped repositories. A report warns that forks and outside clones are invisible. The runs root is outside this scan.
