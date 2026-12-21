@@ -145,6 +145,18 @@ storage: { level: private, files: [{ path: other.bin, sha256: ${file.hash} }] }
   ]);
 });
 
+test("a local graft cannot hide a committed pointer from prune", async () => {
+  const { root, put } = await local();
+  const { hash } = await put("a");
+  await writeFile(join(root, "media"), lfsPointerText(hash, 1));
+  commit(root);
+  await rm(join(root, "media"));
+  commit(root);
+  await mkdir(join(root, ".git", "info"), { recursive: true });
+  await writeFile(join(root, ".git", "info", "grafts"), git(root, ["rev-parse", "HEAD"]));
+  assert.deepEqual((await prune(root)).objects, []);
+});
+
 test("an AnnotationCollection path alias in JSONC does not block inventory", async () => {
   const { root, put } = await local();
   const { hash } = await put("a");

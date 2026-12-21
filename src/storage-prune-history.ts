@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
+import { devNull } from "node:os";
 import { gitReadOnlyEnv, withoutVariables } from "./env.ts";
 import { isCardText, parseCard } from "./library/card.ts";
 import { parseReview } from "./library/review.ts";
@@ -15,12 +16,18 @@ function git(dir: string, args: string[], input?: string): Buffer {
     ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_SHALLOW_FILE"],
     gitReadOnlyEnv(),
   );
-  const result = spawnSync("git", ["--no-replace-objects", ...args], {
-    cwd: dir,
-    env: { ...env, GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "", GIT_GRAFT_FILE: "" },
-    input,
-    maxBuffer: 1 << 28,
-  });
+  // An empty graft path can fail with EINVAL on Windows. Give Git an empty file
+  // and suppress only the deprecation advice it emits for opening that file.
+  const result = spawnSync(
+    "git",
+    ["--no-replace-objects", "-c", "advice.graftFileDeprecated=false", ...args],
+    {
+      cwd: dir,
+      env: { ...env, GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "", GIT_GRAFT_FILE: devNull },
+      input,
+      maxBuffer: 1 << 28,
+    },
+  );
   // Git can warn about a broken ref and still exit successfully.
   if (result.status !== 0 || result.stderr.length) throw incomplete(dir);
   return result.stdout;
