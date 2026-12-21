@@ -79,9 +79,15 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
         // Use the cotangent dual area so the diagonal of a rectangular quad
         // contributes nothing to source strength either.
         const edge = sub(u, w);
-        const share = (cot * dot(edge, edge)) / 8;
-        area[ia]! += share;
-        area[ib]! += share;
+        if (dot(u, w) < 0 || dot(edge, u) < 0 || dot(edge, w) > 0) {
+          // The circumcentre falls outside an obtuse triangle. Assign half
+          // its area to the obtuse vertex and a quarter to each other one.
+          area[ia]! += sin / (dot(edge, u) < 0 ? 4 : 8);
+        } else {
+          const share = (cot * dot(edge, edge)) / 8;
+          area[ia]! += share;
+          area[ib]! += share;
+        }
         neighbours[ia]!.set(ib, (neighbours[ia]!.get(ib) ?? 0) + cot);
         neighbours[ib]!.set(ia, (neighbours[ib]!.get(ia) ?? 0) + cot);
       }
@@ -103,18 +109,20 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
       nearest = Math.min(nearest, distance);
     }
     if (!Number.isFinite(nearest)) continue;
-    // Diffusion length grows with the depth of the bone. The floor keeps
+    // The 1.7% soft floor balances girth on a normal walk against collapse
+    // at an extreme bend on the synthetic legs. It also keeps
     // a joint touching the skin from anchoring a single vertex rigidly.
-    const depth = Math.max(nearest, skeleton.bodyLength * 0.01);
-    // A narrow transition (30% of depth) blends near ties while excluding distant bones.
+    const depth = Math.hypot(nearest, skeleton.bodyLength * 0.017);
+    // A narrow transition (20% of depth) blends near ties while excluding distant bones.
     let total = 0;
     for (let j = 0; j < J; j++) {
-      const share = Math.max(0, 1 - (distances[j]! - nearest) / (0.3 * depth));
+      const share = Math.max(0, 1 - (distances[j]! - nearest) / (0.2 * depth));
       source[id * J + j] = share * share;
       total += share * share;
     }
     for (let j = 0; j < J; j++) source[id * J + j]! /= total || 1;
-    anchor[id] = area[id]! / (depth * depth);
+    // Our edge weights store the full cotangent sum, twice the Laplacian coefficient.
+    anchor[id] = (2 * area[id]!) / (depth * depth);
   }
   const diagonal = anchor.slice();
   for (const [id, around] of neighbours.entries()) {
