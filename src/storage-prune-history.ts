@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { gitReadOnlyEnv, withoutVariables } from "./env.ts";
 import { isCardText, parseCard } from "./library/card.ts";
-import { parseLfsPointer } from "./library/lfs.ts";
 import { parseReview } from "./library/review.ts";
 import { readStorageField, remoteKey, StorageError } from "./storage.ts";
 import type { StorageSettings } from "./storage.ts";
@@ -22,7 +21,6 @@ function git(dir: string, args: string[], input?: string): Buffer {
     input,
     maxBuffer: 1 << 28,
   });
-  if (args[0] === "config" && result.status === 1 && !result.stderr.length) return Buffer.alloc(0);
   // Git can warn about a broken ref and still exit successfully.
   if (result.status !== 0 || result.stderr.length) throw incomplete(dir);
   return result.stdout;
@@ -31,9 +29,9 @@ function git(dir: string, args: string[], input?: string): Buffer {
 function collect(blob: Buffer, oid: string, live: Set<string>): void {
   if (blob.includes(0) && !blob.subarray(0, 3).equals(Buffer.from("---"))) return;
   const text = blob.toString("utf8");
-  if (text.startsWith("version ")) {
-    const pointer = parseLfsPointer(Buffer.from(text.replaceAll("\r\n", "\n")));
-    if (pointer) live.add(pointer.oid);
+  if (text.trimStart().startsWith("version ")) {
+    // Protect the oid even for noncanonical pointers accepted by Git LFS (e.g. no final LF).
+    for (const match of text.matchAll(/^oid sha256:([0-9a-f]{64})$/gm)) live.add(match[1]!);
   } else if (text.startsWith("---") && isCardText(text)) {
     const { data } = parseCard(text, oid);
     const lock = data["lock"] as { sha256: string } | undefined;
@@ -46,7 +44,8 @@ function collect(blob: Buffer, oid: string, live: Set<string>): void {
       if ((record as { type?: unknown }).type !== "AnnotationCollection") return;
     } catch {
       // Line-merged review records need not be strict JSON.
-      if (!text.includes('"AnnotationCollection"')) return;
+      if (!/"type"\s*:\s*"AnnotationCollection"/.test(text) || !text.includes('"ag:format"'))
+        return;
       record = parseReview(text, oid);
     }
     // Review targets, lineage and provenance can name media beyond the current version.
@@ -88,6 +87,10 @@ function scan(dir: string, live: Set<string>): void {
   flush();
 }
 
+export function pruneTips(dirs: string[]): string {
+  return dirs.map((dir) => git(dir, ["rev-list", "--all", "--no-walk"]).toString()).join("\0");
+}
+
 export async function pruneHistory(
   targetDir: string,
   repos: string[],
@@ -107,13 +110,14 @@ export async function pruneHistory(
       throw incomplete(dir);
     dirs.set(gitDir, dir);
     scope.add(gitDir);
-    const urls = git(dir, ["config", "-z", "--get-regexp", "^remote\\..*\\.(url|pushurl)$"]);
-    for (const pair of urls.toString().split("\0")) {
-      const key = remoteKey(pair.slice(pair.indexOf("\n") + 1));
-      if (key) {
+    // Only the first fetch URL supplies this remote's tracking refs. A push URL proves nothing.
+    for (const name of git(dir, ["remote"]).toString().trimEnd().split("\n")) {
+      if (!name) continue;
+      const key = remoteKey(git(dir, ["remote", "get-url", "--", name]).toString());
+      if (!key) continue;
+      scope.add(key);
+      if (required.has(key) && git(dir, ["rev-list", "-1", `--remotes=${name}`]).length)
         required.delete(key);
-        scope.add(key);
-      }
     }
   }
   if (required.size) {

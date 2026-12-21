@@ -145,6 +145,33 @@ storage: { level: private, files: [{ path: other.bin, sha256: ${file.hash} }] }
   ]);
 });
 
+test("an AnnotationCollection path alias in JSONC does not block inventory", async () => {
+  const { root, put } = await local();
+  const { hash } = await put("a");
+  await writeFile(join(root, "tsconfig.json"), '{"paths":{"AnnotationCollection":["src"]},}');
+  commit(root);
+  assert.deepEqual((await prune(root)).objects, [{ hash, size: 1 }]);
+});
+
+test("an LFS pointer without a trailing newline protects its object", async () => {
+  const { root, put } = await local();
+  const { hash } = await put("a");
+  await writeFile(join(root, "media"), lfsPointerText(hash, 1).trimEnd());
+  commit(root);
+  assert.deepEqual((await prune(root)).objects, []);
+});
+
+test("a push URL or unfetched remote does not cover a mapped repository", async () => {
+  const { root, storage } = await local();
+  writeSettings({ storage: { ...storage, repositories } });
+  git(root, ["remote", "add", "origin", "https://git.example.test/unrelated"]);
+  git(root, ["remote", "set-url", "--push", "origin", `https://${remote}`]);
+  git(root, ["remote", "add", "unfetched", `https://${remote}`]);
+  const { error } = await prune(root, [], 2);
+  assert.equal(error.code, "storage_failed");
+  assert.ok(error.message.includes(remote));
+});
+
 test("prune names a missing mapped repository", async () => {
   const { root, storage } = await local();
   writeSettings({ storage: { ...storage, repositories } });

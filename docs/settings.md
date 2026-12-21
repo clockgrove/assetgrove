@@ -52,7 +52,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 
 ### Repositories for pruning
 
-[Storage prune](storage.md#pruning-the-media-store) treats every `storage.repositories` entry as a repository sharing `storage.store`. Supply a complete local clone for each, regardless of visibility. A store with `access` set to `read` can report candidates but cannot apply the report.
+[Storage prune](storage.md#pruning-the-media-store) treats every `storage.repositories` entry as a repository sharing `storage.store`. Supply a complete local clone for each, regardless of visibility. Each mapped address must be a fetch remote with a local remote-tracking branch. A push URL alone does not count. A store with `access` set to `read` can report candidates but cannot apply the report.
 
 ## Content credentials
 
