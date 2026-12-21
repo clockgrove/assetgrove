@@ -50,6 +50,10 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `storage`: `store`, `stores`, `repositories`, `fetch`, `cache.maxBytes` (least recently used unpinned objects go first) and `lfs.access` (`read`) ([storage.md](storage.md)). Default: no store; every repository not public.
 - `confirmedBy.<path>`: who confirmed a written field: `method`, `at`, `client`; `approver`, `url` for `github`.
 
+### Repositories for pruning
+
+[Storage prune](storage.md#pruning-the-media-store) treats every `storage.repositories` entry as a repository sharing `storage.store`. Supply a complete local clone for each, regardless of visibility. Each mapped address must be a fetch remote with a local remote-tracking branch. A push URL alone does not count. A store with `access` set to `read` can report candidates but cannot apply the report.
+
 ## Content credentials
 
 Hand-off signs a C2PA manifest into every PNG, JPEG and WebP it writes ([disclosure.md](disclosure.md#content-credentials)). The key and certificate come only from `contentCredentials`:
@@ -271,7 +275,7 @@ A delegated confirmation records method `delegated`, `delegatedBy`, `scope`, `cl
 - `spend`: spend confirmations. Risk: paid runs start without a person. Every cap and limit still applies.
 - `command`: one gated command's exact hash, for that run only. No approval record is written. Risk: an agent that can change a validator or script gets it run unseen.
 
-Delegation never answers [`storage share`](storage.md#review-links), `approve`, `library adopt`, `card accept`, `write_families`, a borderline prompt-policy clearance or `settings change`.
+Delegation never answers [`storage share`](storage.md#review-links), `approve`, `library adopt`, `card accept`, `write_families`, a borderline prompt-policy clearance, `storage prune --apply` or `settings change`.
 
 A confirmation is answered by, in order: headless settings, a stored or prior confirmation, the delegation, a form, a prompt, [GitHub approval](github-approval.md) or exit 8. A command: `commands.approved`, a stored approval (attended), the delegation (also headless), a prompt, then GitHub approval or exit 8. Every delegated command leaves a record at `<stateDir>/delegated/<time>-<hash>-<random>.json`, which approves nothing later.
 
