@@ -16,8 +16,7 @@ export const USDZ_MEDIA_TYPE = "model/vnd.usdz+zip";
 
 /** The size the preview stands at: a height, or a box it fits inside, uniformly. */
 export type RealSize =
-  | { heightM: number }
-  | { box: { widthM: number; heightM: number; depthM: number } };
+  { heightM: number } | { box: { widthM: number; heightM: number; depthM: number } };
 
 /**
  * The real size of the spec's subject. A spec's own `heightM` or `bounds` wins, since the model is

@@ -51,16 +51,7 @@ import { allowedHosts, guardedFetch } from "../extension/http.ts";
 import type { LimitKind, ProviderSettings, Settings } from "../settings.ts";
 
 export type Capability =
-  | "image"
-  | "edit"
-  | "vision"
-  | "decide"
-  | "model"
-  | "rig"
-  | "animate"
-  | "mask"
-  | "audio"
-  | "video";
+  "image" | "edit" | "vision" | "decide" | "model" | "rig" | "animate" | "mask" | "audio" | "video";
 
 /** What an adapter is given to make one provider instance. */
 export interface AdapterContext {

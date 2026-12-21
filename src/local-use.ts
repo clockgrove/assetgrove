@@ -27,8 +27,7 @@ export const LOCAL_SUFFIX = "use=local";
 
 /** Where an image's `use: local` came from: a bible entry, or an option's suffix. */
 export type LocalSource =
-  | { bible: string; entry: string }
-  | { suffix: `#${typeof LOCAL_SUFFIX}`; option: string };
+  { bible: string; entry: string } | { suffix: `#${typeof LOCAL_SUFFIX}`; option: string };
 
 /** A local image a command read: its path as written, the sha256 of its file, its use and its source. */
 export interface LocalImage {

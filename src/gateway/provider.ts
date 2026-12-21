@@ -167,14 +167,7 @@ export interface VisionResult extends ProviderResult {
 
 /** The kind of provider call; a provider made of several adapters bills each kind to one of them. */
 export type CallKind =
-  | "image"
-  | "vision"
-  | "decide"
-  | "model"
-  | "rig"
-  | "animate"
-  | "audio"
-  | "video";
+  "image" | "vision" | "decide" | "model" | "rig" | "animate" | "audio" | "video";
 
 /**
  * One audio generation (docs/extensions.md). The typed parameters are the closed set a kind

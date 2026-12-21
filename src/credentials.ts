@@ -642,9 +642,7 @@ export async function readCredentials(
 
 /** The problem codes of a file's credentials. */
 export type CredentialProblemCode =
-  | "credentials_missing"
-  | "credentials_invalid"
-  | "credentials_mismatch";
+  "credentials_missing" | "credentials_invalid" | "credentials_mismatch";
 
 /** What a file's manifest must say. */
 export interface ExpectedCredentials {

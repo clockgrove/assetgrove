@@ -28,14 +28,7 @@ export interface PolicyMatch {
  * prompt and its negative prompt.
  */
 export type PromptPartLabel =
-  | "spec"
-  | "brief"
-  | "tone"
-  | "rules"
-  | "template"
-  | "text"
-  | "model-prompt"
-  | "model-negative";
+  "spec" | "brief" | "tone" | "rules" | "template" | "text" | "model-prompt" | "model-negative";
 
 /** One labelled part of a request's prompt text. */
 export interface PromptPart {
