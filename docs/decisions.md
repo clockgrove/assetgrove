@@ -400,6 +400,12 @@ Delegation answers a confirmation by the agent's own call, for the scopes in `de
 - It never answers `approve`, `library adopt`, `card accept`, a write, a borderline prompt-policy clearance or `settings change`. `spend` leaves every cap in force.
 - `command` approves a gated command's exact hash for one run, recorded under `<stateDir>/delegated/`. The risk: the agent can change a validator or script and it runs unseen.
 
+### Pick checks and previews
+
+Before asking, pick checks the effective profile’s hand-off presets, extensions, required settings and target for every entry. This avoids saving a choice that cannot be used. If a later step fails, the same unchanged request can reuse its saved choice.
+
+The agent sends run previews before asking, including the staged master for a sound. Assetgrove cannot know what reached the person. The terminal prints paths, and the form names files in the run previews. Even when the names overflow, the form says to ask for any missing previews.
+
 ### The MCP confirmation form
 
 The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequired` with a `requestState` sealed by `createRequestStateCodec`. On re-entry the command runs again from its free plan; another digest or other arguments exit 2 `plan_changed`.

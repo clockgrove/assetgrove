@@ -173,21 +173,16 @@ function detailLines(name: string, value: unknown): string[] {
   return [`${name}: ${valueText(value)}`];
 }
 
-/**
- * A pick's `previews` as a person reads them: how many of those the agent sent above are
- * of what it picks, then each one's caption and file name, as the run's result gave them; no
- * position, since the agent sent every candidate's. Undefined when the value is not a list of
- * captioned files.
- */
-function previewLines(value: unknown): string[] | undefined {
+/** Only a terminal needs the local paths. Keep them out of GitHub preview captions. */
+function previewLines(value: unknown, terminal: boolean): string[] | undefined {
   if (!Array.isArray(value) || value.length === 0) return undefined;
   const items = value as Array<{ caption?: unknown; path?: unknown; sha256?: unknown }>;
   if (!items.every((p) => typeof p?.caption === "string" && typeof p.path === "string"))
     return undefined;
   return [
-    `${items.length} preview${items.length === 1 ? "" : "s"} of what this picks, sent to you above, captioned:`,
+    `${items.length} preview${items.length === 1 ? "" : "s"} in the run. Ask for any you weren't shown:`,
     ...items.map((p) => {
-      const name = (p.path as string).split(/[\\/]/).pop() ?? "";
+      const name = terminal ? (p.path as string) : ((p.path as string).split(/[\\/]/).pop() ?? "");
       // An audio master is the staged file itself: its sha256 is what the digest covers.
       const sha = typeof p.sha256 === "string" ? `, sha256 ${p.sha256}` : "";
       return `${scalarText(p.caption as string)} (${scalarText(name)}${scalarText(sha)})`;
@@ -236,7 +231,7 @@ export function questionOf(request: ConfirmRequest): string {
   }
 }
 
-/** The one line saying previews of what this picks were sent above, with caption and file name. */
+/** One line naming the run previews by caption and file name. */
 function previewSentence(value: unknown): string | undefined {
   if (!Array.isArray(value) || value.length === 0) return undefined;
   const items = value as Array<{ caption?: unknown; path?: unknown }>;
@@ -246,7 +241,7 @@ function previewSentence(value: unknown): string | undefined {
     const name = (p.path as string).split(/[\\/]/).pop() ?? "";
     return `${formText(p.caption as string)} (${formText(name)})`;
   });
-  return `${items.length} preview${items.length === 1 ? "" : "s"} of what this picks sent to you above: ${each.join(", ")}`;
+  return `${items.length} preview${items.length === 1 ? "" : "s"} in the run (ask for any you weren't shown): ${each.join(", ")}`;
 }
 
 /**
@@ -257,19 +252,23 @@ function previewSentence(value: unknown): string | undefined {
  * how many there are and that the tool's result lists them.
  */
 export function formLines(request: ConfirmRequest): { lines: string[]; unshown: string[] } {
-  const sent = previewSentence(request.details["previews"]);
+  const previews = previewSentence(request.details["previews"]);
   const items = [
     ...(request.facts ?? []).map(formText),
     ...(request.terms ?? []).map(formText),
     ...(request.points ?? []).map(formText),
-    ...(sent !== undefined ? [sent] : []),
+    ...(previews !== undefined ? [previews] : []),
   ];
   const question = questionOf(request);
   const build = (shown: number): string[] => {
     const lines = [question, ...items.slice(0, shown).map((item) => `- ${item}`)];
     const left = items.length - shown;
-    if (left > 0)
-      lines.push(`- ${left} more not shown here: the tool's result lists them under formUnshown`);
+    if (left > 0) {
+      const reminder = previews === undefined ? "" : "Ask for any run previews you weren't shown. ";
+      lines.push(
+        `- ${reminder}${left} more not shown here: the tool's result lists them under formUnshown`,
+      );
+    }
     return lines;
   };
   const fits = (lines: string[]) =>
@@ -282,7 +281,7 @@ export function formLines(request: ConfirmRequest): { lines: string[]; unshown: 
 
 /**
  * The request as a phone's form shows it: the question, then whole lines for its facts, terms,
- * points and the previews sent above, in that order, within `FORM_MAX_LINES` lines and
+ * points and the run previews, in that order, within `FORM_MAX_LINES` lines and
  * `FORM_MAX_CHARS` characters. What does not fit is not cut: one last line says how many are not
  * shown and that the tool's result lists them. Never the id.
  */
@@ -297,14 +296,14 @@ export function formMessage(request: ConfirmRequest): string {
  * `- `. The GitHub request file is made from these alone, so it reads as it did before the
  * question was added (an approval pull request already open for a digest still matches).
  */
-export function requestLines(request: ConfirmRequest): string[] {
+export function requestLines(request: ConfirmRequest, terminal = false): string[] {
   const items =
     request.lines?.map(scalarText) ??
     Object.entries(request.details)
       .filter(([, value]) => value !== null && value !== undefined && value !== request.id)
       .flatMap(([name, value]) =>
         name === "previews"
-          ? (previewLines(value) ?? detailLines(name, value))
+          ? (previewLines(value, terminal) ?? detailLines(name, value))
           : detailLines(name, value),
       );
   const id = `${request.kind === "command" ? "hash" : "digest"}: ${shownId(request.id)}`;
@@ -316,7 +315,7 @@ export function requestLines(request: ConfirmRequest): string[] {
  * `requestLines`, each led by `- ` so the items stay apart when line breaks are dropped.
  */
 export function describeRequest(request: ConfirmRequest): string {
-  const [summary, ...items] = requestLines(request);
+  const [summary, ...items] = requestLines(request, true);
   return [questionOf(request), `- ${summary}`, ...items].join("\n");
 }
 
