@@ -93,12 +93,17 @@ export function storeScheme(uri: string): string | undefined {
   return /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase();
 }
 
+/** Bind automatic archive consent to the selected destination without copying its URI into audit output. */
+export function archiveTarget(use: string, uri: string): string {
+  return sha256(Buffer.from(JSON.stringify([use, uri])));
+}
+
 /** The developer settings' `storage` block. */
 export interface StorageSettings {
   /** A Git address (a URL or an absolute path), or the name of an entry of `stores`. */
   store?: string | { use: string };
-  /** Separate named store for explicitly archived runs. */
-  runs?: { use: string };
+  /** Separate named store for archived runs. */
+  runs?: { use: string; archive?: "explicit" | "automatic" | undefined };
   /** Named stores by URI, with what each may do. */
   stores: Record<string, { uri: string; access: "read" | "read-write"; auth: StoreAuth }>;
   /** Each repository's visibility, by its remote's address as `remoteKey` normalises it. */
@@ -163,7 +168,12 @@ const storeEntrySchema = z
 export const storageSettingsSchema = z
   .strictObject({
     store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
-    runs: z.strictObject({ use: z.string().min(1) }).optional(),
+    runs: z
+      .strictObject({
+        use: z.string().min(1),
+        archive: z.enum(["explicit", "automatic"]).optional(),
+      })
+      .optional(),
     stores: z.record(z.string().min(1), storeEntrySchema).optional(),
     repositories: z.record(z.string().min(1), z.enum(["public", "private"])).optional(),
     fetch: z.enum(["explicit", "on-demand"]).optional(),
@@ -180,6 +190,12 @@ export const storageSettingsSchema = z
             code: "custom",
             path: ["runs"],
             message: "select a named file or s3 store for runs",
+          });
+        } else if (storage.runs.archive === "automatic" && archive.access === "read") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["runs", "archive"],
+            message: "automatic archiving requires a writable runs store",
           });
         } else if (library && sharedRunRoot(archive.uri, library, storage.stores ?? {})) {
           ctx.addIssue({

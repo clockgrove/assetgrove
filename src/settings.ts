@@ -26,7 +26,7 @@ import { routeOptionsFieldsSchema } from "./routes.ts";
 
 export { SettingsError } from "./env.ts";
 import { isInside, realIfExists, realPathOf } from "./real-path.ts";
-import { storageSettingsSchema } from "./storage.ts";
+import { archiveTarget, storageSettingsSchema } from "./storage.ts";
 import type { StorageSettings } from "./storage.ts";
 
 export const DEFAULT_CAPS = { runUsd: 5, dailyUsd: 10, workItemUsd: 5 } as const;
@@ -244,6 +244,7 @@ const settingsSchema = z.strictObject({
       z.strictObject({
         method: name,
         at: name,
+        archiveTarget: name.optional(),
         client: z.string().optional(),
         approver: z.string().optional(),
         url: z.string().optional(),
@@ -435,6 +436,19 @@ export function loadSettings(options: LoadOptions = {}): Settings {
     throw new SettingsError(`${path} is invalid: ${issues.join("; ")}`, { cause: parsed.error });
   }
   const file = parsed.data;
+  const runs = file.storage?.runs;
+  if (runs?.archive === "automatic") {
+    const consent = file.confirmedBy?.["storage.runs.archive"];
+    const uri = file.storage!.stores![runs.use]!.uri;
+    if (
+      !consent ||
+      !["terminal", "elicitation", "github"].includes(consent.method) ||
+      consent.archiveTarget !== archiveTarget(runs.use, uri)
+    )
+      throw new SettingsError(
+        `${path}: enable automatic archiving with settings change --runs-archive automatic for this store`,
+      );
+  }
   for (const [id, fields] of Object.entries(extras))
     if (file.providers?.[id] !== undefined) Object.assign(file.providers[id], fields);
 

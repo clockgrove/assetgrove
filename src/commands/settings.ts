@@ -248,6 +248,7 @@ export interface SettingsChangeArgs {
   stores?: StoreArg[];
   /** The store `storage.store` names. */
   useStore?: string;
+  runsArchive?: "automatic" | "explicit";
 }
 
 /** How one `--store` value is written. */
@@ -463,6 +464,13 @@ export async function proposeSettingsChange(
     packs.filter((p) => !listed.has(p.package)),
     ctx.env,
   );
+  if (args.runsArchive !== undefined) {
+    const use = settings.storage?.runs?.use;
+    if (!use) throw new InputError("select a storage.runs store first");
+    const store =
+      change.stores?.find((s) => s.name === use)?.definition ?? settings.storage!.stores[use]!;
+    change.runsArchive = { mode: args.runsArchive, use, uri: store.uri };
+  }
   if (unchanged.length > 0 && Object.keys(normalChange(change)).length === 0)
     return {
       state: "unchanged",
@@ -562,7 +570,9 @@ repeatable; the tool's stores argument, a list of {name, uri, access?, auth}; wr
 storage.stores.<name>; auth is {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} holding variable names for
 s3:, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} for https:) and the store to use
 (--use-store <name>, written to storage.store as {"use": name}; a store in the settings or in this
-change). Each package must resolve from the project
+change). --runs-archive automatic|explicit (tool runsArchive) controls uploads to the selected
+storage.runs store. Automatic uploads include private prompts and rejected candidates.
+Each package must resolve from the project
 (the current directory) and declare an api and core peer range this Assetgrove loads; the
 confirmation names it with the version that resolved, and a package already listed is reported
 unchanged and not written again.
@@ -736,6 +746,12 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
           additionalProperties: false,
         },
         toolOnly: true,
+      },
+      runsArchive: {
+        type: "string",
+        description:
+          "archive runs as candidates are staged (automatic) or only with runs push (explicit)",
+        placeholder: "<automatic|explicit>",
       },
       useStore: {
         type: "string",

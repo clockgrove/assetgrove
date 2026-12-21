@@ -192,3 +192,52 @@ test("settings reject HTTPS library aliases of S3 archive endpoints", () => {
   configure("objects.example.test/art/private-library", "&forcePathStyle=true");
   assert.deepEqual(loadSettings().storage?.runs, { use: "archive" });
 });
+
+const archive = { uri: "s3://art/runs", auth: AUTH };
+const automatic = ["--runs-archive", "automatic"];
+const yes: ConfirmPort = { method: "tty", confirm: async () => true };
+
+test("only a confirmed settings change enables automatic uploads to the selected runs store", async () => {
+  writeSettings({ storage: { runs: { use: "archive" }, stores: { archive } } });
+  const before = bytes();
+  assert.equal((await run("settings change", automatic, yes)).exitCode, 8);
+  assert.equal(bytes(), before);
+  useAttended();
+  const asked = await run("settings change", automatic);
+  assert.equal(asked.exitCode, 8, JSON.stringify(asked.error));
+  assert.equal(loadSettings().storage?.runs?.archive, undefined);
+  const done = await run("confirm", [(asked.error!.confirmation as Doc)["id"]], yes);
+  assert.equal(done.exitCode, 0, JSON.stringify(done.error));
+  assert.deepEqual(done.fields["written"], ["storage.runs.archive"]);
+  assert.equal(loadSettings().storage?.runs?.archive, "automatic");
+  for (const replacement of [
+    { ...archive, access: "read" },
+    { ...archive, uri: "s3://another/runs" },
+  ]) {
+    const changed = await run("settings change", [
+      "--store",
+      `archive=${JSON.stringify(replacement)}`,
+    ]);
+    assert.equal(changed.error?.code, "invalid_input");
+  }
+  const saved = JSON.parse(bytes());
+  saved.storage.stores.archive.uri = "s3://another/runs";
+  writeSettings(saved);
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+});
+
+test("automatic archiving rejects a hand edit or a read-only destination", async () => {
+  writeSettings({
+    storage: { runs: { use: "archive", archive: "automatic" }, stores: { archive } },
+  });
+  assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  writeSettings({
+    storage: {
+      runs: { use: "archive", archive: "explicit" },
+      stores: { archive: { ...archive, access: "read" } },
+    },
+  });
+  useAttended();
+  assert.equal((await run("settings change", automatic, yes)).error?.code, "invalid_input");
+  assert.equal(loadSettings().storage?.runs?.archive, "explicit");
+});
