@@ -8,20 +8,22 @@ import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { createS3Adapter } from "@clockgrove/grovestore";
 import { sha256Hex } from "../../src/library/canonical.ts";
 import { removeRuns } from "../../src/runs/remove.ts";
-import { EMPTY_STORAGE } from "../../src/storage.ts";
+import { pushRun } from "../../src/runs/archive.ts";
+import { EMPTY_STORAGE, resolveRunStores } from "../../src/storage.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
 import { KEYS, R2, SECRET, fakeS3 } from "../fixtures/fake-s3.ts";
 
-test("versioned run removal keeps locked objects and media newly referenced during confirmation", async (t) => {
+function archive(t: TestContext) {
   const run = "r-0000000000000001";
   const key = (hash: string) => "bucket/media/sha256/" + hash;
   const locked = sha256Hex("locked"),
     shared = sha256Hex("shared");
-  const fake = fakeS3({ ID: { forbidDelete: [key(locked)] } }, { versioned: true });
+  const forbidDelete = [key(locked)];
+  const fake = fakeS3({ ID: { forbidDelete } }, { versioned: true });
   t.after(useStoreAdapters([createS3Adapter({ requestHandler: fake })]));
   fake.objects.set(key(locked), Buffer.from("locked"));
   fake.objects.set(key(shared), Buffer.from("shared"));
@@ -58,6 +60,11 @@ test("versioned run removal keeps locked objects and media newly referenced duri
       snapshot("r-0000000000000002", [shared]);
     },
   };
+  return { options, fake, record, locked, shared, run, key, forbidDelete };
+}
+
+test("versioned run removal keeps locked objects and media newly referenced during confirmation", async (t) => {
+  const { options, fake, record, locked, shared, run, key } = archive(t);
   const { report } = await removeRuns({ ...options, run });
   const result = await removeRuns({ ...options, apply: report });
   assert.ok("removed" in result);
@@ -66,6 +73,44 @@ test("versioned run removal keeps locked objects and media newly referenced duri
   assert.deepEqual(result.denied, [{ hash: locked, code: "storage_denied" }]);
   assert.deepEqual(fake.versions.get(record.path), [record.data]);
   assert.ok(fake.objects.has(key(locked)) && fake.objects.has(key(shared)));
+});
+
+test("a confirmed removal retries unlocked media after its record is gone", async (t) => {
+  const { options, fake, key, run, locked, shared, forbidDelete } = archive(t);
+  const { report } = await removeRuns({ ...options, run });
+  await removeRuns({ ...options, apply: report });
+  forbidDelete.length = 0;
+  const result = await removeRuns({ ...options, apply: report });
+  assert.ok("removed" in result);
+  assert.deepEqual(result.removed, [locked]);
+  assert.ok(!fake.objects.has(key(locked)) && fake.objects.has(key(shared)));
+});
+
+test("a publisher cannot reuse media between the reference scan and delete", async (t) => {
+  const { options, fake, run, locked, forbidDelete } = archive(t);
+  forbidDelete.length = 0;
+  const second = "r-0000000000000003";
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "concurrent-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, second);
+  mkdirSync(source);
+  writeFileSync(join(source, "run.json"), JSON.stringify({ runId: second }));
+  writeFileSync(join(source, "image"), "locked");
+  const stores = resolveRunStores(options.settings, stateDir, root, second, options.env);
+  const { report } = await removeRuns({ ...options, run });
+  const handle = fake.handle;
+  let attempted = false;
+  fake.handle = async (request) => {
+    if (request["method"] === "DELETE" && request["path"].endsWith("/" + locked)) {
+      attempted = true;
+      await assert.rejects(pushRun(source, stores), { code: "storage_failed" });
+    }
+    return handle(request);
+  };
+  const result = await removeRuns({ ...options, apply: report });
+  assert.ok(attempted && "removed" in result && result.removed.includes(locked));
+  await pushRun(source, stores);
+  assert.ok(await (await stores.media.open()).store.has(locked));
 });
 
 test("runs remove reports by ID and cutoff, then requires a person and preserves shared and library media", async (t) => {

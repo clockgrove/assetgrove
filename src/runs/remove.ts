@@ -5,15 +5,17 @@ import type { BlobStore } from "@clockgrove/grovestore";
 import { z } from "zod";
 import { digestOf } from "../confirm/records.ts";
 import { InputError } from "../errors.ts";
+import { writeAtomic } from "../library/write.ts";
 import { realPathOf } from "../real-path.ts";
 import {
   isArchiveRunId,
   type OpenedStore,
-  resolveStore,
+  resolveArchive,
   StorageError,
   storeErrorOf,
 } from "../storage.ts";
 import { pruneSummary } from "../storage-prune.ts";
+import { coordinate } from "./coordination.ts";
 import { type ArchiveObject, inventory, type InventoryOptions } from "./inventory.ts";
 
 interface RemoveOptions extends InventoryOptions {
@@ -122,7 +124,13 @@ async function reportRuns(options: RemoveOptions, dir: string, store: string) {
   };
 }
 
-async function applyReport(options: RemoveOptions, store: string, data: Report, report: string) {
+async function applyReport(
+  options: RemoveOptions,
+  store: string,
+  data: Report,
+  report: string,
+  dir: string,
+) {
   const { settings, stateDir, targetDir, env } = options;
   const { uri, versioning, scope } = data;
   async function check(archive: OpenedStore) {
@@ -135,14 +143,8 @@ async function applyReport(options: RemoveOptions, store: string, data: Report, 
     )
       throw new InputError("The archive or versioning changed. Report the removal again.");
   }
-  await check(
-    await resolveStore(
-      { ...settings, store: { use: store } },
-      stateDir,
-      targetDir,
-      env ? { env } : {},
-    ).open(),
-  );
+  const archive = resolveArchive(settings, stateDir, targetDir, env);
+  await check(await archive.media.open());
   const consequence =
     versioning === "on"
       ? "Earlier versions remain."
@@ -159,8 +161,21 @@ async function applyReport(options: RemoveOptions, store: string, data: Report, 
     consequence,
   };
   await options.confirm(pruneSummary(body), body);
-  const fresh = await inventory(options);
-  await check(fresh.media);
+  return coordinate(archive.markers, "remove", async () => {
+    const fresh = await inventory(options);
+    await check(fresh.media);
+    return deleteObjects(options, data, report, dir, fresh);
+  });
+}
+
+async function deleteObjects(
+  options: RemoveOptions,
+  data: Report,
+  report: string,
+  dir: string,
+  fresh: Awaited<ReturnType<typeof inventory>>,
+) {
+  const { store, uri } = data;
   const removed: string[] = [];
   const skipped: { hash: string; reason: string }[] = [];
   const denied: { hash: string; code: "storage_denied" }[] = [];
@@ -190,7 +205,14 @@ async function applyReport(options: RemoveOptions, store: string, data: Report, 
 
   // A saved report cannot authorize arbitrary media, even if its digest is valid.
   const runs = new Map(fresh.runs.map((run) => [run.summary.runId, run]));
-  const candidates = new Set<string>();
+  // Keep the verified subset before deleting its only evidence on the store.
+  const receipt = join(dir, report + ".verified");
+  const prior = await readFile(receipt, "utf8").catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return "[]";
+  });
+  const candidates = new Set(z.array(digest).parse(JSON.parse(prior)));
+  const records = [];
   for (const entry of data.records) {
     const run = runs.get(entry.runId);
     if (!run?.records.some(({ hash }) => hash === entry.hash)) {
@@ -198,16 +220,21 @@ async function applyReport(options: RemoveOptions, store: string, data: Report, 
       continue;
     }
     for (const hash of run.refs) candidates.add(hash);
-    await remove(run.store, entry);
+    records.push({ backend: run.store, entry });
   }
+  await writeAtomic(
+    receipt,
+    JSON.stringify(data.media.map((m) => m.hash).filter((hash) => candidates.has(hash))),
+  );
+  for (const { backend, entry } of records) await remove(backend, entry);
+  const live = await inventory(options, true);
   for (const entry of data.media) {
     const { hash } = entry;
-    if (!candidates.has(hash) || !fresh.objects.has(hash)) {
+    if (!candidates.has(hash)) {
       skipped.push({ hash, reason: "missing" });
       continue;
     }
     // A surviving snapshot protects its media even if removal of that record was denied.
-    const live = await inventory(options, true);
     if (live.runs.some((run) => run.refs.has(hash))) skipped.push({ hash, reason: "referenced" });
     else await remove(fresh.media.store, entry);
   }
@@ -234,7 +261,7 @@ export async function removeRuns(options: RemoveOptions) {
   try {
     return apply === undefined
       ? await reportRuns(options, dir, settings.runs.use)
-      : await applyReport(options, settings.runs.use, await load(dir, apply), apply);
+      : await applyReport(options, settings.runs.use, await load(dir, apply), apply, dir);
   } catch (error) {
     throw storeErrorOf(error);
   }

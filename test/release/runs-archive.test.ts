@@ -20,7 +20,7 @@ import { sha256Hex } from "../../src/library/canonical.ts";
 import { checkpointRun, fetchRun, pushRun } from "../../src/runs/archive.ts";
 import { inventory } from "../../src/runs/inventory.ts";
 import { acquireRunLock } from "../../src/runs/lock.ts";
-import { EMPTY_STORAGE, resolveStore } from "../../src/storage.ts";
+import { EMPTY_STORAGE, resolveRunStores } from "../../src/storage.ts";
 
 const runId = "r-0123456789abcdef";
 const bytes = Buffer.from("[]\r\n");
@@ -32,19 +32,18 @@ function fixture(t: TestContext) {
   const dest = join(root, "dest", runId);
   const media = join(root, "store");
   const records = join(media, "runs", runId);
-  const resolve = (path: string) =>
-    resolveStore(
-      {
-        ...EMPTY_STORAGE,
-        store: { use: "archive" },
-        stores: {
-          archive: { uri: pathToFileURL(path).href, auth: { kind: "none" }, access: "read-write" },
-        },
+  const stores = resolveRunStores(
+    {
+      ...EMPTY_STORAGE,
+      runs: { use: "archive" },
+      stores: {
+        archive: { uri: pathToFileURL(media).href, auth: { kind: "none" }, access: "read-write" },
       },
-      stateDir,
-      root,
-    );
-  const stores = { media: resolve(media), records: resolve(records) };
+    },
+    stateDir,
+    root,
+    runId,
+  );
   mkdirSync(join(source, "calls"), { recursive: true });
   writeFileSync(join(source, "run.json"), JSON.stringify({ runId }) + "\r\n");
   writeFileSync(join(source, "artifact.json"), bytes);

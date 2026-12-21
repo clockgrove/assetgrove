@@ -205,16 +205,20 @@ Both save a report in developer state without deleting anything. Review all sele
 
 Run `assetgrove runs remove --apply <report>` with the report digest. Until a person confirms, it exits 8. Run `assetgrove confirm <id>` with the confirmation ID, then repeat the apply command. MCP `runs_remove` takes one of `run`, `before` or `apply`.
 
-Pause uploads during removal. Apply rechecks references, but a concurrent upload can race a delete. Check for skipped objects and denied deletes, including locks. Versioned S3 retains earlier versions. Treat deletion as permanent when versioning is off or unknown.
+### Retrying a removal
+
+Check for skipped objects and denied deletes, including locks. After unlocking media, apply the same report from the same developer state. Versioned S3 retains earlier versions. Treat deletion as permanent when versioning is off or unknown.
+
+Concurrent uploads and removal can refuse one another. Retry after the other operation finishes. Keep lifecycle rules off `runs/operations/`. Each push, checkpoint and confirmed apply writes two small coordination objects there. After an interruption or to clear accumulated markers, stop all writers on every machine and clear only `runs/operations/` before restarting them.
 
 ### Optional bucket lifecycle rules
 
 Assetgrove keeps archives by default. A bucket rule acts independently of reports and confirmation. For an archive rooted at `archive/`, either example expires old records while leaving shared media intact.
 
-- AWS S3 — filter the rule by prefix `archive/runs/` and expire current versions 90 days after creation.
-- Cloudflare R2 — set the object lifecycle rule prefix to `archive/runs/` and delete objects 90 days after upload.
+- AWS S3 — filter the rule by prefix `archive/runs/r-` and expire current versions 90 days after creation.
+- Cloudflare R2 — set the object lifecycle rule prefix to `archive/runs/r-` and delete objects 90 days after upload.
 
-Each snapshot ages separately. These rules can leave unreferenced media behind. Expiring the entire archive prefix can break newer runs that reuse older media. Use confirmed removal for reference-aware cleanup before records expire, or for a file store.
+For timestamped rig and LOD runs, use `archive/runs/2` as the prefix instead. Keep `archive/runs/operations/` out of expiry rules. Each snapshot ages separately. These rules can leave unreferenced media behind. Expiring the entire archive prefix can break newer runs that reuse older media. Use confirmed removal for reference-aware cleanup before records expire, or for a file store.
 
 ## Review links
 

@@ -192,6 +192,8 @@ Automatic uploads link successive snapshots so fetch can recover the latest stag
 
 GroveStore lists hashes within a root. To discover run IDs across roots, Assetgrove lists directory names with Node or object keys with the AWS SDK, then reads and conditionally removes blobs through GroveStore. Removal needs a person's confirmation of a saved report because a run can be the only copy. Every surviving snapshot protects its media, including older snapshots a person can still fetch. Bucket lifecycle rules operate independently and cannot check those references.
 
+Before touching shared media, publishers and confirmed removals announce themselves under `runs/operations/` and check for unfinished operations of the opposite kind. Separate immutable completion markers allow upload credentials without delete rights. An interruption blocks conflicting work until manual cleanup because a timed takeover could race a slow client. Apply records verified media hashes beside the local report before removing snapshots so locked media can be retried without losing that association.
+
 ### Only a person can authorize pruning a report
 
 A media store may serve several repositories. Prune checks all locally reachable history in the target and supplied clones, including remote-tracking refs, and refuses incomplete coverage of mapped repositories. A report warns that forks and outside clones are invisible. The runs root is outside this scan.

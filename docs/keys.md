@@ -12,7 +12,7 @@ Each step's id is marked `key:<id>`. `init` fills in your directories, packs' ke
 
 For a [run archive](storage.md#run-archives) in a bucket, supply the variables named by the archive store's `auth.env`. Grant read access to the archive and list access under `runs/`. Add write access only on machines that run `runs push` or use [automatic archiving](storage.md#automatic-archiving). Neither mode needs deletion rights.
 
-For [remote listing and removal reports](storage.md#removing-archived-runs), allow listing both `runs/` and `sha256/` under the archive root. Grant delete access there only to machines that apply confirmed reports.
+For [remote listing and removal reports](storage.md#removing-archived-runs), allow listing both `runs/` and `sha256/` under the archive root. Grant delete access there only to machines that apply confirmed reports. Uploads and confirmed removal also need list and write access under `runs/operations/` for coordination.
 
 ## Store credentials for pruning
 

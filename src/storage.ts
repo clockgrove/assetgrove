@@ -894,27 +894,50 @@ export function isArchiveRunId(run: string): boolean {
   return /^r-[0-9a-f]{16}$/.test(run) || modelRun.test(run);
 }
 
-/** Media and snapshots share the runs store's credentials, access and adapter options. */
+export type ArchiveMarkers = (
+  operation: "publish" | "remove",
+  phase: "started" | "finished",
+) => Promise<BlobStore>;
+
+/** Snapshots and coordination use the archive's credentials, access and adapter options. */
+export function resolveArchive(
+  settings: StorageSettings,
+  stateDir: string,
+  targetDir: string,
+  env?: Env,
+) {
+  const store = settings.runs;
+  if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
+  const options = env ? { env } : {};
+  const media = resolveStore({ ...settings, store }, stateDir, targetDir, options);
+  const entry = settings.stores[store.use]!;
+  const child = (path: string) => {
+    const url = new URL(entry.uri);
+    url.pathname = url.pathname.replace(/\/+$/, "") + `/runs/${path}`;
+    const stores = { ...settings.stores, [store.use]: { ...entry, uri: url.href } };
+    return resolveStore({ ...settings, stores, store }, stateDir, targetDir, options);
+  };
+  const markers: ArchiveMarkers = async (operation, phase) =>
+    (await child(`operations/${operation}/${phase}`).open()).store;
+  return {
+    media,
+    markers,
+    records(run: string) {
+      if (!isArchiveRunId(run)) throw new InputError("invalid run id");
+      return child(run);
+    },
+  };
+}
+
 export function resolveRunStores(
   settings: StorageSettings,
   stateDir: string,
   targetDir: string,
   run: string,
   env?: Env,
-): { media: ResolvedStore; records: ResolvedStore } {
-  const store = settings.runs;
-  if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
-  if (!isArchiveRunId(run)) throw new InputError("invalid run id");
-  const options = env ? { env } : {};
-  const media = resolveStore({ ...settings, store }, stateDir, targetDir, options);
-  const entry = settings.stores[store.use]!;
-  const url = new URL(entry.uri);
-  url.pathname = url.pathname.replace(/\/+$/, "") + `/runs/${run}`;
-  const stores = { ...settings.stores, [store.use]: { ...entry, uri: url.href } };
-  return {
-    media,
-    records: resolveStore({ ...settings, stores, store }, stateDir, targetDir, options),
-  };
+) {
+  const { media, markers, records } = resolveArchive(settings, stateDir, targetDir, env);
+  return { media, markers, records: records(run) };
 }
 
 /** resolveStore, then opens the store. */
