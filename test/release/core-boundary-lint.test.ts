@@ -35,6 +35,8 @@ function lint(code: string): string[] {
 describe("core never imports the search stack", () => {
   const cases: Array<[string, string]> = [
     ["static import", 'import "@lancedb/lancedb";'],
+    ["static import of GroveIndex", 'import "@clockgrove/groveindex";'],
+    ["dynamic import of GroveIndex", 'await import("@clockgrove/groveindex");'],
     ["re-export", 'export * from "@huggingface/transformers";'],
     ["dynamic import", 'await import("@huggingface/transformers");'],
     ["dynamic import of the package", 'await import("@clockgrove/assetgrove-search");'],
