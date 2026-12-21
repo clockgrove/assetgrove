@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { loadBible } from "../../src/bible.ts";
 import { styleBibleOf } from "../../src/bible-view.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -12,6 +13,9 @@ import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { GATEWAY_DEFAULT_ROUTES, defaultRoutes, resolveRoutes } from "../../src/routes.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
+import { pushRun } from "../../src/runs/archive.ts";
+import { inventory } from "../../src/runs/inventory.ts";
+import { EMPTY_STORAGE, resolveRunStores } from "../../src/storage.ts";
 import { withRunScope } from "../../src/runs/journal.ts";
 import { resolveStyle } from "../../src/style.ts";
 import {
@@ -408,6 +412,45 @@ test("a run writes the sheets, views, contact sheet and record, and never the ph
   assert.deepEqual((await readTurnaround(runDir)).photos, [
     { label: "photo 1", sha256: photos[0]?.sha256, mediaType: "image/png" },
   ]);
+});
+
+test("a manual push after a turnaround pick reports the archived selection", async () => {
+  const { doc, photoPath, provider, dir, world } = await arrange();
+  const runId = "r-0123456789abcdef";
+  const runDir = join(dir, runId);
+  await mkdir(runDir);
+  await writeFile(join(runDir, "run.json"), JSON.stringify({ runId }));
+  await runTurnaround({
+    subject: "fern",
+    photos: await loadPhotos([photoPath]),
+    bible: styleBibleOf(doc),
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: defaultRoutes,
+    provider,
+    capUsd: 1,
+    runDir,
+    candidates: 1,
+  });
+  const settings = {
+    ...EMPTY_STORAGE,
+    runs: { use: "archive" },
+    stores: {
+      archive: {
+        uri: pathToFileURL(join(dir, "archive")).href,
+        auth: { kind: "local" as const },
+        access: "read-write" as const,
+      },
+    },
+  };
+  const options = { settings, stateDir: join(dir, "state"), targetDir: doc.dir };
+  const stores = resolveRunStores(settings, options.stateDir, options.targetDir, runId);
+  await pushRun(runDir, stores);
+  assert.equal((await inventory(options)).runs[0]?.summary.picked, false);
+  await pickTurnaround({ runDir, candidate: "c1" });
+  await pushRun(runDir, stores);
+  assert.equal((await inventory(options)).runs[0]?.summary.picked, true);
 });
 
 test("pick writes the views, their provenance, the references and the identity lock", async () => {
