@@ -381,7 +381,8 @@ function humanAdd(fields: {
 
 const changeProperties = Object.fromEntries(
   Object.entries(settingsChangeCommand.input.properties).filter(
-    ([key]) => !["extension", "extensions", "store", "stores", "useStore"].includes(key),
+    ([key]) =>
+      !["extension", "extensions", "store", "stores", "useStore", "runsArchive"].includes(key),
   ),
 );
 

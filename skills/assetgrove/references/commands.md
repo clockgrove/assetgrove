@@ -82,7 +82,7 @@ MCP tool: `settings`, argument `action`.
 ### `settings change`
 
 ```text
-settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--rate <provider=id[,usdPerCredit=usd]>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--ffmpeg <path>] [--extension <package>...] [--store <name>=<json>...] [--use-store <name>] [--json]
+settings change [--run-usd <usd>] [--daily-usd <usd>] [--work-item-usd <usd>] [--limit <provider=id,kind=kind,...>...] [--rate <provider=id[,usdPerCredit=usd]>...] [--allow-environment <variable>...] [--acknowledge-holds <hold>...] [--acknowledge-blobs <blob>...] [--ffmpeg <path>] [--extension <package>...] [--store <name>=<json>...] [--use-store <name>] [--runs-archive <automatic|explicit>] [--json]
 ```
 
 Proposes a change only a person's confirmation writes (all or none): caps, providers' `limit`s, `environment.allow`, `audio.ffmpeg`, `spend.acknowledgedHolds`, `keyGuard.acknowledgedBlobs` and `extensions` packages.
@@ -90,12 +90,13 @@ Proposes a change only a person's confirmation writes (all or none): caps, provi
 - `--rate`: `provider=<id>[,usdPerCredit=<usd>]` (tool: `rates`) writes `providers.<id>.usdPerCredit`; blank: `notWritten`, spend stays in credits.
 - `--extension`: shows each package's version; listed ones are `unchanged`.
 - `--store`: `<name>=<json definition>` (tool: `stores`, entries `{name, uri, access?, auth}`) writes `storage.stores.<name>`; `--use-store <name>` (tool: `useStore`) writes `storage.store` as `{ "use": "<name>" }`. A definition without a fitting `auth` exits 2 before asking.
+- `--runs-archive` (tool: `runsArchive`) sets `storage.runs.archive`. Only a person confirming `settings change` can enable `automatic` for a writable store selected by `storage.runs.use`. Uploads include private prompts and rejected candidates as runs progress. With `explicit` (the default), only `runs push` uploads a run.
 - `--limit` per provider: `provider=<id>,kind=<kind>[,usd=<usd>][,period=<period>][,acceptUnlimited=true]` (tool: `limits`, entries with those keys). `kind` is `key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid` or `unlimited`. `unlimited` without `acceptUnlimited` goes under `notWritten`.
 - An MCP form writes what the person submits; otherwise it exits 8, saving the request for `assetgrove confirm <hex>`: `error.confirmation` has `fields` (paths) and `request` (lines shown). Headless, it exits 8 and writes nothing.
 - An unknown provider, hold id, variable or package (unresolved, or of an `api` core does not load) exits 2 before asking.
 - A write changes only those fields, each with a `confirmedBy` entry. Returns `{id, method, path, written, notWritten, unchanged}`.
 
-MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`, `stores`, `useStore`.
+MCP tool: `settings_change` (marked as requiring the person), arguments `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`, `extensions`, `stores`, `runsArchive`, `useStore`.
 
 ### `extensions`
 
