@@ -78,6 +78,8 @@ The proxy attaches the key to any request for its host, so a shell the agent sta
 
 A cloud session may hold a store credential as environment variables (the names a store's `auth.env` gives) only when the credential is scoped to one bucket and that bucket has versioning or a lock (object lock), so a stolen or misused credential cannot destroy history. Add them in the environment's variables, never in a file in the repository. This differs from provider keys, which stay network secrets ([storage.md](storage.md#store-credentials)).
 
+Bucket protection preserves history. Anyone with a [review link](storage.md#review-links) can still read that version, so keep the URL out of session logs. Even in a cloud session, only a person can confirm `storage share`.
+
 ## Git LFS
 
 Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact. `pick` sends media to LFS as `init`'s `.gitattributes` rules say.

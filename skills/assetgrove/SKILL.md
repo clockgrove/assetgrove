@@ -199,7 +199,7 @@ A model-backed QA check (a vision verdict, identity flicker, holes, look-dev mar
 | Each gateway, OpenRouter or Tripo key                                        | `spend check` and `settings check`, to read the balance. Free.                                                                   |
 | `api.elevenlabs.io` (`GET /v1/user/subscription`)                            | When that provider is configured: `doctor`, the plan step of a request with a job routed to it (`--dry-run` too), and each call. |
 | Each provider with a pending cost lookup                                     | `spend reconcile`, and the start of each paid run. Free.                                                                         |
-| The store `storage.store` names (a Git address, or a `storage.stores` entry's URI host) | `storage push` and `storage fetch` reach it; `storage whoami` of a git store touches nothing remote. |
+| The store `storage.store` names (a Git address, or a `storage.stores` entry's URI host) | `storage push`, `storage fetch` and `storage share` (except `--list`) reach it; `storage whoami` of a git store touches nothing remote. |
 | The hosts a pack's setup names                                               | `extensions setup`.                                                                                                              |
 | `api.github.com`                                                             | `githubApproval` confirmations.                                                                                                  |
 | The download origin of each listed pack's setup (`HEAD`, such as `huggingface.co`, `github.com`) | `doctor` without `--offline`, when a listed pack declares them. Free. |

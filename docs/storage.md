@@ -70,7 +70,7 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                               |
 | `https://...`                                | Read-only.                                                                                   |
-| `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the optional `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`, both 3.1194.0. |
+| `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the optional [AWS SDK packages](#the-aws-sdk). |
 | `git:<Git address>`                          | The `git` store.                                                                             |
 
 A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for every check. A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another by real path (a folder not made yet by its nearest existing ancestor's), are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
@@ -81,7 +81,7 @@ Every store definition names one auth source, and a definition with none is refu
 
 | URI scheme | `auth`                                                           |
 | ---------- | ---------------------------------------------------------------- |
-| `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"? } }` |
+| `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }` |
 | `file:`    | `{ "kind": "local" }`                                            |
 | `git:`     | `{ "kind": "git" }`: Git's own credentials                       |
 | `https:`   | `{ "kind": "none" }`                                             |
@@ -95,7 +95,7 @@ A person alone adds or changes a store: `assetgrove settings change --store <nam
 A default install holds no cloud SDK. An `s3` store needs GroveStore's optional peers, installed beside Assetgrove, in the project or, for a global install, with `-g`:
 
 ```sh
-npm install --save-exact @aws-sdk/client-s3@3.1194.0 @aws-sdk/lib-storage@3.1194.0
+npm install --save-exact @aws-sdk/client-s3@3.1194.0 @aws-sdk/lib-storage@3.1194.0 @aws-sdk/s3-request-presigner@3.1194.0
 ```
 
 Without them the command is refused before any transfer, naming the packages, the version and this command (fields `packages`, `install`).
@@ -149,6 +149,22 @@ A build with access runs `storage fetch` first, then reads the media.
 - exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
 A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.
+
+## Review links
+
+Run `assetgrove storage share <asset> --until <time>` (MCP `storage_share`) to share the current version's main file. The store signs a read link for the SHA-256 recorded on the card. A later version leaves that link pointing to the same bytes.
+
+Give an absolute time with a time zone, for example `2027-03-10T18:00:00Z`. There is no default. S3 and R2 allow up to seven days (604800 seconds). A longer request fails before any network call. If the signing credential expires sooner, the result gives the earlier `expiresAt` and `limitedBy: "credential"`.
+
+For temporary credentials, set the optional `auth.env.expiresAt` to the name of a variable holding the credential's absolute ISO expiry with a time zone. An opaque session token alone cannot tell the signer when it expires.
+
+Only a person can confirm the asset, version, level, store, size and expiry. The prompt warns that anyone with the link can read private media. Without confirmation the command exits 8 `confirmation_required`. Run `assetgrove confirm <id>` and repeat the request. Neither headless settings nor delegation can consent.
+
+### Where a link works
+
+`local` media cannot be shared. The `file`, `git` and `https` stores report `share` as `unsupported`. Public media uses Git LFS.
+
+Copy the URL from the result. Assetgrove records each issuance under `<stateDir>/storage` without the URL. `storage share --list` shows entries whose reported expiry is still ahead. It cannot detect early revocation. Rotating or revoking the signing credential ends every link it signed.
 
 ## Cache and pins
 

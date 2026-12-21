@@ -764,6 +764,17 @@ Returns `store`, `objects` (`{path, sha256, size}`), `bytes`, `fetched`, `presen
 
 MCP tool: `storage_fetch`, arguments `target`, `profile`.
 
+### `storage share`
+
+```
+storage share <asset> --until <time> [--target <target directory>] [--profile <profile.json>] [--json]
+storage share --list [--json]
+```
+
+Returns a signed read link for one version. Give an absolute expiry with a time zone, up to seven days on S3 or R2. Anyone with the URL can read private media. Only a person can confirm the disclosure (exit 8 `confirmation_required`). Delegation cannot answer. `--list` shows unexpired local records without URLs.
+
+MCP tool: `storage_share`, arguments `asset`, `until`, `list`, `target`, `profile`.
+
 ### `storage whoami`
 
 ```text
