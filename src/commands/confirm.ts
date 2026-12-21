@@ -1,3 +1,4 @@
+import { sharePlan } from "./storage-share.ts";
 import { approvalPath, verifiedIdentity, writeApproval } from "../approvals.ts";
 import {
   confirmationPath,
@@ -167,6 +168,13 @@ async function shownRequest(
         usage,
         loudness,
       );
+    } else if (request.kind === "write" && body["command"] === "storage share") {
+      const asset = text(body["asset"]),
+        target = text(body["target"]),
+        profile = text(body["profile"]),
+        until = text(body["until"]);
+      if (!asset || !target || !profile || !until) return undefined;
+      rebuilt = (await sharePlan({ asset, target, profile, until }, ctx)).request;
     } else if (
       request.kind === "write" &&
       (body["command"] === "bible edit" || body["command"] === "spec edit")

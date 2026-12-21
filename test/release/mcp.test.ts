@@ -1445,6 +1445,10 @@ export default {
     },
   })),
   {
+    tool: "storage_share",
+    prepare: async () => ({ list: true }),
+  },
+  {
     tool: "storage_whoami",
     prepare: async () => {
       writeSettings({

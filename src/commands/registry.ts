@@ -1,3 +1,4 @@
+import { storageShareCommand } from "./storage-share.ts";
 import { animationQaCommand } from "./animation-qa.ts";
 import { applyCommand } from "./apply.ts";
 import { approveCommand, reviewCommand } from "./review.ts";
@@ -138,6 +139,7 @@ export const commands: readonly CommandSpec[] = [
   keysCommand,
   atlasCheckCommand,
   storageSetCommand,
+  storageShareCommand,
   storagePushCommand,
   storageFetchCommand,
   storageWhoamiCommand,
