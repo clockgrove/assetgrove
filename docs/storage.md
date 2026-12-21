@@ -180,7 +180,9 @@ Fetch requires a new local run directory. A store with `"access": "read"` allows
 
 ### Archive layout
 
-Push skips media already present at `sha256/<hex>` under the archive root. It writes the run's records together as a JSON snapshot at `runs/<run id>/sha256/<digest>` after the media. Both commands need list access under the run prefix. Repeating an identical push is safe. A different snapshot for the same ID is refused, and fetch refuses an ambiguous archive.
+Push verifies the hash of media already present at `sha256/<hex>` under the archive root and refuses corrupt objects without uploading them again. It writes the run's records together as a JSON snapshot at `runs/<run id>/sha256/<digest>` after the media. Identical pushes reuse the same snapshot.
+
+Save the digest that push returns as `snapshot`. If several versions share a run ID, select one with `runs fetch <run-id> --snapshot <digest>` or the MCP `snapshot` argument. Only fetch without a digest needs list access under the run prefix.
 
 ## Review links
 

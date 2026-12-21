@@ -160,16 +160,28 @@ const runInput: JsonSchemaObject = {
 
 function archiveCommand(operation: "push" | "fetch") {
   const push = operation === "push";
-  return defineCommand<RunArgs>({
+  return defineCommand<RunArgs & { snapshot?: string }>({
     name: `runs ${operation}`,
     tool: `runs_${operation}`,
     summary: push
       ? "archive one run including prompts and unpicked media"
       : "restore an archived run to a new run directory",
     details: push
-      ? "Uploads the run under --runs to the separate storage.runs store. This includes prompts, journal entries and rejected candidates. Skips media already present."
-      : "Restores the run from storage.runs under --runs. Requires read and list access. Refuses an existing run directory.",
-    input: runInput,
+      ? "Uploads the run under --runs to the separate storage.runs store. This includes prompts, journal entries and rejected candidates. Verifies existing media and returns the snapshot digest."
+      : "Restores the run from storage.runs under --runs. Requires read access and, without --snapshot, list access. Refuses an existing run directory.",
+    input: push
+      ? runInput
+      : {
+          ...runInput,
+          properties: {
+            ...runInput.properties,
+            snapshot: {
+              type: "string",
+              description: "snapshot digest from runs push, required when several versions exist",
+              placeholder: "<digest>",
+            },
+          },
+        },
     positionals: [{ name: "run" }],
     effect: { readOnly: false, spends: "never", writes: push ? "state" : "runs" },
     async run(args, ctx) {
@@ -182,8 +194,12 @@ function archiveCommand(operation: "push" | "fetch") {
         ctx.env,
       );
       const runDir = join(resolve(args.runs ?? DEFAULT_RUNS), args.run);
-      const fields = await (push ? pushRun : fetchRun)(runDir, stores);
-      return { exitCode: 0, fields, human: push ? `archived ${args.run}` : `restored ${runDir}` };
+      if (push) {
+        const fields = await pushRun(runDir, stores);
+        return { exitCode: 0, fields, human: `archived ${args.run} snapshot ${fields.snapshot}` };
+      }
+      const fields = await fetchRun(runDir, stores, args.snapshot);
+      return { exitCode: 0, fields, human: `restored ${runDir}` };
     },
   });
 }

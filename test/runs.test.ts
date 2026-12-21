@@ -820,6 +820,25 @@ test("only runs push archives a staged run and a read-only fetch restores identi
   const fetched = await cli(["runs", "fetch", run, "--runs", second.runs, "--json"]);
   assert.equal(fetched.code, 0, fetched.stdout);
   assert.deepEqual(await pick(second), original);
+  configure("read-write");
+  await writeFile(join(second.runs, run, "extra.bin"), "second");
+  const updated = await cli(["runs", "push", run, "--runs", second.runs, "--json"]);
+  assert.equal(updated.code, 0, updated.stdout);
+  const snapshot = doc(updated).snapshot;
+  assert.notEqual(snapshot, doc(pushed).snapshot);
+  const restored = await tempDir("snapshot-");
+  const selected = await cli([
+    "runs",
+    "fetch",
+    run,
+    "--runs",
+    restored,
+    "--snapshot",
+    snapshot,
+    "--json",
+  ]);
+  assert.equal(selected.code, 0, selected.stdout);
+  assert.equal(await readFile(join(restored, run, "extra.bin"), "utf8"), "second");
   const { tools } = await (await connect()).listTools();
   for (const name of ["runs_push", "runs_fetch"]) assert.ok(tools.some((t) => t.name === name));
 });

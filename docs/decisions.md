@@ -184,7 +184,7 @@ Private media goes through GroveStore (`@clockgrove/grovestore`), one store API 
 
 A run can contain private prompts and rejected candidates. Only `runs push` sends it to a store. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.
 
-GroveStore addresses blobs by hash. Assetgrove uses its public API at the archive root to reuse identical media across runs and under `runs/<run id>/` to find the run's records by listing just that prefix. Writing the snapshot last keeps an interrupted media upload from announcing a complete run.
+GroveStore addresses blobs by hash. Assetgrove uses its public API at the archive root to verify and reuse identical media across runs. Each immutable snapshot under `runs/<run id>/` has its own digest so concurrent pushes remain individually retrievable. Fetch lists that prefix only when given no digest and refuses an ambiguous choice. Writing the snapshot last keeps an interrupted media upload from announcing a complete run.
 
 ### Only a person can authorize pruning a report
 
