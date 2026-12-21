@@ -116,7 +116,10 @@ async function snapshotHash(store: BlobStore): Promise<string | undefined> {
   let found: string | undefined;
   for await (const hash of store.list()) {
     if (found && found !== hash)
-      throw new StorageError("storage_failed", "multiple snapshots for this run, select one with --snapshot");
+      throw new StorageError(
+        "storage_failed",
+        "multiple snapshots for this run, select one with --snapshot",
+      );
     found = hash;
   }
   return found;

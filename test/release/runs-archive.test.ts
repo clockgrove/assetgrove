@@ -108,7 +108,10 @@ test("concurrent pushes of different snapshots remain individually restorable", 
   await assert.rejects(fetchRun(dest, stores), { code: "storage_failed" });
   await fetchRun(dest, stores, a.snapshot);
   await fetchRun(other.dest, stores, b.snapshot);
-  for (const [from, to] of [[source, dest], [other.source, other.dest]] as const)
+  for (const [from, to] of [
+    [source, dest],
+    [other.source, other.dest],
+  ] as const)
     assert.deepEqual(readFileSync(join(to, "run.json")), readFileSync(join(from, "run.json")));
 });
 
