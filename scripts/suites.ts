@@ -50,7 +50,6 @@ export const SPINES = [
   "library-check-rebuild",
   "request-change",
   "init",
-  "search",
   "mcp-session",
 ] as const;
 

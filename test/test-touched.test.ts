@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { testNode, testRuns, touchedTests } from "../scripts/test-touched.ts";
+import { testNode, testRuns, touchedTests, validationNode } from "../scripts/test-touched.ts";
 
 test("test:touched picks the changed core test files that still exist, once each, and nothing else", () => {
   const present = new Set(["test/a.test.ts", "test/b.test.ts", "test/release/r.test.ts"]);
@@ -58,4 +58,32 @@ test("test:touched uses an installed mise development Node only below the engine
   );
   assert.equal(testNode(26, env, installed), process.execPath);
   assert.equal(testNode(27, env, installed), process.execPath);
+});
+
+test("touched tests use Pendulum's installed Node only when the launcher is below the floor", () => {
+  const env = { PENDULUM_NODE_VERSION: "26.15.0", MISE_DATA_DIR: "mise" };
+  const dir = join("mise", "installs", "node", "26.15.0");
+  const node = process.platform === "win32" ? join(dir, "node.exe") : join(dir, "bin", "node");
+  assert.equal(
+    validationNode("25.0.0", env, (path) => path === node),
+    node,
+  );
+  assert.equal(
+    validationNode("26.0.0", env, () => true),
+    process.execPath,
+  );
+  assert.equal(
+    validationNode("25.0.0", env, () => false),
+    process.execPath,
+  );
+  assert.equal(
+    validationNode("25.0.0", {}, () => true),
+    process.execPath,
+  );
+  for (const version of ["25.0.0", "../26.15.0", "26"]) {
+    assert.equal(
+      validationNode("25.0.0", { ...env, PENDULUM_NODE_VERSION: version }, () => true),
+      process.execPath,
+    );
+  }
 });

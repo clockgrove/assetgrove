@@ -52,7 +52,6 @@ test("read-only stdio mount lists discovery tools and resources but refuses dire
     .filter(
       (s) =>
         s.tool !== null &&
-        s.requires !== "search" &&
         s.effect.readOnly &&
         s.effect.spends === "never" &&
         (s.effect.writes === "none" || s.tool === "cat"),

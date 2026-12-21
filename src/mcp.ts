@@ -28,10 +28,10 @@ import { readFile } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 import { join, resolve } from "node:path";
 import { describeBible } from "./bible.ts";
-import { createRunContext, canSpend, isPaid, settingsScope } from "./commands/context.ts";
+import { createRunContext, isPaid, settingsScope } from "./commands/context.ts";
 import { commands } from "./commands/registry.ts";
 import { refusal, resultDocument } from "./commands/result.ts";
-import { availableCommands, errorOutcome, runCommand, toolInputSchema } from "./commands/runner.ts";
+import { errorOutcome, runCommand, toolInputSchema } from "./commands/runner.ts";
 import type { CommandSpec, Outcome, RunContext } from "./commands/types.ts";
 import {
   clientOf,
@@ -61,9 +61,7 @@ import {
   within,
 } from "./runs/tasks.ts";
 import type { StartedRun } from "./runs/tasks.ts";
-import { runFind } from "./commands/search.ts";
 import { TreeServer } from "./tree/serve.ts";
-import type { SearchRunner } from "./tree/serve.ts";
 import type { KindTraits } from "./frames.ts";
 
 export interface ToolContext {
@@ -167,17 +165,6 @@ const outputSchema = {
 const HEADLESS_ANSWERS: ReadonlySet<string> = new Set(["spend", "pick", "write"]);
 
 /**
- * The confirmation a tool asks for under these settings: its command's `confirm`, or spend for a
- * command that spends only under some settings (find and search index with a hosted embedder).
- * Find is marked under every embedder: its `--outliers` asks style-outlier decisions under each.
- */
-function toolConfirm(spec: CommandSpec, ctx?: RunContext): string | undefined {
-  if (spec.confirm !== undefined) return spec.confirm;
-  if (ctx !== undefined && spec.spendsWith !== undefined && canSpend(spec, ctx)) return "spend";
-  return undefined;
-}
-
-/**
  * Whether a tool is marked as requiring the person (`anthropic/requiresUserInteraction`): every
  * tool with a confirmation under the server's settings, except spend, pick and write tools when
  * the settings are headless, and the spend tools and the pick and pick_batch tools whose scope the
@@ -189,7 +176,7 @@ export function requiresUserInteraction(
   headless: boolean,
   ctx?: RunContext,
 ): boolean {
-  const confirm = toolConfirm(spec, ctx);
+  const confirm = spec.confirm;
   if (confirm === undefined) return false;
   if (headless && HEADLESS_ANSWERS.has(confirm) && spec.personOnly !== true) return false;
   const scopes = ctx?.settings.delegation?.scopes ?? [];
@@ -199,15 +186,10 @@ export function requiresUserInteraction(
 }
 
 /**
- * A tool's annotations, from its command's effect (design section 5) and, for a command that
- * spends only under some settings (find and search index with a hosted embedder), these settings.
+ * A tool's annotations, from its command's effect (design section 5).
  */
-export function toolAnnotations(
-  spec: CommandSpec,
-  ctx?: RunContext,
-  readOnlyServer = false,
-): ToolAnnotations {
-  const paid = ctx === undefined ? isPaid(spec) : canSpend(spec, ctx);
+export function toolAnnotations(spec: CommandSpec, readOnlyServer = false): ToolAnnotations {
+  const paid = isPaid(spec);
   return {
     // An option that writes is left out on a read-only server; anywhere else the tool can write.
     readOnlyHint:
@@ -311,19 +293,16 @@ function packageInfo(): { name: string; version: string } {
 }
 
 /**
- * The contact sheet a result names (`runDir` and `contactSheet`), or find's numbered sheet
- * (`sheet`), as MCP image content.
+ * The contact sheet a result names (`runDir` and `contactSheet`) as MCP image content.
  */
 async function contactImage(
   document: Record<string, unknown>,
 ): Promise<Array<{ type: "image"; data: string; mimeType: string }>> {
-  const { runDir, contactSheet, sheet, command } = document;
+  const { runDir, contactSheet } = document;
   const path =
-    command === "find" && typeof sheet === "string"
-      ? sheet
-      : typeof runDir === "string" && typeof contactSheet === "string"
-        ? join(runDir, contactSheet)
-        : undefined;
+    typeof runDir === "string" && typeof contactSheet === "string"
+      ? join(runDir, contactSheet)
+      : undefined;
   if (path === undefined) return [];
   try {
     const bytes = await readFile(path);
@@ -379,39 +358,11 @@ async function callContext(
 }
 
 /**
- * Whether a call can spend under the settings it reads at the call (as `callTool` does), not the
- * server's settings at startup. Settings that fail to load leave the call to report that itself.
- */
-async function paidNow(spec: CommandSpec, ctx: RunContext, args: Arguments): Promise<boolean> {
-  if (!isPaid(spec)) return false;
-  if (spec.spendsWith === undefined) return true;
-  try {
-    return canSpend(spec, await callContext(ctx, commandArgs(spec, args, ctx), spec));
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The tree's search paths, while a loaded extension fills the search slot: each runs the `find`
- * command's own search (settings read at the call, like every tool call), so the paths and the
- * command return the same hits. A resource read writes no sheet and never spends.
- */
-function searchRunner(ctx: RunContext, dir: string): SearchRunner | undefined {
-  if (ctx.extensions?.search === undefined) return undefined;
-  return async (query) => {
-    const call = await callContext(ctx, {});
-    const { fields } = await runFind({ ...query, target: dir }, call, { sheet: false });
-    return fields;
-  };
-}
-
-/**
- * `ls`, `cat` and the search commands read the tree the server serves unless the call names
+ * `ls` and `cat` read the tree the server serves unless the call names
  * another project.
  */
 function browseArgs(spec: CommandSpec, args: Arguments, tree: TreeServer): Arguments {
-  const browses = spec.tool === "ls" || spec.tool === "cat" || spec.requires === "search";
+  const browses = spec.tool === "ls" || spec.tool === "cat";
   if (!browses || args["target"] !== undefined) return args;
   return { ...args, target: tree.dir };
 }
@@ -734,8 +685,7 @@ function createServer(
       extensions: [tasksExt],
     },
   );
-  // A search-only command is listed only when a loaded extension fills the search slot.
-  for (const spec of availableCommands(commands, ctx.extensions)) {
+  for (const spec of commands) {
     if (spec.tool === null) continue;
     if (
       readOnly &&
@@ -761,7 +711,7 @@ function createServer(
         description: `${spec.summary[0]!.toUpperCase()}${spec.summary.slice(1)}.`,
         inputSchema: listed as typeof input,
         outputSchema: fromJsonSchema<Arguments>(outputSchema),
-        annotations: toolAnnotations(spec, ctx, readOnly),
+        annotations: toolAnnotations(spec, readOnly),
         ...(marked && { _meta: { "anthropic/requiresUserInteraction": true } }),
       },
       async (args, request) => {
@@ -813,13 +763,7 @@ function createServer(
         const runs: StartedRun[] = [];
         // The task is kept under the state directory of the settings the call read.
         let stateDir = ctx.settings.stateDir;
-        // Whether the call can spend is read from the settings the call itself reads (a hosted
-        // embedder makes search_index paid); a task-capable client gets a task for it.
-        if (
-          era === "modern" &&
-          declaresTasksExtension(request) &&
-          (await paidNow(spec, ctx, callArgs))
-        ) {
+        if (era === "modern" && declaresTasksExtension(request) && isPaid(spec)) {
           // The task asks any form itself: a form kept for a repeat of a running answer is spent.
           lateForms(codec).delete(formKey);
           const created = await tasksExt.create(request);
@@ -985,12 +929,7 @@ export async function serveMcp(
       createServer(
         ctx,
         codec,
-        new TreeServer(
-          dir,
-          ctx.settings.stateDir,
-          options.readOnly ? undefined : searchRunner(ctx, dir),
-          ctx.extensions,
-        ),
+        new TreeServer(dir, ctx.settings.stateDir, ctx.extensions),
         era,
         store,
         options.readOnly,

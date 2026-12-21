@@ -183,7 +183,7 @@ function checkShownLines(details: Record<string, unknown>): void {
  */
 export function checkChange(
   change: SettingsChange,
-  settings: Pick<Settings, "providers" | "stateDir" | "environment" | "search"> & {
+  settings: Pick<Settings, "providers" | "stateDir" | "environment"> & {
     storage?: { stores: Record<string, unknown> };
   },
   proposedIn?: ProposedIn,
@@ -378,7 +378,7 @@ export interface ProposedIn {
  */
 function checkAllow(
   allow: readonly AllowedVariable[],
-  settings: Pick<Settings, "providers" | "environment" | "search">,
+  settings: Pick<Settings, "providers" | "environment">,
   proposedIn: ProposedIn | undefined,
 ): void {
   for (const entry of allow) {
@@ -1026,7 +1026,6 @@ export async function applySettingsChange(
       providers: now.providers,
       stateDir: settings.stateDir,
       environment: { allow: now.allowedEnvironment },
-      search: settings.search,
       storage: now.storage,
     },
     proposedIn,

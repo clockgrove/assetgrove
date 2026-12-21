@@ -3,7 +3,7 @@
  * as displayed. The one place that decides it, so no caller keeps its own copy:
  *
  * - Every loader of a developer's image goes through `sentImage` (`loadReference`,
- *   `readSourceImage`, the near-match search, `search find --like`, `materials --albedo`,
+ *   `readSourceImage`, `materials --albedo`,
  *   `request-change`), and so does what a bible or a review record keeps of one.
  * - Every provider call sends each image through `leaving` (src/calls.ts), so library media, which
  *   `import --spec` and `library adopt` take with the bytes a developer gave, leaves clean too.

@@ -189,7 +189,7 @@ export function requireGrants(
  * The roles whose calls read media and make none. A call of any other role, or of an operation no
  * table names, counts as generating from the media.
  */
-const READING_ROLES = new Set(["vision", "decisions", "planning", "embeddings"]);
+const READING_ROLES = new Set(["vision", "decisions", "planning"]);
 
 /**
  * Throws a LicenseError when the provenance's third-party origin has terms that do not allow its

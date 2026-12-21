@@ -110,7 +110,6 @@ function runFields(plan: WorkPlan, reused: boolean): Record<string, unknown> {
     runDir: plan.runDir,
     digest: plan.digest,
     reused,
-    ...(plan.nearMatches !== undefined && { nearMatches: plan.nearMatches }),
   };
 }
 
@@ -135,7 +134,6 @@ export function spendShown(
     options?: Record<string, unknown>;
   },
   candidates?: number,
-  nearMatches?: WorkPlan["nearMatches"],
 ): {
   summary: string;
   question: string;
@@ -164,21 +162,13 @@ export function spendShown(
   return {
     question,
     points,
-    summary:
-      (regions
-        ? `${summary}; regions: ${regions.map((r, i) => `${i + 1}) ${r}`).join("; ")}`
-        : summary) +
-      (nearMatches !== undefined && nearMatches.matches.length > 0
-        ? `; existing picked assets to look at before spending (ranked closest to the request, not checked as matches): ${nearMatches.matches
-            .map((m, n) => `${n + 1}. ${m.address}${m.title ? ` "${m.title}"` : ""}`)
-            .join(", ")}` +
-          (nearMatches.sheet !== undefined ? `; contact sheet: ${nearMatches.sheet}` : "")
-        : ""),
+    summary: regions
+      ? `${summary}; regions: ${regions.map((r, i) => `${i + 1}) ${r}`).join("; ")}`
+      : summary,
     details: {
       command: body.command,
       jobs: body.jobs,
       ...(candidates !== undefined && { candidates }),
-      ...(nearMatches !== undefined && { nearMatches }),
       ...(regions && { regions }),
       forecastUsd: body.forecastUsd,
       capUsd: body.capUsd,
@@ -210,7 +200,7 @@ export function spendRequest(command: string, round: number, plan: WorkPlan): Ki
   return {
     kind: "spend",
     id: plan.digest,
-    ...spendShown(plan.digest, body, plan.candidates, plan.nearMatches),
+    ...spendShown(plan.digest, body, plan.candidates),
     body,
   };
 }

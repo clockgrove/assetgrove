@@ -483,7 +483,6 @@ Scores a set, any `asset://` folder, and reports each score's spread. Informs on
 - `sfx` members with a WAV, grouped by subject, get `loudness`: each within `audio.setSpreadLu` (default 2 LU) of the set's median. Free. Other audio is not judged.
 - `--bible` defaults to the project's `.assetgrove/art-direction/BIBLE.md`.
 - Writes `audit.json` and `audit-sheet.png` only into its run directory.
-- With the search package, `outliers` is the set's free embedding ranking.
 
 MCP tool: `audit`, arguments `set`, `checks`, `bible`, `target`, `cap`, `workItem`, `runs`, `round`.
 

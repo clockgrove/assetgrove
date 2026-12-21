@@ -12,7 +12,6 @@ import type { Route } from "../routes.ts";
 import { chooseStyleReferences, localStyleAssets } from "../style-references.ts";
 import { localMarkOf } from "../local-use.ts";
 import type { RefusedLocalImage } from "../local-use.ts";
-import { nearMatchesFor, subjectReferencePaths } from "../search/near-match.ts";
 import {
   leftOutImages,
   planJobs,
@@ -20,7 +19,7 @@ import {
   savePlan,
   withoutLocalStyle,
 } from "../planning.ts";
-import type { GenerationBrief, SavedPlan } from "../planning.ts";
+import type { SavedPlan } from "../planning.ts";
 import { planningContext, providerSet, spendLedger } from "../providers/index.ts";
 import {
   DRY_RUN_PROPERTY,
@@ -108,7 +107,6 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   // too, with its readings, and its second call when the compiler can write model-written text.
   const compiles = forecast.jobs.some((j) => j.operation === "compiler");
   const jobs = forecast.jobs;
-  const queryPaths = await subjectReferencePaths(spec, args.bible);
   const doc = await loadBible(args.bible);
   // A strip's planned call edits the approved key pose, which takes no style references.
   const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
@@ -119,8 +117,6 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     operations: strip ? [] : ["planned"],
     routes: { planned: providers.routes.still as Route },
     stateDir: ctx.settings.stateDir,
-    queryPaths,
-    ctx,
     own: strip ? [] : await plannedReferenceHashes(doc, spec.value, spec.dir),
   });
   // A local image is neither sent nor read into the request: it is listed in the result instead.
@@ -135,14 +131,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     ...forecast.reads,
     ...choice.reads,
   };
-  const near = await nearMatchesFor(
-    spec.value,
-    queryPaths,
-    ctx,
-    args.brief ? (await readJson<GenerationBrief>(args.brief)).value : undefined,
-  );
   const work: WorkPlan = await buildWorkPlan(planCommand, args, {
-    near,
     ...(choice.plan !== undefined && { styleReferences: choice.plan }),
     inputs: ["spec", "bible", "profile", "brief", "runOptions", "template"],
     reads,

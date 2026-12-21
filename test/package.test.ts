@@ -158,6 +158,8 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       assert.equal(manifest.peerDependencies[sdk], manifest.devDependencies[sdk]);
     }
     assert.equal(existsSync(join(install, "node_modules/@aws-sdk")), false);
+    for (const dependency of ["@lancedb", "@huggingface", "onnxruntime-node"])
+      assert.equal(existsSync(join(install, "node_modules", dependency)), false);
     const installed = join(install, "node_modules/@clockgrove/assetgrove");
     if (prebuilt) {
       // The installed package directory holds exactly the tarball's files.
@@ -294,27 +296,6 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       rig.previewsSkipped?.[0]?.reason.includes(`npm install -D ${peer}`),
       JSON.stringify(rig),
     );
-
-    // Core works without search: installed alone, find exits 2 extension_unavailable, naming
-    // the package that would fill the slot. The fixture's settings list no extension.
-    await assert.rejects(
-      exec(process.execPath, ["--no-experimental-strip-types", bin, "find", "lantern", "--json"], {
-        cwd: install,
-        env,
-      }),
-      (error: { code?: number; stdout?: string }) => {
-        assert.equal(error.code, 2);
-        const found = JSON.parse(error.stdout ?? "") as {
-          ok: boolean;
-          error: { code: string; message: string };
-        };
-        assert.equal(found.ok, false);
-        assert.equal(found.error.code, "extension_unavailable");
-        assert.match(found.error.message, /@clockgrove\/assetgrove-search/);
-        return true;
-      },
-    );
-    assert.equal(existsSync(join(install, "node_modules/@clockgrove/assetgrove-search")), false);
 
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     const version = await run(["--version"]);

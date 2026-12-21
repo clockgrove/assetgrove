@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
+import { fileStore } from "./fixtures/storage-target.ts";
 import { Client } from "@modelcontextprotocol/client";
 import {
   bindingOf,
@@ -115,7 +116,6 @@ test("a proxy without a scheme and a host is never bound: its port would be lost
             providers: { "vercel-ai-gateway": {} },
             stateDir: tmpdir(),
             environment: { allow: [] },
-            search: undefined,
           },
           { env: { ...env, ...HELD_KEY } },
         ),
@@ -183,7 +183,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
 const HELD_KEY = { VERCEL_AI_GATEWAY_API_KEY: `agk-synthetic-${"0123456789abcdef"}` };
 
 /** A settings file outside every repository, allowing the given variables. */
-async function settings(allow: AllowedVariable[], search?: object): Promise<string> {
+async function settings(allow: AllowedVariable[], storage?: object): Promise<string> {
   const dir = realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-environment-")));
   const path = join(dir, "settings.json");
   await writeFile(
@@ -193,7 +193,7 @@ async function settings(allow: AllowedVariable[], search?: object): Promise<stri
       providers: { "vercel-ai-gateway": {} },
       environment: { allow },
       caps: { runUsd: 20, dailyUsd: 100 },
-      ...(search && { search }),
+      ...(storage && { storage }),
     }),
   );
   return path;
@@ -589,14 +589,20 @@ test("spend check and spend reconcile refuse a refused environment before any pr
   }
 });
 
-const s3Search = {
-  store: {
-    uri: "s3://synthetic-bucket/index",
-    credentialsEnv: { accessKeyId: "SYNTHETIC_ID", secretAccessKey: "SYNTHETIC_SECRET" },
-  },
-};
-
-test("an AWS variable that can redirect index data is refused with an s3 store unless environment.allow lists it", async () => {
+test("an AWS variable that can redirect media is refused with an s3 store unless environment.allow lists it", async () => {
+  const { storage } = fileStore(realpathSync(await mkdtemp(join(tmpdir(), "assetgrove-env-"))));
+  const s3Storage = {
+    ...storage,
+    stores: {
+      ...storage.stores,
+      backup: {
+        uri: "s3://synthetic-bucket/media",
+        access: "read",
+        auth: { kind: "keys", env: { id: "SYNTHETIC_ID", secret: "SYNTHETIC_SECRET" } },
+      },
+    },
+  };
+  const args = ["storage", "whoami", "--json"];
   for (const [name, value] of [
     ["AWS_ENDPOINT_URL", "https://store.example"],
     ["AWS_PROFILE", "synthetic"],
@@ -604,41 +610,22 @@ test("an AWS variable that can redirect index data is refused with an s3 store u
     const env: NodeJS.ProcessEnv = {
       ...cleanEnv(),
       [name]: value,
-      ASSETGROVE_CONFIG: await settings([], s3Search),
+      ASSETGROVE_CONFIG: await settings([], s3Storage),
     };
-    const refused = await cli(await stageArgs(), { env });
+    const refused = await cli(args, { env });
     assert.equal(refused.code, 2, refused.stderr);
     assert.equal(JSON.parse(refused.stdout).error.code, "settings_invalid");
     assert.match(refused.stdout, new RegExp(`${name}\\b[^,]* is set`));
 
-    const unconfigured = await cli(await stageArgs(), {
-      env: { ...env, ASSETGROVE_CONFIG: await settings([]) },
+    const unconfigured = await cli(args, {
+      env: { ...env, ASSETGROVE_CONFIG: await settings([], storage) },
     });
     assert.equal(unconfigured.code, 0, unconfigured.stderr);
 
-    const allowed = await cli(await stageArgs(), {
-      env: { ...env, ASSETGROVE_CONFIG: await settings([bindingOf(name, value)!], s3Search) },
+    const allowed = await cli(args, {
+      env: { ...env, ASSETGROVE_CONFIG: await settings([bindingOf(name, value)!], s3Storage) },
     });
     assert.equal(allowed.code, 0, allowed.stderr);
-  }
-});
-
-test("a gs:// or az:// store refuses an unallowed proxy with no key held: its index data and credentials could be redirected", async () => {
-  for (const store of [
-    { uri: "gs://synthetic-bucket/index", credentialsEnv: { serviceAccountKey: "SYNTHETIC_SA" } },
-    {
-      uri: "az://synthetic-container/index",
-      credentialsEnv: { accountName: "SYNTHETIC_ACCOUNT", accountKey: "SYNTHETIC_KEY" },
-    },
-  ]) {
-    const env: NodeJS.ProcessEnv = {
-      ...cleanEnv(),
-      HTTPS_PROXY: "http://proxy.invalid:3128",
-      ASSETGROVE_CONFIG: await settings([], { store }),
-    };
-    const dry = await cli(await stageArgs(), { env });
-    assert.equal(dry.code, 2, `${store.uri}: ${dry.stdout}`);
-    assert.equal(JSON.parse(dry.stdout).error.code, "settings_invalid");
   }
 });
 
@@ -658,7 +645,6 @@ test("an allowance is checked against the adapters the context loaded: a pack pr
     providers: { mine: { adapter: "keyed:paint" } },
     stateDir: tmpdir(),
     environment: { allow: [] },
-    search: undefined,
   };
   const change = { allowEnvironment: [bindingOf("HTTPS_PROXY", env.HTTPS_PROXY)!] };
   assert.throws(() => checkChange(change, settingsOf, { env }), /not refused here/);
@@ -675,19 +661,19 @@ const uses = (
   envUses(
     {
       providers,
-      ...(uri && { search: { store: { uri } } }),
+      ...(uri && { storage: { stores: { media: { uri } } } }),
     } as unknown as Parameters<typeof envUses>[0],
     keysHeld,
   );
 
-test("AWS variables are refused only with an s3:// search store", () => {
+test("AWS variables are refused only with an s3:// store", () => {
   for (const name of ["AWS_REGION", "AWS_PROFILE", "AWS_ACCESS_KEY_ID"]) {
     const env = { [name]: "synthetic" };
     assert.deepEqual(refusedVariables([], env, uses(undefined, {})), []);
-    assert.deepEqual(refusedVariables([], env, uses("gs://bucket/index", {})), []);
-    assert.deepEqual(refusedVariables([], env, uses("s3://bucket/index", {})), [name]);
+    assert.deepEqual(refusedVariables([], env, uses("file:///media", {})), []);
+    assert.deepEqual(refusedVariables([], env, uses("s3://bucket/media", {})), [name]);
     assert.deepEqual(
-      refusedVariables([bindingOf(name, "synthetic")!], env, uses("s3://bucket/index", {})),
+      refusedVariables([bindingOf(name, "synthetic")!], env, uses("s3://bucket/media", {})),
       [],
     );
     assert.deepEqual(refusedVariables([], env), [name], "no uses fails closed");
@@ -717,8 +703,7 @@ test("TLS and proxy variables are refused whatever is configured while a key is 
   const env = { HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca.pem" };
   const both = ["NODE_EXTRA_CA_CERTS", "HTTPS_PROXY"];
   assert.deepEqual(refusedVariables([], env, uses(undefined, {})), both);
-  for (const uri of ["s3://bucket/index", "gs://bucket/index", "az://container/index"])
-    assert.deepEqual(refusedVariables([], env, uses(uri, {}, false)), both, uri);
+  assert.deepEqual(refusedVariables([], env, uses("s3://bucket/media", {}, false)), both);
   assert.deepEqual(refusedVariables([], env, uses(undefined, { anthropic: {} }, false)), []);
   assert.deepEqual(
     refusedVariables(

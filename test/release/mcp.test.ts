@@ -211,10 +211,7 @@ before(async () => {
 
 test("tools/list names equal the registry's tool names and no tool takes a CLI-only argument", async () => {
   const { tools } = await server.listTools();
-  // With no extension filling the search slot, the search-only commands have no tool.
-  const expected = commands.flatMap((c) =>
-    c.tool === null || c.requires === "search" ? [] : [c.tool],
-  );
+  const expected = commands.flatMap((c) => (c.tool === null ? [] : [c.tool]));
   assert.deepEqual(tools.map((t) => t.name).sort(), [...expected].sort());
   assert.ok(!expected.includes("mcp"));
   for (const tool of tools) {
@@ -1465,18 +1462,10 @@ export default {
   { tool: "disclosure", prepare: async () => ({ root: work }) },
 ];
 
-// The search-only tools are compared in test/search-commands.test.ts, with a slot loaded,
-// extensions_setup, which needs a pack with a setup, in the search package's test/core.test.ts,
-// and extensions_add, which reads a package registry, in test/release/extensions-add.test.ts.
+// extensions_setup needs a pack with setup. Compare extensions_add, which reads a package registry, in test/release/extensions-add.test.ts.
 const compared = new Set(
   commands
-    .filter(
-      (c) =>
-        c.tool !== null &&
-        c.requires !== "search" &&
-        c.tool !== "extensions_setup" &&
-        c.tool !== "extensions_add",
-    )
+    .filter((c) => c.tool !== null && c.tool !== "extensions_setup" && c.tool !== "extensions_add")
     .map((c) => c.tool as string),
 );
 // One server per scripted provider; the shared one serves every row that names none.

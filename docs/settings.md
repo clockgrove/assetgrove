@@ -48,23 +48,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `promptPolicy`: `allow`: allow terms. `cuts`: measured cuts by `<adapter>:<model>` ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 - `contentCredentials`: `certificate`, `privateKey`. See [Content credentials](#content-credentials). Default: a development certificate.
 - `storage`: `store`, `stores`, `repositories`, `fetch`, `cache.maxBytes` (least recently used unpinned objects go first) and `lfs.access` (`read`) ([storage.md](storage.md)). Default: no store; every repository not public.
-- `search`: see [Search](#search).
 - `confirmedBy.<path>`: who confirmed a written field: `method`, `at`, `client`; `approver`, `url` for `github`.
-
-### Search
-
-Present, `search` defaults to `embedder: "local"`, `model: "siglip2-base"`, `candidates: true`, `nearMatch: true` and `folders: []`. The local store is always `<stateDir>/search`.
-
-- `embedder`: `local`, `scripted` (tests) or `route` (hosted, below).
-- `folders`: absolute folders whose images are indexed beside the library.
-- `store.uri`: a shared remote store, `s3://`, `gs://` or `az://`.
-- `store.options`: only `endpoint` (https, no user name, password or query) and `region`.
-- `store.credentialsEnv` (required): the variables that hold the credentials. `s3://` takes `accessKeyId`, `secretAccessKey` and optional `sessionToken`; `gs://` takes `serviceAccountKey` (the key JSON); `az://` takes `accountName` and `accountKey`.
-- `store.writer`: `true` on the one machine that builds the shared index. Default `false`, read-only here.
-
-The store gets only the named credentials, never ones found on the machine. A named variable that is unset exits 2 `settings_invalid`.
-
-**Hosted embeddings** (`embedder: "route"`) go through the `embeddings` role (or `routes.embed`), whose adapter needs the `embed` capability. On the gateway only a Google multimodal model, such as `google/gemini-embedding-2`, qualifies. The provider receives every indexed image and every query, and `search index` and `find` become paid requests ([search commands](../packages/assetgrove-search/skills/assetgrove-search/references/commands.md)). `find --outliers` is paid under every embedder, for its `style-outlier` decisions. An index built by another embedder exits 2 `embedder_changed` until `search index --rebuild`.
 
 ## Content credentials
 
@@ -156,10 +140,9 @@ Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Tripo, 
 | `image`                       | `still`, `sheet`                                                                                                                                                                                                                                                                                                           | image               |
 | `edit`                        | `edit`, `lookdev`, `turnaround`, `fix`                                                                                                                                                                                                                                                                                     | edit                |
 | `vision`                      | `vision`, `lookdev-locate`, `lookdev-groom`, `lookdev-markings`, `identity-cast`, `identity-check`, `material-qa`                                                                                                                                                                                                          | vision              |
-| `decisions`                   | `identity`, `flicker`, `holes`, `fix-scale`, `prompt-policy`, `brief-policy`, `reference-view`, `model3d-facing`, `lookdev-marking`, `bible-staleness`, `motion-template`, `style-outlier`, `cutout`, `landmark`, `handedness`, `sheet-blob`, `style-verdict`, `brief-clamp`, `ui-asset`, `map-flicker`, `clip-map`, `turnaround-subject` | decide              |
+| `decisions`                   | `identity`, `flicker`, `holes`, `fix-scale`, `prompt-policy`, `brief-policy`, `reference-view`, `model3d-facing`, `lookdev-marking`, `bible-staleness`, `motion-template`, `cutout`, `landmark`, `handedness`, `sheet-blob`, `style-verdict`, `brief-clamp`, `ui-asset`, `map-flicker`, `clip-map`, `turnaround-subject` | decide              |
 | `planning`                    | `compiler`                                                                                                                                                                                                                                                                                                                 | vision              |
 | `model3d`, `rig3d`, `clips3d` | the operation of the same name                                                                                                                                                                                                                                                                                             | model, rig, animate |
-| `embeddings`                  | `embed`                                                                                                                                                                                                                                                                                                                    | embed               |
 | `audio`                       | `audio`                                                                                                                                                                                                                                                                                                                    | audio               |
 | `video`                       | `video` ([sheet-import.md](sheet-import.md#the-video-route))                                                                                                                                                                                                                                                               | video               |
 
@@ -172,9 +155,9 @@ An operation's route is `routes.<operation>`, else `roles.<role>`, else the defa
 - `tripo`: `model3d`, `rig3d`, `clips3d`.
 - `stability`, `elevenlabs`: `audio`.
 - `openai-compatible`: none.
-- `scripted`: all but `embed`, only where no other configured provider has a default.
+- `scripted`: all roles, only where no other configured provider has a default.
 
-No adapter routes `embed`; set `roles.embeddings`. The models are in [models.md](models.md#default-routes).
+The models are in [models.md](models.md#default-routes).
 
 Two or more configured providers with a default for one operation, and neither field set: reading that route exits 2 `settings_invalid`, naming the providers and field. `init --providers` returns the entries (`suggestedRoles`, `suggestedRoutes`): Anthropic before the gateway needs `roles.vision`, `roles.decisions` and `roles.planning`; the gateway beside Tripo, nothing. A route whose provider lacks the role's capability exits 2 `route_unavailable` before any reservation.
 
@@ -298,11 +281,11 @@ With `spend` delegated, the spend tools are not marked `anthropic/requiresUserIn
 
 Only `ASSETGROVE_WORK_ITEM` steers spend; adapters read only key variables.
 
-These variables can redirect a key or index data, or unwrap its TLS; a set one exits 2 `settings_invalid` unless `environment.allow` allows its value:
+These variables can redirect a key or store data, or unwrap its TLS; a set one exits 2 `settings_invalid` unless `environment.allow` allows its value:
 
 - While a provider key is set (never with `keyAttached`) or the store is remote: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
 - With that key: `ANTHROPIC_BASE_URL` for `anthropic`, `OPENAI_BASE_URL` for `openai`.
-- With an `s3://` search store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
+- With an `s3://` store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
 
 Allow only what a proxy or CA needs: whoever runs it can read the key. The refusal's `error.fix` opens one form showing each value the server sees.
 
