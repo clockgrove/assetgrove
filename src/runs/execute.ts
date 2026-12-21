@@ -18,7 +18,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { checkStoreEnvironment } from "../commands/context.ts";
+import { resolveRunStores, StorageError } from "../storage.ts";
+import { checkpointRun } from "./archive.ts";
 import { CONTACT_SHEET_FILE } from "../contact.ts";
 import { previewFields, runPreviews } from "../previews.ts";
 import type { Outcome, RunContext } from "../commands/types.ts";
@@ -58,6 +61,37 @@ import type { RunScope } from "./journal.ts";
 import { RunInProgressError, acquireRunLock } from "./lock.ts";
 
 export const STATE_FILE = "state.json";
+
+function runArchive(ctx: RunContext, runDir: string, runId: string) {
+  const storage = ctx.settings.storage;
+  const failures: { record: string; code: string }[] = [];
+  if (storage?.runs?.archive !== "automatic") return { failures };
+  // Concurrent provider answers share a single chain of snapshots under the run lock.
+  let pending = Promise.resolve();
+  function checkpoint(record: string, dir?: string) {
+    if (dir !== undefined && resolve(dir) !== resolve(runDir)) return Promise.resolve();
+    pending = pending.then(async () => {
+      try {
+        checkStoreEnvironment(ctx);
+        const stores = resolveRunStores(
+          storage!,
+          ctx.settings.stateDir,
+          resolve("."),
+          runId,
+          ctx.env,
+        );
+        await checkpointRun(runDir, stores);
+      } catch (error) {
+        failures.push({
+          record,
+          code: error instanceof StorageError ? error.code : "storage_failed",
+        });
+      }
+    });
+    return pending;
+  }
+  return { failures, checkpoint };
+}
 
 export type RunStatus = "running" | "finished" | "failed";
 
@@ -465,10 +499,13 @@ export async function executeRun(options: {
     await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
 
+    const { failures, checkpoint } = runArchive(ctx, plan.runDir, runId);
+    await checkpoint?.(STATE_FILE);
     const progress = progressReporter(plan, ctx);
     const journal = new Journal(plan.runDir, runId);
     const scope: RunScope = {
       journal,
+      ...(checkpoint && { checkpoint }),
       onCall: progress.onCall,
       ...(ctx.signal !== undefined && { signal: ctx.signal }),
       ...(confirmation && { clearance: { digest: plan.digest, record: confirmation } }),
@@ -534,18 +571,25 @@ export async function executeRun(options: {
           contactSheet: CONTACT_SHEET_FILE,
         }),
       });
+      await checkpoint?.(RUN_RECORD_FILE);
     }
-    await recordLocalImages(plan.runDir, localReads());
+    const images = localReads();
+    await recordLocalImages(plan.runDir, images);
+    if (images.length) await checkpoint?.(RUN_RECORD_FILE);
     if (reconcileCtx !== undefined && reconcile !== undefined) {
       const entries = await reconciled(reconcileCtx, reconcile);
       await recordReconcile(plan.runDir, entries);
+      await checkpoint?.(RUN_RECORD_FILE);
       for (const e of entries)
         if (isHeld(e))
           ctx.log(
             `spend hold ${e.holdId}: ${e.why}; paid runs are refused until it is acknowledged`,
           );
     }
-    if (confirmation) await recordConfirmation(plan.runDir, confirmation);
+    if (confirmation) {
+      await recordConfirmation(plan.runDir, confirmation);
+      await checkpoint?.(RUN_RECORD_FILE);
+    }
     const ok = outcome.exitCode === 0;
     // A finished run consumes its confirmation: it pays for no further run.
     if (ok && confirmation)
@@ -565,6 +609,11 @@ export async function executeRun(options: {
         outcome: { exitCode: outcome.exitCode, fields: outcome.fields, human: outcome.human },
       }),
     });
+    await checkpoint?.(STATE_FILE);
+    if (failures.length) {
+      outcome.fields["archiveFailures"] = failures;
+      ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
+    }
     return outcome;
   } finally {
     lock.release();

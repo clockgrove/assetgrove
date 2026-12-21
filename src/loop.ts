@@ -804,6 +804,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       log(`candidate ${index + 1}/${requested}: failed: ${message}`);
     } finally {
       recordSpend(run, budget);
+      if (currentRunScope()?.checkpoint && !refused) await writeRun(runDir, run);
     }
   }
   if (fatal !== undefined) await refuse(fatal.index, fatal.error);
@@ -857,6 +858,7 @@ export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
   const target = run.target ?? targetOf(run.profile);
   const record = target === undefined ? run : { ...run, target };
   await writeFile(join(runDir, RUN_FILE), `${JSON.stringify(record, null, 2)}\n`);
+  await currentRunScope()?.checkpoint?.(RUN_FILE, runDir);
 }
 
 export async function readRun(runDir: string): Promise<RunRecord> {
