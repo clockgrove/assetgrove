@@ -6,6 +6,12 @@
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { ConfirmationError } from "../approvals.ts";
+import { gateOf, requireConfirmation } from "../confirm/index.ts";
+import { inventory } from "../runs/inventory.ts";
+import { removeRuns } from "../runs/remove.ts";
+import { pruneRequest } from "./storage.ts";
+import type { RunContext } from "./types.ts";
 import { fetchRun, pushRun } from "../runs/archive.ts";
 import { EMPTY_STORAGE, resolveRunStores } from "../storage.ts";
 import { checkStoreEnvironment } from "./context.ts";
@@ -118,7 +124,18 @@ function line(r: RunSummary): string {
   return `${r.runId}  ${r.command ?? "?"}  ${r.status}  ${r.calls} call(s)${cost}`;
 }
 
+function archiveOptions(ctx: RunContext) {
+  checkStoreEnvironment(ctx);
+  return {
+    settings: ctx.settings.storage ?? EMPTY_STORAGE,
+    stateDir: ctx.settings.stateDir,
+    targetDir: resolve("."),
+    env: ctx.env,
+  };
+}
+
 interface RunsListArgs {
+  remote?: boolean;
   runs?: string;
 }
 
@@ -128,18 +145,94 @@ export const runsListCommand = defineCommand<RunsListArgs>({
   summary: "list the runs in the runs directory and where each stands",
   details: `Lists every run directory (r-<16 hex of the request digest>) under --runs: its command,
 digest, status (running, finished, failed, or interrupted when the process running it is gone),
-times, attempts and how many calls its journal holds. Spends nothing and writes nothing.`,
+times, attempts and how many calls its journal holds. With --remote, lists archived runs instead,
+including the latest snapshot time, bytes, candidate count, pick status and missing objects.
+Spends nothing and writes nothing.`,
   input: {
     type: "object",
-    properties: { runs: RUNS_DIR_PROPERTY },
+    properties: {
+      runs: RUNS_DIR_PROPERTY,
+      remote: { type: "boolean", description: "list the configured run archive" },
+    },
     additionalProperties: false,
   },
   effect: { readOnly: true, spends: "never", writes: "none" },
-  async run(args) {
+  async run(args, ctx) {
+    if (args.remote) {
+      if (args.runs !== undefined) throw new InputError("--remote cannot be combined with --runs");
+      const runs = (await inventory(archiveOptions(ctx))).runs.map((run) => run.summary);
+      const human =
+        runs
+          .map(
+            (r) =>
+              `${r.runId} ${r.archivedAt} ${r.bytes} bytes, ${r.candidates} candidates, ${r.picked ? "picked" : "unpicked"}${r.incomplete ? ", incomplete" : ""}`,
+          )
+          .join("\n") || "no archived runs";
+      return { exitCode: 0, fields: { runs }, human };
+    }
     const runsDir = resolve(args.runs ?? DEFAULT_RUNS);
     const runs = listRuns(runsDir);
     const human = runs.length === 0 ? `no runs in ${runsDir}` : runs.map(line).join("\n");
     return { exitCode: 0, fields: { runsDir, runs }, human };
+  },
+});
+
+export const runsRemoveCommand = defineCommand<{ run?: string; before?: string; apply?: string }>({
+  name: "runs remove",
+  tool: "runs_remove",
+  summary: "report archived runs and exclusive media or apply a confirmed removal report",
+  details: `Supply one run ID or --before with a zoned ISO timestamp to report all matching snapshots
+and their exclusive media without deleting anything. --apply <report> requires a person's
+confirmation (exit 8). Without versioning deletion is permanent. Pause uploads while applying.`,
+  input: {
+    type: "object",
+    properties: {
+      run: { type: "string", placeholder: "[<run>]", description: "archived run ID" },
+      before: {
+        type: "string",
+        placeholder: "<time>",
+        description: "select runs last archived before this time",
+      },
+      apply: {
+        type: "string",
+        placeholder: "<report>",
+        description: "apply a saved removal report",
+      },
+    },
+    additionalProperties: false,
+  },
+  positionals: [{ name: "run" }],
+  effect: { readOnly: false, spends: "never", writes: "state" },
+  async run(args, ctx) {
+    const fields = await removeRuns({
+      ...archiveOptions(ctx),
+      ...args,
+      async confirm(summary, body) {
+        try {
+          await requireConfirmation(pruneRequest(body, summary), gateOf(ctx), {
+            person: true,
+            undelegated: true,
+          });
+        } catch (error) {
+          if (error instanceof ConfirmationError && error.code === "github_approval_pending")
+            throw new ConfirmationError("confirmation_required", error.message, error.confirmation);
+          throw error;
+        }
+      },
+    });
+    const lines =
+      "records" in fields
+        ? [
+            `report ${fields.report} for ${fields.store}, versioning ${fields.versioning}, ${fields.bytes} bytes`,
+            ...fields.records.map((r) => `record ${r.runId} ${r.hash} ${r.size} bytes`),
+            ...fields.media.map((m) => `media ${m.hash} ${m.size} bytes`),
+          ]
+        : [
+            `removed ${fields.removed.length} objects from ${fields.store}`,
+            ...fields.skipped.map((s) => `skipped ${s.hash}: ${s.reason}`),
+            ...fields.denied.map((d) => `${d.code} ${d.hash}`),
+          ];
+    return { exitCode: 0, fields, human: lines.join("\n") };
   },
 });
 

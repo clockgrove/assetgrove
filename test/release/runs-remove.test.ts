@@ -1,4 +1,12 @@
-import { stateDir } from "../fixtures/env.ts";
+import { stateDir, writeSettings } from "../fixtures/env.ts";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
+import { confirmCommand } from "../../src/commands/confirm.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { loadSettings } from "../../src/settings.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createS3Adapter } from "@clockgrove/grovestore";
@@ -58,4 +66,79 @@ test("versioned run removal keeps locked objects and media newly referenced duri
   assert.deepEqual(result.denied, [{ hash: locked, code: "storage_denied" }]);
   assert.deepEqual(fake.versions.get(record.path), [record.data]);
   assert.ok(fake.objects.has(key(locked)) && fake.objects.has(key(shared)));
+});
+
+test("runs remove reports by ID and cutoff, then requires a person and preserves shared and library media", async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "remove-")));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const store = (name: string) => ({
+    uri: pathToFileURL(join(root, name)).href,
+    auth: { kind: "local" },
+  });
+  writeSettings({
+    storage: {
+      store: { use: "library" },
+      runs: { use: "archive" },
+      stores: { library: store("library"), archive: store("archive") },
+    },
+  });
+  async function runs(args: string[], code = 0) {
+    const result = await cli(["runs", ...args, "--json"]);
+    assert.equal(result.code, code, result.stdout);
+    return JSON.parse(result.stdout);
+  }
+  const first = "r-0000000000000001",
+    second = "r-0000000000000002";
+  const unique = sha256Hex("unique"),
+    shared = sha256Hex("shared");
+  const blob = (hash: string, name = "archive") => join(root, name, "sha256", hash);
+  mkdirSync(join(root, "library", "sha256"), { recursive: true });
+  writeFileSync(blob(unique, "library"), "unique");
+  for (const run of [first, second]) {
+    const dir = join(root, "local", run);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "run.json"), JSON.stringify({ runId: run }));
+    writeFileSync(join(dir, "common"), "shared");
+    if (run === first) writeFileSync(join(dir, "exclusive"), "unique");
+    await runs(["push", run, "--runs", join(root, "local")]);
+  }
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 5000 });
+  const list = async () =>
+    (await runs(["list", "--remote"])).runs.map((r: { runId: string }) => r.runId);
+  assert.deepEqual(await list(), [first, second]);
+  const single = await runs(["remove", first]);
+  assert.deepEqual(
+    single.records.map((r: { runId: string }) => r.runId),
+    [first],
+  );
+  assert.deepEqual(single.media, [{ hash: unique, size: 6 }]);
+  const both = await runs(["remove", "--before", new Date().toISOString()]);
+  assert.equal(both.records.length, 2);
+  assert.deepEqual(
+    new Set(both.media.map((m: { hash: string }) => m.hash)),
+    new Set([unique, shared]),
+  );
+  const apply = ["remove", "--apply", single.report];
+  const { error } = await runs(apply, 8);
+  assert.equal(error.code, "confirmation_required");
+  assert.deepEqual(await list(), [first, second]);
+  assert.ok(existsSync(blob(unique)));
+  const confirmed = await runCommand(
+    confirmCommand,
+    { id: error.confirmation.id },
+    {
+      settings: loadSettings(),
+      log: () => {},
+      prompt: {
+        method: "tty",
+        confirm: async (request) => request.body?.["report"] === single.report,
+      },
+    },
+  );
+  assert.equal(confirmed.exitCode, 0, confirmed.error?.message);
+  const result = await runs(apply);
+  assert.deepEqual(result.removed, [single.records[0].hash, unique]);
+  assert.deepEqual(await list(), [second]);
+  assert.equal(existsSync(blob(unique)), false);
+  assert.ok(existsSync(blob(shared)) && existsSync(blob(unique, "library")));
 });

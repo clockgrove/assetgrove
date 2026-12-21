@@ -813,7 +813,7 @@ const rows: Row[] = [
       return { run: run!, runs };
     },
   },
-  ...["runs_push", "runs_fetch"].map((tool) => ({
+  ...["runs_push", "runs_fetch", "runs_remove"].map((tool) => ({
     tool,
     prepare: async () => {
       const runs = join(paths.world(), "runs");
@@ -826,6 +826,7 @@ const rows: Row[] = [
           },
         },
       });
+      if (tool === "runs_remove") return { run: run! };
       return { run: run!, runs: tool === "runs_push" ? runs : join(work, "restored") };
     },
   })),
