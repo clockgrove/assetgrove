@@ -116,7 +116,10 @@ function collect(runDir: string): Snapshot {
 }
 
 async function readSnapshot(store: BlobStore, hash: string, runId: string): Promise<Snapshot> {
-  const bytes = await store.get(hash);
+  return parseSnapshot(await store.get(hash), runId);
+}
+
+function parseSnapshot(bytes: Uint8Array, runId: string): Snapshot {
   try {
     return snapshot.parse(JSON.parse(Buffer.from(bytes).toString("utf8")));
   } catch {
@@ -172,6 +175,20 @@ function stagedIds(data: Snapshot, path: string): string[] {
   const record = data.records.find((r) => r.path === path);
   const candidates = record && JSON.parse(record.text)?.candidates;
   return Array.isArray(candidates) ? candidates.map((c) => c.id) : [];
+}
+
+export function inspectSnapshot(bytes: Uint8Array, runId: string) {
+  const data = parseSnapshot(bytes, runId);
+  validate(data, runId);
+  const paths = [RUN_RECORD_FILE, "turnaround.json"];
+  return {
+    parent: data.parent,
+    refs: data.media.map((f) => f.sha256),
+    candidates: paths.flatMap((path) => stagedIds(data, path)),
+    picked: data.records.some(
+      ({ path, text }) => paths.includes(path) && Boolean(JSON.parse(text)?.picked?.candidateId),
+    ),
+  };
 }
 
 async function publishRun(runDir: string, stores: RunStores, automatic: boolean, resuming = false) {
