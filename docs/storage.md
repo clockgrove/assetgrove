@@ -160,7 +160,7 @@ Update local refs first. Prune never fetches. It checks every reachable commit o
 
 Run `assetgrove storage prune --apply <report>` with the same repositories. Check the store, count, total bytes and versioning. A person must confirm the report. Without confirmation the command exits 8 `confirmation_required`, even with delegation or headless settings.
 
-Apply checks history again. It lists removed hashes, skips newly referenced objects and objects written since reporting began, and reports refused deletes individually as `storage_denied`. On versioned S3, removal leaves earlier versions available for recovery. Without versioning, including on a file store, deletion is permanent. Treat unknown versioning as permanent.
+Apply checks Git refs before each removal and rescans changed history. Avoid concurrent commits because a store delete and a Git update cannot be atomic. For file objects, prune checks both modification and status change times to detect backdated writes. It lists removed hashes, skips newly referenced objects and objects written since reporting began, and reports refused deletes individually as `storage_denied`. On versioned S3, removal leaves earlier versions available for recovery. Without versioning, including on a file store, deletion is permanent. Treat unknown versioning as permanent.
 
 ### Prune permissions
 

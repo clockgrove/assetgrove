@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BlobStore, StoreDescription } from "@clockgrove/grovestore";
@@ -9,7 +9,7 @@ import { InputError } from "./errors.ts";
 import { realPathOf } from "./real-path.ts";
 import { resolveStore, StorageError, storeErrorOf, storeNameOf } from "./storage.ts";
 import type { StorageSettings } from "./storage.ts";
-import { pruneHistory } from "./storage-prune-history.ts";
+import { pruneHistory, pruneTips } from "./storage-prune-history.ts";
 
 interface PruneOptions {
   targetDir: string;
@@ -32,6 +32,7 @@ const reportSchema = z.strictObject({
     z.strictObject({
       hash: z.string().regex(hashPattern),
       size: z.number().int().nonnegative(),
+      changedAt: z.number().optional(),
       identity: z.strictObject({
         modifiedAt: z.number(),
         etag: z.string().min(1).optional(),
@@ -86,7 +87,11 @@ function checkBinding(report: Report, current: ReturnType<typeof binding>) {
     throw new InputError("The store, versioning or repositories changed. Run storage prune again.");
 }
 
-async function inventory(store: BlobStore, live: Set<string>): Promise<Report["objects"]> {
+async function inventory(
+  store: BlobStore,
+  live: Set<string>,
+  fileRoot?: string,
+): Promise<Report["objects"]> {
   if (!store.listEntries) denied(store.uri, "list");
   const objects: Report["objects"] = [];
   const seen = new Set<string>();
@@ -95,7 +100,9 @@ async function inventory(store: BlobStore, live: Set<string>): Promise<Report["o
     seen.add(hash);
     let size = 0;
     for await (const chunk of await store.getStream(hash)) size += chunk.byteLength;
-    objects.push({ hash, size, identity });
+    // A rename into sha256/ can preserve an old mtime. Keep the store identity opaque.
+    const changedAt = fileRoot ? (await stat(join(fileRoot, "sha256", hash))).ctimeMs : undefined;
+    objects.push({ hash, size, identity, ...(changedAt === undefined ? {} : { changedAt }) });
   }
   return objects;
 }
@@ -110,16 +117,25 @@ function totals({ objects }: Report) {
   return { count: objects.length, bytes };
 }
 
-async function removeReported(store: BlobStore, report: Report, live: Set<string>, scheme: string) {
+async function removeReported(
+  store: BlobStore,
+  report: Report,
+  liveHashes: () => Promise<Set<string>>,
+  scheme: string,
+) {
   if (!store.removeIf) denied(store.uri, "remove");
   const removed: string[] = [];
   const skipped: { hash: string; reason: string }[] = [];
   const refused: { hash: string; code: "storage_denied" }[] = [];
   // S3 can round LastModified down to the second. Keep the whole ambiguous interval.
   const boundary = scheme === "s3" ? Math.floor(report.started / 1000) * 1000 : report.started;
-  for (const { hash, identity } of report.objects) {
-    if (live.has(hash)) skipped.push({ hash, reason: "referenced" });
-    else if (identity.modifiedAt >= boundary) skipped.push({ hash, reason: "newer" });
+  for (const { hash, identity, changedAt } of report.objects) {
+    if ((await liveHashes()).has(hash)) skipped.push({ hash, reason: "referenced" });
+    else if (
+      identity.modifiedAt >= boundary ||
+      (scheme === "file" && (changedAt === undefined || changedAt >= boundary))
+    )
+      skipped.push({ hash, reason: "newer" });
     else {
       try {
         const result = await store.removeIf(hash, { unchangedSince: identity });
@@ -159,7 +175,11 @@ export async function pruneStore(options: PruneOptions) {
     const current = binding(store, uri, description, history.scope);
     if (apply === undefined) {
       if (unavailable(description, "list")) denied(uri, "list");
-      const entries = await inventory(backend, history.live);
+      const entries = await inventory(
+        backend,
+        history.live,
+        description.scheme === "file" ? fileURLToPath(uri) : undefined,
+      );
       const data = reportSchema.parse({ ...current, started, objects: entries });
       const report = digestOf(data);
       const summary = totals(data);
@@ -197,14 +217,30 @@ export async function pruneStore(options: PruneOptions) {
       consequence,
     };
     await options.confirm(pruneSummary(body), body);
-    const fresh = await pruneHistory(targetDir, repos, settings);
     const checked = await backend.describe();
-    checkBinding(data, binding(store, uri, checked, fresh.scope));
+    const dirs = [targetDir, ...repos];
+    let tips: string | undefined;
+    let live = history.live;
+    async function liveHashes() {
+      const currentTips = pruneTips(dirs);
+      if (tips !== currentTips) {
+        const fresh = await pruneHistory(targetDir, repos, settings);
+        checkBinding(data, binding(store, uri, checked, fresh.scope));
+        if (currentTips !== pruneTips(dirs))
+          throw new StorageError(
+            "storage_failed",
+            "Git refs changed while scanning. Run storage prune again.",
+          );
+        live = fresh.live;
+        tips = currentTips;
+      }
+      return live;
+    }
     if (unavailable(checked, "remove")) denied(uri, "remove");
     return {
       report: apply,
       store,
-      ...(await removeReported(backend, data, fresh.live, checked.scheme)),
+      ...(await removeReported(backend, data, liveHashes, checked.scheme)),
     };
   } catch (error) {
     throw storeErrorOf(error);

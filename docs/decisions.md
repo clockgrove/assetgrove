@@ -184,7 +184,7 @@ Private media goes through GroveStore (`@clockgrove/grovestore`), one store API 
 
 A media store may serve several repositories. Prune checks all locally reachable history in the target and supplied clones, including remote-tracking refs, and refuses incomplete coverage of mapped repositories. A report warns that forks and outside clones are invisible. The runs root is outside this scan.
 
-Prune binds confirmation to a saved report and shows the store, count, bytes and versioning because deletion can be permanent. Neither headless settings nor delegation can answer. Apply checks references again and uses GroveStore’s write identities and guarded removal so a stale report cannot authorize deleting a replacement. It never requests deletion of an earlier S3 version.
+Prune binds confirmation to a saved report and shows the store, count, bytes and versioning because deletion can be permanent. Neither headless settings nor delegation can answer. Apply rechecks refs between removals and rescans changed history. A local rename can preserve modification time, so the report also records file status change time. Apply uses GroveStore’s write identities and guarded removal so a stale report cannot authorize deleting a replacement. It never requests deletion of an earlier S3 version.
 
 ### A store names one auth source, and only a person writes it
 

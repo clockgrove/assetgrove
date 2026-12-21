@@ -1,6 +1,6 @@
 import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -180,9 +180,10 @@ test("prune names a missing mapped repository", async () => {
   assert.ok(error.message.includes(remote));
 });
 
-test("only a person can confirm a permanent file deletion, even with headless settings and delegation", async () => {
+test("only a person can confirm a permanent file deletion, even with headless settings and delegation", async (t) => {
   const { root, put } = await local();
   const a = await put("gone");
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 1000 });
   const { report } = await prune(root);
   const request = await confirm(root, report);
   const { store, count, bytes, versioning, consequence } = request.body!;
@@ -195,13 +196,14 @@ test("only a person can confirm a permanent file deletion, even with headless se
   assert.ok(!existsSync(a.path));
 });
 
-test("apply skips a new commit, a replacement and a write during reporting, and ignores unreported hashes", async () => {
+test("apply skips a new commit, a replacement and a write during reporting, and ignores unreported hashes", async (t) => {
   const { root, put } = await local();
   const live = await put("live");
   const replacement = await put("same");
   const newer = await put("newer");
   await utimes(newer.path, 4102444800, 4102444800);
   const orphan = await put("orphan");
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 1000 });
   const { report } = await prune(root);
   await confirm(root, report);
   const later = await put("later");
@@ -220,6 +222,41 @@ test("apply skips a new commit, a replacement and a write during reporting, and 
     ]),
   );
   for (const object of [live, replacement, newer, later]) assert.ok(existsSync(object.path));
+});
+
+test("apply retains files published after the report boundary with an old mtime", async (t) => {
+  const { root, put } = await local();
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 1000 });
+  const { hash, path } = await put("backdated");
+  const { report } = await prune(root);
+  await confirm(root, report);
+  assert.deepEqual((await prune(root, ["--apply", report])).skipped, [{ hash, reason: "newer" }]);
+  assert.ok(existsSync(path));
+});
+
+test("a pointer committed during the first S3 removal protects the next object", async (t) => {
+  const root = await repo();
+  const fake = fakeS3({ ID: {} });
+  t.after(s3(fake));
+  const first = Buffer.from("first");
+  const next = Buffer.from("next");
+  for (const bytes of [first, next]) fake.objects.set(`bucket/media/sha256/${sha(bytes)}`, bytes);
+  const { report } = await prune(root);
+  await confirm(root, report);
+  const remove = fake.objects.delete.bind(fake.objects);
+  t.mock.method(
+    fake.objects,
+    "delete",
+    (key: string) => {
+      writeFileSync(join(root, "media"), lfsPointerText(sha(next), next.length));
+      commit(root);
+      return remove(key);
+    },
+    { times: 1 },
+  );
+  const applied = await prune(root, ["--apply", report]);
+  assert.deepEqual(applied.removed, [sha(first)]);
+  assert.deepEqual(applied.skipped, [{ hash: sha(next), reason: "referenced" }]);
 });
 
 test("apply refuses a changed report before confirmation", async () => {
