@@ -24,9 +24,10 @@ interface RunStores {
   records: ResolvedStore;
 }
 
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const snapshot = z.strictObject({
   records: z.array(z.strictObject({ path: z.string(), text: z.string() })),
-  media: z.array(z.strictObject({ path: z.string(), sha256: z.string().regex(/^[a-f0-9]{64}$/) })),
+  media: z.array(z.strictObject({ path: z.string(), sha256: digest })),
 });
 type Snapshot = z.infer<typeof snapshot>;
 
@@ -35,13 +36,20 @@ function isRecord(path: string): boolean {
     path === REQUEST_FILE ||
     path === RUN_RECORD_FILE ||
     path === "state.json" ||
+    path === "turnaround.json" ||
+    path === "reconcile-state.json" ||
+    /^reviews\/[^/]+\.review\.json$/.test(path) ||
     /^calls\/(?:validator|[a-f0-9]{64}(?:\.job)?)\.json$/.test(path) ||
     path.endsWith(".provenance.json")
   );
 }
 
 function transient(path: string): boolean {
-  return path === LOCK_FILE || path === `${LOCK_FILE}.takeover` || /\.\d+\.tmp$/.test(path);
+  return (
+    path === LOCK_FILE ||
+    path === `${LOCK_FILE}.takeover` ||
+    /^calls\/(?:validator\.json|[a-f0-9]{64}\.(?:bin|(?:job\.)?json))\.\d+\.tmp$/.test(path)
+  );
 }
 
 function validate({ records, media }: Snapshot, runId: string): void {
@@ -73,7 +81,7 @@ function validate({ records, media }: Snapshot, runId: string): void {
       identified = true;
     }
     if (path === REQUEST_FILE) {
-      const request = z.object({ digest: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(value);
+      const request = z.object({ digest }).safeParse(value);
       if (!request.success || runIdOf(request.data.digest) !== runId) throw invalid;
       identified = true;
     }
@@ -108,7 +116,7 @@ async function snapshotHash(store: BlobStore): Promise<string | undefined> {
   let found: string | undefined;
   for await (const hash of store.list()) {
     if (found && found !== hash)
-      throw new StorageError("storage_failed", "conflicting snapshots for this run");
+      throw new StorageError("storage_failed", "multiple snapshots for this run, select one with --snapshot");
     found = hash;
   }
   return found;
@@ -125,19 +133,26 @@ export async function pushRun(runDir: string, stores: RunStores) {
     const runId = basename(runDir);
     const data = collect(runDir);
     const bytes = Buffer.from(JSON.stringify(data));
-    const records = await stores.records.open();
-    const previous = await snapshotHash(records.store);
-    if (previous && previous !== sha256Hex(bytes))
-      throw new StorageError("storage_failed", `a different snapshot of ${runId} already exists`);
+    const hash = sha256Hex(bytes);
     const result = await pushToStore(
       () => stores.media,
       data.media.map((f) => ({ abs: join(runDir, f.path), sha256: f.sha256 })),
     );
-    if (!previous) {
+    if (result.present.length) {
+      const { store } = await stores.media.open();
+      // GroveStore verifies a stream's hash only when it reaches the end.
+      for (const file of result.present) {
+        await (await store.getStream(file.sha256)).pipeTo(new WritableStream());
+      }
+    }
+    const records = await stores.records.open();
+    if (await records.store.has(hash)) {
+      await records.store.get(hash);
+    } else {
       await records.store.put(bytes);
       await records.publish();
     }
-    return { runId, runDir, ...result };
+    return { runId, runDir, snapshot: hash, ...result };
   } catch (error) {
     throw storeErrorOf(error);
   } finally {
@@ -145,13 +160,15 @@ export async function pushRun(runDir: string, stores: RunStores) {
   }
 }
 
-export async function fetchRun(runDir: string, stores: RunStores) {
+export async function fetchRun(runDir: string, stores: RunStores, selected?: string) {
+  if (selected !== undefined && !digest.safeParse(selected).success)
+    throw new InputError("expected a SHA-256 snapshot digest");
   const runId = basename(runDir);
   if (existsSync(runDir)) throw new InputError(`run directory already exists: ${runDir}`);
   let staging: string | undefined;
   try {
     const { store } = await stores.records.open();
-    const hash = await snapshotHash(store);
+    const hash = selected ?? (await snapshotHash(store));
     if (!hash) throw new StorageError("storage_missing", `no archived run ${runId}`);
     const bytes = await store.get(hash);
     let value: unknown;

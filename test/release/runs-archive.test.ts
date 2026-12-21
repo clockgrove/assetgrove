@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { sha256Hex } from "../../src/library/canonical.ts";
@@ -97,4 +97,49 @@ test("a live lock prevents publishing an unfinished snapshot", async (t) => {
   t.after(() => lock.release());
   await assert.rejects(pushRun(source, stores), { code: "run_in_progress" });
   assert.equal(existsSync(records) || existsSync(blob), false);
+});
+
+test("concurrent pushes of different snapshots remain individually restorable", async (t) => {
+  const { source, dest, stores } = fixture(t);
+  const other = fixture(t);
+  writeFileSync(join(other.source, "run.json"), JSON.stringify({ runId, version: 2 }));
+  const [a, b] = await Promise.all([pushRun(source, stores), pushRun(other.source, stores)]);
+  assert.notEqual(a.snapshot, b.snapshot);
+  await assert.rejects(fetchRun(dest, stores), { code: "storage_failed" });
+  await fetchRun(dest, stores, a.snapshot);
+  await fetchRun(other.dest, stores, b.snapshot);
+  for (const [from, to] of [[source, dest], [other.source, other.dest]] as const)
+    assert.deepEqual(readFileSync(join(to, "run.json")), readFileSync(join(from, "run.json")));
+});
+
+test("archive retains temporary-looking artifacts and omits journal scratch files", async (t) => {
+  const { source, dest, stores } = fixture(t);
+  const scratch = join("calls", hash + ".bin.1.tmp");
+  writeFileSync(join(source, scratch), "unfinished");
+  writeFileSync(join(source, "preview.1.tmp"), bytes);
+  await pushRun(source, stores);
+  await fetchRun(dest, stores);
+  assert.deepEqual(readFileSync(join(dest, "preview.1.tmp")), bytes);
+  assert.equal(existsSync(join(dest, scratch)), false);
+});
+
+test("push refuses corrupt reused media without rewriting it", async (t) => {
+  const { source, stores, blob, records } = fixture(t);
+  mkdirSync(dirname(blob), { recursive: true });
+  writeFileSync(blob, "broken");
+  await assert.rejects(pushRun(source, stores), { code: "storage_checksum" });
+  assert.equal(readFileSync(blob, "utf8"), "broken");
+  assert.equal(existsSync(records), false);
+});
+
+test("turnaround, reconciliation and reviews stay in records alongside JSON media", async (t) => {
+  const { source, stores, dest, blob } = fixture(t);
+  const paths = ["turnaround.json", "reconcile-state.json", "reviews/c1.review.json"];
+  mkdirSync(join(source, "reviews"));
+  for (const path of paths) writeFileSync(join(source, path), "{}\r\n");
+  await pushRun(source, stores);
+  assert.deepEqual(readdirSync(dirname(blob)), [hash]);
+  await fetchRun(dest, stores);
+  for (const path of paths) assert.equal(readFileSync(join(dest, path), "utf8"), "{}\r\n");
+  assert.deepEqual(readFileSync(join(dest, "artifact.json")), bytes);
 });
