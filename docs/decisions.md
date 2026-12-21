@@ -981,11 +981,21 @@ Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarg
 
 **The ratio grows with mesh density.** The same 0.1 body-length drag reads 3.4 on the 430-vertex synthetic and 12.8 on the 13,600-vertex fox, whose seam triangles are smaller. So the limit sits nearer the clean side; a coarse model can still tear under it, and its target can lower `maxAreaStretch`.
 
+### Bone heat follows the mesh
+
+On a thick body, straight-line distances can give five or more bones nearly equal influence over the same patch of skin. Small changes then swap the four bones that move it. Bone heat lets neighbouring vertices share influence along the surface.
+
+At each vertex, depth is `hypot(nearest bone distance, 0.017 body lengths)`. This soft floor keeps a bone touching the skin from pinning one vertex. Heat input tapers to zero 20% of that depth beyond the nearest bone distance. With full cotangent sums the source strength is `2 × area / depth²`, so deeper bones spread heat farther. Mixed Voronoi area uses cotangent dual areas except on obtuse triangles, which give half their area to the obtuse vertex and a quarter to each other vertex.
+
+Cotangent diffusion crosses seams welded by position. Disconnected pieces diffuse independently, but a nearby bone can still seed the wrong piece. The solver runs 80 damped rounds with 0.85 momentum to spread heat faster. Very fine meshes may still fall short of convergence. Stretch QA still checks each written clip.
+
+A joint below the head can seed the neck instead. After local fitting, oriented triangle crossings along lines through the joint locate enclosed intervals. Outside joints move just inside without a travel cap, even when the local search missed the body. Open or inconsistently wound meshes can leave the interior ambiguous. Each reported displacement includes foot placement and all corrections from the scaled template.
+
 ### A joint enters a vertex's four skin weights at zero
 
-glTF carries four joints per vertex, so the rig keeps each vertex's four largest weights. Kept whole and normalised, a joint dropped at one vertex and kept at its neighbour opens a seam: on a 35,000-vertex quadruped a joint jumped by 0.1 to 0.2 between vertices under a millimetre apart, and a gentle idle tore the back 6.3x. The seam is the same size on any mesh while the triangles shrink, so the tear grew with density. So each of the four less the fifth is kept, normalised, and a joint enters or leaves at zero weight: the same idle reads 3.1x.
+glTF carries four joints per vertex, so the rig keeps each vertex's four largest positive weights. Kept whole and normalised, a joint dropped at one vertex and kept at its neighbour opens a seam: on a 35,000-vertex quadruped a joint jumped by 0.1 to 0.2 between vertices under a millimetre apart, and a gentle idle tore the back 6.3x. The seam is the same size on any mesh while the triangles shrink, so the tear grew with density. Subtracting the fifth weight from each of the four before normalising lets a joint enter or leave at zero weight.
 
-Smoothing weighs each edge by the cotangents of the angles facing it, not each neighbour alike, so the diagonal that splits a flat quad weighs nothing. Counted alike, the way quads were split skinned a mirrored body's sides differently, and the continuous four turned that into legs fitted half a degree apart.
+Diffusion weights each edge by the nonnegative cotangents of its opposite angles, so the diagonal splitting a rectangle weighs nothing. Otherwise the diagonal can bias mirrored legs differently. Sole selection keeps every vertex tied at the height cutoff for the lowest tenth, including in each heel-to-toe bin. Breaking ties by vertex order can plant mirrored feet on different corners.
 
 Where five or more joints weigh nearly the same, as on skin far from every bone, the four still change quickly from vertex to vertex, and `stretch-<clip>` measures that as stretch, because the written file stretches there.
 

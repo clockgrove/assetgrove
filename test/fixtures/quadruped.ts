@@ -27,6 +27,7 @@ export interface QuadrupedOptions {
   splayedHindL?: number;
   /** Sides of each tube. */
   segments?: number;
+  thickTorso?: boolean;
   /** `asset.extras` a provider writes into its own file. */
   assetExtras?: Record<string, unknown>;
   /** The way the model faces: +z (default), or +x as Tripo's models do (a root node turns it). */
@@ -321,7 +322,18 @@ export function syntheticQuadruped(options: QuadrupedOptions = {}): Uint8Array {
     [0, 0.32, 0.15],
     [0, 0.34, 0.22],
   ];
-  addTube(mesh, body, taper(body, 0.09, 0.09), sides);
+  if (options.thickTorso) {
+    // 128 rings of 256 vertices: 32,768 vertices on the torso alone.
+    const rings = Array.from({ length: 128 }, (_, i): Vec => [0, 0.36, -0.28 + (0.5 * i) / 127]);
+    addTube(mesh, rings, taper(rings, 0.13, 0.125), 256);
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      mesh.positions[i]! *= 1.6;
+      const n = mesh.normals;
+      [n[i], n[i + 1], n[i + 2]] = unit([n[i]! / 1.6, n[i + 1]!, n[i + 2]!]);
+    }
+  } else {
+    addTube(mesh, body, taper(body, 0.09, 0.09), sides);
+  }
   const neck: Vec[] = [
     [0, 0.34, 0.22],
     [0, 0.38, 0.32],
