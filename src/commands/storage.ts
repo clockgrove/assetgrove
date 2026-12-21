@@ -18,6 +18,7 @@ import {
 import { rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { isStoreError } from "@clockgrove/grovestore";
+import { ConfirmationError } from "../approvals.ts";
 import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { pruneStore, pruneSummary } from "../storage-prune.ts";
@@ -381,8 +382,7 @@ export function pruneRequest(
     id: digestOf(body),
     body,
     summary,
-    question: `Remove ${count} objects (${bytes} bytes) from ${store}?`,
-    facts: [`Versioning ${versioning}. ${consequence}`],
+    question: `Versioning ${versioning}. ${consequence} Remove ${count} objects (${bytes} bytes) from ${store}?`,
     details: { report },
   };
 }
@@ -426,12 +426,29 @@ references and writes again. Without versioning deletion is permanent. No model 
       env: ctx.env,
       apply: args.apply,
       async confirm(summary, body) {
-        await requireConfirmation(pruneRequest(body, summary), gateOf(ctx), {
-          person: true,
-          undelegated: true,
-        });
+        try {
+          await requireConfirmation(pruneRequest(body, summary), gateOf(ctx), {
+            person: true,
+            undelegated: true,
+          });
+        } catch (error) {
+          if (error instanceof ConfirmationError && error.code === "github_approval_pending")
+            throw new ConfirmationError("confirmation_required", error.message, error.confirmation);
+          throw error;
+        }
       },
     });
+    if (
+      "denied" in fields &&
+      fields.denied.length &&
+      !fields.removed.length &&
+      fields.skipped.every(({ reason }) => reason === "referenced" || reason === "newer")
+    )
+      throw new StorageError(
+        "storage_denied",
+        "Every attempted removal was denied.",
+        fields.denied.map(({ hash }) => hash),
+      );
     const lines =
       "objects" in fields
         ? [

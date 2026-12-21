@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { createS3Adapter } from "@clockgrove/grovestore";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
-import type { ConfirmRequest } from "../../src/confirm/prompt.ts";
+import { formMessage, type ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { appendVersion, emptyReview, writeReview } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { lfsPointerText } from "../../src/storage-lfs.ts";
@@ -319,4 +319,49 @@ test("versioned S3 keeps prior bytes and isolated refusals and excludes the runs
   assert.deepEqual(fake.versions.get(key(saved)), [saved]);
   assert.equal(fake.objects.has(key(saved)), false);
   assert.deepEqual(fake.objects.get(key(locked)), locked);
+});
+
+test("a pending GitHub prune approval still requires confirmation", async (t) => {
+  const { root, storage } = await local();
+  writeSettings({
+    storage,
+    githubApproval: { repository: "example/project", approvers: ["person"] },
+  });
+  const { report } = await prune(root);
+  const cwd = process.cwd();
+  process.chdir(root);
+  t.after(() => process.chdir(cwd));
+  t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  const result = await cli(["storage", "prune", "--apply", report, "--json"], {
+    env: {
+      PATH: process.env["PATH"],
+      HOME: root,
+      ASSETGROVE_CONFIG: process.env["ASSETGROVE_CONFIG"],
+      ASSETGROVE_GITHUB_TOKEN: "github_pat_" + "a".repeat(40),
+    },
+  });
+  assert.equal(result.code, 8, result.stdout);
+  const { error } = JSON.parse(result.stdout);
+  assert.equal(error.code, "confirmation_required");
+  assert.equal(error.confirmation.github.repository, "example/project");
+});
+
+test("a blanket DeleteObject denial fails prune apply", async (t) => {
+  const root = await repo();
+  const fake = fakeS3({ ID: { forbid: ["DeleteObject"] } });
+  t.after(s3(fake));
+  for (const data of [Buffer.from("a"), Buffer.from("b")])
+    fake.objects.set(`bucket/media/sha256/${sha(data)}`, data);
+  const { report } = await prune(root);
+  await confirm(root, report);
+  assert.equal((await prune(root, ["--apply", report], 2)).error.code, "storage_denied");
+});
+
+test("a long store name keeps versioning and consequence visible in the prune form", async () => {
+  const { root, storage } = await local();
+  const use = "m".repeat(450);
+  writeSettings({ storage: { store: { use }, stores: { [use]: storage.stores.media } } });
+  const request = await confirm(root, (await prune(root)).report);
+  for (const field of ["store", "versioning", "consequence"])
+    assert.ok(formMessage(request).includes(String(request.body![field])));
 });
