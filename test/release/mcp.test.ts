@@ -33,7 +33,7 @@ import {
   cli as audioCli,
 } from "../fixtures/audio-project.ts";
 import { GAME, fixtureLibrary } from "../fixtures/library.ts";
-import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
+import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { lodModel } from "../fixtures/lod.ts";
 import { quadrupedTemplate, syntheticQuadruped, walkGait } from "../fixtures/quadruped.ts";
@@ -1455,7 +1455,19 @@ export default {
         return { target, profile, asset: "fern-shelter" };
       }
       // fern-shelter is local, which evict refuses; --cache needs no asset.
-      if (tool === "storage_evict") return { target, profile, cache: true };
+      if (tool === "storage_evict") {
+        git(target, [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.test",
+          "commit",
+          "--allow-empty",
+          "-qm",
+          "initial",
+        ]);
+        return { target, profile, cache: true };
+      }
       return { target, profile };
     },
   })),

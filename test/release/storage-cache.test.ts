@@ -614,6 +614,16 @@ test("storage evict of private media deletes the file only once the store holds 
 
 test("storage evict --cache frees unpinned objects the store holds, keeps pinned and unstored ones, prunes LFS and drops the git clone", async () => {
   const a = await privateAsset();
+  git(a.root, [
+    "-c",
+    "user.name=t",
+    "-c",
+    "user.email=t@example.test",
+    "commit",
+    "--allow-empty",
+    "-qm",
+    "initial",
+  ]);
   await rm(join(stateDir, "storage"), { recursive: true, force: true });
   assert.equal((await a.run(["storage", "push"])).error, undefined);
   const obj = (text: string) => {
@@ -922,13 +932,16 @@ test("storage evict --cache refuses a Git LFS whose prune lacks --verify-unreach
   );
   const object = new TextEncoder().encode("cached");
   cachePut(stateDir, new Map([[sha(object), object]]));
-  const path = process.env["PATH"];
-  process.env["PATH"] = `${bin}:${path}`;
+  // Git for Windows puts its bundled git-lfs ahead of PATH. Git checks its exec path first.
+  const previous = process.env["GIT_EXEC_PATH"];
+  process.env["GIT_EXEC_PATH"] = bin;
   let r: Run;
   try {
+    assert.equal(git(p.root, ["lfs", "version"]).split(" ")[0], "git-lfs/3.4.1");
     r = await p.run(["storage", "evict", "--cache"]);
   } finally {
-    process.env["PATH"] = path;
+    if (previous === undefined) delete process.env["GIT_EXEC_PATH"];
+    else process.env["GIT_EXEC_PATH"] = previous;
   }
   assert.equal(r.error?.code, "storage_failed", JSON.stringify(r));
   assert.equal(existsSync(cacheObject(sha(object))), true);
