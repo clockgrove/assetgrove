@@ -11,11 +11,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import type { ModelResult } from "../../src/gateway/provider.ts";
 import type { Script } from "../../src/gateway/scripted.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
 import { stage } from "../../src/loop.ts";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { parseGlb, readAccessor, writeGlb } from "../../src/model3d/glb.ts";
+import { validatorCheck } from "../../src/model3d/qa.ts";
 import { prop3dGenerator } from "../../src/model3d/prop.ts";
 import { PROP_FACING_CHECK } from "../../src/qa/stability.ts";
 import type { StabilityEntry } from "../../src/qa/stability.ts";
@@ -80,10 +82,18 @@ async function world() {
   return { dir, bible };
 }
 
-async function stageProp(choice: string, stability: StabilityEntry[]) {
+async function stageProp(
+  choice: string,
+  stability: StabilityEntry[],
+  changeModel = (glb: Uint8Array): Uint8Array => glb,
+) {
   const w = await world();
   const script: Script = {
     ...script3d,
+    model: (request, index) => {
+      const made = script3d.model!(request, index) as ModelResult;
+      return { ...made, glb: changeModel(made.glb) };
+    },
     facing: () => ({
       answer: { type: "choice", choice, probabilities: { [choice]: 0.9 } },
       costUsd: 0.00003,
@@ -164,4 +174,47 @@ test("a prop is never rejected for facing: an answer the route disagrees with st
   assert.equal(facing["answer"], "-x");
   assert.equal(facing["qualified"], false);
   assert.equal(facing["rotationDeg"], 0);
+});
+
+/** Stores the first mesh's normals as bytes, as Tripo stores tangents (KHR_mesh_quantization). */
+function quantizeNormals(bytes: Uint8Array): Uint8Array {
+  const glb = parseGlb(bytes);
+  const index = glb.json.meshes![0]!.primitives[0]!.attributes["NORMAL"]!;
+  const accessor = glb.json.accessors![index]!;
+  const values = readAccessor(glb, index);
+  const start = Math.ceil(glb.bin.length / 4) * 4;
+  const bin = new Uint8Array(start + accessor.count * 4);
+  bin.set(glb.bin);
+  const packed = new Int8Array(bin.buffer, start);
+  for (let i = 0; i < values.length; i++)
+    packed[Math.floor(i / 3) * 4 + (i % 3)] = Math.round(values[i]! * 127);
+  const bufferView = glb.json.bufferViews!.push({
+    buffer: 0,
+    byteOffset: start,
+    byteLength: accessor.count * 4,
+    byteStride: 4,
+  });
+  Object.assign(accessor, {
+    bufferView: bufferView - 1,
+    byteOffset: 0,
+    componentType: 5120,
+    normalized: true,
+  });
+  delete accessor.min;
+  delete accessor.max;
+  glb.json.extensionsUsed = [...(glb.json.extensionsUsed ?? []), "KHR_mesh_quantization"];
+  glb.json["extensionsRequired"] = ["KHR_mesh_quantization"];
+  return writeGlb({ json: glb.json, bin });
+}
+
+test("a quantized model from the provider is staged with plain vertex data, which Godot can import", async () => {
+  const { run, runDir } = await stageProp("unclear", [QUALIFIED], quantizeNormals);
+  const bytes = new Uint8Array(await readFile(join(runDir, run.candidates[0]!.file)));
+  const glb = parseGlb(bytes);
+  assert.equal(glb.json["extensionsRequired"], undefined);
+  assert.ok(!glb.json.extensionsUsed?.includes("KHR_mesh_quantization"));
+  const normal = glb.json.meshes![0]!.primitives[0]!.attributes["NORMAL"]!;
+  assert.equal(glb.json.accessors![normal]!.componentType, 5126);
+  const check = await validatorCheck(bytes);
+  assert.ok(check.passed, check.reason);
 });

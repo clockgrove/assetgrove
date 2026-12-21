@@ -87,9 +87,8 @@ function cleared<T>(body: () => Promise<T>): Promise<T> {
 }
 
 test("the budget constants and settings hold the design's numbers", () => {
-  assert.equal(TOTAL_USD, 25);
+  assert.equal(TOTAL_USD, 35);
   assert.equal(SHARES.ci + SHARES.local + SHARES.reserve, TOTAL_USD);
-  assert.ok(15 + SHARES.local <= TOTAL_USD); // CI may already have spent its full $15.
   assert.equal(RUN_USD, 10);
 
   const home = temp();

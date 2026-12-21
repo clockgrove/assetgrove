@@ -127,9 +127,9 @@ Review records (`<assetId>.review.json`, [library.md](library.md#review-records)
 
 Git LFS pointers are parsed by hand: three lines of text, and the `git-lfs` binary touches the work tree and the network.
 
-### Real checks share one 25 USD budget
+### Real checks share one 35 USD budget
 
-Real-provider checks run through Assetgrove's own spend controls, under 25 USD in total (`test/real/budget.ts`). CI keeps 15 USD because its persistent ledger may already have spent that much. Local runs can use the remaining 10 USD.
+Real-provider checks run through Assetgrove's own spend controls, under 35 USD in total (`test/real/budget.ts`): 25 USD for CI, whose ledger persists across runs, and 10 USD for local runs. A full run costs about 4 USD.
 
 - The leg is `ci` when `CI` is set, else `local`. Its ledger persists: `ASSETGROVE_REAL_LEDGER` when set, else `<state home>/assetgrove/real-checks/<leg>`. The remainder under the work-item cap is the budget left.
 - `caps.workItemUsd` and `caps.dailyUsd` are the leg's share, and `caps.runUsd` is 10 USD. Each file's forecast fits its allocation at the route prices. Optional animation QA gets 0.32 USD. Each stability batch fits as many whole cases as 0.64 USD allows at the configured repeat count. One `pnpm test:real` runs every check in one process (`--test-isolation=none`), so the run cap bounds them together.
