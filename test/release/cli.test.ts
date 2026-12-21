@@ -157,6 +157,8 @@ test("stage --dry-run plans without a key, a provider or writing anything", asyn
   assert.equal(d["command"], "stage");
   assert.equal(d["dryRun"], true);
   assert.equal(d["plan"].requested, 4);
+  assert.ok(!("nearMatches" in d));
+  assert.ok(!("searchError" in d));
   assert.equal(d["plan"].withinCap, true);
   assert.ok(d["plan"].calls > 0 && d["plan"].estimateUsd > 0);
   assert.ok(d["plan"].perCandidate.length > 0);
@@ -474,8 +476,7 @@ test("--help with --json is one JSON document carrying the usage", async () => {
 
 test("--help --json lists exactly the registry's commands, and src/cli.ts is a short entry", async () => {
   const { commands } = await import("../../src/commands/registry.ts");
-  // With no extension filling the search slot, help leaves the search-only commands out.
-  const commandNames = commands.filter((c) => c.requires === undefined).map((c) => c.name);
+  const commandNames = commands.map((c) => c.name);
   const d = doc(await cli(["--help", "--json"]));
   assert.deepEqual(d["commands"], [...commandNames]);
   for (const name of commandNames) assert.match(d["usage"], new RegExp(`^  ${name} `, "m"));

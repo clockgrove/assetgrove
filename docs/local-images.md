@@ -46,8 +46,6 @@ A local image that the request would not send does not stop it: a still of anoth
 
 `plan` and `apply` do not refuse. They leave local images out of every request they build and list each in the plan's `leftOut`, with the same fields. A local identity lock, or a lock with any local reference, is left out with its identity check; an identity-cast check leaves out every other lock with a local image.
 
-With a hosted embedder (`search.embedder: "route"`), `search index` and `find` leave local images out of what they embed and list each in the result's `leftOut`; `find --like` refuses a local file.
-
 Commands that only read an image keep working on it: `bible describe`, `bible swatch`, `look segment` and the other local measuring commands. Each local image a command reads is recorded by sha256 in its result's `localImages` and, for a run, in `run.json`. A staged `--source` carries `use: local` in its record.
 
 As a last guard, the call layer refuses any local image a plan step did not declare, before that call is reserved.

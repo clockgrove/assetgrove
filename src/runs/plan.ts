@@ -28,7 +28,6 @@ import type { PromptPolicyCut } from "../policy/cuts.ts";
 import { PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Route, RouteOptions } from "../routes.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
-import type { NearMatches } from "../search/near-match.ts";
 import type { StyleReferencePlan } from "../style-references.ts";
 import { runDirOf } from "./dir.ts";
 
@@ -69,14 +68,6 @@ export interface WorkPlan {
   policyTextSha256: string;
   /** The prompt policy's check of that text. */
   promptPolicy?: PromptPolicyRecord;
-  /**
-   * Whether the plan step searched for picked assets of the spec's kind near the request, and
-   * what it found or why it did not (design section 7.6); set by every command that searches.
-   * Never part of the digest: a changing index must not void a confirmation.
-   */
-  nearMatches?: Omit<NearMatches, "error">;
-  /** Why the near-match search failed; the plan went on without it. */
-  searchError?: string;
   /** The request's style references; kept out of the digest, the chosen files are in `inputs` through reads. */
   styleReferences?: StyleReferencePlan;
   /** sha256 hex of the canonical JSON of the request (`requestDigest`). */
@@ -324,8 +315,6 @@ export interface WorkPlanParts {
    * with it: `modelWritten` when that run's text can hold compiler-written parts.
    */
   applyPolicy?: { modelWritten: boolean };
-  /** The plan step's near matches (src/search/near-match.ts); kept out of the digest. */
-  near?: NearMatches;
   /** The request's style references (src/style-references.ts); kept out of the digest. */
   styleReferences?: StyleReferencePlan;
   /**
@@ -335,7 +324,7 @@ export interface WorkPlanParts {
    */
   sends?: readonly ImageSend[];
   /**
-   * Content the request covers that is not a file it names (search's pending work, the sha256 of
+   * Content the request covers that is not a file it names (the sha256 of
    * the version a change request edits), name to sha256 hex: added to `inputs`, so they are in
    * the digest and other content is another request. A name in `inputs` given here is not read.
    */
@@ -581,12 +570,6 @@ export async function buildWorkPlan(
     runDir: runDirOf(resolve(runs), digest),
   };
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
-  if (parts.near !== undefined) {
-    // A failed search stays the plan's `searchError`, beside the object.
-    const { error, ...nearMatches } = parts.near;
-    plan.nearMatches = nearMatches;
-    if (error !== undefined) plan.searchError = error;
-  }
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;
 }

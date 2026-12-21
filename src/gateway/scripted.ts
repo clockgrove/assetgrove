@@ -16,8 +16,6 @@ import type {
   DecisionRequest,
   DecisionAnswer,
   DecisionResult,
-  EmbedRequest,
-  EmbedResult,
   GenerationProvider,
   ImageRequest,
   ImageResult,
@@ -42,7 +40,6 @@ import {
   MAP_FLICKER_OPERATION,
   CLIP_MAP_OPERATION,
   REFERENCE_VIEW_OPERATION,
-  STYLE_OUTLIER_OPERATION,
 } from "../routes.ts";
 
 /**
@@ -97,11 +94,6 @@ export interface Script {
     requestId?: string;
   };
   /**
-   * Answers embedding calls (images and text in one space); a script without it cannot answer one.
-   * It may answer with a promise.
-   */
-  embed?(request: EmbedRequest, index: number): Answer<Scripted<EmbedResult>>;
-  /**
    * Answers the brief policy's model check (the `brief-policy` decisions; `briefPolicyAsked` in
    * src/policy/brief.ts reads the field and target from the prompt). A script without it finds
    * no departure (probability 0); its calls do not count toward `decide`'s index.
@@ -135,14 +127,6 @@ export interface Script {
    * decision). A script without it refuses the call; its calls do not count toward `decide`'s index.
    */
   motionTemplate?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
-    requestId?: string;
-  };
-  /**
-   * Answers whether a set member is drawn in a different style (the `style-outlier` Boolean
-   * decision). A script without it answers those from `decide`, and one with neither answers
-   * "same style" (probability 0); its calls do not count toward `decide`'s index.
-   */
-  styleOutlier?(request: DecisionRequest): Omit<DecisionResult, "requestId"> & {
     requestId?: string;
   };
   /**
@@ -287,13 +271,11 @@ export class ScriptedProvider implements GenerationProvider {
     | { kind: "model"; request: ModelRequest }
     | { kind: "rig"; request: RigRequest }
     | { kind: "animate"; request: AnimateRequest }
-    | { kind: "embed"; request: EmbedRequest }
     | { kind: "audio"; request: AudioRequest }
     | { kind: "video"; request: VideoRequest }
   > = [];
   private audioCount = 0;
   private videoCount = 0;
-  private embedCount = 0;
   private modelCount = 0;
   private rigCount = 0;
   private animateCount = 0;
@@ -301,7 +283,6 @@ export class ScriptedProvider implements GenerationProvider {
   private imageCount = 0;
   private visionCount = 0;
   private decideCount = 0;
-  private styleOutlierCount = 0;
   private policyCount = 0;
   private briefPolicyCount = 0;
   private viewCount = 0;
@@ -427,19 +408,6 @@ export class ScriptedProvider implements GenerationProvider {
         ...this.script.motionTemplate(request),
       };
     }
-    if (
-      request.operation === STYLE_OUTLIER_OPERATION &&
-      (this.script.styleOutlier || !this.script.decide)
-    ) {
-      const index = this.styleOutlierCount++;
-      return {
-        requestId: `scripted-style-outlier-${index}`,
-        ...(this.script.styleOutlier?.(request) ?? {
-          answer: { type: "boolean" as const, probability: 0 },
-          costUsd: 0,
-        }),
-      };
-    }
     if (request.operation === CUTOUT_OPERATION) {
       const index = this.cutoutCount++;
       const answer = this.script.cutout
@@ -485,13 +453,6 @@ export class ScriptedProvider implements GenerationProvider {
     const result = await this.script.decide(request, index);
     checkDecideAnswer(request, result.answer);
     return { requestId: `scripted-decide-${index}`, ...result };
-  }
-
-  async embed(request: EmbedRequest): Promise<EmbedResult> {
-    this.calls.push({ kind: "embed", request });
-    const index = this.embedCount++;
-    if (!this.script.embed) throw new Error("the provider script has no embed answer");
-    return { requestId: `scripted-embed-${index}`, ...(await this.script.embed(request, index)) };
   }
 
   async generateModel(request: ModelRequest): Promise<ModelResult> {

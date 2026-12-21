@@ -178,7 +178,6 @@
         "!test/mcp-progress.test.ts",
         "!test/package.test.ts",
         "!test/runs.test.ts",
-        "!test/search-commands.test.ts",
         "!test/spend.test.ts",
         "!test/test-budget.test.ts"
       ],

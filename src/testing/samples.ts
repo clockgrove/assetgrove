@@ -107,7 +107,7 @@ export function sampleProfile(overrides: Partial<TargetProfile> = {}): TargetPro
 
 /**
  * A script for the scripted provider: every image call answers `samplePng()` and every vision call
- * `{}`. Spread it into a script of your own to answer decisions or embeddings too.
+ * `{}`. Spread it into a script of your own to answer decisions too.
  */
 export function sampleScript(): Script {
   return {

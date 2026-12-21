@@ -50,10 +50,6 @@ import { isLoopback, providerExtras } from "../settings.ts";
 import { allowedHosts, guardedFetch } from "../extension/http.ts";
 import type { LimitKind, ProviderSettings, Settings } from "../settings.ts";
 
-/**
- * What an adapter's providers can serve. `embed` means images and text embedded in one vector
- * space (design section 7.7): an adapter that embeds only one of them does not declare it.
- */
 export type Capability =
   | "image"
   | "edit"
@@ -63,7 +59,6 @@ export type Capability =
   | "rig"
   | "animate"
   | "mask"
-  | "embed"
   | "audio"
   | "video";
 
@@ -145,11 +140,6 @@ export interface ProviderAdapter {
    */
   defaultRoutes?: Readonly<Record<string, Route>>;
   /**
-   * With `embed`, which models embed images and text in one space; every model when absent. A
-   * route to another model exits 2 `route_unavailable` before any reservation.
-   */
-  embedsModel?: (model: string) => boolean;
-  /**
    * With `mask`, which models take a mask beside the image they edit; every model when
    * absent. A route to another model edits the whole image, as a route without `mask` does.
    */
@@ -197,7 +187,7 @@ function billingFrom(c: AdapterContext): Pick<Billing, "providerId" | "limit"> {
 
 export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
-  capabilities: ["image", "edit", "vision", "decide", "mask", "embed", "video"],
+  capabilities: ["image", "edit", "vision", "decide", "mask", "video"],
   defaultKeyEnv: "VERCEL_AI_GATEWAY_API_KEY",
   account: {
     vendor: "Vercel",
@@ -212,8 +202,6 @@ export const gatewayAdapter: ProviderAdapter = {
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
   // Gemini image models, served as language models that return images.
   modelRoutes: GATEWAY_MODEL_ROUTES,
-  // Through the gateway only Google's multimodal embedding model takes images (src/gateway/vercel.ts).
-  embedsModel: (model) => /^google\/gemini-embedding-2(-[a-z0-9.-]+)?$/.test(model),
   // Only Nano Banana 3 takes an opaque base and a binary mask (`bench/nb3-mask/`).
   masksModel: (model) => MASKED_IMAGE_MODELS.has(model),
   create: (c) =>
@@ -495,7 +483,6 @@ export const scriptedAdapter: ProviderAdapter = {
     "rig",
     "animate",
     "mask",
-    "embed",
     "audio",
     "video",
   ],

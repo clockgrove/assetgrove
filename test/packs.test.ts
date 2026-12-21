@@ -104,25 +104,6 @@ test("every directory under packages/ with an assetgrove field is a pack, and th
   ]);
 });
 
-test("this repository's list holds the search package", () => {
-  const root = fileURLToPath(new URL("..", import.meta.url));
-  const search = listPacks(root).find((p) => p.short === "assetgrove-search");
-  assert.ok(search);
-  assert.deepEqual(
-    search.skills.map((s) => s.name),
-    ["assetgrove-search"],
-  );
-  // The bench its tests import and the bars file they read are the leg's too.
-  const paths = touchedPaths(root, search);
-  for (const wanted of [
-    "packages/assetgrove-search",
-    "src",
-    "bench/search/bench.ts",
-    "docs/decisions.md",
-  ])
-    assert.ok(paths.includes(wanted), wanted);
-});
-
 test("a pack's leg covers what it reaches outside itself, transitively, and nothing else", () => {
   const root = tree();
   const [alpha, tiles] = listPacks(root);

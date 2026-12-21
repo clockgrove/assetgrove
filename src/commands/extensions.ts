@@ -3,7 +3,6 @@ import type { ExtensionRegistry } from "../extensions/registry.ts";
 import { InputError } from "../errors.ts";
 import { progressLine, setupContext, throttledProgress } from "../extension/setup.ts";
 import type { DownloadProgress, SetupRecord } from "../extension/setup.ts";
-import { calling, searchSettings } from "./search.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext } from "./types.ts";
 import { EXIT } from "../errors.ts";
@@ -68,21 +67,25 @@ export async function runPackSetup(
     if (p.total !== null)
       ctx.progress?.({ progress: p.downloaded, total: p.total, message: `${name} ${p.file}` });
   };
-  // A pack's own error code is mapped as a search slot's is: a code core's table lacks is exit 2.
-  const result = await calling(() =>
-    setup.call(
+  let result;
+  try {
+    result = await setup.call(
       found.extension,
       setupContext({
         stateDir: ctx.settings.stateDir,
-        search: searchSettings(ctx.settings),
         name,
         log: ctx.log,
         declared,
         records,
         onProgress: throttledProgress(report),
       }),
-    ),
-  );
+    );
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (!(error instanceof Error) || typeof code !== "string" || Object.hasOwn(EXIT, code))
+      throw error;
+    throw new InputError(`${code}: ${error.message}`, { cause: error });
+  }
   return {
     setup: records,
     totalBytes: bytesOf(records),
@@ -139,7 +142,7 @@ model call, no spend.`,
 export const extensionsSetupCommand = defineCommand<{ name: string }>({
   name: "extensions setup",
   tool: "extensions_setup",
-  summary: "run a loaded extension's setup, such as the search model download",
+  summary: "run a loaded extension's setup, such as a tool download",
   details: `Runs the setup of the loaded extension <name> (see assetgrove extensions): the files it
 downloads are each pinned to a version and a sha256 the extension ships, checked before the file
 is used, and land under <stateDir>/models; a mismatch deletes the file and exits 4. Progress goes
@@ -387,8 +390,8 @@ export const extensionsAddCommand = defineCommand<AddArgs>({
   tool: "extensions_add",
   summary:
     "install an extension pack at the version core loads, list it in the settings with one confirmation, and run its setup",
-  details: `Switches on the pack <name> in one step. <name> is an extension name (search is
-@clockgrove/assetgrove-search); any other package exits 2 before anything is read or installed. The newest published version whose declared api
+  details: `Switches on the pack <name> in one step. <name> is an extension name (godot is
+@clockgrove/assetgrove-godot); any other package exits 2 before anything is read or installed. The newest published version whose declared api
 and peer range this Assetgrove loads is read from ${NPM_REGISTRY}; an unknown name or no matching
 version exits 2 naming it before anything is installed. The project's package manager, named by
 the nearest lockfile (pnpm-lock.yaml, package-lock.json, yarn.lock, bun.lock; npm without one),
@@ -413,7 +416,7 @@ state directory.`,
     properties: {
       name: {
         type: "string",
-        description: "the pack's extension name, such as search",
+        description: "the pack's extension name, such as godot",
         placeholder: "<name>",
       },
       ...changeProperties,

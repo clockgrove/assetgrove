@@ -26,7 +26,6 @@ Assetgrove is free (MIT) and has no hosted service. You pay only the AI provider
 - **Packs**, optional add-ons:
   - [`@clockgrove/assetgrove-godot`](https://www.npmjs.com/package/@clockgrove/assetgrove-godot): Godot resources for strips, tile sets, models and sounds.
   - [`@clockgrove/assetgrove-icons`](https://www.npmjs.com/package/@clockgrove/assetgrove-icons): UI icon families, checked for contrast against their backgrounds.
-  - [`@clockgrove/assetgrove-search`](https://www.npmjs.com/package/@clockgrove/assetgrove-search): find assets you already have by words or an image before paying for new ones.
   - [`@clockgrove/assetgrove-tiles`](https://www.npmjs.com/package/@clockgrove/assetgrove-tiles): terrain and object tile sets in standard autotile layouts.
 
 ## Quick start

@@ -69,27 +69,6 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
   - package-ecosystem: npm
-    directory: /packages/assetgrove-search
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-    ignore:
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-    groups:
-      minor-and-patch:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: [minor, patch]
-      majors:
-        applies-to: version-updates
-        patterns: ["*"]
-        update-types: [major]
-      npm-security:
-        applies-to: security-updates
-        patterns: ["*"]
-  - package-ecosystem: npm
     directory: /packages/assetgrove-tiles
     schedule:
       interval: weekly

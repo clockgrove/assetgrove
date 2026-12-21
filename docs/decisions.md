@@ -12,7 +12,7 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 
 - CI installs with `pnpm install --frozen-lockfile --ignore-scripts`, so no dependency may need an install script.
 - `pnpm check` runs `biome check .`, then `tsc --noEmit`, then the LFS budget check (`scripts/lfs-budget.ts`); `pnpm format` runs `biome format --write .`. Each pack runs the Biome and `tsc` steps in its own folder.
-- TypeScript 7.0 in core and every pack, moved together; `@types/node` 26 in core and every pack, all five declaring `engines.node` `>=26`, so `tsc` refuses an API Node 26 lacks; Dependabot ignores `@types/node` majors. Tests read syntax trees with `@babel/parser`: TypeScript 7 drops the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
+- TypeScript 7.0 in core and every pack, moved together; `@types/node` 26 in core and every pack, all four declaring `engines.node` `>=26`, so `tsc` refuses an API Node 26 lacks; Dependabot ignores `@types/node` majors. Tests read syntax trees with `@babel/parser`: TypeScript 7 drops the classic compiler API, and `typescript/unstable/*` runs `tsc` in another process.
 
 ### Biome formats and lints: a dev-only native binary
 
@@ -20,11 +20,11 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 
 - **The exception to the no-native-binary rule.** Biome is a prebuilt native binary. It is allowed because it is a dev dependency of core and of each pack, so it never reaches a published package. It arrives through optional platform packages, so it needs no install script.
 - **`biome.json`** sets the format (line width 100, two-space indent, double quotes, semicolons, trailing commas in code and none in JSON). It lists each lint rule by hand (`preset: none`). Markdown is format-checked except `docs/library.md`, `docs/settings.md` and `skills/**/*.md`, whose YAML or JSON examples Biome would rewrite.
-- **Core never imports the search stack.** The GritQL plugin `biome/core-boundary.grit` runs over `src/` and `test/`. A static import, a re-export, a dynamic `import()` or an `import("…")` type naming the search package, LanceDB, Transformers.js or onnxruntime fails the check. `test/release/core-boundary-lint.test.ts` lints each case through Biome.
+- **Core never imports GroveIndex or its native dependencies.** The GritQL plugin `biome/core-boundary.grit` runs over `src/` and `test/`. A static import, a re-export, a dynamic `import()` or an `import("…")` type naming GroveIndex, LanceDB, Transformers.js or onnxruntime fails the check. `test/release/core-boundary-lint.test.ts` lints each case through Biome.
 
 ### Packaging
 
-There are five packages, each packed to its own tarball: `@clockgrove/assetgrove` (core) and four packs, `-search`, `-godot`, `-icons` and `-tiles`. All ship compiled JavaScript, because Node refuses to strip types inside `node_modules`.
+There are four packages, each packed to its own tarball: `@clockgrove/assetgrove` (core) and three packs, `-godot`, `-icons` and `-tiles`. All ship compiled JavaScript, because Node refuses to strip types inside `node_modules`.
 
 - `tsc -p tsconfig.build.json` builds `dist/`, and `rewriteRelativeImportExtensions` turns `.ts` imports into `.js`.
 - Core ships `package.json`, the README, the LICENSE, `dist/`, `skills/`, `policy/` (the prompt-policy data) and `rig/` (the shared rig templates and gaits). `test/package.test.ts` checks the `npm pack --dry-run --json` listing.
@@ -188,7 +188,7 @@ Prune binds confirmation to a saved report and shows the store, count, bytes and
 
 ### A store names one auth source, and only a person writes it
 
-Every store definition names one auth source (`keys`, `local`, `git` or `none`), the one its URI scheme takes; a definition with none, or the wrong one, is refused, so a store never falls back to whatever credentials the process happens to hold. Keys come only from environment variables the definition names, read at each call, never from a file, and ambient AWS variables are refused as for the search store.
+Every store definition names one auth source (`keys`, `local`, `git` or `none`), the one its URI scheme takes; a definition with none, or the wrong one, is refused, so a store never falls back to whatever credentials the process happens to hold. Keys come only from environment variables the definition names, read at each call, never from a file, and ambient AWS variables are refused.
 
 - A store decides where private media goes and whose credential sends it, so only a person adds or changes one: `settings change` with a store exits 8 for an agent, and delegation never answers it.
 
@@ -417,7 +417,7 @@ A provider's billing declares `settle: "reported" | "declared"`, where a call's 
 
 ### A reference image leaves as displayed, without its metadata
 
-A phone photo names where, when and on what device it is taken, and is stored turned, with an EXIF orientation tag. Every reference image (photo, anchor, bible, spec, near-match or change-request reference) is loaded through `sentImage` (`src/image/sent.ts`).
+A phone photo names where, when and on what device it is taken, and is stored turned, with an EXIF orientation tag. Every reference image (photo, anchor, bible, spec or change-request reference) is loaded through `sentImage` (`src/image/sent.ts`).
 
 - **As displayed.** `decodeAs` applies the EXIF orientation of a JPEG, PNG or WebP, as libheif applies a HEIC's. Regions and the contact sheet come from that image.
 - **Shown as stored:** only the container is rewritten (`withoutMetadata`); the coded pixels and colour profile stay.
@@ -431,12 +431,12 @@ A phone photo names where, when and on what device it is taken, and is stored tu
 
 ### No image leaves in a provider call with its metadata
 
-References are cleaned where they are loaded (the entry above). Other images reach a provider too. Library media, which `import --spec` and `library adopt` take with the bytes a developer gave, goes to `audit`, `request-change`, a hosted embedder and every vision check, and a pack may send a file it read itself.
+References are cleaned where they are loaded (the entry above). Other images reach a provider too. Library media, which `import --spec` and `library adopt` take with the bytes a developer gave, goes to `audit`, `request-change` and every vision check, and a pack may send a file it read itself.
 
 - **One place.** `Caller.record` (`src/calls.ts`) builds every request from images passed through `leaving` (`src/image/sent.ts`), which is `sentImage` as stored. Metadata goes; the pixels, colour profile and mark stay. An EXIF orientation is not applied: Assetgrove and an engine draw library media as stored. A clean file goes on unchanged.
 - **Records.** A call names each image by the sha256 of the bytes loaded, so library media keeps its version's hash.
 - **Not at import.** Rewriting a bought or hand-edited file as it enters the library would drop its rights text and content credentials from the asset that ships, and change the bytes its origin record names. Only what leaves is cleaned.
-- **Cleaned where loaded too:** `search find --like` and `materials --albedo`, as displayed; a `request-change` reference, as displayed, and mask, as stored. The copies kept beside the review record, which can be committed, are those bytes.
+- **Cleaned where loaded too:** `materials --albedo`, as displayed; a `request-change` reference, as displayed, and mask, as stored. The copies kept beside the review record, which can be committed, are those bytes.
 - **Sent as it is:** a file of a type Assetgrove does not read.
 
 ### Metadata is removed at the container; `exif-reader` reads the orientation
@@ -1416,9 +1416,9 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 - **The page takes Three.js from jsDelivr**, at an exact version in its import map. A static page has no install step, and Three.js's installation guide shows this route. The repository's `node_modules` would need `pnpm install` and a server at the repository root.
 - **Plain JavaScript.** A browser loads the module as it is, so it has no types; the test declares the two functions it calls.
 
-## Extensions, packs and search
+## Extensions and packs
 
-How extensions load, what contract packs speak, how packs run tools and reach the network, and how the search pack is built and measured. The Godot pack's rules sit at the end.
+How extensions load, what contract packs speak and how packs run tools and reach the network. The Godot pack's rules sit at the end.
 
 ### Extensions load only from developer settings
 
@@ -1478,77 +1478,13 @@ An exact check is deterministic and free. Core runs it under a `Caller` that ref
 
 ### A pack runs its own tools in scratch under approval, and downloads only pinned files
 
-An engine pack runs the engine headless; a pack such as search needs files it does not ship. Both go through core.
+Packs go through core to run an engine headless or download files they do not ship.
 
 - **Declared, from settings.** A pack lists its tools (`tools: [{ id: "<name>:<id>", setting }]`). The executable's path is in its `extensionSettings` block, so the developer names the program. Core's FFmpeg is the exception: with `audio.ffmpeg` unset it uses `ffmpeg` from PATH. A preset runs one only through its context's `run`.
 - **Approved by bytes** (kind `tool`). The hash covers the tool id, the argv relative to scratch and the executable's sha256. It also covers every file the argv names, or lies under a named directory. Identity is read from bytes, never by running the program. Unnamed per-asset data is not hashed, so one approval holds across assets.
 - **Scratch, never the project.** A game resource can embed a script, so no target file reaches scratch unread. The tool runs key-free in a temp directory outside the project, and its output returns under core's usual path checks and confirmation.
 - **The record.** A tool run in `write` is a provenance `commands` step; every run is listed in `handoff[i].tools`.
 - **Pinned downloads.** `assetgrove extensions setup <name>` runs the pack's `setup(ctx)`, which fetches only through `ctx.download` with a shipped version and sha256 (or `sha512`). On a mismatch it deletes the file and fails, and tries no other host.
-
-### Search bars
-
-Quality bars are the search spike's measured values minus two standard errors, rounded down to 0.05. Speed bars are measured on the 24-thread reference box. `bench/search/bars.ts` reads this table, and `packages/assetgrove-search/test/bench-bars.test.ts` holds it to the agreed values.
-
-| Id               | Measure                                                 | Bar       | Where         |
-| ---------------- | ------------------------------------------------------- | --------- | ------------- |
-| look-category    | By look: at least 3 of the top 5 share the category     | >= 0.85   | dispatch      |
-| look-recall10    | By look: recall@10, same pack and category              | >= 0.65   | dispatch      |
-| look-pixel16     | By look: recall@10 on 16-px pixel art                   | >= 0.50   | dispatch      |
-| words-image-p5   | By words, P@5: image vector only                        | >= 0.45   | dispatch      |
-| words-shipped-p5 | By words, P@5: shipped mode                             | >= 0.65   | dispatch      |
-| filters-rebuild  | Filters return only matching rows; rebuild is identical | = 100%    | test          |
-| text-query-p95   | Text query p95                                          | <= 150 ms | reference box |
-| image-query-p95  | Image query p95                                         | <= 500 ms | reference box |
-| search-10k       | Search over 10,000 assets, fresh                        | < 1000 ms | reference box |
-| indexing         | Indexing, per image                                     | <= 150 ms | reference box |
-| freshness-2000   | Freshness, no changes, 2,000 files                      | <= 100 ms | reference box |
-
-### How the search bench measures
-
-**Libraries.** The by-look measures search the full library, `bench/search/inventory-full.csv`, where their bars were set. Each of the 300 labelled images is a query, left out of its own results. Every 16-px image is a tile, so `look-pixel16` is recall@10, not a category share. The by-words measures and the filters check run on the 300 labelled images.
-
-**The bench measures the search that ships.** Each run indexes a temporary tree into a `LanceStore` with the package's own indexer and answers every query with its own find (`findWith`).
-
-**Precision.** With about 300 labelled images, each quality measure is precise to roughly ±0.05. A miss within 0.05 is re-run once on the reference box before it counts, and nothing else is re-run.
-
-**`words-shipped-p5`** is set from the judged labels ([search bench run](https://github.com/clockgrove/assetgrove/actions/runs/43839037581)): 0.736, standard error 0.036, so 0.65.
-
-### Search relevance judgements
-
-By-words relevance is a model's judgement of each image against each written query (`bench/search/queries.ts`, none taken from a file name). Card texts are written from the images by a vision model that never sees the file name (`bench/search/write-card-texts.ts`).
-
-- Candidates are pooled: the union of the top `POOL_DEPTH = 10` of every by-words ranking, by the embedder recorded as `pooledBy`. The bench scores the top 5; 10 leaves room for rankings to move.
-- A vision model judges each candidate through structured output (`STRUCTURED_JUDGE_MODEL`, `bench/search/relevance.ts`).
-- A judged image is relevant at a probability of at least `RELEVANT_AT = 0.5`: yes at least as likely as no. The manifest keeps each probability, so another cut can be read off it.
-- A query with fewer than `MIN_RELEVANT = 3` relevant images is reported as `dropped` and left out: three is the least that lets P@5 tell a good ranking from one lucky hit.
-- An image in a top 5 that is never judged counts as not relevant. `runBench` refuses to score by words while a query is unpooled, pooled by another embedder, or has an unjudged candidate.
-- A query with fewer than five relevant images divides P@5 by its relevant count.
-
-### Near matches are ranked and shown, not cut
-
-Before a paid generation, the plan step lists up to three picked assets closest to the request (`src/search/near-match.ts`), and the spend confirmation shows them. One global similarity cut would be calibrated on one library's art and applied to every game's, so whether an asset serves is the person's call.
-
-### The search inventory parser is hand-written
-
-`build-manifest.ts` reads `inventory.csv` with a short fixed-shape parser: seven known columns, and a CSV library would be the script's only dependency.
-
-### The search store is LanceDB; its lock and filter compiler are hand-written
-
-`packages/assetgrove-search/src/lance-store.ts` stores the index in LanceDB 0.42.1 with its `apache-arrow` 21.2.0 peer, both pinned exactly in `packages/assetgrove-search/package.json`.
-
-- LanceDB's own embedding helpers (a second Transformers.js and the OpenAI client) are skipped with `ignoredOptionalDependencies`; the package embeds through its own pinned Transformers.js 4.3.2.
-- LanceDB's platform binary is an optional dependency with no install script. LanceDB is imported only after the platform check, so darwin-x64 refuses with `extension_unavailable`, reason `platform`, before it loads.
-- The write lock (`src/lock.ts`) is an exclusive create of `<store>/write.lock` holding the pid. `proper-lockfile` locks with a directory and an mtime heartbeat, so a dead process's lock waits out a staleness window instead of being taken at once.
-- The `--where` compiler (`src/where.ts`) parses a fixed field list and writes each value as one escaped SQL string literal. LanceDB has no parameterised filters, and a SQL builder would still need this field list and quoting rule.
-
-### Hosted search embeddings
-
-`search.embedder: "route"` embeds through the `embeddings` role. The gateway adapter uses the AI SDK's `embed`, which takes text only; an image goes to `google/gemini-embedding-2` as the Google provider's documented `content` provider option.
-
-- An embeddings route to any other gateway model exits 2 `route_unavailable` before any plan step: it could not embed images and text in one space.
-- Vectors are asked for 768 wide, the index schema's width, through the SDK's `dimensions`.
-- One operation, `embed`, serves images and texts, so the two can never land in two models' spaces. No adapter routes it by default.
 
 ### Godot builds the Godot pack's resources in its headless editor
 

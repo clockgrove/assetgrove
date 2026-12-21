@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           gh run download "$RUN_ID" -R "$REPO" -D artifacts
           mkdir assets
-          # The run keeps other artifacts too (test reports, the bench cache); only the tarballs' go on.
+          # The run keeps other artifacts too (test reports); only the tarballs' go on.
           shopt -s nullglob
           for tgz in artifacts/*/*.tgz; do
             dir=$(dirname "$tgz")

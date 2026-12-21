@@ -28,10 +28,6 @@
     "reason": "a dead process's pid, an interrupted run and processes racing for one run lock"
   },
   {
-    "file": "test/search-commands.test.ts",
-    "reason": "the server's working directory, the library, loads the search slot from its node_modules"
-  },
-  {
     "file": "test/spend.test.ts",
     "reason": "concurrent processes reserving against one ledger never exceed its cap"
   },

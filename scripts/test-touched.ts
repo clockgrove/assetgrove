@@ -5,8 +5,32 @@
 // checks stay light). The branch's base is the merge-base of HEAD and origin/main; uncommitted changes count too.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { satisfies } from "semver";
+import manifest from "../package.json" with { type: "json" };
+
+/** Pendulum can launch pnpm on the system Node while its requested Node is installed by mise. */
+export function validationNode(
+  current: string,
+  env: NodeJS.ProcessEnv,
+  exists: (path: string) => boolean,
+): string {
+  const version = env.PENDULUM_NODE_VERSION;
+  if (
+    !version ||
+    satisfies(current, manifest.engines.node) ||
+    !/^\d+\.\d+\.\d+$/u.test(version) ||
+    !satisfies(version, manifest.engines.node)
+  )
+    return process.execPath;
+  const data =
+    env.MISE_DATA_DIR || join(env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "mise");
+  const dir = join(data, "installs", "node", version);
+  const node = process.platform === "win32" ? join(dir, "node.exe") : join(dir, "bin", "node");
+  return exists(node) ? node : process.execPath;
+}
 
 /** The core test files among changed paths, either suite: `.test.ts` files under test/ that still exist. */
 export function touchedTests(
@@ -66,12 +90,15 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     process.exit(0);
   }
   console.log(`test:touched: ${files.join(" ")}`);
+  const node = validationNode(process.versions.node, process.env, existsSync);
+  if (node !== process.execPath) {
+    process.env.PATH = [dirname(node), process.env.PATH].filter(Boolean).join(delimiter);
+  }
   let failed = false;
   for (const run of testRuns(files)) {
     if (run.pack === undefined) {
       failed ||=
-        spawnSync(process.execPath, ["scripts/test.ts", ...run.files], { stdio: "inherit" })
-          .status !== 0;
+        spawnSync(node, ["scripts/test.ts", ...run.files], { stdio: "inherit" }).status !== 0;
       continue;
     }
     // A pack installs its own locked dependencies (its own lockfile), as CI's pack legs do.
@@ -87,7 +114,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
       }
     }
     const args = ["--conditions=assetgrove-source", "--test", ...run.files];
-    failed ||= spawnSync(process.execPath, args, { cwd: run.pack, stdio: "inherit" }).status !== 0;
+    failed ||= spawnSync(node, args, { cwd: run.pack, stdio: "inherit" }).status !== 0;
   }
   process.exit(failed ? 1 : 0);
 }

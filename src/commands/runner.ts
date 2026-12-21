@@ -9,14 +9,13 @@ import {
   withoutKeySends,
 } from "../env.ts";
 import { EXIT, InputError } from "../errors.ts";
-import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { checkTrackedKeys } from "../guard.ts";
-import { localLeftOut, localReads, withLocalScope } from "../local-use.ts";
+import { localReads, withLocalScope } from "../local-use.ts";
 import { markProjectBible } from "../local-marks.ts";
 import { redact } from "../redact.ts";
 import { executeRun } from "../runs/execute.ts";
 import { DEFAULT_ROUND } from "../runs/plan.ts";
-import { canSpend, checkContextEnvironment, contextUses } from "./context.ts";
+import { isPaid, checkContextEnvironment, contextUses } from "./context.ts";
 import { failureOutcome } from "./result.ts";
 import type {
   CommandSpec,
@@ -177,14 +176,6 @@ const KEY_READINGS: ReadonlyMap<string, readonly string[] | null> = new Map([
   ["spend reconcile", null],
 ]);
 
-/**
- * Whether this call can spend: a paid command under these settings, taking its plan step (find
- * and search index only with a hosted embedder, find only when it embeds).
- */
-function spends(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
-  return canSpend(spec, ctx) && (spec.planned?.(args, ctx) ?? true);
-}
-
 /** The commands that open the store `storage.store` names. */
 const STORE_COMMANDS: ReadonlySet<string> = new Set([
   "storage push",
@@ -198,8 +189,8 @@ const STORE_COMMANDS: ReadonlySet<string> = new Set([
  * Whether a call can send a key: a paid call that is not a dry run, or a free one that reads the
  * provider. A dry run's plan step sends one only to read an account, which `refuseKeySend` guards.
  */
-function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
-  if (spends(spec, args, ctx)) return args["dryRun"] !== true;
+function sendsKey(spec: CommandSpec, args: Args): boolean {
+  if (isPaid(spec)) return args["dryRun"] !== true;
   if (!KEY_READINGS.has(spec.name)) return false;
   const actions = KEY_READINGS.get(spec.name);
   return actions === null || actions === undefined || actions.includes(String(args["action"]));
@@ -209,11 +200,10 @@ function sendsKey(spec: CommandSpec, args: Args, ctx: RunContext): boolean {
  * Validates a command's input and runs it; a thrown error becomes its refusal outcome. A command
  * that can send a key first refuses an environment its settings do not allow (exit 2
  * `settings_invalid`); a dry run sends none, so it runs with the refusal as its `environment`
- * notice, unless its plan step would read an account with a key or the search store is remote. A
+ * notice, unless its plan step would read an account with a key. A
  * paid command then refuses a key in a tracked file of the working directory's repository (exit 2
  * `key_tracked`); pick and write-families refuse a key in a tracked file of their target's
- * repository. A command that needs the search slot exits 2
- * `extension_unavailable` while no loaded extension fills it, and checks the environment too.
+ * repository.
  * The command's log is redacted.
  */
 export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
@@ -222,17 +212,14 @@ export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext)
     const target = (args as { target?: unknown }).target;
     await markProjectBible(typeof target === "string" ? target : undefined);
     const outcome = await runInScope(spec, args, ctx);
-    // Provenance of the images marked `use: local` the command read, by sha256, and of
-    // those it left out of what it sent rather than refusing (a hosted search index).
+    // Provenance of the images marked `use: local` the command read, by sha256.
     const local = localReads();
-    const leftOut = localLeftOut();
-    if (local.length === 0 && leftOut.length === 0) return outcome;
+    if (local.length === 0) return outcome;
     return {
       ...outcome,
       fields: {
         ...outcome.fields,
-        ...(local.length > 0 && { localImages: local }),
-        ...(leftOut.length > 0 && !("leftOut" in outcome.fields) && { leftOut }),
+        localImages: local,
       },
     };
   });
@@ -241,31 +228,20 @@ export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext)
 async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
   try {
     const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
-    if (spec.requires === "search") {
-      (ctx.extensions ?? CORE_REGISTRY).requireSearch(spec.name);
-      // The object store's variables could redirect index data (design section 7.2).
-      checkContextEnvironment(ctx);
-    }
     // A store command sends its store's credentials to an s3 store: the variables that redirect them are refused.
     if (STORE_COMMANDS.has(spec.name) && contextUses(ctx).remoteStore) checkContextEnvironment(ctx);
     // The server starts in any environment: each of its tool calls that sends a key checks it.
-    if (spec.name !== "mcp" && sendsKey(spec, args, ctx)) checkContextEnvironment(ctx);
+    if (spec.name !== "mcp" && sendsKey(spec, args)) checkContextEnvironment(ctx);
     // A dry run sends no key: a refused environment is a notice, and its plan step
-    // refuses only if it would read an account with a key. With a remote store its near-match
-    // search could read redirected index data, so the refusal stands.
-    const dryRun = args["dryRun"] === true && spends(spec, args, ctx);
+    // refuses only if it would read an account with a key.
+    const dryRun = args["dryRun"] === true && isPaid(spec);
     const refusal = dryRun ? environmentRefusal(ctx) : undefined;
-    if (refusal !== undefined && contextUses(ctx).remoteStore) throw refusal;
-    if (spends(spec, args, ctx)) checkTrackedKeys(process.cwd(), guard);
+    if (isPaid(spec)) checkTrackedKeys(process.cwd(), guard);
     await validateArgs(spec, args);
     if (spec.tool !== null && GUARDED_TARGETS.has(spec.tool) && typeof args["target"] === "string")
       checkTrackedKeys(args["target"], guard);
     const logged: RunContext = { ...ctx, log: (message) => ctx.log(redact(message)) };
-    if (
-      spec.plan !== undefined &&
-      args["dryRun"] !== true &&
-      (spec.planned?.(args, logged) ?? true)
-    )
+    if (spec.plan !== undefined && args["dryRun"] !== true)
       return await planned(spec, args, logged);
     if (refusal === undefined) return await spec.run(args, logged);
     const outcome = await withoutKeySends(refusal, () => spec.run(args, logged));
@@ -419,12 +395,4 @@ export function commandUsage(spec: CommandSpec): string {
     "Options:",
     ...options.map(([flag, text]) => `  ${flag.padEnd(width)}  ${text}`),
   ].join("\n");
-}
-
-/** The commands a context offers: every core command, and each slot command whose slot is filled. */
-export function availableCommands(
-  all: readonly CommandSpec[],
-  extensions: { search?: unknown } | undefined,
-): CommandSpec[] {
-  return all.filter((c) => c.requires !== "search" || extensions?.search !== undefined);
 }

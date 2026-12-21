@@ -34,7 +34,7 @@ import {
   type Harness,
   type ProjectFile,
 } from "./keys.ts";
-import { resolvePackage, SEARCH_PACKAGE, type ExtensionRegistry } from "./extensions/registry.ts";
+import { type ExtensionRegistry } from "./extensions/registry.ts";
 import { CORE_PACKAGE } from "./extensions/version.ts";
 import { adapterOf, CORE_ADAPTERS, type ProviderAdapter } from "./providers/adapter.ts";
 import { defaultRoutePrices, type RoutePrice } from "./prices.ts";
@@ -850,32 +850,6 @@ function checkOptions(
 }
 
 /**
- * The search steps (design sections 7.1 and 7.8): a needs-person step when the search package is
- * installed in the project but the settings do not list it, so installing it loads nothing; and,
- * with a shared remote store configured, the notice of what the bucket's readers can see.
- */
-export function searchSteps(directory: string, settings: Settings): InitStep[] {
-  const steps: InitStep[] = [];
-  const listed = settings.extensions.includes(SEARCH_PACKAGE);
-  if (!listed && resolvePackage(SEARCH_PACKAGE, directory) !== undefined) {
-    steps.push({
-      id: "search",
-      status: "needs-person",
-      detail: `${SEARCH_PACKAGE} is installed in the project but not listed, so it is not loaded: add "${SEARCH_PACKAGE}" to the extensions list in ${settings.path} by hand to search the library (find, search index), then run assetgrove extensions setup search.`,
-    });
-  }
-  const store = settings.search?.store;
-  if (store !== undefined) {
-    steps.push({
-      id: "notice.shared-index",
-      status: "notice",
-      detail: `A shared index exposes embeddings to whoever can read the bucket: ${store.uri} will hold the card fields, text, paths and embeddings of every pick and bible reference (never images), readable by anyone with read access to it.`,
-    });
-  }
-  return steps;
-}
-
-/**
  * The paid-runs step (`paidRunsChecks`): for the harness named, or for one whose session marker
  * this process's environment carries, which the step then names.
  */
@@ -1060,7 +1034,6 @@ export async function initProject(
       detail:
         "Run spend check once the limit is declared: it shows, per provider, whether a limit is declared and whether the provider's reading verifies it.",
     },
-    ...searchSteps(directory, context.settings),
     {
       id: "notice.auto-answer",
       status: "notice",

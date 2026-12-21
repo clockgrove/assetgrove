@@ -88,7 +88,7 @@ The developer settings are one file per user, outside every repository. Make its
 mkdir -p ~/.config/assetgrove
 ```
 
-The agent calls `settings_change` once with the caps and each provider's limit, under the ids `init` names (`vercel-ai-gateway`). Only your one confirmation writes them: the form, or `npx assetgrove confirm <id>`. It can also add a pack, such as search. Provider endpoints and roles are hand edits ([settings.md](settings.md)). Then check each provider's limit:
+The agent calls `settings_change` once with the caps and each provider's limit, under the ids `init` names (`vercel-ai-gateway`). Only your one confirmation writes them: the form, or `npx assetgrove confirm <id>`. It can also add a pack, such as Godot. Provider endpoints and roles are hand edits ([settings.md](settings.md)). Then check each provider's limit:
 
 ```sh
 npx assetgrove spend check
