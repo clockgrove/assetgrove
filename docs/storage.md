@@ -66,12 +66,12 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 }
 ```
 
-| Store URI                                    | Store                                                                                        |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                               |
-| `https://...`                                | Read-only.                                                                                   |
+| Store URI                                    | Store                                                                            |
+| -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                   |
+| `https://...`                                | Read-only.                                                                       |
 | `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the three optional [AWS SDK packages](#the-aws-sdk) at 3.1194.0. |
-| `git:<Git address>`                          | The `git` store.                                                                             |
+| `git:<Git address>`                          | The `git` store.                                                                 |
 
 A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for every check. A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another by real path (a folder not made yet by its nearest existing ancestor's), are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
 
