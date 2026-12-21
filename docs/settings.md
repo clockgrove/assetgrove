@@ -155,7 +155,7 @@ An operation's route is `routes.<operation>`, else `roles.<role>`, else the defa
 - `tripo`: `model3d`, `rig3d`, `clips3d`.
 - `stability`, `elevenlabs`: `audio`.
 - `openai-compatible`: none.
-- `scripted`: all but `embed`, only where no other configured provider has a default.
+- `scripted`: all roles, only where no other configured provider has a default.
 
 The models are in [models.md](models.md#default-routes).
 
