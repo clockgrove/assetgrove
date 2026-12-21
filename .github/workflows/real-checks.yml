@@ -47,7 +47,7 @@ jobs:
       - name: Run the real checks
         env:
           VERCEL_AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.REAL_CHECKS_ANTHROPIC_API_KEY }} # its own key: Pendulum jobs never spend from it
           OPENAI_API_KEY: ${{ secrets.CODEX_API_KEY }}
         run: >-
           node --test --test-isolation=none
