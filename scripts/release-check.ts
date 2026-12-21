@@ -24,20 +24,18 @@ export interface ManifestOptions {
   pack: boolean;
   /** `engines.node` of core, which every package repeats. */
   coreNode: string;
-  /** What a pack depending on `@clockgrove/groveindex` takes from it; see `groveindexOf`. */
-  groveindex?: { node: string; downloads: { path: string; bytes: number }[] };
+  /** The model files of GroveIndex for a pack depending on `@clockgrove/groveindex`; see `groveindexOf`. */
+  groveindex?: { downloads: { path: string; bytes: number }[] };
 }
 
 /**
- * The floor and the model files of the GroveIndex a pack in `dir` has installed: the pack's
- * `engines.node` is GroveIndex's, and its `assetgrove.downloads` are GroveIndex's manifest files,
- * each as `<manifest id>/<file path>` with its size.
+ * The model files of the GroveIndex a pack in `dir` has installed: the pack's
+ * `assetgrove.downloads` are GroveIndex's manifest files, each as `<manifest id>/<file path>` with its size.
  */
 export function groveindexOf(dir: string): NonNullable<ManifestOptions["groveindex"]> {
   const manifestPath = createRequire(join(dir, "package.json")).resolve(
     "@clockgrove/groveindex/package.json",
   );
-  const own = JSON.parse(readFileSync(manifestPath, "utf8")) as Manifest;
   const model = JSON.parse(
     readFileSync(join(dirname(manifestPath), "dist", "model-manifest.json"), "utf8"),
   ) as {
@@ -45,7 +43,6 @@ export function groveindexOf(dir: string): NonNullable<ManifestOptions["groveind
     files: { path: string; bytes: number }[];
   };
   return {
-    node: String(record(own.engines)?.node),
     downloads: model.files.map(({ path, bytes }) => ({ path: `${model.id}/${path}`, bytes })),
   };
 }
@@ -74,15 +71,12 @@ export function manifestProblems(manifest: Manifest, options: ManifestOptions): 
   if (!text(repository?.url)) missing("repository.url");
   if (options.pack && !text(repository?.directory)) missing("repository.directory");
   if (!text(record(manifest.bugs)?.url)) missing("bugs.url");
-  // A pack built on GroveIndex takes its floor (`releaseProblems` passes it); any other repeats core's.
-  const onGroveindex = "@clockgrove/groveindex" in (record(manifest.dependencies) ?? {});
-  const expectedNode = options.groveindex?.node ?? (onGroveindex ? undefined : options.coreNode);
   const node = record(manifest.engines)?.node;
   if (!text(node)) missing("engines.node");
-  else if (expectedNode !== undefined && node !== expectedNode)
+  else if (node !== options.coreNode)
     problems.push({
       code: "engines-mismatch",
-      detail: `engines.node is ${String(node)}, ${options.groveindex ? "GroveIndex's" : "core's"} is ${expectedNode}`,
+      detail: `engines.node is ${String(node)}, core's is ${options.coreNode}`,
     });
   if (
     options.groveindex &&
