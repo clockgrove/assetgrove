@@ -83,7 +83,7 @@ test("an ambient AWS variable is refused before doctor asks the store; --offline
 
 test("a forbidden answer that may hide a missing object says the object may also be absent", async () => {
   const forbidden = await doctor({ sdkInstalled: () => true }, ENV, {
-    FAKEID: { forbid: ["HeadObject"] },
+    FAKEID: { forbid: ["HeadObject", "GetObject"] },
   });
   const store = forbidden.byId("storage-store:m")!;
   assert.equal(store.status, "missing");

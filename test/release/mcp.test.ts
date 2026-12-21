@@ -151,8 +151,9 @@ function normalise(value: unknown): unknown {
       .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g, "<time>")
       .replace(/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]+/g, "<run>")
       .replace(/"(durationMs|elapsedMs|latencyMs|seed)":\d+(\.\d+)?/g, '"$1":0')
-      // A plan's digest covers its creation time.
+      // Plan and prune report digests cover their creation times.
       .replace(/"digest":"[0-9a-f]{64}"/g, '"digest":"<digest>"')
+      .replace(/"report":"[0-9a-f]{64}"/g, '"report":"<report>"')
       // A signed image's bytes: its C2PA manifest holds random identifiers and a fresh signature.
       .replace(/("version":\d+,"sha256":)"[0-9a-f]{64}"/g, '$1"<signed>"')
       // An annotation's id hashes its creation time.
@@ -1442,7 +1443,11 @@ export default {
     },
   })),
   {
-    tool: "storage_whoami",
+    tool: "storage_share",
+    prepare: async () => ({ list: true }),
+  },
+  ...["storage_whoami", "storage_prune"].map((tool) => ({
+    tool,
     prepare: async () => {
       writeSettings({
         storage: {
@@ -1450,9 +1455,10 @@ export default {
           stores: { m: { uri: pathToFileURL(join(work, "store")).href, auth: { kind: "local" } } },
         },
       });
+      await mkdir(join(work, "store"), { recursive: true });
       return { target: join(work, "target") };
     },
-  },
+  })),
   { tool: "spend", prepare: async () => ({ action: "status", workItem: "mcp-row" }) },
   { tool: "spend_reconcile", prepare: async () => ({}) },
   { tool: "disclosure", prepare: async () => ({ root: work }) },

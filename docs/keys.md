@@ -12,6 +12,10 @@ Each step's id is marked `key:<id>`. `init` fills in your directories, packs' ke
 
 [Storage prune](storage.md#prune-permissions) uses the selected store's existing credentials. Give a reporting session only list and read access. Reserve object deletion for the person applying the report. Keep permission to delete earlier versions out of both credentials.
 
+## Review links
+
+For a temporary store credential, name the variable holding its expiry in `auth.env.expiresAt`. The store credential signs [review links](storage.md#review-links). Rotating or revoking the signing credential ends every link it signed. Changing a local variable alone leaves the old credential valid.
+
 ## Claude Code
 
 - `key:claude-code.user-scope`: run in your terminal, in the game repository; it asks for each key without echo and registers the server in `~/.claude.json`. Afterwards: quit and start Claude Code again.

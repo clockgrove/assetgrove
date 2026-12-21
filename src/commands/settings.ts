@@ -559,7 +559,7 @@ files whose key-named assignments are not live keys (--acknowledge-blobs, writte
 keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list (--extension
 <package>, repeatable; the tool's extensions argument), named stores (--store ${STORE_FLAG_FORMAT},
 repeatable; the tool's stores argument, a list of {name, uri, access?, auth}; written whole to
-storage.stores.<name>; auth is {kind:"keys",env:{id,secret,sessionToken?}} holding variable names for
+storage.stores.<name>; auth is {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} holding variable names for
 s3:, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} for https:) and the store to use
 (--use-store <name>, written to storage.store as {"use": name}; a store in the settings or in this
 change). Each package must resolve from the project
@@ -719,7 +719,7 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
       stores: {
         type: "array",
         description:
-          "the stores to name, one entry each: {name, uri, access?, auth}; auth is {kind, env?} where keys auth holds the names of the variables with the id and secret (never their values); one confirmation writes them all",
+          "the stores to name, one entry each: {name, uri, access?, auth}; auth is {kind, env?} where keys auth holds the names of the variables with the id, secret and optional session token and expiry (never their values); one confirmation writes them all",
         items: {
           type: "object",
           properties: {
@@ -729,7 +729,7 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
             auth: {
               type: "object",
               description:
-                'the one credential source: {kind:"keys",env:{id,secret,sessionToken?}} for s3, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} for https',
+                'the one credential source: {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} for s3, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} for https',
             },
           },
           required: ["name", "uri", "auth"],

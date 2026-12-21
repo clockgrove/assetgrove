@@ -20,7 +20,7 @@ import { connectMcp } from "../../src/testing/mcp.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
 import { KEYS, R2, SECRET, fakeS3 } from "../fixtures/fake-s3.ts";
 import type { FakeKey } from "../fixtures/fake-s3.ts";
-import { target } from "../fixtures/storage-target.ts";
+import { target, fileStore } from "../fixtures/storage-target.ts";
 
 const TOKEN = "synthetic-session-token";
 const AWS = "s3://bucket/media?region=us-east-1";
@@ -304,4 +304,45 @@ test("a missing SDK is storage_failed naming the packages and the install comman
   assert.equal(error.code, "storage_failed");
   assert.deepEqual([error.packages, error.install], [packages, "npm install x"]);
   assert.equal(s.fake.requests.length + s.fake.objects.size, 0);
+});
+
+const asset = "fern-idle";
+const after = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+
+test("share requires an explicit expiry within the S3 limit before any request", async (t) => {
+  const s = await setup(AWS, { ID: {} });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  assert.equal((await s.run("share", asset)).error.code, "invalid_input");
+  for (const seconds of [604799, 604800, 604801]) {
+    const { error } = await s.run("share", asset, "--until", after(seconds));
+    assert.equal(error.code, seconds > 604800 ? "invalid_input" : "confirmation_required");
+  }
+  assert.equal(s.fake.requests.length, 0);
+});
+
+test("local media cannot be shared", async () => {
+  const s = await setup(AWS, { ID: {} });
+  await s.run("set", asset, "--level", "local");
+  assert.equal((await s.run("share", asset, "--until", after(60))).error.code, "invalid_input");
+  assert.equal(s.fake.requests.length, 0);
+});
+
+test("file, git and https stores report share as unsupported", async () => {
+  const t = await target("no");
+  await t.handOff();
+  const file = fileStore(t.root);
+  for (const storage of [
+    file.storage,
+    { store: file.dir },
+    {
+      store: { use: "web" },
+      stores: { web: { uri: "https://example.test/media", auth: { kind: "none" as const } } },
+    },
+  ]) {
+    writeSettings({ storage });
+    const who = (await t.run(["storage", "whoami"])) as Doc;
+    assert.equal(who.operations?.share.state, "unsupported", JSON.stringify(who.error));
+    const { error } = (await t.run(["storage", "share", asset, "--until", after(90)])) as Doc;
+    assert.equal(error.operation, "share");
+  }
 });

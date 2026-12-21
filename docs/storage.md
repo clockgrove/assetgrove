@@ -79,12 +79,12 @@ A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for eve
 
 Every store definition names one auth source, and a definition with none is refused, naming the accepted ones. The scheme decides which:
 
-| URI scheme | `auth`                                                           |
-| ---------- | ---------------------------------------------------------------- |
-| `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"? } }` |
-| `file:`    | `{ "kind": "local" }`                                            |
-| `git:`     | `{ "kind": "git" }`: Git's own credentials                       |
-| `https:`   | `{ "kind": "none" }`                                             |
+| URI scheme | `auth`                                                                         |
+| ---------- | ------------------------------------------------------------------------------ |
+| `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }` |
+| `file:`    | `{ "kind": "local" }`                                                          |
+| `git:`     | `{ "kind": "git" }`: Git's own credentials                                     |
+| `https:`   | `{ "kind": "none" }`                                                           |
 
 `keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. Ambient AWS variables (`AWS_ACCESS_KEY_ID` and the like) are refused. Never put a key in a file in the repository.
 
@@ -149,6 +149,22 @@ A build with access runs `storage fetch` first, then reads the media.
 - exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
 A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.
+
+## Review links
+
+Run `assetgrove storage share <asset> --until <time>` (MCP `storage_share`) to share the current version's main file. The store signs a read link for the SHA-256 recorded on the card. A later version leaves that link pointing to the same bytes.
+
+Give an absolute time with a time zone, for example `2027-03-10T18:00:00Z`. There is no default. S3 and R2 allow up to seven days (604800 seconds). A longer request fails before any network call. If the signing credential expires sooner, the result gives the earlier `expiresAt` and `limitedBy: "credential"`.
+
+For temporary credentials, set the optional `auth.env.expiresAt` to the name of a variable holding the credential's absolute ISO expiry with a time zone. An opaque session token alone cannot tell the signer when it expires.
+
+Only a person can confirm the asset, version, level, store, size and expiry. The prompt warns that anyone with the link can read private media. Without confirmation the command exits 8 `confirmation_required`. Run `assetgrove confirm <id>` and repeat the request. Neither headless settings nor delegation can consent.
+
+### Where a link works
+
+`local` media cannot be shared. The `file`, `git` and `https` stores report `share` as `unsupported`. Public media uses Git LFS.
+
+Copy the URL from the result. Assetgrove records each issuance under `<stateDir>/storage` without the URL. `storage share --list` shows entries whose reported expiry is still ahead. It cannot detect early revocation. Rotating or revoking the signing credential ends every link it signed.
 
 ## Pruning the media store
 

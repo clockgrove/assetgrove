@@ -80,6 +80,8 @@ A cloud session may hold a store credential as environment variables (the names 
 
 For a [prune report](storage.md#pruning-the-media-store), grant list and read access only. A shallow checkout cannot prove which objects are unused. Apply from a complete clone with the same report and all mapped repositories present. Keep version deletion out of the session's grants. A bucket lock can refuse an individual delete.
 
+Bucket protection preserves history. Anyone with a [review link](storage.md#review-links) can still read that version, so keep the URL out of session logs. Even in a cloud session, only a person can confirm `storage share`.
+
 ## Git LFS
 
 Git LFS works in a Claude cloud session: a session pushed an LFS object through its Git proxy, and a new session fetched it intact. `pick` sends media to LFS as `init`'s `.gitattributes` rules say.

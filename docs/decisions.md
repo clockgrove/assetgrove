@@ -196,6 +196,12 @@ Every store definition names one auth source (`keys`, `local`, `git` or `none`),
 
 A bucket store needs the AWS SDK, which is large and which most installs never use. `@aws-sdk/client-s3`, `@aws-sdk/lib-storage` and `@aws-sdk/s3-request-presigner` are optional peers of GroveStore, pinned to one exact version, so a default install holds no cloud SDK. A command that needs them is refused before any transfer, naming the packages, the version and the install command.
 
+### Only a person can share a version
+
+Anyone with a [review link](storage.md#review-links) can read the bytes. Confirmation therefore binds the asset, locked version, storage level, destination, size and explicit expiry. Neither delegation nor headless mode can authorize disclosure. Local media stays local.
+
+GroveStore signs the read for one content hash. Assetgrove checks the requested lifetime before contacting the store and records the effective expiry locally because the signing credential can lapse sooner. The record omits the URL so reading the history grants no access.
+
 ### A cloud session holds only a bucket-scoped credential for a protected bucket
 
 A cloud session's environment is readable by anyone using it, and the agent holds a shell. A store credential may be there only when it is scoped to one bucket and that bucket has versioning or an object lock, so misuse can neither reach other buckets nor destroy history. Provider keys stay network secrets.
