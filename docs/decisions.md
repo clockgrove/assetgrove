@@ -20,7 +20,7 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 
 - **The exception to the no-native-binary rule.** Biome is a prebuilt native binary. It is allowed because it is a dev dependency of core and of each pack, so it never reaches a published package. It arrives through optional platform packages, so it needs no install script.
 - **`biome.json`** sets the format (line width 100, two-space indent, double quotes, semicolons, trailing commas in code and none in JSON). It lists each lint rule by hand (`preset: none`). Markdown is format-checked except `docs/library.md`, `docs/settings.md` and `skills/**/*.md`, whose YAML or JSON examples Biome would rewrite.
-- **Core never imports the search stack.** The GritQL plugin `biome/core-boundary.grit` runs over `src/` and `test/`. A static import, a re-export, a dynamic `import()` or an `import("…")` type naming the search package, LanceDB, Transformers.js or onnxruntime fails the check. `test/release/core-boundary-lint.test.ts` lints each case through Biome.
+- **Core never imports the search stack.** The GritQL plugin `biome/core-boundary.grit` runs over `src/` and `test/`. A static import, a re-export, a dynamic `import()` or an `import("…")` type naming the search package or GroveIndex (the search pack's dependency), LanceDB, Transformers.js or onnxruntime fails the check. The dependency runs Assetgrove to GroveIndex only. `test/release/core-boundary-lint.test.ts` lints each case through Biome.
 
 ### Packaging
 
@@ -1386,7 +1386,7 @@ The release suite proves a hand-off loads with Three.js's own loaders ([release.
 
 ## Extensions, packs and search
 
-How extensions load, what contract packs speak, how packs run tools and reach the network, and how the search pack is built and measured. The Godot pack's rules sit at the end.
+How extensions load, what contract packs speak, how packs run tools and reach the network, and how the search pack adapts GroveIndex. The Godot pack's rules sit at the end.
 
 ### Extensions load only from developer settings
 
@@ -1454,65 +1454,28 @@ An engine pack runs the engine headless; a pack such as search needs files it do
 - **The record.** A tool run in `write` is a provenance `commands` step; every run is listed in `handoff[i].tools`.
 - **Pinned downloads.** `assetgrove extensions setup <name>` runs the pack's `setup(ctx)`, which fetches only through `ctx.download` with a shipped version and sha256 (or `sha512`). On a mismatch it deletes the file and fails, and tries no other host.
 
-### Search bars
+### The search pack adapts GroveIndex
 
-Quality bars are the search spike's measured values minus two standard errors, rounded down to 0.05. Speed bars are measured on the 24-thread reference box. `bench/search/bars.ts` reads this table, and `packages/assetgrove-search/test/bench-bars.test.ts` holds it to the agreed values.
+`@clockgrove/assetgrove-search` is an adapter over [GroveIndex](https://github.com/clockgrove/groveindex) (`@clockgrove/groveindex`), pinned at exactly 0.1.0 with core as the pack's peer. The search engine is GroveIndex's: embedder, store, indexer, ranking, filter parser, write lock, model download and freshness. Its facts, bars and bench are in [GroveIndex's docs](https://github.com/clockgrove/groveindex/tree/main/docs). A GroveIndex release reaches the adapter only when Assetgrove raises the pin in a pull request.
 
-| Id               | Measure                                                 | Bar       | Where         |
-| ---------------- | ------------------------------------------------------- | --------- | ------------- |
-| look-category    | By look: at least 3 of the top 5 share the category     | >= 0.85   | dispatch      |
-| look-recall10    | By look: recall@10, same pack and category              | >= 0.65   | dispatch      |
-| look-pixel16     | By look: recall@10 on 16-px pixel art                   | >= 0.50   | dispatch      |
-| words-image-p5   | By words, P@5: image vector only                        | >= 0.45   | dispatch      |
-| words-shipped-p5 | By words, P@5: shipped mode                             | >= 0.65   | dispatch      |
-| filters-rebuild  | Filters return only matching rows; rebuild is identical | = 100%    | test          |
-| text-query-p95   | Text query p95                                          | <= 150 ms | reference box |
-| image-query-p95  | Image query p95                                         | <= 500 ms | reference box |
-| search-10k       | Search over 10,000 assets, fresh                        | < 1000 ms | reference box |
-| indexing         | Indexing, per image                                     | <= 150 ms | reference box |
-| freshness-2000   | Freshness, no changes, 2,000 files                      | <= 100 ms | reference box |
+- **The adapter holds** the slot wiring, the field schema and the library-to-document mapping, hit mapping, the shared-store collection key and source split, settings translation, error mapping, the near-match composition and the paid route embedder.
+- **Node 26.** GroveIndex needs Node 26 or later, so the pack declares `engines.node` `>=26`; core keeps its Node 24 floor.
+- **Model setup** goes through core's pinned download with GroveIndex's pinned SigLIP2 manifest; the fallback mirror is GroveIndex's release `models-siglip2-base` on clockgrove/groveindex. The pack's `assetgrove.downloads` equals that manifest, held by the pack's release check.
+- **Errors map onto Assetgrove's codes.** Store settings are `settings_invalid`; a platform GroveIndex does not build for is `extension_unavailable` naming the platform (an Intel Mac); an embedder change is `embedder_changed`; a missing model is `model_missing` naming `assetgrove extensions setup search`; an unclean library is `invalid_input`.
 
-### How the search bench measures
+### The shared search store has a collection key and a source split
 
-**Libraries.** The by-look measures search the full library, `bench/search/inventory-full.csv`, where their bars were set. Each of the 300 labelled images is a query, left out of its own results. Every 16-px image is a tile, so `look-pixel16` is recall@10, not a category share. The by-words measures and the filters check run on the 300 labelled images.
+The collection key is the sha256 of the game id and the repository's root commits, so a game's clones share one collection. Picks and references go to the shared store; candidates and folders stay local. `search.store` is an `s3://` bucket (GroveIndex's object store) or a GroveIndex server by its `https://` URL, with `credentialsEnv.serverKey` naming the variable that holds its API key. `gs://` and `az://` stores are not supported, because GroveIndex opens only `s3://` and `file://`.
 
-**The bench measures the search that ships.** Each run indexes a temporary tree into a `LanceStore` with the package's own indexer and answers every query with its own find (`findWith`).
-
-**Precision.** With about 300 labelled images, each quality measure is precise to roughly ±0.05. A miss within 0.05 is re-run once on the reference box before it counts, and nothing else is re-run.
-
-**`words-shipped-p5`** is set from the judged labels ([search bench run](https://github.com/clockgrove/assetgrove/actions/runs/43839037581)): 0.736, standard error 0.036, so 0.65.
-
-### Search relevance judgements
-
-By-words relevance is a model's judgement of each image against each written query (`bench/search/queries.ts`, none taken from a file name). Card texts are written from the images by a vision model that never sees the file name (`bench/search/write-card-texts.ts`).
-
-- Candidates are pooled: the union of the top `POOL_DEPTH = 10` of every by-words ranking, by the embedder recorded as `pooledBy`. The bench scores the top 5; 10 leaves room for rankings to move.
-- A vision model judges each candidate through structured output (`STRUCTURED_JUDGE_MODEL`, `bench/search/relevance.ts`).
-- A judged image is relevant at a probability of at least `RELEVANT_AT = 0.5`: yes at least as likely as no. The manifest keeps each probability, so another cut can be read off it.
-- A query with fewer than `MIN_RELEVANT = 3` relevant images is reported as `dropped` and left out: three is the least that lets P@5 tell a good ranking from one lucky hit.
-- An image in a top 5 that is never judged counts as not relevant. `runBench` refuses to score by words while a query is unpooled, pooled by another embedder, or has an unjudged candidate.
-- A query with fewer than five relevant images divides P@5 by its relevant count.
+`embeds` is `"here"` (the default) or `"server"`. With `"here"`, Assetgrove embeds and sends vectors, fields and text, never media. With `"server"`, the server embeds and receives the image views it lacks. The settings are in [settings.md](settings.md#search).
 
 ### Near matches are ranked and shown, not cut
 
-Before a paid generation, the plan step lists up to three picked assets closest to the request (`src/search/near-match.ts`), and the spend confirmation shows them. One global similarity cut would be calibrated on one library's art and applied to every game's, so whether an asset serves is the person's call.
-
-### The search inventory parser is hand-written
-
-`build-manifest.ts` reads `inventory.csv` with a short fixed-shape parser: seven known columns, and a CSV library would be the script's only dependency.
-
-### The search store is LanceDB; its lock and filter compiler are hand-written
-
-`packages/assetgrove-search/src/lance-store.ts` stores the index in LanceDB 0.42.1 with its `apache-arrow` 21.2.0 peer, both pinned exactly in `packages/assetgrove-search/package.json`.
-
-- LanceDB's own embedding helpers (a second Transformers.js and the OpenAI client) are skipped with `ignoredOptionalDependencies`; the package embeds through its own pinned Transformers.js 4.3.2.
-- LanceDB's platform binary is an optional dependency with no install script. LanceDB is imported only after the platform check, so darwin-x64 refuses with `extension_unavailable`, reason `platform`, before it loads.
-- The write lock (`src/lock.ts`) is an exclusive create of `<store>/write.lock` holding the pid. `proper-lockfile` locks with a directory and an mtime heartbeat, so a dead process's lock waits out a staleness window instead of being taken at once.
-- The `--where` compiler (`src/where.ts`) parses a fixed field list and writes each value as one escaped SQL string literal. LanceDB has no parameterised filters, and a SQL builder would still need this field list and quoting rule.
+Before a paid generation, the plan step lists up to three picked assets closest to the request (`src/search/near-match.ts`), and the spend confirmation shows them. The pack composes them from GroveIndex's find with several examples, reading its per-signal report. One global similarity cut would be calibrated on one library's art and applied to every game's, so whether an asset serves is the person's call.
 
 ### Hosted search embeddings
 
-`search.embedder: "route"` embeds through the `embeddings` role. The gateway adapter uses the AI SDK's `embed`, which takes text only; an image goes to `google/gemini-embedding-2` as the Google provider's documented `content` provider option.
+`search.embedder: "route"` embeds through the `embeddings` role, the only way the pack's route embedder (an implementation of GroveIndex's embedder interface) embeds, behind spend confirmation. The gateway adapter uses the AI SDK's `embed`, which takes text only; an image goes to `google/gemini-embedding-2` as the Google provider's documented `content` provider option.
 
 - An embeddings route to any other gateway model exits 2 `route_unavailable` before any plan step: it could not embed images and text in one space.
 - Vectors are asked for 768 wide, the index schema's width, through the SDK's `dimensions`.
