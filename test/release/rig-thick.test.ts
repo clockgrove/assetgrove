@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
+import { fitSkeleton } from "../../src/model3d/rig/fit.ts";
 import { DEFAULT_RIG_QA } from "../../src/model3d/rig/template.ts";
 import { cli } from "../../src/testing/cli.ts";
 import type { Reason } from "../../src/types.ts";
@@ -122,5 +123,21 @@ test("stage keeps a dense thick quadruped within 4x stretch through idle, walk a
   for (const clip of clips) {
     const stretch = reasons.find((r) => r.check === "stretch-" + clip);
     assert.equal(stretch?.passed, true, stretch?.reason);
+  }
+});
+
+test("every fitted joint lies inside a tetrahedron even when the head misses all three axes", () => {
+  const template = quadrupedTemplate();
+  template.joints.find((j) => j.name === "head")!.rest = [2, 3, 4];
+  const facing = Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1);
+  const indices = Uint32Array.of(0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3);
+  const fitted = fitSkeleton(template, {
+    primitives: [{ positions: facing, indices, first: 0 }],
+    facing,
+    count: 4,
+    yaw: 0,
+  });
+  for (const [x, y, z] of fitted.rest) {
+    assert.ok(x > 0 && y > 0 && z > 0 && x + y + z < 1, String([x, y, z]));
   }
 });
