@@ -973,6 +973,14 @@ Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarg
 
 **The ratio grows with mesh density.** The same 0.1 body-length drag reads 3.4 on the 430-vertex synthetic and 12.8 on the 13,600-vertex fox, whose seam triangles are smaller. So the limit sits nearer the clean side; a coarse model can still tear under it, and its target can lower `maxAreaStretch`.
 
+### A joint enters a vertex's four skin weights at zero
+
+glTF carries four joints per vertex, so the rig keeps each vertex's four largest weights. Kept whole and normalised, a joint dropped at one vertex and kept at its neighbour opens a seam: on a 35,000-vertex quadruped a joint jumped by 0.1 to 0.2 between vertices under a millimetre apart, and a gentle idle tore the back 6.3x. The seam is the same size on any mesh while the triangles shrink, so the tear grew with density. So each of the four less the fifth is kept, normalised, and a joint enters or leaves at zero weight: the same idle reads 3.1x.
+
+Smoothing weighs each edge by the cotangents of the angles facing it, not each neighbour alike, so the diagonal that splits a flat quad weighs nothing. Counted alike, the way quads were split skinned a mirrored body's sides differently, and the continuous four turned that into legs fitted half a degree apart.
+
+Where five or more joints weigh nearly the same, as on skin far from every bone, the four still change quickly from vertex to vertex, and `stretch-<clip>` measures that as stretch, because the written file stretches there.
+
 ### A motion's foot contact is measured on every planted key
 
 A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle (`STANCE_MARGIN`) at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit has no frame left and fails with "sample the clip more densely", which more samples cannot fix. So a motion's foot needs two planted keys (`MIN_STANCE_SAMPLES`) each time it is down, and a reason with too few frames says which case applies.

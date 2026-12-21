@@ -215,7 +215,7 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 ### What the rig does
 
 1. **Fit.** The model is normalised and baked at rest without its skins and clips. The template scales by body length. Each foot moves to the mesh's nearest ground contact; each joint re-centres in the mesh around it.
-2. **Skin.** Inverse-distance weights (power 4), four rounds of smoothing, then the four largest weights, normalised. A plantigrade foot's bone starts 0.6 of its length behind the ankle, so the heel moves with the foot.
+2. **Skin.** Inverse-distance weights (power 4), four rounds of cotangent-weighted smoothing, then the four largest weights less the fifth, normalised, so no seam opens between neighbouring vertices. A plantigrade foot's bone starts 0.6 of its length behind the ankle, so the heel moves with the foot.
 3. **Generate.** Each clip is deterministic and in place, keyed at 30 fps, its last key equal to its first. Legs are solved by two-bone inverse kinematics. In stance the skinned sole stays on y = 0 and moves back at the clip's speed; a plantigrade foot stays flat.
 4. **QA**, per clip, on the written file's deformed mesh, 24 or more samples per cycle:
    - `contact-<clip>`: each stance sole stays within `contactBodyLengths` of the ground, slides at most `slideBodyLengths`, and a plantigrade heel stays within `heelBodyLengths` of its toe. A foot with under two stance samples fails.
