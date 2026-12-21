@@ -8,7 +8,10 @@ import { InputError } from "../errors.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { loadProfile } from "../inputs.ts";
 import { readLibrary } from "../library/maintain.ts";
+import { currentVersion, versionNumber } from "../library/review.ts";
 import { libraryOriginSchema } from "../origin.ts";
+import { PlanChangedError } from "../planning.ts";
+import { acquireLibraryLock } from "../runs/lock.ts";
 import {
   EMPTY_STORAGE,
   StorageError,
@@ -60,7 +63,8 @@ export async function sharePlan(args: ShareArgs, ctx: RunContext) {
   const target = resolve(args.target ?? ".");
   const profile = resolve(args.profile ?? join(target, PROFILE_PATH));
   const state = await readLibrary((await loadProfile(profile)).value, target);
-  const data = state.assets.find((a) => a.id === asset)?.card?.parsed.data;
+  const entry = state.assets.find((a) => a.id === asset);
+  const data = entry?.card?.parsed.data;
   if (!data) throw new InputError(`no picked asset "${asset}" in the library`);
   const field = readStorageField(data["storage"]);
   const origin = libraryOriginSchema.safeParse(data["origin"]);
@@ -74,13 +78,18 @@ export async function sharePlan(args: ShareArgs, ctx: RunContext) {
   const hash = (data["lock"] as { sha256?: unknown } | undefined)?.sha256;
   if (file?.size === undefined || file.sha256 !== hash)
     throw new InputError("sharing needs a recorded size and matching version lock");
+  const review = entry?.review?.record;
+  if (!review || currentVersion(review)?.sha256 !== file.sha256)
+    throw new InputError("the version lock does not match the current review record");
+  const version = versionNumber(review, file.sha256);
+  if (version === undefined || data["version"] !== version)
+    throw new InputError("the card version does not match the review record");
   const settings = ctx.settings.storage ?? EMPTY_STORAGE;
   const resolved = resolveStore(settings, ctx.settings.stateDir, target, { env: ctx.env });
   const store = storeNameOf(settings)!;
   if (storeScheme(resolved.uri) !== "s3") unsupported(store);
   remaining(until);
   checkStoreEnvironment(ctx);
-  const version = data["version"] ?? hash;
   const details = { asset, version, sha256: file.sha256, level, store, size: file.size, until };
   const body = { command: "storage share", target, profile, uri: resolved.uri, ...details };
   const facts = [
@@ -99,9 +108,7 @@ export async function sharePlan(args: ShareArgs, ctx: RunContext) {
     question: "Expose private media with a review link?",
     summary: `Expose private media to anyone with the link: ${asset} version ${version}, ${file.size} bytes from ${store} (${resolved.uri}) until ${until}`,
   };
-  if (formLines(request).unshown.length)
-    throw new InputError("the share details do not fit the confirmation form");
-  return { request, details, resolved };
+  return { request, details, resolved, root: state.config.root };
 }
 
 export const storageShareCommand = defineCommand<ShareArgs>({
@@ -156,39 +163,51 @@ credential can shorten. --list shows local records of unexpired links without UR
             .join("\n") || "No live links",
       };
     }
-    const { request, details, resolved } = await sharePlan(args, ctx);
-    await requireConfirmation(request, gateOf(ctx), { person: true, undelegated: true });
-    // GroveStore checks the object before signing the relative lifetime. Bound the
-    // credential for this operation so a slow check cannot extend the confirmed deadline.
-    const deadline = new Date(details.until);
-    let credentialLimited = false;
-    const { store } = await resolved.open({
-      limitCredentialExpiry(expiry) {
-        const limit = expiry && expiry < deadline ? expiry : deadline;
-        credentialLimited = limit < deadline;
-        return limit;
-      },
-    });
-    if (!store.share) unsupported(details.store);
-    const link = await store
-      .share(details.sha256, { expiresInS: remaining(details.until) })
-      .catch((error) => {
-        throw storeErrorOf(error);
+    const { request, root } = await sharePlan(args, ctx);
+    const gate = gateOf(ctx);
+    // Leave an oversized disclosure pending for the terminal instead of asking a partial form.
+    if (gate.prompt?.method === "elicitation" && formLines(request).unshown.length)
+      delete gate.prompt;
+    await requireConfirmation(request, gate, { person: true, undelegated: true });
+    const lock = acquireLibraryLock(root, stateDir);
+    try {
+      const { request: current, details, resolved, root: currentRoot } = await sharePlan(args, ctx);
+      if (currentRoot !== root || current.id !== request.id)
+        throw new PlanChangedError("the share details changed during confirmation");
+      // GroveStore checks the object before signing the relative lifetime. Bound the
+      // credential for this operation so a slow check cannot extend the confirmed deadline.
+      const deadline = new Date(details.until);
+      let credentialLimited = false;
+      const { store } = await resolved.open({
+        limitCredentialExpiry(expiry) {
+          const limit = expiry && expiry < deadline ? expiry : deadline;
+          credentialLimited = limit < deadline;
+          return limit;
+        },
       });
-    const limitedBy = credentialLimited ? link.limitedBy : undefined;
-    const record = {
-      ...details,
-      issuedAt: new Date().toISOString(),
-      expiresAt: link.expiresAt.toISOString(),
-      ...(limitedBy && { limitedBy }),
-    };
-    withStateLock(stateDir, () =>
-      appendFileSync(path, JSON.stringify(record) + "\n", { mode: 0o600 }),
-    );
-    return {
-      exitCode: 0,
-      fields: { ...record, url: link.url },
-      human: `${link.url}\nExpires ${record.expiresAt}${limitedBy ? " (credential expires sooner)" : ""}`,
-    };
+      if (!store.share) unsupported(details.store);
+      const link = await store
+        .share(details.sha256, { expiresInS: remaining(details.until) })
+        .catch((error) => {
+          throw storeErrorOf(error);
+        });
+      const limitedBy = credentialLimited ? link.limitedBy : undefined;
+      const record = {
+        ...details,
+        issuedAt: new Date().toISOString(),
+        expiresAt: link.expiresAt.toISOString(),
+        ...(limitedBy && { limitedBy }),
+      };
+      withStateLock(stateDir, () =>
+        appendFileSync(path, JSON.stringify(record) + "\n", { mode: 0o600 }),
+      );
+      return {
+        exitCode: 0,
+        fields: { ...record, url: link.url },
+        human: `${link.url}\nExpires ${record.expiresAt}${limitedBy ? " (credential expires sooner)" : ""}`,
+      };
+    } finally {
+      lock.release();
+    }
   },
 });

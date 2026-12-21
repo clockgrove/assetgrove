@@ -7,6 +7,11 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
+import { confirmCommand } from "../../src/commands/confirm.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { storageShareCommand } from "../../src/commands/storage-share.ts";
+import type { ConfirmPort } from "../../src/confirm/prompt.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { sha, target } from "../fixtures/storage-target.ts";
@@ -123,4 +128,72 @@ test("CLI and MCP share the confirmed private version, capped by the credential 
     t.mock.timers.tick(55000);
     assert.deepEqual(await list(), []);
   });
+});
+
+async function privateShare(prefix = "media") {
+  const library = await target("no");
+  await library.handOff();
+  const uri = `s3://bucket/${prefix}?endpoint=http://127.0.0.1:1&forcePathStyle=true`;
+  const auth = { kind: "keys", env: { id: "LINK_ID", secret: "LINK_SECRET" } };
+  writeSettings({ storage: { store: { use: "review" }, stores: { review: { uri, auth } } } });
+  const args = {
+    asset: "fern-idle",
+    target: library.root,
+    until: new Date(Date.now() + 60000).toISOString(),
+  };
+  const context = (prompt: ConfirmPort) => ({ settings: loadSettings(), log: () => {}, prompt });
+  const share = (prompt: ConfirmPort) => runCommand(storageShareCommand, args, context(prompt));
+  return { library, uri, args, context, share };
+}
+
+test("sharing refuses a level changed to local during confirmation", async () => {
+  const { library, args, share } = await privateShare();
+  let changed = false;
+  const result = await share({
+    method: "tty",
+    async confirm() {
+      const set = await library.run(["storage", "set", args.asset, "--level", "local"]);
+      assert.equal(set.error, undefined);
+      changed = true;
+      return true;
+    },
+  });
+  assert.equal(changed, true);
+  assert.equal(result.error?.code, "invalid_input");
+});
+
+test("sharing rejects a projected version inconsistent with review history", async () => {
+  const { library, args } = await privateShare();
+  const path = join(library.root, "assets", "fern-idle.md");
+  await writeFile(path, (await readFile(path, "utf8")).replace("version: 1", "version: 7"));
+  assert.equal((await library.card())["version"], 7);
+  const result = await library.run(["storage", "share", args.asset, "--until", args.until]);
+  assert.equal(result.error?.code, "invalid_input");
+});
+
+test("oversized share forms leave a complete pending terminal confirmation", async () => {
+  const { uri, args, context, share } = await privateShare("a".repeat(400));
+  const argv = ["storage", "share", args.asset, "--target", args.target];
+  const pending = await cli([...argv, "--until", args.until, "--json"]);
+  assert.equal(pending.code, 8);
+  const { error } = JSON.parse(pending.stdout);
+  assert.equal(error.code, "confirmation_required");
+  const form = await share({
+    method: "elicitation",
+    confirm: async () => assert.fail("incomplete form"),
+  });
+  assert.equal(form.error?.code, "confirmation_required");
+  const confirmed = await runCommand(
+    confirmCommand,
+    { id: error.confirmation.id },
+    context({
+      method: "tty",
+      async confirm(request) {
+        for (const field of [uri, args.until, args.asset])
+          assert.ok(request.lines?.some((line) => line.includes(field)));
+        return true;
+      },
+    }),
+  );
+  assert.equal(confirmed.exitCode, 0, JSON.stringify(confirmed.error));
 });
