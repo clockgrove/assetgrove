@@ -38,7 +38,9 @@ import { checkSourceModel } from "../provenance-binding.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
-import type { OriginRecord } from "../origin.ts";
+import { originOf, type OriginRecord } from "../origin.ts";
+import { checkFacing } from "../animation/facing.ts";
+import { checkLayout } from "../paths.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import type {
   AssetSpec,
@@ -145,6 +147,8 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
       "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, of a single-frame kind (such as still), of an audio kind (sfx, ambience or music), or of a 3D kind (character-3d or prop-3d)",
     );
   const { value: profile, dir: profileDir } = await loadProfile(options.profile);
+  checkLayout(profile, spec.value);
+  checkFacing("the spec", spec.value);
   let path = options.source;
   let bytes: Uint8Array;
   let region: SourceRegion | undefined;
@@ -180,6 +184,13 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   requireDeclared(digitalSourceType);
+  const sourceProvenance = {
+    ...(options.origin !== undefined && { origin: options.origin }),
+    digitalSourceType,
+    ...(declaration && { sourceDeclaration: declaration }),
+  };
+  if (originOf(sourceProvenance).kind === "unknown")
+    throw new InputError("the source has no known origin: supply --origin");
   const input: SourceInput = {
     path,
     bytes,
@@ -216,9 +227,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
   const at = (options.now ?? (() => new Date()))().toISOString();
   const { generator, route, prompt, parameters, steps, ...recorded } = media.provenance;
   const provenance: Provenance = {
-    ...(options.origin !== undefined && { origin: options.origin }),
-    digitalSourceType,
-    ...(declaration && { sourceDeclaration: declaration }),
+    ...sourceProvenance,
     generator,
     route,
     models: [],

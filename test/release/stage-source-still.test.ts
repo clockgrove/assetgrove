@@ -87,8 +87,8 @@ test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off throu
     );
     const runs: string[] = [];
     for (const [id, extra] of [
-      ["crate", ["--digital-source-type", "algorithmicMedia"]],
-      ["barrel", ["--digital-source-type", "algorithmicMedia"]],
+      ["crate", ["--digital-source-type", "algorithmicMedia", "--origin", origin]],
+      ["barrel", ["--digital-source-type", "algorithmicMedia", "--origin", origin]],
       ["lamp", ["--digital-source-type", "digitalCreation", "--origin", origin]],
     ] as const) {
       const r = await stage(id, [...extra]);
@@ -144,8 +144,8 @@ test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off throu
     assert.deepEqual(
       ["crate", "barrel", "lamp"].map((id) => [by[id].origin, by[id].sourceType]),
       [
-        ["unknown", "algorithmicMedia"],
-        ["unknown", "algorithmicMedia"],
+        ["human-made", "algorithmicMedia"],
+        ["human-made", "algorithmicMedia"],
         ["human-made", "digitalCreation"],
       ],
     );
@@ -187,7 +187,7 @@ test("a spec's frames take precedence over the profile's frame size for a still"
         join(project.dir, "runs"),
         "--json",
         "--digital-source-type",
-        "algorithmicMedia",
+        "digitalCreation",
       ],
     ]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -206,7 +206,7 @@ test("several staged stills pick with one confirmation through pick --batch into
     const ids = ["crate", "barrel", "lamp"] as const;
     const entries = [];
     for (const id of ids) {
-      const r = await stage(id, ["--digital-source-type", "algorithmicMedia"]);
+      const r = await stage(id, ["--digital-source-type", "digitalCreation"]);
       assert.equal(r.code, 0, r.stdout + r.stderr);
       entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
     }
@@ -253,7 +253,7 @@ async function stillBatch(
 ) {
   const entries = [];
   for (const id of ids) {
-    const r = await stage(id, ["--digital-source-type", "algorithmicMedia", ...(extra[id] ?? [])]);
+    const r = await stage(id, ["--digital-source-type", "digitalCreation", ...(extra[id] ?? [])]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
     entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
   }
