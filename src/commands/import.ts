@@ -47,7 +47,7 @@ import {
   routesOf,
 } from "../runs/plan.ts";
 import type { ImageSend } from "../local-use.ts";
-import { dryRunOutcome, formatWork } from "./result.ts";
+import { dryRunOutcome, formatWork, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext } from "./types.ts";
 
@@ -62,7 +62,7 @@ export function formatIdentity(record: ImportRecord): string[] {
 }
 
 /** An import as text: the frames, their failed checks and the proposed grouping. */
-export function formatImport(record: ImportRecord, importDir: string, grouping: Grouping): string {
+export function formatImport(record: ImportRecord, importDir: string, grouping?: Grouping): string {
   const lines = [
     `import ${record.importId}: ${record.frames.length} frames (${record.slice.mode}) from ${record.sheet.path}`,
     `staged in ${importDir}; contact sheet ${join(importDir, CONTACT_FILE)}`,
@@ -73,6 +73,7 @@ export function formatImport(record: ImportRecord, importDir: string, grouping: 
       lines.push(`  frame ${f.id} ${c.check}: ${c.reason}`);
     }
   }
+  if (!grouping) return lines.join("\n");
   lines.push("", `proposed grouping (${join(importDir, GROUPING_FILE)}):`);
   for (const f of grouping.families) {
     const frames = f.mirrorOf ? `mirror of ${f.mirrorOf}` : (f.frames ?? []).join(" ");
@@ -414,7 +415,8 @@ families in <import>/grouping.json with status "proposed" (--no-propose skips th
 model; it needs no key unless --lock-bible names a locked subject, whose identity score is a
 model call in shadow and enforce modes: add --identity-mode off to skip it, or the sheet holds
 blobs slicing cannot tell by area, such as number labels or a detached part, each judged by one
-sheet-blob decision; a clean sheet makes none). A human reviews the proposal against contact.png, edits it and sets its status
+sheet-blob decision; a clean sheet makes none). A failed frame check exits 5 (qa_found_nothing)
+and lists the failed checks by frame in fields.failed. On success a human reviews the proposal against contact.png, edits it and sets its status
 to "confirmed" before write-families. See docs/sheet-import.md.
 
 With --frames, the sheet must hold exactly that many figures: slicing another number is refused
@@ -652,9 +654,22 @@ strip. --asset must be the spec's assetId.`,
         },
       }),
     });
+    const fields = { importDir, ...record, grouping };
+    const failed = record.frames.flatMap(({ id, checks }) => {
+      const failures = checks.filter((c) => !c.passed);
+      return failures.length ? [{ frame: id, checks: failures }] : [];
+    });
+    if (failed.length) {
+      return refusal(
+        "qa_found_nothing",
+        `Frame checks failed for ${failed.map((f) => f.frame).join(", ")}. write-families will refuse these frames.`,
+        { ...fields, failed },
+        formatImport(record, importDir),
+      );
+    }
     return {
       exitCode: 0,
-      fields: { importDir, ...record, grouping },
+      fields,
       human: formatImport(record, importDir, grouping),
     };
   },

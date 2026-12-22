@@ -345,7 +345,7 @@ Plans that need 2D bible inputs select the same subject references and perspecti
 
 A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.
 
-**Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
+**Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. If a sheet import directory is gone, `import` resumes to restore it. Reuse preserves manual grouping edits while the directory exists. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
 
 **The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. Model-input images are hashed as sent (`encodeModelPng`). A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
 
@@ -533,6 +533,8 @@ Art direction lives in a target-owned Markdown bible: validated YAML front matte
 The model generates a whole animation cycle as one contact sheet, because one sheet keeps identity consistent. A per-frame reference edit is the fallback for fixing one frame. Sheets made by other tools take the same import path ([sheet-import.md](sheet-import.md)).
 
 - A vision model proposes the families, order and mirror pairs. The author confirms them by setting the grouping file's status to `confirmed`; Assetgrove never does.
+- Transparent sheets supply their own alpha. The RGB under transparency can match an outline, so only opaque sheets use background colour to detect halos and leftover background.
+- A failed frame check makes `import` exit 5 and list failures by frame before the author confirms anything. `write-families` refuses a grouping that uses a failed frame.
 - Registration pins a planted family by its ground footprint and a moving family by its centre of mass. Pinning the other point would slide the feet or the body.
 
 ### Style profile

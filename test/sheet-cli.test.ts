@@ -141,31 +141,33 @@ test("import --frames refuses a sheet that slices into another count (exit 2)", 
   assert.match(doc.error.message, /found 16 figures on the sheet where 17 are asked for/);
 });
 
-test("import --max-halo sets the matte checks' limit for a style whose figures carry a pale rim", async () => {
+async function opaqueImport(extra: string[] = []) {
   const root = await mkdtemp(join(tmpdir(), "assetgrove-cli-"));
-  // Four figures on a transparent sheet, each with a 2 px pale rim close to the sheet's colour.
+  // The palette maps each figure's pale edge back to the opaque background colour.
   const sheet = createRaster(256, 64);
-  for (let i = 0; i < sheet.data.length; i += 4) sheet.data.set([250, 250, 250, 0], i);
+  for (let i = 0; i < sheet.data.length; i += 4) sheet.data.set([250, 250, 250, 255], i);
   for (let c = 0; c < 4; c++)
     for (let y = 8; y < 56; y++)
       for (let x = 16; x < 48; x++) {
-        const rim = y < 10 || y > 53 || x < 18 || x > 45;
-        sheet.data.set(rim ? [244, 244, 244, 255] : [90, 60, 40, 255], (y * 256 + c * 64 + x) * 4);
+        const rim = y < 11 || y >= 53 || x < 19 || x >= 45;
+        sheet.data.set(rim ? [190, 190, 190, 255] : [90, 60, 40, 255], (y * 256 + c * 64 + x) * 4);
       }
   await writeFile(join(root, "sheet.png"), encodePng(sheet));
-  await writeFile(join(root, "profile.json"), JSON.stringify(syntheticProfile()));
-  const env = { ...process.env, VERCEL_AI_GATEWAY_API_KEY: "" };
+  const style = { color: { rule: "palette", palette: ["#fafafa", "#5a3c28"] } };
+  await writeFile(join(root, "profile.json"), JSON.stringify({ ...syntheticProfile(), style }));
+  return cli([
+    "import",
+    ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
+    ...["--asset", "fern", "--tool", "hand drawn", "--no-propose"],
+    ...["--digital-source-type", "digitalCreation"],
+    ...["--imports", join(root, "imports"), "--json", ...extra],
+  ]);
+}
+
+test("import --max-halo sets the matte checks' limit for a style whose figures carry a pale rim", async () => {
   const run = async (extra: string[]) => {
-    const { stdout } = await exec(
-      [
-        "import",
-        ...["--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
-        ...["--asset", "fern", "--tool", "hand drawn", "--no-propose"],
-        ...["--digital-source-type", "digitalCreation"],
-        ...["--imports", join(root, "imports"), "--json", ...extra],
-      ],
-      env,
-    );
+    const { stdout, code } = await opaqueImport(extra);
+    if (extra.length) assert.equal(code, 0, stdout);
     return JSON.parse(stdout) as {
       frames: Array<{ checks: Array<{ check: string; passed: boolean; reason: string }> }>;
       steps: Array<{ op: string; params?: Record<string, unknown> }>;
@@ -187,4 +189,19 @@ test("import --max-halo sets the matte checks' limit for a style whose figures c
     assert.match(halo.reason, /the limit is 100\.00%/);
   }
   assert.equal(relaxed.steps.find((s) => s.op === "matte")?.params?.["maxHaloFraction"], 1);
+});
+
+test("import reports failed checks by frame", async () => {
+  const { code, stdout } = await opaqueImport();
+  assert.equal(code, 5, stdout);
+  const result = JSON.parse(stdout);
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "qa_found_nothing");
+  assert.deepEqual(
+    result.failed.map((f: { frame: number; checks: { check: string }[] }) => [
+      f.frame,
+      f.checks.map((c) => c.check),
+    ]),
+    [1, 2, 3, 4].map((id) => [id, ["halo", "background"]]),
+  );
 });
