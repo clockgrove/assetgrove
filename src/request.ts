@@ -3,6 +3,7 @@ import { frameSize } from "./frames.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { READ_IMAGE_TYPES } from "./image/decode.ts";
+import { checkStripSize } from "./image/size.ts";
 import { sentImage } from "./image/sent.ts";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
@@ -251,6 +252,7 @@ export function frameGrid(
     );
   }
   if (!Number.isInteger(count) || count < 1) throw new InputError(`invalid frame count: ${count}`);
+  checkStripSize(frame, count);
   const artHeight = spec.frames?.artHeight;
   if (
     artHeight !== undefined &&

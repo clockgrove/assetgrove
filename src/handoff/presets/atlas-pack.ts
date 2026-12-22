@@ -271,7 +271,8 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
     try {
       if (bytes === undefined) throw new Error("missing");
       page = decodePng(bytes);
-    } catch {
+    } catch (error) {
+      if (error instanceof InputError) throw error;
       throw new InputError(
         `the atlas-pack index ${index} names the page ${path}, which cannot be read as a PNG`,
       );

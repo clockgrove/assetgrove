@@ -1,6 +1,7 @@
 import { stateDir } from "../fixtures/env.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
 import { spriteStripGenerator } from "../../src/generators/image.ts";
+import { frameGrid } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
@@ -45,4 +46,5 @@ test("strip planning limits the complete output before generation", () => {
     );
   assert.doesNotThrow(() => plan(4));
   assert.throws(() => plan(5), InputError);
+  assert.throws(() => frameGrid({ ...shelterSpec, frames: {} }, profile, 5), InputError);
 });

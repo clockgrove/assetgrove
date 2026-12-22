@@ -14,6 +14,10 @@ export function checkPixelCount(size: Size | undefined, name = "image"): void {
     );
 }
 
+export function checkStripSize(frame: Size, count: number): void {
+  checkPixelCount({ width: frame.width * count, height: frame.height }, "planned image");
+}
+
 /** Width and height from a PNG, JPEG, WebP or KTX2 header, without decoding the pixels. */
 export function imageSize(bytes: Uint8Array): { width: number; height: number } | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

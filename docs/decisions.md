@@ -1329,6 +1329,7 @@ The `tiled` preset writes and reads its `.tsx` with `fast-xml-parser` 5.12.1 (MI
 ### Aseprite files are parsed by `ase-parser`, composited by us
 
 `stage-source` reads an editable Aseprite file and renders its frames as a strip. `ase-parser` 0.0.19 (MIT, no dependencies) reads the header, layers, cels, tags and palette.
+The typed `ase-parser` API parses all frames at once. Assetgrove reads the canvas width and height beside the magic number first so it can reject oversized canvases before decoding.
 
 No maintained library composites Aseprite frames, and the Aseprite tools are a native binary. So layer compositing in `src/source/aseprite.ts` is written here, for the normal blend only. A layer with another blend mode, or a visible group with its own blend mode or partial opacity, is refused rather than drawn wrongly. A hidden layer is not drawn.
 

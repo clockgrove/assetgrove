@@ -2,6 +2,7 @@
 import type { FrameLayout } from "../frames.ts";
 import Aseprite from "ase-parser";
 import { InputError } from "../errors.ts";
+import { checkPixelCount } from "../image/size.ts";
 import { createRaster } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 
@@ -18,6 +19,8 @@ const MAGIC = 0xa5e0;
 
 export function readAseprite(bytes: Uint8Array, path: string): AsepriteDocument {
   const buffer = Buffer.from(bytes);
+  if (buffer.length >= 12 && buffer.readUInt16LE(4) === MAGIC)
+    checkPixelCount({ width: buffer.readUInt16LE(8), height: buffer.readUInt16LE(10) }, path);
   const file = new Aseprite(buffer, path);
   try {
     if (buffer.length < 128 || buffer.readUInt16LE(4) !== MAGIC)
