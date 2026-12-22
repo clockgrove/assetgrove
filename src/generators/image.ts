@@ -10,6 +10,7 @@ import {
   setPixel,
   toHex,
 } from "../image/raster.ts";
+import { checkPixelCount } from "../image/size.ts";
 import type { Raster } from "../image/raster.ts";
 import { edgeHaloReasons } from "../animation/halo.ts";
 import { splitStrip } from "../animation/strip.ts";
@@ -738,6 +739,10 @@ const planImageRequest: NonNullable<Generator["planRequest"]> = (
   return [];
 };
 
+function checkOutputSize({ frame, count }: FrameGrid): void {
+  checkPixelCount({ width: frame.width * count, height: frame.height }, "planned image");
+}
+
 /** A still image: one text-and-reference generation, post-processed to a single frame. */
 export const stillGenerator: Generator = {
   kind: "still",
@@ -758,7 +763,9 @@ export const stillGenerator: Generator = {
     // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
     thresholdsFor(profile);
     const full = fullFrameOf(spec) !== undefined;
-    const { artHeight } = stillGrid(spec, profile);
+    const grid = stillGrid(spec, profile);
+    checkOutputSize(grid);
+    const { artHeight } = grid;
     // Under an asked art height, each refinement round is reserved too.
     const refine = artHeight === undefined ? 0 : PIXEL_REFINE_ROUNDS;
     // A composition's landmarks are each located on every candidate.
@@ -884,6 +891,7 @@ export const spriteStripGenerator: Generator = {
   operations: { edit: "edit", [CUTOUT_OPERATION]: "decisions", vision: "vision" },
   planCandidate(spec, profile, routes) {
     const grid = frameGrid(spec, profile, 1);
+    checkOutputSize(grid);
     requireComposable(spec, "strip");
     requireFullFrameKind(spec, "strip");
     requireAnimationFamily(spec);

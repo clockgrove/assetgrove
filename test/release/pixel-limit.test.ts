@@ -1,4 +1,7 @@
 import { stateDir } from "../fixtures/env.ts";
+import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
+import { spriteStripGenerator } from "../../src/generators/image.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,10 +22,27 @@ test("pixel limit is inclusive and an oversized PNG fails before decoding its mi
   }
   header.writeUInt32BE(8193, 20);
   await writeFile(path, header);
-  const result = await cli(["look", "segment", "--image", path, "--out", out, "--json"]);
-  assert.equal(result.code, 2);
-  const { error } = JSON.parse(result.stdout);
-  assert.equal(error.code, "invalid_input");
-  assert.ok(error.message.includes("8192x8193"), error.message);
-  assert.ok(error.message.includes("67108864"), error.message);
+  for (const args of [
+    ["look", "segment", "--image", path],
+    ["compare", path, path],
+  ]) {
+    const result = await cli([...args, "--out", out, "--json"]);
+    assert.equal(result.code, 2);
+    const { error } = JSON.parse(result.stdout);
+    assert.equal(error.code, "invalid_input");
+    assert.ok(error.message.includes("8192x8193"), error.message);
+    assert.ok(error.message.includes("67108864"), error.message);
+  }
+});
+
+test("strip planning limits the complete output before generation", () => {
+  const profile = syntheticProfile({ frames: { width: 4096, height: 4096, maxEdge: 4096 } });
+  const plan = (count: number) =>
+    spriteStripGenerator.planCandidate(
+      { ...shelterSpec, frames: { count } },
+      profile,
+      defaultRoutes,
+    );
+  assert.doesNotThrow(() => plan(4));
+  assert.throws(() => plan(5), InputError);
 });
