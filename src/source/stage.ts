@@ -33,6 +33,7 @@ import {
 import type { DigitalSourceType } from "../metadata.ts";
 import { GLB_MEDIA_TYPE } from "../model3d/glb.ts";
 import { CHARACTER_3D_KIND, PROP_3D_KIND } from "../model3d/profile.ts";
+import { checkSourceModel } from "../provenance-binding.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
@@ -192,7 +193,6 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     .digest("hex")
     .slice(0, 16)}`;
   const runDir = resolve(options.runsDir, runId);
-  await mkdir(runDir, { recursive: true });
   const at = (options.now ?? (() => new Date()))().toISOString();
   const { generator, route, prompt, parameters, steps, ...recorded } = media.provenance;
   const provenance: Provenance = {
@@ -224,7 +224,9 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     sha256: sha256(media.bytes),
     reasons: media.reasons,
     fields: media.fields,
-    provenance,
+    provenance: model
+      ? checkSourceModel({ path, bytes, mediaType: media.mediaType }, provenance)
+      : provenance,
   };
   const run: RunRecord = {
     runId,
@@ -243,6 +245,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     filtered: 0,
     errors: [],
   };
+  await mkdir(runDir, { recursive: true });
   await writeFile(join(runDir, candidate.file), media.bytes);
   if (stagedModel) {
     candidate.artifacts = stagedModel.renders.map(({ name }) => name);

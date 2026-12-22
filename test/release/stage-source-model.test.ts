@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { pickRequest } from "../../src/commands/pick.ts";
 import { BLOCK } from "../../src/gitlfs.ts";
 import { decodeImage } from "../../src/image/raster.ts";
 import { PROFILE_PRESETS } from "../../src/init.ts";
@@ -48,7 +49,7 @@ function model(isProp: boolean) {
   return writeGlb(glb);
 }
 
-async function setup(t: TestContext, settings: Record<string, unknown> = {}) {
+async function setup(t: TestContext, settings: Record<string, unknown> = {}, source?: Uint8Array) {
   const p = tempProject({ settings: { providers: {} } });
   t.after(() => p.close());
   const path = (name: string) => join(p.dir, name);
@@ -57,7 +58,7 @@ async function setup(t: TestContext, settings: Record<string, unknown> = {}) {
   await writeFile(path(".gitattributes"), BLOCK);
   await writeFile(path("profile.json"), JSON.stringify(profile));
   async function stage(spec: Record<string, unknown>, origin?: unknown) {
-    await writeFile(path("source.glb"), model(spec["kind"] === "prop-3d"));
+    await writeFile(path("source.glb"), source ?? model(spec["kind"] === "prop-3d"));
     await writeFile(
       path("spec.json"),
       JSON.stringify({ assetId: spec["gait"] ? "keeper" : "gate", ...spec }),
@@ -88,8 +89,30 @@ async function setup(t: TestContext, settings: Record<string, unknown> = {}) {
       cli(["pick", "--run", result.runDir, "--candidate", "c1", "--target", p.dir, "--json"]);
     return { result, run, c: run.candidates[0], pick };
   }
-  return { stage, staged };
+  return { stage, staged, target: p.dir };
 }
+
+test("markBinding refuses lost model calls or names on a supplied GLB", async (t) => {
+  for (const mark of [{ callsSha256: "a".repeat(64) }, { models: ["synthetic"] }]) {
+    const bytes = embedDigitalSourceType(
+      model(true),
+      GLB_MEDIA_TYPE,
+      DIGITAL_SOURCE_TYPES.generated,
+      mark,
+    );
+    const { stage } = await setup(t, {}, bytes);
+    assert.equal(JSON.parse((await stage(prop)).stdout).error.code, "provenance_mismatch");
+  }
+});
+
+test("markOutside warns at pick about the unchecked grant for a model made elsewhere", async (t) => {
+  const bytes = embedDigitalSourceType(model(true), GLB_MEDIA_TYPE, DIGITAL_SOURCE_TYPES.generated);
+  const { staged, target } = await setup(t, {}, bytes);
+  const { result, c } = await staged(prop);
+  assert.equal(c.provenance.madeOutsideAssetgrove, true);
+  const request = await pickRequest({ run: result.runDir, candidate: "c1", target });
+  assert.partialDeepStrictEqual(request.details, { licenceGrantUnchecked: ["c1"] });
+});
 
 test("glb1 free character and prop picks preserve all bytes except hand-off metadata", async (t) => {
   const { staged } = await setup(t, { handoff: { meshopt: true } });
