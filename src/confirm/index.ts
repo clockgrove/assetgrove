@@ -231,6 +231,11 @@ export async function requireConfirmation(
     // The separate confirm command has its own method, terminal, intended for replay.
     if (
       request.kind === "pick" &&
+      !(
+        stored.method === "elicitation" &&
+        prompt?.formPick !== undefined &&
+        prompt.formPick === digestOf(stored)
+      ) &&
       !["terminal", "headless", "delegated", "github"].includes(stored.method)
     ) {
       return { ...stored, method: "self-reported", selfReported: true };
@@ -283,6 +288,8 @@ export async function requireConfirmation(
       ...bound,
     });
     await writeConfirmation(settings.configDir, record);
+    if (request.kind === "pick" && prompt.method === "elicitation")
+      prompt.formPick = digestOf(record);
     return record;
   }
   await savePending(settings.stateDir, request);

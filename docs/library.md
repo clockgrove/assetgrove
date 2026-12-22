@@ -292,6 +292,8 @@ A Markdown file is a card when its `type` is `Game Asset`, or when a review reco
 
 **`library stats`** gives counts by `kind` and `state`, and `changeRequests` (`total`, `approvedWithinTwoVersions`, `share`). A change request counts as approved when either of the next two versions is approved.
 
+### Drift and staleness
+
 **`library drift`** lists, with no model call:
 
 - `imported`: files brought in without a style bible (card `bible: none`), excluded from version comparisons;

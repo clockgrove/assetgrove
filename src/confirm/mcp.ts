@@ -44,6 +44,8 @@ export interface SealedRequest {
    * sent, so the result lists them however the call ends.
    */
   unshown?: string[];
+  /** Digest of the pick record from an earlier form of this same call. */
+  formPick?: string;
 }
 
 /** The person's response to a form. */
@@ -99,11 +101,13 @@ export interface McpClient {
   protocolVersion?: string;
 }
 
+export type PendingForm = ConfirmRequest & Pick<SealedRequest, "formPick">;
+
 /** An MCP port: it also reports the first request it could not answer. */
 export interface ElicitationPort extends ConfirmPort {
   method: "elicitation";
   /** The request to ask the person in a form, once a call reached one no answer covers. */
-  asked(): ConfirmRequest | undefined;
+  asked(): PendingForm | undefined;
 }
 
 /**
@@ -452,7 +456,10 @@ export function elicitationPort(options: {
   };
   return {
     method: "elicitation",
-    asked: () => asked,
+    ...(options.sealed?.formPick && { formPick: options.sealed.formPick }),
+    asked() {
+      return asked && this.formPick ? { ...asked, formPick: this.formPick } : asked;
+    },
     checkDigest,
     async confirm(request) {
       const answer = answerFor(request);

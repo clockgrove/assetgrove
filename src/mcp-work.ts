@@ -1,8 +1,8 @@
 import { SHARE_ENV, Worker } from "node:worker_threads";
 import { lockToken } from "./runs/lock.ts";
 import type { Outcome, RunContext } from "./commands/types.ts";
-import type { ChannelFields, ConfirmRequest } from "./confirm/prompt.ts";
-import type { FormAnswer, SealedRequest } from "./confirm/mcp.ts";
+import type { ChannelFields } from "./confirm/prompt.ts";
+import type { FormAnswer, PendingForm, SealedRequest } from "./confirm/mcp.ts";
 
 /** What a work thread needs to run one tool call (src/mcp-worker.ts). */
 export interface WorkRequest {
@@ -32,7 +32,7 @@ export interface WorkRequest {
 
 export interface WorkResult {
   outcome: Outcome;
-  asked?: ConfirmRequest;
+  asked?: PendingForm;
   /** The call's context could not be built; `outcome` is that error. */
   contextFailed?: true;
 }
