@@ -79,6 +79,10 @@ async function intact({ run, runDir, files }: PreparedSource) {
     const old = await readRun(runDir);
     const previous = old.candidates[0]!.provenance;
     old.createdAt = previous.startedAt = previous.finishedAt = run.createdAt;
+    // The original declarer belongs to the staging event, even when a different actor replays it.
+    const declaration = run.candidates[0]!.provenance.sourceDeclaration;
+    if (declaration && previous.sourceDeclaration?.declaredBy)
+      previous.sourceDeclaration.declaredBy = declaration.declaredBy;
     const expected = { ...run, target: targetOf(run.profile) };
     const staged = Object.fromEntries(
       Object.entries(old).filter(([key]) => Object.hasOwn(expected, key)),
