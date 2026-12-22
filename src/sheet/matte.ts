@@ -338,7 +338,7 @@ function reclaimMarkings(
 export function matteFigure(
   figure: SlicedFigure,
   style: ResolvedStyle,
-  options: { band?: number; tolerance?: number } = {},
+  options: { band?: number; tolerance?: number; ignoreTransparentRgb?: boolean } = {},
 ): MattedFigure {
   const band = options.band ?? 2;
   const tolerance = options.tolerance ?? 24;
@@ -452,7 +452,9 @@ export function matteFigure(
     // light marking given back to the figure is not counted as either.
     quality: matteQuality(out, background, hasAlpha ? tolerance : flat, {
       interior: !hasAlpha,
-      halo: !hasAlpha || !ownColour(crop, mask, background, tolerance),
+      halo:
+        !hasAlpha ||
+        (!options.ignoreTransparentRgb && !ownColour(crop, mask, background, tolerance)),
     }),
     transforms,
   };

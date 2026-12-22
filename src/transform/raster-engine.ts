@@ -195,7 +195,11 @@ const matte: OperationImpl = ([item], p, { style }) => {
   // hash. Any other image (generated, hand-made, or changed since slicing) is one figure: every
   // pixel away from its border colour is kept, however small or detached.
   const figure = it.figure ?? wholeImageFigure(it.raster, p["sliceTolerance"] as number);
-  const matted = matteFigure(figure, style, options);
+  // On a sliced transparent sheet, RGB beneath alpha zero is arbitrary and can match an outline.
+  const matted = matteFigure(figure, style, {
+    ...options,
+    ignoreTransparentRgb: it.figure !== undefined,
+  });
   return {
     items: [
       derive(it, matted.image, {
