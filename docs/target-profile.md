@@ -306,7 +306,7 @@ The optional `rules` array declares data-only checks. Each rule has a unique `id
 | ---------- | ---------------------------------------------------------------------------------------------------------------- |
 | `required` | A dot path in the `spec` or the `card` is present, not null and not empty; with `values`, it equals one of them. |
 | `labels`   | The card's `tags` include every `required` label and, with `allowed`, nothing else.                              |
-| `media`    | `bytes`, `width` or `height` is at most `max`. Bytes count the final marked and signed file.                     |
+| `media`    | `bytes`, `width` or `height` is at most `max`. Bytes count the marked file after optional signing.                     |
 
 Each finding's status is `passed`, `failed` or `unavailable`; unavailable evidence never passes.
 

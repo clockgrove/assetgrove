@@ -147,14 +147,14 @@ A person touches up `fern`'s leaves over `game/assets/fern/idle.png`. Keep a cop
 npx assetgrove library adopt game/assets/fern/fern-idle.md --original ../fern-v1.png
 ```
 
-A person confirms it as they confirm a pick. The new provenance keeps v1's generation calls and adds a `human-edit` step with both pixel hashes. The source type becomes `compositeWithTrainedAlgorithmicMedia`. The content credentials record v1 as a `parentOf` ingredient ([disclosure.md](disclosure.md#content-credentials)). The card's `origin` stays `ai-generated`.
+A person confirms it as they confirm a pick. The new provenance keeps v1's generation calls and adds a `human-edit` step with both pixel hashes. The source type becomes `compositeWithTrainedAlgorithmicMedia`. When configured, the content credentials record v1 as a `parentOf` ingredient ([disclosure.md](disclosure.md#content-credentials)). The card's `origin` stays `ai-generated`.
 
 What each asset carries:
 
 | Where                     | What                                                                                                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<media>.provenance.json` | Calls, route, prompt, parameters, reference hashes, request IDs, cost, provider terms and their date, output grant, transform steps, source-type declaration, confirmation |
-| The media file            | The IPTC digital source type and models, and signed C2PA content credentials where the format allows ([disclosure.md](disclosure.md#the-marks))                            |
+| The media file            | The IPTC digital source type and models, and optional C2PA credentials where supported ([disclosure.md](disclosure.md#the-marks))                            |
 | `<assetId>.md` (the card) | `origin` (`ai-generated`, `human-made`, `third-party` or `unknown`), the supplied evidence, source and licence, `state`, `version`, `license` and `lock`                   |
 | `<assetId>.review.json`   | Every version by sha256, every note, request, resolution and approval                                                                                                      |
 | `assets/manifests/…json`  | The file the game reads: here the IPTC digital source type and, for third-party art, the supplier's origin record                                                          |
@@ -219,7 +219,7 @@ Its limits:
 
 - **It is not a compliance claim.** What a law or store asks of your game is a question for a lawyer. Check the store text against the form the store shows.
 - **Marks do not survive everything.** Godot converts imported textures into its own formats under `.godot/imported/`, and an exported game ships those. The provenance record in the repository is the source of truth.
-- **The XMP mark is unsigned**, so anyone can rewrite it. C2PA credentials break when the pixels change. Until you name a certificate from a recognised authority in `contentCredentials`, no C2PA trust list trusts them ([settings.md](settings.md#content-credentials)).
+- **The XMP mark is unsigned**, so anyone can rewrite it. C2PA credentials break when the pixels change. To sign, configure [`contentCredentials`](settings.md#content-credentials) with a certificate from a recognised authority.
 - **Declarations are claims.** `human-made`, `third-party` and `digitalCreation` record what a person or supplier said, unverified. An embedded AI source type wins over a human-made declaration. An unclassified file stays `unknown`; `disclosure --selected` lists it as `unresolved`.
 - **Prompts are in the record.** No prompt is written into media or the summary, but each provenance record holds one. A public game repository makes its prompts public.
 - **The prompt policy is best-effort.** It refuses prompts that name a real artist, studio, game, character or person. It cannot police reference images or a model's training data ([prompt-policy.md](prompt-policy.md)).

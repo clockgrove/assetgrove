@@ -29,7 +29,7 @@ Targets read the field names below. Fields may be added, never renamed.
 
 | Field                                  | Value                                                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `output.path`, `output.sha256`         | the WAV master, as written into the library (marked and signed)                                                                                                                                        |
+| `output.path`, `output.sha256`         | the WAV master, as written into the library (marked, optionally signed)                                                                                                                                        |
 | `output.mediaType`                     | `audio/wav`                                                                                                                                                                                            |
 | `output.sampleRate`, `output.channels` | the master's                                                                                                                                                                                           |
 | `output.frames`, `output.durationS`    | the master's length in frames, and in seconds (`frames / sampleRate`)                                                                                                                                  |
@@ -52,7 +52,7 @@ Each entry of `output.renditions`:
 | `recipe`                                 | the steps from the master, each `{ op, params }` with every setting resolved                                         |
 | `encoder`                                | `{ name, version, vendor, license }`; AAC adds `sha256`, the FFmpeg executable's                                     |
 | `tool`                                   | AAC only: the approved FFmpeg run, `{ kind: "tool", tool: "audio:ffmpeg", hash, method }`                            |
-| `contentCredentials`                     | Ogg renditions: the rendition's C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)           |
+| `contentCredentials`                     | Signed Ogg renditions: the C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)           |
 
 The hand-off's provenance lists the same entries under `renditions`, whether or not the manifest names `output.renditions`.
 
@@ -65,7 +65,7 @@ The hand-off's provenance lists the same entries under `renditions`, whether or 
 - `unmeasured`: the members whose WAV could not be decoded, such as a Git LFS pointer. `pick` warns, with the reason.
 - `file`: `{ path, sha256 }` of `<subject>.variant-set.json` beside the master, rewritten by each member's hand-off to describe the whole set. An earlier member's `members` list the set as of its pick.
 
-`output.layerSet`: a picked music master (the root) and every picked master whose card records a stem edit of a member's current version (its signed hash).
+`output.layerSet`: a picked music master (the root) and every picked master whose card records a stem edit of a member's current version (its on-disk hash).
 
 - `root`: the root's asset id.
 - `members`: the root, then the edits by asset id, each `{ assetId, path, frames }`, `path` target-relative; `frames` is `null`, and the id in `unmeasured`, for an undecodable WAV. Earlier `pick --batch` entries count; an earlier member lists the set as of its pick.
@@ -94,7 +94,7 @@ A decoder that applies the Opus pre-skip and end trim or the MP4 edit list, as W
 
 The library keeps the master, a lossless PCM WAV. A loop's points are also in its RIFF `smpl` chunk: `dwStart` is the start and `dwEnd` the loop length, as Godot reads it ([decisions.md](decisions.md#a-loop-masters-smpl-end-is-the-loop-length-as-godot-reads-it)).
 
-Renditions are made from the master at pick, naming it by `masterSha256`. The same master and recipe give the same bytes. Each rendition carries the AI mark ([disclosure.md](disclosure.md#the-marks)): an Ogg in its comment header, with a C2PA sidecar; an `.m4a` in an XMP `uuid` box, with an embedded C2PA manifest.
+Renditions are made from the master at pick, naming it by `masterSha256`. The same master and recipe give the same bytes. Ogg carries the [AI mark](disclosure.md#the-marks) in its comment header and `.m4a` in an XMP `uuid` box. With `contentCredentials` configured, Ogg gets a C2PA sidecar and `.m4a` an embedded manifest.
 
 ## AAC through FFmpeg
 

@@ -19,16 +19,16 @@ Other formats cannot carry the mark. Engines and packers can strip a mark, so th
 
 ## Content credentials
 
-Every PNG, JPEG, WebP, WAV and `.m4a` file a hand-off writes also carries a signed C2PA manifest. Unlike the XMP mark, it cannot be rewritten without breaking its signature, and its hard binding fails when the pixels change.
+Hand-off and Ogg renditions sign only when [`contentCredentials`](settings.md#content-credentials) names a certificate and private key. Otherwise Assetgrove writes the marks and provenance without adding a manifest or printing a certificate warning.
 
-- Its `c2pa.actions.v2` assertion records `c2pa.created` with the IPTC source type and the models as `softwareAgent`.
+- A signed manifest’s `c2pa.actions.v2` assertion records `c2pa.created` with the IPTC source type and the models as `softwareAgent`.
 - The assertion `org.clockgrove.assetgrove.input` names the sha256 of the signed bytes, the certificate's sha256 and whether it is the development certificate.
 - An asset adopted with `library adopt` ([library.md](library.md#review-actions)) records `c2pa.opened` of the AI-made original, as its `parentOf` ingredient, then `c2pa.edited` with source type `compositeWithTrainedAlgorithmicMedia`.
 - A vendor's manifest in the provider's file is named as a `componentOf` ingredient: in a source WAV, or in the MP3 a master was decoded from (Lyria, [openrouter.md](openrouter.md#music)), whose hash pick checks first.
 
-The signer is the certificate and key in the developer settings' `contentCredentials`, else a local development certificate created once in the state directory ([settings.md](settings.md#content-credentials)). The hand-off result and the provenance record which certificate signed; with the development certificate the result carries a `warning`. Re-running a hand-off on an unchanged asset, signed by the same certificate, leaves the file's bytes as they were.
+The hand-off result and provenance identify the signer. A repeat hand-off with the same certificate keeps an unchanged asset byte-identical.
 
-The manifest is embedded, except in two cases:
+Hand-off embeds the signed manifest in PNG, JPEG, WebP, WAV and `.m4a` files. Changing the pixels breaks its binding.
 
 - An Ogg Vorbis rendition ([transform.md](transform.md#named-renditions-from-a-mezzanine-version)) gets a sidecar `<stem>.c2pa`, bound to the Ogg through `org.clockgrove.assetgrove.input`.
 - glTF, GLB and KTX2 carry the XMP mark only.
@@ -41,7 +41,7 @@ The manifests are built and read by the Content Authenticity Initiative's SDK ([
 
 Each hand-off preset's check reads the mark back from the media and from every file the preset wrote that can carry one. A file whose mark is missing, or differs from the provenance's source type or models, fails the hand-off with exit 6 `handoff_check_failed`. Nothing reaches the library. An `atlas-pack` page that holds several hand-offs' pixels carries their source types combined and all their models ([handoff.md](handoff.md#packed-atlas-pages)).
 
-For a file that carries a C2PA manifest, the check also validates it offline: signature, certificate chain, assertion hashes and hard binding. An untrusted signing credential passes, since no trust list is configured. Each problem in `error.problems` names the `file` and a `code`:
+The check validates recorded credentials offline, including files signed with a development certificate. It checks the signature, certificate chain, assertion hashes and hard binding. An untrusted signer passes because no trust list is configured. Each problem in `error.problems` names the `file` and a `code`.
 
 `credentials_missing`, `credentials_mismatch` (the manifest does not match the bytes), `credentials_invalid` (any other failure, or content that differs from the provenance), `mark_missing` or `mark_invalid`.
 

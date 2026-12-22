@@ -46,7 +46,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `keyGuard.acknowledgedBlobs`: Git blob ids a person has checked hold no live key. See [Tracked keys](#tracked-keys).
 - `commands.approved`: approved commands, matched by `hash`; `kind`, `argv`, `cwd` and `note` are for the reader. Headless settings honour no other approval, except a `command` delegation.
 - `promptPolicy`: `allow`: allow terms. `cuts`: measured cuts by `<adapter>:<model>` ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
-- `contentCredentials`: `certificate`, `privateKey`. See [Content credentials](#content-credentials). Default: a development certificate.
+- `contentCredentials`: `certificate`, `privateKey`. See [Content credentials](#content-credentials). Signing is off by default.
 - `storage`: `store`, `runs`, `stores`, `repositories`, `fetch`, `cache.maxBytes` (least recently used unpinned objects go first) and `lfs.access` (`read`) ([storage.md](storage.md)). Default: no store; every repository not public.
 - `confirmedBy.<path>`: who confirmed a written field: `method`, `at`, `client`; `approver`, `url` for `github`.
 
@@ -64,12 +64,12 @@ The upload mode sets no retention period. A read-only archive supports [remote l
 
 ## Content credentials
 
-Hand-off signs a C2PA manifest into every PNG, JPEG and WebP it writes ([disclosure.md](disclosure.md#content-credentials)). The key and certificate come only from `contentCredentials`:
+To sign [C2PA manifests](disclosure.md#content-credentials) at hand-off and for Ogg renditions, set both fields in `contentCredentials`.
 
 - `certificate`: a PEM chain, signer first.
 - `privateKey`: a PEM PKCS#8 key, ECDSA P-256 or P-384, Ed25519 or RSA.
 
-Both are absolute paths outside every project. Without them, Assetgrove signs with a development CA it creates once under `<stateDir>/content-credentials/` (`chain.pem`, `signer.key`, `ca.pem`), and the disclosure summary says so. Readers report that signature valid but untrusted.
+Both are absolute paths outside every project. Omit `contentCredentials` to keep the marks and provenance without adding signatures. Assetgrove ignores any development certificate in the state directory.
 
 ## Refusals
 
