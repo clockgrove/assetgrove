@@ -29,7 +29,7 @@ import type {
   StoreErrorKind,
 } from "@clockgrove/grovestore";
 import { z } from "zod";
-import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import { gitReadOnlyEnv, keyValue, STORE_SECRET_VARIABLES } from "./env.ts";
 import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
@@ -270,11 +270,16 @@ export const storageSettingsSchema = z
       }
     }
     // Adapters may show the public identity. It must never name a secret variable.
-    const secrets = new Set(storeSecretEnv(storage.stores));
+    const canonical = (variable: string) =>
+      process.platform === "win32" ? variable.toUpperCase() : variable;
+    const secrets = new Set([
+      ...STORE_SECRET_VARIABLES,
+      ...storeSecretEnv(storage.stores).map(canonical),
+    ]);
     for (const [name, { auth }] of Object.entries(storage.stores ?? {})) {
       if (!auth || !("env" in auth)) continue;
       for (const [field, variable] of Object.entries(auth.env)) {
-        if (!IDENTITY_FIELDS.has(field) || !secrets.has(variable)) continue;
+        if (!IDENTITY_FIELDS.has(field) || !secrets.has(canonical(variable))) continue;
         ctx.addIssue({
           code: "custom",
           path: ["stores", name, "auth", "env", field],

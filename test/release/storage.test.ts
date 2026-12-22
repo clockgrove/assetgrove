@@ -506,58 +506,37 @@ test("cloud settings match every credential kind requested by each GroveStore ad
     },
   });
   t.after(() => hooks.deregister());
+  const service = { clientEmail: "E", projectId: "G", privateKey: "K" };
   const auths = [
-    { kind: "key", env: { id: "ID", secret: "SECRET" } },
-    { kind: "profile", env: { profile: "PROFILE" } },
+    { kind: "key", env: { id: "I", secret: "S" } },
+    { kind: "profile", env: { profile: "P" } },
+    { kind: "accountKey", env: { accountKey: "A" } },
+    { kind: "sas", env: { token: "T" } },
+    { kind: "serviceAccount", env: service },
     { kind: "identity" },
-    { kind: "accountKey", env: { accountKey: "ACCOUNT" } },
-    { kind: "sas", env: { token: "TOKEN" } },
-    {
-      kind: "serviceAccount",
-      env: { clientEmail: "EMAIL", projectId: "PROJECT", privateKey: "PRIVATE" },
-    },
   ] as const;
-  for (const uri of [
-    "s3://bucket/media?region=us-east-1",
-    "az://account/container",
-    "gs://bucket/media",
-  ]) {
-    const registry = new StoreRegistry();
-    let accepts: string[] = [];
-    registry.registerCredentialSource({
-      name: "observe",
-      async resolve(request) {
-        accepts = request.accepts;
-        return undefined;
-      },
-    });
-    await assert.rejects(registry.open(uri), { kind: "unauthenticated" });
-    const allowed = [];
+  const registry = new StoreRegistry();
+  for (const uri of ["s3://bucket?region=us-east-1", "az://account/container", "gs://bucket"]) {
+    const accepts = [];
+    const scheme = new URL(uri).protocol.slice(0, -1);
+    const request = { scheme, uri, accepts: [], operations: [] };
     for (const auth of auths) {
-      if (!storageSettingsSchema.safeParse({ stores: { media: { uri, auth } } }).success) continue;
-      const env =
+      if (!storageSettingsSchema.safeParse({ stores: { m: { uri, auth } } }).success) continue;
+      const values =
         "env" in auth ? Object.fromEntries(Object.values(auth.env).map((k) => [k, k])) : {};
-      const answer = await storeCredentialSource("media", auth, env).resolve({
-        scheme: new URL(uri).protocol.slice(0, -1),
-        uri,
-        accepts: [],
-        operations: [],
-      });
-      allowed.push(answer?.kind);
+      accepts.push((await storeCredentialSource("m", auth, values).resolve(request))?.kind);
     }
-    assert.deepEqual(allowed.sort(), accepts.sort(), uri);
+    const error = await registry.open(uri).catch((e: StoreError) => e);
+    assert.ok(error instanceof StoreError && error.kind === "unauthenticated");
+    assert.deepEqual(error.details["accepts"], accepts);
   }
 });
 
 test("a missing cloud variable names the setting before SDK loading", async () => {
   const t = await target("no");
   const auth = { kind: "sas", env: { token: "MISSING_MEDIA_TOKEN" } };
-  writeSettings({
-    storage: {
-      store: { use: "media" },
-      stores: { media: { uri: "az://account/container", auth } },
-    },
-  });
+  const m = { uri: "az://account/container", auth };
+  writeSettings({ storage: { store: { use: "m" }, stores: { m } } });
   const result = await cli(["storage", "whoami", "--target", t.root, "--json"]);
   assert.equal(result.code, 2);
   const { error } = JSON.parse(result.stdout);

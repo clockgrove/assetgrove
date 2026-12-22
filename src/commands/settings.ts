@@ -87,7 +87,7 @@ export const settingsCommand = defineCommand<SettingsArgs>({
   check  per provider: key present, limit declared and verified against the provider's reading,
          where a call's cost comes from (settle: reported or declared), whether it can be looked
          up later (reconcile: lookup or unavailable); and the environment variables refused (when
-         any is, no reading is taken)
+         any is, no reading is taken). Lists SDK variables and files admitted by each profile or identity.
 Read-only: never writes the settings; settings change proposes a change for a person to confirm.`,
   input: {
     type: "object",
@@ -157,7 +157,9 @@ Read-only: never writes the settings; settings change proposes a change for a pe
       return { exitCode: 0, fields, human: JSON.stringify(fields, null, 2) };
     }
     // A refused environment could redirect the key a reading sends, so nothing is read.
-    const refused = refusedVariables(s.environment.allow, ctx.env, contextUses(ctx));
+    const uses = contextUses(ctx);
+    const { storeCredentials } = uses;
+    const refused = refusedVariables(s.environment.allow, ctx.env, uses);
     const checks = [];
     for (const configured of providers(ctx)) {
       const billing = configured.provider.billing;
@@ -188,7 +190,11 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         reconcile: billing.reconcile,
       });
     }
-    const fields = { path: s.path, providers: checks, environment: { refused } };
+    const fields = {
+      path: s.path,
+      providers: checks,
+      environment: { refused, ...(storeCredentials.length && { storeCredentials }) },
+    };
     const human = [
       `settings ${where}`,
       ...checks.map(
@@ -196,6 +202,10 @@ Read-only: never writes the settings; settings change proposes a change for a pe
           `  ${c.provider} (${c.adapter}, ${c.paid ? "paid" : "free"}): key ${c.keyEnv ?? "none"} ` +
           `${c.keyPresent ? "set" : "not set"}; limit ${c.limit.declared ? "declared" : "not declared"}` +
           `${c.limit.verified ? ", verified" : ""}${c.limit.mismatch ? `, mismatch: ${c.limit.note}` : ""}; settle ${c.settle}; reconcile ${c.reconcile}`,
+      ),
+      ...storeCredentials.map(
+        ({ store, kind, variables, files }) =>
+          `  store ${store} (${kind}): variables ${variables.join(", ")}; files ${files.join(", ")}`,
       ),
       refused.length > 0 ? `  refused environment: ${refused.join(", ")}` : "  environment: ok",
     ].join("\n");

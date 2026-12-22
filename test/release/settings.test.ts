@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { cli } from "../../src/testing/cli.ts";
 import { DEFAULT_CAPS, isInside, loadSettings, SettingsError } from "../../src/settings.ts";
 
 function tempDir(prefix = "assetgrove-settings-test-"): string {
@@ -518,4 +519,44 @@ test("a role or route outputGrant that is not a whole grant is settings_invalid"
 
 test("settings reject the removed search key by name", () => {
   assert.throws(() => load({ format: FORMAT, search: {} }), invalid(/\bsearch\b/));
+});
+
+test("settings check lists only the SDK inputs admitted by each cloud sign-in", async () => {
+  const uri = "s3://bucket/media";
+  const auth = { kind: "identity" };
+  const stores = {
+    profile: { uri, auth: { kind: "profile", env: { profile: "AWS_PROFILE" } } },
+    azure: { uri: "az://account/container", auth },
+    google: { uri: "gs://bucket/media", auth },
+  };
+  const check = async (selected: object) => {
+    const env = {
+      ASSETGROVE_CONFIG: settingsFile({ format: FORMAT, storage: { stores: selected } }),
+      HOME: tempDir(),
+      PATH: process.env["PATH"],
+      AWS_PROFILE: "synthetic-profile",
+      AWS_SECRET_ACCESS_KEY: "synthetic-secret",
+      AWS_CONFIG_FILE: "synthetic-config",
+      AWS_ENDPOINT_URL: "https://example.invalid",
+      AZURE_CLIENT_ID: "synthetic-id",
+      GOOGLE_APPLICATION_CREDENTIALS: "synthetic-file",
+    };
+    const result = await cli(["settings", "check", "--json"], { env });
+    assert.equal(result.code, 0, result.stdout);
+    assert.ok(!result.stdout.includes("synthetic-"));
+    return JSON.parse(result.stdout).environment;
+  };
+  const { refused, storeCredentials } = await check(stores);
+  assert.deepEqual(refused.sort(), ["AWS_ENDPOINT_URL", "AWS_SECRET_ACCESS_KEY"]);
+  const [profile, azure, google] = storeCredentials;
+  const files = ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"];
+  assert.deepEqual(profile.variables, ["AWS_PROFILE", ...files]);
+  assert.ok(profile.files.includes("~/.aws/sso/cache/*"));
+  assert.ok(azure.variables.includes("AZURE_CLIENT_ID"));
+  assert.ok(azure.files.includes("$AZURE_FEDERATED_TOKEN_FILE"));
+  assert.ok(google.variables.includes("GOOGLE_APPLICATION_CREDENTIALS"));
+  assert.ok(google.files.includes("$GOOGLE_APPLICATION_CREDENTIALS"));
+  const aws = await check({ aws: { uri, auth } });
+  assert.deepEqual(aws.refused.sort(), ["AWS_ENDPOINT_URL", "AWS_PROFILE"]);
+  assert.ok(aws.storeCredentials[0].variables.includes("AWS_SESSION_TOKEN"));
 });
