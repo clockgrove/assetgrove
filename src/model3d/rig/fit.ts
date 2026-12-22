@@ -306,17 +306,12 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
   const initial = template.joints.map((j) => add(origin, scale(j.rest, L)) as V3);
   const poseRest = initial.map((p) => [...p] as V3);
   // Each foot first goes to its ground contact on the mesh: the ankle and toe by the whole shift,
-  // the knee (or elbow) by half, the hip (or shoulder) not at all.
+  // the knee (or elbow) halfway across the leg, the hip (or shoulder) not at all.
   let groundY = Infinity;
   for (let v = 0; v < mesh.count; v++) groundY = Math.min(groundY, mesh.facing[v * 3 + 1]!);
   footShifts(template, initial, index, mesh, L).forEach(([dx, shiftZ], f) => {
     const foot = template.feet[f]!;
     const [upper, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
-    // A digitigrade foot bears weight at the toes. Place the whole
-    // lower chain over that contact without changing the shin's direction.
-    if (!foot.plantigrade) {
-      for (const j of [lower!, ankle!, toe!]) poseRest[j]![2] += shiftZ;
-    }
     for (const j of [lower!, ankle!, toe!]) initial[j]![0] += dx * (j === lower ? 0.5 : 1);
     // A plantigrade foot that rests with its heel raised touches the ground only at its toe, so
     // its ground contact is not its middle: its underside, heel to toe, places it instead, and
@@ -330,7 +325,11 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
       const dead = FOOT_DEAD_ZONE_BODY_LENGTHS * L;
       dz = Math.sign(off) * Math.max(0, Math.abs(off) - dead);
     }
-    for (const j of [lower!, ankle!, toe!]) initial[j]![2] += dz * (j === lower ? 0.5 : 1);
+    // A toe contact alone locates the foot but says nothing about where the
+    // knee bends along the body. Pulling the knee toward it pinches the skin.
+    if (foot.plantigrade) initial[lower!]![2] += dz / 2;
+    initial[ankle!]![2] += dz;
+    initial[toe!]![2] += dz;
     if (under) {
       // Raising just the ankle shortens the available leg and forces the other
       // pair into a deeper crouch. Carry the pose chain with the heel.

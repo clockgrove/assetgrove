@@ -1005,9 +1005,9 @@ A region's stretch is the ratio reached by its most stretched 1% of rest area (`
 
 ### A fitted joint keeps the declared pose
 
-The skin binds to joints fitted inside the mesh. Gaits and motions solve rotations around the scaled template's pivots, so moving a joint inside a thick body cannot change the bend required to plant a foot. For a digitigrade foot the lower leg moves forward or back with the foot placement before that solve, preserving the shin's direction. When a plantigrade heel rests raised, the whole pose leg rises with it to preserve its reach while the toe follows the underside. At each key the animation rotates the offset from each pose pivot to its fitted joint and writes the corresponding local translation.
+The skin binds to joints fitted inside the mesh. Gaits and motions solve rotations around the scaled template's pivots, so moving a joint inside a thick body cannot change the bend required to plant a foot. A digitigrade toe contact moves the bind foot, leaving the pose pivots alone. The toe cannot locate the knee along the body, and pulling the bind knee toward it pinches the skin on the swing. When a plantigrade heel rests raised, the whole pose leg rises with it to preserve its reach while the toe follows the underside. At each key the animation rotates the offset from each pose pivot to its fitted joint and writes the corresponding local translation.
 
-A motion pitches the body about the mean fore-aft position of the hips and shoulders. Pitching about the pelvis would put the whole drop on the forelegs in a crouch. If a planted leg cannot reach its target, the body lowers by the greatest vertical shortfall before the leg solve.
+A motion pitches and yaws the body about the mean fore-aft position of the hips and shoulders. Turning about the pelvis would put the whole drop or sideways swing on the planted forelegs. If a planted leg cannot reach its target, the body lowers by the greatest vertical shortfall before the leg solve.
 
 ### Bone heat follows the mesh
 

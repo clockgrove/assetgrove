@@ -179,8 +179,8 @@ export function generateMotion(
   const index = new Map(skeleton.names.map((name, j) => [name, j]));
   const rootY = neutralRootY(skeleton, legs);
 
-  // Pitch the trunk about the middle of its supports. Pitching around a
-  // pelvis puts the entire drop on the forelegs, on top of the declared crouch.
+  // Pitch and yaw about the middle of the supports. Pivoting at the pelvis
+  // puts the whole drop or sideways swing on the planted forelegs.
   const center =
     legs.reduce((sum, leg) => sum + skeleton.rest[leg.u]![2] - skeleton.rest[root]![2], 0) /
     Math.max(1, legs.length);
@@ -190,10 +190,8 @@ export function generateMotion(
     // As in the gait, the root tilts against the back's arch, so the arch hunches the back
     // without dipping the shoulders, and the tail's pitch is measured from level.
     const rootPitch = rad(n("body.pitchDeg") - n("backArchDeg") / 2);
-    local[root] = quatMul(
-      rotY(rad(n("body.yawDeg"))),
-      quatMul(rotX(rootPitch), rotZ(rad(n("body.rollDeg")))),
-    );
+    const yaw = rad(n("body.yawDeg"));
+    local[root] = quatMul(rotY(yaw), quatMul(rotX(rootPitch), rotZ(rad(n("body.rollDeg")))));
     for (const j of spine) local[j] = rotX(rad(n("backArchDeg") / spine.length));
     for (const j of head) {
       local[j] = quatMul(
@@ -218,9 +216,9 @@ export function generateMotion(
     }
     const pitch = rad(n("body.pitchDeg"));
     const offset: V3 = [
-      n("body.sideBodyLengths") * L,
+      n("body.sideBodyLengths") * L - center * Math.cos(pitch) * Math.sin(yaw),
       rootY + n("body.raiseBodyLengths") * L + center * Math.sin(pitch),
-      n("body.forwardBodyLengths") * L + center * (1 - Math.cos(pitch)),
+      n("body.forwardBodyLengths") * L + center * (1 - Math.cos(pitch) * Math.cos(yaw)),
     ];
     let body = forwardKinematics(skeleton, local, offset);
     const targets: FootTarget[] = legs.map((leg) => {
