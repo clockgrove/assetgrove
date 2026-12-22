@@ -626,6 +626,17 @@ test("1329-3 pick warns about the working file until its bytes are committed", a
   );
 });
 
+test("a pick over a file with no card names that file in its confirmation, then replaces it", async () => {
+  const { world, runDir } = await stagedWorld();
+  const target = realpathSync(world.targetDir);
+  const media = "assets/source/fern/shelter.png";
+  await mkdir(join(target, "assets/source/fern"), { recursive: true });
+  await writeFile(join(target, media), "made by another tool");
+  const over = await pickRequest({ run: runDir, candidate: "c1", target });
+  assert.equal((over.details as Record<string, unknown>)["uncommittedMedia"], media);
+  await picked(runDir, target);
+});
+
 test("1329-3-793 pick rejects another asset's rendered resource before confirmation", async () => {
   const { world, runDir } = await stagedWorld((p) => {
     p.layout.media = "assets/source/fern/{{spec.animationFamily}}.{{output.extension}}";
