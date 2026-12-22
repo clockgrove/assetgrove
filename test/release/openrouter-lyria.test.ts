@@ -394,6 +394,9 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
 
   // A kept MP3 replaced after the confirmation is refused at pick, never signed as the ingredient.
   const pick = ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"];
+  const preflight = await cli(pick, p.target);
+  assert.deepEqual([preflight.code, doc(preflight)["error"].code], [2, "invalid_input"]);
+  await writeFile(join(runDir, kept), vendor);
   const asked = await cli(pick, p.target);
   assert.equal(asked.code, 8, asked.stdout + asked.stderr);
   await confirm(doc(asked)["error"].confirmation.id as string);
