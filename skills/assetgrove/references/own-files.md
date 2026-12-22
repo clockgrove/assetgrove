@@ -63,7 +63,7 @@ Fill `terms` from the licence's own words and have the person confirm them. Neve
 
 ## A sprite sheet
 
-For finished frames, use `stage-source` with a spec like `{"kind":"sprite-strip","assetId":"fox","animationFamily":"walk","frames":{"width":32,"height":32,"count":4}}`. Cells run from 0 left to right, then top to bottom. To take just the second row of a four-column grid, add `"cells":[4,5,6,7]` inside `frames`. Stage once per animation with its own spec.
+For finished frames, use `stage-source` with a spec like `{"kind":"sprite-strip","assetId":"fox","animationFamily":"walk","frames":{"width":32,"height":32,"count":4}}`. Cells run from 0 left to right, then top to bottom. To take just the second row of a four-column grid, add `"cells":[4,5,6,7]` inside `frames`. Stage once per animation with its own spec. If the target names files by `assetId` alone, use distinct IDs such as `fox-walk` and `fox-idle` so one animation cannot overwrite the other.
 
 For a generated contact sheet, show the person any scale and movement the preview reports. With crisp edges and fractional scaling, offer `stage-source` if the art is already finished.
 

@@ -1,6 +1,6 @@
 # Animation cycles and sprite strips
 
-Read this for a walk cycle or any other sprite animation, for missing directions, or for one bad frame. Use `stage-source` for finished PNG or WebP strips and grids. Use `import` for generated contact sheets that need registration. For either route read [own-files.md](own-files.md) first; it returns here to write the families. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
+Read this for a walk cycle or any other sprite animation, for missing directions, or for one bad frame. For an existing file, read [own-files.md](own-files.md) first. For finished PNG or WebP strips and grids, use `stage-source` then `pick`. For generated contact sheets that need registration, use `import` then return here for `write-families`. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
 ## Contents
 

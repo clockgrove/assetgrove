@@ -153,7 +153,7 @@ Run `stage-source --source fox.png --spec walk.json --profile profile.json --dig
 }
 ```
 
-Cells start at 0 in the top left and run left to right, then top to bottom. On a 128×64 sheet this spec takes the second row. Stage the same file again with a separate spec for `idle` and `cells` set to `[0, 1, 2, 3]` for the first row. Each run gives one candidate to `pick`, a horizontal PNG strip with the decoded pixels copied exactly.
+Cells start at 0 in the top left and run left to right, then top to bottom. On a 128×64 sheet this spec takes the second row. Stage the same file again with a separate spec for `idle` and `cells` set to `[0, 1, 2, 3]` for the first row. If the target names files by `assetId` alone, use distinct IDs such as `fox-walk` and `fox-idle` so one animation cannot overwrite the other. Each run gives one candidate to `pick`, a horizontal PNG strip with the decoded pixels copied exactly.
 
 List `count` indices in playback order. You can repeat cells. Omit `cells` to take the whole grid in order, in which case it must hold exactly `count` frames. Both sheet dimensions must be whole multiples of the frame dimensions. The output can contain up to 65,536 frames and 67,108,864 pixels.
 
