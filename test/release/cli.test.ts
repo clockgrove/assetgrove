@@ -4,7 +4,7 @@ import { approve, approveProfile, useAttended, writeSettings } from "../fixtures
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -497,6 +497,28 @@ test("no command takes a routes file: --routes is invalid_input", async () => {
     assert.equal(doc(r)["error"].code, "invalid_input");
     assert.match(doc(r)["error"].message, /--routes/);
   }
+});
+
+test("import rebuilds a deleted staging directory on an identical request", async () => {
+  const { world } = await files();
+  const sheet = join(world.dir, "sheet.png");
+  await writeFile(sheet, syntheticSheet().png);
+  const args = [
+    "import",
+    ...["--sheet", sheet, "--profile", join(world.dir, "profile.json")],
+    ...["--asset", "fern", "--tool", "synthetic", "--no-propose"],
+    ...["--digital-source-type", "digitalCreation", "--imports", join(world.dir, "imports")],
+    ...["--runs", world.runsDir, "--json"],
+  ];
+  const first = await kitCli(args);
+  assert.equal(first.code, 0, first.stdout + first.stderr);
+  const { importDir, frames } = doc(first);
+  const bytes = await readFile(join(importDir, frames[0].file));
+  assert.equal(doc(await kitCli(args)).reused, true);
+  await rm(importDir, { recursive: true });
+  const rebuilt = await kitCli(args);
+  assert.equal(rebuilt.code, 0, rebuilt.stdout + rebuilt.stderr);
+  assert.deepEqual(await readFile(join(doc(rebuilt).importDir, frames[0].file)), bytes);
 });
 
 test("import of a sheet that is not an image is invalid_input", async () => {

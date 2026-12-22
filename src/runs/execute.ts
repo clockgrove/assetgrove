@@ -16,7 +16,7 @@
  *
  * The run executes in the process that received the request: there is no detached process.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { checkStoreEnvironment } from "../commands/context.ts";
@@ -473,10 +473,14 @@ export async function executeRun(options: {
   try {
     const runId = runIdOfDir(plan.runDir);
     const previous = readRunState(plan.runDir);
+    // A sheet import stages outside the run directory and can be deleted independently.
+    const importDir = command === "import" ? previous?.outcome?.fields["importDir"] : undefined;
     if (
       previous?.status === "finished" &&
       previous.outcome !== undefined &&
-      options.replayFinished !== false
+      options.replayFinished !== false &&
+      (typeof importDir !== "string" ||
+        statSync(importDir, { throwIfNoEntry: false })?.isDirectory())
     ) {
       // A finished request is returned as it ended: no provider call, no ledger entry.
       const stored = previous.outcome;
