@@ -32,7 +32,7 @@ export const MEDIA_HOSTS = [
 const NANO = "google/nano-banana-3";
 const RMBG = "bria/rmbg-3.0";
 const SOUND = "elevenlabs/eleven-text-to-sound-v3";
-const LYRIA = "google/lyria-4";
+export const LYRIA = "google/lyria-4";
 const KLING = "klingai/kling-v4";
 const SOUND_SECOND = 0.002;
 const VIDEO_SECOND = 0.157;
@@ -170,6 +170,8 @@ export function estimateMedia(
   const image = request as ImageRequest;
   if (image.mask) throw new ProviderError("Cloudflare: masked edits are unavailable");
   if (request.model === RMBG) {
+    if (image.prompt !== "remove background")
+      throw new ProviderError('Cloudflare Bria requires the prompt "remove background"');
     if (image.references.length !== 1)
       throw new ProviderError("Cloudflare background removal requires exactly one image");
     return MEDIA_MODEL_ROUTES[RMBG]!.estimatedCostUsd;
@@ -237,7 +239,7 @@ export async function generateImage(
   run: CloudflareRun,
   fetchMedia: typeof fetch,
 ): Promise<ImageResult> {
-  let estimateUsd = estimateMedia(request, "image");
+  const estimateUsd = estimateMedia(request, "image");
   const settings = request.model === NANO ? imageSettings(request) : undefined;
   const input =
     settings === undefined
@@ -251,10 +253,15 @@ export async function generateImage(
         };
   const { result, metadata } = await run(request.model, input);
   const tokens = metadata.tokens;
-  if (settings && tokens?.input !== undefined && tokens.output !== undefined) {
+  if (
+    settings &&
+    metadata.costUsd === undefined &&
+    tokens?.input !== undefined &&
+    tokens.output !== undefined
+  ) {
     const imageUsd = imageModel.sizeTiers.find((t) => t.tier === settings.imageSize)?.usd ?? 0.0336;
     // The returned total includes the image tokens, billed at $30 per million.
-    estimateUsd =
+    metadata.costUsd =
       imageUsd +
       (tokens.input * 1.5 + Math.max(0, tokens.output - (imageUsd * 1e6) / 30) * 7.5) / 1e6;
   }

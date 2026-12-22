@@ -110,12 +110,24 @@ test("Cloudflare keys registers both variables and doctor reports their presence
 });
 
 // Offline HTTP fixture. Actual provider construction, guarded fetch, ledger and journal.
-test("Cloudflare reserves before POST, refuses over cap and records usage price or reported cost", async (t) => {
+function fixture(t: TestContext) {
   const dir = temp(t);
-  writeSettings({ providers, stateDir: join(dir, "state") });
+  writeSettings({ providers, stateDir: join(dir, "state"), roles: { audio: route(lyria) } });
   const settings = loadSettings();
   const set = ProviderSet.fromSettings(settings, { env });
   const ledger = SpendLedger.fromSettings(settings, { env });
+  const caller = (cap: number) =>
+    new Caller({ provider: set, budget: new Budget(cap, ledger), routes: set.routes });
+  const clearance = { digest: "d", record: {} } as unknown as Clearance;
+  const scoped = <T>(body: () => Promise<T>) =>
+    withRunScope({ journal: new Journal(dir, "run-cf"), clearance }, body);
+  const run = (c: Caller, prompt: string) =>
+    scoped(() => c.vision("vision", prompt, [], { maxOutputTokens: 10 }));
+  return { ledger, caller, run, scoped };
+}
+
+test("Cloudflare reserves before POST, refuses over cap and records usage price or reported cost", async (t) => {
+  const { ledger, caller, run } = fixture(t);
   const sent: Request[] = [];
   const pending: number[] = [];
   t.mock.method(globalThis, "fetch", async (input: string | Request | URL, init?: RequestInit) => {
@@ -140,13 +152,6 @@ test("Cloudflare reserves before POST, refuses over cap and records usage price 
       { headers: { "Cf-Aig-Log-Id": "log-" + sent.length } },
     );
   });
-  const caller = (cap: number) =>
-    new Caller({ provider: set, budget: new Budget(cap, ledger), routes: set.routes });
-  const clearance = { digest: "d", record: {} } as unknown as Clearance;
-  const run = (c: Caller, prompt: string) =>
-    withRunScope({ journal: new Journal(dir, "run-cf"), clearance }, () =>
-      c.vision("vision", prompt, [], { maxOutputTokens: 10 }),
-    );
   const forecast = (5 * 0.4 + 10 * 1.6) / 1e6;
   await assert.rejects(run(caller(forecast / 2), "check"), BudgetExceededError);
   assert.equal(sent.length, 0);
@@ -164,7 +169,7 @@ test("Cloudflare reserves before POST, refuses over cap and records usage price 
   assert.deepEqual(
     c.records.map((r) => [r.model, r.prompt, r.costSource, r.requestId]),
     [
-      [chat, "check", "estimate", "log-1"],
+      [chat, "check", "provider", "log-1"],
       [chat, "again", "provider", "log-2"],
     ],
   );
@@ -176,6 +181,78 @@ test("Cloudflare reserves before POST, refuses over cap and records usage price 
   assert.equal(request.method, "POST");
   assert.equal(request.headers.get("authorization"), "Bearer " + env.TEST_CF_TOKEN);
   assert.equal(JSON.parse(await request.text()).input.max_tokens, 10);
+});
+
+test("Cloudflare settles metered token usage above the reservation", async (t) => {
+  const { ledger, caller, run } = fixture(t);
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      result: { response: "yes", usage: { prompt_tokens: 10, completion_tokens: 10 } },
+    }),
+  );
+  const c = caller(1);
+  await run(c, "check");
+  const [entry] = ledger.entries();
+  assert.equal(entry?.amountUsd, 0.000018);
+  assert.equal(entry?.costUsd, 0.00002);
+  assert.equal(c.records[0]?.costUsd, 0.00002);
+});
+
+test("Cloudflare records failed request IDs including quota refusals", async (t) => {
+  const { ledger, caller, run } = fixture(t);
+  for (const status of [400, 402]) {
+    const mock = t.mock.method(globalThis, "fetch", async () =>
+      Response.json(
+        { success: false },
+        { status, headers: { "Cf-Aig-Log-Id": "failure-" + status } },
+      ),
+    );
+    await assert.rejects(
+      run(caller(1), "check"),
+      status === 402 ? { code: "cap_refused" } : ProviderError,
+    );
+    mock.mock.restore();
+  }
+  assert.deepEqual(
+    ledger.entries().map((e) => e.requestId),
+    ["failure-400", "failure-402"],
+  );
+});
+
+const gateway =
+  "https://api.cloudflare.com/client/v4/accounts/synthetic-account/ai-gateway/gateways/default";
+
+test("Cloudflare refuses Jev and Lyria without confirmed default gateway ZDR at zero cost", async (t) => {
+  const { ledger, caller, scoped } = fixture(t);
+  const calls: Request[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string | Request | URL, init?: RequestInit) => {
+    calls.push(new Request(input, init));
+    if (calls.length === 3) return Response.redirect(gateway + "/other");
+    return Response.json({ result: { zdr: calls.length === 1 ? false : "true" } });
+  });
+  const c = caller(1);
+  await assert.rejects(
+    scoped(() => c.decide("identity", "fox", [], { type: "boolean", instructions: "Fox?" })),
+    ProviderError,
+  );
+  await assert.rejects(
+    scoped(() => c.audio("audio", "fox")),
+    ProviderError,
+  );
+  await assert.rejects(
+    scoped(() => c.audio("audio", "wolf")),
+    ProviderError,
+  );
+  assert.deepEqual(
+    ledger.entries().map((e) => e.costUsd),
+    [0, 0, 0],
+  );
+  assert.equal(calls.length, 3);
+  for (const r of calls) {
+    assert.equal(r.url, gateway);
+    assert.equal(r.method, "GET");
+    assert.equal(r.headers.get("authorization"), "Bearer " + env.TEST_CF_TOKEN);
+  }
 });
 
 test("Cloudflare disables collection on catalog calls and keeps credentials off media downloads", async () => {
@@ -192,15 +269,23 @@ test("Cloudflare disables collection on catalog calls and keeps credentials off 
     fetch: async (input, init) => {
       const request = new Request(input, init);
       calls.push(request);
+      if (request.url === gateway) return Response.json({ result: { zdr: true } });
       return request.method === "GET"
         ? new Response("i", { headers: { "content-type": "image/png" } })
-        : Response.json({ result });
+        : Response.json({
+            result: { ...result, usage: { input_tokens: 10, output_tokens: 1120 } },
+          });
     },
   });
   const frame = { mediaType: "image/png", bytes: new Uint8Array([1]) };
   const prompt = "fox";
   for (const model of [nano, bria]) {
-    const r = await client.generateImage({ model, prompt, references: [frame] });
+    const r = await client.generateImage({
+      model,
+      prompt: model === bria ? "remove background" : prompt,
+      references: [frame],
+    });
+    if (model === nano) assert.equal(r.costUsd, 0.0336 + 15 / 1e6);
     assert.equal(r.images[0]?.mediaType, "image/png");
   }
   const sfx = await client.generateAudio({ model: sound, prompt, durationS: 3 });
@@ -217,6 +302,7 @@ test("Cloudflare disables collection on catalog calls and keeps credentials off 
     images: [frame],
     question: { type: "boolean", instructions: "Is it a fox?" },
   });
+  assert.equal(answer.costUsd, (10 * 0.042) / 1e6);
   assert.deepEqual(answer.answer, { type: "boolean", probability: 0.9 });
   const posts = calls.filter((r) => r.method === "POST");
   for (const r of posts) {
@@ -235,7 +321,13 @@ test("Cloudflare disables collection on catalog calls and keeps credentials off 
   assert.equal(bodies[4].input.last_frame, uri);
   assert.equal(bodies[5].input.questions.answer.type, "noul");
   assert.deepEqual(
-    calls.filter((r) => r.method === "GET").map((r) => r.headers.get("authorization")),
+    calls.filter((r) => r.url === gateway).map((r) => r.method),
+    ["GET", "GET"],
+  );
+  assert.deepEqual(
+    calls
+      .filter((r) => r.method === "GET" && r.url !== gateway)
+      .map((r) => r.headers.get("authorization")),
     [null, null],
   );
   await assert.rejects(

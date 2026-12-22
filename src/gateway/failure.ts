@@ -1,5 +1,5 @@
 /**
- * What an adapter copies from a failed provider call into its error: the provider's message, the
+ * What an adapter copies from a failed provider call into its error: the request ID, message,
  * HTTP status and the provider's error code, never a response body, headers or the request. A
  * quota refusal at the provider (a gateway 402, an OpenAI `insufficient_quota` 429) is a spend
  * refusal, `cap_refused`, not a provider error.
@@ -13,12 +13,14 @@ export class ProviderQuotaError extends BudgetExceededError {
   readonly code = "cap_refused";
   readonly status: number | undefined;
   readonly providerCode: string | undefined;
-  constructor(message: string, status?: number, providerCode?: string) {
+  readonly requestId: string | undefined;
+  constructor(message: string, status?: number, providerCode?: string, requestId?: string) {
     super(0, 0, 0, "the call");
     this.name = "ProviderQuotaError";
     this.message = redact(message);
     this.status = status;
     this.providerCode = providerCode;
+    this.requestId = requestId;
   }
 }
 
@@ -64,7 +66,12 @@ export function isQuotaRefusal(facts: FailureFacts): boolean {
 }
 
 /** The error an adapter throws for a failed call: a quota refusal, or a provider error. */
-export function providerFailure(provider: string, label: string, error: unknown): Error {
+export function providerFailure(
+  provider: string,
+  label: string,
+  error: unknown,
+  requestId?: string,
+): Error {
   if (error instanceof ProviderError || error instanceof BudgetExceededError) return error;
   const facts = failureFacts(error);
   const detail = [
@@ -79,9 +86,11 @@ export function providerFailure(provider: string, label: string, error: unknown)
       `refused: ${message}; the provider's own limit for this key is reached`,
       facts.status,
       facts.code,
+      requestId,
     );
   }
   return new ProviderError(message, {
+    ...(requestId !== undefined && { requestId }),
     ...(facts.status !== undefined && { status: facts.status }),
     ...(facts.code !== undefined && { providerCode: facts.code }),
   });

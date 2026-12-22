@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ProviderError } from "../errors.ts";
 import { OPERATION_ROLES, type Route, visionForecastUsd } from "../routes.ts";
 import {
+  LYRIA,
   MEDIA_DEFAULT_ROUTES,
   MEDIA_HOSTS,
   MEDIA_MODEL_ROUTES,
@@ -95,13 +96,12 @@ function usageOf(model: string, usage: Record<string, unknown>): Partial<Provide
         usage.cached_input_tokens,
     ) ?? 0,
   );
-  const costUsd = amount(usage.cost_usd ?? usage.cost);
-  let estimateUsd: number | undefined;
+  let costUsd = amount(usage.cost_usd) ?? amount(usage.cost);
   if (input !== undefined && costUsd === undefined) {
-    if (model === JEV) estimateUsd = ((input - cached) * jevPrice) / 1e6;
+    if (model === JEV) costUsd = ((input - cached) * jevPrice) / 1e6;
     if (model === CHAT && output !== undefined) {
       const prices = chat.tokenPricing!;
-      estimateUsd =
+      costUsd =
         ((input - cached) * prices.inputUsdPerMillion +
           cached * 0.1 +
           output * prices.outputUsdPerMillion) /
@@ -111,7 +111,6 @@ function usageOf(model: string, usage: Record<string, unknown>): Partial<Provide
   return {
     ...(input !== undefined || output !== undefined ? { tokens: { input, output } } : {}),
     ...(costUsd !== undefined && { costUsd }),
-    ...(estimateUsd !== undefined && { estimateUsd }),
   };
 }
 
@@ -180,13 +179,30 @@ export class CloudflareProvider implements GenerationProvider {
       throw new ProviderError(
         `cloudflare: ${accountIdEnv ?? "CLOUDFLARE_ACCOUNT_ID"} is missing or invalid`,
       );
-    const response = await this.#fetch(`${CLOUDFLARE_BASE_URL}/accounts/${accountId}/ai/run`, {
+    const account = `${CLOUDFLARE_BASE_URL}/accounts/${accountId}`;
+    const authorization = `Bearer ${apiKey}`;
+    // Catalog models ignore cf-aig-zdr. Check the default gateway before sending any input.
+    if (model === JEV || model === LYRIA) {
+      const gateway = await this.#fetch(`${account}/ai-gateway/gateways/default`, {
+        method: "GET",
+        headers: { authorization },
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+      })
+        .then(async (response) => (response.ok ? record(await response.json()) : undefined))
+        .catch(() => undefined);
+      if (!gateway || gateway.success === false || record(gateway.result).zdr !== true)
+        throw new ProviderError(
+          `cloudflare ${model}: enable Zero Data Retention on the default gateway and grant the token AI Gateway Read access`,
+          { costUsd: 0 },
+        );
+    }
+    const response = await this.#fetch(`${account}/ai/run`, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(600_000),
-      // Catalog models ignore cf-aig-zdr. ZDR is a gateway setting under Unified Billing.
       headers: {
-        authorization: `Bearer ${apiKey}`,
+        authorization,
         "content-type": "application/json",
         "cf-aig-collect-log": "false",
       },
@@ -196,18 +212,24 @@ export class CloudflareProvider implements GenerationProvider {
     });
     const json: unknown = await response.json().catch(() => undefined);
     const body = record(json);
-    if (!response.ok || body.success === false) {
-      const error = record(Array.isArray(body.errors) ? body.errors[0] : body.error);
-      throw providerFailure("cloudflare", model, {
-        status: response.status,
-        code: error.code === undefined ? undefined : String(error.code),
-        message: "catalog request refused",
-      });
-    }
     const result = Object.hasOwn(body, "result") ? body.result : json;
     const raw = record(result);
+    const id = requestIdOf(response.headers.get("cf-aig-log-id"), raw.id, body.id);
+    if (!response.ok || body.success === false) {
+      const error = record(Array.isArray(body.errors) ? body.errors[0] : body.error);
+      throw providerFailure(
+        "cloudflare",
+        model,
+        {
+          status: response.status,
+          code: error.code === undefined ? undefined : String(error.code),
+          message: "catalog request refused",
+        },
+        id.requestIdSource === "provider" ? id.requestId : undefined,
+      );
+    }
     const metadata = {
-      ...requestIdOf(response.headers.get("cf-aig-log-id"), raw.id, body.id),
+      ...id,
       ...usageOf(model, record(raw.usage ?? body.usage)),
     };
     if (result === undefined || result === null)

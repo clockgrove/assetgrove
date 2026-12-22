@@ -4,7 +4,7 @@ The `cloudflare` adapter calls the [model catalog](https://developers.cloudflare
 
 ## Setup
 
-1. Add prepaid credit for [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/). Use Cloudflare-managed credentials and keep stored provider keys off the gateway. Enable Zero Data Retention there before sending private material.
+1. Add prepaid credit for [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/). Use Cloudflare-managed credentials and keep stored provider keys off the gateway. For Jev and Lyria 4, enable Zero Data Retention on the default gateway and grant your token AI Gateway Read access.
 2. Give the server a [Cloudflare API token](https://dash.cloudflare.com/profile/api-tokens) and the account ID. Run `npx assetgrove keys --providers cloudflare` in your own terminal ([keys](keys.md)). After reconnecting, `doctor --providers cloudflare` reports a separate `keySeen` for each variable.
 3. In [developer settings](settings.md), declare your prepaid amount. This example uses the default variable names. Change `keyEnv` and `accountIdEnv` to use different names. Keep both values out of settings. Cloudflare refuses `keyAttached` and `baseURL` overrides.
 
@@ -39,16 +39,16 @@ Before planning with prompt text, route `prompt-policy` to a configured provider
 | `audio`              | `elevenlabs/eleven-text-to-sound-v3` | Effects and ambience, 0.5–30 seconds      |
 | `video`              | `klingai/kling-v4`                   | First frame and optional last frame, 720p |
 
-For background removal, set an edit route to `bria/rmbg-3.0` and supply one image. For music, set `roles.audio` to `{"provider":"cloudflare","model":"google/lyria-4"}`. Tracks run 45–307 seconds. One optional input clip can run 3–307 seconds. Eleven Music remains excluded under the game licensing rules. Check the output grants before use. Assetgrove assumes no commercial grant for Bria, ElevenLabs sound or Jev.
+For background removal, set an edit route to `bria/rmbg-3.0` and supply exactly one reference image with the prompt `remove background`. Bria refuses other edits and variations. For music, set `roles.audio` to `{"provider":"cloudflare","model":"google/lyria-4"}`. Tracks run 45–307 seconds. One optional input clip can run 3–307 seconds. Eleven Music remains excluded under the game licensing rules. Check the output grants before use. Assetgrove assumes no commercial grant for Bria, ElevenLabs sound or Jev.
 
 These routes take no seed. Unsupported models and operations are refused. Keep 3D generation, rigging and animation on Tripo.
 
 ## Privacy and network
 
-Every model request sets `cf-aig-collect-log: false`. Zero retention is separate. [Catalog requests ignore the ZDR header](https://developers.cloudflare.com/agents/models/ai-sdk/). Protection depends on the gateway setting, Cloudflare-managed credentials and the model's listed support. Check the model page, including for [Lyria 4](https://developers.cloudflare.com/ai/models/google/lyria-4/) and [Jev](https://developers.cloudflare.com/ai/models/typesafe/jev/).
+Every model request sets `cf-aig-collect-log: false`. Zero retention is separate. [Catalog requests ignore the ZDR header](https://developers.cloudflare.com/agents/models/ai-sdk/). Protection depends on the gateway setting, Cloudflare-managed credentials and the model's listed support. Assetgrove reads the [default gateway settings](https://developers.cloudflare.com/api/ai-gateway/gateways/methods/get/) before each call to [Lyria 4](https://developers.cloudflare.com/ai/models/google/lyria-4/) and [Jev](https://developers.cloudflare.com/ai/models/typesafe/jev/). If the check fails or `result.zdr` is not true, Assetgrove sends no model input and records zero cost. Other models run without this check and may retain inputs.
 
 Requests go to `api.cloudflare.com`. Media links are fetched without credentials over HTTPS from that host, `examples.aig.cloudflare.com` or `pub-04a6d208d361438ea01b797e6973bd19.r2.dev`. Other hosts and redirects are refused. The download hosts come from catalog examples and may differ on a live account.
 
 ## Spend
 
-Each call reserves against the caps and ledger before dispatch. The call records the model, route and Cloudflare's `Cf-Aig-Log-Id` when returned. Reported cost takes precedence. Otherwise Assetgrove uses [catalog prices](prices.md) and available usage, falling back to the forecast. Bria costs $0.018 per image and Lyria $0.10 per song. The 5% credit purchase fee is separate. `spend check` cannot verify the prepaid balance and `spend reconcile` cannot look up calls.
+Each call reserves against the caps and ledger before dispatch. The call records the model, route and Cloudflare's `Cf-Aig-Log-Id` when returned, including on failed requests. Reported cost takes precedence. Complete token counts settle at [catalog prices](prices.md), even above the forecast. Missing usage falls back to the estimate. Bria costs $0.018 per image and Lyria $0.10 per song. The 5% credit purchase fee is separate. `spend check` cannot verify the prepaid balance and `spend reconcile` cannot look up calls.

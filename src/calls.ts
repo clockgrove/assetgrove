@@ -37,6 +37,7 @@ import type {
   ModelResult,
   ProviderResult,
 } from "./gateway/provider.ts";
+import { ProviderQuotaError } from "./gateway/failure.ts";
 import { JOB_POLL, nextPollDelay } from "./gateway/poll.ts";
 import { MASK_LABEL, imageForecastUsd, languageImageSettings, sendsMask } from "./image-model.ts";
 import {
@@ -358,7 +359,7 @@ export class Caller {
         const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
         const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
         const hold = this.budget.settle(reservation, spent, {
-          requestId: failed?.requestId,
+          requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
           ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
         });
         if (hold !== undefined)
