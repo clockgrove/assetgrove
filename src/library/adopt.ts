@@ -6,7 +6,7 @@ import type { RuleFinding } from "../project-rules.ts";
  * through `pick`'s hand-off path (src/handoff.ts): every file the profile's presets write, the
  * manifest included, is rendered again from the adopted bytes and read back, the profile's approved
  * validator runs, and only then is the version recorded. The file is marked
- * `compositeWithTrainedAlgorithmicMedia` and its C2PA credentials name the AI-made original as the
+ * `compositeWithTrainedAlgorithmicMedia` and its optional C2PA credentials name the AI-made original as the
  * `parentOf` ingredient; the provenance gets a `human-edit` step.
  */
 import { execFileSync } from "node:child_process";

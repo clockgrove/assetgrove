@@ -11,7 +11,6 @@ import {
   credentialProblem,
   sidecarCredentialProblem,
   DEVELOPMENT_SIGNER_WARNING,
-  existingSigner,
   resolveSigner,
   sidecarCredentialed,
   sidecarName,
@@ -1175,7 +1174,7 @@ export async function preflightPick(
         canCarryCredentials(markableMediaType(sidecar.name) ?? ""),
       )
     )
-      await existingSigner(settings);
+      resolveSigner(settings);
     return paths;
   }
 }
@@ -1274,7 +1273,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   }
   const gate = write.gate ?? defaultGate();
   const guard = targetGuard(targetDir, gate.settings, profile.validator?.command);
-  // Every PNG, JPEG and WebP is signed with C2PA content credentials beside the IPTC mark.
+  // With a configured certificate, every PNG, JPEG and WebP is signed with C2PA content credentials beside the IPTC mark.
   // A rendition that takes a sidecar manifest (an Ogg) is signed too (docs/audio.md).
   const signs =
     canCarryCredentials(output.mediaType) ||
@@ -1282,8 +1281,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       const type = markableMediaType(sidecar.name) ?? "";
       return canCarryCredentials(type) || (sidecar.credentials === true && takesSidecar(type));
     });
-  const signer = signs ? await resolveSigner(gate.settings) : undefined;
+  const signer = signs ? resolveSigner(gate.settings) : undefined;
   if (signer) provenance.contentCredentials = signer.record;
+  else delete provenance.contentCredentials;
   // Before anything is written: the validator a profile names runs only with an approval.
   let validatorStep: CommandStep | undefined;
   if (profile.validator) {
@@ -1492,7 +1492,11 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       }
       const rel = file.path.replaceAll("\\", "/");
       if (takesSidecar(type)) {
-        const own = signer ?? (await resolveSigner(gate.settings));
+        const own = signer ?? resolveSigner(gate.settings);
+        if (!own) {
+          out.push(file);
+          continue;
+        }
         credentials ??= { signer: own.record, rels: signed };
         if (later.target !== undefined) later.target.credentials ??= credentials;
         const sidecarRel = posix.join(posix.dirname(rel), sidecarName(posix.basename(rel)));
@@ -1874,6 +1878,7 @@ async function commitWritten(
           type,
           { ...expected, ...shared.get(path), adopted },
           preset.name,
+          prepared.credentials !== undefined,
         )),
       );
     }
@@ -1886,7 +1891,16 @@ async function commitWritten(
       digitalSourceType: prepared.provenance.digitalSourceType ?? "undeclared",
       models: prepared.provenance.models,
     };
-    problems.push(...(await fileProblems(rel, await read(rel), type, expected, "sidecar")));
+    problems.push(
+      ...(await fileProblems(
+        rel,
+        await read(rel),
+        type,
+        expected,
+        "sidecar",
+        prepared.credentials !== undefined,
+      )),
+    );
   }
   // A sidecar's own C2PA manifest is read back and validated against the sidecar as written.
   for (const [manifestRel, rel] of prepared.sidecarCredentialRels) {
@@ -2014,6 +2028,7 @@ async function fileProblems(
   type: string,
   expected: { digitalSourceType: DigitalSourceType; models: readonly string[]; adopted?: boolean },
   preset: string,
+  signed: boolean,
 ): Promise<HandoffProblem[]> {
   const problems: HandoffProblem[] = markProblems(path, bytes, type, expected).map(
     ({ code, message }) => ({
@@ -2023,7 +2038,7 @@ async function fileProblems(
       code,
     }),
   );
-  if (bytes !== undefined && canCarryCredentials(type)) {
+  if (signed && bytes !== undefined && canCarryCredentials(type)) {
     const found = await credentialProblem(path, bytes, type, {
       digitalSourceType: expected.digitalSourceType,
       models: expected.models,

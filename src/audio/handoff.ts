@@ -38,7 +38,7 @@ export interface AudioSidecar {
   field: string;
   extra?: Record<string, unknown>;
   mediaSha256Field?: string;
-  /** An Ogg rendition: a C2PA sidecar manifest `<name>.c2pa` is signed beside it. */
+  /** An Ogg rendition: a C2PA sidecar manifest `<name>.c2pa` is signed beside it when configured. */
   credentials?: true;
   /** A rendition of the media: its entry is also recorded in the provenance's `renditions`. */
   rendition?: true;

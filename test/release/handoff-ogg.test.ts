@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * Ogg renditions for packs: `context.audio.oggRendition` builds the deterministic, marked
  * Ogg a rendition makes, and a hand-off gives an Ogg a preset writes a C2PA sidecar beside it.
@@ -139,6 +140,7 @@ async function handOff() {
 }
 
 test("a hand-off signs a C2PA sidecar beside an Ogg a preset writes and keeps it when unchanged", async () => {
+  await useSigning();
   const { targetDir, write } = await handOff();
   const result = await write();
   const entry = result.handoff.find((h) => h.preset === "ext:ogg")!;

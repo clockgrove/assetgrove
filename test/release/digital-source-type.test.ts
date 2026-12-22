@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approveProfile, HEADLESS_OPERATOR } from "../fixtures/env.ts";
 import jpeg from "jpeg-js";
@@ -116,6 +117,7 @@ test("transform files retain generation lineage, combine human pixels, and leave
 });
 
 test("generated Fern strip and model-edited human prop disclose origin through staging, handoff, and profile validation", async () => {
+  await useSigning();
   const world = await syntheticWorld();
   const validator = `import assert from 'node:assert/strict'; import {readFile} from 'node:fs/promises';
     const {readDigitalSourceType} = await import(${JSON.stringify(new URL("../../src/metadata.ts", import.meta.url).href)});

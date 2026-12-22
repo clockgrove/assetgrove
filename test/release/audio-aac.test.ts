@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * AAC-LC renditions in `.m4a` (docs/audio.md, "AAC through FFmpeg"): the encode is a pinned FFmpeg run
  * through the tool runner under an approval, the same bytes every time; the padding recorded from
@@ -202,7 +203,7 @@ test("pick hands off an aac rendition with its recipe, encoder, tool step and pa
   const profile = JSON.parse(await readFile(p.profilePath, "utf8")) as Doc;
   profile["manifest"] = { ...profile["manifest"], output: "{{output}}" };
   await writeFile(p.profilePath, JSON.stringify(profile));
-  writeSettings({ audio: { ffmpeg: executable } });
+  await useSigning({ audio: { ffmpeg: executable } });
   const { hash, kind, argv, cwd } = aacToolIdentity(executable, p.target);
   approveCommand({ hash, kind, argv, cwd });
   useAttended();

@@ -1,10 +1,11 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * Full music tracks from Lyria 4 through OpenRouter, without a key: the adapter against a
  * scripted stream, core's call against the same, and stage, pick and `library check` on the
  * scripted stand-in serving the Lyria route with a vendor-signed MP3 (a synthetic tone).
  */
 import "../fixtures/env.ts";
-import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
+import { approve, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -317,7 +318,7 @@ function audioSpend(profilePath: string) {
 }
 
 test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track Lyria made long keeps its MP3 by hash, its master is cut to 45 s at the profile's rate and names Lyria's manifest as an ingredient, and library check passes", async () => {
-  writeSettings({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
+  await useSigning({ roles: { audio: { provider: "scripted", model: "google/lyria-4" } } });
   useAttended();
   const p = await audioProject();
   // The tone's frames 46 times over (it has no Xing frame or tags): about 47.5 s, as Lyria runs long.

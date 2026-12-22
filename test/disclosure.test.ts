@@ -14,7 +14,7 @@ import { writeToTarget } from "../src/handoff.ts";
 import { createRaster, encodePng } from "../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../src/metadata.ts";
 import { developmentSigner } from "../src/credentials.ts";
-import { loadSettings } from "../src/settings.ts";
+import { useSigning } from "./fixtures/signing.ts";
 import { cli as runCli } from "../src/testing/cli.ts";
 import { connectMcp } from "../src/testing/mcp.ts";
 import type { Settings } from "../src/settings.ts";
@@ -216,24 +216,13 @@ test("--out writes the Markdown summary without prompt text", async () => {
 test("content credentials count development and settings signers, and the note names the development one", async () => {
   const target = await mkdtemp(join(tmpdir(), "assetgrove-disclosure-cc-"));
   // A certificate of the developer's own, named by the developer settings.
-  const keys = await mkdtemp(join(tmpdir(), "assetgrove-disclosure-keys-"));
-  const own = await developmentSigner(keys);
-  const settings = {
-    ...loadSettings(),
-    contentCredentials: {
-      certificate: join(keys, "content-credentials", "chain.pem"),
-      privateKey: join(keys, "content-credentials", "signer.key"),
-    },
-  };
-  for (const [family, gate] of [
-    ["shelter", undefined],
-    ["walk", { settings }],
-  ] as const) {
+  const own = await useSigning();
+  for (const family of ["shelter", "walk"]) {
     const profile = syntheticProfile({ handoff: [{ preset: "atlas-json" }] });
     delete profile.validator;
     profile.layout.provenance =
       "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.provenance.json";
-    await writeToTarget({
+    const written = await writeToTarget({
       profile,
       spec: { ...shelterSpec, animationFamily: family },
       bibleVersion: "v1",
@@ -246,8 +235,14 @@ test("content credentials count development and settings signers, and the note n
       provenance: provenance({}),
       run: { runId: `r-${family}`, candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
       targetDir: target,
-      ...(gate && { gate }),
     });
+    if (family === "shelter") {
+      // A legacy provenance record, made before signing became opt-in.
+      const path = written.provenancePath!;
+      const record = JSON.parse(await readFile(path, "utf8"));
+      record.contentCredentials = (await developmentSigner(target)).record;
+      await writeFile(path, JSON.stringify(record));
+    }
   }
   const d = await disclose(target);
   assert.equal(d.contentCredentials.signed, 2);

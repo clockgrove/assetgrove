@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * The audio hand-off end to end (docs/audio.md "Contract"): three sfx variants and a stereo
  * music loop go through `pick` on the scripted provider to a generic profile that asks for Opus and
@@ -5,7 +6,7 @@
  * the files themselves. Skips without `ffmpeg` on PATH, which the AAC rendition runs.
  */
 import "../fixtures/env.ts";
-import { approveCommand, useAttended, writeSettings } from "../fixtures/env.ts";
+import { approveCommand, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -81,7 +82,7 @@ test("three sfx variants and a stereo music loop hand off every documented field
   assert.equal(profile["engine"], undefined, "no engine preset");
   profile["manifest"] = { ...profile["manifest"], output: "{{output}}" };
   await writeFile(p.profilePath, JSON.stringify(profile));
-  writeSettings({ audio: { ffmpeg } });
+  await useSigning({ audio: { ffmpeg } });
   const { hash, kind, argv, cwd } = aacToolIdentity(ffmpeg, p.target);
   approveCommand({ hash, kind, argv, cwd });
   useAttended();

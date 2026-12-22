@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,7 +19,7 @@ import {
   signCredentials,
 } from "../../src/credentials.ts";
 import { disclose } from "../../src/disclosure.ts";
-import { DEVELOPMENT_SIGNER_WARNING, writeToTarget } from "../../src/handoff.ts";
+import { writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
 import type { AssetPreset, PresetRegistry } from "../../src/handoff/presets/index.ts";
@@ -113,6 +114,7 @@ const temp = (name: string) => mkdtempSync(join(tmpdir(), `assetgrove-c2pa-${nam
 
 for (const format of FORMATS) {
   test(`${format.extension}: hand-off signs a manifest an independent reader validates`, async () => {
+    await useSigning();
     const target = temp(format.extension);
     const result = await writeToTarget(handoff(target, format));
     const rel = `${MEDIA}.${format.extension}`;
@@ -137,9 +139,9 @@ for (const format of FORMATS) {
     assert.deepEqual(sdk?.failures, []);
     assert.equal(readDigitalSourceType(bytes, format.mediaType), generated);
 
-    // The development certificate signed, and the result and provenance say so.
-    assert.equal(result.contentCredentials?.development, true);
-    assert.equal(result.contentCredentials?.warning, DEVELOPMENT_SIGNER_WARNING);
+    // The configured certificate signed, and the result and provenance say so.
+    assert.equal(result.contentCredentials?.development, false);
+    assert.equal(result.contentCredentials?.warning, undefined);
     assert.deepEqual(result.contentCredentials?.files, [rel]);
     assert.equal(read.signer.subject, "CN=Assetgrove development signer (not trusted)");
     // The profile embeds the provenance in its manifest.
@@ -151,10 +153,11 @@ for (const format of FORMATS) {
       recorded.contentCredentials?.certificateSha256,
       result.contentCredentials?.certificateSha256,
     );
-    assert.equal(recorded.contentCredentials?.development, true);
+    assert.equal(recorded.contentCredentials?.development, false);
   });
 
   test(`${format.extension}: re-running hand-off on an unchanged asset leaves its bytes identical`, async () => {
+    await useSigning();
     const target = temp(`${format.extension}-again`);
     const file = join(target, `${MEDIA}.${format.extension}`);
     await writeToTarget(handoff(target, format));
@@ -187,6 +190,7 @@ function tampering(replace: (bytes: Uint8Array) => Promise<Uint8Array>): PresetR
 }
 
 test("a missing, invalid (wrong claim or broken signature) or mismatched manifest fails the mark check naming the file", async () => {
+  await useSigning();
   const png = FORMATS[0];
   const signer = await developmentSigner(temp("other-signer"));
   const marked = embedDigitalSourceType(png.bytes(), "image/png", generated, {
@@ -259,17 +263,9 @@ test("a missing, invalid (wrong claim or broken signature) or mismatched manifes
 });
 
 test("a certificate from developer settings signs instead of the development one", async () => {
-  const keys = temp("keys");
-  const own = await developmentSigner(keys);
-  const settings = {
-    ...loadSettings(),
-    contentCredentials: {
-      certificate: join(keys, "content-credentials", "chain.pem"),
-      privateKey: join(keys, "content-credentials", "signer.key"),
-    },
-  };
+  const own = await useSigning();
   const target = temp("settings-signer");
-  const result = await writeToTarget(handoff(target, FORMATS[0], { gate: { settings } }));
+  const result = await writeToTarget(handoff(target, FORMATS[0]));
   assert.equal(result.contentCredentials?.development, false);
   assert.equal(result.contentCredentials?.warning, undefined);
   assert.equal(result.contentCredentials?.certificateSha256, own.record.certificateSha256);
@@ -311,7 +307,18 @@ test("the signing key and certificate are refused inside a project", () => {
 
 test("the disclosure summary lists the development certificate's assets", async () => {
   const target = temp("disclosure");
-  await writeToTarget(handoff(target, FORMATS[0]));
+  const { mediaPath } = await writeToTarget(handoff(target, FORMATS[0]));
+  // A library from before explicit signing, with credentials embedded in its image.
+  await writeFile(
+    mediaPath,
+    await signCredentials(
+      await readFile(mediaPath),
+      "image/png",
+      { digitalSourceType: generated, models: provenance.models, title: "shelter.png" },
+      await developmentSigner(temp("legacy")),
+      "1",
+    ),
+  );
   const summary = await disclose(target);
   assert.equal(summary.contentCredentials.signed, 1);
   assert.equal(summary.contentCredentials.development, 1);

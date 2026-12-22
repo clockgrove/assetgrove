@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -384,6 +385,7 @@ test("a KTX2 page whose used area is not a multiple of 4 is padded and decodes w
 });
 
 test("the index records the sha256 of each PNG and KTX2 page as written, after signing", async () => {
+  await useSigning();
   const target = await dir();
   const result = await writeToTarget(
     handoff(target, "walk", 10, 16, { maxSize: 64, formats: ["png", "ktx2"] }),

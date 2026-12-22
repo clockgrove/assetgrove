@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * A person reviews, approves, adopts hand edits and edits cards (docs/library.md,
  * "Review actions"). These run the real CLI against a still picked into a temporary Git repository.
@@ -398,6 +399,7 @@ async function handEdit(path: string): Promise<Uint8Array> {
 }
 
 test("library adopt on a modified PNG records a new version with a human-edit step and the composite source type, after the free QA checks", async () => {
+  await useSigning();
   const p = await pickedStill();
   const edited = await handEdit(p.mediaPath);
   // Headless settings never adopt, and nothing is written.

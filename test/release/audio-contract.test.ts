@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * The audio hand-off contract (docs/audio.md): `pick` of an audio candidate writes the
  * engine-neutral `output` fields, makes the renditions the profile's `audio.delivery` asks for
@@ -80,6 +81,7 @@ async function decodeVorbis(bytes: Uint8Array): Promise<Float32Array[]> {
 }
 
 test("pick of a music loop writes the contract fields and an Opus and a Vorbis rendition, the master in source only", async () => {
+  await useSigning();
   useAttended();
   const p = await project({ delivery: { formats: ["opus", "vorbis"], masterInSourceOnly: true } });
   await pickedAudio(p, MUSIC_LOOP);

@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
@@ -279,6 +280,7 @@ async function target(): Promise<string> {
 }
 
 test("existing fixtures produce byte-identical manifests through the manifest preset", async () => {
+  await useSigning();
   for (const [name, make] of Object.entries(cases())) {
     const implicit = await target();
     await writeToTarget({ ...make(), targetDir: implicit });

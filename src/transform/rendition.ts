@@ -1,7 +1,7 @@
 /**
  * Project-owned, pinned, deterministic renditions of an image or an audio master. No provider
  * calls or target activation. An audio recipe ending in `encode` makes an Ogg Vorbis rendition,
- * which carries the AI mark as Vorbis comments and a C2PA sidecar manifest (docs/disclosure.md).
+ * which carries the AI mark as Vorbis comments and an optional C2PA sidecar manifest (docs/disclosure.md).
  */
 import { declarer, portablePaths } from "../machine-identity.ts";
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -9,7 +9,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import { transformAudioFiles } from "../audio/run.ts";
 import type { AudioTransformRecord } from "../audio/run.ts";
 import {
-  existingSigner,
   resolveSigner,
   sidecarCredentialed,
   sidecarHolds,
@@ -53,7 +52,7 @@ export interface RenditionOptions extends Pick<RunOptions, "style" | "frame" | "
   name?: string;
   /**
    * Signs the C2PA sidecar of an Ogg rendition; by default the developer settings'
-   * `contentCredentials`, else the development certificate, as hand-off signs.
+   * `contentCredentials`, when configured.
    */
   signer?: ContentSigner;
   /**
@@ -80,7 +79,6 @@ export interface RenditionSidecar {
   path: string;
   /** Absent in a preview that would sign a new sidecar: a signature is not byte-stable. */
   sha256?: string;
-  /** Absent in a preview with no signer yet (the development certificate not made). */
   signer?: SignerRecord;
 }
 
@@ -289,9 +287,8 @@ export async function buildRendition(options: RenditionOptions) {
   const sign = options.sign ?? !options.preview;
   for (const [index, output] of outputs.entries()) {
     if (options.sidecars === false || !takesSidecar(output.mediaType)) continue;
-    const signer =
-      options.signer ??
-      (sign ? await resolveSigner(loadSettings()) : await existingSigner(loadSettings()));
+    const signer = options.signer ?? resolveSigner(loadSettings());
+    if (!signer) continue;
     const name = sidecarName(basename(output.path));
     const path = join(directory, name);
     const existing =
@@ -312,11 +309,11 @@ export async function buildRendition(options: RenditionOptions) {
         fileBytes,
         output.mediaType,
         claim,
-        signer!,
+        signer,
         assetgroveVersion(),
         existing,
       );
-    } else if (signer !== undefined && existing !== undefined) {
+    } else if (existing !== undefined) {
       // Keep-or-sign without the signing: a sidecar that still holds is what the build keeps.
       if (await sidecarHolds(fileBytes, claim, signer, existing)) bytes = existing;
     }
@@ -324,7 +321,7 @@ export async function buildRendition(options: RenditionOptions) {
       name,
       path,
       ...(bytes !== undefined && { sha256: sha256Hex(bytes) }),
-      ...(signer !== undefined && { signer: signer.record }),
+      signer: signer.record,
     };
     Object.assign(output, { contentCredentials: sidecar });
     sidecars.push({ ...sidecar, ...(bytes !== undefined && { bytes }), output: index });
