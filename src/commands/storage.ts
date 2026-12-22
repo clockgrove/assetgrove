@@ -263,7 +263,7 @@ export const storagePushCommand = defineCommand<StorageArgs>({
   details: `For each private asset of the library of --target's profile, checks each file its card's
 storage.files lists against its sha256 and copies it to the store as sha256/<hex>. The store is
 settings storage.store: a Git address (a clone is kept under <stateDir>/storage/git), or { "use": name }
-of an entry of storage.stores, a GroveStore URI (file:, https:, s3: or git:) with an access of read or
+of an entry of storage.stores, a GroveStore URI (file:, https:, s3:, az:, gs: or git:) with an access of read or
 read-write. With only storage.public selected, push exits 2 storage_denied before contacting the host. Local assets are never copied. With private media and no store named it exits 2
 storage_unset; a store the settings' storage.repositories call public, or one that is a remote of the
 target's repository, exits 2 restricted_media_public; a store with access read exits 2 storage_denied

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createS3Adapter } from "@clockgrove/grovestore";
+import { createS3Adapter, fileAdapter } from "@clockgrove/grovestore";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { formMessage, type ConfirmRequest } from "../../src/confirm/prompt.ts";
@@ -377,3 +377,26 @@ test("a long store name keeps versioning and consequence visible in the prune fo
   for (const field of ["store", "versioning", "consequence"])
     assert.ok(formMessage(request).includes(String(request.body![field])));
 });
+
+for (const uri of ["az://account/container", "gs://bucket/media"]) {
+  test(`cloud ${uri.trim()} prune confirms deletion and keeps a replacement`, async (t) => {
+    const { root, storage, put } = await local();
+    const file = new URL(storage.stores.media.uri);
+    t.after(
+      useStoreAdapters([
+        { scheme: uri.slice(0, 2), open: (_, ctx) => fileAdapter.open(file, ctx) },
+      ]),
+    );
+    const media = { uri, auth: { kind: "identity" } };
+    writeSettings({ storage: { store: storage.store, stores: { media } } });
+    const a = await put("old");
+    const b = await put("replaced");
+    const { report } = await prune(root);
+    await confirm(root, report);
+    await utimes(b.path, 2, 2);
+    const { removed, skipped } = await prune(root, ["--apply", report]);
+    assert.deepEqual(removed, [a.hash]);
+    assert.deepEqual(skipped, [{ hash: b.hash, reason: "changed" }]);
+    assert.ok(existsSync(b.path));
+  });
+}

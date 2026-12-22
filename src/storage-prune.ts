@@ -7,7 +7,13 @@ import { digestOf } from "./confirm/records.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { realPathOf } from "./real-path.ts";
-import { resolveStore, StorageError, storeErrorOf, storeNameOf, storeScheme } from "./storage.ts";
+import {
+  requireSasPermissions,
+  resolveStore,
+  StorageError,
+  storeErrorOf,
+  storeNameOf,
+} from "./storage.ts";
 import type { StorageSettings } from "./storage.ts";
 import { pruneHistory, pruneTips } from "./storage-prune-history.ts";
 
@@ -127,8 +133,10 @@ async function removeReported(
   const removed: string[] = [];
   const skipped: { hash: string; reason: string }[] = [];
   const refused: { hash: string; code: "storage_denied" }[] = [];
-  // S3 can round LastModified down to the second. Keep the whole ambiguous interval.
-  const boundary = scheme === "s3" ? Math.floor(report.started / 1000) * 1000 : report.started;
+  // Cloud stores can round LastModified down to the second. Keep the whole ambiguous interval.
+  const boundary = ["s3", "az", "gs"].includes(scheme)
+    ? Math.floor(report.started / 1000) * 1000
+    : report.started;
   for (const { hash, identity, changedAt } of report.objects) {
     if ((await liveHashes()).has(hash)) skipped.push({ hash, reason: "referenced" });
     else if (
@@ -167,14 +175,7 @@ export async function pruneStore(options: PruneOptions) {
   const dir = join(stateDir, "storage", "prune");
   const resolved = resolveStore(settings, stateDir, targetDir, { env });
   const store = storeNameOf(settings)!;
-  const scheme = storeScheme(resolved.uri);
-  if (scheme === "az" || scheme === "gs") {
-    const operation = apply === undefined ? "list" : "remove";
-    throw new StorageError("storage_failed", `${operation} is unsupported by ${store}`, [], {
-      store,
-      operation,
-    });
-  }
+  requireSasPermissions(settings, apply === undefined ? ["list", "get"] : ["remove", "get"], env);
   if (apply !== undefined && resolved.access === "read") denied(resolved.uri, "remove");
   const history = await pruneHistory(targetDir, repos, settings);
   const { store: backend, uri } = await resolved.open();

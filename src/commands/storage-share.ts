@@ -15,8 +15,10 @@ import { acquireLibraryLock } from "../runs/lock.ts";
 import {
   EMPTY_STORAGE,
   StorageError,
+  credentialSourceOf,
   defaultLevel,
   readStorageField,
+  requireSasPermissions,
   resolveStore,
   storeErrorOf,
   storeNameOf,
@@ -36,13 +38,13 @@ interface ShareArgs {
 }
 
 // GroveStore's S3/R2 describe probes the bucket. Reject overlong requests even before that.
-const S3_MAX_SECONDS = 604800;
+const MAX_SECONDS = 604800;
 
-function remaining(until: string) {
+function remaining(until: string, maxSeconds = MAX_SECONDS) {
   const ms = Date.parse(until) - Date.now();
   if (ms < 1000) throw new InputError("--until must be at least one second in the future");
-  if (ms > S3_MAX_SECONDS * 1000)
-    throw new InputError(`--until exceeds the S3/R2 limit of ${S3_MAX_SECONDS} seconds (7 days)`);
+  if (ms > maxSeconds * 1000)
+    throw new InputError(`--until exceeds the share limit of ${maxSeconds} seconds`);
   return Math.floor(ms / 1000);
 }
 
@@ -87,8 +89,11 @@ export async function sharePlan(args: ShareArgs, ctx: RunContext) {
   const settings = ctx.settings.storage ?? EMPTY_STORAGE;
   const resolved = resolveStore(settings, ctx.settings.stateDir, target, { env: ctx.env });
   const store = storeNameOf(settings)!;
-  if (storeScheme(resolved.uri) !== "s3") unsupported(store);
-  remaining(until);
+  const scheme = storeScheme(resolved.uri);
+  if (scheme !== "s3" && scheme !== "az" && scheme !== "gs") unsupported(store);
+  requireSasPermissions(settings, ["share"], ctx.env);
+  const googleIdentity = scheme === "gs" && credentialSourceOf(settings).kind === "identity";
+  remaining(until, googleIdentity ? 43200 : MAX_SECONDS);
   checkStoreEnvironment(ctx);
   const details = { asset, version, sha256: file.sha256, level, store, size: file.size, until };
   const body = { command: "storage share", target, profile, uri: resolved.uri, ...details };
@@ -190,6 +195,12 @@ credential can shorten. --list shows local records of unexpired links without UR
         .share(details.sha256, { expiresInS: remaining(details.until) })
         .catch((error) => {
           throw storeErrorOf(error);
+        });
+      // Federated cloud signers take only a relative lifetime after checking the object.
+      if (link.expiresAt > deadline)
+        throw new StorageError("storage_failed", "Cannot share beyond the confirmed expiry", [], {
+          store: details.store,
+          operation: "share",
         });
       const limitedBy = credentialLimited ? link.limitedBy : undefined;
       const record = {
