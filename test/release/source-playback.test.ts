@@ -31,19 +31,20 @@ test("stage-source and pick keep Aseprite frame times and ping-pong playback", a
       height: 8,
       layers: [{ name: "body" }],
       frames: times.map((durationMs) => ({ durationMs, cels: [cel] })),
-      tags: [{ name: "idle", from: 0, to: 2, direction: 2 }],
+      tags: [{ name: "pingpong", from: 0, to: 2, direction: 2 }],
     }),
   );
   const spec = file("spec.json"),
     profile = file("profile.json");
   await writeFile(
     spec,
-    JSON.stringify({ kind: "sprite-strip", assetId: "fern", animationFamily: "idle" }),
+    JSON.stringify({ kind: "sprite-strip", assetId: "fern", animationFamily: "pingpong" }),
   );
   await writeFile(
     profile,
     JSON.stringify(
       sampleProfile({
+        manifest: { family: "{{spec.animationFamily}}", times: "{{output.frames.durationsMs}}" },
         frames: { width: 8, height: 8, durationMs: 250, maxEdge: 256 },
         handoff: ["manifest", "aseprite-json", "atlas-json", "atlas-pack"].map((preset) => ({
           preset,
@@ -83,6 +84,9 @@ test("stage-source and pick keep Aseprite frame times and ping-pong playback", a
     "--json",
   ]);
   assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const layout = (await json(file("assets/fern-pingpong.review.json")))["ag:versions"][0]
+    .frameLayout;
+  assert.deepEqual([layout.durationsMs, layout.direction], [times, "pingpong"]);
   const warnings = picked.json?.["handoff"] as { preset: string; warnings?: string[] }[];
   assert.ok(warnings.find((w) => w.preset === "manifest")?.warnings?.length);
   const ase = await json(file("assets/fern.aseprite.json"));
@@ -95,8 +99,8 @@ test("stage-source and pick keep Aseprite frame times and ping-pong playback", a
       times,
     );
   for (const [doc, id, prefix] of [
-    [atlas, "idle", "fern"],
-    [pack, "fern-idle", "fern-idle"],
+    [atlas, "pingpong", "fern"],
+    [pack, "fern-pingpong", "fern-pingpong"],
   ])
     assert.deepEqual(
       doc.animations[id],
