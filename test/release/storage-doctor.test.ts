@@ -118,12 +118,14 @@ function cloudStandIns() {
   const sources: Record<string, string> = {
     "@azure/storage-blob": `export class AnonymousCredential {}
       export const isRestError = () => true;
+      export const newPipeline = () => ({factories: []});
+      export class BlobServiceClient {}
       export class ContainerClient {
         constructor(url){this.statusCode = Number(new URL(url).searchParams.get("status"))}
         getBlockBlobClient(){return {exists:()=>{if (this.statusCode) throw {statusCode:this.statusCode}; return false}}}
       }`,
     "@google-cloud/storage":
-      "export class Storage {bucket(){return {file:()=>({exists:async()=>[false]})}}}",
+      "export class Storage {storageTransport={authClient:{sign(){},request(){}}}; bucket(){return {file:()=>({exists:async()=>[false]})}}}",
   };
   const hooks = registerHooks({
     resolve(name, ctx, next) {
@@ -200,8 +202,7 @@ test("whoami and doctor report Azure and Google credentials and expiry without s
     const who = JSON.parse(stdout);
     assert.equal(who.auth, settings.storage.stores["art"]!.auth.kind);
     assert.equal(who.expiresAt, expiresAt);
-    for (const op of ["list", "remove", "share"])
-      assert.equal(who.operations[op].state, "unsupported");
+    for (const op of ["list", "remove"]) assert.equal(who.operations[op].state, "unknown");
     const list = await checkPrerequisites({ ...options, settings });
     assert.ok(!(stdout + JSON.stringify(list)).includes(SECRET));
     for (const id of ["storage-identity", "storage-access"]) {

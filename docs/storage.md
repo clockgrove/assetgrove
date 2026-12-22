@@ -102,7 +102,7 @@ A person alone adds or changes a store: `assetgrove settings change --store <nam
 
 ### Azure and Google Cloud operations
 
-Azure Blob and Google Cloud Storage have been tested against stand-ins only. Their adapters support `put`, `get` and `has`, so you can push and fetch private media. Commands that need `list`, `remove` or `share` (including pruning, run archives and review links) refuse before transfer and identify the store and unsupported operation.
+Azure Blob and Google Cloud Storage have been tested against stand-ins only. You can push and fetch private media with them. Assetgrove refuses commands that need `list`, `remove` or `share` (including pruning, run archives and review links) on these stores before transfer, and names the store and the operation.
 
 ### Publishing a public root
 
