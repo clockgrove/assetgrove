@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { providerKeys } from "../dataflows.ts";
+import { credentialRows, providerKeys } from "../dataflows.ts";
 import { harnessConfigEnv } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { HARNESSES, type Harness, keyRecipe } from "../keys.ts";
@@ -99,7 +99,7 @@ the server sees each key.`,
       packs: true,
       adapters,
       ...(ctx.env && { env: ctx.env }),
-    }))
+    }).flatMap(credentialRows))
       if (k.keyEnv !== null && !listed.some((l) => l.keyEnv === k.keyEnv))
         listed.push({ provider: k.providerId, keyEnv: k.keyEnv });
 

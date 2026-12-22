@@ -1,6 +1,6 @@
 # Models and routes
 
-Routes, roles and overrides are in [settings.md](settings.md#roles-and-routes). Check the gateway's live list, `GET https://ai-gateway.vercel.sh/v1/models` (no key), before changing a route.
+Routes, roles and overrides are in [settings.md](settings.md#roles-and-routes). For other gateways see [OpenRouter](openrouter.md) and [Cloudflare AI Gateway](cloudflare.md). Check the Vercel gateway's live list, `GET https://ai-gateway.vercel.sh/v1/models` (no key), before changing a route.
 
 ## Default routes
 

@@ -184,7 +184,10 @@ export class ProviderSet implements GenerationProvider {
     const configured = route.provider !== undefined ? this.get(route.provider) : undefined;
     if (configured === undefined) return false;
     if (configured.adapter.id === "scripted") return this.#scripted;
-    return configured.keyEnv === undefined || configured.keyPresent;
+    return (
+      (configured.keyEnv === undefined || configured.keyPresent) &&
+      configured.accountIdPresent !== false
+    );
   }
 
   #direct(): never {

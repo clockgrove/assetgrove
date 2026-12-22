@@ -24,6 +24,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const ALLOWED = [
   "VERCEL_AI_GATEWAY_API_KEY",
   "OPENROUTER_API_KEY",
+  "CLOUDFLARE_API_TOKEN",
+  "CLOUDFLARE_ACCOUNT_ID",
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",
   "TRIPO_API_KEY",

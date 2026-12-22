@@ -32,6 +32,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 /** The role coverage of design section 12: the roles each core adapter's default routes serve. */
 const COVERAGE: Record<string, string[]> = {
   "vercel-ai-gateway": ["decisions", "edit", "image", "planning", "video", "vision"],
+  cloudflare: ["audio", "decisions", "edit", "image", "planning", "video", "vision"],
   openrouter: ["audio", "decisions", "edit", "image", "planning", "vision"],
   anthropic: ["decisions", "planning", "vision"],
   openai: ["decisions", "edit", "image", "planning", "vision"],

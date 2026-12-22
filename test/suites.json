@@ -205,6 +205,8 @@
   { "file": "test/release/keys-command.test.ts", "suite": "release" },
   { "file": "test/release/keys.test.ts", "suite": "release" },
   { "file": "test/release/cloud-sessions.test.ts", "suite": "release" },
+  { "file": "test/release/cloudflare-bria.test.ts", "suite": "release" },
+  { "file": "test/release/cloudflare.test.ts", "suite": "release" },
   { "file": "test/release/music-edit-calls.test.ts", "suite": "release" },
   { "file": "test/release/music-edit-kind.test.ts", "suite": "release" },
   { "file": "test/release/openrouter-adapter.test.ts", "suite": "release" },

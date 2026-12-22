@@ -25,7 +25,7 @@ import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
 import { allowStep, bypassesProxy, proxyRoute } from "../env.ts";
 import { checkStoreEnvironment, contextUses, missingConfig } from "./context.ts";
 import type { Env } from "../env.ts";
-import { providerKeys } from "../dataflows.ts";
+import { credentialRows, providerKeys } from "../dataflows.ts";
 
 interface DoctorArgs {
   profile?: string;
@@ -65,7 +65,7 @@ that attaches the key, HTTPS_PROXY set and not refused (key-route:<id>, blocks n
 with --offline. A pack that cannot load is reported, not refused.
 Every result also has server {from, startedAt, version}: the process that ran this check (from "server"
 on an MCP call, "cli" on the command line, where the shell's environment is not the server's), and
-keys, one {provider, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, fix} per provider the
+keys, one {provider, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, fix} per credential of each provider the
 project uses or will use: each entry of the settings, each --providers adapter with no entry yet
 and, with neither, the gateway, so it answers before any settings file exists. keySeen is whether
 that process sees the key variable, never its value or length; keyAttached that the settings
@@ -533,24 +533,26 @@ function keyReports(
     asked: ids,
     adapters,
     ...(ctx.env && { env: ctx.env }),
-  }).flatMap(
-    ({ providerId, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl }) =>
-      keyEnv === null
-        ? []
-        : [
-            {
-              provider: providerId,
-              adapter,
-              declared,
-              keyEnv,
-              keySeen,
-              keyAttached,
-              signUpUrl,
-              keyUrl,
-              fix: keySeen || keyAttached ? null : keyFix(harness, keyEnv, from),
-            },
-          ],
-  );
+  })
+    .flatMap(credentialRows)
+    .flatMap(
+      ({ providerId, adapter, declared, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl }) =>
+        keyEnv === null
+          ? []
+          : [
+              {
+                provider: providerId,
+                adapter,
+                declared,
+                keyEnv,
+                keySeen,
+                keyAttached,
+                signUpUrl,
+                keyUrl,
+                fix: keySeen || keyAttached ? null : keyFix(harness, keyEnv, from),
+              },
+            ],
+    );
 }
 
 export type DoctorHarness = ReturnType<typeof harnessOf>;

@@ -24,7 +24,7 @@ import {
   type SentKind,
 } from "./routes.ts";
 import type { Settings } from "./settings.ts";
-import { isLoopback } from "./settings.ts";
+import { accountIdVariable, isLoopback } from "./settings.ts";
 
 export interface RouteDataFlow {
   operation: string;
@@ -116,6 +116,8 @@ export interface ProviderKey {
   keyEnv: string | null;
   /** Whether this process sees a value in `keyEnv`. */
   keySeen: boolean;
+  accountIdEnv?: string;
+  accountIdSeen?: boolean;
   /** The entry's `keyAttached`: the platform attaches the key to each request, and none is read. */
   keyAttached: boolean;
   /** Where an account is opened; null when the vendor documents no page of its own, or none is recorded. */
@@ -124,6 +126,21 @@ export interface ProviderKey {
   keyUrl: string | null;
   /** The limits the vendor enforces, for `settings change --limit-kind`; null when none is recorded. */
   limitKinds: string[] | null;
+}
+
+/** keys and doctor report each variable separately, while routing still sees one provider. */
+export function credentialRows(provider: ProviderKey): ProviderKey[] {
+  return provider.accountIdEnv === undefined
+    ? [provider]
+    : [
+        provider,
+        {
+          ...provider,
+          keyEnv: provider.accountIdEnv,
+          keySeen: provider.accountIdSeen === true,
+          keyAttached: false,
+        },
+      ];
 }
 
 /** One provider the project uses or will use: its account and key, and what its routes carry. */
@@ -182,12 +199,17 @@ export function providerKeys(
     const adapter = adapterOf(id, entry ?? {}, adapters);
     const keyEnv = entry?.keyEnv ?? adapter?.defaultKeyEnv ?? null;
     const account = adapter?.account;
+    const accountIdEnv = accountIdVariable(id, entry ?? {});
     return {
       providerId: id,
       adapter: adapter?.id ?? entry?.adapter ?? id,
       declared: entry !== undefined,
       vendor: account?.vendor ?? null,
       keyEnv,
+      ...(accountIdEnv !== undefined && {
+        accountIdEnv,
+        accountIdSeen: !!keyValue(accountIdEnv, options.env),
+      }),
       keySeen: keyEnv !== null && (keyValue(keyEnv, options.env) ?? "") !== "",
       keyAttached: entry?.keyAttached === true,
       signUpUrl: account?.signUpUrl ?? null,

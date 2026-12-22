@@ -49,6 +49,10 @@ function shown(configured: ConfiguredProvider) {
     adapter: configured.adapter.id,
     keyEnv: configured.keyEnv ?? null,
     keyPresent: configured.keyPresent,
+    ...(configured.accountIdEnv && {
+      accountIdEnv: configured.accountIdEnv,
+      accountIdPresent: configured.accountIdPresent,
+    }),
   };
 }
 
@@ -179,6 +183,10 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         paid: billing.paid,
         keyEnv: configured.keyEnv ?? null,
         keyPresent: configured.keyPresent,
+        ...(configured.accountIdEnv && {
+          accountIdEnv: configured.accountIdEnv,
+          accountIdPresent: configured.accountIdPresent,
+        }),
         limit: {
           declared: limit.declared,
           verified: limit.verified,
@@ -200,7 +208,7 @@ Read-only: never writes the settings; settings change proposes a change for a pe
       ...checks.map(
         (c) =>
           `  ${c.provider} (${c.adapter}, ${c.paid ? "paid" : "free"}): key ${c.keyEnv ?? "none"} ` +
-          `${c.keyPresent ? "set" : "not set"}; limit ${c.limit.declared ? "declared" : "not declared"}` +
+          `${c.keyPresent ? "set" : "not set"}${c.accountIdEnv ? `; account ${c.accountIdEnv} ${c.accountIdPresent ? "set" : "not set"}` : ""}; limit ${c.limit.declared ? "declared" : "not declared"}` +
           `${c.limit.verified ? ", verified" : ""}${c.limit.mismatch ? `, mismatch: ${c.limit.note}` : ""}; settle ${c.settle}; reconcile ${c.reconcile}`,
       ),
       ...storeCredentials.map(

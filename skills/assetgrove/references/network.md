@@ -13,8 +13,9 @@ Read this when the person asks what leaves their machine, when a host is blocked
 | --- | --- |
 | `ai-gateway.vercel.sh` | Paid commands (those `estimate` takes) whose routes are on the gateway. A `baseURL` on the gateway entry in the settings moves it. |
 | `openrouter.ai`, `api.openai.com`, `api.anthropic.com`, `api.stability.ai`, `api.elevenlabs.io` | Only operations the settings route to that adapter. |
+| `api.cloudflare.com` | Cloudflare AI Gateway calls. Media downloads without credentials also reach `examples.aig.cloudflare.com` or `pub-04a6d208d361438ea01b797e6973bd19.r2.dev`. |
 | `api.tripo3d.ai`, and the download URL each Tripo task returns | `stage` of a `character-3d` or `prop-3d` spec. |
-| Each gateway, OpenRouter or Tripo key | `spend check` and `settings check`, to read the balance. Free. |
+| Each Vercel, OpenRouter or Tripo key | `spend check` and `settings check`, to read the balance. Free. |
 | `api.elevenlabs.io` (`GET /v1/user/subscription`) | When that provider is configured: `doctor`, the plan step of a request with a job routed to it (`--dry-run` too), and each call. |
 | Each provider with a pending cost lookup | `spend reconcile`, and the start of each paid run. Free. |
 | The store `storage.store` names (a Git address, or a `storage.stores` entry's URI host) | The `storage` commands that move, share, prune or evict media, `storage status --remote`, `storage whoami` (a git store only when probed), and `doctor` without `--offline`. |

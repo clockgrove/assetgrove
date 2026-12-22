@@ -11,7 +11,13 @@ import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
-import { providerFacts, providerKeys, suggestedRoutes, type ProviderFacts } from "./dataflows.ts";
+import {
+  credentialRows,
+  providerFacts,
+  providerKeys,
+  suggestedRoutes,
+  type ProviderFacts,
+} from "./dataflows.ts";
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
@@ -1007,7 +1013,9 @@ export async function initProject(
     packs: true,
     adapters,
     ...(context.env && { env: context.env }),
-  }).filter((k) => k.keyEnv !== null);
+  })
+    .flatMap(credentialRows)
+    .filter((k) => k.keyEnv !== null);
   const recipe = keyRecipe(
     harness,
     { configDir: context.settings.configDir, stateDir: context.settings.stateDir },
@@ -1040,7 +1048,9 @@ export async function initProject(
     policy !== null && !policy.measured
       ? ` No cut is measured for the prompt-policy check's route (${policy.provider}, ${policy.model}; promptPolicyRoute), so plan refuses a request with prompt text (exit 2 route_unavailable) until promptPolicy.cuts records one, or a provider with a measured route is added (policy/prompt-policy-cuts.json lists them; docs/prompt-policy.md).`
       : "";
-  const unseen = facts.filter((f) => f.keyEnv !== null && !f.keySeen && !f.keyAttached);
+  const unseen = facts
+    .flatMap(credentialRows)
+    .filter((f) => f.keyEnv !== null && !f.keySeen && !f.keyAttached);
   const steps: InitStep[] = [
     {
       id: "guard",
@@ -1071,6 +1081,7 @@ export async function initProject(
       chosen.source === "argument" ? harness : undefined,
       [
         ...adapters.flatMap((adapter) => adapter.defaultKeyEnv ?? []),
+        ...keyed.flatMap((k) => k.accountIdEnv ?? []),
         ...Object.values(context.settings.providers).flatMap((entry) => entry.keyEnv ?? []),
       ],
       context.env,

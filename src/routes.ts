@@ -235,7 +235,10 @@ export interface Route {
  * `lookdev` and `turnaround`'s default. Any other language-served model keeps its route's bound.
  */
 export function tierForecast(route: Pick<Route, "model" | "imageModel">): boolean {
-  return route.imageModel !== undefined && route.model === "google/gemini-nano-banana-3";
+  return (
+    route.imageModel !== undefined &&
+    (route.model === "google/gemini-nano-banana-3" || route.model === "google/nano-banana-3")
+  );
 }
 
 /**
@@ -1193,6 +1196,13 @@ export const defaultRoutes: Routes = {
  * core adapter's default route has one (`src/prices.ts`).
  */
 export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
+  "openai/gpt-4.1-mini": "2026-12-22",
+  "typesafe/jev": "2026-12-22",
+  "google/nano-banana-3": "2026-12-22",
+  "bria/rmbg-3.0": "2026-12-22",
+  "klingai/kling-v4": "2026-12-22",
+  "google/lyria-4": "2026-12-22",
+  "elevenlabs/eleven-text-to-sound-v3": "2026-12-22",
   "openai/gpt-image-2": "2026-12-10",
   "gpt-image-2": "2026-12-10",
   "bfl/flux-kontext-pro": "2026-11-07",
@@ -1680,6 +1690,18 @@ export function resolveRoute(
       operation,
       `route unavailable: ${what} names provider "${provider.id}", whose ${provider.adapter.id} adapter has no ${capability} capability; set ${fields} in the developer settings to a provider that has it`,
     );
+  }
+  if (provider.adapter.id === "cloudflare") {
+    const supported =
+      defaultFor(provider)?.model === route.model ||
+      (role === "edit" && route.model === "google/nano-banana-3") ||
+      (role === "audio" && route.model === "google/lyria-4") ||
+      (role === "edit" && route.model === "bria/rmbg-3.0");
+    if (!supported || route.supportsSeed === true)
+      throw new RouteUnavailableError(
+        operation,
+        `route unavailable: Cloudflare does not support ${route.model}${route.supportsSeed ? " with a seed" : ""} for ${what}; change ${fields}`,
+      );
   }
   if (route.imageModel !== undefined) {
     const name = `${provider.id}:${operation}:${route.model}`;

@@ -159,6 +159,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
   // provider's and each adapter's default.
   registerKeyEnv([
     ...configured.flatMap((c) => (c.keyEnv !== undefined ? [c.keyEnv] : [])),
+    ...configured.flatMap((c) => c.accountIdEnv ?? []),
     // Each store's secret and session token: redacted, kept from child processes, tracked.
     ...storeSecretEnv(settings.storage?.stores),
     ...STORE_SECRET_VARIABLES,
