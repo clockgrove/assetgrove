@@ -533,7 +533,7 @@ Art direction lives in a target-owned Markdown bible: validated YAML front matte
 The model generates a whole animation cycle as one contact sheet, because one sheet keeps identity consistent. A per-frame reference edit is the fallback for fixing one frame. Sheets made by other tools take the same import path ([sheet-import.md](sheet-import.md)).
 
 - A vision model proposes the families, order and mirror pairs. The author confirms them by setting the grouping file's status to `confirmed`; Assetgrove never does.
-- Transparent sheets supply their own alpha. The RGB under transparency can match an outline, so only opaque sheets use background colour to detect halos and leftover background.
+- When importing a sliced sheet, the RGB under transparency can match an outline. The matte checks therefore use background colour to detect halos and leftover background only on opaque sheets.
 - A failed frame check makes `import` exit 5 and list failures by frame before the author confirms anything. `write-families` refuses a grouping that uses a failed frame.
 - Registration pins a planted family by its ground footprint and a moving family by its centre of mass. Pinning the other point would slide the feet or the body.
 
