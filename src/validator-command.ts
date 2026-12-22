@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import { CORE_ADAPTERS } from "./providers/adapter.ts";
 import type { ValidatorContext } from "./validator-decision.ts";
-import { loadSettings } from "./settings.ts";
+import { accountIdVariable, loadSettings } from "./settings.ts";
 import { withoutVariables } from "./env.ts";
 import { keyFreeEnv, redact } from "./redact.ts";
 import type { DecisionAnswer } from "./gateway/provider.ts";
@@ -47,8 +47,11 @@ export async function validatorCommand(
     );
     if (decide) {
       const settings = loadSettings(context.env ? { env: context.env } : {});
-      for (const provider of Object.values(settings.providers))
+      for (const [id, provider] of Object.entries(settings.providers)) {
         if (provider.keyEnv) names.push(provider.keyEnv);
+        const account = accountIdVariable(id, provider);
+        if (account) names.push(account);
+      }
     }
     const running = run(program, args, { cwd, env: withoutVariables(names, keyFreeEnv()) });
     const { stdin, stdout } = running.child;

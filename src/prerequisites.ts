@@ -25,7 +25,7 @@ import { adapterOf, CORE_ADAPTERS } from "./providers/adapter.ts";
 import { overlappingRoots, resolveStore, storeErrorOf, storeScheme } from "./storage.ts";
 import type { OpenedStore } from "./storage.ts";
 import { cacheStats } from "./storage-cache.ts";
-import type { Settings } from "./settings.ts";
+import { accountIdVariable, type Settings } from "./settings.ts";
 
 const execGit = promisify(execFile);
 
@@ -226,6 +226,17 @@ export async function checkPrerequisites(input: PrerequisiteInput): Promise<Prer
     const entry = providers[id]!;
     const keyEnv = entry.keyEnv ?? adapterOf(id, entry, adapters)?.defaultKeyEnv;
     if (keyEnv === undefined) continue;
+    const accountIdEnv = accountIdVariable(id, entry);
+    if (accountIdEnv !== undefined) {
+      const seen = !!keyValue(accountIdEnv, env);
+      add({
+        id: `provider-account:${id}`,
+        status: seen ? "ok" : "missing",
+        blocks: `provider:${id}`,
+        detail: `${accountIdEnv} is ${seen ? "set" : "not set"}`,
+        fix: `set ${accountIdEnv} in the environment the server or command runs in`,
+      });
+    }
     const attached = entry.keyAttached === true;
     const set = attached || (keyValue(keyEnv, env) ?? "") !== "";
     add({

@@ -2,7 +2,7 @@ import { toolRunner, type ToolRunner, type ToolScope } from "../extension/tools.
 /**
  * Provider adapters (design section 11): each makes provider instances from a settings entry and
  * declares how their calls are billed (`billing`: where a cost comes from, whether it can be looked
- * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `openrouter`, `anthropic`, `openai`,
+ * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `openrouter`, `cloudflare`, `anthropic`, `openai`,
  * `openai-compatible`, `tripo`, `stability`, `elevenlabs` and `scripted`. Each lists the operations it serves by default
  * (`defaultRoutes`, src/routes.ts).
  * An adapter reads its key from the entry's `keyEnv` or its default variable and passes `apiKey`
@@ -30,6 +30,13 @@ import {
 } from "../gateway/stability.ts";
 import { TRIPO_BASE_URL, TRIPO_DOWNLOAD_HOSTS, TripoProvider } from "../gateway/tripo.ts";
 import { OPENROUTER_BASE_URL, OpenRouterProvider } from "../gateway/openrouter.ts";
+import {
+  CloudflareProvider,
+  CLOUDFLARE_BASE_URL,
+  CLOUDFLARE_DEFAULT_ROUTES,
+  CLOUDFLARE_MODEL_ROUTES,
+} from "../gateway/cloudflare.ts";
+import { MEDIA_HOSTS } from "../gateway/cloudflare-media.ts";
 import { VercelGateway } from "../gateway/vercel.ts";
 import { MASKED_IMAGE_MODELS } from "../image-model.ts";
 import {
@@ -46,7 +53,7 @@ import {
   TRIPO_DEFAULT_ROUTES,
 } from "../routes.ts";
 import type { Route } from "../routes.ts";
-import { isLoopback, providerExtras } from "../settings.ts";
+import { accountIdVariable, isLoopback, providerExtras } from "../settings.ts";
 import { allowedHosts, guardedFetch } from "../extension/http.ts";
 import type { LimitKind, ProviderSettings, Settings } from "../settings.ts";
 
@@ -58,6 +65,7 @@ export interface AdapterContext {
   run?: ToolRunner;
   providerId: string;
   apiKey?: string;
+  accountId?: string;
   /** The variable the key is read from, named in errors when it is unset. */
   keyEnv?: string;
   /**
@@ -175,6 +183,39 @@ function billingFrom(c: AdapterContext): Pick<Billing, "providerId" | "limit"> {
     ...(c.settings.limit !== undefined && { limit: c.settings.limit }),
   };
 }
+
+export const cloudflareAdapter: ProviderAdapter = {
+  id: "cloudflare",
+  capabilities: ["image", "edit", "vision", "decide", "audio", "video"],
+  defaultKeyEnv: "CLOUDFLARE_API_TOKEN",
+  account: {
+    vendor: "Cloudflare",
+    signUpUrl: "https://dash.cloudflare.com/sign-up",
+    keyUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    limitKinds: ["prepaid"],
+  },
+  fixedHosts: [new URL(CLOUDFLARE_BASE_URL).host, ...MEDIA_HOSTS],
+  endpointFromSettings: false,
+  routesUpstream: true,
+  defaultRoutes: CLOUDFLARE_DEFAULT_ROUTES,
+  modelRoutes: CLOUDFLARE_MODEL_ROUTES,
+  audioParameters: ["durationS", "promptInfluence"],
+  create: (c) =>
+    new CloudflareProvider({
+      apiKey: c.apiKey,
+      accountId: c.accountId,
+      ...(c.keyEnv !== undefined && { keyEnv: c.keyEnv }),
+      ...(c.settings.accountIdEnv !== undefined && { accountIdEnv: c.settings.accountIdEnv }),
+      fetch: c.fetch,
+      billing: {
+        adapter: "cloudflare",
+        paid: true,
+        settle: "reported",
+        reconcile: "unavailable",
+        ...billingFrom(c),
+      },
+    }),
+};
 
 export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
@@ -497,6 +538,7 @@ export const scriptedAdapter: ProviderAdapter = {
 export const CORE_ADAPTERS: readonly ProviderAdapter[] = [
   gatewayAdapter,
   openrouterAdapter,
+  cloudflareAdapter,
   anthropicAdapter,
   openaiAdapter,
   tripoAdapter,
@@ -515,6 +557,8 @@ export interface ConfiguredProvider {
   keyEnv?: string;
   /** Whether the key is set in its variable, or attached by the platform (`keyAttached`). */
   keyPresent: boolean;
+  accountIdEnv?: string;
+  accountIdPresent?: boolean;
   /** The entry's `keyAttached`: no key is read; the platform attaches it to each request. */
   keyAttached: boolean;
   provider: GenerationProvider;
@@ -597,7 +641,7 @@ function checkedAdapterSettings(
   adapter: ProviderAdapter,
   where: string,
 ): Record<string, unknown> {
-  const extras = providerExtras(entry);
+  const extras = providerExtras(entry, adapter.id);
   const schema = adapter.providerSettingsSchema;
   if (schema === undefined) {
     const [field] = Object.keys(extras);
@@ -671,7 +715,11 @@ export function createProvider(
   // An attached key is never read: the process runs without it in its environment.
   const apiKey =
     keyEnv !== undefined && !keyAttached ? keyValue(keyEnv, options.env) || undefined : undefined;
+  const accountIdEnv = accountIdVariable(id, entry);
+  const accountId =
+    accountIdEnv === undefined ? undefined : keyValue(accountIdEnv, options.env) || undefined;
   const created = adapter.create({
+    ...(accountId !== undefined && { accountId }),
     ...(options.toolScope && {
       run: toolRunner({ ...options.toolScope, pack: extensionOf(adapter.id) }),
     }),
@@ -720,6 +768,7 @@ export function createProvider(
     settings: entry,
     ...(keyEnv !== undefined && { keyEnv }),
     keyPresent: apiKey !== undefined || keyAttached,
+    ...(accountIdEnv !== undefined && { accountIdEnv, accountIdPresent: accountId !== undefined }),
     keyAttached,
     provider,
   };

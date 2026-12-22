@@ -79,7 +79,7 @@ values and their source); adapters, each adapter of a listed extension pack with
 variable; packSettings, each listed pack's settings (its extensionSettings block with the pack's
 defaults filled, never written by init); providers, one per provider the project uses or will use
 (the settings' entries, each --providers adapter with no entry yet, else the gateway): {providerId,
-adapter, declared, vendor, host, hosts (host, then the hosts its results download from), upstreams, keyEnv, keySeen, keyAttached, signUpUrl, keyUrl, limitKinds,
+adapter, declared, vendor, host, hosts (host, then the hosts its results download from), upstreams, keyEnv, keySeen, optional accountIdEnv and accountIdSeen, keyAttached, signUpUrl, keyUrl, limitKinds,
 receives, undeclaredOperations, routes}. signUpUrl and keyUrl are the vendor's own pages and
 limitKinds the limits it enforces (null: not recorded for the adapter); keySeen is whether this
 process sees the key variable, never its value, and keyAttached that the platform attaches it
@@ -246,7 +246,7 @@ Harnesses: ${HARNESSES.join(", ")} (default: from a session marker in the enviro
             ops.length > 0 ? [kind] : [],
           );
           return [
-            `- ${p.providerId}${p.vendor ? ` (${p.vendor})` : ""}: ${p.hosts.length > 0 ? p.hosts.join(", ") : "no host"}${p.upstreams.length > 0 ? `, upstream ${p.upstreams.join(", ")}` : ""}; ${p.keyEnv ? `key ${p.keyEnv} ${p.keySeen ? "seen" : "not seen"}` : "no key"}${p.declared ? "" : "; not in the settings yet"}`,
+            `- ${p.providerId}${p.vendor ? ` (${p.vendor})` : ""}: ${p.hosts.length > 0 ? p.hosts.join(", ") : "no host"}${p.upstreams.length > 0 ? `, upstream ${p.upstreams.join(", ")}` : ""}; ${p.keyEnv ? `key ${p.keyEnv} ${p.keySeen ? "seen" : "not seen"}` : "no key"}${p.accountIdEnv ? `; account ${p.accountIdEnv} ${p.accountIdSeen ? "seen" : "not seen"}` : ""}${p.declared ? "" : "; not in the settings yet"}`,
             `  sign up: ${p.signUpUrl ?? "not recorded"}; key page: ${p.keyUrl ?? "not recorded"}; limit kinds: ${p.limitKinds?.join(", ") ?? "not recorded"}`,
             `  receives beside text: ${kinds.join(", ") || "nothing"}${p.receives.photos.length > 0 ? "" : "; no photos"}${p.undeclaredOperations.length > 0 ? `; not declared for ${p.undeclaredOperations.join(", ")}` : ""}`,
             `  routes: ${p.routes.map((r) => r.operation).join(", ") || "none"}`,

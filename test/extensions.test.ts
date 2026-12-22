@@ -96,6 +96,7 @@ test("core registers its kinds, presets and adapters through the extension contr
     [...(core?.adapters ?? [])].sort(),
     [
       "anthropic",
+      "cloudflare",
       "elevenlabs",
       "openai",
       "openai-compatible",

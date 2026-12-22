@@ -114,6 +114,7 @@ const allowedVariableSchema = z
 const providerSchema = z.strictObject({
   adapter: name.optional(),
   keyEnv: envName.optional(),
+  accountIdEnv: envName.optional(),
   /** The platform keeps the key outside this process and attaches it to each request; no key is read. */
   keyAttached: z.literal(true).optional(),
   baseURL: z.url().optional(),
@@ -263,15 +264,30 @@ const settingsSchema = z.strictObject({
 });
 
 /** The fields core reads in a `providers.<id>` entry; a pack adapter's entry may carry more. */
-export const PROVIDER_FIELDS: readonly string[] = Object.keys(providerSchema.shape);
+export const PROVIDER_FIELDS: readonly string[] = Object.keys(providerSchema.shape).filter(
+  (field) => field !== "accountIdEnv",
+);
+
+/** Only Cloudflare reads this field as a variable. A pack can still define its own field of that name. */
+export function accountIdVariable(id: string, entry: ProviderSettings): string | undefined {
+  return (entry.adapter ?? id) === "cloudflare"
+    ? (entry.accountIdEnv ?? "CLOUDFLARE_ACCOUNT_ID")
+    : undefined;
+}
 
 /**
  * The fields of a provider entry beyond core's: those a pack adapter's `providerSettingsSchema`
  * validates (src/providers/adapter.ts). Empty for every entry of a core adapter.
  */
-export function providerExtras(entry: ProviderSettings): Record<string, unknown> {
+export function providerExtras(
+  entry: ProviderSettings,
+  adapter = entry.adapter,
+): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(entry).filter(([field]) => !PROVIDER_FIELDS.includes(field)),
+    Object.entries(entry).filter(
+      ([field]) =>
+        !PROVIDER_FIELDS.includes(field) && !(field === "accountIdEnv" && adapter === "cloudflare"),
+    ),
   );
 }
 
@@ -612,10 +628,28 @@ function complete(
 /** Endpoint and reference refusals zod's per-field schema cannot express. */
 function checkProviders(file: SettingsFile, path: string): void {
   const providers = file.providers ?? {};
-  const keys = Object.values(providers).flatMap(({ keyEnv }) => (keyEnv ? [keyEnv] : []));
+  const keys = Object.entries(providers).flatMap(([id, entry]) =>
+    [entry.keyEnv, accountIdVariable(id, entry)].filter((name) => name !== undefined),
+  );
   for (const issue of identityAliases(file.storage?.stores, keys))
     throw new SettingsError(`${path}: storage.${issue.path.join(".")}: ${issue.message}`);
   for (const [id, provider] of Object.entries(providers)) {
+    const account = accountIdVariable(id, provider);
+    if (
+      account !== undefined &&
+      account.toUpperCase() === (provider.keyEnv ?? "CLOUDFLARE_API_TOKEN").toUpperCase()
+    )
+      throw new SettingsError(
+        `${path}: providers.${id}.accountIdEnv and keyEnv must name different variables.`,
+      );
+    if (
+      provider.accountIdEnv !== undefined &&
+      account === undefined &&
+      !(provider.adapter ?? id).includes(":")
+    )
+      throw new SettingsError(
+        `${path}: providers.${id}.accountIdEnv is only accepted for Cloudflare.`,
+      );
     const url = provider.baseURL !== undefined ? new URL(provider.baseURL) : undefined;
     const loopback = url !== undefined && isLoopback(url.hostname);
     // Never echo the URL whole: its userinfo or query could carry a key.
