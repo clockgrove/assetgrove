@@ -359,7 +359,7 @@ test("Azure and Google refuse unsupported operations before opening a store", as
     throw new Error("unexpected open");
   };
   t.after(useStoreAdapters(["az", "gs"].map((scheme) => ({ scheme, open }))));
-  for (const uri of ["az://account/container", "gs://bucket/media"]) {
+  for (const uri of ["az://account/container", "gs://bucket/media", " gs://bucket/media"]) {
     const storage = { store: { use: "art" }, stores: { art: { uri, auth: { kind: "identity" } } } };
     writeSettings({ storage });
     for (const [operation, ...args] of [

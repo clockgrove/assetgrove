@@ -87,7 +87,11 @@ const AUTH_KINDS = [...new Set([...Object.values(SCHEME_AUTH).flat(), "anonymous
 
 /** The scheme of a store URI in lower case, read as `parseStoreUri` reads it. */
 export function storeScheme(uri: string): string | undefined {
-  return /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase();
+  // Keep rejecting malformed cloud URLs in settings even when the URL parser fails.
+  return (
+    URL.parse(uri)?.protocol.slice(0, -1) ??
+    /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase()
+  );
 }
 
 /** Bind automatic archive consent to the selected destination without copying its URI into audit output. */
