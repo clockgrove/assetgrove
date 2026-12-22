@@ -158,8 +158,9 @@ test("a still not at the profile's frame size, or with no visible pixel, exits 2
   const project = tempProject();
   try {
     const { stage } = await setup(project);
-    assert.equal((await stage("crate", [], encodePng(createRaster(8, 9)))).code, 2);
-    const blank = await stage("crate", [], encodePng(createRaster(8, 8)));
+    const declared = ["--digital-source-type", "digitalCreation"];
+    assert.equal((await stage("crate", declared, encodePng(createRaster(8, 9)))).code, 2);
+    const blank = await stage("crate", declared, encodePng(createRaster(8, 8)));
     assert.equal(blank.code, 2);
     assert.equal((blank.json?.["error"] as { code?: string } | undefined)?.code, "invalid_input");
   } finally {
@@ -265,8 +266,14 @@ test("an undeclared sole candidate is refused before asking", async () => {
   const project = tempProject();
   try {
     const { stage } = await setup(project);
-    const staged = await stage("crate");
+    const staged = await stage("crate", ["--digital-source-type", "digitalCreation"]);
     assert.equal(staged.code, 0, staged.stderr);
+    // Runs from before stage-source required a declaration still reach pick.
+    const path = join(staged.json!["runDir"] as string, "run.json");
+    const run = JSON.parse(await readFile(path, "utf8"));
+    run.candidates[0].provenance.digitalSourceType = "undeclared";
+    delete run.candidates[0].provenance.sourceDeclaration;
+    await writeFile(path, JSON.stringify(run));
     project.writeSettings({}, { attended: true });
     const result = await project.run("pick", { run: staged.json!["runDir"], target: project.dir });
     assert.equal(result.error?.code, "invalid_input", result.error?.message);

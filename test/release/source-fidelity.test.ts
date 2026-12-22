@@ -67,6 +67,8 @@ test("stage-source refuses unsafe stills by depth, frame count or profile before
       await writeFile(at("image"), bytes);
       return project.cli([
         "stage-source",
+        "--digital-source-type",
+        "digitalCreation",
         "--source",
         at("image") + region,
         "--spec",
