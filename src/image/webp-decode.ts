@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import decode, { init } from "@jsquash/webp/decode.js";
 import { InputError } from "../errors.ts";
 import type { Raster } from "./raster.ts";
+import { checkPixelCount, imageSize } from "./size.ts";
 
 let ready: Promise<void> | undefined;
 
@@ -21,6 +22,7 @@ function load(): Promise<void> {
 }
 
 export async function decodeWebp(bytes: Uint8Array, name = "image"): Promise<Raster> {
+  checkPixelCount(imageSize(bytes), name);
   await load();
   let image: { width: number; height: number; data: Uint8ClampedArray };
   try {

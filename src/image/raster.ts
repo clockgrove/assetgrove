@@ -1,3 +1,4 @@
+import { checkPixelCount, imageSize, MAX_IMAGE_PIXELS } from "./size.ts";
 import jpeg from "jpeg-js";
 import { constants } from "node:zlib";
 import { PNG } from "pngjs";
@@ -39,7 +40,12 @@ export function setPixel(
  */
 export function decodeImage(bytes: Uint8Array): Raster {
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    const img = jpeg.decode(Buffer.from(bytes), { useTArray: true, formatAsRGBA: true });
+    checkPixelCount(imageSize(bytes));
+    const img = jpeg.decode(Buffer.from(bytes), {
+      maxResolutionInMP: MAX_IMAGE_PIXELS / 1e6,
+      useTArray: true,
+      formatAsRGBA: true,
+    });
     return { width: img.width, height: img.height, data: new Uint8Array(img.data) };
   }
   return decodePng(bytes);
@@ -52,6 +58,7 @@ export function decodePng(bytes: Uint8Array): Raster {
 
 /** As decodePng, with whether the file carries an alpha channel (PNG colour type 4 or 6), as pngjs reads it. */
 export function decodePngWithAlpha(bytes: Uint8Array): { raster: Raster; alpha: boolean } {
+  checkPixelCount(imageSize(bytes));
   const png = PNG.sync.read(Buffer.from(bytes));
   return {
     raster: { width: png.width, height: png.height, data: new Uint8Array(png.data) },
@@ -59,30 +66,27 @@ export function decodePngWithAlpha(bytes: Uint8Array): { raster: Raster; alpha: 
   };
 }
 
-function writePng(
-  r: Raster,
-  deflate: { deflateLevel: number; deflateStrategy: number },
-): Uint8Array {
+function writePng(r: Raster, model: boolean): Uint8Array {
   const png = new PNG({ width: r.width, height: r.height, colorType: 6, inputColorType: 6 });
-  Buffer.from(r.data.buffer, r.data.byteOffset, r.data.byteLength).copy(png.data);
+  png.data.set(r.data);
   return new Uint8Array(
-    PNG.sync.write(png, { colorType: 6, inputColorType: 6, filterType: 0, ...deflate }),
+    PNG.sync.write(png, {
+      colorType: 6,
+      inputColorType: 6,
+      deflateStrategy: constants.Z_DEFAULT_STRATEGY,
+      ...(model ? { filterType: 0, deflateLevel: 1 } : { deflateLevel: 9 }),
+    }),
   );
 }
 
-/** Encodes as 8-bit RGBA (colour type 6), deterministically: pngjs's level 9 with Z_RLE. */
+/** Deterministic 8-bit RGBA with pngjs's adaptive row filters. */
 export function encodePng(r: Raster): Uint8Array {
-  return writePng(r, { deflateLevel: 9, deflateStrategy: constants.Z_RLE });
+  return writePng(r, false);
 }
 
-/**
- * Like `encodePng` but faster and about half the size (deflate level 1, default strategy; under
- * Z_RLE the level changes nothing), and just as deterministic. For images sent to a model as
- * input only, never for a file written to the library. A call's journal key and record hash these
- * bytes, so a run journaled with `encodePng` inputs pays again for those calls.
- */
+/** Model inputs keep the fast, unfiltered encoding because call journals hash these bytes. */
 export function encodeModelPng(r: Raster): Uint8Array {
-  return writePng(r, { deflateLevel: 1, deflateStrategy: constants.Z_DEFAULT_STRATEGY });
+  return writePng(r, true);
 }
 
 /** The opaque bounding box (alpha > 0), or undefined when nothing is opaque. */
