@@ -212,7 +212,7 @@ A preset reads the trait as `PresetContext.frames`.
 
 A kind may take in a file made elsewhere, such as a bought tile sheet, with `importMedia({ spec, profile, bytes, mediaType, extension, tileKinds })`. `import --spec <spec.json>` calls it. `tileKinds()` returns the project's tile kinds ([label vocabulary](library.md#project-labels)).
 
-It returns `{ output, parameters }`, with the file's bytes unaltered. Or it returns `{ read, reason }`: what the spec left out, for a person to confirm (exit 2 `invalid_input`, `fields.read`). Core refuses the import when an `exact` check fails, else stages candidate `c1` with its third-party origin.
+It returns `{ output, parameters }`, with the file's bytes unaltered. Or it returns `{ read, reason }`: what the spec left out, for a person to confirm (exit 2 `invalid_input`, `fields.read`). Core refuses the import when an `exact` check fails, else stages candidate `c1` with its declared origin. Human-made media requires authorship evidence. Third-party media requires the supplier, proof of purchase and licence terms.
 
 Hooks let a kind propose what it reads, such as a tile sheet's cell labels, for a person to confirm. The first two serve an import, the last two a generated candidate:
 

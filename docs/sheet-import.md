@@ -1,6 +1,6 @@
 # Sheet import and sheet generation
 
-An animation cycle starts as one contact sheet. A sheet drawn in one call keeps the character's identity across frames. The import path turns a sheet into game-ready strips, whether Assetgrove generated it, another tool did, or a person drew it. `fix-frame` repairs a single frame ([animation.md](animation.md#per-frame-fix)).
+For a [finished PNG or WebP strip or grid](#a-finished-strip-or-grid), use `stage-source` to keep every pixel in place. For generated contact sheets, use `import`. A sheet drawn in one call keeps the character's identity across frames. The import path turns a sheet into game-ready strips, whether Assetgrove generated it, another tool did, or a person drew it. `fix-frame` repairs a single frame ([animation.md](animation.md#per-frame-fix)).
 
 ## The commands
 
@@ -130,11 +130,32 @@ Manifest templates can read `{{output.jitterPx}}` and `{{profile.style}}`. `{{ou
 
 Strips carry the [Digital Source Type disclosure](transform.md#digital-source-type-disclosure). An untagged external sheet stays `undeclared`, and every write into a target, hand-off or package refuses it. Declare it with `--digital-source-type`: `trainedAlgorithmicMedia` for a model's sheet, `compositeWithTrainedAlgorithmicMedia` for human work edited with a model. `--tool` alone does not establish origin.
 
+## Scale and placement
+
+`import` reports the changes it makes for the contact preview in `previewTransforms`. `write-families` reports each family's `transforms` for the written strip. Grouping can change the scale. Check the frame's scale and movement even when all checks pass. A scale of 1 can still mean the figure moved. With crisp edges, a fractional scale can change pixel patterns, so the result points to `stage-source` for finished art.
+
 ## A tile sheet
 
-`import --spec <spec.json>` with a kind that imports, such as the tiles pack's `tiles:sheet`, takes a bought or hand-drawn sheet in by cell. The bytes stay as given. It stages candidate `c1` of the request's run for `pick`, and needs a third-party `--origin` ([Declared origins](#declared-origins)). The tiles pack documents the spec, the checks and `--propose-labels` ([`tiles:sheet`](../packages/assetgrove-tiles/README.md#the-tilessheet-kind-a-bought-or-hand-drawn-sheet), [cell labels](../packages/assetgrove-tiles/README.md#cell-labels)). Its label kinds come from the nearest `.assetgrove/labels.json` at or above the profile's directory ([Project labels](library.md#project-labels)).
+`import --spec <spec.json>` with a kind that imports, such as the tiles pack's `tiles:sheet`, takes a bought or hand-drawn sheet in by cell. The bytes stay as given. It stages candidate `c1` of the request's run for `pick`, and requires `--origin` ([Declared origins](#declared-origins)). For your own drawing, give a declaration such as `{"kind":"human-made","evidence":"I drew these tiles."}`. Only a `third-party` sheet needs the supplier, proof of purchase and licence terms. The tiles pack documents the spec, the checks and `--propose-labels` ([`tiles:sheet`](../packages/assetgrove-tiles/README.md#the-tilessheet-kind-a-bought-or-hand-drawn-sheet), [cell labels](../packages/assetgrove-tiles/README.md#cell-labels)). Its label kinds come from the nearest `.assetgrove/labels.json` at or above the profile's directory ([Project labels](library.md#project-labels)).
 
 With a spec of kind `sprite-strip`, `import --spec` imports the file as a contact sheet, exactly as without `--spec`. `--origin` is optional and `--propose-labels` is refused. The spec's `fields` apply to every family `write-families` writes.
+
+## A finished strip or grid
+
+Run `stage-source --source fox.png --spec walk.json --profile profile.json --digital-source-type digitalCreation` for a strip you drew. Use a static PNG or WebP with no gaps or margins. The spec gives the size in pixels of one frame and the number of frames to stage.
+
+```json
+{
+  "kind": "sprite-strip",
+  "assetId": "fox",
+  "animationFamily": "walk",
+  "frames": { "width": 32, "height": 32, "count": 4, "cells": [4, 5, 6, 7] }
+}
+```
+
+Cells start at 0 in the top left and run left to right, then top to bottom. On a 128×64 sheet this spec takes the second row. Stage the same file again with a separate spec for `idle` and `cells` set to `[0, 1, 2, 3]` for the first row. If the target names files by `assetId` alone, use distinct IDs such as `fox-walk` and `fox-idle` so one animation cannot overwrite the other. Each run gives one candidate to `pick`, a horizontal PNG strip with the decoded pixels copied exactly.
+
+List `count` indices in playback order. You can repeat cells. Omit `cells` to take the whole grid in order, in which case it must hold exactly `count` frames. Both sheet dimensions must be whole multiples of the frame dimensions. The output can contain up to 65,536 frames and 67,108,864 pixels.
 
 ## An editable source (Aseprite)
 

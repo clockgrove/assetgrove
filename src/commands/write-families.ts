@@ -13,6 +13,7 @@ import {
   readImport,
   writeFamilies,
 } from "../sheet/import.ts";
+import { formatChanges } from "../sheet/transforms.ts";
 import { classify, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
@@ -199,6 +200,7 @@ and lists, in unwrittenInAtlas, the families whose sprites they hold unwritten: 
     for (const f of result.families) {
       lines.push(
         `${f.name}: ${f.frames.length} frames${f.mirrored ? " (mirrored)" : ""}, jitter ${f.jitterPx.toFixed(2)} px`,
+        ...formatChanges("written", f.transforms),
         `  wrote ${f.result.mediaPath}`,
         `  wrote ${f.result.manifestPath}`,
       );
