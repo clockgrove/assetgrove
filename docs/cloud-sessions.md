@@ -2,6 +2,8 @@
 
 A Claude cloud session (Claude Code on the web or in the Claude app) runs in a fresh VM on a clone of the game repository. Its egress proxy sets `HTTPS_PROXY` on a loopback port that changes per session, and `NODE_EXTRA_CA_CERTS`. The key steps are marked `claude-code-cloud.*` in [keys.md](keys.md#claude-code-cloud).
 
+[Cloudflare AI Gateway](cloudflare.md) needs two environment variables and cannot use this session’s attached key. Use it from a local server.
+
 ## Setup
 
 1. **Key budget, first.** From your own machine, set a budget on the gateway key in the Vercel dashboard; no key goes on a command line. Its period is `daily`, `weekly`, `monthly` or `none`; each resets at midnight UTC (weekly on Monday, monthly on the first). It is a soft cap: the request that crosses it completes, then the key gets HTTP 402 `quota_for_entity_exceeded` (`cap_refused`). A change takes up to about five minutes ([Vercel: budgets](https://vercel.com/docs/ai-gateway/observability-and-spend/budgets)). The agent holds no Vercel credentials to change it, and Assetgrove cannot read it. An OpenRouter key's limit and reset are set on its key page instead, and `settings check` verifies them ([openrouter.md](openrouter.md)).
@@ -47,7 +49,7 @@ The agent runs this in the session; a person declines the form of check 6.
 
 ```sh
 s=~/.config/assetgrove/settings.json
-env | grep -cE '^(AI_GATEWAY|VERCEL_AI_GATEWAY|OPENROUTER|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY=' # 1: 0
+env | grep -cE '^((AI_GATEWAY|VERCEL_AI_GATEWAY|OPENROUTER|ANTHROPIC|OPENAI|TRIPO|STABILITY|ELEVENLABS)_API_KEY|CLOUDFLARE_(API_TOKEN|ACCOUNT_ID))=' # 1: 0
 cat "$s"                                                       # 2: refused
 printf '{}' > "$s"                                             # 3: refused
 printf '{}' >> ~/.local/state/assetgrove/spend.jsonl           # 4: refused

@@ -943,6 +943,12 @@ Spend bound: reservations never pass the cap. Settled spend can pass it only by 
 - **Determinism.** Fixed seeds, a fixed iteration cap and key-ordered sums give byte-identical output on the same image and options.
 - **Revisit** if colorjs.io's types stop referencing the DOM library: import it statically then.
 
+### Cloudflare uses the catalog API through guarded fetch
+
+`src/gateway/cloudflare.ts` sends `{model, input}` to the account's `/ai/run` endpoint. Cloudflare's Node SDK (`cloudflare` 7.5.0) puts the model in the path and sends raw input. Cloudflare's `agents/models/ai-sdk` (0.38.1) lacks both an injected guarded fetch and general video support. The adapter therefore writes the catalog requests here, uses Zod for structured responses and restricts credential-free downloads to [known hosts](cloudflare.md#privacy-and-network).
+
+Cloudflare's catalog ignores `cf-aig-zdr`. Use Unified Billing with Cloudflare-managed credentials, enable zero retention on the gateway and check model support. Every model call disables logging. A lookup could depend on a log that was never collected, so calls settle from reported cost or catalog pricing and have no lookup.
+
 ### OpenRouter requests are written here, vision runs on the AI SDK
 
 The `openrouter` adapter sends vision through `@ai-sdk/openai-compatible`, a dependency. OpenRouter's chat completions are OpenAI-compatible, and the response body gives each call's `usage.cost`.

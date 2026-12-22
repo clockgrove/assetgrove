@@ -32,11 +32,12 @@ Keys come only from the server's environment, never your shell or a file in the 
 | Variable | For |
 | --- | --- |
 | `VERCEL_AI_GATEWAY_API_KEY` or `OPENROUTER_API_KEY` | Pictures, video and model checks |
+| `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` | Cloudflare AI Gateway for images, checks, planning, audio and video |
 | `TRIPO_API_KEY` | The 3D calls of `character-3d` and `prop-3d` |
 | `STABILITY_API_KEY`, `ELEVENLABS_API_KEY` | Sound |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Those direct providers, when the settings configure them |
 
-A provider's `keyEnv` renames its variable. A dry run needs none, nor does `--provider-script <module>`, which answers every model call from a module whose default export is `{ image, vision }`: free and unrecorded, but `--cap` still applies and a person approves the script once.
+A provider's `keyEnv` renames its variable. Cloudflare’s `accountIdEnv` renames the account ID variable. Use Unified Billing, enable zero retention on the gateway and check model support. Catalog calls disable logging. A dry run needs none, nor does `--provider-script <module>`, which answers every model call from a module whose default export is `{ image, vision }`: free and unrecorded, but `--cap` still applies and a person approves the script once.
 
 ## Packs
 

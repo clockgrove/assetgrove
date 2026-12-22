@@ -73,7 +73,7 @@ Follow [the first message for a file](own-files.md#the-first-message) in place o
 
 ## Path: a character from photos
 
-`init` options: `--profile-preset model-3d` for 3D, `--real-subjects` for real pets, people or objects, and `--providers vercel-ai-gateway,tripo` (or `openrouter,tripo`). In the hello, say: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right." Ask for photos of each subject, and a picture of the look if they have one.
+`init` options: `--profile-preset model-3d` for 3D, `--real-subjects` for real pets, people or objects, and `--providers vercel-ai-gateway,tripo` (or `openrouter,tripo` or `cloudflare,tripo`). In the hello, say: "You send photos. I paint each one in your game's style, then build 3D versions, and you pick the one that's right." Ask for photos of each subject, and a picture of the look if they have one.
 
 ### Photos
 
@@ -111,11 +111,11 @@ Then [the look](#the-look), and [an account](#an-account) for the pictures.
 
 ## An account
 
-Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` (`openrouter` if they have it) for pictures, then `tripo` at the 3D step.
+Do this per provider, only when the next step first calls it: usually `vercel-ai-gateway` (or `openrouter` or `cloudflare`) for pictures, then `tripo` at the 3D step.
 
 1. One message: the provider by its `vendor` name, what it receives (its `receives` and `upstreams`), what today's work there costs (from `prices`), and its `signUpUrl` and `keyUrl`. Before any photo is sent, say where, from the `receives.photos` routes and their `upstream`, such as: "Your photos go to Vercel and on to Google's image model, without their location data." Ask them to add the smallest credit and make a key; offer screenshot help.
 2. Give the key step from `init`'s `steps` for their harness (`doctor`'s `harness.id`, passed as `harness`), in plain words, with its `command` for them to run in their own terminal and the restart or new session it names.
-3. Call the `doctor` tool with `providers` and read `keys[].keySeen` for that provider. False: relay its `fix`.
+3. Call the `doctor` tool with `providers` and read `keys[].keySeen` for that provider. False: relay its `fix`. For Cloudflare, check both token and account ID. Planning with prompt text needs a measured prompt-policy route or a measured cut for `cloudflare:typesafe/jev`.
 4. "One form, so I can never spend more than you allow." Call `settings_change` once: `runUsd` and `dailyUsd` the first time, and `limits` with this provider's `{provider, kind, usd, period}`, the kind among its `limitKinds` and the credit they added; they can change any value in the form. Then call `spend` with `action` `check`.
 
 ## Approved, and in the game

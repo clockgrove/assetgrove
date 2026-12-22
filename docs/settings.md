@@ -32,7 +32,7 @@ The file is JSON with `"format": "assetgrove-settings/2"` (format lines: [target
 - `delegation`: `by`, `scopes` (`pick`, `spend`, `command`), `note`. See [Delegation](#delegation).
 - `githubApproval`: `repository`, `approvers` ([github-approval.md](github-approval.md)).
 - `caps`: `runUsd`, `dailyUsd`, `workItemUsd`. See [Caps and ledger](#caps-and-ledger). Default: 5 / 10 / 5.
-- `providers.<id>`: `adapter` (default: the id), `keyEnv` (the key's variable), `keyAttached`, `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
+- `providers.<id>`: `adapter` (default: the id), `keyEnv` (the key's variable), `accountIdEnv`, `keyAttached`, `baseURL`, `free`, `usdPerCredit`, `limit`. An entry may hold only `limit`. See [Providers](#providers).
 - `providers.<id>.limit`: `kind` (`key-budget`, `team-budget`, `project-hard-limit`, `workspace-limit`, `prepaid`, or `unlimited` with `acceptUnlimited: true`), `usd`, `period`.
 - `roles.<role>`: a route for every operation of the role. See [Roles and routes](#roles-and-routes). Default: the adapters' default routes.
 - `routes.<operation>`: a route for one operation; overrides its role. Default: the role.
@@ -98,6 +98,7 @@ The key is read from `keyEnv`, else the adapter's default variable, and passed t
 | ------------------- | -------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
 | `vercel-ai-gateway` | `VERCEL_AI_GATEWAY_API_KEY` | optional relay; default `https://ai-gateway.vercel.sh/v4/ai` | reported by the gateway                                    |
 | `openrouter`        | `OPENROUTER_API_KEY` | refused (openrouter.ai)                         | reported ([openrouter.md](openrouter.md))                             |
+| `cloudflare` | `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` | refused (api.cloudflare.com) | reported or [catalog prices](cloudflare.md#spend) |
 | `anthropic`         | `ANTHROPIC_API_KEY`  | refused (api.anthropic.com)                     | the route estimate                                                    |
 | `openai`            | `OPENAI_API_KEY`     | refused (api.openai.com)                        | the route estimate                                                    |
 | `tripo`             | `TRIPO_API_KEY`      | refused (api.tripo3d.ai)                        | credits × `usdPerCredit`; without it, the route estimate              |
@@ -117,7 +118,7 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
 | `eleven_text_to_sound_v3` | Synchronous, 0.5 to 30 s, no seed.                                         | `elevenlabs` | $0.12 a minute requested    |
 
 - **ElevenLabs.** Install its optional peer SDK, `@elevenlabs/elevenlabs-js`. Its tier is read at `doctor`, plan and each call: a free tier is refused, as is a sample rate it lacks. `providerOptions.elevenlabs.sampleRate` takes 8000, 16000, 22050, 24000, 32000, 44100 or 48000 (default 44100); 44100 and 48000 need Pro or above. A refusal at plan exits 2 `route_unavailable`. Each call records the tier as its grant's `plan` (`exclusive: false`).
-- **Format.** A route returns WAV, or MP3 ([openrouter.md](openrouter.md#music)); anything else is refused at intake.
+- **Format.** A route returns WAV, or MP3 ([OpenRouter](openrouter.md#music), [Cloudflare](cloudflare.md#routes)); anything else is refused at intake.
 - **Training opt-out.** No vendor's opt-out can be read through its API. Declare it on the route or role: `"trainingOptOut": { "optedOut": true, "since": "2026-11-20" }`. Each call records it as declared by the developer.
 - **Refused routes** exit 2 `route_unavailable`, naming the reason:
   - a CC BY-NC model (an `NC` licence, MusicGen, AudioGen);
@@ -133,7 +134,7 @@ Every adapter's billing declares:
 - **`settle`**: `reported` takes the cost the provider reports (none reported: what was reserved, `costSource: "estimate"`); `declared` takes what was reserved.
 - **`reconcile`**: `lookup` (the adapter provides `callCost` by request ID) or `unavailable`. See [Reconcile](#reconcile).
 
-Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Tripo, Stability and scripted, else `declared`. `reconcile` is `lookup` for the gateway, OpenRouter and Tripo. `settings check` reports both per provider.
+Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Cloudflare, Tripo, Stability and scripted, else `declared`. `reconcile` is `lookup` for the gateway, OpenRouter and Tripo. `settings check` reports both per provider.
 
 **Core decides what is paid.** A provider is paid unless its entry says `free` and its `baseURL` is loopback. An adapter cannot declare itself free, except scripted, whose script's `paid` decides.
 
@@ -163,6 +164,7 @@ An operation's route is `routes.<operation>`, else `roles.<role>`, else the defa
 - `vercel-ai-gateway`: every 2D operation, and `video` (a queued job a resumed run collects).
 - `openai`: the `image`, `edit`, `vision`, `decisions` and `planning` roles.
 - `openrouter`: those, and `audio`.
+- [`cloudflare`](cloudflare.md): the OpenRouter roles plus `video`.
 - `anthropic`: the `vision`, `decisions` and `planning` roles.
 - `tripo`: `model3d`, `rig3d`, `clips3d`.
 - `stability`, `elevenlabs`: `audio`.
@@ -241,7 +243,7 @@ A lookup the provider cannot answer yet waits in `<stateDir>/reconcile.jsonl`. T
 
 ## Tracked keys
 
-A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `ASSETGROVE_GITHUB_TOKEN` and every provider's `keyEnv`. It counts:
+A tracked file that holds a live key exits 2 `key_tracked`, naming the file and variable. The guard runs at MCP server start, at each paid command's start and on the `pick` and `write-families` target. It reads staged and working-tree content, skipping Git LFS pointers and files over 4 MB. The variables are `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, Cloudflare’s `accountIdEnv`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `ASSETGROVE_GITHUB_TOKEN` and every provider's `keyEnv`. It counts:
 
 - **The exact value** this process holds for a variable, when 16 characters or more. Never acknowledged.
 - **A key-shaped literal assigned by name**: `NAME=value`, `export NAME=value`, a JSON `"NAME": "value"`, or a YAML `NAME: value` in a `.yml` or `.yaml` file. The value has 16 or more characters, no whitespace or brackets, and is not an expression (`process.env…`, `${…}`, a leading `$`). Placeholders do not count: a whole word such as `your`, `example`, `placeholder` or `xxxx`, one repeated character, or a trailing `...`.

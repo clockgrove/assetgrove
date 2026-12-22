@@ -24,7 +24,7 @@ Hand-off and Ogg renditions sign only when [`contentCredentials`](settings.md#co
 - A signed manifest’s `c2pa.actions.v2` assertion records `c2pa.created` with the IPTC source type and the models as `softwareAgent`.
 - The assertion `org.clockgrove.assetgrove.input` names the sha256 of the signed bytes, the certificate's sha256 and whether it is the development certificate.
 - An asset adopted with `library adopt` ([library.md](library.md#review-actions)) records `c2pa.opened` of the AI-made original, as its `parentOf` ingredient, then `c2pa.edited` with source type `compositeWithTrainedAlgorithmicMedia`.
-- A vendor's manifest in the provider's file is named as a `componentOf` ingredient: in a source WAV, or in the MP3 a master was decoded from (Lyria, [openrouter.md](openrouter.md#music)), whose hash pick checks first.
+- A vendor's manifest in the provider's file is named as a `componentOf` ingredient: in a source WAV, or in the MP3 a master was decoded from (Lyria on [OpenRouter](openrouter.md#music) or [Cloudflare](cloudflare.md#routes)), whose hash pick checks first.
 
 The hand-off result and provenance identify the signer. A repeat hand-off with the same certificate keeps an unchanged asset byte-identical.
 
