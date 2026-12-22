@@ -4,6 +4,7 @@
  * bytes hand-off wrote before presets. It takes no options.
  */
 import { z } from "zod";
+import { frameLayoutOf } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { lookup, render, setPath } from "../../template.ts";
 import type { HandoffPreset } from "./index.ts";
@@ -18,6 +19,22 @@ export const manifestPreset: HandoffPreset<Record<string, never>> = {
     }
     setPath(manifest as Record<string, unknown>, profile.review.path, profile.review.pending);
     return [{ path: manifestRel, content: `${JSON.stringify(manifest, null, 2)}\n` }];
+  },
+  async warnings({ profile, context }) {
+    const frames = frameLayoutOf(context["output"]);
+    if (!frames?.durationsMs && !frames?.direction) return [];
+    const manifest = render(profile.manifest, context, "manifest");
+    const contains = (value: unknown, wanted: unknown): boolean =>
+      JSON.stringify(value) === JSON.stringify(wanted) ||
+      (value !== null &&
+        typeof value === "object" &&
+        Object.values(value).some((v) => contains(v, wanted)));
+    return (frames.durationsMs && !contains(manifest, frames.durationsMs)) ||
+      (frames.direction && !contains(manifest, frames.direction))
+      ? [
+          "The manifest template omits animation timing or direction. Include {{output.frames}} to keep both.",
+        ]
+      : [];
   },
   async check({ profile }, _options, files, read) {
     const problems: string[] = [];

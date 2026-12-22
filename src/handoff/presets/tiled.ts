@@ -23,6 +23,7 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { XMLBuilder, XMLParser, XMLValidator } from "fast-xml-parser";
 import { z } from "zod";
+import { frameLayoutOf } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { decodeImage } from "../../image/raster.ts";
 import { HandoffCheckError } from "./check-error.ts";
@@ -605,10 +606,16 @@ export const tiledPreset: AssetPreset<Record<string, never>> = {
   optionsSchema: z.strictObject({}),
   write,
   check,
-  warnings: async (ctx) =>
-    isTileSheet(ctx)
+  warnings: async (ctx) => {
+    const frames = frameLayoutOf(ctx.context["output"]);
+    if (frames?.durationsMs || frames?.direction)
+      return [
+        "Tiled .tsx requires a tile sheet. The sprite strip gets no .tsx, frame durations or playback direction.",
+      ];
+    return isTileSheet(ctx)
       ? []
       : [
           `${String(record(ctx.context["output"])["path"] ?? "the image")} is not a tile sheet (its output carries no layout), so it gets no .tsx`,
-        ],
+        ];
+  },
 };

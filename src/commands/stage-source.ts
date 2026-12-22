@@ -43,6 +43,7 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
 
 An image's canvas must be the spec's frames width and height when it states them, else the
 profile's frame size; a strip's frame count and durationMs are the spec's too when it states them.
+An Aseprite strip keeps its tag direction and, unless overridden, each frame's duration.
 Declare the source type with --digital-source-type
 (for example algorithmicMedia for a script-made image, digitalCreation for a hand-drawn one): an
 .aseprite file embeds none, and a still or sound keeps the one it embeds. Undeclared, pick refuses it.

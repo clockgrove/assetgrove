@@ -7,6 +7,7 @@
  */
 import { posix } from "node:path";
 import { z } from "zod";
+import { type FrameLayout, frameLayoutOf, playback } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { decodePng } from "../../image/raster.ts";
 import { lookup } from "../../template.ts";
@@ -17,12 +18,9 @@ export type AtlasShape = "hash" | "array";
 export const atlasOptions = (defaultShape: AtlasShape) =>
   z.strictObject({ shape: z.enum(["hash", "array"]).default(defaultShape) });
 
-export interface StripGeometry {
+export interface StripGeometry extends FrameLayout {
   assetId: string;
   animation: string;
-  width: number;
-  height: number;
-  count: number;
   durationMs: number;
   /** The media path relative to the target directory, with `/`. */
   media: string;
@@ -53,6 +51,7 @@ export function stripGeometry(ctx: PresetContext, preset: string): StripGeometry
   const family = spec["animationFamily"];
   const duration = frames["durationMs"] ?? ctx.profile.frames?.durationMs;
   return {
+    ...frameLayoutOf({ frames }),
     assetId,
     animation: typeof family === "string" && family !== "" ? family : assetId,
     width: frames["width"],
@@ -85,7 +84,9 @@ export function buildAtlas(g: StripGeometry, shape: AtlasShape, withDuration: bo
     trimmed: false,
     spriteSourceSize: { x: 0, y: 0, w: g.width, h: g.height },
     sourceSize: { w: g.width, h: g.height },
-    ...(withDuration && { duration: g.durationMs }),
+    ...((withDuration || g.durationsMs || g.direction) && {
+      duration: g.durationsMs?.[i] ?? g.durationMs,
+    }),
   }));
   const frames =
     shape === "array"
@@ -105,7 +106,10 @@ export function buildAtlas(g: StripGeometry, shape: AtlasShape, withDuration: bo
 }
 
 export const animationsOf = (g: StripGeometry): Record<string, string[]> => ({
-  [g.animation]: Array.from({ length: g.count }, (_, i) => frameName(g.assetId, i)),
+  [g.animation]: playback(
+    Array.from({ length: g.count }, (_, i) => frameName(g.assetId, i)),
+    g.direction,
+  ),
 });
 
 /**
@@ -178,6 +182,8 @@ export async function checkAtlas(
   }
   list.forEach((entry, i) => {
     const e = isObject(entry) ? entry : {};
+    if ((g.durationsMs || g.direction) && e["duration"] !== (g.durationsMs?.[i] ?? g.durationMs))
+      problems.push(`${file} frame ${i} has the wrong duration`);
     const rect = e["frame"];
     const want = { x: i * g.width, y: 0, w: g.width, h: g.height };
     if (e["filename"] !== frameName(g.assetId, i)) {
