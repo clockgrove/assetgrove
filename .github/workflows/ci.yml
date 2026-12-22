@@ -101,7 +101,7 @@ jobs:
       fail-fast: false
       matrix:
         # Per change, per release and on a push to main, as the header at the top of this file says.
-        include: ${{ inputs.full && fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/3"},{"os":"windows-2025","shard":"2/3"},{"os":"windows-2025","shard":"3/3"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') }}
+        include: ${{ inputs.full && fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/4"},{"os":"windows-2025","shard":"2/4"},{"os":"windows-2025","shard":"3/4"},{"os":"windows-2025","shard":"4/4"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') }}
     name: test (${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
     # Decision: the offline suite is expected to take minutes; 20 bounds a hung run. The shards
