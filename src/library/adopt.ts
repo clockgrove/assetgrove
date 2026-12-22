@@ -593,7 +593,8 @@ export function rasterOf(bytes: Uint8Array): Raster | undefined {
   if (type !== "image/png" && type !== "image/jpeg") return undefined;
   try {
     return decodeImage(bytes);
-  } catch {
+  } catch (error) {
+    if (error instanceof InputError) throw error;
     return undefined;
   }
 }

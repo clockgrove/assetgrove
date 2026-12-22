@@ -40,6 +40,7 @@ import {
   SHEET_BLOB_OPERATION,
 } from "../routes.ts";
 import { decodeImage } from "../image/raster.ts";
+import { checkPixelCount, imageSize } from "../image/size.ts";
 import { plannedBlobDecisions } from "../sheet/blobs.ts";
 import { planGroupingCall } from "../sheet/group.ts";
 import type { Route, Routes } from "../routes.ts";
@@ -290,6 +291,8 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const subject = args.subject ?? args.asset;
   const image = await readSourceImage(args.sheet, "--sheet");
   const sheet = image.bytes;
+  // A spec bypasses slicing, and the blob forecast tolerates undecodable sheets.
+  checkPixelCount(imageSize(sheet), "--sheet");
   const digitalSourceType = declarationOption(args.digitalSourceType);
   const providers = await providerSet(args.providerScript, ctx);
   const lock = await lockFor(
