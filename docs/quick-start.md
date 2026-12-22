@@ -29,8 +29,8 @@ This page needs no pack; the optional Godot pack ([launch guide](launch-guide.md
 Already made or bought a `.glb`? Skip the key and provider setup. For a two-metre door you modelled yourself, save `{"kind":"prop-3d","assetId":"door","heightM":2}` as `door.json`. In a new project, create the profile first.
 
 ```sh
-npx assetgrove init --directory . --profile-preset model-3d
-npx assetgrove stage-source --source door.glb --spec door.json --profile .assetgrove/profile.json --digital-source-type digitalCreation
+npx assetgrove init --directory . --profile-preset model-3d # timed-run: own-profile
+npx assetgrove stage-source --source door.glb --spec door.json --profile .assetgrove/profile.json --digital-source-type digitalCreation # timed-run: own-model
 ```
 
 Review the turntable renders. If you want to keep it, use the run directory printed above in `npx assetgrove pick --run <run> --candidate c1 --target .`. For a purchased model, [declare its origin](sheet-import.md#supplier-terms) when staging. See [existing models](characters-3d.md#bring-in-an-existing-model) for characters and checks.

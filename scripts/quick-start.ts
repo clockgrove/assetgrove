@@ -50,6 +50,11 @@ export const MARKER = /\s+#\s*timed-run:\s*([a-z][a-z0-9-]*)\s*$/;
 export const MARKS: Readonly<Record<string, string>> = {
   // The doc's npm install, of the tarball this release run packed instead of the registry's.
   install: "npm install -D --save-exact ../assetgrove-release/clockgrove-assetgrove-*.tgz",
+  // The doc's own-model steps start a new project, so the run gives them one beside the game, with the
+  // door.glb and the doc's door.json that a person would bring.
+  "own-profile": "npx assetgrove init --directory ../door --profile-preset model-3d",
+  "own-model":
+    "npx assetgrove stage-source --source ../door/door.glb --spec ../door/door.json --profile ../door/.assetgrove/profile.json --runs ../door/.assetgrove/runs --digital-source-type digitalCreation",
   // No terminal or Claude Code here: the run checks that the server command `keys` registers starts.
   register: 'node "$PWD/node_modules/@clockgrove/assetgrove/dist/cli.js" mcp --help',
   plan: 'npx assetgrove plan --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --out .assetgrove/runs/fern-plan.json --provider-script "$ASSETGROVE_QUICK_START_PROVIDER"',
@@ -182,6 +187,125 @@ function packageVersion(dir: string): { name: string; version: string } {
   };
 }
 
+/** The spec the doc tells a person to save as door.json. */
+export function doorSpec(markdown: string): string {
+  const spec = /save `(\{[^`]*\})` as `door\.json`/.exec(markdown)?.[1];
+  if (spec === undefined) throw new Error("the doc no longer gives door.json's spec");
+  return spec;
+}
+
+/** A closed door as a `.glb`: a box 1 m wide, 2 m high and 5 cm deep, standing on the ground. */
+export function doorModel(): Uint8Array {
+  const [x, y, z] = [0.5, 2, 0.025];
+  // One face per direction, its corners counter-clockwise from outside.
+  const faces: Array<[number[], number[][]]> = [
+    [
+      [0, 0, 1],
+      [
+        [-x, 0, z],
+        [x, 0, z],
+        [x, y, z],
+        [-x, y, z],
+      ],
+    ],
+    [
+      [0, 0, -1],
+      [
+        [x, 0, -z],
+        [-x, 0, -z],
+        [-x, y, -z],
+        [x, y, -z],
+      ],
+    ],
+    [
+      [1, 0, 0],
+      [
+        [x, 0, z],
+        [x, 0, -z],
+        [x, y, -z],
+        [x, y, z],
+      ],
+    ],
+    [
+      [-1, 0, 0],
+      [
+        [-x, 0, -z],
+        [-x, 0, z],
+        [-x, y, z],
+        [-x, y, -z],
+      ],
+    ],
+    [
+      [0, 1, 0],
+      [
+        [-x, y, z],
+        [x, y, z],
+        [x, y, -z],
+        [-x, y, -z],
+      ],
+    ],
+    [
+      [0, -1, 0],
+      [
+        [-x, 0, -z],
+        [x, 0, -z],
+        [x, 0, z],
+        [-x, 0, z],
+      ],
+    ],
+  ];
+  const positions = Buffer.from(
+    Float32Array.from(faces.flatMap(([, corners]) => corners.flat())).buffer,
+  );
+  const normals = Buffer.from(
+    Float32Array.from(faces.flatMap(([normal]) => [normal, normal, normal, normal].flat())).buffer,
+  );
+  const indices = Buffer.from(
+    Uint16Array.from(faces.flatMap((_, f) => [0, 1, 2, 0, 2, 3].map((i) => f * 4 + i))).buffer,
+  );
+  const views = [positions, normals, indices];
+  const bin = Buffer.concat(views);
+  const json = JSON.stringify({
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: "door", mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.45, 0.28, 0.15, 1] } }],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 24,
+        type: "VEC3",
+        min: [-x, 0, -z],
+        max: [x, y, z],
+      },
+      { bufferView: 1, componentType: 5126, count: 24, type: "VEC3" },
+      { bufferView: 2, componentType: 5123, count: 36, type: "SCALAR" },
+    ],
+    bufferViews: views.map((view, i) => ({
+      buffer: 0,
+      byteOffset: views.slice(0, i).reduce((sum, v) => sum + v.length, 0),
+      byteLength: view.length,
+    })),
+    buffers: [{ byteLength: bin.length }],
+  });
+  const chunk = (type: string, data: Buffer, fill: number) => {
+    const body = Buffer.concat([data, Buffer.alloc((4 - (data.length % 4)) % 4, fill)]);
+    const head = Buffer.alloc(8);
+    head.writeUInt32LE(body.length, 0);
+    head.write(type, 4, "latin1");
+    return Buffer.concat([head, body]);
+  };
+  const chunks = Buffer.concat([chunk("JSON", Buffer.from(json), 0x20), chunk("BIN\0", bin, 0)]);
+  const header = Buffer.alloc(12);
+  header.write("glTF", 0, "latin1");
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(12 + chunks.length, 8);
+  return Buffer.concat([header, chunks]);
+}
+
 /** The tarball name `pnpm pack` gives a package: `@scope/name` → `scope-name-<version>.tgz`. */
 export const tarballName = (pkg: { name: string; version: string }): string =>
   `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`;
@@ -269,6 +393,13 @@ async function main(): Promise<number> {
     'config_version=5\n\n[application]\n\nconfig/name="My Game"\n',
   );
   await setup("git init --quiet && git add -A && git commit --quiet -m 'A Godot game'");
+
+  // The model and spec the doc's own-model steps start from.
+  const door = join(root, "door");
+  mkdirSync(door);
+  await setup("git init --quiet ../door");
+  writeFileSync(join(door, "door.glb"), doorModel());
+  writeFileSync(join(door, "door.json"), doorSpec(doc));
 
   // The provider script, outside the repository, resolving core's test kit from the game's install.
   const provider = join(operator, "provider.mjs");
