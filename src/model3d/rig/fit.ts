@@ -311,7 +311,7 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
   for (let v = 0; v < mesh.count; v++) groundY = Math.min(groundY, mesh.facing[v * 3 + 1]!);
   footShifts(template, initial, index, mesh, L).forEach(([dx, shiftZ], f) => {
     const foot = template.feet[f]!;
-    const [, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
+    const [upper, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
     // A digitigrade foot bears weight at the toes. Place the whole
     // lower chain over that contact without changing the shin's direction.
     if (!foot.plantigrade) {
@@ -332,7 +332,13 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
     }
     for (const j of [lower!, ankle!, toe!]) initial[j]![2] += dz * (j === lower ? 0.5 : 1);
     if (under) {
-      for (const j of [ankle!, toe!]) initial[j]![1] += under.heightAt(initial[j]![2]);
+      // Raising just the ankle shortens the available leg and forces the other
+      // pair into a deeper crouch. Carry the pose chain with the heel.
+      const rise = under.heightAt(initial[ankle!]![2]);
+      for (const j of [upper!, lower!, ankle!]) poseRest[j]![1] += rise;
+      initial[ankle!]![1] += rise;
+      initial[toe!]![1] += under.heightAt(initial[toe!]![2]);
+      poseRest[toe!]![1] = initial[toe!]![1];
     }
   });
   const children = names.map((_, i) => parent.flatMap((p, c) => (p === i ? [c] : [])));
