@@ -28,8 +28,11 @@ import { imageGenerators } from "../../src/generators/image.ts";
 import { stage } from "../../src/loop.ts";
 import { withYes } from "../fixtures/yes.ts";
 import { defaultRoutes } from "../../src/routes.ts";
-import type { AssetSpec, StyleBible } from "../../src/types.ts";
+import { styleBibleOf } from "../../src/bible-view.ts";
+import type { StyleBible } from "../../src/types.ts";
 import {
+  type World,
+  syntheticBibleMd,
   scriptedProvider,
   shelterSpec,
   syntheticWorld,
@@ -402,7 +405,7 @@ test("a bible with references and no referenceLicense exits 2", async (t) => {
   assert.match(errorOf(run).message, /referenceLicense/);
   // Without reference images (anchors or a perspective sample), no licence is needed.
   await writeStyleBible(files.bible, { ...unlicensed, references: [], perspective: undefined });
-  assert.equal((await cli("stage", ...stageArgs, "--runs", world.runsDir, "--dry-run")).code, 0);
+  assert.equal((await cli("bible", "describe", "--bible", files.bible)).code, 0);
 
   // BIBLE.md front matter: anchors are references.
   const data = base();
@@ -418,24 +421,14 @@ test("a bible with references and no referenceLicense exits 2", async (t) => {
   assert.match(errorOf(described).message, /referenceLicense/);
 });
 
-test("a per-reference license is recorded in provenance, the others under referenceLicense", async (t) => {
-  const world = await syntheticWorld();
-  t.after(() => rm(world.dir, { recursive: true, force: true }));
-  const bible: StyleBible = {
-    ...world.bible,
-    referenceLicense: "LicenseRef-synthetic-studio",
-    references: world.bible.references.map((reference) =>
-      reference.path === "refs/fern-sheet.png" ? { ...reference, license: "CC-BY-4.0" } : reference,
-    ),
-  };
-  const spec: AssetSpec = {
-    kind: "still",
-    assetId: "fern",
-    animationFamily: "shelter",
-    frames: { width: 96, height: 96 },
-  };
+async function stillLicenses(world: World, bible: StyleBible) {
   const { run } = await stage({
-    spec,
+    spec: {
+      kind: "still",
+      assetId: "fern",
+      animationFamily: "shelter",
+      frames: { width: 96, height: 96 },
+    },
     specDir: world.dir,
     bible,
     bibleDir: world.bibleDir,
@@ -447,9 +440,29 @@ test("a per-reference license is recorded in provenance, the others under refere
     runsDir: world.runsDir,
     candidates: 1,
   });
-  const provenance = run.candidates[0]!.provenance;
+  return run.candidates[0]!.provenance.referenceLicenses;
+}
+
+test("a perspective anchor without a subject keeps its licence in still provenance", async (t) => {
+  const world = await syntheticWorld();
+  t.after(() => rm(world.dir, { recursive: true, force: true }));
+  const sample = world.bible.references.find((r) => r.path === world.bible.perspective)!;
+  sample.license = "CC-BY-4.0";
+  const bible = styleBibleOf(await loadBible(await syntheticBibleMd(world)));
+  const path = resolve(world.bibleDir, sample.path);
+  const licenses = await stillLicenses(world, bible);
+  const matches = licenses?.filter((l) => l.path === path);
+  assert.deepEqual(matches, [{ ...sample, path }]);
+});
+
+test("a per-reference license is recorded in provenance, the others under referenceLicense", async (t) => {
+  const world = await syntheticWorld();
+  t.after(() => rm(world.dir, { recursive: true, force: true }));
+  const { bible } = world;
+  bible.referenceLicense = "LicenseRef-synthetic-studio";
+  bible.references.find((r) => r.path === "refs/fern-sheet.png")!.license = "CC-BY-4.0";
   assert.deepEqual(
-    provenance.referenceLicenses,
+    await stillLicenses(world, bible),
     bible.references.map((reference) => ({
       path: resolve(world.bibleDir, reference.path),
       role: reference.role,
