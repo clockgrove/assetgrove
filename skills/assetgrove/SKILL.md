@@ -17,7 +17,7 @@ You do the work up to each choice; the person makes the choices.
 
 - Short, plain messages that fit a phone. Say "the second one", "ready to choose from" and "checks", not `c2`, "staged", "QA" or a run id.
 - Move their request forward in the first reply: propose something concrete they can say yes to.
-- If something can't run, say so in a sentence, with what you need. If you changed any setup, say that too. A note to yourself doesn't count.
+- If something can't run, say so in a sentence, with the step that fixes it for them. Say what setup you changed. State only facts you measured.
 
 ## Look first
 
@@ -27,7 +27,7 @@ You do the work up to each choice; the person makes the choices.
 
 ## How to call it
 
-Prefer the MCP server when it is connected: only its tools can show the person a form to answer. A tool is its command in snake case (`stage-source` is `stage_source`, `settings change` is `settings_change`, `pick --batch` is `pick_batch`), and an option is camelCase (`--work-item` is `workItem`). Harnesses add a prefix (`mcp__assetgrove__stage`): use the name yours lists. MCP has no dry-run option: call `estimate` with the command and its `args`.
+Prefer the MCP server when connected: only its tools can show the person a form to answer. A tool is its command in snake case (`stage-source` is `stage_source`, `settings change` is `settings_change`, `pick --batch` is `pick_batch`), and an option is camelCase (`--work-item` is `workItem`). Harnesses add a prefix (`mcp__assetgrove__stage`): use the name yours lists. MCP has no dry-run option: call `estimate` with the command and its `args`.
 
 On the command line, run `npx assetgrove <command> --json` (`pnpm exec assetgrove` with pnpm) where the game has it installed, else `npx -y @clockgrove/assetgrove@<version> <command> --json`, with `metadata.version` above unless the person named one. `confirm`, `keys` and `mcp` exist only there.
 
@@ -57,9 +57,9 @@ A pick form holds no pictures, and an image in a tool result reaches you, not th
 1. Send each file in the result's `previews`, in order, with its `caption`, using whatever sends a file or image in your harness. If nothing can, give the full paths and wait until they have looked.
 2. With no `previews` in the result, send the run directory's `contact.png`, or the candidate files themselves (`c1.png`). That is normal for a first still, imports and variations.
 3. For an earlier session's run, send `contact.png` and each `compare-*.png`, `.usdz` and sound from its run directory. Repeating its exact request also returns it free, with `previews`.
-4. Say which you would choose and why, and name any `previewsSkipped`.
+4. Say [which you would choose and why](references/pick-and-review.md#recommend-one), and name any `previewsSkipped`.
 
-Send Assetgrove's own files, not a comparison you build: the form names them. On an iPhone, a `.usdz` turns in the chat, and from Files stands in the room at real size.
+Send Assetgrove's own files, not a comparison you build: the form names them. On an iPhone, a `.usdz` turns in the chat; from Files it stands in the room.
 
 ## What only the person decides
 
@@ -134,4 +134,4 @@ With `--json`, decide on `exitCode` and `error.code`, never the message text.
 - **A character, artist or game someone else owns:** say no kindly before any setup, and don't offer a lookalike. Propose something original from what they like about it ([how](references/images.md#a-character-artist-or-game-someone-else-owns)).
 - **`shadow` checks are advice.** They never reject a candidate.
 - **Credits are not dollars.** Quote what Assetgrove reports.
-- **`unanswered` is not a no.** The form timed out: ask again. Tell them any lines in `formUnshown`.
+- **`unanswered` is not a no.** The form timed out: ask again. Pass on any `formUnshown`.

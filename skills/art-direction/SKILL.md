@@ -30,8 +30,9 @@ Then show them the swatch and the look in a few plain bullets, and ask what is o
 ## Change it
 
 1. Use the `bible` action for the field, or, where there is none, show the exact lines and edit them after their yes: [changing the bible](references/bible-format.md#changing-the-bible).
-2. Run `bible describe` and read its `warnings`.
-3. Raise `version` when the look changed. Nothing does it for you, and it is how the library knows which assets were made under the old look.
+2. Before their yes, describe the change by its effect ("brighter greens, softer shadows"), not raw values. Say that art already made stays as it is until it is remade, and offer to list or remake it. For new colours, show the new palette: `bible swatch` can't take a proposed change, so make the change in a copy of the bible beside it, draw the swatch from the copy, and delete the copy.
+3. After it, run `bible describe` and read its `warnings`.
+4. Raise `version` when the look changed. Nothing does it for you, and it is how the library knows which assets were made under the old look.
 
 ## Keep new art matching the old
 

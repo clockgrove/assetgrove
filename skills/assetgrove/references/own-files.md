@@ -13,7 +13,9 @@ Read this when the person drew, bought or made a file and wants it in the game: 
 
 ## The first message
 
-Find out what you can first: read any licence or note beside the file, check the file itself, see which engine the game uses, and whether its repository is public (`gh repo view --json visibility`). Then ask for everything only they know in one message, two or three short numbered questions, each with an answer they can just accept:
+Find out what you can first: read any licence or note beside the file, check the file itself, see which engine the game uses, and whether its repository is public (`gh repo view --json visibility`). State only what you measured: `ffprobe <file>` gives a sound's length and format, and an image tool a picture's size. After `stage-source`, a sound's length is `fields.audio.durationS` of its candidate in `runs show`. If you can't measure something, leave it out.
+
+Then ask for everything only they know in one message, two or three short numbered questions, each with an answer they can just accept:
 
 1. **Source and terms, said back in plain words, for a yes.** Quote only what the note says. Add what that means here: a file that may not be shared on its own must stay out of a public repository, so you'd keep it out of Git. The cost is that a teammate's copy of the game won't have it until they get the file too. If you couldn't tell, ask whether the repository is public.
 2. **For a sound, how loud,** as a recommendation: "I'd set your sounds to the usual reference level, so later ones match it. OK?" That is -23 LUFS, -1 dBTP ([sound.md](sound.md#before-the-first-sound)); don't make them give a number.

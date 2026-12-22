@@ -7,10 +7,12 @@ Read this to change what the game looks like, a subject's description or an exis
 Every later asset follows the bible, so a person agrees to each change.
 
 1. Use the action for the field: `bible subject` (an existing subject's description), `bible moods`, `bible content-limits`, `bible preset`, `bible anchor add` or `remove`, and `spec-edit` for a field of an existing spec. Each touches only its own lines.
-2. Show the person the change. `--preview` returns it and writes nothing.
+2. Show the person the change by its effect ("brighter greens, softer shadows"), not raw values, and say that art already made stays as it is until it is remade. `--preview` returns the change and writes nothing.
 3. Call it. It writes only after their yes.
 
 A field with no action, such as `perspective`, `styleReferences`, `axes` or a new subject, is edited in the file: show the exact change, wait for their yes in chat, edit only those lines, then run `bible describe`. Never commit or push a bible or spec change before their yes. Never change an identity lock by hand; a turnaround pick writes it.
+
+**New colours: show the new palette, not the current one.** `bible swatch` draws whatever bible file it is given and takes no proposed change, so copy BIBLE.md to `BIBLE.proposed.md` beside it, change the copy, run `bible swatch --bible` on that, send the picture, then delete the copy. A swatch shows colours only; describe other changes in words. `bible preset` keeps the palette, so it changes no swatch.
 
 Raise `version` when the look changes: cards record it, and `library drift` lists what was made under another. Changing the bible also outdates saved plans, which `apply` then refuses.
 

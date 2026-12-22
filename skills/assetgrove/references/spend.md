@@ -39,7 +39,7 @@ Never delegated: `approve`, `library adopt`, `card accept`, `write-families`, bi
 `status` lists what is open, which leaves out a run that was picked, even one whose pick went to another copy of the project. When it doesn't show what the person remembers:
 
 1. `runs list` shows every run, newest work included; `runs list --remote` shows archived ones.
-2. `runs show <run>` gives its spec, each candidate's checks (`reasons`) and any `picked`.
+2. `runs show <run id>` takes the bare id (`r-…`, not a path). It returns a large document, so read only what you need: `record.spec`, `record.candidates[].reasons` for the checks, and `record.picked`.
 3. Its pictures are in the run's folder under `.assetgrove/runs/`. Use the folder in this project: paths stored in the record can point at where it was made.
 
 Runs are not in Git, so one made in another clone or a finished cloud session is only there, or in the archive.

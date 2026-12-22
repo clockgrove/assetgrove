@@ -5,6 +5,7 @@ Read this to set up a project for someone who knows Assetgrove, fix a missing pr
 ## Contents
 
 - [Set up a project](#set-up-a-project)
+- [A conflict when you run `init`](#a-conflict-when-you-run-init)
 - [Keys](#keys)
 - [Packs](#packs)
 - [Commands](#commands): [`doctor`](#doctor), [`init`](#init), [`keys`](#keys), [`settings`](#settings), [`settings change`](#settings-change), [`extensions`](#extensions), [`extensions add`](#extensions-add), [`extensions setup`](#extensions-setup), [`mcp`](#mcp)
@@ -17,9 +18,16 @@ Read this to set up a project for someone who knows Assetgrove, fix a missing pr
 4. Draft the bible with the person from `bibleQuestions`. Tell them what `providers` says each service receives, its pages and its limits, as given.
 5. `bible describe` it, write a brief, `plan`, show the plan, and `apply` once they approve ([images.md](images.md#a-still-from-a-fresh-bible)).
 
+## A conflict when you run `init`
+
+`conflicts` lists files `init` would write but found different, so it writes nothing.
+
+- **`art-direction/SKILL.md`, under `.claude/skills` or `.agents/skills`:** the general skill is there, usually from `npx skills add`, and `init` writes a short one that links this game's own bible. Nothing of the person's is lost unless they edited it. Propose removing that one file so `init` can write its own, then run `init` again without `--overwrite`.
+- **`profile.json` or `BIBLE.md`:** the game is already set up, and these are the person's. Leave them. `--overwrite` replaces every conflicting file, so don't use it while either is listed.
+
 ## Keys
 
-Keys come only from the server's environment, never your shell or a file in the game. The person enters them; `doctor` over MCP says whether the server sees each (`keySeen`). [Keys](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md) has each harness's recipe.
+Keys come only from the server's environment, never your shell or a file in the game. When one is missing, tell the person their next step, not only that it is missing: the provider's `keyUrl`, then the key step from `init` for their harness. The person enters it; `doctor` over MCP says whether the server sees each (`keySeen`). [Keys](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md) has each harness's recipe.
 
 | Variable | For |
 | --- | --- |

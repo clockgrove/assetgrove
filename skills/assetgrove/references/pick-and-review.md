@@ -5,6 +5,7 @@ Read this to record a person's choice, approve, comment on or hand-edit an asset
 ## Contents
 
 - [Before you ask for a choice](#before-you-ask-for-a-choice)
+- [Recommend one](#recommend-one)
 - [What "in the game" means](#what-in-the-game-means)
 - [Pick, then approve](#pick-then-approve)
 - [Several runs at once](#several-runs-at-once)
@@ -16,10 +17,17 @@ Read this to record a person's choice, approve, comment on or hand-edit an asset
 
 Check that a pick can go through, so their yes isn't wasted:
 
-- **It hasn't been picked already.** `runs show <run>` gives the record; `picked` names the candidate, when and into which folder. If its files aren't in this game, the folder was copied or the pick went elsewhere: tell the person, and that picking again writes it here.
-- **The checks it passed** are in the same record: each candidate's `reasons`. Report those rather than saying it wasn't checked.
+- **It hasn't been picked already.** `runs show <run id>` (the bare `r-…` id, not a path) returns a large document: read `record.picked`, which names the candidate, when and into which folder, and is absent when nothing was picked. If its files aren't in this game, the folder was copied or the pick went elsewhere: tell the person, and that picking again writes it here.
+- **The checks it passed** are in the same document, under `record.candidates[].reasons`. Report those rather than saying it wasn't checked.
 - **Git LFS covers the file.** `git check-attr filter -- <path the profile's layout.media gives>` must say `lfs`. If not, `pick` exits 2 `lfs_required`. `init --preview` lists the lines to add to the library's `.gitattributes` under `adds`. In a project already set up, add those lines after the person's yes instead of running `init --overwrite`, which would replace their profile and bible.
 - **The hand-off can run.** Every preset in the profile's `handoff` must be loaded: compare with `extensions`.
+
+## Recommend one
+
+- **Open each candidate at full size,** not only the contact sheet, and look at its edges, corners and background for specks, gaps and stray marks.
+- **Name the flaws you can see in the one you recommend,** and offer the fix or another try. Don't call edges clean until you have looked.
+- **Compare like with like.** A check recorded for one candidate and not the other says nothing about the other: it isn't a win for either.
+- **Say what follows their choice:** a separate confirmation, a form or a command for their terminal, before anything is written.
 
 ## What "in the game" means
 
