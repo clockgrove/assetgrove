@@ -52,7 +52,7 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 
 ### Named stores
 
-`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write", "auth": {...} }`; `access` defaults to `read-write`. Every bucket can hold private library media. S3 and R2 can also hold a [run archive](#run-archives) in a separate root. Public library media defaults to the Git host's LFS.
+`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write", "auth": {...} }`; `access` defaults to `read-write`. Every bucket can hold private library media and a [run archive](#run-archives) in separate roots. Public library media defaults to the Git host's LFS.
 
 ```jsonc
 "storage": {
@@ -102,7 +102,11 @@ A person alone adds or changes a store: `assetgrove settings change --store <nam
 
 ### Azure and Google Cloud operations
 
-Azure Blob and Google Cloud Storage have been tested against stand-ins only. You can push and fetch private media with them. Assetgrove refuses commands that need `list`, `remove` or `share` (including pruning, run archives and review links) on these stores before transfer, and names the store and the operation.
+Azure Blob (`az:`) and Google Cloud Storage (`gs:`) support private media transfers, pruning, run archives and review links. The same confirmations apply as on S3. Tests use stand-ins for both services.
+
+For review links, use Azure `accountKey` or `identity`, or Google `serviceAccount` or `identity` with signing permission. An Azure SAS token cannot sign a link. For pruning and archive removal, allow listing and reading for reports and deletion for apply. Archive publishers and removers also write coordination markers.
+
+When a credential rules out an operation, Assetgrove names the operation and refuses before transfer. For example, a SAS token with explicit permissions needs `l` for listing and `d` for deletion. The service checks permissions that the credential does not disclose.
 
 ### Publishing a public root
 
@@ -203,7 +207,7 @@ A store that fails mid-push can leave objects already copied; the refusals befor
 
 By default, only `runs push` (MCP `runs_push`) archives a run. Check the run before sharing it. Readers can see prompts, journal entries and unpicked candidates.
 
-Select a separate [named store](#named-stores) in developer settings on both machines. Use a shared folder or an S3 or R2 prefix with [store credentials](#store-credentials). For a folder, use a block like this one.
+Select a separate [named store](#named-stores) in developer settings on both machines. Use a shared folder or a prefix on S3, R2, Azure Blob or Google Cloud Storage with [store credentials](#store-credentials). For a folder, use a block like this one.
 
 ```jsonc
 "storage": {
@@ -273,7 +277,7 @@ For timestamped rig and LOD runs, use `archive/runs/2` as the prefix instead. Ke
 
 Run `assetgrove storage share <asset> --until <time>` (MCP `storage_share`) to share the current version's main file. The store signs a read link for the SHA-256 recorded on the card. A later version leaves that link pointing to the same bytes.
 
-Give an absolute time with a time zone, for example `2027-03-10T18:00:00Z`. There is no default. S3 and R2 allow up to seven days (604800 seconds). A longer request fails before any network call. If the signing credential expires sooner, the result gives the earlier `expiresAt` and `limitedBy: "credential"`.
+Give an absolute time with a time zone, for example `2027-03-10T18:00:00Z`. There is no default. S3, R2, Azure Blob and Google service accounts allow up to seven days (604800 seconds). Google platform identity allows up to 12 hours (43200 seconds). A longer request fails before any network call. If the signing credential expires sooner, the result gives the earlier `expiresAt` and `limitedBy: "credential"`.
 
 For temporary credentials, set the optional `auth.env.expiresAt` to the name of a variable holding the credential's absolute ISO expiry with a time zone. An opaque session token alone cannot tell the signer when it expires.
 
@@ -299,7 +303,7 @@ Apply checks Git refs before each removal and rescans changed history. Avoid con
 
 ### Prune permissions
 
-The report needs listing and reads to measure candidates. Apply needs `read-write` access and guarded removal. Missing list or remove permission yields `storage_denied`. For S3, grant `s3:ListBucket` and `s3:GetObject`, plus `s3:GetBucketVersioning` to check recovery. Only apply needs `s3:DeleteObject`. Keep `s3:DeleteObjectVersion` out of the grant.
+The report needs listing and reads to measure candidates. Apply needs `read-write` access and guarded removal. Azure checks the reported ETag and Google checks the object generation so a replacement survives a stale report. Missing list or remove permission yields `storage_denied`. For S3, grant `s3:ListBucket` and `s3:GetObject`, plus `s3:GetBucketVersioning` to check recovery. Only apply needs `s3:DeleteObject`. Keep `s3:DeleteObjectVersion` out of the grant.
 
 ## Cache and pins
 

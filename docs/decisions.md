@@ -202,7 +202,7 @@ Automatic uploads link successive snapshots so fetch can recover the latest stag
 
 ### Removing archived runs requires confirmation
 
-GroveStore lists hashes within a root. To discover run IDs across roots, Assetgrove lists directory names with Node or object keys with the AWS SDK, then reads and conditionally removes blobs through GroveStore. Removal needs a person's confirmation of a saved report because a run can be the only copy. Every surviving snapshot protects its media, including older snapshots a person can still fetch. Bucket lifecycle rules operate independently and cannot check those references.
+GroveStore lists hashes within a root. To discover run IDs across roots, Assetgrove lists directory names with Node or object keys with the store’s AWS, Azure Blob or Google Cloud Storage SDK, then reads and conditionally removes blobs through GroveStore. Removal needs a person's confirmation of a saved report because a run can be the only copy. Every surviving snapshot protects its media, including older snapshots a person can still fetch. Bucket lifecycle rules operate independently and cannot check those references.
 
 Before touching shared media, publishers and confirmed removals announce themselves under `runs/operations/` and check for unfinished operations of the opposite kind. Separate immutable completion markers allow upload credentials without delete rights. An interruption blocks conflicting work until manual cleanup because a timed takeover could race a slow client. Apply records verified media hashes beside the local report before removing snapshots so locked media can be retried without losing that association.
 
@@ -210,13 +210,13 @@ Before touching shared media, publishers and confirmed removals announce themsel
 
 A media store may serve several repositories. Prune checks all locally reachable history in the target and supplied clones, including remote-tracking refs, and refuses incomplete coverage of mapped repositories. A report warns that forks and outside clones are invisible. The runs root is outside this scan.
 
-Prune binds confirmation to a saved report and shows the store, count, bytes and versioning because deletion can be permanent. Neither headless settings nor delegation can answer. Apply rechecks refs between removals and rescans changed history. A local rename can preserve modification time, so the report also records file status change time. Apply uses GroveStore’s write identities and guarded removal so a stale report cannot authorize deleting a replacement. It never requests deletion of an earlier S3 version.
+Prune binds confirmation to a saved report and shows the store, count, bytes and versioning because deletion can be permanent. Neither headless settings nor delegation can answer. Apply rechecks refs between removals and rescans changed history. A local rename can preserve modification time, so the report also records file status change time. Apply uses GroveStore’s write identities and guarded removal so a stale report cannot authorize deleting a replacement. Azure uses the blob ETag and Google Cloud Storage the object generation. Assetgrove never requests deletion of an earlier S3 version.
 
 ### A store names one auth source, and only a person writes it
 
 A store explicitly selects one [credential source](storage.md#store-credentials) its adapter accepts. This prevents accidental fallback to ambient credentials. Explicit inputs name variables read at each call. Only a selected profile or platform identity opts into the corresponding SDK's credential sources, which `settings check` lists. S3 identity refuses even a confirmed `AWS_PROFILE` because it would change the SDK’s credential precedence. GroveStore and the SDK own renewal so Assetgrove never needs to persist a token.
 
-On Azure and Google Cloud stores, Assetgrove reads, writes and checks objects. Commands requiring listing, removal or sharing refuse those stores before transfer, because they have been tested against stand-ins only.
+Azure Blob and Google Cloud Storage support pruning, run archives and review links with the same confirmations as S3. Assetgrove refuses known credential limits before transfer and names the operation to avoid sending private data for a request that cannot succeed. For example, an Azure SAS token cannot sign a review link.
 
 - A store decides where private media goes and whose credential sends it, so only a person adds or changes one: `settings change` with a store exits 8 for an agent, and delegation never answers it.
 
