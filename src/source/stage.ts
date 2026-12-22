@@ -7,8 +7,8 @@
  */
 import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
-import { mkdir, realpath, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { realpath } from "node:fs/promises";
+import { basename, resolve } from "node:path";
 import { splitStrip } from "../animation/strip.ts";
 import { keyIndexes, renderComparison } from "../contact.ts";
 import { SOURCE_PREVIEW } from "../previews.ts";
@@ -22,10 +22,10 @@ import type { Raster } from "../image/raster.ts";
 import { readBytes, readJson, loadProfile } from "../inputs.ts";
 import { noteRead, suffixSource } from "../local-use.ts";
 import { licenseFields } from "../license.ts";
-import { writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import {
   DIGITAL_SOURCE_TYPES,
+  requireDeclared,
   embedDigitalSourceType,
   metadataStep,
   readDigitalSourceType,
@@ -38,7 +38,7 @@ import { checkSourceModel } from "../provenance-binding.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
-import type { OriginRecord } from "../origin.ts";
+import { originOf, type OriginRecord } from "../origin.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import type {
   AssetSpec,
@@ -57,7 +57,7 @@ import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
   source: string;
-  spec: string;
+  spec: string | AssetSpec;
   profile: string;
   runsDir: string;
   digitalSourceType?: DigitalSourceType;
@@ -70,7 +70,8 @@ export interface StageSourceOptions {
   now?: () => Date;
 }
 
-export interface StagedSource {
+export interface PreparedSource {
+  files: { name: string; bytes: Uint8Array }[];
   run: RunRecord;
   runDir: string;
   candidate: StagedCandidate;
@@ -118,15 +119,27 @@ function embeddedSourceType(
   }
 }
 
-export async function stageSource(options: StageSourceOptions): Promise<StagedSource> {
-  const spec = await readJson<AssetSpec>(options.spec);
+export async function prepareSource(options: StageSourceOptions): Promise<PreparedSource> {
+  const spec =
+    typeof options.spec === "string"
+      ? await readJson<AssetSpec>(options.spec)
+      : { value: options.spec, dir: process.cwd() };
+  if (
+    typeof spec.value?.assetId !== "string" ||
+    !spec.value.assetId.trim() ||
+    typeof spec.value.kind !== "string" ||
+    !spec.value.kind.trim()
+  )
+    throw new InputError("stage-source needs a spec with a kind and an assetId");
   const model = spec.value.kind === CHARACTER_3D_KIND || spec.value.kind === PROP_3D_KIND;
   const sound = isSoundKind(spec.value.kind);
   const frames = framesOf(spec.value.kind, options.traits);
   if (
     !model &&
     !sound &&
-    (frames === undefined || (frames === "strip" && spec.value.animationFamily === undefined))
+    (frames === undefined ||
+      (frames === "strip" &&
+        (typeof spec.value.animationFamily !== "string" || !spec.value.animationFamily.trim())))
   )
     throw new InputError(
       "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, of a single-frame kind (such as still), of an audio kind (sfx, ambience or music), or of a 3D kind (character-3d or prop-3d)",
@@ -166,6 +179,14 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
       : undefined) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
+  requireDeclared(digitalSourceType);
+  const sourceProvenance = {
+    ...(options.origin !== undefined && { origin: options.origin }),
+    digitalSourceType,
+    ...(declaration && { sourceDeclaration: declaration }),
+  };
+  if (originOf(sourceProvenance).kind === "unknown")
+    throw new InputError("the source has no known origin: supply --origin");
   const input: SourceInput = {
     path,
     bytes,
@@ -202,9 +223,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   const at = (options.now ?? (() => new Date()))().toISOString();
   const { generator, route, prompt, parameters, steps, ...recorded } = media.provenance;
   const provenance: Provenance = {
-    ...(options.origin !== undefined && { origin: options.origin }),
-    digitalSourceType,
-    ...(declaration && { sourceDeclaration: declaration }),
+    ...sourceProvenance,
     generator,
     route,
     models: [],
@@ -251,22 +270,20 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     filtered: 0,
     errors: [],
   };
-  await mkdir(runDir, { recursive: true });
-  await writeFile(join(runDir, candidate.file), media.bytes);
+  const files = [{ name: candidate.file, bytes: media.bytes }];
   if (stagedModel) {
     candidate.artifacts = stagedModel.renders.map(({ name }) => name);
-    for (const render of stagedModel.renders)
-      await writeFile(join(runDir, render.name), render.bytes);
+    files.push(...stagedModel.renders);
   } else if (!sound) {
     const image = decodeImage(media.bytes);
     const cells = frames === "strip" ? splitStrip(image, frameSize(spec.value, profile)) : [image];
     const images = keyIndexes(cells.length).map((i) => cells[i]!);
     const preview = renderComparison({ number: 1, images }, []);
-    await writeFile(join(runDir, SOURCE_PREVIEW), encodePng(preview));
+    files.push({ name: SOURCE_PREVIEW, bytes: encodePng(preview) });
     candidate.artifacts = [SOURCE_PREVIEW];
   }
-  await writeRun(runDir, run);
   return {
+    files,
     run,
     runDir,
     candidate,

@@ -159,7 +159,7 @@ List `count` indices in playback order. You can repeat cells. Omit `cells` to ta
 
 ## An editable source (Aseprite)
 
-`stage-source --source <file.aseprite> --spec <spec.json> --profile <profile.json>` renders an Aseprite file as a strip, staged as candidate `c1` of a run. It makes no model call and spends nothing.
+`stage-source --source <file.aseprite> --spec <spec.json> --profile <profile.json> --digital-source-type <type>` renders an Aseprite file as a strip, staged as candidate `c1` of a run. It makes no model call and spends nothing.
 
 - It reads the tag named the spec's `animationFamily`, or every frame when the file has no tags.
 - It keeps the tag's playback direction. Each frame keeps its own duration even if the profile sets a default. Set `frames.durationMs` in the spec to give all frames the same duration.
@@ -167,7 +167,7 @@ List `count` indices in playback order. You can repeat cells. Omit `cells` to ta
 - Only the normal blend mode is supported, for layers and visible groups; a group must be fully opaque.
 - The canvas must be the spec's `frames` size, else the profile's frame size.
 - Provenance records `editableSource`: path, sha256, tag, frames and durations. An edited file is a new run.
-- Pass `--digital-source-type`; an `.aseprite` file embeds none, and `pick` refuses it undeclared.
+- An `.aseprite` file embeds no source type. Declare `--digital-source-type` and, for scripted art, `--origin` or staging exits 2.
 
 `pick` records lineage to the source file, so a later edit is a new rendition of the same asset ([library.md](library.md)).
 
@@ -178,8 +178,8 @@ With a single-frame kind such as `still`, `stage-source --source <file> --spec <
 - It must be the spec's `frames` size, else the profile's, with a visible pixel (exit 2 otherwise).
 - The decoded pixels become a PNG. A JPEG is opaque. An animated PNG or WebP, a 16-bit PNG or a non-sRGB profile exits 2 before a crop or mask can hide it.
 - The candidate has `frames`, `anchor` (the spec's, else the bottom centre) and `bounds`, and one reason, `source-pixels`.
-- `--digital-source-type` declares what made it: `algorithmicMedia` for a script, `digitalCreation` for a person. An embedded type is kept. Undeclared, `pick` refuses it.
-- `--origin <origin.json>` records who made it ([Declared origins](#declared-origins)). Provenance names the file, never its path.
+- `--digital-source-type` declares what made it: `algorithmicMedia` for a script, `digitalCreation` for a person. An embedded type is kept. Without either, staging exits 2.
+- `--origin <origin.json>` records who made it ([Declared origins](#declared-origins)). Staging requires it unless an AI source type or a `digitalCreation` declaration establishes origin. Provenance names the file, never its path.
 
 `pick` the run, or several under one confirmation with `pick --batch`. The still then goes through hand-off, `atlas check` and the library like a generated one; the [credits report](library.md#credits-report) lists its origin. In a batch, entries sharing `atlas-pack` pages are packed together and the pages written once. Any other file two entries both write is refused before anything is written.
 

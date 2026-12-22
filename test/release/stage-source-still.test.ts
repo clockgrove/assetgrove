@@ -87,8 +87,8 @@ test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off throu
     );
     const runs: string[] = [];
     for (const [id, extra] of [
-      ["crate", ["--digital-source-type", "algorithmicMedia"]],
-      ["barrel", ["--digital-source-type", "algorithmicMedia"]],
+      ["crate", ["--digital-source-type", "algorithmicMedia", "--origin", origin]],
+      ["barrel", ["--digital-source-type", "algorithmicMedia", "--origin", origin]],
       ["lamp", ["--digital-source-type", "digitalCreation", "--origin", origin]],
     ] as const) {
       const r = await stage(id, [...extra]);
@@ -144,8 +144,8 @@ test("a PNG, a JPEG and a WebP stage as stills with no key, pick, hand off throu
     assert.deepEqual(
       ["crate", "barrel", "lamp"].map((id) => [by[id].origin, by[id].sourceType]),
       [
-        ["unknown", "algorithmicMedia"],
-        ["unknown", "algorithmicMedia"],
+        ["human-made", "algorithmicMedia"],
+        ["human-made", "algorithmicMedia"],
         ["human-made", "digitalCreation"],
       ],
     );
@@ -158,8 +158,9 @@ test("a still not at the profile's frame size, or with no visible pixel, exits 2
   const project = tempProject();
   try {
     const { stage } = await setup(project);
-    assert.equal((await stage("crate", [], encodePng(createRaster(8, 9)))).code, 2);
-    const blank = await stage("crate", [], encodePng(createRaster(8, 8)));
+    const declared = ["--digital-source-type", "digitalCreation"];
+    assert.equal((await stage("crate", declared, encodePng(createRaster(8, 9)))).code, 2);
+    const blank = await stage("crate", declared, encodePng(createRaster(8, 8)));
     assert.equal(blank.code, 2);
     assert.equal((blank.json?.["error"] as { code?: string } | undefined)?.code, "invalid_input");
   } finally {
@@ -186,7 +187,7 @@ test("a spec's frames take precedence over the profile's frame size for a still"
         join(project.dir, "runs"),
         "--json",
         "--digital-source-type",
-        "algorithmicMedia",
+        "digitalCreation",
       ],
     ]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
@@ -205,7 +206,7 @@ test("several staged stills pick with one confirmation through pick --batch into
     const ids = ["crate", "barrel", "lamp"] as const;
     const entries = [];
     for (const id of ids) {
-      const r = await stage(id, ["--digital-source-type", "algorithmicMedia"]);
+      const r = await stage(id, ["--digital-source-type", "digitalCreation"]);
       assert.equal(r.code, 0, r.stdout + r.stderr);
       entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
     }
@@ -252,7 +253,7 @@ async function stillBatch(
 ) {
   const entries = [];
   for (const id of ids) {
-    const r = await stage(id, ["--digital-source-type", "algorithmicMedia", ...(extra[id] ?? [])]);
+    const r = await stage(id, ["--digital-source-type", "digitalCreation", ...(extra[id] ?? [])]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
     entries.push({ run: r.json?.["runDir"], candidate: "c1", target: project.dir });
   }
@@ -265,8 +266,14 @@ test("an undeclared sole candidate is refused before asking", async () => {
   const project = tempProject();
   try {
     const { stage } = await setup(project);
-    const staged = await stage("crate");
+    const staged = await stage("crate", ["--digital-source-type", "digitalCreation"]);
     assert.equal(staged.code, 0, staged.stderr);
+    // Runs from before stage-source required a declaration still reach pick.
+    const path = join(staged.json!["runDir"] as string, "run.json");
+    const run = JSON.parse(await readFile(path, "utf8"));
+    run.candidates[0].provenance.digitalSourceType = "undeclared";
+    delete run.candidates[0].provenance.sourceDeclaration;
+    await writeFile(path, JSON.stringify(run));
     project.writeSettings({}, { attended: true });
     const result = await project.run("pick", { run: staged.json!["runDir"], target: project.dir });
     assert.equal(result.error?.code, "invalid_input", result.error?.message);

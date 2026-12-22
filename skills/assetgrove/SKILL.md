@@ -88,6 +88,7 @@ Read the one file for the request: it has the steps and the commands' options.
 | A `.glb` they made or bought | `stage-source` with a 3D spec ([own-files.md](references/own-files.md#stage-source)) |
 | A 3D character or prop to make | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
 | A sound effect, ambience or music | [sound.md](references/sound.md) |
+| Several finished files | Use one `stage_source` list, show the candidates, then one `pick_batch` ([own-files.md](references/own-files.md#stage-it-and-pick-it)) |
 | Bringing in a finished strip or grid (`stage-source`), a generated contact sheet (`import`) or another file they have or bought | [own-files.md](references/own-files.md) |
 | Choosing, approving, commenting on or hand-editing an asset; getting it into Godot, Unity, Tiled or Three.js | [pick-and-review.md](references/pick-and-review.md) |
 | What things cost, caps, holds, an old run | [spend.md](references/spend.md) |

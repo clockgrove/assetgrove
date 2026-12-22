@@ -136,7 +136,7 @@ test("a WAV sfx and ambience stage with no key, pass their exact checks, pick wi
     const files = { blip: encodeWav(tone(0.6)), hum: encodeWav(tone(2)) };
     const runs: Record<string, string> = {};
     for (const [id, extra] of [
-      ["blip", ["--digital-source-type", "algorithmicMedia"]],
+      ["blip", ["--digital-source-type", "algorithmicMedia", "--origin", origin]],
       ["hum", ["--digital-source-type", "digitalCreation", "--origin", origin]],
     ] as const) {
       const r = await stage(id, `${id}.wav`, files[id], [...extra]);
@@ -184,7 +184,7 @@ test("a WAV sfx and ambience stage with no key, pass their exact checks, pick wi
     assert.deepEqual(
       ["blip", "hum"].map((id) => [by[id].origin, by[id].sourceType]),
       [
-        ["unknown", "algorithmicMedia"],
+        ["human-made", "algorithmicMedia"],
         ["human-made", "digitalCreation"],
       ],
     );
@@ -243,7 +243,7 @@ test("an Ogg music loop and an M4A sfx decode through the approved FFmpeg, stage
       ["theme", "theme.ogg", "audio/ogg"],
       ["chime", "chime.m4a", "audio/mp4"],
     ] as const) {
-      const r = await stage(id, file, files[id], ["--digital-source-type", "algorithmicMedia"]);
+      const r = await stage(id, file, files[id], ["--digital-source-type", "digitalCreation"]);
       assert.equal(r.code, 0, r.stdout + r.stderr);
       assert.equal((r.json!["sourceFile"] as { mediaType: string }).mediaType, mediaType);
       runs[id] = r.json?.["runDir"] as string;

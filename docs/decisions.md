@@ -1444,6 +1444,12 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **The self-check.** Each compressed `.glb` is validated and measured against the uncompressed file, each texture compared by RMSE; a file that differs is refused before anything is written.
 - glTF-Transform drops an image's `uri`, `MSFT_lod` and `asset.generator`; the hand-off restores them.
 
+### Staging a list checks every file before publishing runs
+
+A person can review images, strips, sounds and models together. `stage-source` checks every entry and reports all failures before staging any candidate. Even for one file, unknown origin or missing digital source type exits 2 so every candidate has provenance. AI source types and a human declaration establish origin. Other files need an explicit origin.
+
+A batch requires a shared or per-entry target. It reuses intact runs even after a pick, so editing one file stages only its new version. It returns one entry per distinct run in input order because `pick --batch` takes one candidate per run. Only the pick asks for confirmation and writes to the target.
+
 ### Staging checks the original still before decoding
 
 A crop, mask or rotation can discard metadata. So `stage-source` inspects the original first. A single 8-bit PNG cannot preserve 16-bit PNG samples, animation in PNG or WebP, or a non-sRGB colour space without conversion. These inputs exit 2 with export guidance. Candidate reasons describe decoding or compositing without promising pixel identity.

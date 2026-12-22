@@ -1,27 +1,14 @@
 import { archiveStagedRun } from "../runs/execute.ts";
-import { gateOf } from "../confirm/index.ts";
-import { declarationOption, readJson } from "../inputs.ts";
-import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { previewFields, runPreviews } from "../previews.ts";
 import { GLB_MEDIA_TYPE } from "../model3d/glb.ts";
-import { parseOrigin } from "../origin.ts";
-import { stageSource } from "../source/stage.ts";
+import { stageSingle, stageBatch, type StageSourceArgs } from "../source/batch.ts";
 import { defineCommand } from "./types.ts";
-
-interface StageSourceArgs {
-  source: string;
-  spec: string;
-  profile: string;
-  runs?: string;
-  digitalSourceType?: string;
-  origin?: string;
-}
 
 export const stageSourceCommand = defineCommand<StageSourceArgs>({
   name: "stage-source",
   tool: "stage_source",
   summary:
-    "stage a file you already have (a strip, a still image, a sound or a 3D model) as a candidate, with no model call",
+    "stage existing files (strips, still images, sounds or 3D models) as candidates, with no model call",
   details: `Stages a file the developer already has as one candidate, c1, in a run directory a \`pick\`
 can take. Calls no model, needs no key and spends nothing. The spec's kind decides what the file is:
 
@@ -54,10 +41,17 @@ profile's frame size; a strip's frame count and durationMs are the spec's too wh
 An Aseprite strip keeps its tag direction and, unless overridden, each frame's duration.
 Declare the source type with --digital-source-type
 (for example algorithmicMedia for a script-made image, digitalCreation for a hand-drawn one): an
-.aseprite file embeds none, and a still, sound or model keeps the one it embeds. Undeclared, pick refuses it.
+.aseprite file embeds none, and a still, sound or model keeps the one it embeds. Without either, staging exits 2.
 --origin records who made it, as import takes it: human-made with its evidence, or third-party
-with its source and licence. Staging the same file again rewrites the same run; an edited file is
-a new run.`,
+with its source and licence. Staging exits 2 if the origin is unknown. A digitalCreation
+declaration or a generated or composite AI source type establishes origin on its own.
+For algorithmicMedia, supply --origin. Staging an edited file makes a new run.
+
+With --batch <file.json> (entries in stage_source), give a non-empty list of {source, spec}
+with optional origin and digitalSourceType. A spec or origin can be inline or a file path.
+Give each entry a profile and target. Command options supply shared defaults for profile,
+target, origin and digitalSourceType. Pass the returned entries directly to pick --batch.
+All entries are checked before staging. Repeating a batch reuses intact runs.`,
   input: {
     type: "object",
     properties: {
@@ -85,27 +79,31 @@ a new run.`,
         description: "JSON file recording the file's declared origin: evidence, source and licence",
         placeholder: "<origin.json>",
       },
+      batch: {
+        type: "string",
+        description: "JSON list of files to stage together",
+        placeholder: "<file.json>",
+        cliOnly: true,
+      },
+      entries: {
+        type: "array",
+        // stageBatch validates each item so one malformed entry cannot hide later errors.
+        description:
+          "Nonempty list of {source: file path, spec: object or path}. Each entry needs profile and target paths, shared or per entry. Entries can override digitalSourceType and origin (object or path). Supply origin if the source type and declaration leave it unknown.",
+        toolOnly: true,
+      },
+      target: {
+        type: "string",
+        description: "shared pick target for the batch",
+        placeholder: "<dir>",
+      },
     },
-    required: ["source", "spec", "profile"],
     additionalProperties: false,
   },
   effect: { readOnly: false, spends: "never", writes: "runs" },
   async run(args, ctx) {
-    const declared = declarationOption(args.digitalSourceType);
-    const origin =
-      args.origin === undefined
-        ? undefined
-        : parseOrigin((await readJson<unknown>(args.origin)).value, args.origin);
-    const { run, runDir, candidate, editableSource } = await stageSource({
-      source: args.source,
-      spec: args.spec,
-      profile: args.profile,
-      runsDir: args.runs ?? ".assetgrove/runs",
-      traits: ctx.extensions ?? CORE_REGISTRY,
-      ...(declared !== undefined && { digitalSourceType: declared }),
-      ...(origin !== undefined && { origin }),
-      run: { gate: gateOf(ctx), projectDir: process.cwd() },
-    });
+    if (args.batch !== undefined || args.entries !== undefined) return stageBatch(args, ctx);
+    const { run, runDir, candidate, editableSource } = await stageSingle(args, ctx);
     const from =
       editableSource !== undefined
         ? `${editableSource.frames.length} frames from ${editableSource.path}`
