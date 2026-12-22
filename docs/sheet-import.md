@@ -158,14 +158,14 @@ With a single-frame kind such as `still`, `stage-source --source <file> --spec <
 
 For a still, convert the colours to sRGB before exporting one frame as an 8-bit PNG. Removing the profile alone leaves the wrong colours.
 
-| Tool or project | Export for Assetgrove |
-| --- | --- |
-| Photoshop (PSD), Krita (KRA), GIMP (XCF), Procreate | A flattened PNG with transparency where needed |
-| Illustrator, Inkscape (SVG) | A PNG rasterised at the target frame size |
-| Aseprite | A tagged Aseprite file for a strip, or one frame as PNG for a still |
-| Spine | A PNG sprite sheet for `import`, or a single pose as PNG |
-| LDtk | The tileset PNG for `import` |
-| Blender, Maya, 3ds Max (FBX, OBJ, USD) | A PNG render for a still, or a rendered sheet for `import` |
+| Tool or project                                     | Export for Assetgrove                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| Photoshop (PSD), Krita (KRA), GIMP (XCF), Procreate | A flattened PNG with transparency where needed                      |
+| Illustrator, Inkscape (SVG)                         | A PNG rasterised at the target frame size                           |
+| Aseprite                                            | A tagged Aseprite file for a strip, or one frame as PNG for a still |
+| Spine                                               | A PNG sprite sheet for `import`, or a single pose as PNG            |
+| LDtk                                                | The tileset PNG for `import`                                        |
+| Blender, Maya, 3ds Max (FBX, OBJ, USD)              | A PNG render for a still, or a rendered sheet for `import`          |
 
 ## A sound you already have
 
