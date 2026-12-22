@@ -837,6 +837,25 @@ test("a reserved asset id exits 2 asset_id_reserved with nothing written; stage 
   }
 });
 
+test("1329-4-797 a review record reserves its id after card removal", async () => {
+  const { world, runDir } = await stagedStill("lantern", "props");
+  await picked(runDir, world.targetDir);
+  await rm(join(world.targetDir, "props", "lantern.md"));
+  const second = await stagedStill("Lantern", "props", undefined, world);
+  const r = await pick(second.runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+});
+
+test("1329-4-799 a final sigma collides with capital sigma", async () => {
+  const { world, runDir } = await stagedStill("Σ", "props");
+  await picked(runDir, world.targetDir);
+  const second = await stagedStill("ς", "props", undefined, world);
+  const r = await pick(second.runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+});
+
 test("1329-4 a pick refuses an asset id differing only by case before writing", async () => {
   const { world, runDir } = await stagedStill("lantern", "props");
   await picked(runDir, world.targetDir);

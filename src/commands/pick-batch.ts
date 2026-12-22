@@ -15,7 +15,7 @@ import {
   unwrittenInPages,
   writeOrder,
 } from "../handoff/shared-pages.ts";
-import { AssetIdError } from "../library/write.ts";
+import { AssetIdError, assetIdKey } from "../library/write.ts";
 import { readRun } from "../loop.ts";
 import { readRecordPath } from "../paths.ts";
 import { sha256 } from "../request.ts";
@@ -457,7 +457,7 @@ async function finishBatch(
           });
           // Separate folders can hide an id collision from the batch path checks.
           const { config, assetId } = pick.prepared.library;
-          const key = `${realOf(config.root).toLowerCase()}\0${assetId.toLowerCase()}`;
+          const key = `${realOf(config.root).toLowerCase()}\0${assetIdKey(assetId)}`;
           const prior = ids.get(key);
           if (prior !== undefined && prior !== assetId)
             throw new AssetIdError(

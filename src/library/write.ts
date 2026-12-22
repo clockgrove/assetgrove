@@ -222,7 +222,10 @@ export interface UnreadableRecord {
 }
 
 /** Every card under the library root, and the cards there that do not parse. */
-export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: UnreadableRecord[] } {
+export function scanLibrary(
+  root: string,
+  onReview?: (id: string, dir: string) => void,
+): { cards: FoundCard[]; unreadable: UnreadableRecord[] } {
   const found: FoundCard[] = [];
   const unreadable: UnreadableRecord[] = [];
   const walk = (dir: string): void => {
@@ -238,7 +241,10 @@ export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: Unr
         if (!SKIP_DIR(entry.name)) walk(path);
         continue;
       }
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      if (!entry.isFile()) continue;
+      if (entry.name.endsWith(".review.json"))
+        onReview?.(entry.name.slice(0, -".review.json".length), dir);
+      if (!entry.name.endsWith(".md")) continue;
       if (entry.name === "index.md" || entry.name === "log.md") continue;
       let text: string;
       try {
@@ -375,15 +381,22 @@ function checkVersions(
   }
 }
 
+/** Uppercasing after lowering also unifies final sigma and the two forms of sharp S. */
+export function assetIdKey(id: string): string {
+  return id.toLowerCase().toUpperCase();
+}
+
 function cardsForWrite(root: string, assetId: string): FoundCard[] {
-  const cards = scanCards(root);
-  const key = assetId.toLowerCase();
-  const conflict = cards.find((card) => card.id !== assetId && card.id.toLowerCase() === key);
-  if (conflict)
-    throw new AssetIdError(
-      "asset_conflict",
-      `asset id "${assetId}" differs only by case from "${conflict.id}" in ${conflict.dir}`,
-    );
+  const key = assetIdKey(assetId);
+  function check(id: string, dir: string) {
+    if (id !== assetId && assetIdKey(id) === key)
+      throw new AssetIdError(
+        "asset_conflict",
+        `asset id "${assetId}" differs only by case from "${id}" in ${dir}`,
+      );
+  }
+  const { cards } = scanLibrary(root, check);
+  for (const card of cards) check(card.id, card.dir);
   return cards;
 }
 
