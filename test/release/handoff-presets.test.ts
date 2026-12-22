@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { failureOutcome } from "../../src/commands/result.ts";
+import { PROFILE_PRESETS } from "../../src/init.ts";
 import { pick, writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
@@ -278,6 +279,49 @@ async function filesUnder(dir: string): Promise<Record<string, string>> {
 async function target(): Promise<string> {
   return mkdtemp(join(tmpdir(), "assetgrove-presets-"));
 }
+
+test("init manifests derive the source kind from provenance for every preset", async () => {
+  for (const [name, preset] of Object.entries(PROFILE_PRESETS)) {
+    const model = name === "model-3d";
+    for (const kind of ["human-made", "generated"]) {
+      const write =
+        cases()[model ? "3d with sidecars and a provenance path" : "embedded provenance"]!();
+      if (model)
+        write.output.fields = {
+          bounds: {},
+          triangles: 12,
+          textureMaxPx: 32,
+          materials: 1,
+          bones: 1,
+          lods: 1,
+        };
+      if (kind === "human-made")
+        write.provenance = {
+          ...provenance,
+          digitalSourceType: DIGITAL_SOURCE_TYPES.human,
+          origin: { kind: "human-made", evidence: "painted by hand" },
+        };
+      const result = await writeToTarget({
+        ...write,
+        profile: preset(),
+        targetDir: await target(),
+      });
+      const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
+      assert.equal(manifest.source.kind, kind, name);
+    }
+  }
+});
+
+test("the default manifest omits review state", async () => {
+  const write = cases()["embedded provenance"]!();
+  const result = await writeToTarget({
+    ...write,
+    profile: PROFILE_PRESETS["sprite-32"]!(),
+    targetDir: await target(),
+  });
+  const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
+  assert.equal(manifest.review, undefined);
+});
 
 test("existing fixtures produce byte-identical manifests through the manifest preset", async () => {
   await useSigning();

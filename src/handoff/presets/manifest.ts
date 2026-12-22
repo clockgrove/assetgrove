@@ -1,7 +1,6 @@
 /**
  * The `manifest` preset: the JSON manifest rendered from the profile's `manifest` template at
- * `layout.manifest`, with the review field set to the profile's pending value. It writes the same
- * bytes hand-off wrote before presets. It takes no options.
+ * `layout.manifest`, optionally setting the review field to the profile's pending value.
  */
 import { z } from "zod";
 import { frameLayoutOf } from "../../frames.ts";
@@ -14,7 +13,8 @@ function renderManifest(profile: PresetContext["profile"], context: PresetContex
   if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
     throw new InputError("the profile's manifest template must render to a JSON object");
   }
-  setPath(manifest as Record<string, unknown>, profile.review.path, profile.review.pending);
+  if (profile.review.write !== false)
+    setPath(manifest as Record<string, unknown>, profile.review.path, profile.review.pending);
   return manifest;
 }
 
@@ -82,7 +82,10 @@ export const manifestPreset: HandoffPreset<Record<string, never>> = {
         problems.push(`${file.path} is not a JSON object`);
         continue;
       }
-      if (lookup(parsed, profile.review.path) !== profile.review.pending) {
+      if (
+        profile.review.write !== false &&
+        lookup(parsed, profile.review.path) !== profile.review.pending
+      ) {
         problems.push(
           `${file.path} does not hold ${profile.review.path} = ${JSON.stringify(profile.review.pending)}`,
         );

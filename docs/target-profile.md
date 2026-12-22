@@ -76,7 +76,7 @@ subjects:
     "assetId": "{{spec.assetId}}",
     "animationFamily": "{{spec.animationFamily}}",
     "source": {
-      "kind": "generated",
+      "kind": "{{sourceKind}}",
       "path": "{{output.path}}",
       "creator": "{{profile.creator}}",
       "tool": "assetgrove"
@@ -114,7 +114,7 @@ Other fields: `identity` ([generation-knobs.md](generation-knobs.md#identity-loc
 - **Provenance.** Each pick writes its provenance record at `layout.provenance`, inside the manifest when the template embeds `"{{provenance}}"`, or else beside the media as `<media path>.provenance.json`. Record paths are relative to its file, with `/`. A file outside the target is named by file name and `sha256`. A provenance or manifest folder named from `{{output.sha256}}` is refused before writing: the mark is embedded before the hash is known. Each call records `costSource` (`provider` or `estimate`) and `requestIdSource` (`provider`, or `local` when Assetgrove made the ID).
 - **Project root.** Reference paths in the bible and the images a request names (`keyPose`, an identity-eval case's `image`, `fix-frame --key-pose`) must resolve, symlinks followed, inside the project root. The root is the nearest ancestor of the naming file's directory holding `.git` or `.assetgrove`, else that directory; the home directory never counts. A path outside it exits 2 before any provider call.
 - **Validator.** `validator.command` is an argv array, run without a shell in the target directory after the pick is written, with `{{manifest}}` and `{{media}}` replaced. A non-zero exit is a rejection (exit 6 `validator_rejected`). It runs only with an approval tied to its hash ([decisions.md](decisions.md#command-approvals-are-hashed-relative-to-the-git-top-level-shims-are-refused)). Without one it exits 8 `confirmation_required` before writing. A person may accept it in an MCP form or at a TTY, or approve it with `assetgrove confirm <hex>`.
-- **Review.** Assetgrove sets the field at `review.path` to `review.pending`, and never another value.
+- **Review.** By default Assetgrove sets `review.path` to `review.pending`. The profiles from `init` set `review.write` to `false` to leave review state in the library.
 - **Media.** Each output declares its media type and extension; the target's `.gitattributes` decides what Git LFS stores.
 
 ### Validator decisions
@@ -144,6 +144,10 @@ Assetgrove keeps provider keys out of the command's environment, selects the mod
 Make a field icons lack optional: `"animationFamily": "{{spec.animationFamily?}}"`.
 
 Each override must stay under the library root: `library.root`, else the prefix of the top-level `layout.media`. Loading refuses an escaping path, naming the kind and field, and an override with neither root.
+
+### Source and layout in starter profiles
+
+`init` names the profile after the world or project folder. In templates, `{{sourceKind}}` gives the origin from provenance as `generated`, `human-made`, `third-party` or `unknown`. Sprite presets place a sound and its manifest together under the asset id, without an animation family.
 
 ## Audio
 

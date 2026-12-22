@@ -296,13 +296,13 @@ test("apply of a plan whose prompts were edited and digest recomputed asks again
   assert.equal(edited.error?.code, "confirmation_required");
 });
 
-test("write-families: a frame changed after the write was confirmed asks again", async () => {
+async function confirmedWrite(profile = syntheticProfile()) {
   const root = await tempDir("assetgrove-binding-write-");
   const target = join(root, "target");
   gitTarget(target);
-  approveProfile(syntheticProfile(), { targetDir: target });
+  approveProfile(profile, { targetDir: target });
   await writeFile(join(root, "sheet.png"), syntheticSheet().png);
-  await writeFile(join(root, "profile.json"), JSON.stringify(syntheticProfile()));
+  await writeFile(join(root, "profile.json"), JSON.stringify(profile));
   const imported = await inProcess([
     ...["import", "--sheet", join(root, "sheet.png"), "--profile", join(root, "profile.json")],
     ...["--asset", "fern", "--tool", "hand drawn", "--no-propose"],
@@ -343,6 +343,22 @@ test("write-families: a frame changed after the write was confirmed asks again",
   );
   assert.equal(confirmed.exitCode, 0, confirmed.error?.message);
 
+  return { args, id, record, target, importDir };
+}
+
+test("write-families reports a saved inline answer as self-reported", async () => {
+  const profile = syntheticProfile();
+  delete profile.validator;
+  const { args, id } = await confirmedWrite(profile);
+  const saved = { ...(await recordOf(id)), method: "tty" };
+  await writeFile(join(confirmationsDir, `${id}.json`), JSON.stringify(saved));
+  const written = await inProcess(args);
+  assert.equal(written.exitCode, 0, written.error?.message);
+  assert.equal((written.fields["confirmation"] as { method: string }).method, "self-reported");
+});
+
+test("write-families: a frame changed after the write was confirmed asks again", async () => {
+  const { args, id, record, target, importDir } = await confirmedWrite();
   const file = (n: number) => join(importDir, record.frames.find((f) => f.id === n)!.file);
   await copyFile(file(6), file(5));
   const changed = await inProcess(args);
