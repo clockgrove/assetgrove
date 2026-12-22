@@ -34,7 +34,7 @@ export interface JsonSchemaProperty {
         properties: Record<
           string,
           {
-            type: "string" | "number" | "boolean" | "object";
+            type: "string" | "number" | "boolean" | "object" | ["string", "object"];
             description: string;
             minimum?: number;
           }
