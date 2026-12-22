@@ -10,7 +10,8 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  * built once, so what rebuild writes is what check compares.
  */
 import { readFileSync, readdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
+import { layoutFor } from "../paths.ts";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
@@ -98,6 +99,7 @@ interface Asset {
   reviewPath: string;
   card?: { parsed: Card; text: string };
   review?: { record: ReviewRecord; text: string };
+  renditions?: string[];
   /** Which of its files exists but does not parse. */
   unreadable?: "card" | "review";
 }
@@ -466,6 +468,158 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
   return problems;
 }
 
+/** Match the same template fields across folders, even when a record omits the extension. */
+function layoutPattern(template: string) {
+  const fields: string[] = [];
+  const parts = template
+    .replaceAll("\\", "/")
+    .replace(/^\.\//, "")
+    .split(/\{\{\s*([\w.-]+)\s*\}\}/);
+  const pattern = parts
+    .map((part, i) => {
+      if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const prior = fields.indexOf(part);
+      if (prior !== -1) return `(?:\\${prior + 1})`;
+      fields.push(part);
+      return part === "output.extension" ? "([^./]+)" : "([^/]+)";
+    })
+    .join("");
+  const matcher = new RegExp(`^${pattern}$`);
+  return {
+    fields,
+    match(path: string) {
+      const match = matcher.exec(path);
+      return match && new Map(fields.map((field, i) => [field, match[i + 1]!]));
+    },
+  };
+}
+
+// With a variable extension the media template can also match arbitrary notes in the project.
+// Check a bounded prefix for binary content when Git does not mark the file as media.
+async function binaryFile(path: string): Promise<boolean> {
+  const file = await open(path, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(4096));
+    const bytes = buffer.subarray(0, bytesRead);
+    if (bytes.includes(0)) return true;
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+      return false;
+    } catch {
+      return true;
+    }
+  } finally {
+    await file.close();
+  }
+}
+
+/** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
+export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
+  const files = new Map<string, string>();
+  for (const [dir, names] of walk(target)) {
+    for (const name of names) {
+      if (
+        name.startsWith(".") ||
+        name.endsWith(".md") ||
+        name.endsWith(".review.json") ||
+        name === CREDITS_JSON
+      )
+        continue;
+      const path = join(dir, name);
+      files.set(relative(target, path).split(sep).join("/"), path);
+    }
+  }
+  const known = new Set<string>();
+  const stems = new Set<string>();
+  const renditions = new Set<string>();
+  for (const asset of state.assets) {
+    stems.add(join(asset.dir, asset.id));
+    for (const path of asset.renditions ?? []) renditions.add(resolve(target, path));
+    const resource = asset.card?.parsed.data["resource"];
+    if (typeof resource === "string") known.add(join(asset.dir, resource));
+    for (const annotation of asset.review?.record.annotations ?? []) {
+      if (
+        (annotation["ag:action"] === "pick" || annotation["ag:action"] === "replace") &&
+        typeof annotation.target !== "string"
+      )
+        known.add(join(asset.dir, annotation.target.source));
+    }
+  }
+  const missing = new Map<string, string>();
+  const paired = new Set<string>();
+  const layouts = [
+    profile.layout,
+    ...Object.keys(profile.kinds ?? {})
+      .filter((kind) => profile.kinds?.[kind]?.layout)
+      .map((kind) => layoutFor(profile, kind)),
+  ];
+  for (const layout of layouts) {
+    const media = layoutPattern(layout.media);
+    const records = [
+      { pattern: layoutPattern(layout.manifest), code: "manifest_without_media" },
+      {
+        pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`),
+        code: "provenance_without_media",
+      },
+    ].map((record) => {
+      const shared = record.pattern.fields.filter((field) => media.fields.includes(field));
+      return {
+        ...record,
+        keys: new Set<string>(),
+        key: (values: Map<string, string>) =>
+          JSON.stringify(shared.map((field) => values.get(field))),
+      };
+    });
+    const candidates = new Map<string, Map<string, string>>();
+    for (const [name, path] of files) {
+      if (
+        !within(state.config.root, path) ||
+        renditions.has(path) ||
+        records.some((r) => r.pattern.match(name))
+      )
+        continue;
+      const values = media.match(name);
+      if (values) candidates.set(path, values);
+    }
+    const filters = lfsFilters(
+      target,
+      [...candidates.keys()].filter((path) => !known.has(path)),
+    );
+    for (const [path, values] of candidates) {
+      if (!known.has(path)) {
+        const pieces = basename(path).split(".");
+        pieces.pop();
+        if (
+          pieces.some((_, i) => {
+            const stem = join(dirname(path), pieces.slice(0, i + 1).join("."));
+            return (i < pieces.length - 1 && stems.has(stem)) || known.has(stem);
+          })
+        )
+          continue;
+        if (
+          values.has("output.extension") &&
+          !lfsAccepted(filters?.get(path) ?? "unspecified") &&
+          !(await binaryFile(path))
+        )
+          continue;
+        missing.set(path, "media_without_card");
+      }
+      for (const record of records) record.keys.add(record.key(values));
+    }
+    for (const [name, path] of files) {
+      for (const record of records) {
+        const values = record.pattern.match(name);
+        if (!values) continue;
+        if (record.keys.has(record.key(values))) paired.add(path);
+        else missing.set(path, record.code);
+      }
+    }
+  }
+  for (const [path, code] of missing) {
+    if (!paired.has(path)) state.problems.push({ file: rel(state.config, path), code });
+  }
+}
+
 /** Compares the records with their projections; collects the problems, layout-only differences and writes. */
 export async function readLibrary(
   profile: TargetProfile,
@@ -540,6 +694,11 @@ export async function readLibrary(
           value = json === undefined ? undefined : JSON.parse(json);
         } catch {
           value = undefined;
+        }
+        if (isRecord(value) && Array.isArray(value["renditions"])) {
+          asset.renditions = value["renditions"].flatMap((entry: unknown) =>
+            isRecord(entry) && typeof entry["path"] === "string" ? [entry["path"]] : [],
+          );
         }
         if (describesUnrecordedEdit(value, currentVersion(asset.review.record)?.sha256)) {
           problem(path, "provenance_unrecorded");

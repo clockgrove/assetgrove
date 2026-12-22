@@ -148,6 +148,26 @@ async function projections(l: Library): Promise<Record<string, string>> {
   return out;
 }
 
+test("1329-5 library check names uncarded media and stranded records across layout folders", async () => {
+  const l = await library(["lantern"]);
+  await writeFile(join(dir(l), "loose.png"), await readFile(join(dir(l), "lantern.png")));
+  await writeFile(join(dir(l), "notes.txt"), "not media");
+  await writeFile(join(dir(l), "lantern.preview.png"), "sidecar");
+  await rm(join(dir(l), "lantern.png"));
+  const result = await l.lib("check");
+  assert.equal(result.code, 6, result.stdout + result.stderr);
+  assert.deepEqual(
+    doc(result)["error"].problems.sort((a: Doc, b: Doc) => a.file.localeCompare(b.file)),
+    [
+      { file: "../../manifests/lantern.json", code: "manifest_without_media" },
+      { file: "lantern.md", code: "machine_field_mismatch" },
+      { file: "lantern.png", code: "media_missing" },
+      { file: "lantern.png.provenance.json", code: "provenance_without_media" },
+      { file: "loose.png", code: "media_without_card" },
+    ],
+  );
+});
+
 test("library check on a library built by picks exits 0, and a missing card, a hand-edited machine field and media not mapped to LFS each exit 6", async () => {
   const l = await library();
   const ok = await l.lib("check");
