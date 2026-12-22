@@ -20,12 +20,12 @@ import { syntheticCharacter } from "../fixtures/glb.ts";
 const character = { kind: "character-3d", gait: "biped", heightM: 2, clips: ["open"] };
 const prop = { kind: "prop-3d", heightM: 2 };
 
-function model(isProp: boolean) {
+function model(isProp: boolean, durations = [1.5]) {
   const glb = parseGlb(
     syntheticCharacter({
       extents: [1, 2, 3],
       joints: 1,
-      clips: [{ name: "open", durationS: 1.5, loopClosed: false }],
+      clips: durations.map((durationS) => ({ name: "open", durationS, loopClosed: false })),
     }),
   );
   const { json } = glb;
@@ -36,7 +36,7 @@ function model(isProp: boolean) {
     const attrs = json.meshes![0]!.primitives[0]!.attributes;
     delete attrs["JOINTS_0"];
     delete attrs["WEIGHTS_0"];
-    json.animations![0]!.channels[0]!.target.node = 0;
+    for (const clip of json.animations!) clip.channels[0]!.target.node = 0;
   }
   nodes.push({
     name: "attachment",
@@ -218,14 +218,17 @@ test("glb4 measured dimensions and counts accompany clips and guide size correct
 });
 
 test("glb5 unskinned prop node animation reaches the manifest", async (t) => {
-  const { staged } = await setup(t);
+  const { staged } = await setup(t, {}, model(true, [1.5, 2]));
   const { pick } = await staged(prop);
   const r = await pick();
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const manifest = JSON.parse(await readFile(JSON.parse(r.stdout).manifestPath, "utf8"));
   assert.partialDeepStrictEqual(manifest, {
     bones: 0,
-    clips: [{ name: "open", durationMs: 1500 }],
+    clips: [
+      { name: "open", durationMs: 1500 },
+      { name: "open", durationMs: 2000 },
+    ],
   });
 });
 

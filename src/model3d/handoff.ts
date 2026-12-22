@@ -195,7 +195,8 @@ export async function shapeModelHandoff(
     if (bounds) fields["bounds"] = { min: [...bounds.min], max: [...bounds.max] };
   }
   if (fields["clips"] !== undefined) {
-    const measured = measuredDurations(glb, fields["clips"]);
+    // Supplied clips were measured in animation order. Names need not be unique.
+    const measured = preserveSource ? fields["clips"] : measuredDurations(glb, fields["clips"]);
     fields["clips"] =
       settings.clipFields === undefined ? measured : shapeClips(measured, settings.clipFields);
   }
