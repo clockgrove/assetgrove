@@ -10,6 +10,7 @@ import {
   credentialed,
   credentialProblem,
   sidecarCredentialProblem,
+  readSidecarCredentials,
   DEVELOPMENT_SIGNER_WARNING,
   resolveSigner,
   sidecarCredentialed,
@@ -357,7 +358,11 @@ function sameFile(paths: readonly string[]): void {
 export function checkPreparedWrites(prepared: readonly PreparedTargetWrite[]): void {
   checkWrites(prepared.flatMap((p) => p.rels));
   sameFile(
-    prepared.flatMap((p) => [...p.writes.map(([path]) => path), ...libraryFiles(p.library)]),
+    prepared.flatMap((p) => [
+      ...p.writes.map(([path]) => path),
+      ...p.obsoleteCredentials.keys(),
+      ...libraryFiles(p.library),
+    ]),
   );
 }
 
@@ -621,6 +626,8 @@ export interface PreparedTargetWrite {
   provenanceBytes?: string;
   /** Where each sidecar is written, relative to the target. */
   sidecarRels: string[];
+  /** Managed sidecars to retire, with the bytes verified against the old rendition. */
+  obsoleteCredentials: Map<string, Uint8Array>;
   /** Each sidecar's own C2PA sidecar manifest and the sidecar it is for, relative to the target. */
   sidecarCredentialRels: Array<[string, string]>;
   /**
@@ -628,7 +635,7 @@ export interface PreparedTargetWrite {
    * whenever the hand-off signs, its `rels` empty when no image was signed.
    */
   credentials?: { signer: SignerRecord; rels: string[] };
-  /** The sha256 of the media before its credentials were signed in, when they were. */
+  /** Identity of the marked image, independent of its signing settings. */
   contentSha256?: string;
   /**
    * A restricted asset's storage: the card's `storage` field, and its files relative to the target,
@@ -1304,9 +1311,8 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   );
   const signed: string[] = [];
   const sign = signer && credentialSigner(signer, guard, digitalSourceType, provenance.models);
-  let contentSha256: string | undefined;
-  if (sign && canCarryCredentials(output.mediaType)) {
-    contentSha256 = sha256(output.bytes);
+  const contentSha256 = canCarryCredentials(output.mediaType) ? sha256(output.bytes) : undefined;
+  if (sign && contentSha256 !== undefined) {
     // The path is rendered first to find the file already there, then again with the signed bytes.
     const rel = renderString(layout.media, context, "layout.media");
     output.bytes = await sign(
@@ -1373,6 +1379,18 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     if (!textures.formats.includes("png"))
       (context["output"] as Record<string, unknown>)["masterInSourceOnly"] = true;
   }
+  const obsoleteCredentials = new Map<string, Uint8Array>();
+  const retireSidecar = async (rel: string, manifestRel: string) => {
+    // A neighbouring file is ours only if its Assetgrove input assertion binds the old audio.
+    const read = targetRead(guard);
+    const manifest = await read(manifestRel);
+    if (!manifest) return;
+    const audio = await read(rel);
+    if (!audio) return;
+    const credentials = await readSidecarCredentials(manifest, audio);
+    if (credentials && credentials.state !== "Invalid" && credentials.inputSha256 === sha256(audio))
+      obsoleteCredentials.set(targetPath(guard, manifestRel), manifest);
+  };
   const sidecarRels: string[] = [];
   // Each sidecar's own C2PA sidecar manifest: `<name>.c2pa`, so two renditions of one master
   // never share one.
@@ -1386,7 +1404,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       signed.push(rel);
     }
     let credentialsRel: string | undefined;
-    if (signer && sidecar.credentials === true && type !== undefined && takesSidecar(type)) {
+    const needsManifest = sidecar.credentials === true && type !== undefined && takesSidecar(type);
+    if (!signer && needsManifest) await retireSidecar(rel, `${rel}.c2pa`);
+    if (signer && needsManifest) {
       credentialsRel = `${rel}.c2pa`;
       const existing = await readFile(targetPath(guard, credentialsRel)).then(
         (data) => new Uint8Array(data),
@@ -1492,14 +1512,15 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       }
       const rel = file.path.replaceAll("\\", "/");
       if (takesSidecar(type)) {
+        const sidecarRel = posix.join(posix.dirname(rel), sidecarName(posix.basename(rel)));
         const own = signer ?? resolveSigner(gate.settings);
         if (!own) {
+          await retireSidecar(rel, sidecarRel);
           out.push(file);
           continue;
         }
         credentials ??= { signer: own.record, rels: signed };
         if (later.target !== undefined) later.target.credentials ??= credentials;
-        const sidecarRel = posix.join(posix.dirname(rel), sidecarName(posix.basename(rel)));
         const existing = await readFile(targetPath(guard, sidecarRel)).then(
           (data) => new Uint8Array(data),
           () => undefined,
@@ -1593,7 +1614,11 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         ],
       }),
   });
-  sameFile([...writes.map(([path]) => path), ...libraryFiles(library)]);
+  sameFile([
+    ...writes.map(([path]) => path),
+    ...obsoleteCredentials.keys(),
+    ...libraryFiles(library),
+  ]);
   const storage = await decideStorage(provenance, library.cardPath, targetDir, writes, gate);
   const prepared: PreparedTargetWrite = {
     rels,
@@ -1624,6 +1649,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     ...(provenanceBytes !== undefined && { provenanceBytes }),
     sidecarRels,
     sidecarCredentialRels,
+    obsoleteCredentials,
     // A families preset run later may sign more images into the same list.
     ...(credentials && { credentials }),
     ...(contentSha256 !== undefined && { contentSha256 }),
@@ -1769,23 +1795,24 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
     libraryVersionInput(prepared),
     prepared.write.profile.rules,
   );
-  if (prepared.write.adopt === undefined) {
+  if (prepared.write.adopt === undefined && prepared.obsoleteCredentials.size === 0) {
     for (const [path, content] of writes) await writeAtomic(path, content);
     return await commitWritten(prepared);
   }
-  // An adopt that fails puts back every file it wrote, so no file describes an unrecorded version.
-  // Every file is read before the first write: one that cannot be read stops the adopt here.
+  // Never leave an old manifest paired with new audio, even if read-back fails.
   const journal = new WriteJournal();
   for (const [path] of writes) await journal.snapshot(path);
   for (const path of libraryWritePaths(prepared.library)) await journal.snapshot(path);
   let result: TargetWriteResult;
   try {
+    for (const [path, manifest] of prepared.obsoleteCredentials)
+      await journal.remove(path, manifest);
     for (const [path, content] of writes) await journal.write(path, content);
     result = await commitWritten(prepared, journal);
   } catch (error) {
     throw await undone(journal, error);
   }
-  if (result.validator?.accepted === false) {
+  if (prepared.write.adopt !== undefined && result.validator?.accepted === false) {
     const failed = await journal.restore();
     if (failed.length > 0) result.notRestored = failed;
   }

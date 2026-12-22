@@ -17,6 +17,7 @@ import {
   symlink,
 } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { InputError } from "../errors.ts";
 import { writeAtomic } from "./write.ts";
 
 interface Snapshot {
@@ -124,6 +125,20 @@ export class WriteJournal {
     };
     this.snapshots.set(path, snapshot);
     return snapshot;
+  }
+
+  /** Retire only the regular file verified during preparation, never a link or a replacement. */
+  async remove(path: string, expected: Uint8Array): Promise<void> {
+    const snapshot = await this.take(path);
+    if (
+      !snapshot.before ||
+      !Buffer.from(snapshot.before.bytes).equals(expected) ||
+      !(await lstat(path)).isFile()
+    )
+      throw new InputError(`cannot remove changed sidecar "${path}"`);
+    await rm(snapshot.real);
+    snapshot.written = true;
+    this.order.push(snapshot);
   }
 
   /** Writes `content` to `path`'s real path (a link stays a link), read first when it was not. */

@@ -4,7 +4,8 @@
  */
 import "../fixtures/env.ts";
 import { HEADLESS_OPERATOR, approve, approveProfile, useAttended } from "../fixtures/env.ts";
-import { stateDir } from "../fixtures/env.ts";
+import { useSigning } from "../fixtures/signing.ts";
+import { resetSettings, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -614,20 +615,25 @@ test("a second pick of the same asset with different bytes replaces the media, a
 });
 
 test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {
-  const { world, runDir: runA } = await stagedWorld();
-  await picked(runA, world.targetDir);
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  assert.equal(second.code, 0, second.stdout + second.stderr);
-  await picked(doc(second)["runDir"], world.targetDir);
-  const dir = join(world.targetDir, "assets/source/fern");
-  const files = ["shelter.png", "fern-shelter.md", "fern-shelter.review.json", "log.md"];
-  const before = await Promise.all(files.map((name) => readFile(join(dir, name))));
+  for (const change of ["unchanged", "disable", "enable"]) {
+    if (change === "disable") await useSigning();
+    const { world, runDir: runA } = await stagedWorld();
+    await picked(runA, world.targetDir);
+    const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
+    assert.equal(second.code, 0, second.stdout + second.stderr);
+    await picked(doc(second)["runDir"], world.targetDir);
+    const dir = join(world.targetDir, "assets/source/fern");
+    const files = ["shelter.png", "fern-shelter.md", "fern-shelter.review.json", "log.md"];
+    const before = await Promise.all(files.map((name) => readFile(join(dir, name))));
 
-  const r = await pick(runA, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "version_exists");
-  const after = await Promise.all(files.map((name) => readFile(join(dir, name))));
-  files.forEach((name, i) => assert.deepEqual(after[i], before[i], name));
+    if (change === "disable") resetSettings();
+    if (change === "enable") await useSigning();
+    const r = await pick(runA, world.targetDir);
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    assert.equal(doc(r)["error"].code, "version_exists");
+    const after = await Promise.all(files.map((name) => readFile(join(dir, name))));
+    files.forEach((name, i) => assert.deepEqual(after[i], before[i], name));
+  }
 });
 
 test("the pick form names the version it replaces in its digest and warns of an outside change", async () => {
