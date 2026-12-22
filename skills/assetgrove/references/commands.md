@@ -52,6 +52,8 @@ bible preview --look <file.json> --style-preset <id> [--world <name>] [--real-su
 bible swatch --bible <BIBLE.md> --out <file.png>
 bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license] [--preview]
 bible anchor remove --bible <BIBLE.md> --path <path> [--preview]
+bible add-subject --bible <BIBLE.md> --subject <id> --description <text> [--preview]
+bible perspective --bible <BIBLE.md> --path <positive-anchor-path> [--preview]
 bible subject --bible <BIBLE.md> --subject <id> --description <text> [--preview]
 bible moods --bible <BIBLE.md> --mood <mood>... [--preview]
 bible content-limits --bible <BIBLE.md> --limit <limit>... [--preview]
@@ -63,7 +65,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`,
 
 ### `bible` edits
 
-`subject` sets a subject's description and puts it in its identity lock's `signatureFeatures` in place of the old description (else first; other features kept), bumping the lock's `version` to `<version>+features-<hash>`; `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`. `preset`, `anchor add|remove`, `subject`, `moods` and `content-limits` return `changes` and `diff`, edit only their lines (comments and formatting keep their bytes) and write only after a person confirms: exit 8 `confirmation_required` until an MCP form, the terminal or `assetgrove confirm <id>`; headless settings and delegations do not answer. `anchor add` copies its image only after the yes. `--preview` returns the change, writes nothing and asks no one.
+`add-subject` creates a new subject. `perspective` sets the camera sample to a positive anchor by its path in the bible. `subject` sets a subject's description and puts it in its identity lock's `signatureFeatures` in place of the old description (else first; other features kept), bumping the lock's `version` to `<version>+features-<hash>`; `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`. `preset`, `anchor add|remove`, `add-subject`, `perspective`, `subject`, `moods` and `content-limits` return `changes` and `diff`, edit only their lines (comments and formatting keep their bytes) and write only after a person confirms: exit 8 `confirmation_required` until an MCP form, the terminal or `assetgrove confirm <id>`; headless settings and delegations do not answer. `anchor add` copies its image only after the yes. `--preview` returns the change, writes nothing and asks no one.
 
 ### `settings`
 

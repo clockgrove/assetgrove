@@ -43,6 +43,8 @@ const ACTIONS = [
   "swatch",
   "anchor-add",
   "anchor-remove",
+  "add-subject",
+  "perspective",
   "subject",
   "moods",
   "content-limits",
@@ -86,12 +88,14 @@ export const bibleCommand = defineCommand<BibleArgs>({
   anchor remove  needs --bible and --path; the file stays (the tool's action: anchor-remove);
                  returns the change and writes after a person confirms
 
+  add-subject    needs --bible, a new --subject and its --description
+  perspective    needs --bible and --path: use a positive anchor as the camera sample
   subject        needs --bible, --subject and --description: sets subjects.<subject>.description (and
                  the first signature feature of the subject's identity lock, when it has one)
   moods          needs --bible and --mood (repeat it): sets tone.moodRange; moods it drops leave
                  adjustable.mood too
   content-limits needs --bible and --limit (repeat it): sets tone.contentLimits
-  preset, anchor add|remove, subject, moods and content-limits change only the lines they edit, keeping comments and quoting.
+  preset, anchor add|remove, add-subject, perspective, subject, moods and content-limits change only the lines they edit, keeping comments and quoting.
   They return the exact change (changes, diff) and write it only after a person confirms it (exit 8
   confirmation_required, then assetgrove confirm <id>; settings and delegations never answer it).
   --preview returns the change and writes nothing, asking no one.
@@ -105,8 +109,9 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       action: {
         type: "string",
         description:
-          "describe, preset, preview, swatch, anchor-add, anchor-remove, subject, moods or content-limits (on the command line: anchor add|remove)",
-        placeholder: "<describe|preset|preview|swatch|anchor|subject|moods|content-limits>",
+          "describe, preset, preview, swatch, anchor-add, anchor-remove, add-subject, perspective, subject, moods or content-limits (on the command line: anchor add|remove)",
+        placeholder:
+          "<describe|preset|preview|swatch|anchor|add-subject|perspective|subject|moods|content-limits>",
       },
       step: {
         type: "string",
@@ -145,9 +150,13 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       },
       subject: {
         type: "string",
-        description: "anchor add: the bible subject the image shows; subject: the subject to edit",
+        description:
+          "anchor add: the bible subject the image shows; add-subject or subject: the subject to add or edit",
       },
-      description: { type: "string", description: "subject: the subject's new description" },
+      description: {
+        type: "string",
+        description: "add-subject or subject: the subject's new description",
+      },
       mood: {
         type: "array",
         items: { type: "string" },
@@ -161,7 +170,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       preview: {
         type: "boolean",
         description:
-          "preset, anchor add|remove, subject, moods, content-limits: return the change and write nothing",
+          "preset, anchor add|remove, add-subject, perspective, subject, moods, content-limits: return the change and write nothing",
       },
       view: {
         type: "string",
@@ -173,7 +182,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       },
       path: {
         type: "string",
-        description: "anchor remove: the anchor's path",
+        description: "anchor remove or perspective: the anchor's path in the bible",
         placeholder: "<path>",
       },
     },
@@ -181,7 +190,16 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
   },
   positionals: [{ name: "action" }, { name: "step" }],
   effect: { readOnly: false, spends: "never", writes: "target" },
-  personOnly: ["preset", "anchor-add", "anchor-remove", "subject", "moods", "content-limits"],
+  personOnly: [
+    "preset",
+    "anchor-add",
+    "anchor-remove",
+    "add-subject",
+    "perspective",
+    "subject",
+    "moods",
+    "content-limits",
+  ],
   async run(args, ctx) {
     const action =
       args.action === "anchor" && args.step !== undefined ? `anchor-${args.step}` : args.action;
@@ -189,7 +207,7 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       throw new InputError(`unexpected argument "${args.step}"`);
     if (!action || !ACTIONS.includes(action))
       throw new InputError(
-        "bible requires describe, preset, preview, swatch, anchor add, anchor remove, subject, moods or content-limits; init sets up a project",
+        "bible requires describe, preset, preview, swatch, anchor add, anchor remove, add-subject, perspective, subject, moods or content-limits; init sets up a project",
       );
     if (action === "preview") {
       if (!args.look) throw new InputError("bible preview requires --look");
@@ -235,26 +253,28 @@ init writes the bible, its presets, the Agent Skill and the prompt template.`,
       const biblePath = need(args, "bible");
       const cwd = process.cwd();
       const change: BibleChange =
-        action === "subject"
+        action === "subject" || action === "add-subject"
           ? { action, subject: need(args, "subject"), description: need(args, "description") }
-          : action === "moods"
-            ? { action, moods: args.mood ?? [] }
-            : action === "content-limits"
-              ? { action, limits: args.limit ?? [] }
-              : action === "preset"
-                ? { action, preset: need(args, "preset") }
-                : action === "anchor-add"
-                  ? {
-                      action,
-                      image: need(args, "image"),
-                      role: need(args, "role", ROLES),
-                      ...(args.subject !== undefined && { subject: args.subject }),
-                      ...(args.look !== undefined && { look: args.look }),
-                      ...(args.view !== undefined && { view: args.view }),
-                      ...(args.license !== undefined && { license: args.license }),
-                      cwd,
-                    }
-                  : { action: "anchor-remove", path: need(args, "path"), cwd };
+          : action === "perspective"
+            ? { action, path: need(args, "path") }
+            : action === "moods"
+              ? { action, moods: args.mood ?? [] }
+              : action === "content-limits"
+                ? { action, limits: args.limit ?? [] }
+                : action === "preset"
+                  ? { action, preset: need(args, "preset") }
+                  : action === "anchor-add"
+                    ? {
+                        action,
+                        image: need(args, "image"),
+                        role: need(args, "role", ROLES),
+                        ...(args.subject !== undefined && { subject: args.subject }),
+                        ...(args.look !== undefined && { look: args.look }),
+                        ...(args.view !== undefined && { view: args.view }),
+                        ...(args.license !== undefined && { license: args.license }),
+                        cwd,
+                      }
+                    : { action: "anchor-remove", path: need(args, "path"), cwd };
       const plan = await planBibleEdit(biblePath, change);
       return await confirmedEdit({
         plan,

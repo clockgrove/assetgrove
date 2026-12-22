@@ -29,6 +29,8 @@ Image paths resolve inside the project root; the prose's `Do's and Don'ts` reads
 
 ## Anchors and the swatch
 
+For a first walk cycle, run `assetgrove bible add-subject --bible BIBLE.md --subject fern --description "a green fox"`, then `assetgrove bible anchor add --bible BIBLE.md --subject fern --role positive --image fern.png`. To match its camera angle, use the returned `anchor.path` in `assetgrove bible perspective --bible BIBLE.md --path <anchor.path>`. Each edit shows its change and waits for a person to confirm. Use `--preview` to see it without writing.
+
 `assetgrove bible anchor add --bible BIBLE.md --image <file>[#xywh=…] --role positive|negative` copies the image (or region) under `anchors/` and lists it, with optional `--subject`, `--look`, `--view` and `--license`; repeating it changes nothing. `bible anchor remove --path <path>` unlists one, keeping the file. Each returns the change and writes it only after a person confirms (exit 8 until `assetgrove confirm <id>`); `--preview` writes nothing. Neither changes `version`. Bad input exits 2 `invalid_input` naming `field`. `bible swatch --out <file.png>` writes the palette swatch models receive.
 
 `use: local` images never reach a model: sending one exits 2 `invalid_input`; `plan` and `apply` skip it ([local images](https://github.com/clockgrove/assetgrove/blob/main/docs/local-images.md)).
