@@ -9,12 +9,18 @@ import { dirname, join, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { SDK_PACKAGES } from "@clockgrove/grovestore";
 import { sha256 } from "../src/request.ts";
 import { machineProxyEnv } from "./fixtures/env.ts";
 import { bareGitTarget } from "./fixtures/git.ts";
 import { syntheticQuadruped } from "./fixtures/quadruped.ts";
 import { shelterSpec, syntheticWorld, writeStyleBible } from "./fixtures/synthetic.ts";
 
+const cloudSDKs = new Set<string>(
+  Object.values(SDK_PACKAGES).flatMap(({ base, ...auth }) =>
+    [...base, ...Object.values(auth)].map((pkg) => pkg.name),
+  ),
+);
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("..", import.meta.url));
 // npm reaches the registry through the machine's proxy, which the fixture removed for Assetgrove.
@@ -160,6 +166,8 @@ test("the packed tarball installs and its bin runs without TypeScript stripping"
       assert.equal(manifest.peerDependencies[sdk], range + manifest.devDependencies[sdk]);
     }
     assert.equal(existsSync(join(install, "node_modules/@aws-sdk")), false);
+    for (const sdk of cloudSDKs)
+      assert.equal(existsSync(join(install, "node_modules", sdk)), false, sdk);
     for (const dependency of ["@lancedb", "@huggingface", "onnxruntime-node"])
       assert.equal(existsSync(join(install, "node_modules", dependency)), false);
     const installed = join(install, "node_modules/@clockgrove/assetgrove");
@@ -356,6 +364,7 @@ test("pnpm installs the packed tarball with no build to approve and its bin runs
           ? (await readdir(join(modules, entry))).map((n) => `${entry}/${n}`)
           : [entry];
         for (const name of names) {
+          assert.equal(cloudSDKs.has(name), false, name);
           const dir = join(modules, name);
           if (!existsSync(join(dir, "package.json"))) continue;
           const manifest = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
