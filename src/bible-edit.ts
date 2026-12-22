@@ -464,10 +464,10 @@ function anchorRemove(
       return file;
     }
   };
+  const bibleFile = (path: string) => real(resolve(document.dir, path));
   const wanted = real(resolve(change.cwd, change.path));
   const matches = (path: unknown) =>
-    typeof path === "string" &&
-    (path === change.path || real(resolve(document.dir, path)) === wanted);
+    typeof path === "string" && (path === change.path || bibleFile(path) === wanted);
   const { positive, negative } = document.data.anchors;
   const removed = [...positive, ...negative].filter((a) => matches(a.path));
   if (!removed.length)
@@ -481,7 +481,11 @@ function anchorRemove(
       `styleReferences still names the anchor ${named.anchor}: remove that entry first`,
     );
   const { perspective } = document.data;
-  if (removed.some((anchor) => anchor.path === perspective))
+  const perspectiveFile = perspective === undefined ? undefined : bibleFile(perspective);
+  if (
+    perspectiveFile !== undefined &&
+    removed.some((anchor) => bibleFile(anchor.path) === perspectiveFile)
+  )
     throw new BibleFieldError(
       "path",
       `perspective still names the anchor ${perspective}. Choose another with bible perspective --path first`,

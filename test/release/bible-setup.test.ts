@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadBible } from "../../src/bible.ts";
+import { styleBibleOf } from "../../src/bible-view.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 import { withYes } from "../fixtures/yes.ts";
@@ -45,4 +46,13 @@ test("a first subject and perspective each show their change and wait for confir
   const { data } = await loadBible(bible);
   assert.equal(data.subjects?.["sage"]?.description, "green fox");
   assert.equal(data.perspective, path);
+});
+
+test("confirmed removal refuses an alias of the perspective anchor", async () => {
+  const edit = (b: object) => Object.assign(b, { perspective: "./refs/perspective.png" });
+  const bible = await syntheticBibleMd(await syntheticWorld(), edit);
+  const doc = await loadBible(bible);
+  assert.equal(styleBibleOf(doc).perspectiveAnchors?.[0]?.path, "refs/perspective.png");
+  const args = ["bible", "anchor", "remove", "--bible", bible, "--path", "refs/perspective.png"];
+  assert.equal((await withYes(() => cli(args))).code, 2);
 });
