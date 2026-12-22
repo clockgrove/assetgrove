@@ -18,7 +18,7 @@ import {
   readDigitalSourceType,
   readMarkedModels,
 } from "../../src/metadata.ts";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { parseGlb, UnsupportedGlbExtension, writeGlb } from "../../src/model3d/glb.ts";
 import type { Provenance } from "../../src/types.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
@@ -188,6 +188,14 @@ test("a KTX2 carries the key-value entry ktx-parse reads back", () => {
     models: ["model-a"],
   });
   assert.deepEqual(Buffer.from(again), Buffer.from(marked));
+});
+
+test("1328-mark propagates unsupported required extensions during mark checks", () => {
+  const glb = parseGlb(syntheticCharacter());
+  glb.json.extensionsRequired = ["EXT_mesh_gpu_instancing"];
+  const expected = { digitalSourceType: types.generated, models: provenance.models };
+  const read = () => markProblems("hero.glb", writeGlb(glb), "model/gltf-binary", expected);
+  assert.throws(read, UnsupportedGlbExtension);
 });
 
 test("markProblems codes the branch that found the problem, not the wording of the sentence", () => {

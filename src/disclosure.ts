@@ -14,6 +14,7 @@ import { upstreamOf } from "./dataflows.ts";
 import { canCarryCredentials, readCredentials } from "./credentials.ts";
 import { markableMediaType } from "./handoff/mark-check.ts";
 import { readDigitalSourceType, readMarkedModels, parseDigitalSourceType } from "./metadata.ts";
+import { UnsupportedGlbExtension } from "./model3d/glb.ts";
 import { parseCard } from "./library/card.ts";
 import { libraryPath } from "./library/paths.ts";
 import { scanLibrary } from "./library/write.ts";
@@ -264,7 +265,8 @@ export async function disclose(
               subject: read.signer.subject ?? "",
               development: read.development === true,
             };
-        } catch {
+        } catch (error) {
+          if (error instanceof UnsupportedGlbExtension) throw error;
           marked = undefined;
         }
       }

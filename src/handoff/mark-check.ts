@@ -8,6 +8,7 @@
 import { extname } from "node:path";
 import { modelText, readDigitalSourceType, readMarkedModels } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
+import { UnsupportedGlbExtension } from "../model3d/glb.ts";
 
 const MEDIA_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -58,7 +59,8 @@ export function markProblems(
   try {
     source = readDigitalSourceType(bytes, mediaType);
     models = readMarkedModels(bytes, mediaType);
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedGlbExtension) throw error;
     return [
       {
         code: "mark_invalid",

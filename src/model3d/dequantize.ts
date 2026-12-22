@@ -48,7 +48,7 @@ export function dequantize(glb: Glb): Glb {
   if (!json.extensionsUsed?.includes(QUANTIZATION) && !required?.includes(QUANTIZATION)) return glb;
 
   const accessors = json.accessors ?? [];
-  // `readAccessor` does not read sparse values; such a file stays as it came.
+  // Widening the base alone would leave sparse overrides in their old component type.
   if (accessors.some((accessor) => accessor["sparse"] !== undefined)) return glb;
   const views = (json.bufferViews ??= []);
   const data = views.map((view) =>

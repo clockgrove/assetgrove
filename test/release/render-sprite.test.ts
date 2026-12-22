@@ -239,6 +239,14 @@ test("1328-image refuses an unsupported texture by image name", async () => {
   }
 });
 
+test("1328-avif refuses an alternate image even with a PNG fallback", async () => {
+  const glb = parseGlb(syntheticCharacter());
+  glb.json.images!.push({ name: "leaf", uri: "leaf.avif", mimeType: "image/avif" });
+  glb.json.extensionsUsed = ["EXT_texture_avif"];
+  glb.json.textures = [{ source: 0, extensions: { EXT_texture_avif: { source: 1 } } }];
+  await refused(writeGlb(glb), ["leaf", "EXT_texture_avif"]);
+});
+
 test("1328-required refuses each required extension the sprite renderer cannot read", async () => {
   for (const extension of [
     "EXT_mesh_gpu_instancing",

@@ -167,7 +167,7 @@ test("two clips whose names slug alike each get a loop and frames sheet of their
   assert.deepEqual(sheets, ["run-fast-frames.png", "run-fast-2-frames.png"]);
 });
 
-test("1328-mask a cut-out tests texture, vertex and factor alpha before writing depth", () => {
+function maskCard() {
   const glb = parseGlb(syntheticCharacter());
   const { attributes, indices } = glb.json.meshes![0]!.primitives[0]!;
   glb.json.accessors![indices!]!.count = 6; // Only the front card.
@@ -200,6 +200,11 @@ test("1328-mask a cut-out tests texture, vertex and factor alpha before writing 
       framing: boundsOf(posedPrimitives(glb))!,
       baseColor: texture,
     });
+  return { render, material, bytes, accessor, attributes, glb };
+}
+
+test("1328-mask a cut-out tests texture, vertex and factor alpha before writing depth", () => {
+  const { render, material, bytes } = maskCard();
   const { raster, depth } = render();
   assert.deepEqual([...raster.data.slice(20, 24)], [150, 128, 0, 255]);
   assert.equal(depth[6], Infinity);
@@ -209,4 +214,27 @@ test("1328-mask a cut-out tests texture, vertex and factor alpha before writing 
   assert.ok(Number.isFinite(render().depth[5]));
   for (let i = 0; i < 4; i++) bytes[4 * i + 3] = 128;
   assert.equal(render().depth[5], Infinity);
+});
+
+test("1328-sparse normalized colour overrides replace implicit transparent black", () => {
+  const { render, bytes, accessor } = maskCard();
+  const bufferView = accessor.bufferView!;
+  delete accessor.bufferView;
+  bytes.set([0, 1, 2, 3], 16);
+  accessor.sparse = {
+    count: 4,
+    indices: { bufferView, byteOffset: 16, componentType: 5121 },
+    values: { bufferView },
+  };
+  assert.deepEqual([...render().raster.data.slice(20, 24)], [150, 128, 0, 255]);
+});
+
+test("1328-uv a mask samples the selected base colour coordinates", () => {
+  const { render, glb, attributes, material } = maskCard();
+  const accessors = glb.json.accessors!;
+  const uv = accessors[attributes["TEXCOORD_0"]!]!;
+  attributes["TEXCOORD_1"] =
+    accessors.push({ type: "VEC2", componentType: 5126, count: uv.count }) - 1;
+  material.pbrMetallicRoughness!.baseColorTexture!.texCoord = 1;
+  assert.ok(Number.isFinite(render().depth[6]));
 });

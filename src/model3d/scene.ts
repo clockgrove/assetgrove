@@ -243,6 +243,7 @@ export interface PosedPrimitive {
   positions: Float64Array;
   normals?: Float64Array;
   uvs?: Float64Array;
+  baseColorUvs?: Float64Array;
   colors?: Float64Array;
   indices: Uint32Array;
   material?: number;
@@ -345,12 +346,17 @@ export function posedPrimitives(glb: Glb, pose?: Pose): PosedPrimitive[] {
         primitive.attributes["TEXCOORD_0"] === undefined
           ? undefined
           : readAccessor(glb, primitive.attributes["TEXCOORD_0"]);
+      const material =
+        primitive.material === undefined ? undefined : glb.json.materials?.[primitive.material];
+      const set = material?.pbrMetallicRoughness?.baseColorTexture?.texCoord ?? 0;
+      const baseColor = primitive.attributes[`TEXCOORD_${set}`];
       const color = primitive.attributes["COLOR_0"];
       out.push({
         positions,
         ...(color !== undefined && { colors: readAccessor(glb, color) }),
         ...(normals && { normals }),
         ...(uvs && { uvs }),
+        ...(set !== 0 && baseColor !== undefined && { baseColorUvs: readAccessor(glb, baseColor) }),
         indices: triangleIndices(glb, primitive, count),
         ...(primitive.material !== undefined && { material: primitive.material }),
       });

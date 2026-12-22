@@ -537,7 +537,8 @@ export function renderViewWithDepth(
     }
     const material = prim.material === undefined ? undefined : glb.json.materials?.[prim.material];
     const factor = material?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
-    const own = prim.uvs ? baseColorTexture(glb, prim.material) : null;
+    const uvs = prim.baseColorUvs ?? prim.uvs;
+    const own = uvs ? baseColorTexture(glb, prim.material) : null;
     const texture = own && options.baseColor ? options.baseColor : own;
     const cutoff =
       material?.["alphaMode"] === "MASK"
@@ -556,7 +557,7 @@ export function renderViewWithDepth(
     const emissive = unlit || !prim.uvs ? null : emissiveTexture(glb, prim.material);
     const emissiveFactor = (material as { emissiveFactor?: number[] } | undefined)
       ?.emissiveFactor ?? [0, 0, 0];
-    const uvs = prim.uvs;
+    const emissiveUvs = prim.uvs;
     const normals = prim.normals;
 
     for (let t = 0; t + 2 < prim.indices.length; t += 3) {
@@ -695,11 +696,13 @@ export function renderViewWithDepth(
             g += spec;
             b += spec;
           }
-          if (emissive && uvs) {
+          if (emissive && emissiveUvs) {
             sampleTexture(
               emissive,
-              b0 * uvs[i0 * 2]! + b1 * uvs[i1 * 2]! + b2 * uvs[i2 * 2]!,
-              b0 * uvs[i0 * 2 + 1]! + b1 * uvs[i1 * 2 + 1]! + b2 * uvs[i2 * 2 + 1]!,
+              b0 * emissiveUvs[i0 * 2]! + b1 * emissiveUvs[i1 * 2]! + b2 * emissiveUvs[i2 * 2]!,
+              b0 * emissiveUvs[i0 * 2 + 1]! +
+                b1 * emissiveUvs[i1 * 2 + 1]! +
+                b2 * emissiveUvs[i2 * 2 + 1]!,
               texel,
             );
             r += texel[0] * (emissiveFactor[0] ?? 0);

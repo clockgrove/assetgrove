@@ -92,8 +92,8 @@ export function parseSpriteGlb(bytes: Uint8Array): Glb {
   const { textures, images } = glb.json;
   for (const texture of textures ?? []) {
     const extensions = texture.extensions as Record<string, { source?: number }> | undefined;
-    for (const extension of ["KHR_texture_basisu", "EXT_texture_webp"]) {
-      const source = extensions?.[extension]?.source;
+    for (const [extension, value] of Object.entries(extensions ?? {})) {
+      const source = value?.source;
       if (source !== undefined) {
         throw new InputError(
           `render-sprite cannot decode image ${source} (${images?.[source]?.name ?? images?.[source]?.uri ?? extension}) using ${extension}`,

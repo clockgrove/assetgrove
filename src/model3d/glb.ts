@@ -3,6 +3,7 @@
  * accessors. Only what the 3D character path needs; the Khronos validator checks conformance.
  */
 import { extname } from "node:path";
+import type { GLTF } from "@gltf-transform/core";
 import { InputError } from "../errors.ts";
 
 const MAGIC = 0x46546c67; // "glTF"
@@ -77,6 +78,7 @@ export interface GltfAccessor {
   byteOffset?: number;
   componentType: number;
   normalized?: boolean;
+  sparse?: GLTF.IAccessorSparse;
   count: number;
   type: string;
   min?: number[];
@@ -244,16 +246,65 @@ function layout(glb: Glb, index: number) {
   return { accessor, components, size, view: { start, stride } };
 }
 
-/** An accessor's elements as one flat array of numbers (`count × components`), sparse ignored. */
+/** Sparse indices and values are tightly packed, with offsets relative to their own views. */
+function sparseView(glb: Glb, part: { bufferView: number; byteOffset?: number }, length: number) {
+  const view = glb.json.bufferViews?.[part.bufferView];
+  const offset = part.byteOffset ?? 0;
+  if (
+    view?.buffer !== 0 ||
+    glb.json.buffers?.[0]?.uri !== undefined ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset + length > view.byteLength
+  ) {
+    throw new InputError(`invalid sparse buffer view ${part.bufferView}`);
+  }
+  const bytes = bufferViewBytes(glb, part.bufferView);
+  if (offset + length > bytes.byteLength)
+    throw new InputError(`truncated sparse buffer view ${part.bufferView}`);
+  return new DataView(bytes.buffer, bytes.byteOffset + offset, length);
+}
+
+/** An accessor's elements as one flat array of numbers (`count × components`). */
 export function readAccessor(glb: Glb, index: number): Float64Array {
   const { accessor, components, size, view } = layout(glb, index);
   const out = new Float64Array(accessor.count * components);
-  if (!view) return out;
-  const data = new DataView(glb.bin.buffer);
-  const read = componentReader(data, accessor.componentType, accessor.normalized === true);
-  for (let i = 0; i < accessor.count; i++) {
-    for (let c = 0; c < components; c++) {
-      out[i * components + c] = read(view.start + i * view.stride + c * size);
+  const normalized = accessor.normalized === true;
+  if (view) {
+    const read = componentReader(new DataView(glb.bin.buffer), accessor.componentType, normalized);
+    for (let i = 0; i < accessor.count; i++) {
+      for (let c = 0; c < components; c++) {
+        out[i * components + c] = read(view.start + i * view.stride + c * size);
+      }
+    }
+  }
+  if (accessor.sparse) {
+    const { count, indices, values } = accessor.sparse;
+    const type = indices.componentType;
+    if (
+      !Number.isSafeInteger(count) ||
+      count < 1 ||
+      count > accessor.count ||
+      ![5121, 5123, 5125].includes(type)
+    ) {
+      throw new InputError(`invalid sparse accessor ${index}`);
+    }
+    const width = SIZES[type]!;
+    const element = componentReader(sparseView(glb, indices, count * width), type, false);
+    const read = componentReader(
+      sparseView(glb, values, count * components * size),
+      accessor.componentType,
+      normalized,
+    );
+    let previous = -1;
+    for (let i = 0; i < count; i++) {
+      const at = element(i * width);
+      if (at <= previous || at >= accessor.count)
+        throw new InputError(`invalid sparse index ${at} in accessor ${index}`);
+      previous = at;
+      for (let c = 0; c < components; c++) {
+        out[at * components + c] = read((i * components + c) * size);
+      }
     }
   }
   return out;
