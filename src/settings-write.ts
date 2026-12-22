@@ -35,7 +35,7 @@ import { archiveReceipt, LIMIT_KINDS, loadSettings } from "./settings.ts";
 import type { ProviderLimit, Settings } from "./settings.ts";
 import { readHolds } from "./spend.ts";
 import { redactAddress } from "./git-store.ts";
-import { archiveTarget, storageSettingsSchema } from "./storage.ts";
+import { archiveTarget, storageSettingsSchema, storeAuthSchema } from "./storage.ts";
 import type { StoreAuth } from "./storage.ts";
 import { isDeepStrictEqual } from "node:util";
 
@@ -518,20 +518,7 @@ export function normalChange(change: SettingsChange): SettingsChange {
         definition: {
           uri: d.uri,
           ...(d.access !== undefined && { access: d.access }),
-          auth:
-            d.auth?.kind === "keys"
-              ? {
-                  kind: "keys",
-                  env: {
-                    id: d.auth.env.id,
-                    secret: d.auth.env.secret,
-                    ...(d.auth.env.sessionToken !== undefined && {
-                      sessionToken: d.auth.env.sessionToken,
-                    }),
-                    ...(d.auth.env.expiresAt !== undefined && { expiresAt: d.auth.env.expiresAt }),
-                  },
-                }
-              : ({ kind: d.auth?.kind } as StoreAuth),
+          auth: storeAuthSchema.safeParse(d.auth).data ?? d.auth,
         },
       }),
     )
@@ -558,10 +545,7 @@ export function storeField(name: string): string {
 
 /** A store as a person reads it: its address without a password, access, and where its keys come from. */
 function storeWords({ uri, access, auth }: ProposedStore["definition"]): string {
-  const variables =
-    auth.kind === "keys"
-      ? ` (variables ${[auth.env.id, auth.env.secret, auth.env.sessionToken, auth.env.expiresAt].filter(Boolean).join(", ")})`
-      : "";
+  const variables = "env" in auth ? ` (variables ${Object.values(auth.env).join(", ")})` : "";
   return `${redactAddress(uri)}, access ${access ?? (auth.kind === "anonymous" ? "read" : "read-write")}, auth ${auth.kind}${variables}`;
 }
 

@@ -8,7 +8,7 @@ import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { archiveTarget, keysCredentialSource } from "../../src/storage.ts";
+import { archiveTarget, storeCredentialSource } from "../../src/storage.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -133,7 +133,7 @@ test("a confirmed store passes its named expiry to the signing credential source
     ART_KEY_SECRET: "synthetic",
     ART_EXPIRY: "2030-01-02T03:04:05+02:00",
   };
-  const source = keysCredentialSource("art", saved, env);
+  const source = storeCredentialSource("art", saved, env);
   const resolve = () =>
     source.resolve({ scheme: "s3", uri: STORE.uri, accepts: ["key"], operations: ["share"] });
   const answer = await resolve();

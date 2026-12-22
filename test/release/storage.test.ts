@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { fileAdapter, STORE_ERROR_KINDS, StoreError } from "@clockgrove/grovestore";
+import { fileAdapter, STORE_ERROR_KINDS, StoreError, StoreRegistry } from "@clockgrove/grovestore";
 import type { StoreAdapter } from "@clockgrove/grovestore";
 import { planDelivery } from "../../src/delivery.ts";
 import { PROFILE_PATH } from "../../src/init.ts";
@@ -19,6 +20,8 @@ import {
   pushToStore,
   resolveStore,
   storeErrorOf,
+  storageSettingsSchema,
+  storeCredentialSource,
 } from "../../src/storage.ts";
 import type { StorageField } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -491,4 +494,73 @@ test("a file changed while it is pushed is storage_checksum and is never stored"
   const { store } = await resolveTarget().open();
   assert.equal(await store.has(hash), false);
   assert.equal(await store.has(sha(Buffer.from("other bytes"))), false);
+});
+
+test("cloud settings match every credential kind requested by each GroveStore adapter", async (t) => {
+  // Azure and Google load their optional SDKs before requesting a credential. Stop at that request.
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      return ["@azure/storage-blob", "@google-cloud/storage"].includes(specifier)
+        ? { shortCircuit: true, url: "data:text/javascript,export {}" }
+        : next(specifier, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const auths = [
+    { kind: "key", env: { id: "ID", secret: "SECRET" } },
+    { kind: "profile", env: { profile: "PROFILE" } },
+    { kind: "identity" },
+    { kind: "accountKey", env: { accountKey: "ACCOUNT" } },
+    { kind: "sas", env: { token: "TOKEN" } },
+    {
+      kind: "serviceAccount",
+      env: { clientEmail: "EMAIL", projectId: "PROJECT", privateKey: "PRIVATE" },
+    },
+  ] as const;
+  for (const uri of [
+    "s3://bucket/media?region=us-east-1",
+    "az://account/container",
+    "gs://bucket/media",
+  ]) {
+    const registry = new StoreRegistry();
+    let accepts: string[] = [];
+    registry.registerCredentialSource({
+      name: "observe",
+      async resolve(request) {
+        accepts = request.accepts;
+        return undefined;
+      },
+    });
+    await assert.rejects(registry.open(uri), { kind: "unauthenticated" });
+    const allowed = [];
+    for (const auth of auths) {
+      if (!storageSettingsSchema.safeParse({ stores: { media: { uri, auth } } }).success) continue;
+      const env =
+        "env" in auth ? Object.fromEntries(Object.values(auth.env).map((k) => [k, k])) : {};
+      const answer = await storeCredentialSource("media", auth, env).resolve({
+        scheme: new URL(uri).protocol.slice(0, -1),
+        uri,
+        accepts: [],
+        operations: [],
+      });
+      allowed.push(answer?.kind);
+    }
+    assert.deepEqual(allowed.sort(), accepts.sort(), uri);
+  }
+});
+
+test("a missing cloud variable names the setting before SDK loading", async () => {
+  const t = await target("no");
+  const auth = { kind: "sas", env: { token: "MISSING_MEDIA_TOKEN" } };
+  writeSettings({
+    storage: {
+      store: { use: "media" },
+      stores: { media: { uri: "az://account/container", auth } },
+    },
+  });
+  const result = await cli(["storage", "whoami", "--target", t.root, "--json"]);
+  assert.equal(result.code, 2);
+  const { error } = JSON.parse(result.stdout);
+  assert.equal(error.code, "settings_invalid");
+  assert.ok(error.message.includes(auth.env.token));
 });
