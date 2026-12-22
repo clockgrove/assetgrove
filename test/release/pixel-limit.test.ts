@@ -38,13 +38,10 @@ test("pixel limit is inclusive and an oversized PNG fails before decoding its mi
 
 test("strip planning limits the complete output before generation", () => {
   const profile = syntheticProfile({ frames: { width: 4096, height: 4096, maxEdge: 4096 } });
+  const spec = (frames: { count?: number }) => ({ ...shelterSpec, frames });
   const plan = (count: number) =>
-    spriteStripGenerator.planCandidate(
-      { ...shelterSpec, frames: { count } },
-      profile,
-      defaultRoutes,
-    );
+    spriteStripGenerator.planCandidate(spec({ count }), profile, defaultRoutes);
   assert.doesNotThrow(() => plan(4));
   assert.throws(() => plan(5), InputError);
-  assert.throws(() => frameGrid({ ...shelterSpec, frames: {} }, profile, 5), InputError);
+  assert.throws(() => frameGrid(spec({}), profile, 5), InputError);
 });
