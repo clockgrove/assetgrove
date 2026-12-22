@@ -573,7 +573,7 @@ keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list
 <package>, repeatable; the tool's extensions argument), named stores (--store ${STORE_FLAG_FORMAT},
 repeatable; the tool's stores argument, a list of {name, uri, access?, auth}; written whole to
 storage.stores.<name>; auth is {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} holding variable names for
-s3:, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} for https:) and the store to use
+s3:, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} or {kind:"anonymous"} (public reads only) for https:) and the store to use
 (--use-store <name>, written to storage.store as {"use": name}; a store in the settings or in this
 change). --runs-archive automatic|explicit (tool runsArchive) controls uploads to the selected
 storage.runs store. Automatic uploads include private prompts and rejected candidates.
@@ -744,7 +744,7 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
             auth: {
               type: "object",
               description:
-                'the one credential source: {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} for s3, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} for https',
+                'the one credential source: {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} for s3, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} or {kind:"anonymous"} (public reads only) for https',
             },
           },
           required: ["name", "uri", "auth"],

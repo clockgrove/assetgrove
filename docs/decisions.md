@@ -186,6 +186,12 @@ A supplier's licence is recorded as terms Assetgrove can act on. A person decide
 
 Private media goes through GroveStore (`@clockgrove/grovestore`), one store API over folders, HTTPS, buckets and Git, so anyone can write an adapter. Assetgrove uses only its public API and has no private hooks; it keeps the storage levels, cards, the `.gitignore` block and its `git` adapter. Core pins GroveStore to one exact version and never imports GroveIndex. A store is opt-in per repository; the Git host's LFS stays the default for media.
 
+### Anonymous reads are for public media
+
+An optional `storage.public` root lets `storage fetch` fill public Git LFS pointers through GroveStore's HTTPS adapter. The pointer supplies the expected hash, so the host needs no credential and cannot substitute different bytes. Anonymous stores are read-only and cannot serve as `storage.store` or `storage.runs` because both can contain private data.
+
+An authenticated read says nothing about who else can read a bucket. `doctor --remote` therefore samples a private library object without credentials at the configured S3 or HTTPS address. It reports exposure only on success because a failed request says nothing about other objects or endpoints.
+
 ### Archiving a run requires consent
 
 A run can contain private prompts and rejected candidates. By default only `runs push` sends it to a store. Automatic uploads require a person's confirmation through `settings change` because they share candidates before review. A separate receipt binds consent to the settings file and destination so editing the settings alone cannot authorize sharing. A read-only destination cannot accept uploads. The archive has its own root so library readers need no archive access and library pruning cannot delete run media.

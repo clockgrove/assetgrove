@@ -584,12 +584,17 @@ function complete(
     ...(file.audio && { audio: file.audio }),
     ...(file.storage && {
       storage: {
+        ...(file.storage.public !== undefined && { public: file.storage.public }),
         ...(file.storage.runs !== undefined && { runs: file.storage.runs }),
         ...(file.storage.store !== undefined && { store: file.storage.store }),
         stores: Object.fromEntries(
           Object.entries(file.storage.stores ?? {}).map(([name, s]) => [
             name,
-            { uri: s.uri, access: s.access ?? "read-write", auth: s.auth! },
+            {
+              uri: s.uri,
+              access: s.auth?.kind === "anonymous" ? "read" : (s.access ?? "read-write"),
+              auth: s.auth!,
+            },
           ]),
         ),
         repositories: file.storage.repositories ?? {},
