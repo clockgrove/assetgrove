@@ -31,13 +31,13 @@ Before planning with prompt text, route `prompt-policy` to a configured provider
 
 ## Routes
 
-| Role | Default model | Limits |
-| --- | --- | --- |
-| `image`, `edit` | `google/nano-banana-3` | PNG, up to 14 references, no mask |
-| `vision`, `planning` | `openai/gpt-4.1-mini` | Text and images |
-| `decisions` | `typesafe/jev` | Boolean, choice and score |
-| `audio` | `elevenlabs/eleven-text-to-sound-v3` | Effects and ambience, 0.5–30 seconds |
-| `video` | `klingai/kling-v4` | First frame and optional last frame, 720p |
+| Role                 | Default model                        | Limits                                    |
+| -------------------- | ------------------------------------ | ----------------------------------------- |
+| `image`, `edit`      | `google/nano-banana-3`               | PNG, up to 14 references, no mask         |
+| `vision`, `planning` | `openai/gpt-4.1-mini`                | Text and images                           |
+| `decisions`          | `typesafe/jev`                       | Boolean, choice and score                 |
+| `audio`              | `elevenlabs/eleven-text-to-sound-v3` | Effects and ambience, 0.5–30 seconds      |
+| `video`              | `klingai/kling-v4`                   | First frame and optional last frame, 720p |
 
 For background removal, set an edit route to `bria/rmbg-3.0` and supply one image. For music, set `roles.audio` to `{"provider":"cloudflare","model":"google/lyria-4"}`. Tracks run 45–307 seconds. One optional input clip can run 3–307 seconds. Eleven Music remains excluded under the game licensing rules. Check the output grants before use. Assetgrove assumes no commercial grant for Bria, ElevenLabs sound or Jev.
 
