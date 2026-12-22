@@ -325,6 +325,29 @@ test("look-dev refuses a spec missing a value the layout names, before any paid 
   }
 });
 
+test("1329-2 look-dev records IPTC codes and URIs as URIs and refuses unknown codes", async () => {
+  const w = await world();
+  const model = join(w.dir, "outside.glb");
+  const record = join(w.dir, "outside.json");
+  await writeFile(model, syntheticQuadruped({ providerRig: true, atlasUvs: true }));
+  const uri = DIGITAL_SOURCE_TYPES.generated;
+  await writeFile(record, JSON.stringify({ calls: [], digitalSourceType: uri }));
+  const rigged = await cli([
+    ...["rig", "--model", model, "--provenance", record, "--json"],
+    ...["--spec", w.files.spec, "--profile", w.files.profile, "--runs", join(w.dir, "rigged")],
+  ]);
+  assert.equal(rigged.code, 0, rigged.stdout + rigged.stderr);
+  const run = doc(rigged);
+  await writeFile(model, await readFile(join(run["runDir"], run["candidates"][0].file)));
+  for (const digitalSourceType of ["unknown", "trainedAlgorithmicMedia", uri]) {
+    await writeFile(record, JSON.stringify({ calls: [], digitalSourceType }));
+    const r = await cli(lookDevArgs(w, { model, provenance: record }));
+    assert.equal(r.code, digitalSourceType === "unknown" ? 2 : 0, r.stdout + r.stderr);
+    if (r.code === 0) assert.equal(doc(r)["candidates"][0].provenance.digitalSourceType, uri);
+    else assert.equal(doc(r)["error"].code, "invalid_input");
+  }
+});
+
 test("look-dev refuses a model whose record and mark declare no source type before any run; a hand-made one it repaints is handed off as a composite", async () => {
   const w = await world();
   const outside = { model: join(w.dir, "outside.glb"), provenance: join(w.dir, "outside.json") };

@@ -18,7 +18,7 @@ export interface GltfDocument {
   scene?: number;
   scenes?: Array<{ nodes?: number[]; [key: string]: unknown }>;
   nodes?: GltfNode[];
-  meshes?: Array<{ primitives: GltfPrimitive[]; [key: string]: unknown }>;
+  meshes?: Array<{ primitives: GltfPrimitive[]; weights?: number[]; [key: string]: unknown }>;
   skins?: Array<{ joints: number[]; inverseBindMatrices?: number; skeleton?: number }>;
   animations?: GltfAnimation[];
   accessors?: GltfAccessor[];
@@ -50,6 +50,7 @@ export interface GltfNode {
   children?: number[];
   mesh?: number;
   skin?: number;
+  weights?: number[];
   matrix?: number[];
   translation?: number[];
   rotation?: number[];
@@ -60,6 +61,7 @@ export interface GltfNode {
 
 export interface GltfPrimitive {
   attributes: Record<string, number>;
+  targets?: Record<string, number>[];
   indices?: number;
   material?: number;
   mode?: number;

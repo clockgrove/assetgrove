@@ -93,6 +93,40 @@ async function pickAll(project: TempProject, runs: Record<string, string>) {
   );
 }
 
+test("the default init profile picks a hand-made WAV with only loudness declared", async () => {
+  const project = tempProject();
+  try {
+    const init = await project.cli(["init", "--directory", project.dir, "--json"]);
+    assert.equal(init.code, 0, init.stdout + init.stderr);
+    const profile = join(project.dir, ".assetgrove", "profile.json");
+    const data = JSON.parse(await readFile(profile, "utf8"));
+    data.audio = {
+      loudness: { target: -23, tolerance: 1, truePeakCeiling: -1, encoderHeadroom: 1 },
+    };
+    await writeFile(profile, JSON.stringify(data));
+    const source = join(project.dir, "blip.wav");
+    const spec = join(project.dir, "blip.json");
+    await writeFile(source, encodeWav(tone(0.6)));
+    await writeFile(spec, JSON.stringify(SPECS.blip));
+    const staged = await project.cli([
+      ...["stage-source", "--source", source, "--spec", spec],
+      ...["--profile", profile, "--digital-source-type", "digitalCreation", "--json"],
+    ]);
+    assert.equal(staged.code, 0, staged.stdout + staged.stderr);
+    const picked = await project.cli([
+      ...["pick", "--run", String(staged.json?.["runDir"])],
+      ...["--candidate", "c1", "--target", project.dir, "--json"],
+    ]);
+    assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+    const manifest = JSON.parse(await readFile(String(picked.json?.["manifestPath"]), "utf8"));
+    assert.equal(manifest.source.kind, "human-made");
+    assert.equal(manifest.source.mediaType, "audio/wav");
+    assert.equal(manifest.review, undefined);
+  } finally {
+    project.close();
+  }
+});
+
 test("a WAV sfx and ambience stage with no key, pass their exact checks, pick with one pick --batch confirmation into the audio hand-off and are credited with their declared origin", async () => {
   const project = tempProject();
   try {

@@ -1,9 +1,9 @@
 /**
- * The undo journal of a write that must leave every file as it was when it fails (`library adopt`,
- * docs/library.md): each file is read before it is first written, then written through any
+ * The undo journal of a hand-off that must leave every file as it was when it fails
+ * (docs/library.md): each file is read before it is first written, then, for adopt, written through any
  * symbolic link to its real path, and `restore` puts back each file written: its earlier bytes and
- * permission bits, its removal (with the folders made for it) when it was new, or the dangling
- * symbolic link it was.
+ * permission bits, its removal (with the folders made for it) when it was new, or the symbolic
+ * link it was.
  */
 import {
   chmod,
@@ -26,7 +26,7 @@ interface Snapshot {
   real: string;
   /** The earlier bytes and permission bits, or undefined when the file was not there. */
   before?: { bytes: Uint8Array; mode: number };
-  /** The target of a dangling symbolic link at `path`, which a write replaces and `restore` remakes. */
+  /** The target of a symbolic link at `path`, which a write replaces and `restore` remakes. */
   link?: string;
   /** The folders a write of a new file makes, deepest first. */
   made: string[];
@@ -80,6 +80,13 @@ function reason(error: unknown): string {
 }
 
 export class WriteJournal {
+  // An adopt edits the linked file. Ordinary hand-offs rename over the link itself.
+  private readonly followLinks: boolean;
+
+  constructor(followLinks = true) {
+    this.followLinks = followLinks;
+  }
+
   private readonly snapshots = new Map<string, Snapshot>();
   private readonly order: Snapshot[] = [];
 
@@ -94,6 +101,18 @@ export class WriteJournal {
   private async take(path: string): Promise<Snapshot> {
     const known = this.snapshots.get(path);
     if (known) return known;
+    if (!this.followLinks) {
+      const info = await lstat(path).catch((error: unknown) => {
+        if (!absent(error)) throw error;
+        return undefined;
+      });
+      if (info?.isSymbolicLink()) {
+        const link = await readlink(path);
+        const snapshot = { path, real: path, link, made: [], written: false };
+        this.snapshots.set(path, snapshot);
+        return snapshot;
+      }
+    }
     const real = await realOf(path);
     let before: Snapshot["before"];
     try {
@@ -126,7 +145,7 @@ export class WriteJournal {
     return snapshot;
   }
 
-  /** Writes `content` to `path`'s real path (a link stays a link), read first when it was not. */
+  /** Writes `content` to the recorded destination, read first when it was not. */
   async write(path: string, content: string | Uint8Array): Promise<void> {
     const snapshot = await this.take(path);
     if (!this.order.includes(snapshot)) this.order.push(snapshot);

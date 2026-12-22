@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { failureOutcome } from "../../src/commands/result.ts";
+import { PROFILE_PRESETS } from "../../src/init.ts";
 import { pick, writeToTarget } from "../../src/handoff.ts";
 import type { TargetWrite } from "../../src/handoff.ts";
 import { PRESETS } from "../../src/handoff/presets/index.ts";
@@ -33,7 +34,7 @@ import { defaultRoutes } from "../../src/routes.ts";
 import { importSheet, writeFamilies } from "../../src/sheet/import.ts";
 import type { Grouping } from "../../src/sheet/types.ts";
 import type { Provenance, TargetProfile } from "../../src/types.ts";
-import { gitTarget } from "../fixtures/git.ts";
+import { git, gitTarget } from "../fixtures/git.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import {
@@ -278,6 +279,49 @@ async function target(): Promise<string> {
   return mkdtemp(join(tmpdir(), "assetgrove-presets-"));
 }
 
+test("init manifests derive the source kind from provenance for every preset", async () => {
+  for (const [name, preset] of Object.entries(PROFILE_PRESETS)) {
+    const model = name === "model-3d";
+    for (const kind of ["human-made", "generated"]) {
+      const write =
+        cases()[model ? "3d with sidecars and a provenance path" : "embedded provenance"]!();
+      if (model)
+        write.output.fields = {
+          bounds: {},
+          triangles: 12,
+          textureMaxPx: 32,
+          materials: 1,
+          bones: 1,
+          lods: 1,
+        };
+      if (kind === "human-made")
+        write.provenance = {
+          ...provenance,
+          digitalSourceType: DIGITAL_SOURCE_TYPES.human,
+          origin: { kind: "human-made", evidence: "painted by hand" },
+        };
+      const result = await writeToTarget({
+        ...write,
+        profile: preset(),
+        targetDir: await target(),
+      });
+      const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
+      assert.equal(manifest.source.kind, kind, name);
+    }
+  }
+});
+
+test("the default manifest omits review state", async () => {
+  const write = cases()["embedded provenance"]!();
+  const result = await writeToTarget({
+    ...write,
+    profile: PROFILE_PRESETS["sprite-32"]!(),
+    targetDir: await target(),
+  });
+  const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
+  assert.equal(manifest.review, undefined);
+});
+
 test("existing fixtures produce byte-identical manifests through the manifest preset", async () => {
   for (const [name, make] of Object.entries(cases())) {
     const implicit = await target();
@@ -392,6 +436,31 @@ const failingRegistry: PresetRegistry = {
 function failingCheck(profile: TargetProfile): void {
   profile.handoff = [{ preset: "manifest" }, { preset: "ext:fail" }];
 }
+
+test("1329-1 a failed pick restores replaced files and removes new hand-off files", async () => {
+  const { world, runDir } = await stagedPick((profile) => {
+    failingCheck(profile);
+    profile.layout.provenance = "record.json";
+  });
+  const targetDir = realpathSync(world.targetDir);
+  const media = join(targetDir, "assets/source/fern/shelter.png");
+  await mkdir(join(targetDir, "assets/source/fern"), { recursive: true });
+  await writeFile(media, "old media");
+  await writeFile(join(targetDir, "fail.txt"), "staged");
+  git(targetDir, ["add", "fail.txt"]);
+  await writeFile(join(targetDir, "fail.txt"), "working");
+  const status = () => git(targetDir, ["status", "--porcelain", "--untracked-files=all"]);
+  const before = status();
+  await assert.rejects(
+    pick({ runDir, candidateId: "c1", targetDir, registry: failingRegistry }),
+    (error) => failureOutcome(error).error?.code === "handoff_check_failed",
+  );
+  assert.equal(status(), before);
+  assert.equal(await readFile(media, "utf8"), "old media");
+  assert.equal(await readFile(join(targetDir, "fail.txt"), "utf8"), "working");
+  assert.equal(existsSync(join(targetDir, "assets/manifests/fern/shelter.json")), false);
+  assert.equal(existsSync(join(targetDir, "record.json")), false);
+});
 
 test("a preset whose check fails exits 6 handoff_check_failed listing problems, and the validator does not run", async () => {
   const { world, runDir } = await stagedPick(failingCheck);

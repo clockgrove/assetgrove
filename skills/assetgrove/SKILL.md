@@ -85,7 +85,8 @@ Read the one file for the request: it has the steps and the commands' options.
 | Setting up, or their first asset, with no `.assetgrove` folder | [first-run.md](references/first-run.md) |
 | A picture, icon or scene; a character's reference views from photos; a change to one picked | [images.md](references/images.md) |
 | A walk cycle, sprite sheet, missing directions, one bad frame | [animation.md](references/animation.md) |
-| A 3D character or prop | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
+| A `.glb` they made or bought | `stage-source` with a 3D spec ([own-files.md](references/own-files.md#stage-source)) |
+| A 3D character or prop to make | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
 | A sound effect, ambience or music | [sound.md](references/sound.md) |
 | Bringing in a finished strip or grid (`stage-source`), a generated contact sheet (`import`) or another file they have or bought | [own-files.md](references/own-files.md) |
 | Choosing, approving, commenting on or hand-editing an asset; getting it into Godot, Unity, Tiled or Three.js | [pick-and-review.md](references/pick-and-review.md) |

@@ -10,7 +10,8 @@ import { evaluateProjectRules, measuredRuleMedia, type RuleFinding } from "../pr
  * built once, so what rebuild writes is what check compares.
  */
 import { readFileSync, readdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
+import { layoutFor } from "../paths.ts";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Provenance, TargetProfile } from "../types.ts";
@@ -52,9 +53,9 @@ import {
 } from "./credits.ts";
 import type { CreditsAsset } from "./credits.ts";
 import { lfsAccepted, lfsFilters } from "../gitlfs.ts";
-import { MediaMissingError, readMedia } from "./lfs.ts";
+import { MediaMissingError, parseLfsPointer, readMedia } from "./lfs.ts";
 import { type MediaEvidence, measureMedia } from "./media-metadata.ts";
-import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
+import { bibleVersionOfText, judgementOf, madeUnderOtherVersion, withoutBible } from "./stale.ts";
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
@@ -464,6 +465,218 @@ async function layerSetProblems(config: LibraryConfig, assets: Asset[]): Promise
     });
   }
   return problems;
+}
+
+/** Match the same template fields across folders, even when a record omits the extension. */
+function layoutPattern(template: string) {
+  const fields: string[] = [];
+  const parts = template
+    .replaceAll("\\", "/")
+    .replace(/^\.\//, "")
+    .split(/\{\{\s*([\w.-]+)\s*\}\}/);
+  const pattern = parts
+    .map((part, i) => {
+      if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const prior = fields.indexOf(part);
+      if (prior !== -1) return `(?:\\${prior + 1})`;
+      fields.push(part);
+      return part === "output.extension" ? "([^./]+)" : "([^/]+)";
+    })
+    .join("");
+  const matcher = new RegExp(`^${pattern}$`);
+  return {
+    fields,
+    match(path: string) {
+      const match = matcher.exec(path);
+      return match && new Map(fields.map((field, i) => [field, match[i + 1]!]));
+    },
+  };
+}
+
+// With a variable extension the media template can also match arbitrary notes in the project.
+// Check a bounded prefix for binary content when Git does not mark the file as media.
+async function binaryFile(path: string): Promise<boolean> {
+  const file = await open(path, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(4096));
+    const bytes = buffer.subarray(0, bytesRead);
+    if (bytes.includes(0)) return true;
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+      return false;
+    } catch {
+      return true;
+    }
+  } finally {
+    await file.close();
+  }
+}
+
+/** Resolve primary and auxiliary output references using the fields the profile rendered. */
+async function recordReferences(path: string, template: unknown, auxiliary: Set<string>) {
+  const fields = new Map<string, string>();
+  const sidecar = (entry: unknown) => {
+    if (!isRecord(entry) || typeof entry["sha256"] !== "string") return;
+    for (const key of ["path", "contentCredentials"]) {
+      const name = entry[key];
+      if (typeof name === "string") auxiliary.add(name);
+    }
+  };
+  function visit(source: unknown, value: unknown) {
+    if (typeof source === "string") {
+      const field = /^\{\{\s*([\w.-]+)\??\s*\}\}$/.exec(source)?.[1];
+      if (field === "provenance" && isRecord(value)) {
+        const binding = value["binding"];
+        if (isRecord(binding) && typeof binding["mediaSha256"] === "string")
+          fields.set("output.sha256", binding["mediaSha256"]);
+        if (Array.isArray(value["renditions"])) value["renditions"].forEach(sidecar);
+      } else if (field?.startsWith("output.") && isRecord(value)) sidecar(value);
+      else if (field && typeof value === "string") fields.set(field, value);
+    } else if (isRecord(source) && isRecord(value)) {
+      for (const [key, child] of Object.entries(source)) visit(child, value[key]);
+    } else if (Array.isArray(source) && Array.isArray(value)) {
+      source.forEach((child, i) => visit(child, value[i]));
+    }
+  }
+  try {
+    visit(template, JSON.parse((await readText(path)) ?? ""));
+  } catch {
+    // A record we cannot read can still be paired by its layout.
+  }
+  return fields;
+}
+
+/** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
+export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
+  const files = new Map<string, string>();
+  for (const [dir, names] of walk(target)) {
+    for (const name of names) {
+      if (
+        name.startsWith(".") ||
+        name.endsWith(".md") ||
+        name.endsWith(".review.json") ||
+        name === CREDITS_JSON
+      )
+        continue;
+      const path = join(dir, name);
+      files.set(relative(target, path).split(sep).join("/"), path);
+    }
+  }
+  const known = new Set<string>();
+  for (const asset of state.assets) {
+    const resource = asset.card?.parsed.data["resource"];
+    if (typeof resource === "string") known.add(join(asset.dir, resource));
+    for (const annotation of asset.review?.record.annotations ?? []) {
+      if (
+        (annotation["ag:action"] === "pick" || annotation["ag:action"] === "replace") &&
+        typeof annotation.target !== "string"
+      )
+        known.add(join(asset.dir, annotation.target.source));
+    }
+  }
+  const missing = new Map<string, string>();
+  const paired = new Set<string>();
+  const layouts = [
+    profile.layout,
+    ...Object.keys(profile.kinds ?? {})
+      .filter((kind) => profile.kinds?.[kind]?.layout)
+      .map((kind) => layoutFor(profile, kind)),
+  ];
+  const auxiliary = new Set<string>();
+  const hashes = new Map<string, string>();
+  for (const layout of layouts) {
+    const media = layoutPattern(layout.media);
+    const records = [
+      { pattern: layoutPattern(layout.manifest), code: "manifest_without_media" },
+      {
+        pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`),
+        code: "provenance_without_media",
+      },
+    ];
+    const metadata = [];
+    let needHash = false;
+    for (const [name, path] of files) {
+      for (const record of records) {
+        const values = record.pattern.match(name);
+        if (!values) continue;
+        const fields = await recordReferences(
+          path,
+          record.code === "manifest_without_media" ? profile.manifest : "{{provenance}}",
+          auxiliary,
+        );
+        const shared = media.fields.filter((field) => values.has(field));
+        // A layout keyed by content may share no placeholders with its media.
+        if (values.has("output.sha256") && !shared.includes("output.sha256"))
+          shared.push("output.sha256");
+        if (!shared.some((field) => field !== "output.extension")) {
+          for (const field of ["output.path", "spec.assetId", "output.sha256"]) {
+            const value = fields.get(field);
+            if (value !== undefined && (field !== "spec.assetId" || media.fields.includes(field))) {
+              values.set(field, value);
+              shared.push(field);
+              break;
+            }
+          }
+        }
+        if (shared.includes("output.sha256")) needHash = true;
+        metadata.push({ path, code: record.code, values, shared });
+      }
+    }
+    const candidates = new Map<string, Map<string, string>>();
+    for (const [name, path] of files) {
+      if (
+        !within(state.config.root, path) ||
+        auxiliary.has(name) ||
+        records.some((r) => r.pattern.match(name))
+      )
+        continue;
+      const values = media.match(name);
+      if (values) candidates.set(path, values);
+    }
+    const filters = lfsFilters(
+      target,
+      [...candidates.keys()].filter((path) => !known.has(path)),
+    );
+    const present = [];
+    for (const [path, values] of candidates) {
+      if (!known.has(path)) {
+        if (
+          values.has("output.extension") &&
+          !lfsAccepted(filters?.get(path) ?? "unspecified") &&
+          !(await binaryFile(path))
+        )
+          continue;
+        missing.set(path, "media_without_card");
+      }
+      values.set("output.path", relative(target, path).split(sep).join("/"));
+      if (needHash && !values.has("output.sha256")) {
+        let sha = hashes.get(path);
+        if (!sha) {
+          const bytes = await readFile(path);
+          sha = parseLfsPointer(bytes)?.oid ?? sha256Hex(bytes);
+          hashes.set(path, sha);
+        }
+        values.set("output.sha256", sha);
+      }
+      present.push(values);
+    }
+    const indexes = new Map<string, Set<string>>();
+    for (const { path, code, values, shared } of metadata) {
+      const key = (fields: Map<string, string>) =>
+        JSON.stringify(shared.map((field) => fields.get(field)));
+      const index = JSON.stringify(shared);
+      let keys = indexes.get(index);
+      if (!keys) {
+        keys = new Set(present.map(key));
+        indexes.set(index, keys);
+      }
+      if (keys.has(key(values))) paired.add(path);
+      else missing.set(path, code);
+    }
+  }
+  for (const [path, code] of missing) {
+    if (!paired.has(path)) state.problems.push({ file: rel(state.config, path), code });
+  }
 }
 
 /** Compares the records with their projections; collects the problems, layout-only differences and writes. */
@@ -895,6 +1108,7 @@ export interface OtherVersionEntry {
 
 export interface LibraryDrift {
   bibleVersion: string | null;
+  imported: Pick<DriftEntry, "asset" | "file">[];
   /** Every asset whose card's bible differs from the current version (equality, not order). */
   otherVersion: OtherVersionEntry[];
   /** The assets of `otherVersion` judged to need redoing (cached yes answers). */
@@ -914,6 +1128,7 @@ export function bibleVersionOf(path: string): string | undefined {
 }
 
 interface CardData {
+  generated?: unknown;
   resource: string;
   bible?: string;
   kind?: unknown;
@@ -934,7 +1149,8 @@ export function staleSubjects(state: LibraryState, bibleVersion: string): StaleS
     const data = asset.card.parsed.data as unknown as CardData;
     const cardBible = data.bible ?? data.lock?.bible;
     const sha256 = data.lock?.sha256;
-    if (!madeUnderOtherVersion(cardBible, bibleVersion) || sha256 === undefined) continue;
+    if (!madeUnderOtherVersion(cardBible, bibleVersion, data.generated) || sha256 === undefined)
+      continue;
     const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
     const kind = text(data.kind);
     const subject = text(data.subject);
@@ -968,6 +1184,7 @@ export async function libraryDrift(
   bibleVersion: string | undefined,
   cache?: StalenessCache,
 ): Promise<LibraryDrift> {
+  const imported: LibraryDrift["imported"] = [];
   const otherVersion: OtherVersionEntry[] = [];
   const stale: LibraryDrift["stale"] = [];
   const modified: DriftEntry[] = [];
@@ -977,7 +1194,11 @@ export async function libraryDrift(
     const file = rel(state.config, join(asset.dir, data.resource));
     const cardBible = data.bible ?? data.lock?.bible;
     const lock = data.lock?.sha256;
-    if (bibleVersion !== undefined && madeUnderOtherVersion(cardBible, bibleVersion)) {
+    if (withoutBible(cardBible, data.generated)) imported.push({ asset: asset.id, file });
+    if (
+      bibleVersion !== undefined &&
+      madeUnderOtherVersion(cardBible, bibleVersion, data.generated)
+    ) {
       const from = String(cardBible);
       const judgement =
         cache === undefined ? "unjudged" : judgementOf(cache, lock, from, bibleVersion);
@@ -1011,5 +1232,5 @@ export async function libraryDrift(
       modified.push({ asset: asset.id, file, reason: "missing" });
     }
   }
-  return { bibleVersion: bibleVersion ?? null, otherVersion, stale, modified };
+  return { bibleVersion: bibleVersion ?? null, imported, otherVersion, stale, modified };
 }

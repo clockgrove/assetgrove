@@ -148,6 +148,63 @@ async function projections(l: Library): Promise<Record<string, string>> {
   return out;
 }
 
+test("1329-5-804 a dotted asset is independent of a shorter asset id", async () => {
+  const l = await library(["lantern", "lantern.blue"]);
+  for (const suffix of ["md", "review.json"]) await rm(join(dir(l), `lantern.blue.${suffix}`));
+  const result = await l.lib("check");
+  assert.equal(result.code, 6);
+  assert.deepEqual(
+    doc(result)["error"].problems.filter((p: Doc) => p.file.includes("lantern.blue")),
+    [{ file: "lantern.blue.png", code: "media_without_card" }],
+  );
+});
+
+test("1329-5-809 a hash-named manifest needs media with the matching bytes", async () => {
+  const l = await library([]);
+  l.world.profile.layout.manifest = "manifests/{{output.sha256}}.json";
+  await pickStill(l.world, "lantern");
+  await pickStill(l.world, "torch", variantScript);
+  const png = join(dir(l), "lantern.png");
+  const hash = createHash("sha256")
+    .update(await readFile(png))
+    .digest("hex");
+  await rm(png);
+  const result = await l.lib("check");
+  assert.equal(result.code, 6);
+  assert.deepEqual(
+    doc(result)["error"].problems.filter((p: Doc) => p.code === "manifest_without_media"),
+    [{ file: `../../manifests/${hash}.json`, code: "manifest_without_media" }],
+  );
+});
+
+test("1329-5 library check names uncarded media and stranded records across layout folders", async () => {
+  const l = await library(["lantern"]);
+  await writeFile(join(dir(l), "loose.png"), await readFile(join(dir(l), "lantern.png")));
+  await writeFile(join(dir(l), "notes.txt"), "not media");
+  await writeFile(join(dir(l), "lantern.preview.png"), "sidecar");
+  (l.world.profile.manifest as Doc)["preview"] = "{{output.preview}}";
+  await writeFile(l.profile, JSON.stringify(l.world.profile));
+  const manifest = join(l.target, "manifests", "lantern.json");
+  const preview = {
+    path: `${FOLDER}/lantern.preview.png`,
+    sha256: createHash("sha256").update("sidecar").digest("hex"),
+  };
+  await writeFile(manifest, JSON.stringify({ ...JSON.parse(await text(manifest)), preview }));
+  await rm(join(dir(l), "lantern.png"));
+  const result = await l.lib("check");
+  assert.equal(result.code, 6, result.stdout + result.stderr);
+  assert.deepEqual(
+    doc(result)["error"].problems.sort((a: Doc, b: Doc) => a.file.localeCompare(b.file)),
+    [
+      { file: "../../manifests/lantern.json", code: "manifest_without_media" },
+      { file: "lantern.md", code: "machine_field_mismatch" },
+      { file: "lantern.png", code: "media_missing" },
+      { file: "lantern.png.provenance.json", code: "provenance_without_media" },
+      { file: "loose.png", code: "media_without_card" },
+    ],
+  );
+});
+
 test("library check on a library built by picks exits 0, and a missing card, a hand-edited machine field and media not mapped to LFS each exit 6", async () => {
   const l = await library();
   const ok = await l.lib("check");
@@ -346,6 +403,43 @@ test("rebuild rewrites a hand-edited machine field and keeps the person's fields
   const next = await text(card);
   assert.match(next, /^state: pending$/m);
   assert.match(next, /^title: Hand title$/m);
+});
+
+test("drift lists a file staged without a bible separately from version changes", async () => {
+  const l = await library(["lantern"]);
+  const spec = join(l.world.dir, "import.json");
+  await writeFile(spec, JSON.stringify(stillSpec("lamp")));
+  const stage = await cli([
+    "stage-source",
+    "--source",
+    join(dir(l), "lantern.png"),
+    "--spec",
+    spec,
+    ...["--profile", l.profile, "--runs", l.world.runsDir, "--json"],
+  ]);
+  assert.equal(stage.code, 0, stage.stderr);
+  const pick = await cli([
+    ...["pick", "--run", doc(stage)["runDir"], "--candidate", "c1", "--target", l.target, "--json"],
+  ]);
+  assert.equal(pick.code, 0, pick.stderr);
+  const drift = doc(await l.lib("drift", "--bible", join(l.world.bibleDir, "BIBLE.md")));
+  assert.deepEqual(drift["imported"], [{ asset: "lamp", file: "lamp.png" }]);
+  assert.deepEqual(drift["otherVersion"], []);
+  assert.deepEqual(drift["stale"], []);
+});
+
+test("drift compares a generated asset whose bible version is none", async () => {
+  const l = await library([]);
+  l.world.bible.version = "none";
+  await pickStill(l.world, "torch");
+  const bible = join(l.world.dir, "current-bible.json");
+  await writeFile(bible, JSON.stringify({ version: "2" }));
+  const drift = doc(await l.lib("drift", "--bible", bible));
+  assert.deepEqual(drift["imported"], []);
+  assert.deepEqual(
+    drift["otherVersion"].map((s: Doc) => [s.asset, s.bible]),
+    [["torch", "none"]],
+  );
 });
 
 test("a bible version change adds one root-log line on the first write, none on the second, and rebuild keeps it; drift lists assets made under another version and modified ones", async () => {

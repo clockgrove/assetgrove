@@ -11,6 +11,8 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c2 --target ../my-game
 assetgrove lod --run .assetgrove/runs/<run> --candidate c1
 ```
 
+Already have a `.glb`? [Bring it in with `stage-source`](characters-3d.md#bring-in-an-existing-model) for free. A prop can have node animation, such as a windmill turning. Its clips come from the file and appear in the manifest through `{{output.clips?}}`.
+
 ## Contract
 
 Targets read the field names below. Fields may be added, but not renamed. A worked spec is [examples/prop-3d/bench-3d.json](examples/prop-3d/bench-3d.json).

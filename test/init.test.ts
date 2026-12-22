@@ -207,6 +207,16 @@ test("a second run changes nothing and reports done", async () => {
   assert.deepEqual(await snapshot(dir), before);
 });
 
+test("init names the profile for the world or the directory", async () => {
+  for (const world of ["Twin", undefined]) {
+    const dir = tempDir();
+    const result = await cli(world ? initArgs(dir, world) : ["init", "--directory", dir, "--json"]);
+    assert.equal(result.code, 0, result.stderr);
+    const profile = JSON.parse(await readFile(join(dir, ".assetgrove", "profile.json"), "utf8"));
+    assert.equal(profile.name, world ?? basename(dir));
+  }
+});
+
 test("init with only --directory fills and lists its defaults, and naming them writes the same files", async () => {
   const dir = tempDir();
   const first = await cli(["init", "--directory", dir, "--json"]);

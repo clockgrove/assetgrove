@@ -53,6 +53,17 @@ test("measure reports what the options asked for", () => {
   assert.equal(measure(parseGlb(syntheticCharacter())).triangles, 12);
 });
 
+test("morphDefaults measures mesh weights unless the node overrides them", () => {
+  const glb = parseGlb(syntheticCharacter());
+  const mesh = glb.json.meshes![0]!;
+  const primitive = mesh.primitives[0]!;
+  primitive.targets = [{ POSITION: primitive.attributes["POSITION"]! }];
+  mesh.weights = [1];
+  assert.equal(measure(glb).bounds!.max[1], 5);
+  glb.json.nodes![0]!.weights = [0.5];
+  assert.equal(measure(glb).bounds!.max[1], 3.75);
+});
+
 test("renderView is deterministic and draws the model", () => {
   const glb = parseGlb(syntheticCharacter({ clips: CLIPS }));
   const framing = boundsOf(posedPrimitives(glb))!;
