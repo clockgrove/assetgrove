@@ -15,7 +15,7 @@ import { Caller } from "../../src/calls.ts";
 import type { ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
-import { encodePng } from "../../src/image/raster.ts";
+import { encodeReferencePng } from "../../src/image/raster.ts";
 import { loadReference } from "../../src/request.ts";
 import {
   GPT_IMAGE_2_OUTPUT,
@@ -55,7 +55,7 @@ async function requests(
 ) {
   const w = await syntheticWorld();
   const bible = edit(w.bible);
-  writeFileSync(join(w.dir, "style.png"), encodePng(drawSubject(48, 6, [230, 200, 160])));
+  writeFileSync(join(w.dir, "style.png"), encodeReferencePng(drawSubject(48, 6, [230, 200, 160])));
   const style = await loadReference("style.png", "style", w.dir);
   const styleReferences = { operations: ["still", "sheet", "edit"], references: [style] };
   const provider = new ScriptedProvider({
@@ -190,7 +190,7 @@ test("Gemini route: no pixel art or sprite unless the look asks for it; the fram
     assert.match(sent.prompt, /pixel art, 1 px outlines/);
 });
 
-const png = { mediaType: "image/png", bytes: encodePng(drawSubject(8)) };
+const png = { mediaType: "image/png", bytes: encodeReferencePng(drawSubject(8)) };
 const ref = { ...png, role: "prop", path: "p.png", sha256: "p" };
 const scripted = () =>
   new ScriptedProvider({ image: () => ({ images: [png] }), vision: () => ({ text: "" }) });

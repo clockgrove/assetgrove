@@ -1,9 +1,9 @@
-import { writeSettings } from "../fixtures/env.ts";
+import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import { SDK_PACKAGES, StoreError, createS3Adapter } from "@clockgrove/grovestore";
 import type { StoreAdapter } from "@clockgrove/grovestore";
 import { Client } from "@modelcontextprotocol/client";
@@ -41,6 +41,10 @@ const registeredSecret = (): boolean =>
   }).includes("S3_SECRET");
 
 const cleanups: Array<() => void> = [];
+// Unsigned picks of one fixture are the same bytes, so a pin or a cached copy from one test would
+// answer for the next.
+beforeEach(() => rm(join(stateDir, "storage"), { recursive: true, force: true }));
+
 afterEach(() => {
   while (cleanups.length) cleanups.pop()!();
 });

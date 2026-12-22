@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { satisfies } from "semver";
+import { BYTE_GUARD } from "./test.ts";
 import manifest from "../package.json" with { type: "json" };
 
 /** Pendulum can launch pnpm on the system Node while its requested Node is installed by mise. */
@@ -113,7 +114,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
         continue;
       }
     }
-    const args = ["--conditions=assetgrove-source", "--test", ...run.files];
+    const args = ["--conditions=assetgrove-source", BYTE_GUARD, "--test", ...run.files];
     failed ||= spawnSync(node, args, { cwd: run.pack, stdio: "inherit" }).status !== 0;
   }
   process.exit(failed ? 1 : 0);

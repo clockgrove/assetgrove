@@ -7,6 +7,7 @@
  * absolute paths itself.
  */
 import { posix, relative, resolve, sep } from "node:path";
+import { AUDIO_KINDS } from "./audio/profile.ts";
 import { InputError } from "./errors.ts";
 import { DEFAULT_HANDOFF } from "./handoff/presets/index.ts";
 import { lookup } from "./template.ts";
@@ -113,10 +114,31 @@ export function embedsProvenance(template: unknown): boolean {
   return false;
 }
 
-/** The shared layout with this kind's media and optional manifest override. */
-export function layoutFor(profile: TargetProfile, kind: string): TargetProfile["layout"] {
+/**
+ * The shared layout with this kind's media and optional manifest override. A sound has no animation
+ * family: given its spec, a layout that names one uses the asset id, so one layout serves every kind.
+ */
+export function layoutFor(
+  profile: TargetProfile,
+  of: string | Pick<AssetSpec, "kind" | "assetId" | "animationFamily" | "fields">,
+): TargetProfile["layout"] {
+  const kind = typeof of === "string" ? of : of.kind;
   const override = profile.kinds?.[kind]?.layout;
-  return override === undefined ? profile.layout : { ...profile.layout, ...override };
+  const layout = override === undefined ? profile.layout : { ...profile.layout, ...override };
+  if (
+    typeof of === "string" ||
+    !(AUDIO_KINDS as readonly string[]).includes(kind) ||
+    (of.animationFamily ?? of.fields?.["animationFamily"]) !== undefined
+  )
+    return layout;
+  return Object.fromEntries(
+    Object.entries(layout ?? {}).map(([key, value]) => [
+      key,
+      typeof value === "string"
+        ? value.replace(/\{\{\s*spec\.animationFamily\s*\}\}/g, "{{spec.assetId}}")
+        : value,
+    ]),
+  ) as TargetProfile["layout"];
 }
 
 /**
@@ -204,7 +226,7 @@ export function checkSpecValues(profile: TargetProfile, spec: AssetSpec): void {
       for (const [key, item] of Object.entries(template)) check(`${field}.${key}`, item);
     }
   };
-  const layout = layoutFor(profile, spec.kind) as Partial<TargetProfile["layout"]> | undefined;
+  const layout = layoutFor(profile, spec) as Partial<TargetProfile["layout"]> | undefined;
   for (const key of ["media", "manifest", "provenance"] as const) {
     if (typeof layout?.[key] === "string") {
       const overridden =
@@ -234,7 +256,7 @@ export function checkSpecValues(profile: TargetProfile, spec: AssetSpec): void {
  */
 export function checkLayout(profile: TargetProfile, spec: AssetSpec): void {
   checkSpecValues(profile, spec);
-  const layout = layoutFor(profile, spec.kind) as Partial<TargetProfile["layout"]> | undefined;
+  const layout = layoutFor(profile, spec) as Partial<TargetProfile["layout"]> | undefined;
   if (typeof layout?.media !== "string" || typeof layout.manifest !== "string") return;
   const context = {
     spec: { ...spec.fields, ...spec },

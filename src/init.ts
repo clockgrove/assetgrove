@@ -7,7 +7,7 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
-import { AUDIO_KINDS, EBU_R128_REFERENCE } from "./audio/profile.ts";
+import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
@@ -71,17 +71,6 @@ function spriteProfile(size: number, crisp: boolean): TargetProfile {
       : { alpha: { mode: "soft" }, color: { rule: "full" }, edges: "antialiased" },
     values: { creator: "" },
     frames: { width: size, height: size, maxEdge: size * 8, durationMs: 250 },
-    kinds: Object.fromEntries(
-      AUDIO_KINDS.map((kind) => [
-        kind,
-        {
-          layout: {
-            media: "assets/source/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
-            manifest: "assets/source/{{spec.assetId}}/{{spec.assetId}}.manifest.json",
-          },
-        },
-      ]),
-    ),
     layout: {
       media: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.{{output.extension}}",
       manifest: "assets/manifests/{{spec.assetId}}/{{spec.animationFamily}}.json",

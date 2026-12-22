@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fileAdapter, STORE_ERROR_KINDS, StoreError } from "@clockgrove/grovestore";
 import type { StoreAdapter } from "@clockgrove/grovestore";
@@ -37,6 +37,10 @@ function publicSettings(): void {
     storage: { repositories: { "git.example.test/studio/game": "public" } },
   });
 }
+
+// Unsigned picks of one fixture are the same bytes, so a pin or a cached copy from one test would
+// answer for the next.
+beforeEach(() => rm(join(stateDir, "storage"), { recursive: true, force: true }));
 
 test("an asset is private when its terms withhold redistribution, Git ignores its media, and its level only gets stricter", async () => {
   const open = await target("yes");

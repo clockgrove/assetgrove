@@ -351,12 +351,6 @@ test("actual override paths cannot follow a symlink outside the library", async 
   }
 });
 
-test("init profile presets override only sprite layouts for audio", () => {
-  for (const [name, preset] of Object.entries(PROFILE_PRESETS)) {
-    const kinds = preset().kinds;
-    if (name.startsWith("sprite-")) {
-      assert.deepEqual(Object.keys(kinds!).sort(), ["ambience", "music", "sfx"]);
-      for (const kind of Object.values(kinds!)) assert.ok(kind.layout);
-    } else assert.equal(kinds, undefined);
-  }
+test("init profile presets write no kind layout override", () => {
+  for (const preset of Object.values(PROFILE_PRESETS)) assert.equal(preset().kinds, undefined);
 });
