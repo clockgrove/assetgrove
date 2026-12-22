@@ -11,8 +11,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Budget } from "../../src/budget.ts";
 import { Caller } from "../../src/calls.ts";
+import { raster } from "../../src/extension/helpers.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import { createRaster, encodeModelPng, encodePng } from "../../src/image/raster.ts";
+import { encodeModelPng, encodePng, encodeReferencePng } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
 import { HANDEDNESS_OPERATION, defaultRoutes } from "../../src/routes.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
@@ -32,9 +33,9 @@ test("a run resumed from a journal of level-9 crops pays again for those calls a
     vision: () => ({ text: "" }),
     decide: () => (calls++, { answer: { type: "boolean", probability: 0.1 }, costUsd: 0.01 }),
   });
-  const crop = createRaster(64, 64);
+  const crop = raster.create(64, 64);
   crop.data.forEach((_, i) => (crop.data[i] = (i * 7919) % 251));
-  const file = reference(encodePng(createRaster(8, 8)), "turnaround.png");
+  const file = reference(encodePng(raster.create(8, 8)), "turnaround.png");
   const run = (encode: (r: typeof crop) => Uint8Array) =>
     withRunScope({ journal: new Journal(dir, "r-0123456789abcdef") }, async () => {
       const caller = new Caller({
@@ -51,8 +52,10 @@ test("a run resumed from a journal of level-9 crops pays again for those calls a
         question,
       );
     });
-  await run(encodePng); // the journal as a run as an earlier run wrote it
+  await run(encodeReferencePng);
   assert.equal(calls, 2);
+  await run(raster.encodePng);
+  assert.equal(calls, 2, "extension decisions reuse pre-compression references");
   await run(encodeModelPng); // resumed after it: the crop's bytes, so its key, changed
   assert.equal(calls, 3, "only the crop's call is paid again; the file's is reused");
   await run(encodeModelPng);
