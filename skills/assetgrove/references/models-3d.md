@@ -2,6 +2,10 @@
 
 Read this for a 3D character or prop, or to rig, simplify or repaint one. Write the spec from [specs-3d.md](specs-3d.md). `stage`'s options are in [images.md](images.md#stage). Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
+## Bring in a model they have
+
+Use [`stage-source`](own-files.md#stage-source) with `--source <file>.glb`, a `character-3d` or `prop-3d` spec and the `model-3d` profile preset. [Record its origin](own-files.md#record-where-it-came-from). Skip references, provider setup and detail levels. Show the measured dimensions and turntable renders before asking them to pick.
+
 ## Make one
 
 1. **Profile.** 3D needs a `model3d` section: `init --profile-preset model-3d` writes it.

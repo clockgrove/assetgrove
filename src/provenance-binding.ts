@@ -78,6 +78,50 @@ export interface NamedProvenance {
 // Defined beside canonicalJson so a hand-off preset reads it without this module's imports.
 export { callsSha256 };
 
+function checkMarkedCalls(
+  media: NamedProvenance["media"],
+  record: Provenance,
+  callCount: string,
+  refuse: (why: string) => ProvenanceError,
+) {
+  const markedCalls = markRead(() => readMarkedCallsSha256(media.bytes, media.mediaType));
+  if (markedCalls !== undefined && markedCalls !== callsSha256(record)) {
+    throw refuse(
+      `its ${callCount} are not the calls the media's own mark records (its calls sha256 differs)`,
+    );
+  }
+  return markedCalls;
+}
+
+function modelNames(
+  media: NamedProvenance["media"],
+  credentials?: Awaited<ReturnType<typeof credentialsOf>>,
+) {
+  const marked = markRead(() => readMarkedModels(media.bytes, media.mediaType));
+  return [
+    ...new Set(
+      [marked ?? "", ...(credentials?.actions ?? []).map((a) => a.softwareAgent ?? "")]
+        .flatMap((text) => text.split(";"))
+        .map((m) => m.trim())
+        .filter((m) => m !== ""),
+    ),
+  ];
+}
+
+/** A supplied GLB has no accompanying record. Its new empty call list must account for the mark. */
+export function checkSourceModel(media: NamedProvenance["media"], record: Provenance): Provenance {
+  const refuse = (why: string) =>
+    new ProvenanceError(
+      `refused: stage-source cannot record ${media.path} as a supplied model: ${why}`,
+    );
+  checkMarkedCalls(media, record, "0 model calls", refuse);
+  const names = modelNames(media);
+  if (names.length > 0) {
+    throw refuse(`its mark names ${names.join(", ")} but the source record has no model calls`);
+  }
+  return madeOutside(record, media, undefined);
+}
+
 /**
  * The record, checked as the record of the media against the evidence outside the file (the
  * media's mark and content credentials, and the library review record and run record beside the
@@ -106,12 +150,7 @@ export async function checkProvenance(
   const callCount = `${calls.length} model call${calls.length === 1 ? "" : "s"}`;
 
   // The media's own mark: the calls sha256 a hand-off or fix-frame wrote.
-  const markedCalls = markRead(() => readMarkedCallsSha256(media.bytes, media.mediaType));
-  if (markedCalls !== undefined && markedCalls !== callsSha256(record)) {
-    throw refuse(
-      `its ${callCount} are not the calls the media's own mark records (its calls sha256 differs)`,
-    );
-  }
+  const markedCalls = checkMarkedCalls(media, record, callCount, refuse);
 
   // The library review record beside the media, when it lists these bytes with a provenance.
   const library = await libraryListing(media.path, media.bytes, provenance.bytes);
@@ -150,18 +189,10 @@ export async function checkProvenance(
   // The model names the mark (all a 0.1.0 mark carries) and the content credentials' actions
   // name are each a call's model, or the tool of the sheet an imported strip came from
   // (src/sheet/import.ts).
-  const marked = markRead(() => readMarkedModels(media.bytes, media.mediaType));
   const allowed = new Set<unknown>(calls.map((c) => (c as { model?: unknown })?.model));
   const tool = (record.sheet as { tool?: unknown } | undefined)?.tool;
   if (typeof tool === "string") allowed.add(tool);
-  const names = [
-    ...new Set(
-      [marked ?? "", ...(credentials?.actions ?? []).map((a) => a.softwareAgent ?? "")]
-        .flatMap((text) => text.split(";"))
-        .map((m) => m.trim())
-        .filter((m) => m !== ""),
-    ),
-  ];
+  const names = modelNames(media, credentials);
   const missing = names.filter((m) => !allowed.has(m));
   const plural = (n: string[]) => (n.length === 1 ? "" : "s");
   // A record of no call whose media's mark names its own sheet tool is a strip Assetgrove imported

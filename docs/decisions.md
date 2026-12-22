@@ -1004,6 +1004,10 @@ A GLB can omit fallback geometry or images when an extension is required. Only p
 
 The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
+### A supplied model keeps its original bytes
+
+`stage-source` reads a self-contained `.glb` with the existing model checks and renders turntable views for review. It stages the input bytes because writing a decoded scene back can lose attachment nodes, extras and extensions. For a direct pick, hand-off adds metadata and skips profile compression to preserve these bytes. A supplied prop can animate nodes, so its manifest clips come from the model even though generation makes static props. Size and rig mismatches call for a corrected spec, profile or file. Import never changes the model to fit.
+
 ### Characters are real-time 3D
 
 Characters are rigged real-time 3D models with an animation clip per family. Zoom, lighting and camera come from the game's renderer, and a new animation is a clip on the same rig rather than new art. The 2D path serves props, terrain, effects, UI and targets that use sprites.
@@ -1255,7 +1259,7 @@ The marking module (`src/metadata.ts`) writes the IPTC digital source type and m
 | KTX2            | `ktx-parse`: the XMP packet under the key-value entry `XMP` | `ktx-parse`                           |
 
 - KTX2 has no second reader that runs in Node without a native binary; the test also checks the level data survives.
-- glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`, so the glTF mark is written at the JSON level.
+- glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`. To preserve exact numbers and unknown GLB chunks, we mark only JSON with Node's raw number tokens and copy subsequent chunks unchanged.
 - `writeKtx2Container` writes with `ktx-parse` (2.0.0) and then sets each key-value entry's length from its bytes, so an entry of 256 bytes or more reads back whole whatever length the writer put there; `ktx-parse` reads correctly.
 
 C2PA content credentials are written beside these marks ([below](#c2pa-content-credentials-on-the-cais-webassembly-sdk)).
