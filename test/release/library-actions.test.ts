@@ -3,7 +3,6 @@ import { useSigning } from "../fixtures/signing.ts";
  * A person reviews, approves, adopts hand edits and edits cards (docs/library.md,
  * "Review actions"). These run the real CLI against a still picked into a temporary Git repository.
  */
-import "../fixtures/env.ts";
 import { approve, approveProfile, confirmationsDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
@@ -25,11 +24,12 @@ import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.
 import { loadSettings } from "../../src/settings.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
+import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
 function cli(args: string[]): Promise<Result> {
@@ -81,21 +81,8 @@ async function pickedStill(
 ): Promise<Picked> {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
-  const profile: Partial<TargetProfile> = {
-    layout: {
-      media: "props/{{spec.assetId}}.{{output.extension}}",
-      manifest: manifestLayout,
-    },
-    manifest: {
-      assetId: "{{spec.assetId}}",
-      review: { status: "pending" },
-      contentHash: "{{output.sha256}}",
-      ...manifestFields,
-    },
-  };
-  Object.assign(world.profile, profile);
+  configureStill(world.profile, "props", manifestLayout, manifestFields);
   if (style !== undefined) world.profile.style = style;
-  delete world.profile.validator;
   if (validator !== undefined) {
     // A validator script in the target, approved for its exact command.
     await writeFile(join(world.targetDir, "check.mjs"), validator);
@@ -104,30 +91,14 @@ async function pickedStill(
     };
     approveProfile(world.profile, { targetDir: world.targetDir });
   }
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profilePath = join(world.dir, "profile.json");
-  await writeFile(specPath, JSON.stringify(spec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profilePath, JSON.stringify(world.profile));
-  const staged = await cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profilePath],
-    // The project's runs directory, where adopt finds the run that made the asset.
-    ...["--runs", join(world.targetDir, ".assetgrove/runs"), "--candidates", "1"],
-    ...["--provider-script", passingScript, "--json"],
-  ]);
+  // Adopt looks for the run under the project.
+  const runs = join(world.targetDir, ".assetgrove/runs");
+  const staged = await cli(await stageArgs(world, spec, runs));
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const runDir = doc(staged)["runDir"] as string;
   const pick = await pickCommand([
     "pick",
-    "--run",
-    runDir,
-    "--candidate",
-    "c1",
-    "--target",
-    world.targetDir,
-    "--json",
+    ...["--run", runDir, "--candidate", "c1", "--target", world.targetDir, "--json"],
   ]);
   assert.equal(pick.code, 0, pick.stdout + pick.stderr);
   const dir = join(world.targetDir, "props");
