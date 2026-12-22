@@ -37,34 +37,16 @@ test("status lists stage previews until a pick into another folder names its des
   await writeFile(spec, JSON.stringify(shelterSpec));
   await writeStyleBible(bible, world.bible);
   const stage = await cli([
-    "stage",
-    "--spec",
-    spec,
-    "--bible",
-    bible,
-    "--profile",
-    profile,
-    "--runs",
-    runs,
-    "--candidates",
-    "1",
-    "--provider-script",
-    script,
-    "--json",
+    ...["stage", "--spec", spec, "--bible", bible, "--profile", profile, "--runs", runs],
+    ...["--candidates", "1", "--provider-script", script, "--json"],
   ]);
   assert.equal(stage.code, 0, stage.stdout);
   const { runDir, runId, previews } = JSON.parse(stage.stdout);
   assert.ok(previews.length > 0);
   assert.deepEqual((await status()).openRuns[0].previews, previews);
   const pick = await cli([
-    "pick",
-    "--run",
-    runDir,
-    "--candidate",
-    "c1",
-    "--target",
-    target,
-    "--json",
+    ...["pick", "--run", runDir, "--candidate", "c1"],
+    ...["--target", target, "--json"],
   ]);
   assert.equal(pick.code, 0, pick.stdout);
   const after = await status();
