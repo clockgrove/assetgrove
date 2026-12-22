@@ -182,6 +182,7 @@ const slice: OperationImpl = ([item], p) => {
 function figureHash(figure: SlicedFigure): string {
   const h = createHash("sha256");
   h.update(`figure ${figure.crop.width}x${figure.crop.height} ${toHex(figure.background)}\n`);
+  if (figure.usesBackgroundColour === false) h.update("transparent background\n");
   h.update(figure.mask);
   if (figure.excluded) h.update("excluded\n").update(figure.excluded);
   return h.digest("hex");
@@ -195,7 +196,11 @@ const matte: OperationImpl = ([item], p, { style }) => {
   // hash. Any other image (generated, hand-made, or changed since slicing) is one figure: every
   // pixel away from its border colour is kept, however small or detached.
   const figure = it.figure ?? wholeImageFigure(it.raster, p["sliceTolerance"] as number);
-  const matted = matteFigure(figure, style, options);
+  // A crop can miss the sheet’s transparency or contain a translucent marking on a solid sheet.
+  const matted = matteFigure(figure, style, {
+    ...options,
+    checkBackgroundColour: it.figure?.usesBackgroundColour,
+  });
   return {
     items: [
       derive(it, matted.image, {

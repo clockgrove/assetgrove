@@ -32,6 +32,8 @@ export interface SlicedFigure {
   excluded?: Uint8Array;
   /** The background colour estimated for this figure's cell (or neighbourhood). */
   background: Rgb;
+  /** Whether slicing separated the figure by colour instead of sheet transparency. */
+  usesBackgroundColour?: boolean;
   /** What slicing did to reach this figure, for provenance: crop, label and speck removal. */
   transforms: Transform[];
 }

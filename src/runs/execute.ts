@@ -416,7 +416,7 @@ export async function executeRun(options: {
    * effect can be lost (a deleted index) or its answer can age (a query over a changed index). The
    * journal still answers every call it holds, so nothing is paid twice.
    */
-  replayFinished?: boolean;
+  replayFinished?: boolean | ((stored: Outcome) => Promise<Outcome | undefined>);
 }): Promise<Outcome> {
   const { command, plan, ctx } = options;
   if (plan.forecastUsd > plan.capUsd + 1e-9)
@@ -473,13 +473,14 @@ export async function executeRun(options: {
   try {
     const runId = runIdOfDir(plan.runDir);
     const previous = readRunState(plan.runDir);
-    if (
-      previous?.status === "finished" &&
-      previous.outcome !== undefined &&
-      options.replayFinished !== false
-    ) {
-      // A finished request is returned as it ended: no provider call, no ledger entry.
-      const stored = previous.outcome;
+    const saved = previous?.status === "finished" ? previous.outcome : undefined;
+    let stored: Outcome | undefined;
+    if (saved && options.replayFinished !== false) {
+      stored = { exitCode: saved.exitCode, fields: saved.fields, human: saved.human };
+      if (typeof options.replayFinished === "function")
+        stored = await options.replayFinished(stored);
+    }
+    if (stored) {
       if (stored.fields["archiveFailures"])
         ctx.log(`Run archive incomplete: retry with runs push ${runId}`);
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
@@ -491,9 +492,8 @@ export async function executeRun(options: {
       );
       const previews = listed ? previewFields(await runPreviews(plan.runDir)) : {};
       return {
-        exitCode: stored.exitCode,
+        ...stored,
         fields: { ...kept, ...runFields(plan, true), ...previews },
-        human: stored.human,
       };
     }
     // Before the first reservation and on every resume: no confirmation, no run (exit 8).

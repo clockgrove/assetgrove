@@ -4,7 +4,7 @@ import { approve, approveProfile, useAttended, writeSettings } from "../fixtures
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -23,6 +23,9 @@ import {
   GROUPING_PLAN_PROMPT_BYTES,
 } from "../../src/sheet/group.ts";
 import { cli as kitCli } from "../../src/testing/index.ts";
+import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { readImport, writeImport } from "../../src/sheet/import.ts";
+import { matteChecks } from "../../src/sheet/matte.ts";
 import { syntheticSheet } from "../fixtures/sheet.ts";
 import {
   shelterSpec,
@@ -497,6 +500,105 @@ test("no command takes a routes file: --routes is invalid_input", async () => {
     assert.equal(doc(r)["error"].code, "invalid_input");
     assert.match(doc(r)["error"].message, /--routes/);
   }
+});
+
+test("import rebuilds a deleted staging directory on an identical request", async () => {
+  const { world } = await files();
+  const sheet = join(world.dir, "sheet.png");
+  await writeFile(sheet, syntheticSheet().png);
+  const args = [
+    "import",
+    ...["--sheet", sheet, "--profile", join(world.dir, "profile.json")],
+    ...["--asset", "fern", "--tool", "synthetic", "--no-propose"],
+    ...["--digital-source-type", "digitalCreation", "--imports", join(world.dir, "imports")],
+    ...["--runs", world.runsDir, "--json"],
+  ];
+  const first = await kitCli(args);
+  assert.equal(first.code, 0, first.stdout + first.stderr);
+  const { importDir, frames } = doc(first);
+  const bytes = await readFile(join(importDir, frames[0].file));
+  assert.equal(doc(await kitCli(args)).reused, true);
+  await rm(importDir, { recursive: true });
+  const rebuilt = await kitCli(args);
+  assert.equal(rebuilt.code, 0, rebuilt.stdout + rebuilt.stderr);
+  assert.deepEqual(await readFile(join(doc(rebuilt).importDir, frames[0].file)), bytes);
+});
+
+async function legacyImport(transparent: boolean) {
+  const { world } = await files();
+  const image = createRaster(256, 64);
+  const sheet = join(world.dir, "sheet.png");
+  const profile = join(world.dir, "profile.json");
+  if (!transparent) {
+    for (let i = 0; i < image.data.length; i += 4) image.data.set([250, 250, 250, 255], i);
+    const style = { color: { rule: "palette", palette: ["#fafafa", "#5a3c28"] } };
+    await writeFile(profile, JSON.stringify({ ...world.profile, style }));
+  }
+  for (let c = 0; c < 4; c++)
+    for (let y = 8; y < 56; y++)
+      for (let x = 16; x < 48; x++) {
+        const edge = Math.min(y - 8, 55 - y, x - 16, 47 - x) < (transparent ? 1 : 3);
+        const rim = transparent ? 0 : 190;
+        setPixel(image, x + c * 64, y, edge ? [rim, rim, rim, 255] : [90, 60, 40, 255]);
+      }
+  await writeFile(sheet, encodePng(image));
+  const args = [
+    "import",
+    ...["--sheet", sheet, "--profile", profile, "--asset", "fern", "--tool", "synthetic"],
+    ...["--no-propose", "--digital-source-type", "digitalCreation"],
+    ...["--imports", join(world.dir, "imports"), "--runs", world.runsDir, "--json"],
+  ];
+  const result = await kitCli(args);
+  assert.equal(result.code, transparent ? 0 : 5, result.stdout);
+  const { importDir, runDir, grouping } = doc(result);
+  const record = await readImport(importDir);
+  // Recreate the old matte measurements and successful state written despite failed checks.
+  if (transparent) {
+    for (const frame of record.frames) {
+      frame.quality.haloPixels = frame.quality.edgePixels;
+      frame.quality.haloFraction = 1;
+      frame.checks = matteChecks(frame.quality);
+    }
+    await writeImport(importDir, record);
+  }
+  const path = join(runDir, "state.json");
+  const state = JSON.parse(await readFile(path, "utf8"));
+  const fields = { ...record, importDir, grouping };
+  const outcome = { exitCode: 0, fields, human: "" };
+  await writeFile(path, JSON.stringify({ ...state, status: "finished", exitCode: 0, outcome }));
+  return { args, importDir, grouping };
+}
+
+test("import refreshes legacy transparent halo failures and preserves grouping edits", async () => {
+  const { args, importDir, grouping } = await legacyImport(true);
+  const file = join(importDir, "grouping.json");
+  const edited = JSON.stringify({ ...grouping, notes: "edited by hand" });
+  await writeFile(file, edited);
+  const replay = await kitCli(args);
+  assert.equal(replay.code, 0, replay.stdout);
+  assert.equal(doc(replay).importDir, importDir);
+  const record = await readImport(importDir);
+  assert.equal(record.frames.length, 4);
+  assert.deepEqual(doc(replay).frames, record.frames);
+  for (const frame of record.frames) {
+    assert.equal(frame.quality.haloPixels, 0);
+    assert.equal(frame.checks.find((c) => c.check === "halo")?.passed, true);
+  }
+  assert.equal(await readFile(file, "utf8"), edited);
+});
+
+test("import refuses legacy successful runs with opaque residue", async () => {
+  const { args, importDir } = await legacyImport(false);
+  const replay = await kitCli(args);
+  assert.equal(replay.code, 5, replay.stdout);
+  assert.equal(doc(replay).error.code, "qa_found_nothing");
+  assert.deepEqual(
+    doc(replay).failed,
+    (await readImport(importDir)).frames.map((f) => ({
+      frame: f.id,
+      checks: f.checks.filter((c) => !c.passed),
+    })),
+  );
 });
 
 test("import of a sheet that is not an image is invalid_input", async () => {

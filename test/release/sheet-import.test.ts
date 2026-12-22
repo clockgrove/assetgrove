@@ -983,6 +983,10 @@ async function importStrip(outline: number, hidden: number): Promise<void> {
         const c = x > 10 + f && x < 21 - f && y > 2 && y < 29 ? 0x80 : outline;
         setPixel(sheet, f * 32 + x, y, [c, c, c, 255]);
       }
+  await checkStrip(sheet, painterlyProfile());
+}
+
+async function checkStrip(sheet: ReturnType<typeof createRaster>, profile: TargetProfile) {
   const { importsDir, targetDir } = await dirs();
   const { record, importDir } = await importSheet({
     digitalSourceType: "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
@@ -990,12 +994,13 @@ async function importStrip(outline: number, hidden: number): Promise<void> {
     sheetPath: "strip.png",
     tool: "script",
     assetId: "fern",
-    profile: painterlyProfile(),
+    profile,
     importsDir,
     slice: { count: 4 },
   });
   assert.equal(record.frames.length, 4);
   for (const frame of record.frames) {
+    assert.equal(frame.checks.find((c) => c.check === "halo")?.passed, true);
     assert.ok(
       frame.checks.every((c) => c.passed),
       JSON.stringify(frame.checks),
@@ -1024,6 +1029,32 @@ test("a sheet with transparency takes it as its background, though its figures t
 test("a transparent sheet's outline in the colour its transparent pixels store is figure, not halo", async () => {
   await importStrip(0x20, 0x20); // alpha bleed: the outline's colour stored under transparency
   await importStrip(0, 0); // a black outline over transparent black
+});
+
+test("outlined transparent sprites pass halo and write under default and 16-colour rules", async () => {
+  const palette = [
+    "#141018",
+    ...Array.from({ length: 15 }, (_, i) => `#${((i + 1) * 16).toString(16).repeat(3)}`),
+  ];
+  for (const [outline, profile] of [
+    [[0, 0, 0], { ...painterlyProfile(), style: { alpha: { mode: "soft" } } }],
+    [
+      [20, 16, 24],
+      {
+        ...pixelArtProfile(),
+        style: { alpha: { mode: "binary" }, color: { rule: "palette", palette } },
+      },
+    ],
+  ] as const) {
+    const sheet = createRaster(128, 32);
+    for (let f = 0; f < 4; f++)
+      for (let y = 6; y < 26; y++)
+        for (let x = 6; x < 26; x++) {
+          const edge = x === 6 || x === 25 || y === 6 || y === 25;
+          setPixel(sheet, f * 32 + x, y, edge ? [...outline, 255] : [128, 128, 128, 255]);
+        }
+    await checkStrip(sheet, profile);
+  }
 });
 
 test("a family that states its frame size and frame time keeps its pixels and hands off at them", async () => {
