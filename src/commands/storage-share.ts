@@ -92,8 +92,9 @@ export async function sharePlan(args: ShareArgs, ctx: RunContext) {
   const scheme = storeScheme(resolved.uri);
   if (scheme !== "s3" && scheme !== "az" && scheme !== "gs") unsupported(store);
   requireSasPermissions(settings, ["share"], ctx.env);
-  const googleIdentity = scheme === "gs" && credentialSourceOf(settings).kind === "identity";
-  remaining(until, googleIdentity ? 43200 : MAX_SECONDS);
+  const relativeExpiry =
+    (scheme === "gs" || scheme === "az") && credentialSourceOf(settings).kind === "identity";
+  remaining(until, scheme === "gs" && relativeExpiry ? 43200 : MAX_SECONDS);
   checkStoreEnvironment(ctx);
   const details = { asset, version, sha256: file.sha256, level, store, size: file.size, until };
   const body = { command: "storage share", target, profile, uri: resolved.uri, ...details };
@@ -113,7 +114,7 @@ export async function sharePlan(args: ShareArgs, ctx: RunContext) {
     question: "Expose private media with a review link?",
     summary: `Expose private media to anyone with the link: ${asset} version ${version}, ${file.size} bytes from ${store} (${resolved.uri}) until ${until}`,
   };
-  return { request, details, resolved, root: state.config.root };
+  return { request, details, resolved, relativeExpiry, root: state.config.root };
 }
 
 export const storageShareCommand = defineCommand<ShareArgs>({
@@ -176,7 +177,13 @@ credential can shorten. --list shows local records of unexpired links without UR
     await requireConfirmation(request, gate, { person: true, undelegated: true });
     const lock = acquireLibraryLock(root, stateDir);
     try {
-      const { request: current, details, resolved, root: currentRoot } = await sharePlan(args, ctx);
+      const {
+        request: current,
+        details,
+        resolved,
+        relativeExpiry,
+        root: currentRoot,
+      } = await sharePlan(args, ctx);
       if (currentRoot !== root || current.id !== request.id)
         throw new PlanChangedError("the share details changed during confirmation");
       // GroveStore checks the object before signing the relative lifetime. Bound the
@@ -191,12 +198,20 @@ credential can shorten. --list shows local records of unexpired links without UR
         },
       });
       if (!store.share) unsupported(details.store);
-      const link = await store
-        .share(details.sha256, { expiresInS: remaining(details.until) })
-        .catch((error) => {
+      const share = store.share.bind(store);
+      const sign = (expiresInS: number) =>
+        share(details.sha256, { expiresInS }).catch((error) => {
           throw storeErrorOf(error);
         });
-      // Federated cloud signers take only a relative lifetime after checking the object.
+      const started = Date.now();
+      let link = await sign(remaining(details.until));
+      if (relativeExpiry && link.expiresAt > deadline) {
+        // Identity signers start the lifetime after lookup. Budget the observed delay
+        // for one more lookup and still check the actual expiry before disclosure.
+        const now = Date.now();
+        const shorter = Math.floor((deadline.getTime() - now - (now - started)) / 1000);
+        if (shorter > 0) link = await sign(shorter);
+      }
       if (link.expiresAt > deadline)
         throw new StorageError("storage_failed", "Cannot share beyond the confirmed expiry", [], {
           store: details.store,
