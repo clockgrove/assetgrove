@@ -146,7 +146,7 @@ const transparencyOf = new WeakMap<Raster, boolean>();
  * Whether a sheet has real transparency: any pixel below the alpha threshold. Its background is
  * then transparency, whatever colour its border pixels are (a figure may touch the border).
  */
-function hasTransparency(sheet: Raster): boolean {
+export function hasTransparency(sheet: Raster): boolean {
   let known = transparencyOf.get(sheet);
   if (known === undefined) {
     known = false;
@@ -575,6 +575,7 @@ function build(
     mask,
     excluded: excludedMask(mask, fg, box),
     background: bg.colour,
+    usesBackgroundColour: bg.usesColour,
     transforms,
   };
 }

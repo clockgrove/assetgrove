@@ -141,7 +141,7 @@ test("import --frames refuses a sheet that slices into another count (exit 2)", 
   assert.match(doc.error.message, /found 16 figures on the sheet where 17 are asked for/);
 });
 
-async function opaqueImport(extra: string[] = []) {
+async function opaqueImport(extra: string[] = [], interiorAlpha = 255) {
   const root = await mkdtemp(join(tmpdir(), "assetgrove-cli-"));
   // The palette maps each figure's pale edge back to the opaque background colour.
   const sheet = createRaster(256, 64);
@@ -152,6 +152,7 @@ async function opaqueImport(extra: string[] = []) {
         const rim = y < 11 || y >= 53 || x < 19 || x >= 45;
         sheet.data.set(rim ? [190, 190, 190, 255] : [90, 60, 40, 255], (y * 256 + c * 64 + x) * 4);
       }
+  sheet.data[(24 * sheet.width + 32) * 4 + 3] = interiorAlpha;
   await writeFile(join(root, "sheet.png"), encodePng(sheet));
   const style = { color: { rule: "palette", palette: ["#fafafa", "#5a3c28"] } };
   await writeFile(join(root, "profile.json"), JSON.stringify({ ...syntheticProfile(), style }));
@@ -189,6 +190,14 @@ test("import --max-halo sets the matte checks' limit for a style whose figures c
     assert.match(halo.reason, /the limit is 100\.00%/);
   }
   assert.equal(relaxed.steps.find((s) => s.op === "matte")?.params?.["maxHaloFraction"], 1);
+});
+
+test("import detects opaque residue despite a partially transparent interior pixel", async () => {
+  const { code, stdout } = await opaqueImport([], 254);
+  assert.equal(code, 5);
+  const { frames } = JSON.parse(stdout);
+  assert.equal(frames[0].quality.haloPixels, 164);
+  assert.equal(frames[0].checks.find((c: { check: string }) => c.check === "halo").passed, false);
 });
 
 test("import reports failed checks by frame", async () => {
