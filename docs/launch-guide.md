@@ -154,7 +154,7 @@ What each asset carries:
 | Where                     | What                                                                                                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<media>.provenance.json` | Calls, route, prompt, parameters, reference hashes, request IDs, cost, provider terms and their date, output grant, transform steps, source-type declaration, confirmation |
-| The media file            | The IPTC digital source type and models, and optional C2PA credentials where supported ([disclosure.md](disclosure.md#the-marks))                            |
+| The media file            | The IPTC digital source type and models, and optional C2PA credentials where supported ([disclosure.md](disclosure.md#the-marks))                                          |
 | `<assetId>.md` (the card) | `origin` (`ai-generated`, `human-made`, `third-party` or `unknown`), the supplied evidence, source and licence, `state`, `version`, `license` and `lock`                   |
 | `<assetId>.review.json`   | Every version by sha256, every note, request, resolution and approval                                                                                                      |
 | `assets/manifests/…json`  | The file the game reads: here the IPTC digital source type and, for third-party art, the supplier's origin record                                                          |

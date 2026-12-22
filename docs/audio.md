@@ -29,7 +29,7 @@ Targets read the field names below. Fields may be added, never renamed.
 
 | Field                                  | Value                                                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `output.path`, `output.sha256`         | the WAV master, as written into the library (marked, optionally signed)                                                                                                                                        |
+| `output.path`, `output.sha256`         | the WAV master, as written into the library (marked, optionally signed)                                                                                                                                |
 | `output.mediaType`                     | `audio/wav`                                                                                                                                                                                            |
 | `output.sampleRate`, `output.channels` | the master's                                                                                                                                                                                           |
 | `output.frames`, `output.durationS`    | the master's length in frames, and in seconds (`frames / sampleRate`)                                                                                                                                  |
@@ -52,7 +52,7 @@ Each entry of `output.renditions`:
 | `recipe`                                 | the steps from the master, each `{ op, params }` with every setting resolved                                         |
 | `encoder`                                | `{ name, version, vendor, license }`; AAC adds `sha256`, the FFmpeg executable's                                     |
 | `tool`                                   | AAC only: the approved FFmpeg run, `{ kind: "tool", tool: "audio:ffmpeg", hash, method }`                            |
-| `contentCredentials`                     | Signed Ogg renditions: the C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)           |
+| `contentCredentials`                     | Signed Ogg renditions: the C2PA sidecar manifest, beside it as `<file name>.c2pa` (`theme.opus.c2pa`)                |
 
 The hand-off's provenance lists the same entries under `renditions`, whether or not the manifest names `output.renditions`.
 
