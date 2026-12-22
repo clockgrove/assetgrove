@@ -133,6 +133,8 @@ With a spec of kind `sprite-strip`, `import --spec` imports the file as a contac
 `stage-source --source <file.aseprite> --spec <spec.json> --profile <profile.json>` renders an Aseprite file as a strip, staged as candidate `c1` of a run. It makes no model call and spends nothing.
 
 - It reads the tag named the spec's `animationFamily`, or every frame when the file has no tags.
+- It keeps the tag's playback direction. Each frame keeps its own duration even if the profile sets a default. Set `frames.durationMs` in the spec to give all frames the same duration.
+- `pick` warns when a hand-off format loses timing or direction. Include `{{output.frames}}` in a manifest template to keep both.
 - Only the normal blend mode is supported, for layers and visible groups; a group must be fully opaque.
 - The canvas must be the spec's `frames` size, else the profile's frame size.
 - Provenance records `editableSource`: path, sha256, tag, frames and durations. An edited file is a new run.

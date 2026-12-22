@@ -1313,6 +1313,8 @@ The `tiled` preset writes and reads its `.tsx` with `fast-xml-parser` 5.12.1 (MI
 
 No maintained library composites Aseprite frames, and the Aseprite tools are a native binary. So layer compositing in `src/source/aseprite.ts` is written here, for the normal blend only. A layer with another blend mode, or a visible group with its own blend mode or partial opacity, is refused rather than drawn wrongly. A hidden layer is not drawn.
 
+The selected frames carry their durations and the tag's direction through hand-off. A spec's explicit `frames.durationMs` overrides the source, but a profile default cannot override the artist's timing. Aseprite JSON writes the tag direction. Atlas animation lists express one cycle in playback order so a ping-pong strip can reuse its cells. A preset that loses timing or direction warns by name so the developer knows which export to change.
+
 ### WAV is read and written by `wavefile`, plus a short scan for `C2PA` chunks
 
 The WAV master carries the AI mark as XMP in a `_PMX` chunk. `wavefile` 11.0.0 (MIT, no dependencies, no native code) reads and writes the WAV and that chunk.
@@ -1404,6 +1406,14 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **The self-check.** Each compressed `.glb` is validated and measured against the uncompressed file, each texture compared by RMSE; a file that differs is refused before anything is written.
 - glTF-Transform drops an image's `uri`, `MSFT_lod` and `asset.generator`; the hand-off restores them.
 
+### Staging checks the original still before decoding
+
+A crop, mask or rotation can discard metadata. So `stage-source` inspects the original first. A single 8-bit PNG cannot preserve 16-bit PNG samples, animation in PNG or WebP, or a non-sRGB colour space without conversion. These inputs exit 2 with export guidance. Candidate reasons describe decoding or compositing without promising pixel identity.
+
+The [container walks](#metadata-is-removed-at-the-container-exif-reader-reads-the-orientation) expose depth, animation and colour chunks before decoders discard them. `icc` 4.0.0 (Apache-2.0) reads the colour space and profile description, including multilingual descriptions. An sRGB profile must identify itself as sRGB and use RGB. PNG profile inflation stops at 16 MiB to bound memory. Unspecified colour primaries or transfer characteristics keep decoder defaults.
+
+`op`, `recipe` and `import` apply EXIF orientation once on input, like staging, so stripping the tag leaves the picture upright. Internal rasters and library media still use stored coordinates.
+
 ### WebP stills are decoded by libwebp through `@jsquash/webp`
 
 `stage-source` takes a still as a PNG (`pngjs` 7.0.0), JPEG (`jpeg-js` 0.4.4) or WebP.
@@ -1420,7 +1430,7 @@ A HEIC or HEIF, a phone's default photo format, is read wherever a source or ref
 - **LGPL.** The audio rules pass over LGPL packages where a permissive one fits; none does here. Core's build bundles no dependency, so it stays a separate, replaceable package. A bundler of the CLI should leave it external.
 - **Not the MIT decoders**, measured on libheif-written files and phone photos: `@stacksjs/ts-heic` 0.0.4 ignores the crop box (`clap`) and refuses 10-bit files; `@ohah/heic` 0.2.0 mirrors on the other axis from libheif and FFmpeg. Each is under three months old.
 - **Not `heic-decode`**, the usual wrapper: it leaves `libheif-js` unpinned and uses its `HeifDecoder` class, which prints a failure to standard output, where a command's JSON and the MCP server's messages go. Core calls libheif's own functions.
-- **As displayed.** libheif applies the file's rotation, mirror and crop (`irot`, `imir`, `clap`), not the EXIF orientation. The colour profile is not carried over: a Display P3 photo is read as sRGB.
+- **As displayed.** libheif applies the file's rotation, mirror and crop (`irot`, `imir`, `clap`), not the EXIF orientation. References lose the profile. For staging, libheif’s WebAssembly getters expose the primary image’s ICC or `nclx` profile so Display P3 is refused.
 
 ### A HEIC or HEIF reference goes on as a JPEG, its region as a PNG
 
