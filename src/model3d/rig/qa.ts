@@ -474,10 +474,79 @@ export function skinningCheck(
 /** The share of a region's rest area whose stretch `stretchCheck` ignores, so a sliver alone does not fail. */
 const STRETCH_SHARE = 0.01;
 
+/** Fraction of the reference triangle where this joint's linear weight is largest. */
+function dominantShare(joint: number, weights: Map<number, V3>): number {
+  const own = weights.get(joint)!;
+  let polygon: V3[] = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ];
+  for (const [other, w] of weights) {
+    if (joint === other) continue;
+    const gap = sub(own, w);
+    // Identical fields tie across an area, not just an edge. Give it to the lower index.
+    if (other < joint && gap.every((d) => d === 0)) return 0;
+    if (gap.every((d) => d >= 0)) continue;
+    if (gap.every((d) => d <= 0)) return 0;
+    const clipped: V3[] = [];
+    let a = polygon.at(-1)!;
+    let da = dot(a, gap);
+    for (const b of polygon) {
+      const db = dot(b, gap);
+      if (da * db < 0) clipped.push(add(a, scale(sub(b, a), da / (da - db))));
+      if (db >= 0) clipped.push(b);
+      a = b;
+      da = db;
+    }
+    if (clipped.length < 3) return 0;
+    polygon = clipped;
+  }
+  // Project barycentric coordinates onto the unit right triangle (twice its area is 1).
+  let area = 0;
+  let a = polygon.at(-1)!;
+  for (const b of polygon) {
+    area += a[0] * b[1] - a[1] * b[0];
+    a = b;
+  }
+  return Math.max(0, area);
+}
+
+function triangleRegions(skin: SkinWeights, corners: number[]): Map<number, number> {
+  const winner = (v: number) => {
+    let best = 4 * v;
+    for (let k = best + 1; k < 4 * v + 4; k++) {
+      const diff = skin.weights[k]! - skin.weights[best]!;
+      if (diff > 0 || (diff === 0 && skin.joints[k]! < skin.joints[best]!)) best = k;
+    }
+    return skin.joints[best]!;
+  };
+  const first = winner(corners[0]!);
+  if (winner(corners[1]!) === first && winner(corners[2]!) === first) return new Map([[first, 1]]);
+
+  // A joint can dominate inside a triangle even when it wins at none of the corners.
+  const weights = new Map<number, V3>();
+  for (const [i, v] of corners.entries()) {
+    for (let k = 4 * v; k < 4 * v + 4; k++) {
+      if (!skin.weights[k]) continue;
+      const j = skin.joints[k]!;
+      const w: V3 = weights.get(j) ?? [0, 0, 0];
+      w[i] = skin.weights[k]!;
+      weights.set(j, w);
+    }
+  }
+  const shares = new Map<number, number>();
+  for (const joint of weights.keys()) {
+    const share = dominantShare(joint, weights);
+    if (share > 0) shares.set(joint, share);
+  }
+  return shares;
+}
+
 /**
  * Skin stretch anywhere on the mesh: each triangle's deformed area over its rest area, by region.
- * A region is a joint's: the triangles touching a vertex whose largest weight is that joint, so the
- * seam between two regions is in both. A region's stretch on a frame is the ratio its most
+ * A region is where one joint has the largest interpolated weight. Splitting a seam triangle
+ * preserves each region's area. A region's stretch on a frame is the ratio its most
  * stretched `STRETCH_SHARE` of rest area reaches. Past `maxAreaStretch` the skin tears away, as a
  * rump pulled toward the hind feet does, wherever on the body that is.
  */
@@ -506,12 +575,15 @@ export function stretchCheck(
     return length(cross(u, w)) / 2;
   };
   const rest: number[] = [];
-  const regions = new Map<number, number[]>();
+  const regions = new Map<number, { t: number; area: number }[]>();
   for (let t = 0; t < triangles.length / 3; t++) {
     rest.push(area(mesh.facing, t));
     if (!(rest[t]! > 0)) continue;
-    const joints = new Set([0, 1, 2].map((k) => dominantJoint(skin, triangles[t * 3 + k]!)));
-    for (const j of joints) (regions.get(j) ?? regions.set(j, []).get(j)!).push(t);
+    for (const [j, share] of triangleRegions(skin, triangles.slice(t * 3, t * 3 + 3))) {
+      const region = regions.get(j) ?? [];
+      region.push({ t, area: rest[t]! * share });
+      regions.set(j, region);
+    }
   }
   let worst = { ratio: 0, joint: -1, timeS: 0 };
   const failing = new Map<number, { ratio: number; timeS: number }>();
@@ -519,12 +591,12 @@ export function stretchCheck(
     const ratio = rest.map((r, t) => (r > 0 ? area(s.vertices, t) / r : 0));
     for (const [joint, tris] of regions) {
       // The ratio reached by the region's most stretched STRETCH_SHARE of rest area.
-      const sorted = [...tris].sort((a, b) => ratio[b]! - ratio[a]!);
-      const total = tris.reduce((sum, t) => sum + rest[t]!, 0);
+      const sorted = [...tris].sort((a, b) => ratio[b.t]! - ratio[a.t]!);
+      const total = tris.reduce((sum, piece) => sum + piece.area, 0);
       let covered = 0;
       let stretch = 0;
-      for (const t of sorted) {
-        covered += rest[t]!;
+      for (const { t, area } of sorted) {
+        covered += area;
         stretch = ratio[t]!;
         if (covered >= STRETCH_SHARE * total) break;
       }
