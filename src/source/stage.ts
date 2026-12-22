@@ -1,9 +1,8 @@
 /**
  * Stages a file the developer already has as a run's one candidate, with no model call: an editable
  * artwork file (Aseprite) rendered as a strip, with the source's path and hash recorded in
- * provenance so `pick` writes the lineage, a still image taken as drawn (src/source/still.ts), or a
- * sound made its kind's master (src/source/sound.ts). The spec's kind decides which: a strip kind
- * reads Aseprite, a single-frame kind an image, an audio kind a sound.
+ * provenance so `pick` writes the lineage, a still image taken as drawn (src/source/still.ts), a
+ * sound made its kind's master (src/source/sound.ts), or a 3D model staged unchanged.
  */
 import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
@@ -32,6 +31,8 @@ import {
   sourceDeclaration,
 } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
+import { GLB_MEDIA_TYPE } from "../model3d/glb.ts";
+import { CHARACTER_3D_KIND, PROP_3D_KIND } from "../model3d/profile.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { pixelHash } from "../transform/run.ts";
@@ -46,6 +47,7 @@ import type {
   TargetProfile,
 } from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
+import { stageModel } from "./model.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
 import { stageStill } from "./still.ts";
 
@@ -57,7 +59,7 @@ export interface StageSourceOptions {
   digitalSourceType?: DigitalSourceType;
   /** The file's declared origin (`--origin`), recorded in provenance as `import` records it. */
   origin?: OriginRecord;
-  /** The loaded kinds; the spec's kind must be a strip, a single-frame or an audio kind. */
+  /** The loaded kinds; the spec's kind must be a strip, single-frame, audio or 3D kind. */
   traits: KindTraits;
   /** The gate and project an Ogg or M4A sound's FFmpeg decode is approved through. */
   run?: { gate: ApprovalGate; projectDir: string };
@@ -96,10 +98,14 @@ export interface SourceInput {
   local?: boolean;
 }
 
-/** A still's or sound's own source type; a file too broken to read it from is bad input, named. */
-function embeddedSourceType(bytes: Uint8Array, path: string): DigitalSourceType | undefined {
+/** The file's own source type; a file too broken to read it from is bad input, named. */
+function embeddedSourceType(
+  bytes: Uint8Array,
+  path: string,
+  mediaType?: string,
+): DigitalSourceType | undefined {
   try {
-    return readDigitalSourceType(bytes, soundType(bytes) ?? sniffMediaType(bytes));
+    return readDigitalSourceType(bytes, mediaType ?? soundType(bytes) ?? sniffMediaType(bytes));
   } catch (error) {
     if (error instanceof InputError) throw error;
     throw new InputError(`${basename(path)} could not be read: ${(error as Error).message}`, {
@@ -110,21 +116,23 @@ function embeddedSourceType(bytes: Uint8Array, path: string): DigitalSourceType 
 
 export async function stageSource(options: StageSourceOptions): Promise<StagedSource> {
   const spec = await readJson<AssetSpec>(options.spec);
+  const model = spec.value.kind === CHARACTER_3D_KIND || spec.value.kind === PROP_3D_KIND;
   const sound = isSoundKind(spec.value.kind);
   const frames = framesOf(spec.value.kind, options.traits);
   if (
+    !model &&
     !sound &&
     (frames === undefined || (frames === "strip" && spec.value.animationFamily === undefined))
   )
     throw new InputError(
-      "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, of a single-frame kind (such as still), or of an audio kind (sfx, ambience or music)",
+      "stage-source needs a spec of a strip kind (such as sprite-strip) with an assetId and an animationFamily, of a single-frame kind (such as still), of an audio kind (sfx, ambience or music), or of a 3D kind (character-3d or prop-3d)",
     );
-  const { value: profile } = await loadProfile(options.profile);
+  const { value: profile, dir: profileDir } = await loadProfile(options.profile);
   let path = options.source;
   let bytes: Uint8Array;
   let region: SourceRegion | undefined;
   let local: boolean;
-  if (frames === "single" && !sound) {
+  if (frames === "single" && !sound && !model) {
     const image = await readSourceImage(options.source, "--source");
     ({ path, bytes, region } = image);
     local = image.local !== undefined;
@@ -143,9 +151,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType, declarer());
-  // A still or sound that carries its own source type keeps it; an .aseprite file embeds none.
+  // A still, sound or model that carries its own source type keeps it; an .aseprite file embeds none.
   const digitalSourceType =
-    (frames === "single" || sound ? embeddedSourceType(whole, path) : undefined) ??
+    (frames === "single" || sound || model
+      ? embeddedSourceType(whole, path, model ? GLB_MEDIA_TYPE : undefined)
+      : undefined) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const input: SourceInput = {
@@ -157,11 +167,14 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     profile,
     digitalSourceType,
   };
-  const media = sound
-    ? await stageSound(input, options.run)
-    : frames === "strip"
-      ? await renderAseprite(input)
-      : await stageStill(input);
+  const stagedModel = model ? await stageModel(input, profileDir) : undefined;
+  const media =
+    stagedModel ??
+    (sound
+      ? await stageSound(input, options.run)
+      : frames === "strip"
+        ? await renderAseprite(input)
+        : await stageStill(input));
 
   const runId = `r-${createHash("sha256")
     .update(
@@ -216,6 +229,7 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     createdAt: at,
     spec: spec.value,
     specDir: spec.dir,
+    ...(model && { profileDir }),
     profile,
     bibleVersion: "none",
     capUsd: 0,
@@ -227,7 +241,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     errors: [],
   };
   await writeFile(join(runDir, candidate.file), media.bytes);
-  if (!sound) {
+  if (stagedModel) {
+    candidate.artifacts = stagedModel.renders.map(({ name }) => name);
+    for (const render of stagedModel.renders)
+      await writeFile(join(runDir, render.name), render.bytes);
+  } else if (!sound) {
     const image = decodeImage(media.bytes);
     const cells = frames === "strip" ? splitStrip(image, frameSize(spec.value, profile)) : [image];
     const images = keyIndexes(cells.length).map((i) => cells[i]!);

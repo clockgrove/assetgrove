@@ -656,7 +656,7 @@ export interface Provenance {
   /** For a strip rendered from an editable artwork file (`stage-source`): that file and what was read. */
   editableSource?: EditableSource;
   /**
-   * For a file the developer already had, staged as given by `stage-source` (a still image): its
+   * For a file the developer already had, staged as given by `stage-source` (a still image or 3D model): its
    * file name, the sha256 of its bytes and the media type they are, and the region staged when the
    * source named one.
    */
