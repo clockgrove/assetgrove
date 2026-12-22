@@ -375,11 +375,24 @@ function checkVersions(
   }
 }
 
+function cardsForWrite(root: string, assetId: string): FoundCard[] {
+  const cards = scanCards(root);
+  const key = assetId.toLowerCase();
+  const conflict = cards.find((card) => card.id !== assetId && card.id.toLowerCase() === key);
+  if (conflict)
+    throw new AssetIdError(
+      "asset_conflict",
+      `asset id "${assetId}" differs only by case from "${conflict.id}" in ${conflict.dir}`,
+    );
+  return cards;
+}
+
 /**
  * Checks the plan's versions again against the review record as it is now; the caller holds the
  * library write lock, so a pick prepared before another committed cannot replace the same version.
  */
 export async function recheckLibraryWrite(plan: LibraryPlan): Promise<void> {
+  cardsForWrite(plan.config.root, plan.assetId);
   const review = await readOwnReview(plan.reviewPath, plan.config.root, plan.dir, undefined);
   checkVersions(review?.versions ?? [], plan.assetId, plan.expects);
 }
@@ -446,7 +459,7 @@ export async function prepareLibraryWrite(input: {
   sources?: Array<{ relation: "derived-from"; path: string; sha256: string }>;
 }): Promise<LibraryPlan> {
   const { config, assetId, dir, cardPath, reviewPath } = libraryDestinations(input);
-  const cards = scanCards(config.root);
+  const cards = cardsForWrite(config.root, assetId);
   const resource = basename(resolve(input.mediaPath));
   const elsewhere = cards.find(
     (card) =>
@@ -581,7 +594,7 @@ export async function currentVersion(
 ): Promise<CurrentVersion> {
   const config = libraryConfig(profile, targetDir);
   const assetId = assetIdOf(spec);
-  const card = scanCards(config.root).find((c) => c.id === assetId);
+  const card = cardsForWrite(config.root, assetId).find((c) => c.id === assetId);
   if (!card) return { assetId, outsideChange: false };
   const review = await readOwnReview(
     join(card.dir, `${assetId}.review.json`),

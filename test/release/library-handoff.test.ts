@@ -817,6 +817,17 @@ test("a reserved asset id exits 2 asset_id_reserved with nothing written; stage 
   }
 });
 
+test("1329-4 a pick refuses an asset id differing only by case before writing", async () => {
+  const { world, runDir } = await stagedStill("lantern", "props");
+  await picked(runDir, world.targetDir);
+  const before = await tree(world.targetDir);
+  const second = await stagedStill("Lantern", "props", undefined, world);
+  const r = await pick(second.runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+  assert.deepEqual(await tree(world.targetDir), before);
+});
+
 test("an asset id already carded at another folder exits 2 asset_conflict with nothing written", async () => {
   const library = { root: "props" };
   const first = await stagedStill("lantern", "props/a", library);
