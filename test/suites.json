@@ -304,6 +304,7 @@
   { "file": "test/release/rig-dense.test.ts", "suite": "release" },
   { "file": "test/release/rig-density.test.ts", "suite": "release" },
   { "file": "test/release/rig-motion.test.ts", "suite": "release" },
+  { "file": "test/release/rig-pose.test.ts", "suite": "release" },
   { "file": "test/release/rig-shipped.test.ts", "suite": "release" },
   { "file": "test/release/rig-thick.test.ts", "suite": "release" },
   { "file": "test/release/rig.test.ts", "suite": "release" },

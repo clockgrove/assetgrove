@@ -5,6 +5,7 @@
  * while the body moves. A one-shot starts on its idle's first pose and blends back to it.
  * Deterministic: no randomness and no provider call.
  */
+import { poseSkeleton } from "./fit.ts";
 import type { BakedMesh, Skeleton, SkinWeights } from "./fit.ts";
 import {
   FRAMES_PER_SECOND,
@@ -23,6 +24,8 @@ import {
   rad,
   rotX,
   rotY,
+  rotate,
+  sub,
   sameHemisphere,
 } from "./math.ts";
 import type { Quat, V3 } from "./math.ts";
@@ -161,11 +164,12 @@ export function generateMotion(
   family: string,
   motion: MotionProfile,
   motions: Record<string, MotionProfile>,
-  skeleton: Skeleton,
+  bind: Skeleton,
   mesh: BakedMesh,
   soleVertices: number[][],
   skin?: SkinWeights,
 ): GeneratedClip {
+  const skeleton = poseSkeleton(bind);
   const L = skeleton.bodyLength;
   const legs = legGeometry(skeleton, mesh, soleVertices);
   const root = skeleton.parent.indexOf(-1);
@@ -175,6 +179,11 @@ export function generateMotion(
   const index = new Map(skeleton.names.map((name, j) => [name, j]));
   const rootY = neutralRootY(skeleton, legs);
 
+  // Pitch the trunk about the middle of its supports. Pitching around a
+  // pelvis puts the entire drop on the forelegs, on top of the declared crouch.
+  const center =
+    legs.reduce((sum, leg) => sum + skeleton.rest[leg.u]![2] - skeleton.rest[root]![2], 0) /
+    Math.max(1, legs.length);
   const solve = (pose: Flat): Solved => {
     const n = (key: string) => pose.get(key) ?? 0;
     const local: Quat[] = skeleton.names.map(() => QUAT_IDENTITY);
@@ -207,12 +216,13 @@ export function generateMotion(
       const extra = quatMul(rotX(rad(x ?? 0)), quatMul(rotY(rad(y ?? 0)), rotZ(rad(z ?? 0))));
       local[j] = quatMul(local[j]!, extra);
     }
+    const pitch = rad(n("body.pitchDeg"));
     const offset: V3 = [
       n("body.sideBodyLengths") * L,
-      rootY + n("body.raiseBodyLengths") * L,
-      n("body.forwardBodyLengths") * L,
+      rootY + n("body.raiseBodyLengths") * L + center * Math.sin(pitch),
+      n("body.forwardBodyLengths") * L + center * (1 - Math.cos(pitch)),
     ];
-    const body = forwardKinematics(skeleton, local, offset);
+    let body = forwardKinematics(skeleton, local, offset);
     const targets: FootTarget[] = legs.map((leg) => {
       const at = (k: string) => n(`feet.${leg.foot.name}.${k}`);
       const lift = at("liftBodyLengths");
@@ -229,10 +239,26 @@ export function generateMotion(
         stance: lift <= PLANTED_BODY_LENGTHS,
       };
     });
+    // Keep the raised end of the trunk in reach of every planted foot.
+    let drop = 0;
+    legs.forEach((leg, f) => {
+      const target = targets[f]!;
+      if (!target.stance) return;
+      const [x, y, z] = sub(body.position[leg.u]!, target.target);
+      const reach = leg.upper + leg.lower;
+      drop = Math.max(drop, y - Math.sqrt(Math.max(0, reach * reach - x * x - z * z)));
+    });
+    if (drop > 0) {
+      offset[1] -= drop;
+      body = forwardKinematics(skeleton, local, offset);
+    }
     plantLegs(skeleton, mesh, legs, targets, soleVertices, local, offset, body, skin);
     return {
       rotations: local,
-      rootTranslation: add(skeleton.rest[root]!, offset),
+      rootTranslation: add(
+        add(skeleton.rest[root]!, offset),
+        rotate(local[root]!, sub(bind.rest[root]!, skeleton.rest[root]!)),
+      ),
       planted: targets.map((t) => t.stance),
     };
   };
