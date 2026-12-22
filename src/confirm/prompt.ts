@@ -99,6 +99,8 @@ export interface ChannelFields {
 
 /** A channel that can ask a person. */
 export interface ConfirmPort {
+  /** Digest of the pick or write record answered by a form in this call, across validator prompts. */
+  formAssetDigest?: string;
   /** How an accept is recorded: `tty` for an inline prompt, `elicitation` for an MCP form. */
   method: "tty" | "elicitation";
   /** Check a resumed form's digest before preflight, without consuming the answer. */

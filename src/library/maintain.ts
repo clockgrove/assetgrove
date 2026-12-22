@@ -54,7 +54,7 @@ import type { CreditsAsset } from "./credits.ts";
 import { lfsAccepted, lfsFilters } from "../gitlfs.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
 import { type MediaEvidence, measureMedia } from "./media-metadata.ts";
-import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
+import { bibleVersionOfText, judgementOf, madeUnderOtherVersion, withoutBible } from "./stale.ts";
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
@@ -895,6 +895,7 @@ export interface OtherVersionEntry {
 
 export interface LibraryDrift {
   bibleVersion: string | null;
+  imported: Pick<DriftEntry, "asset" | "file">[];
   /** Every asset whose card's bible differs from the current version (equality, not order). */
   otherVersion: OtherVersionEntry[];
   /** The assets of `otherVersion` judged to need redoing (cached yes answers). */
@@ -914,6 +915,7 @@ export function bibleVersionOf(path: string): string | undefined {
 }
 
 interface CardData {
+  generated?: unknown;
   resource: string;
   bible?: string;
   kind?: unknown;
@@ -934,7 +936,8 @@ export function staleSubjects(state: LibraryState, bibleVersion: string): StaleS
     const data = asset.card.parsed.data as unknown as CardData;
     const cardBible = data.bible ?? data.lock?.bible;
     const sha256 = data.lock?.sha256;
-    if (!madeUnderOtherVersion(cardBible, bibleVersion) || sha256 === undefined) continue;
+    if (!madeUnderOtherVersion(cardBible, bibleVersion, data.generated) || sha256 === undefined)
+      continue;
     const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
     const kind = text(data.kind);
     const subject = text(data.subject);
@@ -968,6 +971,7 @@ export async function libraryDrift(
   bibleVersion: string | undefined,
   cache?: StalenessCache,
 ): Promise<LibraryDrift> {
+  const imported: LibraryDrift["imported"] = [];
   const otherVersion: OtherVersionEntry[] = [];
   const stale: LibraryDrift["stale"] = [];
   const modified: DriftEntry[] = [];
@@ -977,7 +981,11 @@ export async function libraryDrift(
     const file = rel(state.config, join(asset.dir, data.resource));
     const cardBible = data.bible ?? data.lock?.bible;
     const lock = data.lock?.sha256;
-    if (bibleVersion !== undefined && madeUnderOtherVersion(cardBible, bibleVersion)) {
+    if (withoutBible(cardBible, data.generated)) imported.push({ asset: asset.id, file });
+    if (
+      bibleVersion !== undefined &&
+      madeUnderOtherVersion(cardBible, bibleVersion, data.generated)
+    ) {
       const from = String(cardBible);
       const judgement =
         cache === undefined ? "unjudged" : judgementOf(cache, lock, from, bibleVersion);
@@ -1011,5 +1019,5 @@ export async function libraryDrift(
       modified.push({ asset: asset.id, file, reason: "missing" });
     }
   }
-  return { bibleVersion: bibleVersion ?? null, otherVersion, stale, modified };
+  return { bibleVersion: bibleVersion ?? null, imported, otherVersion, stale, modified };
 }

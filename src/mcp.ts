@@ -40,9 +40,8 @@ import {
   FORM_OUTCOMES,
   formOutcome,
 } from "./confirm/mcp.ts";
-import type { FormAnswer, SealedRequest } from "./confirm/mcp.ts";
+import type { FormAnswer, PendingForm, SealedRequest } from "./confirm/mcp.ts";
 import { runOnWorkThread } from "./mcp-work.ts";
-import type { ConfirmRequest } from "./confirm/prompt.ts";
 import { formLines } from "./confirm/prompt.ts";
 import { digestOf } from "./confirm/records.ts";
 import { InputError, ProviderError } from "./errors.ts";
@@ -487,7 +486,7 @@ async function callTool(
   // The server's process has no terminal to ask: the form is the only channel.
   const served = withTreeProgress(withProgress(ctx, request, task), progress);
   let outcome: Outcome;
-  let asked: ConfirmRequest | undefined;
+  let asked: PendingForm | undefined;
   if (spec.serverThread) {
     let fresh: RunContext;
     try {
@@ -562,6 +561,7 @@ async function callTool(
       args: argsDigest,
       kind: asked.kind,
       id: asked.id,
+      ...(asked.formAssetDigest && { formAssetDigest: asked.formAssetDigest }),
       ...(unshown.length > 0 && { unshown }),
     },
   };

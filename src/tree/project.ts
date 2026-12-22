@@ -169,7 +169,7 @@ export function readAssetReview(project: Project, asset: Asset): ReviewRecord | 
 
 /** Whether the asset was made under another bible version than the style bible's own: equality. */
 export function otherVersion(asset: Asset, bible: string | undefined): boolean {
-  return madeUnderOtherVersion(asset.bible, bible);
+  return madeUnderOtherVersion(asset.bible, bible, asset.card.data["generated"]);
 }
 
 /**

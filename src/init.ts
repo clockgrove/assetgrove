@@ -7,7 +7,7 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
-import { EBU_R128_REFERENCE } from "./audio/profile.ts";
+import { AUDIO_KINDS, EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
 import { applyLook, LookError, lookOrigins, readLook } from "./bible-look.ts";
@@ -71,6 +71,17 @@ function spriteProfile(size: number, crisp: boolean): TargetProfile {
       : { alpha: { mode: "soft" }, color: { rule: "full" }, edges: "antialiased" },
     values: { creator: "" },
     frames: { width: size, height: size, maxEdge: size * 8, durationMs: 250 },
+    kinds: Object.fromEntries(
+      AUDIO_KINDS.map((kind) => [
+        kind,
+        {
+          layout: {
+            media: "assets/source/{{spec.assetId}}/{{spec.assetId}}.{{output.extension}}",
+            manifest: "assets/source/{{spec.assetId}}/{{spec.assetId}}.manifest.json",
+          },
+        },
+      ]),
+    ),
     layout: {
       media: "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.{{output.extension}}",
       manifest: "assets/manifests/{{spec.assetId}}/{{spec.animationFamily}}.json",
@@ -78,9 +89,9 @@ function spriteProfile(size: number, crisp: boolean): TargetProfile {
     manifest: {
       assetManifestVersion: 1,
       assetId: "{{spec.assetId}}",
-      animationFamily: "{{spec.animationFamily}}",
+      animationFamily: "{{spec.animationFamily?}}",
       source: {
-        kind: "generated",
+        kind: "{{sourceKind}}",
         path: "{{output.path}}",
         mediaType: "{{output.mediaType}}",
         creator: "{{profile.creator}}",
@@ -88,14 +99,13 @@ function spriteProfile(size: number, crisp: boolean): TargetProfile {
       },
       license: "{{profile.license}}",
       provenance: { prompt: "{{provenance.prompt}}", references: "{{provenance.referenceHashes}}" },
-      review: { status: "pending" },
-      frames: "{{output.frames}}",
-      anchor: "{{output.anchor}}",
-      bounds: "{{output.bounds}}",
+      frames: "{{output.frames?}}",
+      anchor: "{{output.anchor?}}",
+      bounds: "{{output.bounds?}}",
       palette: "{{output.palette?}}",
       contentHash: "{{output.sha256}}",
     },
-    review: { path: "review.status", pending: "pending" },
+    review: { path: "review.status", pending: "pending", write: false },
   } as TargetProfile;
 }
 
@@ -118,7 +128,7 @@ function paintedProfile(): TargetProfile {
       assetManifestVersion: 1,
       assetId: "{{spec.assetId}}",
       source: {
-        kind: "generated",
+        kind: "{{sourceKind}}",
         path: "{{output.path}}",
         mediaType: "{{output.mediaType}}",
         creator: "{{profile.creator}}",
@@ -126,13 +136,12 @@ function paintedProfile(): TargetProfile {
       },
       license: "{{profile.license}}",
       provenance: { prompt: "{{provenance.prompt}}", references: "{{provenance.referenceHashes}}" },
-      review: { status: "pending" },
       frames: "{{output.frames}}",
       bounds: "{{output.bounds}}",
       palette: "{{output.palette?}}",
       contentHash: "{{output.sha256}}",
     },
-    review: { path: "review.status", pending: "pending" },
+    review: { path: "review.status", pending: "pending", write: false },
   } as unknown as TargetProfile;
 }
 
@@ -164,6 +173,7 @@ function model3dProfile(): TargetProfile {
       assetId: "{{spec.assetId}}",
       kind: "{{spec.kind}}",
       source: {
+        kind: "{{sourceKind}}",
         digitalSourceType: "{{provenance.digitalSourceType?}}",
         path: "{{output.path}}",
         mediaType: "{{output.mediaType}}",
@@ -171,7 +181,6 @@ function model3dProfile(): TargetProfile {
         tool: "assetgrove",
       },
       license: "{{profile.license}}",
-      review: { status: "pending" },
       bounds: "{{output.bounds}}",
       triangles: "{{output.triangles}}",
       textureMaxPx: "{{output.textureMaxPx}}",
@@ -182,7 +191,7 @@ function model3dProfile(): TargetProfile {
       missingClips: "{{output.missingClips?}}",
       contentHash: "{{output.sha256}}",
     },
-    review: { path: "review.status", pending: "pending" },
+    review: { path: "review.status", pending: "pending", write: false },
   } as unknown as TargetProfile;
 }
 
@@ -535,7 +544,7 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
     {
       path: join(directory, PROFILE_PATH),
       role: "profile",
-      content: `${JSON.stringify(profile(), null, 2)}\n`,
+      content: `${JSON.stringify({ ...profile(), name: options.world }, null, 2)}\n`,
     },
     { path: biblePath, role: "bible", content: bible },
     ...Object.keys(BIBLE_PRESETS).map((name) => ({

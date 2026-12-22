@@ -292,9 +292,12 @@ A Markdown file is a card when its `type` is `Game Asset`, or when a review reco
 
 **`library stats`** gives counts by `kind` and `state`, and `changeRequests` (`total`, `approvedWithinTwoVersions`, `share`). A change request counts as approved when either of the next two versions is approved.
 
+### Drift and staleness
+
 **`library drift`** lists, with no model call:
 
-- `otherVersion`: every asset whose card `bible` differs from the style bible's `version` (`--bible`, default `<target>/.assetgrove/art-direction/BIBLE.md`), with its cached judgement;
+- `imported`: files brought in without a style bible (source, import or render route with `bible: none`), excluded from version comparisons;
+- `otherVersion`: every remaining asset whose card `bible` differs from the style bible's `version` (`--bible`, default `<target>/.assetgrove/art-direction/BIBLE.md`), with its cached judgement;
 - `stale`: those judged to need redoing ([Staleness](#staleness));
 - `modified`: assets whose file (or LFS pointer oid) differs from `lock.sha256`.
 

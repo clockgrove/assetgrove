@@ -54,7 +54,7 @@ export interface CreditsTool {
 
 /** One confirmation or approval of the current version, as the card's `verified` entry records it. */
 export interface CreditsReviewer {
-  /** `human:developer`, `process:headless:<operator>` or `process:delegated:<person>`. */
+  /** `human:developer`, `process:confirmation-file`, `process:headless:<operator>` or `process:delegated:<person>`. */
   by: string;
   method: string | null;
   /** True when an agent confirmed under the person's delegation. */

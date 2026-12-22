@@ -39,12 +39,28 @@ export function bibleVersionOfText(text: string, json: boolean): string | undefi
   }
 }
 
+/** "none" is also a valid version. Check the provenance route projected onto the card. */
+export function withoutBible(cardBible: string | undefined, generated: unknown): boolean {
+  const by = (generated as { by?: unknown } | undefined)?.by;
+  return (
+    cardBible === "none" &&
+    typeof by === "string" &&
+    /^assetgrove\/\S+ via (?:source:|import:|render:parallel$)/.test(by)
+  );
+}
+
 /** Whether an asset was made under another bible version than the current one: equality only. */
 export function madeUnderOtherVersion(
   cardBible: string | undefined,
   current: string | undefined,
+  generated?: unknown,
 ): boolean {
-  return cardBible !== undefined && current !== undefined && cardBible !== current;
+  return (
+    cardBible !== undefined &&
+    !withoutBible(cardBible, generated) &&
+    current !== undefined &&
+    cardBible !== current
+  );
 }
 
 /** One cached answer: whether the asset with this media should be redone for this version pair. */

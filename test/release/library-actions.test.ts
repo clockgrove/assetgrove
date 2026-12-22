@@ -3,7 +3,7 @@
  * "Review actions"). These run the real CLI against a still picked into a temporary Git repository.
  */
 import "../fixtures/env.ts";
-import { approve, approveProfile, useAttended } from "../fixtures/env.ts";
+import { approve, approveProfile, confirmationsDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -91,6 +91,7 @@ async function pickedStill(
   manifestLayout = "manifests/{{spec.assetId}}.json",
   validator?: string,
   style?: TargetProfile["style"],
+  pickCommand = cli,
 ): Promise<Picked> {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
@@ -132,7 +133,7 @@ async function pickedStill(
   ]);
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const runDir = doc(staged)["runDir"] as string;
-  const pick = await cli([
+  const pick = await pickCommand([
     "pick",
     "--run",
     runDir,
@@ -294,6 +295,40 @@ test("review on a candidate appends to the run folder's record; existing lines n
   ]);
   const missing = await cli(["review", p.runDir, "--candidate", "c9", "--comment", "x", "--json"]);
   assert.equal(missing.code, 2);
+});
+
+test("saved inline confirmations are self-reported in review, card and credits", async () => {
+  async function fromFile(args: string[]): Promise<Result> {
+    useAttended();
+    const asked = await cli(args);
+    assert.equal(asked.code, 8, asked.stdout + asked.stderr);
+    const id = doc(asked)["error"].confirmation.id;
+    await confirm(id);
+    const path = join(confirmationsDir, `${id}.json`);
+    const record = JSON.parse(await text(path));
+    record.method = args[0] === "pick" ? "tty" : "elicitation";
+    await writeFile(path, JSON.stringify(record));
+    return cli(args);
+  }
+  const p = await pickedStill({}, undefined, undefined, undefined, fromFile);
+  const out = await fromFile(["approve", p.cardPath, "--json"]);
+  assert.equal(out.code, 0, out.stdout + out.stderr);
+  const record = await review(p.reviewPath);
+  const method = "self-reported";
+  const by = "process:confirmation-file";
+  assert.equal(record.versions[0]!.confirmation?.method, method);
+  assert.equal(record.annotations.at(-1)!["ag:confirmation"]?.method, method);
+  const verified = (await card(p.cardPath))["verified"] as { by: string; method: string }[];
+  assert.deepEqual(
+    verified.slice(1).map((v) => [v.by, v.method]),
+    [
+      [by, method],
+      [by, method],
+    ],
+  );
+  const report = JSON.parse(await text(join(p.dir, "credits.report.json")));
+  assert.deepEqual(report.assets[0].review.reviewers, [{ by, method, delegated: false }]);
+  assert.ok((await text(join(p.dir, "credits.report.md"))).includes(`${by} (${method})`));
 });
 
 test("approve under headless settings exits 8 confirmation_required and writes nothing", async () => {

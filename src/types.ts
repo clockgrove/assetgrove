@@ -351,7 +351,7 @@ export interface TargetProfile {
   /** JSON manifest template: `"{{path}}"` inserts any value, `"a {{path}} b"` interpolates. */
   manifest: unknown;
   /** Where the review status sits in the manifest, and the only value Assetgrove writes there. */
-  review: { path: string; pending: string };
+  review: { path: string; pending: string; write?: boolean };
   /**
    * The asset library written at hand-off (docs/library.md). `root`: path inside the target,
    * defaults to the static directory prefix of `layout.media`, else the target root. `game`: the
@@ -693,7 +693,7 @@ export interface ProvenanceBinding {
 
 /** How a confirmation was given (design section 7). */
 export type ConfirmationMethod =
-  "headless" | "tty" | "terminal" | "elicitation" | "delegated" | "github";
+  "headless" | "tty" | "terminal" | "elicitation" | "delegated" | "github" | "self-reported";
 
 /** What a GitHub approval records: the approving login, its comment and when it was made. */
 export interface GithubApprovalFields {

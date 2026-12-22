@@ -306,7 +306,8 @@ export const libraryDriftCommand = defineCommand<LibraryArgs>({
   tool: "library_drift",
   summary:
     "list assets made under another bible version, the stale ones judged so, and modified ones",
-  details: `Computes from each card, storing nothing and calling no model: otherVersion lists every asset
+  details: `Computes from each card, storing nothing and calling no model: imported lists files brought in
+without a style bible. Of the remaining assets, otherVersion lists every asset
 whose card's bible differs from the style bible's version (compared for equality, not order), each
 with its cached judgement (redo, keep or unjudged); stale lists those library judge-stale judged to
 need redoing; modified lists those whose file's sha256, or a Git LFS pointer's oid, differs from
@@ -324,6 +325,8 @@ lock.sha256. Read-only.`,
     const unjudged = drift.otherVersion.filter((o) => o.judgement === "unjudged").length;
     const human = [
       `style bible version: ${drift.bibleVersion ?? "unknown"}`,
+      `imported without a style bible: ${drift.imported.length}`,
+      ...drift.imported.map((i) => `  ${i.asset}: ${i.file}`),
       `made under another bible version: ${drift.otherVersion.length}` +
         (unjudged > 0 ? ` (${unjudged} not judged yet: run library judge-stale)` : ""),
       `stale: ${drift.stale.length}`,
