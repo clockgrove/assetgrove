@@ -1253,7 +1253,7 @@ The marking module (`src/metadata.ts`) writes the IPTC digital source type and m
 | KTX2            | `ktx-parse`: the XMP packet under the key-value entry `XMP` | `ktx-parse`                           |
 
 - KTX2 has no second reader that runs in Node without a native binary; the test also checks the level data survives.
-- glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`, so the glTF mark is written at the JSON level.
+- glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`. To preserve exact numbers and unknown GLB chunks, we mark only JSON with Node's raw number tokens and copy subsequent chunks unchanged.
 - `writeKtx2Container` writes with `ktx-parse` (2.0.0) and then sets each key-value entry's length from its bytes, so an entry of 256 bytes or more reads back whole whatever length the writer put there; `ktx-parse` reads correctly.
 
 C2PA content credentials are written beside these marks ([below](#c2pa-content-credentials-on-the-cais-webassembly-sdk)).
