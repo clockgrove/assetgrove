@@ -18,7 +18,12 @@ import entry from "../src/extension.ts";
 import { objectsGrid } from "../src/objects.ts";
 import { PALETTE_STYLE } from "./helpers/tiles.ts";
 
-const route = { provider: "scripted", model: "scripted/tiles", estimatedCostUsd: 0.01 };
+const route = {
+  provider: "scripted",
+  model: "scripted/tiles",
+  estimatedCostUsd: 0.01,
+  outputGrant: { license: "MIT", plan: "fixture", commercial: true, relabel: true },
+};
 const { raster } = extensionContext("tiles");
 const TILE = 8;
 /** The model's cell, four times the tile. */
@@ -128,6 +133,7 @@ test("a failed tiles:labels call stages the passing candidate without labels.jso
 
 /** Stages a candidate and returns its labels file and a `pick --labels` of it into the project. */
 async function stagedPick() {
+  write(".gitattributes", "*.png filter=lfs diff=lfs merge=lfs -text\n");
   const staged = await stage(drawn());
   const runDir = staged.fields["runDir"] as string;
   const file = join(runDir, "c1-tiles-objects", "labels.json");

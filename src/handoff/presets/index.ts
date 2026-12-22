@@ -121,6 +121,14 @@ export interface PresetKind {
 
 interface PresetShape<Options, Context> {
   name: string;
+  /** The pack's tools this preset always needs, checked before a pick asks for confirmation. */
+  requiredTools?: readonly string[];
+  /** Additional tools determined by the staged media path, spec, options and existing target. */
+  toolsForPick?(
+    context: Record<string, unknown>,
+    options: Options,
+    read: TargetRead,
+  ): Promise<readonly string[]>;
   /**
    * Whether this preset hands off assets of the kind: a profile entry that names no `kinds` runs
    * for the kinds it supports and is left out of every other kind's hand-off. Optional: a preset

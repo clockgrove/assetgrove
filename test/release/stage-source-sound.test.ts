@@ -16,6 +16,7 @@ import { encodeWav } from "../../src/audio/engine.ts";
 import { decodeToolIdentity } from "../../src/audio/ffmpeg-decode.ts";
 import { BLOCK } from "../../src/gitlfs.ts";
 import { encodeOgg } from "../../src/audio/ogg.ts";
+import type { PickPreview } from "../../src/previews.ts";
 import { sha256 } from "../../src/request.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { sampleProfile, tempProject } from "../../src/testing/index.ts";
@@ -110,6 +111,14 @@ test("a WAV sfx and ambience stage with no key, pass their exact checks, pick wi
         await readFile(join(r.json?.["runDir"] as string, "run.json"), "utf8"),
       );
       const [c] = run.candidates;
+      const previews = r.json!["previews"] as PickPreview[];
+      assert.equal(previews.length, 1);
+      const preview = previews[0]!;
+      assert.equal(preview.candidate, c.id);
+      assert.equal(preview.shows, "audio");
+      assert.equal(preview.mediaType, "audio/wav");
+      assert.equal(preview.path, join(run.runDir, c.file));
+      assert.equal(preview.sha256, sha256(await readFile(preview.path)));
       assert.equal(run.spentUsd, 0);
       assert.deepEqual(c.provenance.calls, []);
       assert.equal(c.provenance.sourceFile.sha256, sha256(files[id]));

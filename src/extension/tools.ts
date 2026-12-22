@@ -119,17 +119,27 @@ function isFile(path: string): boolean {
   }
 }
 
+function declaredTool(scope: Pick<ToolScope, "pack" | "tools">, tool: string): RegisteredTool {
+  const declared = scope.tools?.get(tool);
+  if (declared === undefined || scope.pack === undefined || declared.pack !== scope.pack) {
+    throw new CommandRefusedError(
+      `the tool ${JSON.stringify(tool)} is not one ${scope.pack === undefined ? "this code" : `pack "${scope.pack}"`} declares; a pack runs only the tools its extension lists under tools`,
+    );
+  }
+  return declared;
+}
+
+export function checkPresetTools(
+  preset: { name: string; requiredTools?: readonly string[] },
+  tools: ToolScope["tools"],
+): void {
+  const pack = extensionOf(preset.name);
+  for (const id of preset.requiredTools ?? []) toolExecutable(declaredTool({ pack, tools }, id));
+}
+
 /** The runner for the pack `scope.pack`: only that pack's declared tools run. */
 export function toolRunner(scope: ToolScope): ToolRunner {
-  return async (tool, options) => {
-    const declared = scope.tools?.get(tool);
-    if (declared === undefined || scope.pack === undefined || declared.pack !== scope.pack) {
-      throw new CommandRefusedError(
-        `the tool ${JSON.stringify(tool)} is not one ${scope.pack === undefined ? "this code" : `pack "${scope.pack}"`} declares; a pack runs only the tools its extension lists under tools`,
-      );
-    }
-    return runTool(declared, options, scope);
-  };
+  return async (tool, options) => runTool(declaredTool(scope, tool), options, scope);
 }
 
 /** A runner that refuses every tool, for code that runs no program (the conformance suite). */

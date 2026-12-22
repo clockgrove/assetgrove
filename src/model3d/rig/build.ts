@@ -7,7 +7,8 @@ import { bufferViewBytes } from "../glb.ts";
 import type { Glb, GltfDocument } from "../glb.ts";
 import type { BakedMesh, Skeleton, SkinWeights } from "./fit.ts";
 import type { GeneratedClip } from "./gait.ts";
-import { rotY } from "./math.ts";
+import { poseSkeleton } from "./fit.ts";
+import { rotY, sub, add, rotate, length } from "./math.ts";
 
 const FLOAT = 5126;
 const UINT = 5125;
@@ -170,6 +171,7 @@ export function buildRiggedGlb(
   json.meshes = [{ name: "character", primitives }];
 
   const J = skeleton.names.length;
+  const pose = poseSkeleton(skeleton);
   const root = skeleton.parent.indexOf(-1);
   const yawQ = rotY(mesh.yaw);
   json.nodes = [
@@ -222,6 +224,25 @@ export function buildRiggedGlb(
         channels.push({
           sampler: samplers.length - 1,
           target: { node: jointNode(j), path: "rotation" },
+        });
+        const parent = skeleton.parent[j]!;
+        const shift = sub(skeleton.rest[j]!, pose.rest[j]!);
+        if (parent < 0 || length(shift) === 0) continue;
+        // A fitted pivot follows the same rigid transform as its template point.
+        // Rotate the displacement in the parent's frame to cancel the bind offset.
+        const fromParent = sub(pose.rest[j]!, skeleton.rest[parent]!);
+        const translation = new Float32Array(clip.times.length * 3);
+        clip.rotations.forEach((local, k) =>
+          translation.set(add(fromParent, rotate(local[j]!, shift)), k * 3),
+        );
+        samplers.push({
+          input,
+          output: out.accessor(translation, "VEC3", 3),
+          interpolation: "LINEAR",
+        });
+        channels.push({
+          sampler: samplers.length - 1,
+          target: { node: jointNode(j), path: "translation" },
         });
       }
       const t = new Float32Array(clip.times.length * 3);

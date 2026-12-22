@@ -8,10 +8,10 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { before, test } from "node:test";
+import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
 import { withSettingsLoudness } from "../../src/audio/profile.ts";
@@ -23,8 +23,13 @@ import {
 import { loadProfile } from "../../src/inputs.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { cli } from "../../src/testing/cli.ts";
-import { approve } from "../fixtures/env.ts";
-import { gitTarget } from "../fixtures/git.ts";
+import { pickCommand } from "../../src/commands/pick.ts";
+import { pickBatchCommand } from "../../src/commands/pick-batch.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { approve, useAttended, confirmationsDir } from "../fixtures/env.ts";
+import { audioProject, cleanAudioProjects, stageAudio } from "../fixtures/audio-project.ts";
+import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
 const SCRIPT = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
@@ -193,3 +198,200 @@ test("the settings' loudness is merged only where the snapshot carries it, so an
   const merged = withSettingsLoudness(snapshot, loudness);
   assert.deepEqual(pickProfile(merged, current, "r2"), { profile: merged });
 });
+
+function attended() {
+  useAttended();
+  const asked: string[] = [];
+  const ctx = {
+    settings: loadSettings(),
+    log: () => {},
+    prompt: {
+      method: "tty" as const,
+      confirm: async ({ id }: { id: string }) => {
+        asked.push(id);
+        return true;
+      },
+    },
+  };
+  return { ctx, asked };
+}
+
+test("an unloaded extension stops pick and pick_batch before asking or recording a choice", async () => {
+  const run = join(dir, "extension");
+  await cp(runDir, run, { recursive: true });
+  const file = join(run, "run.json");
+  const staged = JSON.parse(await readFile(file, "utf8"));
+  staged.profile.handoff = [{ preset: "manifest" }, { preset: "godot:sprite-frames" }];
+  await writeFile(file, JSON.stringify(staged));
+  const { ctx, asked } = attended();
+  const entry = { run, candidate: "c1", target: await target("unloaded") };
+  const saved = () => (existsSync(confirmationsDir) ? readdir(confirmationsDir) : []);
+  const before = await saved();
+  for (const result of [
+    await runCommand(pickCommand, entry, ctx),
+    await runCommand(pickBatchCommand, { entries: [entry] }, ctx),
+  ]) {
+    assert.equal(result.error?.code, "extension_unavailable", result.error?.message);
+  }
+  assert.deepEqual(asked, []);
+  assert.deepEqual(await saved(), before);
+});
+
+test("a failed pick explains its saved choice and retries without another question", async () => {
+  const entry = { run: runDir, candidate: "c1", target: await target("retry") };
+  const failure = await cli(pickArgs(await target("headless")));
+  const { ctx, asked } = attended();
+  for (let i = 0; i < 2; i++) {
+    const result = await runCommand(pickCommand, entry, ctx);
+    assert.equal(result.error?.code, "invalid_input");
+    assert.equal(result.error?.template?.field, "output.clips");
+    assert.ok(result.error?.message.startsWith(doc(failure)["error"].message));
+    assert.notEqual(result.error?.message, doc(failure)["error"].message);
+  }
+  assert.equal(asked.length, 1);
+});
+
+test("a missing target filter stops a pick before the question", async () => {
+  const { ctx, asked } = attended();
+  const result = await runCommand(
+    pickCommand,
+    { run: runDir, target: bareGitTarget(join(dir, "no-filter")), candidate: "c1" },
+    ctx,
+  );
+  assert.equal(result.error?.code, "lfs_required");
+  assert.deepEqual(asked, []);
+});
+
+for (const problem of ["changed bytes", "incompatible grant", "untracked sidecar"] as const) {
+  test(`a named candidate with ${problem} is refused before asking`, async () => {
+    const run = join(dir, `run-${problem}`);
+    await cp(runDir, run, { recursive: true });
+    const file = join(run, "run.json");
+    const staged = JSON.parse(await readFile(file, "utf8"));
+    const candidate = staged.candidates[0];
+    const into = await target(problem, profile("{{output.clips?}}"));
+    if (problem === "changed bytes") await writeFile(join(run, candidate.file), "changed");
+    if (problem === "incompatible grant")
+      candidate.provenance.calls[0].outputGrant = {
+        license: "LicenseRef-Test",
+        plan: "test",
+        commercial: true,
+        relabel: false,
+      };
+    if (problem === "untracked sidecar") {
+      await writeFile(join(into, ".gitattributes"), "*.glb filter=lfs diff=lfs merge=lfs -text\n");
+      const bytes = encodePng(drawSubject(64, 0));
+      await writeFile(join(run, "texture.png"), bytes);
+      candidate.sidecars = [
+        {
+          name: "texture.png",
+          file: "texture.png",
+          field: "texture",
+          mediaType: "image/png",
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        },
+      ];
+    }
+    await writeFile(file, JSON.stringify(staged));
+    const { ctx, asked } = attended();
+    const result = await runCommand(pickCommand, { run, candidate: "c1", target: into }, ctx);
+    const codes = {
+      "changed bytes": "invalid_input",
+      "incompatible grant": "license_refused",
+      "untracked sidecar": "lfs_required",
+    };
+    assert.deepEqual(asked, []);
+    assert.equal(result.error?.code, codes[problem], result.error?.message);
+  });
+}
+
+test("a directory at the media path or a file at its parent stops a batch before asking", async () => {
+  const { ctx, asked } = attended();
+  for (const name of ["directory", "parent"]) {
+    const into = await target(name, profile("{{output.clips?}}"));
+    if (name === "directory")
+      await mkdir(join(into, "props", "bench", "bench.glb"), { recursive: true });
+    else await writeFile(join(into, "props"), "file");
+    const result = await runCommand(
+      pickBatchCommand,
+      { entries: [{ run: runDir, candidate: "c1", target: into }] },
+      ctx,
+    );
+    assert.equal(result.error?.code, "invalid_input", result.error?.message);
+  }
+  assert.deepEqual(asked, []);
+});
+
+after(cleanAudioProjects);
+
+for (const format of ["aac", "vorbis"]) {
+  test(`pick checks ${format} delivery before asking`, async () => {
+    const { ctx, asked } = attended();
+    const p = await audioProject({ delivery: { formats: ["wav", format] } });
+    const spec = await p.spec({ kind: "sfx", assetId: "tick", brief: "a tick", maxDurationS: 1 });
+    const run = (await stageAudio(p, spec))["runDir"];
+    if (format === "aac") ctx.settings.audio = { ffmpeg: join(dir, "missing-ffmpeg") };
+    else
+      await writeFile(
+        join(p.target, ".gitattributes"),
+        "*.wav filter=lfs diff=lfs merge=lfs -text\n",
+      );
+    const result = await runCommand(pickCommand, { run, target: p.target, candidate: "c1" }, ctx);
+    assert.deepEqual(asked, []);
+    assert.equal(
+      result.error?.code,
+      format === "aac" ? "command_refused" : "lfs_required",
+      result.error?.message,
+    );
+  });
+}
+
+for (const fault of ["undeclared", "stale"]) {
+  test(`pick refuses two ${fault} candidates before asking`, async () => {
+    const run = join(dir, fault);
+    await cp(runDir, run, { recursive: true });
+    const file = join(run, "run.json");
+    const staged = JSON.parse(await readFile(file, "utf8"));
+    const first = staged.candidates[0];
+    if (fault === "undeclared") first.provenance.digitalSourceType = fault;
+    else await writeFile(join(run, first.file), "changed");
+    staged.candidates.push({ ...first, id: "c2" });
+    await writeFile(file, JSON.stringify(staged));
+    const { ctx, asked } = attended();
+    const prompt = {
+      ...ctx.prompt,
+      choose: async () => {
+        asked.push("choice");
+        return "c1";
+      },
+    };
+    const result = await runCommand(
+      pickCommand,
+      { run, target: await target(`into-${fault}`) },
+      { ...ctx, prompt },
+    );
+    assert.deepEqual(asked, []);
+    assert.equal(result.error?.code, "invalid_input", result.error?.message);
+  });
+}
+
+for (const fault of ["candidate path", "library card", "library review", "planned parent"]) {
+  test(`pick checks the ${fault} conflict before asking`, async () => {
+    const value = profile("{{output.clips?}}");
+    if (fault === "candidate path") value.layout.media = "props/{{run.candidateId}}.glb";
+    if (fault === "library card") value.layout.manifest = "props/bench/bench.md";
+    if (fault === "library review") value.layout.manifest = "props/bench/bench.review.json";
+    if (fault === "planned parent") value.layout.manifest = "props/bench/bench.glb/manifest.json";
+    const into = await target(fault, value);
+    if (fault === "candidate path") await mkdir(join(into, "props/c1.glb"), { recursive: true });
+    const entry = { run: runDir, candidate: "c1", target: into };
+    const { ctx, asked } = attended();
+    for (const result of [
+      await runCommand(pickCommand, entry, ctx),
+      await runCommand(pickBatchCommand, { entries: [entry] }, ctx),
+    ]) {
+      assert.deepEqual(asked, []);
+      assert.equal(result.error?.code, "invalid_input", result.error?.message);
+    }
+  });
+}

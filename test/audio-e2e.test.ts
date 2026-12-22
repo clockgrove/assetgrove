@@ -202,6 +202,15 @@ test("an sfx, an ambience loop, a music loop, a track and a cue go through CLI s
   assert.deepEqual(doc(checked)["problems"], []);
 });
 
+/** Change one sample while keeping the WAV valid. */
+async function flipSample(runDir: string): Promise<Uint8Array> {
+  const file = join(runDir, "c1.wav");
+  const bytes = new Uint8Array(await readFile(file));
+  bytes[bytes.length - 2] = bytes[bytes.length - 2]! ^ 0x01;
+  await writeFile(file, bytes);
+  return bytes;
+}
+
 test("changing a staged candidate's bytes after its pick is confirmed refuses the pick", async () => {
   useAttended();
   const p = await project();
@@ -211,11 +220,7 @@ test("changing a staged candidate's bytes after its pick is confirmed refuses th
   assert.equal(asked.code, 8, asked.stdout + asked.stderr);
   await confirm(doc(asked)["error"].confirmation.id);
 
-  // One sample changed: the file is still a valid WAV, but not the bytes the person confirmed.
-  const file = join(runDir, "c1.wav");
-  const bytes = new Uint8Array(await readFile(file));
-  bytes[bytes.length - 2] = bytes[bytes.length - 2]! ^ 0x01;
-  await writeFile(file, bytes);
+  await flipSample(runDir);
   const refused = await cli(pick, p.target);
   assert.equal(refused.code, 2, refused.stdout + refused.stderr);
   assert.match(doc(refused)["error"].message, /staged file c1\.wav changed since it was staged/);
@@ -234,7 +239,7 @@ test("changing a candidate's recorded sha256 after its pick is confirmed makes a
 
   const runFile = join(runDir, "run.json");
   const run = JSON.parse(await readFile(runFile, "utf8")) as Doc;
-  run["candidates"][0].sha256 = "0".repeat(64);
+  run["candidates"][0].sha256 = sha256(await flipSample(runDir));
   await writeFile(runFile, JSON.stringify(run));
   const again = await cli(pick, p.target);
   assert.equal(again.code, 8, again.stdout + again.stderr);

@@ -9,11 +9,14 @@ import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { splitStrip } from "../animation/strip.ts";
+import { keyIndexes, renderComparison } from "../contact.ts";
+import { SOURCE_PREVIEW } from "../previews.ts";
 import { InputError } from "../errors.ts";
 import { frameSize, framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { readSourceImage, splitImageArg } from "../image/region.ts";
-import { createRaster, encodePng, stripBounds } from "../image/raster.ts";
+import { createRaster, decodeImage, encodePng, stripBounds } from "../image/raster.ts";
 import { alphaThreshold } from "../style.ts";
 import type { Raster } from "../image/raster.ts";
 import { readBytes, readJson, loadProfile } from "../inputs.ts";
@@ -224,6 +227,14 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     errors: [],
   };
   await writeFile(join(runDir, candidate.file), media.bytes);
+  if (!sound) {
+    const image = decodeImage(media.bytes);
+    const cells = frames === "strip" ? splitStrip(image, frameSize(spec.value, profile)) : [image];
+    const images = keyIndexes(cells.length).map((i) => cells[i]!);
+    const preview = renderComparison({ number: 1, images }, []);
+    await writeFile(join(runDir, SOURCE_PREVIEW), encodePng(preview));
+    candidate.artifacts = [SOURCE_PREVIEW];
+  }
   await writeRun(runDir, run);
   return {
     run,

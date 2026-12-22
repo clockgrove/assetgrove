@@ -27,6 +27,7 @@ import { isTurnaroundRun, readTurnaround } from "./turnaround.ts";
  * whole where it shows an MP4 still.
  */
 export type PreviewShows =
+  | "image"
   | "comparison"
   | "model"
   | "clip"
@@ -56,6 +57,8 @@ export interface PickPreview {
   /** An audio preview's sha256: it is the staged file the pick's digest covers. */
   sha256?: string;
 }
+
+export const SOURCE_PREVIEW = "source-preview.png";
 
 const LOOP_PREVIEW = /-preview\.mp4$/;
 
@@ -145,6 +148,8 @@ export function stagedPreviews(
     }));
     for (const { name, path } of artifacts) {
       if (!existsSync(path)) continue;
+      if (name === SOURCE_PREVIEW)
+        out.push(imagePreview(path, "image", `${asset} ${c.id}`, { candidate: c.id }));
       if (name.endsWith(".usdz"))
         out.push(
           preview(

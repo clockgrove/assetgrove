@@ -2,6 +2,7 @@ import { archiveStagedRun } from "../runs/execute.ts";
 import { gateOf } from "../confirm/index.ts";
 import { declarationOption, readJson } from "../inputs.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { previewFields, runPreviews } from "../previews.ts";
 import { parseOrigin } from "../origin.ts";
 import { stageSource } from "../source/stage.ts";
 import { defineCommand } from "./types.ts";
@@ -106,6 +107,7 @@ a new run.`,
         runDir,
         runId: run.runId,
         ...(await archiveStagedRun(ctx, runDir)),
+        ...previewFields(await runPreviews(runDir)),
         candidate: candidate.id,
         sha256: candidate.sha256,
         digitalSourceType: candidate.provenance.digitalSourceType,

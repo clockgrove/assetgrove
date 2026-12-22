@@ -424,13 +424,16 @@ export function elicitationPort(options: {
   let pending = options.sealed;
   let asked: ConfirmRequest | undefined;
   let approved: { id: string; final: boolean } | undefined;
+  const checkDigest = (request: Pick<ConfirmRequest, "kind" | "id">) => {
+    if (pending?.kind === request.kind && pending.id !== request.id) {
+      throw new PlanChangedError(
+        `the ${request.kind} request changed while the person answered its form (was ${pending.id}, now ${request.id}); call the tool again`,
+      );
+    }
+  };
   const answerFor = (request: ConfirmRequest): FormAnswer => {
+    checkDigest(request);
     if (pending !== undefined && pending.kind === request.kind) {
-      if (pending.id !== request.id) {
-        throw new PlanChangedError(
-          `the ${request.kind} request changed while the person answered its form (was ${pending.id}, now ${request.id}); call the tool again`,
-        );
-      }
       pending = undefined;
       if (options.answer !== undefined) {
         if (offersFinal(request))
@@ -450,6 +453,7 @@ export function elicitationPort(options: {
   return {
     method: "elicitation",
     asked: () => asked,
+    checkDigest,
     async confirm(request) {
       const answer = answerFor(request);
       if (answer.action !== "accept") return false;

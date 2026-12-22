@@ -18,7 +18,13 @@ import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest } from "@modelcontextprotocol/client";
 import { pickRequest } from "../../src/commands/pick.ts";
 import { pickBatchRequest } from "../../src/commands/pick-batch.ts";
-import { formLines, notFinalLine } from "../../src/confirm/prompt.ts";
+import {
+  describeRequest,
+  FORM_MAX_CHARS,
+  FORM_MAX_LINES,
+  formLines,
+  notFinalLine,
+} from "../../src/confirm/prompt.ts";
 import { COMPARE_CELL_PX, comparisonLayout, fit } from "../../src/contact.ts";
 import type { ContactCellBox } from "../../src/contact.ts";
 import { encodeMp4 } from "../../src/image/mp4.ts";
@@ -130,12 +136,12 @@ async function formMessages(tool: string, args: Record<string, unknown>): Promis
 
 /**
  * The message's one previews line is exactly the count of what it picks, then each preview by the
- * caption and file name it was sent with, in the order sent; no other line names a preview.
+ * caption and file name in run order; no other line names a preview.
  */
 function namesPreviews(message: string, previews: PickPreview[]): void {
   const n = previews.length;
   const named = previews.map((p) => `${p.caption} (${basename(p.path)})`).join(", ");
-  const expected = `- ${n} preview${n === 1 ? "" : "s"} of what this picks sent to you above: ${named}`;
+  const expected = `- ${n} preview${n === 1 ? "" : "s"} in the run (ask for any you weren't shown): ${named}`;
   const lines = message.split("\n").filter((l) => previews.some((p) => l.includes(p.caption)));
   assert.deepEqual(lines, [expected]);
 }
@@ -170,12 +176,32 @@ test("a turnaround pick's previews are each passing candidate's views above the 
     assert.ok(shows(picture, cells("reference")[i]!, photo), `photo ${i + 1}`);
   assert.ok(!shows(picture, cells("reference")[0]!, w.photos[1]!));
 
-  // The pick's form lists the same, and its message says how many were sent and what each is.
+  // The pick's form lists the same, and the terminal gives the full path.
   const request = await pickRequest({ run: run.runDir });
   assert.deepEqual(request.details["previews"], previews);
+  assert.ok(describeRequest(request).includes(`${preview.caption} (${preview.path})`));
+  const points = ["x".repeat(FORM_MAX_CHARS)];
+  const crowded = formLines({ ...request, points });
+  const plain = formLines({ ...request, details: {}, points: [...points, "extra"] });
+  assert.ok(crowded.lines.length <= FORM_MAX_LINES);
+  assert.ok(crowded.lines.join("\n").length <= FORM_MAX_CHARS);
+  assert.equal(crowded.unshown.length, plain.unshown.length);
+  assert.notEqual(crowded.lines.at(-1), plain.lines.at(-1));
+  assert.ok(crowded.unshown.at(-1)?.includes(basename(preview.path)));
   useAttended();
   const [message] = await formMessages("pick", { run: run.runDir });
   namesPreviews(message!, previews);
+});
+
+test("a long turnaround subject leaves room for the preview reminder", async () => {
+  const subject = "a".repeat(350);
+  const run = await turnaround(await world(), subject);
+  const request = await pickRequest({ run: run.runDir });
+  const { lines, unshown } = formLines(request);
+  assert.ok(lines.length <= FORM_MAX_LINES);
+  assert.ok(lines.join("\n").length <= FORM_MAX_CHARS);
+  assert.ok(unshown.includes(`Subject: ${subject}`));
+  assert.ok(unshown.at(-1)?.includes(basename(run.previews![0]!.path)));
 });
 
 test("a batch pick of named candidates names, of every preview sent, those it picks, as the runs captioned them", async () => {

@@ -11,7 +11,7 @@ import { defaultGate } from "../approvals.ts";
 import type { ApprovalGate } from "../approvals.ts";
 import { InputError } from "../errors.ts";
 import { sha256 } from "../request.ts";
-import { libraryConfig, scanCards } from "../library/write.ts";
+import { assetIdOf, libraryConfig, scanCards } from "../library/write.ts";
 import { lfsPullCommand, readMedia } from "../library/lfs.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
 import { audioDelivery, makeRenditions } from "./delivery.ts";
@@ -345,7 +345,7 @@ export async function shapeAudioHandoff(input: {
     gate: input.gate ?? defaultGate(),
     projectDir: input.targetDir,
   });
-  const stem = spec.animationFamily ? `${spec.assetId}-${spec.animationFamily}` : spec.assetId;
+  const stem = assetIdOf(spec);
   const sidecars: AudioSidecar[] = renditions.map((r, i) => ({
     name: `${stem}.${r.extension}`,
     bytes: r.bytes,
