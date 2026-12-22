@@ -23,13 +23,13 @@ Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (
 
 Only a person:
 
-- runs `pick` (unless delegated), `approve`, `library adopt`, `card accept` and `write-families`;
+- runs `approve`, `library adopt`, `card accept` and `write-families`;
 - sets a grouping's `status` to `confirmed`;
 - confirms spend, a pick or a write, or runs `assetgrove confirm`;
 - fixes an identity record that `identity-check` reports as disagreeing;
 - raises a cap or a spend limit. Never raise one; ask.
 
-Headless settings are the operator's, never an agent's. Without a delegation, the one pick an agent may start is a batch pick, which a person confirms: see [Batch picks](#batch-picks).
+Headless settings are the operator's, never an agent's. An agent may call `pick` or start a [batch pick](#batch-picks). Only a person answers a confirmation prompt. Give them `error.confirmation.confirmCommand` exactly as printed to run from the same directory.
 
 ### Delegation
 
@@ -57,7 +57,8 @@ When a search MCP server is connected, use it to search the asset library for ne
 
 When the target already has `.assetgrove/profile.json`, run `status --json` first (the `status` tool). It is free and writes nothing, and it says where the last session stopped, so never ask the person for a hand-off prompt. Continue from what it reports:
 
-- `openRuns`: each has `next`. `resume`: repeat its request, which pays only for calls its journal lacks. `pick`: hand the person the run and its `staged` candidate ids, with previews as [Before a pick](#before-a-pick) says. `wait`: it is still running.
+- `openRuns`: follow `next`. For `pick`, show the run's `previews` and `staged` candidate ids as [Before a pick](#before-a-pick) says. For `resume`, repeat the request. For `change-spec`, all candidates failed QA. Change the spec or start a new round because the same request replays the same answers. For `wait`, the run is still running.
+- `pickedRuns` lists the chosen candidate and `target` folder, even for a pick into another project.
 - `holds`: each open hold's `next` says which tool the person clears it with. Paid runs are refused until then; never acknowledge one yourself.
 - `lessons`: why each candidate was rejected (its failed check ids, or a person's reason under `sharedText`). `fixedBy` names the later picked run and the spec fields it changed; apply that change before restaging. `laterRuns` are only facts, not fixes.
 - `problems`: records that could not be read. Report them to the person.
@@ -77,12 +78,18 @@ With a developer new to Assetgrove, follow [the first run](references/first-run.
 Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md).
 
 1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
-2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend (`assetgrove confirm <id>` at a terminal). Give them the id, then rerun.
+2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend at a terminal. Give them `error.confirmation.confirmCommand`, then rerun.
 3. Report `unusableSpend`: rejected candidates' and missing clips' cost.
 
 ### Change the bible or a spec
 
-Change BIBLE.md (a subject's description, moods, content limits, anchors, preset) and specs only with `bible subject --subject <name> --description <text>`, `bible moods --mood`, `bible content-limits --limit`, `bible preset`, `bible anchor add|remove` and `spec-edit --spec <file> --field <path> (--value <json> | --remove)` (MCP `bible`, `spec_edit`). Each returns the change and writes only after a person confirms (exit 8 until `assetgrove confirm <id>`; rerun); `--preview` returns it and writes nothing. Show the person the change. Never edit BIBLE.md, the identity lock or a spec by hand, or commit or push such a change before their yes.
+Change BIBLE.md (a subject's description, moods, content limits, anchors, preset) and specs only with `bible subject --subject <name> --description <text>`, `bible moods --mood`, `bible content-limits --limit`, `bible preset`, `bible anchor add|remove` and `spec-edit --spec <file> --field <path> (--value <json> | --remove)` (MCP `bible`, `spec_edit`). Each returns the change and writes only after a person confirms (exit 8 until they run `confirmCommand`, then rerun); `--preview` returns it and writes nothing. Show the person the change. Never edit BIBLE.md, the identity lock or a spec by hand, or commit or push such a change before their yes.
+
+### Repair setup
+
+If `ASSETGROVE_CONFIG` names a missing file, `doctor`, `status` and `settings path` give the repair steps and required format line. Ask the developer to fix it before spending.
+
+For `lfs_required`, use `init --directory <project> --git-only` to add missing Git rules without replacing the profile or bible. Add `--preview` to inspect first.
 
 ### Before a pick
 

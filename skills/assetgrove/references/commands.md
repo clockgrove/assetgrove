@@ -25,8 +25,10 @@ A paid command (one `estimate` takes) runs in two steps:
 ### `init`
 
 ```text
-init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--lfs-hooks] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--lfs-hooks] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--git-only] [--preview] [--json]
 ```
+
+For `lfs_required`, run `init --directory <target> --git-only`. This adds only missing lines to the project's `.gitignore` and the current profile's library `.gitattributes`. Preview with `--preview`.
 
 Non-interactive, no model. `--world` defaults to the folder name. Writes:
 
@@ -41,7 +43,7 @@ Returns:
 - `defaults`: options init filled; `harness` `{id, source}` (`CLAUDE_CODE_REMOTE=true`: `claude-code-cloud`); `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, its key recipe, `paid-runs`, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
 - `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` (never written), `files`, `delegation`.
 
-MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `lfsHooks`, `harness`, `providers`, `overwrite`, `preview`.
+MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `lfsHooks`, `harness`, `providers`, `overwrite`, `gitOnly`, `preview`.
 
 ### `bible`
 
@@ -73,7 +75,7 @@ settings <path|show|check> [--json]
 
 Changes nothing.
 
-- `path`: the settings file, whether it exists, and the config and state directories.
+- `path`: the settings file, whether it exists, and the config and state directories. If `ASSETGROVE_CONFIG` names a missing file, this command, `doctor` and `status` report `missingConfig` with `path`, `exists`, `format` and `fix`. `doctor` reports `not_ready` (exit 2). Spending remains blocked.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
 - `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). A reading in credits gives `balance` and `unit`; without `usdPerCredit` it is not counted as USD and verifies no limit. A refused environment variable is listed; no provider is read.
 
@@ -506,7 +508,7 @@ pick --run <run directory> --target <target directory> [--candidate <id>] [--pro
 pick --run <turnaround run> [--candidate <id>] [--json]
 ```
 
-Writes the candidate and its manifest into the target, review pending, then runs the target's validator. Only a person runs it, unless `pick` is delegated. Free.
+Writes the candidate and its manifest into the target, review pending, then runs the target's validator. An agent may call it. Only a person answers the prompt. For terminal confirmation, give them `error.confirmation.confirmCommand` to run from the same directory. Free.
 
 - **Confirmation.** Headless settings and a `pick` delegation must name `--candidate` (exit 2 without one). Otherwise a record, an MCP form or the TTY answers, or it exits 8.
 - **Final.** An MCP form's `final` (default on) also approves the written version: one form per keep. Off: not final, review stays pending, and `approve` approves it later. A turnaround pick and a `--duplicate existing-version` selection are never final.
@@ -1033,7 +1035,7 @@ MCP tool: `runs_fetch`, arguments `run`, `runs`, `snapshot`.
 status [--target <dir>] [--json]
 ```
 
-Where the project stands, for a new session to pick it up: `subjects` with each one's picked look (its identity lock, `null` until a turnaround is picked), `approved` assets, `openRuns` (running, interrupted, failed, or staged with no pick), `holds` and `today`'s spend as `spend status` gives them, and `lessons`. Each open run and hold has `next`: `resume`, `pick`, `wait`, or the tool a person clears a hold with. A lesson is a candidate its checks rejected (`failed` check ids and reasons) or a person rejected in `review` (text only under `sharedText`). `fixedBy` is the later run of the same kind, subject, asset and animation family whose candidate was picked, with the spec paths that `changed`; other later runs are listed under `laterRuns`. A record that cannot be read is listed under `problems` (the bible's under `bibleProblem`). `--target` defaults to the Git top level. Read-only and free.
+Where the project stands, for a new session to pick it up: `subjects` with each one's picked look (its identity lock, `null` until a turnaround is picked), `approved` assets, `openRuns` (running, interrupted, failed, or staged with no pick), `holds` and `today`'s spend as `spend status` gives them, and `lessons`. Each open run lists `previews` and `next` (`resume`, `pick`, `wait` or `change-spec` after QA exhaustion). Each hold names the tool to clear it. `pickedRuns` lists `runId`, `candidate` and destination `target`. A lesson is a candidate its checks rejected (`failed` check ids and reasons) or a person rejected in `review` (text only under `sharedText`). `fixedBy` is the later run of the same kind, subject, asset and animation family whose candidate was picked, with the spec paths that `changed`; other later runs are listed under `laterRuns`. A record that cannot be read is listed under `problems` (the bible's under `bibleProblem`). `--target` defaults to the Git top level. Read-only and free.
 
 MCP tool: `status`, argument `target`.
 

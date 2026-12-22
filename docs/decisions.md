@@ -67,6 +67,12 @@ Every command follows one contract, so scripts and agents drive Assetgrove witho
 
 The developer settings file is validated with zod, pinned to the version `ai` already brings in. Its strict objects refuse unknown fields at every level and report every issue with its path. Command input schemas stay JSON Schema, because they are the published contract the skill reference and MCP clients read.
 
+If `ASSETGROVE_CONFIG` names a missing file, only `doctor`, `status` and `settings path` use defaults for diagnosis. They explain how to restore valid settings so a typo cannot silently change spending policy.
+
+### Repair Git rules without regenerating project files
+
+`init --git-only` reads the current profile to locate the library and adds missing rules to its `.gitattributes` and the project's `.gitignore`. Attribute defaults precede local overrides. Repairing LFS routing must preserve the developer's profile, bible and existing Git rules.
+
 ### Settings changes are written with jsonc-parser
 
 `settings change` (`src/settings-write.ts`) edits the developer settings in place with `jsonc-parser`. The edit skips `modify`'s own formatting and keeps only the formatter's changes inside the new span. Every other byte stays as the person wrote it. `JSON.stringify` would rewrite the whole file, and `yaml` writes JSON back in its own layout.
@@ -336,6 +342,12 @@ A dropped connection or a killed process must not lose paid work or pay for it a
 **The ledger.** Reservations name `provider`, `runId` and `callKey`, and a settlement records the provider's own `requestId`. A reservation a killed call left unsettled keeps its estimate: the provider may have billed it. A retry makes its own reservation, checked against the limits now.
 
 **Progress.** Over MCP, a tool call with a `progressToken` gets `notifications/progress` at the start, per answered call and per job left at the end. If the client drops, the run goes on.
+
+### Returning to a run
+
+`status` uses the same verified previews as the run result so a new session can show the candidates. It reports a pick's recorded destination even when that folder differs from the project. After exit 5, `next` is `change-spec` because replaying the journal repeats the failed candidates. A changed spec or new round starts fresh.
+
+An agent may initiate a pick. Only a person answers the prompt. For a terminal request, `confirmCommand` uses the nearest local Assetgrove bin relative to the working directory when available, so a development dependency works outside package scripts.
 
 ### A paid run holds its lock by exclusive create
 
