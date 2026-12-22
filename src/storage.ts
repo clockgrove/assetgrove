@@ -534,6 +534,14 @@ export const IGNORE_END = "# END assetgrove storage";
  * the file changed.
  */
 export function ignoreRestricted(dir: string, rels: readonly string[]): boolean {
+  const next = restrictedIgnoreText(dir, rels);
+  if (next === undefined) return false;
+  writeFileSync(join(dir, ".gitignore"), next);
+  return true;
+}
+
+/** The updated ignore file, or undefined when the managed block already covers these paths. */
+export function restrictedIgnoreText(dir: string, rels: readonly string[]): string | undefined {
   const file = join(dir, ".gitignore");
   const text = existsSync(file) ? readFileSync(file, "utf8") : "";
   const begin = text.indexOf(IGNORE_BEGIN);
@@ -546,7 +554,7 @@ export function ignoreRestricted(dir: string, rels: readonly string[]): boolean 
           .split(/\r?\n/)
           .filter((line) => line !== "");
   const lines = [...new Set([...inside, ...rels.map((rel) => `/${rel}`)])].sort();
-  if (lines.length === inside.length) return false;
+  if (lines.length === inside.length) return undefined;
   const block = `${[IGNORE_BEGIN, ...lines, IGNORE_END].join("\n")}\n`;
   let next: string;
   if (begin !== -1 && endAt !== -1) {
@@ -556,8 +564,7 @@ export function ignoreRestricted(dir: string, rels: readonly string[]): boolean 
     next = `${text.slice(0, begin)}${block}${text.slice(end)}`;
   } else if (text === "") next = block;
   else next = `${text}${text.endsWith("\n") ? "" : "\n"}\n${block}`;
-  writeFileSync(file, next);
-  return true;
+  return next;
 }
 
 /** `path` relative to `dir`, with `/`. */
