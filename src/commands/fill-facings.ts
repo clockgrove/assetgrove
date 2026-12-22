@@ -53,7 +53,14 @@ import { providerSet, spendLedger } from "../providers/index.ts";
 import { mergeFiltering } from "../qa/stability.ts";
 import type { FilteringState } from "../qa/stability.ts";
 import { ledgerFor } from "../spend.ts";
-import { sharedTexts, sha256, frameGrid, subjectOf, withSharedText } from "../request.ts";
+import {
+  bibleInputPaths,
+  sharedTexts,
+  sha256,
+  frameGrid,
+  subjectOf,
+  withSharedText,
+} from "../request.ts";
 import {
   HANDEDNESS_OPERATION,
   IDENTITY_CAST_OPERATION,
@@ -212,6 +219,7 @@ async function prepare(args: FillFacingsArgs, ctx: RunContext) {
     action,
     directionSpecs.length > 0,
   );
+  if (!rendering && directionSpecs[0]) bibleInputPaths(directionSpecs[0], bible.value);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
   const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);

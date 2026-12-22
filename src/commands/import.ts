@@ -16,7 +16,7 @@ import {
   loadStyleBible,
 } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
-import { loadBibleInputs, sha256 } from "../request.ts";
+import { bibleInputPaths, loadBibleInputs, sha256 } from "../request.ts";
 import { readSourceImage } from "../image/region.ts";
 import { CONTACT_FILE, GROUPING_FILE, importSheet } from "../sheet/import.ts";
 import type { ImportOptions, ImportRecord } from "../sheet/import.ts";
@@ -339,9 +339,10 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   const sends: ImageSend[] = [
     ...(jobs.length > 0 ? [{ path: args.sheet, option: "--sheet" }] : []),
     ...(bible && !args.noPropose && spec === undefined
-      ? bible.value.references
-          .filter((r) => r.subject === subject && r.role !== "perspective" && r.look === undefined)
-          .map((r) => ({ path: resolve(bible.dir, r.path), routes: routesFor(["vision"]) }))
+      ? bibleInputPaths(
+          { kind: "sprite-sheet", assetId: args.asset, subject },
+          bible.value,
+        ).subject.map((r) => ({ path: resolve(bible.dir, r.path), routes: routesFor(["vision"]) }))
       : []),
     ...Object.values(lockReads).map((path) => ({
       path,

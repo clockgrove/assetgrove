@@ -183,11 +183,7 @@ export function subjectOf(spec: AssetSpec): string {
   return spec.subject ?? spec.assetId;
 }
 
-export async function loadBibleInputs(
-  spec: AssetSpec,
-  bible: StyleBible,
-  bibleDir: string,
-): Promise<BibleInputs> {
+export function bibleInputPaths(spec: AssetSpec, bible: StyleBible) {
   const subject = subjectOf(spec);
   lookOf(spec, bible);
   const refs = bible.references.filter(
@@ -197,16 +193,27 @@ export async function loadBibleInputs(
       (r.look === undefined || r.look === spec.look),
   );
   if (refs.length === 0) {
-    throw new InputError(`the style bible has no reference images for subject "${subject}"`);
+    throw new InputError(
+      `the style bible has no reference images for subject "${subject}": use \`bible anchor add --bible <BIBLE.md> --role positive --subject <id> --image <file>\` (define a new subject with \`bible add-subject\` first)`,
+    );
   }
   if (bible.perspective === undefined) {
     throw new InputError(
-      "the style bible names no perspective sample: set `perspective` to the path of an image that shows the camera angle",
+      "the style bible names no perspective sample: set `perspective` with `bible perspective --bible <BIBLE.md> --path <positive-anchor-path>`",
     );
   }
+  return { subject: refs, perspective: bible.perspective };
+}
+
+export async function loadBibleInputs(
+  spec: AssetSpec,
+  bible: StyleBible,
+  bibleDir: string,
+): Promise<BibleInputs> {
+  const paths = bibleInputPaths(spec, bible);
   return {
-    subject: await Promise.all(refs.map((r) => loadReference(r.path, r.role, bibleDir))),
-    perspective: await loadReference(bible.perspective, "perspective", bibleDir),
+    subject: await Promise.all(paths.subject.map((r) => loadReference(r.path, r.role, bibleDir))),
+    perspective: await loadReference(paths.perspective, "perspective", bibleDir),
     palette: paletteSwatch(bible.palette),
   };
 }
