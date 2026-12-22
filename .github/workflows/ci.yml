@@ -45,7 +45,7 @@ permissions:
 # queue tested that tree) and only saves the pnpm store.
 #
 # What runs per release (full: true, from release-suite.yml: weekly, for every release and on dispatch):
-# - test: both suites (`pnpm test:all`) on Linux, macOS and Windows, three shards each, four on Windows. macOS and Windows
+# - test: both suites (`pnpm test:all`) on Linux, macOS and Windows, three shards on Linux and four on the others. macOS and Windows
 #   failures have been environment conventions (a symlinked temp folder, CRLF line endings) rather than OS
 #   behaviour, so a change does not wait for them.
 # - pack: every leg runs both its check and its tests, on all three systems.
@@ -101,7 +101,7 @@ jobs:
       fail-fast: false
       matrix:
         # Per change, per release and on a push to main, as the header at the top of this file says.
-        include: ${{ inputs.full && fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/3"},{"os":"macos-26","shard":"2/3"},{"os":"macos-26","shard":"3/3"},{"os":"windows-2025","shard":"1/4"},{"os":"windows-2025","shard":"2/4"},{"os":"windows-2025","shard":"3/4"},{"os":"windows-2025","shard":"4/4"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') }}
+        include: ${{ inputs.full && fromJSON('[{"os":"ubuntu-26.04","shard":"1/3"},{"os":"ubuntu-26.04","shard":"2/3"},{"os":"ubuntu-26.04","shard":"3/3"},{"os":"macos-26","shard":"1/4"},{"os":"macos-26","shard":"2/4"},{"os":"macos-26","shard":"3/4"},{"os":"macos-26","shard":"4/4"},{"os":"windows-2025","shard":"1/4"},{"os":"windows-2025","shard":"2/4"},{"os":"windows-2025","shard":"3/4"},{"os":"windows-2025","shard":"4/4"}]') || github.event_name == 'push' && fromJSON('[{"os":"ubuntu-26.04","shard":"cache"}]') || fromJSON('[{"os":"ubuntu-26.04","shard":"1/4"},{"os":"ubuntu-26.04","shard":"2/4"},{"os":"ubuntu-26.04","shard":"3/4"},{"os":"ubuntu-26.04","shard":"4/4"}]') }}
     name: test (${{ matrix.os }}, ${{ matrix.shard }})
     runs-on: ${{ matrix.os }}
     # Decision: the offline suite is expected to take minutes; 20 bounds a hung run. The shards
