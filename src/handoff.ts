@@ -715,13 +715,13 @@ function embedsRecordInManifest(profile: TargetProfile, presets: ResolvedPreset[
 
 /** The provenance file of its own a hand-off writes, relative to the target; undefined when the manifest embeds it. */
 function ownProvenanceRel(
-  profile: TargetProfile,
+  layout: TargetProfile["layout"],
   context: Record<string, unknown>,
   mediaRel: string | undefined,
   embedsRecord: boolean,
 ): string | undefined {
-  return profile.layout.provenance !== undefined
-    ? renderString(profile.layout.provenance, context, "layout.provenance")
+  return layout.provenance !== undefined
+    ? renderString(layout.provenance, context, "layout.provenance")
     : embedsRecord || mediaRel === undefined
       ? undefined
       : `${mediaRel}.provenance.json`;
@@ -745,9 +745,10 @@ export function provenanceLayout(write: TargetWrite, mediaRel: string): string |
 
 function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolean): string {
   const context = layoutContext(write, write.provenance, write.output);
+  const layout = layoutFor(write.profile, write.spec);
   return (
-    ownProvenanceRel(write.profile, context, mediaRel, embedsRecord) ??
-    renderString(layoutFor(write.profile, write.spec).manifest, context, "layout.manifest")
+    ownProvenanceRel(layout, context, mediaRel, embedsRecord) ??
+    renderString(layout.manifest, context, "layout.manifest")
   );
 }
 
@@ -1202,7 +1203,7 @@ export async function preflightPick(
       }
     }
     const provenance = knownPath(() =>
-      ownProvenanceRel(profile, context, media, embedsRecordInManifest(profile, presets)),
+      ownProvenanceRel(layout, context, media, embedsRecordInManifest(profile, presets)),
     );
     if (provenance !== undefined) rels.push(provenance);
     if (presets.some(({ preset }) => preset === manifestPreset)) {
@@ -1378,7 +1379,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   const mediaRel = renderString(layout.media, context, "layout.media");
   if (sign && canCarryCredentials(output.mediaType)) signed.push(mediaRel);
   const manifestRel = renderString(layout.manifest, context, "layout.manifest");
-  const provenanceRel = ownProvenanceRel(profile, context, mediaRel, embedsRecord);
+  const provenanceRel = ownProvenanceRel(layout, context, mediaRel, embedsRecord);
   if (dirname(resolve(targetDir, provenanceRel ?? manifestRel)) !== recordDir) {
     // The mark already carries the sha256 of calls whose paths are relative to recordDir.
     throw new InputError(

@@ -1395,6 +1395,13 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 - The FFmpeg tests skip without `ffmpeg` on PATH.
 - **Rendition sidecars** are `<file name>.c2pa` (`theme.ogg.c2pa`): two renditions never share one.
 
+### A sound without an animation family is filed under its asset id
+
+Sprite layouts name `{{spec.animationFamily}}`, which a sound has no use for. For the three audio kinds, `layoutFor` puts `spec.assetId` in its place in `media`, `manifest` and `provenance` when the spec sets none. The checks before a paid call and the hand-off read the same layout, so neither accepts a path the other refuses.
+
+- **Why not a layout per audio kind in the starter profile.** Its folders were fixed, so moving `library.root` or `layout.media` made every command refuse.
+- **Scope.** Only audio, and only the layout. A still without an animation family is still refused, and manifest templates are not changed.
+
 ### An audio variant set is one file beside the master
 
 Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.

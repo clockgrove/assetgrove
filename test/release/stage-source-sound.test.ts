@@ -103,6 +103,8 @@ test("the default init profile picks a hand-made WAV with only loudness declared
     data.audio = {
       loudness: { target: -23, tolerance: 1, truePeakCeiling: -1, encoderHeadroom: 1 },
     };
+    // A sound has no animation family: its asset id stands in, in every path the layout names.
+    data.layout.provenance = "assets/provenance/{{spec.animationFamily}}.json";
     await writeFile(profile, JSON.stringify(data));
     const source = join(project.dir, "blip.wav");
     const spec = join(project.dir, "blip.json");
@@ -119,6 +121,10 @@ test("the default init profile picks a hand-made WAV with only loudness declared
     ]);
     assert.equal(picked.code, 0, picked.stdout + picked.stderr);
     const manifest = JSON.parse(await readFile(String(picked.json?.["manifestPath"]), "utf8"));
+    assert.equal(
+      String(picked.json?.["provenancePath"]),
+      join(project.dir, "assets/provenance/blip.json"),
+    );
     assert.equal(manifest.source.kind, "human-made");
     assert.equal(manifest.source.mediaType, "audio/wav");
     assert.equal(manifest.review, undefined);

@@ -147,7 +147,7 @@ Each override must stay under the library root: `library.root`, else the prefix 
 
 ### Source and layout in starter profiles
 
-`init` names the profile after the world or project folder. In templates, `{{sourceKind}}` gives the origin from provenance as `generated`, `human-made`, `third-party` or `unknown`. Sprite presets place a sound and its manifest together under the asset id, without an animation family.
+`init` names the profile after the world or project folder. In templates, `{{sourceKind}}` gives the origin from provenance as `generated`, `human-made`, `third-party` or `unknown`. A sound whose spec has no `animationFamily` uses its asset id wherever `layout` names one, so the same layout serves sprites and sounds.
 
 ## Audio
 
