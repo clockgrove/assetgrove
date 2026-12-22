@@ -159,11 +159,12 @@ export const TLS_PROXY_VARIABLES = [
 ] as const;
 
 const profile = {
-  variables: ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"],
+  variables: ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_LOGIN_CACHE_DIRECTORY"],
   files: [
     "$AWS_CONFIG_FILE (default ~/.aws/config)",
     "$AWS_SHARED_CREDENTIALS_FILE (default ~/.aws/credentials)",
     "~/.aws/sso/cache/*",
+    "$AWS_LOGIN_CACHE_DIRECTORY (default ~/.aws/login/cache)/*",
   ],
 };
 
@@ -176,6 +177,7 @@ const identity = {
       "AWS_ACCESS_KEY_ID",
       "AWS_SECRET_ACCESS_KEY",
       "AWS_SESSION_TOKEN",
+      "AWS_CREDENTIAL_EXPIRATION",
       "AWS_ROLE_ARN",
       "AWS_ROLE_SESSION_NAME",
       "AWS_WEB_IDENTITY_TOKEN_FILE",
@@ -254,6 +256,8 @@ export interface EnvUses {
   /** Cloud SDK inputs and variables that still need a confirmed binding. */
   remoteStore: boolean;
   refusedStoreVariables: Set<string>;
+  /** AWS_PROFILE changes the default chain even when its value has been confirmed. */
+  s3Identity: boolean;
   storeCredentials: { store: string; kind: string; variables: string[]; files: string[] }[];
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
@@ -276,11 +280,13 @@ export function envUses(
   const storeCredentials: EnvUses["storeCredentials"] = [];
   const refusedStoreVariables = new Set<string>();
   const admitted = new Set<string>();
+  let s3Identity = false;
   for (const [store, { uri, auth }] of Object.entries(settings.storage?.stores ?? {})) {
-    const scheme = uri.split(":", 1)[0]?.toLowerCase();
+    const scheme = URL.parse(uri)?.protocol.slice(0, -1);
     if (scheme !== "s3" && scheme !== "az" && scheme !== "gs") continue;
     for (const name of storeVariables[scheme]) refusedStoreVariables.add(name);
     if (auth?.kind !== "identity" && auth?.kind !== "profile") continue;
+    if (scheme === "s3" && auth.kind === "identity") s3Identity = true;
     const chain = auth.kind === "identity" ? identity[scheme] : profile;
     const variables =
       auth.kind === "profile" ? [auth.env.profile, ...chain.variables] : chain.variables;
@@ -288,12 +294,14 @@ export function envUses(
     if (auth.kind === "profile" && auth.env.profile === "AWS_PROFILE") admitted.add("AWS_PROFILE");
     for (const name of chain.variables) admitted.add(name);
   }
-  // SDKs share the process environment. Admit the union of configured chains, never a
-  // caller-chosen variable name (a profile variable could itself be an endpoint).
+  // AWS_PROFILE changes the default credential provider’s precedence even when a
+  // different store names it. Explicit profiles can use a store-specific variable.
+  if (s3Identity) admitted.delete("AWS_PROFILE");
   for (const name of admitted) refusedStoreVariables.delete(name);
   return {
     remoteStore: refusedStoreVariables.size > 0,
     refusedStoreVariables,
+    s3Identity,
     storeCredentials,
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
     keysHeld,
@@ -487,6 +495,7 @@ export function refusedVariables(
 ): string[] {
   const entry = (name: string) => allow.find((e) => e.name.toUpperCase() === name);
   const bound = (name: string) => {
+    if (uses?.s3Identity && name === "AWS_PROFILE") return false;
     const set = setVariants(name, env);
     return set.length > 0 && set.every(([, raw]) => sameBinding(bindingOf(name, raw), entry(name)));
   };
@@ -539,6 +548,11 @@ export function checkEnvironment(
 ): void {
   const refused = refusedVariables(allow, env, uses);
   if (refused.length === 0) return;
+  if (uses?.s3Identity && refused.some((name) => name.toUpperCase() === "AWS_PROFILE")) {
+    throw new SettingsError(
+      "Unset AWS_PROFILE before using S3 identity. Name a separate variable for any profile store.",
+    );
+  }
   const them = refused.length === 1 ? "it" : "them";
   const step = allowStep(refused);
   const file = settingsPath === undefined ? "the settings file" : settingsPath;

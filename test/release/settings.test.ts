@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { currentBinding, envUses, refusedVariables } from "../../src/env.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { DEFAULT_CAPS, isInside, loadSettings, SettingsError } from "../../src/settings.ts";
 
@@ -521,14 +522,15 @@ test("settings reject the removed search key by name", () => {
   assert.throws(() => load({ format: FORMAT, search: {} }), invalid(/\bsearch\b/));
 });
 
+const uri = "s3://bucket/media";
+const auth = { kind: "identity" };
+const cloudStores = {
+  profile: { uri, auth: { kind: "profile", env: { profile: "AWS_PROFILE" } } },
+  azure: { uri: "az://account/container", auth },
+  google: { uri: "gs://bucket/media", auth },
+};
+
 test("settings check lists only the SDK inputs admitted by each cloud sign-in", async () => {
-  const uri = "s3://bucket/media";
-  const auth = { kind: "identity" };
-  const stores = {
-    profile: { uri, auth: { kind: "profile", env: { profile: "AWS_PROFILE" } } },
-    azure: { uri: "az://account/container", auth },
-    google: { uri: "gs://bucket/media", auth },
-  };
   const check = async (selected: object) => {
     const env = {
       ASSETGROVE_CONFIG: settingsFile({ format: FORMAT, storage: { stores: selected } }),
@@ -546,12 +548,13 @@ test("settings check lists only the SDK inputs admitted by each cloud sign-in", 
     assert.ok(!result.stdout.includes("synthetic-"));
     return JSON.parse(result.stdout).environment;
   };
-  const { refused, storeCredentials } = await check(stores);
+  const { refused, storeCredentials } = await check(cloudStores);
   assert.deepEqual(refused.sort(), ["AWS_ENDPOINT_URL", "AWS_SECRET_ACCESS_KEY"]);
   const [profile, azure, google] = storeCredentials;
-  const files = ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"];
+  const files = ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_LOGIN_CACHE_DIRECTORY"];
   assert.deepEqual(profile.variables, ["AWS_PROFILE", ...files]);
   assert.ok(profile.files.includes("~/.aws/sso/cache/*"));
+  assert.ok(profile.files.includes("$AWS_LOGIN_CACHE_DIRECTORY (default ~/.aws/login/cache)/*"));
   assert.ok(azure.variables.includes("AZURE_CLIENT_ID"));
   assert.ok(azure.files.includes("$AZURE_FEDERATED_TOKEN_FILE"));
   assert.ok(google.variables.includes("GOOGLE_APPLICATION_CREDENTIALS"));
@@ -559,4 +562,13 @@ test("settings check lists only the SDK inputs admitted by each cloud sign-in", 
   const aws = await check({ aws: { uri, auth } });
   assert.deepEqual(aws.refused.sort(), ["AWS_ENDPOINT_URL", "AWS_PROFILE"]);
   assert.ok(aws.storeCredentials[0].variables.includes("AWS_SESSION_TOKEN"));
+  assert.ok(aws.storeCredentials[0].variables.includes("AWS_CREDENTIAL_EXPIRATION"));
+});
+
+test("a sibling profile cannot select the S3 identity even with a confirmed AWS_PROFILE", () => {
+  const stores = { ...cloudStores, aws: { uri, auth } };
+  const uses = envUses(load({ format: FORMAT, storage: { stores } }), false);
+  const env = { AWS_PROFILE: "synthetic-profile" };
+  const allow = [currentBinding("AWS_PROFILE", env)!];
+  assert.deepEqual(refusedVariables(allow, env, uses), ["AWS_PROFILE"]);
 });
