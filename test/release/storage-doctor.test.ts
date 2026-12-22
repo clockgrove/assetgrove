@@ -2,10 +2,10 @@ import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { SDK_PACKAGES, createS3Adapter } from "@clockgrove/grovestore";
+import { SDK_PACKAGES, createS3Adapter, StoreRegistry, StoreError } from "@clockgrove/grovestore";
 import { checkPrerequisites } from "../../src/prerequisites.ts";
 import type { PrerequisiteInput } from "../../src/prerequisites.ts";
-import { EMPTY_STORAGE } from "../../src/storage.ts";
+import { EMPTY_STORAGE, storageSettingsSchema, storeCredentialSource } from "../../src/storage.ts";
 import type { StoreAuth } from "../../src/storage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
@@ -135,6 +135,34 @@ function cloudStandIns() {
   });
   return () => hooks.deregister();
 }
+
+test("cloud settings match every credential kind requested by each GroveStore adapter", async (t) => {
+  t.after(cloudStandIns());
+  const service = { clientEmail: "E", projectId: "G", privateKey: "K" };
+  const auths = [
+    { kind: "key", env: { id: "I", secret: "S" } },
+    { kind: "profile", env: { profile: "P" } },
+    { kind: "accountKey", env: { accountKey: "A" } },
+    { kind: "sas", env: { token: "T" } },
+    { kind: "serviceAccount", env: service },
+    { kind: "identity" },
+  ] as const;
+  const registry = new StoreRegistry();
+  for (const uri of ["s3://bucket?region=us-east-1", "az://account/container", "gs://bucket"]) {
+    const accepts = [];
+    const scheme = new URL(uri).protocol.slice(0, -1);
+    const request = { scheme, uri, accepts: [], operations: [] };
+    for (const auth of auths) {
+      if (!storageSettingsSchema.safeParse({ stores: { m: { uri, auth } } }).success) continue;
+      const values =
+        "env" in auth ? Object.fromEntries(Object.values(auth.env).map((k) => [k, k])) : {};
+      accepts.push((await storeCredentialSource("m", auth, values).resolve(request))?.kind);
+    }
+    const error = await registry.open(uri).catch((e: StoreError) => e);
+    assert.ok(error instanceof StoreError && error.kind === "unauthenticated");
+    assert.deepEqual(error.details["accepts"], accepts);
+  }
+});
 
 test("Azure SDK stand-in distinguishes denied, missing, expired and absent credentials", async (t) => {
   t.after(cloudStandIns());
