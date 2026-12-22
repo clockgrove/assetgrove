@@ -16,22 +16,12 @@ import { InputError } from "../errors.ts";
 import { writeAtomic } from "../library/write.ts";
 import { sha256Hex } from "../library/canonical.ts";
 import { checkWrites } from "../paths.ts";
-import {
-  pushToStore,
-  StorageError,
-  storeErrorOf,
-  type ArchiveMarkers,
-  type ResolvedStore,
-} from "../storage.ts";
+import { pushToStore, StorageError, storeErrorOf, type resolveRunStores } from "../storage.ts";
 import { coordinate } from "./coordination.ts";
 import { REQUEST_FILE, RUN_RECORD_FILE, runIdOf } from "./dir.ts";
 import { acquireRunLock, LOCK_FILE } from "./lock.ts";
 
-interface RunStores {
-  markers: ArchiveMarkers;
-  media: ResolvedStore;
-  records: ResolvedStore;
-}
+type RunStores = ReturnType<typeof resolveRunStores>;
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const CURSOR = "archive-cursor.json";
@@ -201,6 +191,7 @@ export function inspectSnapshot(bytes: Uint8Array, runId: string) {
 
 async function publishRun(runDir: string, stores: RunStores, automatic: boolean, resuming = false) {
   try {
+    stores.preflight(["list", "get", "put"]);
     return await coordinate(stores.markers, "publish", () =>
       upload(runDir, stores, automatic, resuming),
     );
@@ -267,6 +258,7 @@ export async function fetchRun(runDir: string, stores: RunStores, selected?: str
   if (existsSync(runDir)) throw new InputError(`run directory already exists: ${runDir}`);
   let staging: string | undefined;
   try {
+    stores.preflight(selected ? ["get"] : ["list", "get"]);
     const { store } = await stores.records.open();
     const hash = selected ?? (await latest(store, runId));
     if (!hash) throw new StorageError("storage_missing", `no archived run ${runId}`);

@@ -29,6 +29,7 @@ import type {
   StoreErrorKind,
 } from "@clockgrove/grovestore";
 import { z } from "zod";
+import { azureAdapter } from "./azure-remove.ts";
 import {
   DEFAULT_KEY_ENV,
   gitReadOnlyEnv,
@@ -261,11 +262,11 @@ export const storageSettingsSchema = z
       const archive = storage.stores?.[storage.runs.use];
       const library = storage.store;
       try {
-        if (!archive || !["file", "s3"].includes(storeScheme(archive.uri) ?? "")) {
+        if (!archive || !["file", "s3", "az", "gs"].includes(storeScheme(archive.uri) ?? "")) {
           ctx.addIssue({
             code: "custom",
             path: ["runs"],
-            message: `runs require list on store ${storage.runs.use}; select a named file or s3 store for runs`,
+            message: `runs require list on store ${storage.runs.use}; select a named file, s3, az or gs store for runs`,
           });
         } else if (storage.runs.archive === "automatic" && archive.access === "read") {
           ctx.addIssue({
@@ -714,15 +715,40 @@ function sharedRunRoot(
     const b = realPathOf(media.local);
     return isInside(a, b) || isInside(b, a);
   }
-  if (runs.scheme !== "s3" || !uri) return false;
+  if (!uri || runs.local) return false;
   const bucket = new URL(archive);
   const target = new URL(uri);
   const prefix = (url: URL) => decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, "");
   const root = (...parts: string[]) => parts.filter(Boolean).join("/") + "/";
+  // Google’s XML API exposes the same objects through S3 interoperability credentials.
+  const [google, s3] = runs.scheme === "gs" ? [bucket, target] : [target, bucket];
+  if (google.protocol === "gs:" && s3.protocol === "s3:") {
+    const endpoint = s3.searchParams.get("endpoint");
+    if (!endpoint) return false;
+    const base = new URL(endpoint);
+    if (base.hostname.replace(/\.$/, "") !== "storage.googleapis.com") return false;
+    const native = root(google.host.toLowerCase(), prefix(google));
+    const bucketName = s3.host.toLowerCase();
+    const sameRoot = (path: string) => path.startsWith(native) || native.startsWith(path);
+    // A base path follows the bucket with virtual hosting and precedes it with path addressing.
+    return (
+      sameRoot(root(prefix(base), bucketName, prefix(s3))) ||
+      (s3.searchParams.get("forcePathStyle") !== "true" &&
+        sameRoot(root(bucketName, prefix(base), prefix(s3))))
+    );
+  }
   const libraryRoot = root(target.host.toLowerCase(), prefix(target));
   const overlaps = (path: string) => path.startsWith(libraryRoot) || libraryRoot.startsWith(path);
   const name = bucket.host.toLowerCase();
   const key = prefix(bucket);
+  if (runs.scheme === "az" || runs.scheme === "gs") {
+    if (target.protocol === bucket.protocol) return overlaps(root(name, key));
+    if (target.protocol !== "https:") return false;
+    return runs.scheme === "az"
+      ? overlaps(root(name + ".blob.core.windows.net", key))
+      : overlaps(root("storage.googleapis.com", name, key)) ||
+          overlaps(root(name + ".storage.googleapis.com", key));
+  }
   // Region, credentials and endpoint spelling do not establish that two buckets are distinct.
   if (target.protocol === "s3:") return overlaps(root(name, key));
   const endpoint = bucket.searchParams.get("endpoint");
@@ -851,6 +877,46 @@ function storeVariable(name: string, variable: string, env?: Env): string {
   if (!value)
     throw new StoreError("invalid_input", `${variable} is not set (storage.stores.${name})`);
   return value;
+}
+
+const SAS_PERMISSIONS = { list: "l", get: "r", put: "w", remove: "d", share: "" };
+
+/** Check the entire operation before sending its first request, including coordination writes. */
+export function requireSasPermissions(
+  settings: StorageSettings,
+  operations: readonly (keyof typeof SAS_PERMISSIONS)[],
+  env?: Env,
+) {
+  const named = settings.store;
+  if (!named || typeof named === "string") return;
+  const auth = settings.stores[named.use]?.auth;
+  if (auth?.kind !== "sas") return;
+  // A stored access policy can omit sp. Only the server knows those permissions.
+  const sas = new URLSearchParams(keyValue(auth.env.token, env));
+  const grants = sas.get("sp");
+  const services = sas.get("ss");
+  const types = sas.get("srt");
+  const resource = sas.get("sr");
+  for (const operation of operations) {
+    // List Blobs targets the container. Reads, writes and deletions target base blobs.
+    const list = operation === "list";
+    if (
+      operation === "share" ||
+      (grants !== null && !grants.includes(SAS_PERMISSIONS[operation])) ||
+      (services !== null && !services.includes("b")) ||
+      (types !== null && !types.includes(list ? "c" : "o")) ||
+      (resource !== null && resource !== "c" && resource !== "d" && (list || resource !== "b"))
+    )
+      throw new StorageError(
+        "storage_denied",
+        `SAS credential cannot ${operation} on ${named.use}`,
+        [],
+        {
+          store: named.use,
+          operation,
+        },
+      );
+  }
 }
 
 /** Read the named variables afresh on each adapter request. The adapter owns renewal. */
@@ -990,7 +1056,7 @@ export function resolveStore(
     async open(limits) {
       const git = createGitAdapter(stateDir, { deferred: true });
       try {
-        const registry = new StoreRegistry().registerAdapter(git);
+        const registry = new StoreRegistry().registerAdapter(git).registerAdapter(azureAdapter);
         // Only loopback fixtures may use the HTTPS adapter over plain HTTP.
         if (loopback) registry.registerAdapter({ ...httpsAdapter, scheme: "http" });
         for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
@@ -1010,7 +1076,12 @@ export function resolveStore(
             name: source.name,
             async resolve(request) {
               const answer = await source.resolve(request);
-              if (answer?.kind !== "key") return answer;
+              if (
+                answer?.kind !== "key" &&
+                answer?.kind !== "accountKey" &&
+                answer?.kind !== "serviceAccount"
+              )
+                return answer;
               keyExpiry = answer.expiresAt;
               if (!limits) return answer;
               return { ...answer, expiresAt: limits.limitCredentialExpiry(keyExpiry) };
@@ -1067,11 +1138,14 @@ export function resolveArchive(
     const stores = { ...settings.stores, [store.use]: { ...entry, uri: url.href } };
     return resolveStore({ ...settings, stores, store }, stateDir, targetDir, options);
   };
+  const preflight = (operations: Parameters<typeof requireSasPermissions>[1]) =>
+    requireSasPermissions({ ...settings, store }, operations, env);
   const markers: ArchiveMarkers = async (operation, phase) =>
     (await child(`operations/${operation}/${phase}`).open()).store;
   return {
     media,
     markers,
+    preflight,
     records(run: string) {
       if (!isArchiveRunId(run)) throw new InputError("invalid run id");
       return child(run);
@@ -1086,8 +1160,8 @@ export function resolveRunStores(
   run: string,
   env?: Env,
 ) {
-  const { media, markers, records } = resolveArchive(settings, stateDir, targetDir, env);
-  return { media, markers, records: records(run) };
+  const { media, markers, records, preflight } = resolveArchive(settings, stateDir, targetDir, env);
+  return { media, markers, preflight, records: records(run) };
 }
 
 /** resolveStore, then opens the store. */

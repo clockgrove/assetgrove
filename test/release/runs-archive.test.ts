@@ -1,4 +1,4 @@
-import { stateDir } from "../fixtures/env.ts";
+import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -12,6 +12,11 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileAdapter } from "@clockgrove/grovestore";
+import { loadSettings } from "../../src/settings.ts";
+import { useStoreAdapters } from "../../src/testing/storage.ts";
+import { removeRuns } from "../../src/runs/remove.ts";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -214,4 +219,114 @@ test("archive inventory counts shared media and staged candidates once and notic
   const { runs } = await inventory(options);
   assert.equal(runs[0]?.summary.incomplete, true);
   assert.equal(runs[0]?.summary.bytes, size);
+});
+
+test("cloud run archives round-trip, discover sibling snapshots and confirm removal", async (t) => {
+  const sdk = new URL("./archive-sdk.cjs", import.meta.url).href;
+  const hooks = registerHooks({
+    resolve(name, ctx, next) {
+      return ["@azure/storage-blob", "@google-cloud/storage"].includes(name)
+        ? { shortCircuit: true, url: sdk }
+        : next(name, ctx);
+    },
+    load(url, ctx, next) {
+      return url === sdk
+        ? {
+            shortCircuit: true,
+            format: "commonjs",
+            source: `
+        function* list({prefix}) {
+          if (prefix !== "art work/runs/") throw Error();
+          yield {name:prefix+"operations/other"};
+          yield {name:prefix+"${runId}/sha256/record"};
+        }
+        exports.ContainerClient = class {
+          constructor(endpoint) { if (endpoint !== "https://account.blob.core.windows.net/container?sig=test&sp=rlwd") throw Error() }
+          listBlobsFlat = list;
+        }
+        exports.Storage = class {
+          constructor(options){ if(options.projectId !== "project") throw Error() }
+          bucket(name){ if(name !== "bucket") throw Error(); return {getFilesStream:list} }
+        }
+      `,
+          }
+        : next(url, ctx);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const env = { SAS: "sig=test&sp=rlwd", PROJECT: "project", EMAIL: "user", PRIVATE: "key" };
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 60_000 });
+  for (const [scheme, uri, auth] of [
+    ["az", "az://account/container/art%20work", { kind: "sas", env: { token: "SAS" } }],
+    [
+      "gs",
+      "gs://bucket/art%20work",
+      {
+        kind: "serviceAccount",
+        env: { projectId: "PROJECT", clientEmail: "EMAIL", privateKey: "PRIVATE" },
+      },
+    ],
+  ] as const) {
+    const { source, dest } = fixture(t);
+    const targetDir = dirname(source);
+    t.after(
+      useStoreAdapters([
+        {
+          scheme,
+          open: (url, context) =>
+            fileAdapter.open(pathToFileURL(join(targetDir, "cloud", url.pathname)), context),
+        },
+      ]),
+    );
+    writeSettings({ storage: { runs: { use: "archive" }, stores: { archive: { uri, auth } } } });
+    const settings = loadSettings().storage!;
+    const stores = resolveRunStores(settings, stateDir, targetDir, runId, env);
+    const { snapshot } = await pushRun(source, stores);
+    await fetchRun(dest, stores);
+    assert.deepEqual(readFileSync(join(dest, "artifact.json")), bytes);
+    const confirm = t.mock.fn(async () => {});
+    const options = { settings, stateDir, targetDir, env, confirm };
+    assert.deepEqual(
+      (await inventory(options)).runs.map((r) => r.summary.runId),
+      [runId],
+    );
+    const { report } = await removeRuns({ ...options, run: runId });
+    const result = await removeRuns({ ...options, apply: report });
+    assert.equal(confirm.mock.callCount(), 1);
+    assert.ok("removed" in result);
+    assert.deepEqual(result.removed.sort(), [snapshot, hash].sort());
+  }
+});
+
+test("cloud SAS archive preflight precedes marker writes, discovery and fetch", async (t) => {
+  const { source, dest } = fixture(t);
+  const archive = { uri: "az://account/container", auth: { kind: "sas", env: { token: "SAS" } } };
+  writeSettings({ storage: { runs: { use: "archive" }, stores: { archive } } });
+  const settings = loadSettings().storage!;
+  const env = { SAS: "sig=test&sp=rw" };
+  const stores = resolveRunStores(settings, stateDir, source, runId, env);
+  const denied = { code: "storage_denied", details: { store: "archive", operation: "list" } };
+  await assert.rejects(pushRun(source, stores), denied);
+  await assert.rejects(fetchRun(dest, stores), denied);
+  await assert.rejects(inventory({ settings, stateDir, targetDir: source, env }), denied);
+});
+
+test("SAS scope rejects archive push before marker writes", async (t) => {
+  const { source } = fixture(t);
+  const archive = { uri: "az://account/container", auth: { kind: "sas", env: { token: "SAS" } } };
+  writeSettings({ storage: { runs: { use: "archive" }, stores: { archive } } });
+  const settings = loadSettings().storage!;
+  for (const [scope, operation] of [
+    ["ss=b&srt=o", "list"],
+    ["ss=f&srt=co", "list"],
+    ["ss=b&srt=c", "get"],
+    ["sr=b", "list"],
+  ]) {
+    const env = { SAS: `sig=test&sp=rwl&${scope}` };
+    const stores = resolveRunStores(settings, stateDir, source, runId, env);
+    await assert.rejects(pushRun(source, stores), {
+      code: "storage_denied",
+      details: { store: "archive", operation },
+    });
+  }
 });

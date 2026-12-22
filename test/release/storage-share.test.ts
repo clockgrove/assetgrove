@@ -6,6 +6,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
+import { memoryAdapter } from "@clockgrove/grovestore";
+import { useStoreAdapters } from "../../src/testing/storage.ts";
 import { Client } from "@modelcontextprotocol/client";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
@@ -196,4 +198,75 @@ test("oversized share forms leave a complete pending terminal confirmation", asy
     }),
   );
   assert.equal(confirmed.exitCode, 0, JSON.stringify(confirmed.error));
+});
+
+for (const uri of ["az://account/container", " gs://bucket/media"]) {
+  test(`cloud ${uri.trim()} review links require confirmation and respect the signing limit`, async (t) => {
+    const { share, args } = await privateShare();
+    const review = { uri, auth: { kind: "identity" } };
+    writeSettings({ storage: { store: { use: "review" }, stores: { review } } });
+    let signed = 0;
+    const url = "https://example.test/review";
+    t.after(
+      useStoreAdapters([
+        {
+          scheme: uri.trim().slice(0, 2),
+          async open(address, ctx) {
+            return {
+              ...(await memoryAdapter.open(address, ctx)),
+              async share() {
+                signed++;
+                return { url, expiresAt: new Date(args.until), expiresInS: 60 };
+              },
+            };
+          },
+        },
+      ]),
+    );
+    const accept: ConfirmPort = { method: "tty", confirm: async () => true };
+    args.until = new Date(
+      Date.now() + (uri.startsWith("az") ? 604810 : 43210) * 1000,
+    ).toISOString();
+    assert.equal((await share(accept)).error?.code, "invalid_input");
+    args.until = new Date(Date.now() + 60000).toISOString();
+    await share({ ...accept, confirm: async () => false });
+    assert.equal(signed, 0);
+    const issued = await share(accept);
+    assert.equal(issued.fields["url"], url, issued.error?.message);
+    assert.equal(signed, 1);
+  });
+}
+
+test("cloud identity signing budgets a slow lookup and withholds a late retry", async (t) => {
+  const { share, args } = await privateShare();
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(args.until) - 60000 });
+  const review = { uri: "az://account/container", auth: { kind: "identity" } };
+  writeSettings({ storage: { store: { use: "review" }, stores: { review } } });
+  const lifetimes: number[] = [];
+  t.after(
+    useStoreAdapters([
+      {
+        scheme: "az",
+        async open(address, ctx) {
+          return {
+            ...(await memoryAdapter.open(address, ctx)),
+            async share(_hash, { expiresInS }) {
+              lifetimes.push(expiresInS);
+              t.mock.timers.tick(lifetimes.length === 4 ? 5000 : 2500);
+              return {
+                url: "https://example.test/review",
+                expiresAt: new Date(Date.now() + expiresInS * 1000),
+                expiresInS,
+              };
+            },
+          };
+        },
+      },
+    ]),
+  );
+  const accept: ConfirmPort = { method: "tty", confirm: async () => true };
+  assert.equal((await share(accept)).fields["expiresAt"], args.until);
+  assert.deepEqual(lifetimes, [60, 55]);
+  assert.equal((await share(accept)).error?.code, "storage_failed");
+  assert.deepEqual(lifetimes, [60, 55, 55, 50]);
 });

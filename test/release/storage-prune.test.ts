@@ -2,15 +2,17 @@ import { stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createS3Adapter } from "@clockgrove/grovestore";
+import { createS3Adapter, fileAdapter } from "@clockgrove/grovestore";
 import { confirmCommand } from "../../src/commands/confirm.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { formMessage, type ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { appendVersion, emptyReview, writeReview } from "../../src/library/review.ts";
 import { loadSettings } from "../../src/settings.ts";
+import { openStore } from "../../src/storage.ts";
 import { lfsPointerText } from "../../src/storage-lfs.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { useStoreAdapters } from "../../src/testing/storage.ts";
@@ -376,4 +378,67 @@ test("a long store name keeps versioning and consequence visible in the prune fo
   const request = await confirm(root, (await prune(root)).report);
   for (const field of ["store", "versioning", "consequence"])
     assert.ok(formMessage(request).includes(String(request.body![field])));
+});
+
+for (const uri of ["az://account/container", "gs://bucket/media"]) {
+  test(`cloud ${uri.trim()} prune confirms deletion and keeps a replacement`, async (t) => {
+    const { root, storage, put } = await local();
+    const file = new URL(storage.stores.media.uri);
+    t.after(
+      useStoreAdapters([
+        { scheme: uri.slice(0, 2), open: (_, ctx) => fileAdapter.open(file, ctx) },
+      ]),
+    );
+    const media = { uri, auth: { kind: "identity" } };
+    writeSettings({ storage: { store: storage.store, stores: { media } } });
+    const a = await put("old");
+    const b = await put("replaced");
+    const { report } = await prune(root);
+    await confirm(root, report);
+    await utimes(b.path, 2, 2);
+    const { removed, skipped } = await prune(root, ["--apply", report]);
+    assert.deepEqual(removed, [a.hash]);
+    assert.deepEqual(skipped, [{ hash: b.hash, reason: "changed" }]);
+    assert.ok(existsSync(b.path));
+  });
+}
+
+test("Azure guarded deletion refuses unreported snapshots", async (t) => {
+  const sdk = new URL("./prune-sdk.cjs", import.meta.url).href;
+  const hooks = registerHooks({
+    resolve(name, ctx, next) {
+      return name === "@azure/storage-blob" ? { shortCircuit: true, url: sdk } : next(name, ctx);
+    },
+    load(url, ctx, next) {
+      if (url !== sdk) return next(url, ctx);
+      return {
+        shortCircuit: true,
+        format: "commonjs",
+        source: `
+        exports.StorageSharedKeyCredential = exports.BlobServiceClient = class {};
+        exports.newPipeline = () => ({ factories: [] });
+        exports.ContainerClient = class {
+          getBlockBlobClient(name) { this.name = name; return this }
+          async getProperties() { return { lastModified: new Date(1000), etag: '"v1"' } }
+          async delete({conditions, deleteSnapshots}) {
+            if (!this.name.startsWith("art work/sha256/") || conditions.ifMatch !== '"v1"') throw Error();
+            if (this.name.endsWith("e") && !deleteSnapshots) throw Object.assign(Error(), {statusCode:409, code:"SnapshotsPresent"});
+          }
+        };
+      `,
+      };
+    },
+  });
+  t.after(() => hooks.deregister());
+  const media = {
+    uri: "az://account/container/art%20work",
+    auth: { kind: "accountKey", env: { accountKey: "S3_SECRET" } },
+  };
+  writeSettings({ storage: { store: { use: "media" }, stores: { media } } });
+  const { store } = await openStore(loadSettings().storage!, stateDir, process.cwd(), {
+    env: { S3_SECRET: SECRET },
+  });
+  const guard = { unchangedSince: { etag: '"v1"', modifiedAt: 1000 } };
+  await assert.rejects(store.removeIf!("e".repeat(64), guard), { kind: "forbidden" });
+  assert.deepEqual(await store.removeIf!("a".repeat(64), guard), { status: "removed" });
 });
