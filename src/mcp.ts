@@ -561,7 +561,7 @@ async function callTool(
       args: argsDigest,
       kind: asked.kind,
       id: asked.id,
-      ...(asked.formPick && { formPick: asked.formPick }),
+      ...(asked.formAssetDigest && { formAssetDigest: asked.formAssetDigest }),
       ...(unshown.length > 0 && { unshown }),
     },
   };

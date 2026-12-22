@@ -223,18 +223,19 @@ export async function requireConfirmation(
     await writeConfirmation(settings.configDir, record);
     return record;
   }
+  const assetRequest = request.kind === "pick" || request.kind === "write";
   const stored = options.fresh
     ? undefined
     : await readConfirmation(settings.configDir, request.kind, request.id);
   if (stored !== undefined) {
-    // An inline answer belongs to the prompt that received it. A later pick only saw a file.
+    // An inline answer belongs to the prompt that received it. A later call only saw a file.
     // The separate confirm command has its own method, terminal, intended for replay.
     if (
-      request.kind === "pick" &&
+      assetRequest &&
       !(
         stored.method === "elicitation" &&
-        prompt?.formPick !== undefined &&
-        prompt.formPick === digestOf(stored)
+        prompt?.formAssetDigest !== undefined &&
+        prompt.formAssetDigest === digestOf(stored)
       ) &&
       !["terminal", "headless", "delegated", "github"].includes(stored.method)
     ) {
@@ -288,8 +289,7 @@ export async function requireConfirmation(
       ...bound,
     });
     await writeConfirmation(settings.configDir, record);
-    if (request.kind === "pick" && prompt.method === "elicitation")
-      prompt.formPick = digestOf(record);
+    if (assetRequest && prompt.method === "elicitation") prompt.formAssetDigest = digestOf(record);
     return record;
   }
   await savePending(settings.stateDir, request);

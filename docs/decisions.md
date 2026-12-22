@@ -449,7 +449,7 @@ The form is built from the request's typed fields: `question`, `facts`, `terms`,
 
 ### Asset records reflect their inputs
 
-A pick or approval using a saved inline answer records `self-reported` in the review, card and credits. Only a live prompt or form can attest to its own channel. The separate `confirm <id>` command records `terminal` for replay. Local records remain unsigned.
+A pick, approval or family write using a saved inline answer records `self-reported` in the review, card and credits. Only a live prompt or form can attest to its own channel. The separate `confirm <id>` command records `terminal` for replay. Local records remain unsigned.
 
 `init` names the profile for the world (by default the directory). Its manifest takes the source kind from provenance, omits unavailable media fields and leaves mutable review state to the review record and card. Drift lists imported files separately because no bible shaped them.
 
