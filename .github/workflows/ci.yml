@@ -45,7 +45,7 @@ permissions:
 # queue tested that tree) and only saves the pnpm store.
 #
 # What runs per release (full: true, from release-suite.yml: weekly, for every release and on dispatch):
-# - test: both suites (`pnpm test:all`) on Linux, macOS and Windows, three shards each. macOS and Windows
+# - test: both suites (`pnpm test:all`) on Linux, macOS and Windows, three shards each, four on Windows. macOS and Windows
 #   failures have been environment conventions (a symlinked temp folder, CRLF line endings) rather than OS
 #   behaviour, so a change does not wait for them.
 # - pack: every leg runs both its check and its tests, on all three systems.
