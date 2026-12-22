@@ -197,6 +197,15 @@ const storeEntrySchema = z
       return;
     }
     const scheme = storeScheme(entry.uri);
+    if (scheme === "az" || scheme === "gs") {
+      const url = URL.parse(entry.uri);
+      if (!url || url.username || url.password || /[?#]/.test(url.href))
+        ctx.addIssue({
+          code: "custom",
+          path: ["uri"],
+          message: `a ${scheme}: store requires a URI without credentials, query or fragment`,
+        });
+    }
     const accepted = scheme === undefined ? undefined : SCHEME_AUTH[scheme];
     if (accepted !== undefined && !accepted.includes(entry.auth.kind)) {
       ctx.addIssue({
@@ -246,7 +255,7 @@ export const storageSettingsSchema = z
           ctx.addIssue({
             code: "custom",
             path: ["runs"],
-            message: "select a named file or s3 store for runs",
+            message: `runs require list on store ${storage.runs.use}; select a named file or s3 store for runs`,
           });
         } else if (storage.runs.archive === "automatic" && archive.access === "read") {
           ctx.addIssue({
@@ -772,6 +781,21 @@ const STORE_CODES: Record<StoreErrorKind, StorageError["code"] | "settings_inval
   unknown_scheme: "settings_invalid",
 };
 
+// GroveStore gives sign-in instructions for federated sessions. Explicit credentials
+// must instead be replaced in the environment by the person who provided them.
+function renewal(store: string | undefined): string {
+  switch (storeScheme(store ?? "")) {
+    case "az":
+      return " For explicit credentials, issue a new SAS token or replace the storage account key in the named variable.";
+    case "gs":
+      return " For a service account, replace its private key in the named variable.";
+    case "s3":
+      return " For explicit keys, obtain fresh AWS credentials and replace the named key and session variables.";
+    default:
+      return "";
+  }
+}
+
 /** A store's error as Assetgrove's own; any other error unchanged. */
 export function storeErrorOf(error: unknown): Error {
   if (!isStoreError(error)) return error as Error;
@@ -791,7 +815,12 @@ export function storeErrorOf(error: unknown): Error {
   const message = absent
     ? `${error.message}; the object may also be absent: the store does not let this identity tell a missing object from a refused one`
     : error.message;
-  return new StorageError(code, message, [], details);
+  return new StorageError(
+    code,
+    error.kind === "expired" ? message + renewal(details.store) : message,
+    [],
+    details,
+  );
 }
 
 function storeVariable(name: string, variable: string, env?: Env): string {

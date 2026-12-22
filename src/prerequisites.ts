@@ -360,16 +360,27 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
     const scheme = storeScheme(entry.uri);
     const problems: string[] = [];
     let fix = "";
-    if (scheme === "s3") {
-      const absent = SDK_PACKAGES.s3.base.filter((pkg) => !installed(pkg.name));
-      if (absent.length > 0) {
+    if (scheme === "s3" || scheme === "az" || scheme === "gs") {
+      const sdk = SDK_PACKAGES[scheme];
+      const extra =
+        entry.auth.kind === "identity"
+          ? sdk.identity
+          : entry.auth.kind === "profile"
+            ? SDK_PACKAGES.s3.profile
+            : undefined;
+      // GroveStore loads the adapter first, then the selected credential provider.
+      const absent = sdk.base.filter((pkg) => !installed(pkg.name));
+      const required =
+        absent.length > 0 ? sdk.base : extra && !installed(extra.name) ? [extra] : [];
+      if (required.length > 0) {
+        const missing = absent.length > 0 ? absent : required;
         problems.push(
-          `${absent.map((pkg) => `${pkg.name}@${pkg.version}`).join(", ")} not installed`,
+          `${missing.map((pkg) => `${pkg.name}@${pkg.version}`).join(", ")} not installed`,
         );
-        fix = `npm install ${SDK_PACKAGES.s3.base.map((pkg) => `${pkg.name}@${pkg.version}`).join(" ")}`;
+        fix = `npm install ${required.map((pkg) => `${pkg.name}@${pkg.version}`).join(" ")}`;
       }
     }
-    if (entry.auth.kind === "keys") {
+    if ("env" in entry.auth) {
       const names = Object.values(entry.auth.env);
       const unset = names.filter((variable) => (keyValue(variable, env) ?? "") === "");
       if (unset.length > 0) {
@@ -439,22 +450,23 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
     });
     if (opened !== undefined && name === using) {
       const kind = entry.auth.kind;
-      const variables = entry.auth.kind === "keys" ? Object.values(entry.auth.env).join(", ") : "";
+      const variables = "env" in entry.auth ? Object.values(entry.auth.env).join(", ") : "";
       try {
         const d = await opened.store.describe();
+        const expiry = d.expiresAt ? `; expiresAt ${d.expiresAt.toISOString()}` : "";
         const ops = Object.entries(d.operations).map(([op, r]) => `${op} ${r.state}`);
         add({
           id: "storage-identity",
           status: "ok",
           blocks: "storage",
-          detail: `store ${name}; credentials from ${kind}${variables ? ` (${variables})` : ""}; identity ${d.identity}; auth ${d.auth}`,
+          detail: `store ${name}; credentials from ${kind}${variables ? ` (${variables})` : ""}; identity ${d.identity}; auth ${d.auth}${expiry}`,
         });
         const denied = entry.access === "read-write" && d.operations["put"]?.state === "denied";
         add({
           id: "storage-access",
           status: denied ? "missing" : "ok",
           blocks: "storage",
-          detail: `settings access ${entry.access}; ${ops.join(", ")}${denied ? "; the settings say read-write but put is denied" : ""}`,
+          detail: `settings access ${entry.access}; ${ops.join(", ")}${expiry}${denied ? "; the settings say read-write but put is denied" : ""}`,
           fix: `give the identity put access to the bucket, or set storage.stores.${name}.access to read`,
         });
       } catch (error) {

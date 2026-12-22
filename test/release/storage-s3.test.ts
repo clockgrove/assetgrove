@@ -341,3 +341,30 @@ test("file, git and https stores report share as unsupported", async () => {
     assert.equal(error.operation, "share");
   }
 });
+
+test("Azure and Google refuse unsupported operations before opening a store", async (t) => {
+  const fixture = await target("no");
+  await fixture.handOff();
+  let opened = 0;
+  const open = (): never => {
+    opened++;
+    throw new Error("unexpected open");
+  };
+  t.after(useStoreAdapters(["az", "gs"].map((scheme) => ({ scheme, open }))));
+  for (const uri of ["az://account/container", "gs://bucket/media"]) {
+    const storage = { store: { use: "art" }, stores: { art: { uri, auth: { kind: "identity" } } } };
+    writeSettings({ storage });
+    for (const [operation, ...args] of [
+      ["list", "prune"],
+      ["remove", "prune", "--apply", "a".repeat(64)],
+      ["share", "share", asset, "--until", after(90)],
+    ]) {
+      const { error } = (await fixture.run(["storage", ...args])) as Doc;
+      assert.deepEqual([error.store, error.operation, opened], ["art", operation, 0]);
+    }
+    writeSettings({ storage: { ...storage, runs: { use: "art" } } });
+    const { error } = (await fixture.run(["storage", "whoami"])) as Doc;
+    assert.equal(error.code, "settings_invalid");
+    assert.ok(error.message.includes("art") && error.message.includes("list"));
+  }
+});
