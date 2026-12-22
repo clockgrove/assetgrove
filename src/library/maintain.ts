@@ -53,7 +53,7 @@ import {
 } from "./credits.ts";
 import type { CreditsAsset } from "./credits.ts";
 import { lfsAccepted, lfsFilters } from "../gitlfs.ts";
-import { MediaMissingError, readMedia } from "./lfs.ts";
+import { MediaMissingError, parseLfsPointer, readMedia } from "./lfs.ts";
 import { type MediaEvidence, measureMedia } from "./media-metadata.ts";
 import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
@@ -99,7 +99,6 @@ interface Asset {
   reviewPath: string;
   card?: { parsed: Card; text: string };
   review?: { record: ReviewRecord; text: string };
-  renditions?: string[];
   /** Which of its files exists but does not parse. */
   unreadable?: "card" | "review";
 }
@@ -513,6 +512,40 @@ async function binaryFile(path: string): Promise<boolean> {
   }
 }
 
+/** Resolve primary and auxiliary output references using the fields the profile rendered. */
+async function recordReferences(path: string, template: unknown, auxiliary: Set<string>) {
+  const fields = new Map<string, string>();
+  const sidecar = (entry: unknown) => {
+    if (!isRecord(entry) || typeof entry["sha256"] !== "string") return;
+    for (const key of ["path", "contentCredentials"]) {
+      const name = entry[key];
+      if (typeof name === "string") auxiliary.add(name);
+    }
+  };
+  function visit(source: unknown, value: unknown) {
+    if (typeof source === "string") {
+      const field = /^\{\{\s*([\w.-]+)\??\s*\}\}$/.exec(source)?.[1];
+      if (field === "provenance" && isRecord(value)) {
+        const binding = value["binding"];
+        if (isRecord(binding) && typeof binding["mediaSha256"] === "string")
+          fields.set("output.sha256", binding["mediaSha256"]);
+        if (Array.isArray(value["renditions"])) value["renditions"].forEach(sidecar);
+      } else if (field?.startsWith("output.") && isRecord(value)) sidecar(value);
+      else if (field && typeof value === "string") fields.set(field, value);
+    } else if (isRecord(source) && isRecord(value)) {
+      for (const [key, child] of Object.entries(source)) visit(child, value[key]);
+    } else if (Array.isArray(source) && Array.isArray(value)) {
+      source.forEach((child, i) => visit(child, value[i]));
+    }
+  }
+  try {
+    visit(template, JSON.parse((await readText(path)) ?? ""));
+  } catch {
+    // A record we cannot read can still be paired by its layout.
+  }
+  return fields;
+}
+
 /** Only check scans beyond the card tree. A profile can keep its manifests in another folder. */
 export async function checkOrphans(state: LibraryState, profile: TargetProfile, target: string) {
   const files = new Map<string, string>();
@@ -530,11 +563,7 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
     }
   }
   const known = new Set<string>();
-  const stems = new Set<string>();
-  const renditions = new Set<string>();
   for (const asset of state.assets) {
-    stems.add(join(asset.dir, asset.id));
-    for (const path of asset.renditions ?? []) renditions.add(resolve(target, path));
     const resource = asset.card?.parsed.data["resource"];
     if (typeof resource === "string") known.add(join(asset.dir, resource));
     for (const annotation of asset.review?.record.annotations ?? []) {
@@ -553,6 +582,8 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       .filter((kind) => profile.kinds?.[kind]?.layout)
       .map((kind) => layoutFor(profile, kind)),
   ];
+  const auxiliary = new Set<string>();
+  const hashes = new Map<string, string>();
   for (const layout of layouts) {
     const media = layoutPattern(layout.media);
     const records = [
@@ -561,20 +592,41 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
         pattern: layoutPattern(layout.provenance ?? `${layout.media}.provenance.json`),
         code: "provenance_without_media",
       },
-    ].map((record) => {
-      const shared = record.pattern.fields.filter((field) => media.fields.includes(field));
-      return {
-        ...record,
-        keys: new Set<string>(),
-        key: (values: Map<string, string>) =>
-          JSON.stringify(shared.map((field) => values.get(field))),
-      };
-    });
+    ];
+    const metadata = [];
+    let needHash = false;
+    for (const [name, path] of files) {
+      for (const record of records) {
+        const values = record.pattern.match(name);
+        if (!values) continue;
+        const fields = await recordReferences(
+          path,
+          record.code === "manifest_without_media" ? profile.manifest : "{{provenance}}",
+          auxiliary,
+        );
+        const shared = media.fields.filter((field) => values.has(field));
+        // A layout keyed by content may share no placeholders with its media.
+        if (values.has("output.sha256") && !shared.includes("output.sha256"))
+          shared.push("output.sha256");
+        if (!shared.some((field) => field !== "output.extension")) {
+          for (const field of ["output.path", "spec.assetId", "output.sha256"]) {
+            const value = fields.get(field);
+            if (value !== undefined && (field !== "spec.assetId" || media.fields.includes(field))) {
+              values.set(field, value);
+              shared.push(field);
+              break;
+            }
+          }
+        }
+        if (shared.includes("output.sha256")) needHash = true;
+        metadata.push({ path, code: record.code, values, shared });
+      }
+    }
     const candidates = new Map<string, Map<string, string>>();
     for (const [name, path] of files) {
       if (
         !within(state.config.root, path) ||
-        renditions.has(path) ||
+        auxiliary.has(name) ||
         records.some((r) => r.pattern.match(name))
       )
         continue;
@@ -585,17 +637,9 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
       target,
       [...candidates.keys()].filter((path) => !known.has(path)),
     );
+    const present = [];
     for (const [path, values] of candidates) {
       if (!known.has(path)) {
-        const pieces = basename(path).split(".");
-        pieces.pop();
-        if (
-          pieces.some((_, i) => {
-            const stem = join(dirname(path), pieces.slice(0, i + 1).join("."));
-            return (i < pieces.length - 1 && stems.has(stem)) || known.has(stem);
-          })
-        )
-          continue;
         if (
           values.has("output.extension") &&
           !lfsAccepted(filters?.get(path) ?? "unspecified") &&
@@ -604,15 +648,30 @@ export async function checkOrphans(state: LibraryState, profile: TargetProfile, 
           continue;
         missing.set(path, "media_without_card");
       }
-      for (const record of records) record.keys.add(record.key(values));
-    }
-    for (const [name, path] of files) {
-      for (const record of records) {
-        const values = record.pattern.match(name);
-        if (!values) continue;
-        if (record.keys.has(record.key(values))) paired.add(path);
-        else missing.set(path, record.code);
+      values.set("output.path", relative(target, path).split(sep).join("/"));
+      if (needHash && !values.has("output.sha256")) {
+        let sha = hashes.get(path);
+        if (!sha) {
+          const bytes = await readFile(path);
+          sha = parseLfsPointer(bytes)?.oid ?? sha256Hex(bytes);
+          hashes.set(path, sha);
+        }
+        values.set("output.sha256", sha);
       }
+      present.push(values);
+    }
+    const indexes = new Map<string, Set<string>>();
+    for (const { path, code, values, shared } of metadata) {
+      const key = (fields: Map<string, string>) =>
+        JSON.stringify(shared.map((field) => fields.get(field)));
+      const index = JSON.stringify(shared);
+      let keys = indexes.get(index);
+      if (!keys) {
+        keys = new Set(present.map(key));
+        indexes.set(index, keys);
+      }
+      if (keys.has(key(values))) paired.add(path);
+      else missing.set(path, code);
     }
   }
   for (const [path, code] of missing) {
@@ -694,11 +753,6 @@ export async function readLibrary(
           value = json === undefined ? undefined : JSON.parse(json);
         } catch {
           value = undefined;
-        }
-        if (isRecord(value) && Array.isArray(value["renditions"])) {
-          asset.renditions = value["renditions"].flatMap((entry: unknown) =>
-            isRecord(entry) && typeof entry["path"] === "string" ? [entry["path"]] : [],
-          );
         }
         if (describesUnrecordedEdit(value, currentVersion(asset.review.record)?.sha256)) {
           problem(path, "provenance_unrecorded");
