@@ -5,6 +5,7 @@
  * plantigrade foot) and swings forward, curling, through the rest. Deterministic: no randomness and
  * no provider call.
  */
+import { poseSkeleton } from "./fit.ts";
 import type { BakedMesh, Skeleton, SkinWeights } from "./fit.ts";
 import { bendNormal, soleEnds, topological } from "./fit.ts";
 import {
@@ -110,12 +111,13 @@ function byRole(skeleton: Skeleton, role: string): number[] {
 export function generateGait(
   family: string,
   gait: GaitProfile,
-  skeleton: Skeleton,
+  bind: Skeleton,
   mesh: BakedMesh,
   soleVertices: number[][],
   /** The mesh's skin: when given, each foot is planted by its skinned sole, not a rigid one. */
   skin?: SkinWeights,
 ): GeneratedClip {
+  const skeleton = poseSkeleton(bind);
   const L = skeleton.bodyLength;
   const stride = gait.strideBodyLengths * L;
   const speed = gait.speedBodyLengthsPerSecond * L;
@@ -206,7 +208,12 @@ export function generateGait(
 
     const previous = rotations.at(-1);
     rotations.push(local.map((q, j) => sameHemisphere(previous?.[j], q)));
-    rootTranslation.push(add(skeleton.rest[root]!, offset));
+    rootTranslation.push(
+      add(
+        add(skeleton.rest[root]!, offset),
+        rotate(local[root]!, sub(bind.rest[root]!, skeleton.rest[root]!)),
+      ),
+    );
   }
   // The last key is the first pose (phase 1 = phase 0); keep its sign so the loop closes exactly.
   rotations[frames] = rotations[0]!.map((q) => [...q] as Quat);

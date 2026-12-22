@@ -1011,15 +1011,17 @@ Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarg
 
 ### Rig QA measures skin stretch anywhere
 
-`skinning-<clip>` measures girth at knees, elbows, ankles and wrists only, so a sit and a hind-leg lift that tore a long-coated dog's rump pass it. `stretch-<clip>` measures each triangle's deformed area over its rest area, by region. A joint's region is the triangles touching a vertex it weights most, so a seam counts in both. A region's stretch is what its most stretched 1% of rest area reaches (`STRETCH_SHARE`), so no one sliver decides.
+`skinning-<clip>` measures girth at knees, elbows, ankles and wrists. A sit or a hind-leg lift can keep that girth while pulling the rump into a flat sheet. So `stretch-<clip>` measures each triangle's deformed area divided by its rest area, anywhere on the body.
 
-**`maxAreaStretch` is 4, inside a measured gap** (worst region over a clip):
+Each joint owns the part of a triangle where its linearly interpolated weight is greatest. Identical weight fields tie by lower joint index. Counting the entire triangle on both sides of a seam would make the region areas depend on triangle size. Splitting the triangle while preserving its deformation and weight fields leaves each region's area and stretch unchanged.
 
-- Clean: the tests' synthetic walks and motions 1.1 to 3.4 (the low-poly biped's wave); the sample set robot's own Tripo walk 2.2; the bench's Tripo fox (`fox-prop-3d`) on `assetgrove:quadruped-digitigrade`, idling 1.5 and sniffing 2.1.
-- Torn, by eye too: the fox sitting 9.7, its rump a flat sheet; lifting a hind leg 0.2 body lengths 6.3; walking 5.2 (it rests sitting). The synthetic quadruped's pelvis skin dragged 0.2 body lengths: 5.9.
-- Between: the fox lifting 0.1 body lengths, 3.9, its tail tip drawn thin. It passes.
+A region's stretch is the ratio reached by its most stretched 1% of rest area (`STRETCH_SHARE`), so one sliver needn't decide. The default `maxAreaStretch` of 4 separates ordinary bends from tears such as a rump dragged toward the hind feet. A narrow tear can still fall below the threshold. A target can lower it.
 
-**The ratio grows with mesh density.** The same 0.1 body-length drag reads 3.4 on the 430-vertex synthetic and 12.8 on the 13,600-vertex fox, whose seam triangles are smaller. So the limit sits nearer the clean side; a coarse model can still tear under it, and its target can lower `maxAreaStretch`.
+### A fitted joint keeps the declared pose
+
+The skin binds to joints fitted inside the mesh. Gaits and motions solve rotations around the scaled template's pivots, so moving a joint inside a thick body cannot change the bend required to plant a foot. A digitigrade toe contact moves the bind foot, leaving the pose pivots alone. The toe cannot locate the knee along the body, and pulling the bind knee toward it pinches the skin on the swing. When a plantigrade heel rests raised, the whole pose leg rises with it to preserve its reach while the toe follows the underside. At each key the animation rotates the offset from each pose pivot to its fitted joint and writes the corresponding local translation.
+
+A motion pitches and yaws the body about the mean fore-aft position of the hips and shoulders. Turning about the pelvis would put the whole drop or sideways swing on the planted forelegs. If a planted leg cannot reach its target, the body lowers by the greatest vertical shortfall before the leg solve.
 
 ### Bone heat follows the mesh
 
@@ -1033,11 +1035,11 @@ A joint below the head can seed the neck instead. After local fitting, oriented 
 
 ### A joint enters a vertex's four skin weights at zero
 
-glTF carries four joints per vertex, so the rig keeps each vertex's four largest positive weights. Kept whole and normalised, a joint dropped at one vertex and kept at its neighbour opens a seam: on a 35,000-vertex quadruped a joint jumped by 0.1 to 0.2 between vertices under a millimetre apart, and a gentle idle tore the back 6.3x. The seam is the same size on any mesh while the triangles shrink, so the tear grew with density. Subtracting the fifth weight from each of the four before normalising lets a joint enter or leave at zero weight.
+glTF carries four joints per vertex. Dropping the fifth weight outright can leave a jump between neighbours that move with different bones. Subtracting the fifth weight from each of the four largest before normalising lets a joint enter or leave at zero weight.
+
+Where five or more bones weigh nearly the same, that reduction can still change weights sharply across a thick back. After the first 80 heat rounds the solver reduces to four weights, resets momentum and runs 24 more rounds, reducing to four after each step. Neighbours then smooth the weights that actually move the skin.
 
 Diffusion weights each edge by the nonnegative cotangents of its opposite angles, so the diagonal splitting a rectangle weighs nothing. Otherwise the diagonal can bias mirrored legs differently. Sole selection keeps every vertex tied at the height cutoff for the lowest tenth, including in each heel-to-toe bin. Breaking ties by vertex order can plant mirrored feet on different corners.
-
-Where five or more joints weigh nearly the same, as on skin far from every bone, the four still change quickly from vertex to vertex, and `stretch-<clip>` measures that as stretch, because the written file stretches there.
 
 ### A motion's foot contact is measured on every planted key
 
