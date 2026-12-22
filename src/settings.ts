@@ -26,7 +26,7 @@ import { routeOptionsFieldsSchema } from "./routes.ts";
 
 export { SettingsError } from "./env.ts";
 import { isInside, realIfExists, realPathOf } from "./real-path.ts";
-import { archiveTarget, storageSettingsSchema } from "./storage.ts";
+import { archiveTarget, identityAliases, storageSettingsSchema } from "./storage.ts";
 import type { StorageSettings } from "./storage.ts";
 
 export const DEFAULT_CAPS = { runUsd: 5, dailyUsd: 10, workItemUsd: 5 } as const;
@@ -612,6 +612,9 @@ function complete(
 /** Endpoint and reference refusals zod's per-field schema cannot express. */
 function checkProviders(file: SettingsFile, path: string): void {
   const providers = file.providers ?? {};
+  const keys = Object.values(providers).flatMap(({ keyEnv }) => (keyEnv ? [keyEnv] : []));
+  for (const issue of identityAliases(file.storage?.stores, keys))
+    throw new SettingsError(`${path}: storage.${issue.path.join(".")}: ${issue.message}`);
   for (const [id, provider] of Object.entries(providers)) {
     const url = provider.baseURL !== undefined ? new URL(provider.baseURL) : undefined;
     const loopback = url !== undefined && isLoopback(url.hostname);

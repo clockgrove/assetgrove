@@ -143,6 +143,16 @@ test("a confirmed store passes its named expiry to the signing credential source
   await assert.rejects(resolve(), { kind: "invalid_input" });
 });
 
+test("public store identities cannot name GitHub or provider secrets", () => {
+  const providers = { scripted: { keyEnv: "CUSTOM_KEY" } };
+  for (const clientEmail of ["ASSETGROVE_GITHUB_TOKEN", "OPENAI_API_KEY", "CUSTOM_KEY"]) {
+    const env = { clientEmail, privateKey: "PRIVATE", projectId: "PROJECT" };
+    const art = { uri: "gs://bucket/art", auth: { kind: "serviceAccount", env } };
+    writeSettings({ providers, storage: { stores: { art } } });
+    assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  }
+});
+
 test("settings reject shared or nested runs and library roots, including aliases", () => {
   const root = pathToFileURL(settingsPath + ".media").href;
   const file = (uri: string) => ({ uri, auth: { kind: "local" } });

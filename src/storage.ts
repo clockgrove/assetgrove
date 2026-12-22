@@ -29,7 +29,13 @@ import type {
   StoreErrorKind,
 } from "@clockgrove/grovestore";
 import { z } from "zod";
-import { gitReadOnlyEnv, keyValue, STORE_SECRET_VARIABLES } from "./env.ts";
+import {
+  DEFAULT_KEY_ENV,
+  gitReadOnlyEnv,
+  keyValue,
+  SDK_KEY_ENV,
+  STORE_SECRET_VARIABLES,
+} from "./env.ts";
 import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
@@ -282,25 +288,38 @@ export const storageSettingsSchema = z
         });
       }
     }
-    // Adapters may show the public identity. It must never name a secret variable.
-    const canonical = (variable: string) =>
-      process.platform === "win32" ? variable.toUpperCase() : variable;
-    const secrets = new Set([
+    const secrets = [
+      ...DEFAULT_KEY_ENV,
+      ...SDK_KEY_ENV,
       ...STORE_SECRET_VARIABLES,
-      ...storeSecretEnv(storage.stores).map(canonical),
-    ]);
-    for (const [name, { auth }] of Object.entries(storage.stores ?? {})) {
-      if (!auth || !("env" in auth)) continue;
-      for (const [field, variable] of Object.entries(auth.env)) {
-        if (!IDENTITY_FIELDS.has(field) || !secrets.has(canonical(variable))) continue;
-        ctx.addIssue({
-          code: "custom",
-          path: ["stores", name, "auth", "env", field],
-          message: `${variable} is also a store's secret, token or expiry; an identity variable names a public identifier only`,
-        });
-      }
-    }
+      ...storeSecretEnv(storage.stores),
+      "GITHUB_TOKEN",
+      "GH_TOKEN",
+      "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+    ];
+    for (const issue of identityAliases(storage.stores, secrets)) ctx.addIssue(issue);
   });
+
+/** Adapters may show public identities. Check provider keys too once the full settings are known. */
+export function* identityAliases(
+  stores: Record<string, { auth?: StoreAuth | undefined }> | undefined,
+  secrets: string[],
+) {
+  const canonical = (variable: string) =>
+    process.platform === "win32" ? variable.toUpperCase() : variable;
+  const names = new Set(secrets.map(canonical));
+  for (const [name, { auth }] of Object.entries(stores ?? {})) {
+    if (!auth || !("env" in auth)) continue;
+    for (const [field, variable] of Object.entries(auth.env)) {
+      if (!IDENTITY_FIELDS.has(field) || !names.has(canonical(variable))) continue;
+      yield {
+        code: "custom" as const,
+        path: ["stores", name, "auth", "env", field],
+        message: `${variable} also holds a secret, token or expiry; an identity variable names a public identifier only`,
+      };
+    }
+  }
+}
 
 const IDENTITY_FIELDS = new Set(["id", "clientEmail", "projectId", "profile"]);
 
