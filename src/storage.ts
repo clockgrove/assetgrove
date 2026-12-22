@@ -29,6 +29,7 @@ import type {
   StoreErrorKind,
 } from "@clockgrove/grovestore";
 import { z } from "zod";
+import { azureAdapter } from "./azure-remove.ts";
 import {
   DEFAULT_KEY_ENV,
   gitReadOnlyEnv,
@@ -1026,7 +1027,7 @@ export function resolveStore(
     async open(limits) {
       const git = createGitAdapter(stateDir, { deferred: true });
       try {
-        const registry = new StoreRegistry().registerAdapter(git);
+        const registry = new StoreRegistry().registerAdapter(git).registerAdapter(azureAdapter);
         // Only loopback fixtures may use the HTTPS adapter over plain HTTP.
         if (loopback) registry.registerAdapter({ ...httpsAdapter, scheme: "http" });
         for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {

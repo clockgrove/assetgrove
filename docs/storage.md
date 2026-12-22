@@ -303,7 +303,7 @@ Apply checks Git refs before each removal and rescans changed history. Avoid con
 
 ### Prune permissions
 
-The report needs listing and reads to measure candidates. Apply needs `read-write` access and guarded removal. Azure checks the reported ETag and Google checks the object generation so a replacement survives a stale report. Missing list or remove permission yields `storage_denied`. For S3, grant `s3:ListBucket` and `s3:GetObject`, plus `s3:GetBucketVersioning` to check recovery. Only apply needs `s3:DeleteObject`. Keep `s3:DeleteObjectVersion` out of the grant.
+The report needs listing and reads to measure candidates. Apply needs `read-write` access and guarded removal. Azure refuses to delete a blob with snapshots during prune or archive removal because those snapshots are outside the report. Azure checks the reported ETag and Google checks the object generation so a replacement survives a stale report. Missing list or remove permission yields `storage_denied`. For S3, grant `s3:ListBucket` and `s3:GetObject`, plus `s3:GetBucketVersioning` to check recovery. Only apply needs `s3:DeleteObject`. Keep `s3:DeleteObjectVersion` out of the grant.
 
 ## Cache and pins
 
