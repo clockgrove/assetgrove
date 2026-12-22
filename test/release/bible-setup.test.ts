@@ -52,7 +52,7 @@ test("confirmed removal refuses an alias of the perspective anchor", async () =>
   const edit = (b: object) => Object.assign(b, { perspective: "./refs/perspective.png" });
   const bible = await syntheticBibleMd(await syntheticWorld(), edit);
   const doc = await loadBible(bible);
-  assert.equal(styleBibleOf(doc).perspectiveAnchors?.[0]?.path, "refs/perspective.png");
   const args = ["bible", "anchor", "remove", "--bible", bible, "--path", "refs/perspective.png"];
   assert.equal((await withYes(() => cli(args))).code, 2);
+  assert.equal(styleBibleOf(doc).perspectiveAnchors?.[0]?.path, "refs/perspective.png");
 });
