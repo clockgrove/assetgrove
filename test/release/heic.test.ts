@@ -238,10 +238,14 @@ test("stage-source stages a HEIC still's decoded pixels unchanged and records th
     await writeFile(at("profile.json"), JSON.stringify(sampleProfile({ validator: undefined })));
     const spec = { kind: "still", assetId: "photo", frames: { width: 48, height: 64 } };
     await writeFile(at("photo.json"), JSON.stringify(spec));
+    const origin = { kind: "human-made", evidence: "I took the photo." };
+    await writeFile(at("origin.json"), JSON.stringify(origin));
     const stage = [
       "stage-source",
       "--digital-source-type",
       "digitalCapture",
+      "--origin",
+      at("origin.json"),
       "--source",
       ROTATED,
       "--spec",
