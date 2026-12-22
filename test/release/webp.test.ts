@@ -1,3 +1,4 @@
+import { referenceImageProblem } from "../../src/request.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodeWebpLossless } from "../../src/image/webp.ts";
@@ -68,4 +69,10 @@ test("round trips a seeded pseudo-random image", () => {
 test("rejects dimensions outside 1..16384", () => {
   assert.throws(() => encodeWebpLossless({ width: 0, height: 1, data: new Uint8Array(0) }));
   assert.throws(() => encodeWebpLossless({ width: 16385, height: 1, data: new Uint8Array(0) }));
+});
+
+test("WebP references reject oversized headers before decoding", () => {
+  const bytes = Buffer.from(encodeWebpLossless(make(1, 1, () => [0, 0, 0, 255])));
+  bytes.writeUInt32LE(8191 | (8192 << 14), 21);
+  assert.match(referenceImageProblem(bytes) ?? "", /8192x8193.*67108864/);
 });

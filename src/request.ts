@@ -3,7 +3,7 @@ import { frameSize } from "./frames.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { READ_IMAGE_TYPES } from "./image/decode.ts";
-import { checkStripSize } from "./image/size.ts";
+import { checkPixelCount, checkStripSize, imageSize } from "./image/size.ts";
 import { sentImage } from "./image/sent.ts";
 import { createRaster, decodeImage, encodeModelPng, parseHex, setPixel } from "./image/raster.ts";
 import { InputError } from "./errors.ts";
@@ -87,8 +87,8 @@ function wellFormedWebp(bytes: Uint8Array): boolean {
 
 /**
  * Why the bytes are not a usable reference image, or undefined when they are one: the signature
- * must name an image type and the image must decode (WebP, which Assetgrove does not decode, must
- * have a well-formed container).
+ * must name an image type and the image must decode. For WebP references, check the
+ * container and declared pixel count without decoding.
  */
 export function referenceImageProblem(bytes: Uint8Array, path?: string): string | undefined {
   if (isLfsPointer(bytes)) {
@@ -99,10 +99,11 @@ export function referenceImageProblem(bytes: Uint8Array, path?: string): string 
   const mediaType = sniffMediaType(bytes);
   if (!mediaType.startsWith("image/"))
     return `is not an image of a type Assetgrove reads (${READ_IMAGE_TYPES.join(", ")})`;
-  if (mediaType === "image/webp") {
-    return wellFormedWebp(bytes) ? undefined : "is not a decodable image/webp";
-  }
   try {
+    if (mediaType === "image/webp") {
+      checkPixelCount(imageSize(bytes));
+      return wellFormedWebp(bytes) ? undefined : "is not a decodable image/webp";
+    }
     decodeImage(bytes);
   } catch (error) {
     return `is not a decodable ${mediaType}: ${(error as Error).message}`;
