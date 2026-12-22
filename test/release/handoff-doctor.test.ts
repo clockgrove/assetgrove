@@ -225,7 +225,7 @@ test("the doctor command prints each finding and leaves the target, .git include
   const before = await hashes(dir);
   const result = await doctorCommand.run({ profile, target: dir }, {
     extensions: registry,
-    settings: { stateDir, configDir },
+    settings: { stateDir, configDir, path: settingsPath, exists: true },
   } as unknown as RunContext);
   assert.equal(result.exitCode, 0);
   assert.match(
