@@ -5,7 +5,7 @@ import { confirmOnGithub } from "../confirm/github.ts";
 import { savePending } from "../confirm/pending.ts";
 import { describeRequest } from "../confirm/prompt.ts";
 import { currentBinding, refusedVariables } from "../env.ts";
-import { contextUses } from "./context.ts";
+import { contextUses, missingConfig } from "./context.ts";
 import type { Env } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { checkLimit } from "../limits.ts";
@@ -109,7 +109,9 @@ Read-only: never writes the settings; settings change proposes a change for a pe
     const s = ctx.settings;
     const where = `${s.path}${s.exists ? "" : " (no file: defaults apply)"}`;
     if (action === "path") {
+      const missing = missingConfig(ctx);
       const fields = {
+        ...(missing && { missingConfig: missing }),
         path: s.path,
         exists: s.exists,
         configDir: s.configDir,
@@ -118,9 +120,11 @@ Read-only: never writes the settings; settings change proposes a change for a pe
       return {
         exitCode: 0,
         fields,
-        human: [`path: ${where}`, `configDir: ${s.configDir}`, `stateDir: ${s.stateDir}`].join(
-          "\n",
-        ),
+        human: [
+          missing?.fix ?? `path: ${where}`,
+          `configDir: ${s.configDir}`,
+          `stateDir: ${s.stateDir}`,
+        ].join("\n"),
       };
     }
     if (action === "show") {

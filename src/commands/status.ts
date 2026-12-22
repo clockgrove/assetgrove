@@ -18,6 +18,7 @@ import { loadAssets, openProject, projectDir } from "../tree/project.ts";
 import { runIds } from "../tree/read.ts";
 import { isTurnaroundRun, readTurnaround, TURNAROUND_FILE } from "../turnaround.ts";
 import type { Reason } from "../types.ts";
+import { missingConfig } from "./context.ts";
 import { annotationText } from "./review.ts";
 import { summary } from "./runs.ts";
 import { spendStanding } from "./spend.ts";
@@ -511,7 +512,9 @@ nothing.`,
 
     const { today, holds } = spendStanding(ctx);
 
+    const missing = missingConfig(ctx);
     const fields = {
+      ...(missing && { missingConfig: missing }),
       project: project.dir,
       bible: bible ? biblePath : null,
       ...(bibleProblem !== undefined && { bibleProblem }),
@@ -533,6 +536,7 @@ nothing.`,
     };
     const human = [
       `project ${project.dir}`,
+      ...(missing ? [missing.fix] : []),
       ...(bible ? [] : [bibleProblem ?? "no bible"]),
       ...subjects.map(
         (s) =>
