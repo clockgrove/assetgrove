@@ -301,6 +301,7 @@
   { "file": "test/release/review-placeholder.test.ts", "suite": "release" },
   { "file": "test/release/review-selectors.test.ts", "suite": "release" },
   { "file": "test/release/rig-cli.test.ts", "suite": "release" },
+  { "file": "test/release/rig-dense.test.ts", "suite": "release" },
   { "file": "test/release/rig-motion.test.ts", "suite": "release" },
   { "file": "test/release/rig-shipped.test.ts", "suite": "release" },
   { "file": "test/release/rig-thick.test.ts", "suite": "release" },
