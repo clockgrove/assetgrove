@@ -2,13 +2,14 @@ import "../fixtures/env.ts";
 import { approve, approveProfile, stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { realpathSync } from "node:fs";
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
 import { appendHold, holdOf } from "../../src/spend.ts";
 import { TURNAROUND_FORMAT } from "../../src/turnaround.ts";
+import { gitTarget } from "../fixtures/git.ts";
 import { cli } from "../../src/testing/index.ts";
 import {
   drawSubject,
@@ -36,14 +37,17 @@ interface Lesson {
   laterRuns: string[];
 }
 
-async function project() {
+async function project(externalBible = false) {
   const world = await syntheticWorld();
   const target = realpathSync(world.targetDir);
   const state = join(target, ".assetgrove");
   const runs = join(state, "runs");
   await mkdir(join(state, "art-direction"), { recursive: true });
   await cp(join(world.bibleDir, "refs"), join(state, "art-direction", "refs"), { recursive: true });
-  const bible = join(state, "art-direction", "BIBLE.md");
+  const bible = join(
+    externalBible ? realpathSync(world.bibleDir) : join(state, "art-direction"),
+    "BIBLE.md",
+  );
   await writeStyleBible(bible, world.bible);
   const profile = join(state, "profile.json");
   await writeFile(profile, JSON.stringify(world.profile));
@@ -57,7 +61,7 @@ async function project() {
       ...["--candidates", "1", "--provider-script", passing, "--json"],
     ]);
     assert.equal(r.code, 0, r.stdout + r.stderr);
-    return JSON.parse(r.stdout) as { runId: string; runDir: string };
+    return JSON.parse(r.stdout) as { runId: string; runDir: string; previews: unknown[] };
   };
   // Each photo is a drawing shifted by `s`, named by an optional media fragment (a crop).
   const turnaround = async (shifts: number[], fragments: string[] = [], extra: string[] = []) => {
@@ -81,7 +85,7 @@ async function project() {
   };
   const lesson = (fields: { lessons: Lesson[] }, runId: string, candidate: string) =>
     fields.lessons.find((l) => l.runId === runId && l.candidate === candidate)!;
-  return { runs, stage, turnaround, status, lesson };
+  return { world, runs, stage, turnaround, status, lesson };
 }
 
 test("status names two turnaround runs, the check that rejected a candidate and the picked run that fixed it", async () => {
@@ -165,6 +169,69 @@ test("status reads a command's run record and reports malformed records under pr
   assert.ok(!fields.openRuns.some((r: { runId: string }) => r.runId === checked.runId));
   assert.ok(fields.openRuns.some((r: { runId: string }) => r.runId === staged.runId));
   assert.ok(!fields.lessons.some((l: Lesson) => l.runId === checked.runId));
+});
+
+test("status lists stage previews until a pick into another folder names its destination", async () => {
+  writeSettings({ delegation: { by: "dev:example", scopes: ["pick"] } });
+  const { world, stage, status } = await project();
+  const target = gitTarget(realpathSync(world.dir));
+  approveProfile(world.profile, { targetDir: target });
+  const { runDir, runId, previews } = await stage("idle");
+  assert.ok(previews.length > 0);
+  assert.deepEqual((await status()).openRuns[0].previews, previews);
+  const pick = await cli([
+    ...["pick", "--run", runDir, "--candidate", "c1"],
+    ...["--target", target, "--json"],
+  ]);
+  assert.equal(pick.code, 0, pick.stdout);
+  const after = await status();
+  assert.deepEqual(after.openRuns, []);
+  assert.deepEqual(after.pickedRuns, [{ runId, candidate: "c1", target }]);
+});
+
+test("status recommends changing the spec for QA exhaustion and resuming provider failures", async () => {
+  const { runs, status } = await project();
+  for (const exitCode of [4, 5]) {
+    const dir = join(runs, String(exitCode));
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "request.json"), "{}");
+    await writeFile(
+      join(dir, "state.json"),
+      JSON.stringify({ status: "failed", command: "stage", exitCode }),
+    );
+  }
+  const { openRuns } = await status();
+  assert.deepEqual(
+    openRuns.map((r: { runId: string; next: string }) => [r.runId, r.next]),
+    [
+      ["4", "resume"],
+      ["5", "change-spec"],
+    ],
+  );
+});
+
+test("status reports a turnaround picked beside an external bible", async () => {
+  const { world, turnaround, status } = await project(true);
+  const target = realpathSync(world.bibleDir);
+  const { runDir, runId } = await turnaround([3, -3]);
+  writeSettings({ delegation: { by: "dev:example", scopes: ["pick"] } });
+  const pick = await cli(["pick", "--run", runDir, "--candidate", "c1", "--json"]);
+  assert.equal(pick.code, 0, pick.stdout);
+  const { openRuns, pickedRuns } = await status();
+  assert.deepEqual(openRuns, []);
+  assert.deepEqual(pickedRuns, [{ runId, candidate: "c1", target }]);
+});
+
+test("status omits linked and escaping previews while keeping regular run files", async () => {
+  const { runs, stage, status } = await project();
+  const { runDir, previews } = await stage("idle");
+  await writeFile(join(runs, "other.usdz"), "model");
+  await symlink(runs, join(runDir, "link"), "junction");
+  const path = join(runDir, "run.json");
+  const run = JSON.parse(await readFile(path, "utf8"));
+  run.candidates[0].artifacts = ["link/other.usdz", "../other.usdz"];
+  await writeFile(path, JSON.stringify(run));
+  assert.deepEqual((await status()).openRuns[0].previews, previews);
 });
 
 // Last: the spend hold it opens refuses every later paid run in this file's state directory.

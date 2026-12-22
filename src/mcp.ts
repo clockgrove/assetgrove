@@ -353,7 +353,7 @@ async function callContext(
     ...(server.env && { env: server.env }),
     ...(server.providerScript !== undefined && { providerScript: server.providerScript }),
     ...(server.workItem !== undefined && { workItem: server.workItem }),
-    ...settingsScope(args),
+    ...settingsScope(args, spec?.name),
   });
 }
 

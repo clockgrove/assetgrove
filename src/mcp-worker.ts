@@ -51,7 +51,7 @@ async function run(id: number, request: WorkRequest): Promise<void> {
       ...(context.env && { env: context.env }),
       ...(context.providerScript !== undefined && { providerScript: context.providerScript }),
       ...(context.workItem !== undefined && { workItem: context.workItem }),
-      ...settingsScope(args),
+      ...settingsScope(args, spec.name),
     });
   } catch (error) {
     send({ outcome: errorOutcome(error), contextFailed: true });

@@ -15,6 +15,7 @@ import {
   approve,
   approveProfile,
 } from "../fixtures/env.ts";
+import { terminalCli } from "../../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -509,7 +510,7 @@ async function proposed(argv: string[]): Promise<Doc> {
 test("one settings change carries the caps and two providers' limits, and one confirm writes them all with a confirmedBy entry each", async () => {
   useAttended();
   const confirmation = await proposed(TWO_LIMITS);
-  assert.equal(confirmation["confirmCommand"], `assetgrove confirm ${confirmation["id"]}`);
+  assert.equal(confirmation["confirmCommand"], `${terminalCli} confirm ${confirmation["id"]}`);
   assert.deepEqual(confirmation["fields"], TWO_LIMIT_PATHS);
   assert.deepEqual(confirmation["change"].caps, { runUsd: 5, dailyUsd: 20 });
   assert.deepEqual(

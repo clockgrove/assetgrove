@@ -11,6 +11,7 @@ import {
   stateDir,
   writeSettings,
 } from "../fixtures/env.ts";
+import { terminalCli } from "../../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -229,7 +230,7 @@ test("at a terminal: confirm <id> plans the list again, and an edited pending li
   const unasked = await propose(w, list);
   assert.equal(unasked.exitCode, 8);
   const id = unasked.error?.confirmation?.id as string;
-  assert.equal(unasked.error?.confirmation?.confirmCommand, `assetgrove confirm ${id}`);
+  assert.equal(unasked.error?.confirmation?.confirmCommand, `${terminalCli} confirm ${id}`);
   // A declined list writes nothing either.
   assert.equal((await propose(w, list, port(false))).error?.code, "confirmation_declined");
   // Changed while the prompt is open: refused as a changed plan, and that answer is used up.

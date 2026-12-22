@@ -63,7 +63,7 @@ MCP tool: `doctor`, arguments `profile`, `target`, `offline`, `remote`, `harness
 ### `init`
 
 ```text
-init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--lfs-hooks] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--preview] [--json]
+init --directory <target> [--profile-preset <id>] [--style-preset <id>] [--world <name>] [--look <file.json>] [--real-subjects] [--lfs-hooks] [--harness <id>] [--providers <adapterId,...>] [--overwrite] [--git-only] [--preview] [--json]
 ```
 
 Non-interactive, no model. `--world` defaults to the folder name. Writes:
@@ -72,6 +72,8 @@ Non-interactive, no model. `--world` defaults to the folder name. Writes:
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real subjects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
 - The prompt template, `art-direction` and (this version's) `assetgrove` skills, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
 
+`--git-only` adds only missing lines to the project's `.gitignore` and the library's `.gitattributes`, and touches no other file. Use it for `lfs_required`.
+
 Idempotent. Exit 2, writing nothing: `invalid_input` (`conflicts`: differing files) without `--overwrite`, `key_tracked`, `git_required` outside Git. Writes only `files` and, with `--lfs-hooks`, the repository's own Git LFS hooks; never commits. `--preview` writes nothing: `files` statuses become `would-*`, `unchanged` or `conflict` (would refuse); `apply` is the real call.
 
 Returns:
@@ -79,7 +81,7 @@ Returns:
 - `defaults`: options init filled; `harness` `{id, source}` (`CLAUDE_CODE_REMOTE=true`: `claude-code-cloud`); `steps` (`{id, status, detail}`): guard, files, accounts, Git LFS, its key recipe, `paid-runs`, `settings` (`settings_change`, limit `provider` from `providerIds`; the person adds `suggestedRoles`, `suggestedRoutes`), `spend-check`, notices.
 - `bibleQuestions`; `audioQuestions` for `audio.loudness` (no default); `providers`: each provider's `signUpUrl`, `keyUrl`, `limitKinds`, `keySeen`, routes and `receives` (by `sentKinds`); `adapters` of listed packs (ids `--providers` accepts), `packSettings` (never written), `files`, `delegation`.
 
-MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `lfsHooks`, `harness`, `providers`, `overwrite`, `preview`.
+MCP tool: `init`, arguments `directory`, `profilePreset`, `stylePreset`, `world`, `look`, `realSubjects`, `lfsHooks`, `harness`, `providers`, `overwrite`, `gitOnly`, `preview`.
 
 ### `keys`
 
@@ -97,7 +99,7 @@ settings <path|show|check> [--json]
 
 Changes nothing.
 
-- `path`: the settings file, whether it exists, and the config and state directories.
+- `path`: the settings file, whether it exists, and the config and state directories. When `ASSETGROVE_CONFIG` names a missing file, this command, `doctor` and `status` report `missingConfig` with `path`, `exists`, `format` and `fix`.
 - `show`: the settings with every default filled; per provider, the key variable's name and whether it is set, never a key.
 - `check`: per provider, key present, limit declared and verified, `settle` (`reported` or `declared`) and `reconcile` (`lookup` or `unavailable`). A reading in credits gives `balance` and `unit`; without `usdPerCredit` it is not counted as USD and verifies no limit. A refused environment variable is listed; no provider is read.
 

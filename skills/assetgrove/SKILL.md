@@ -21,7 +21,7 @@ You do the work up to each choice; the person makes the choices.
 
 ## Look first
 
-- **The project has `.assetgrove/profile.json`:** run `status`, free. It says where the last session stopped, so don't ask for a recap. Each of `openRuns` has a `next`: `pick` (show its candidates), `resume` (repeat its request; only missing calls are paid) or `wait`. `holds` name what the person must clear, and `lessons` why earlier candidates failed. If it doesn't show work they remember, use `runs list` ([find earlier work](references/spend.md#find-earlier-work)).
+- **The project has `.assetgrove/profile.json`:** run `status`, free. It says where the last session stopped, so don't ask for a recap. Each of `openRuns` has its `previews` and a `next`: `pick` (show its candidates), `resume` (repeat its request; only missing calls are paid), `change-spec` (every candidate failed, and repeating replays them) or `wait`. `pickedRuns` are done. `holds` name what the person must clear, and `lessons` why earlier candidates failed. If it doesn't show work they remember, use `runs list` ([find earlier work](references/spend.md#find-earlier-work)).
 - **It does not:** the person is probably new. Follow [the first run](references/first-run.md) from their first message; it has a path for a picture, a file they have, and a character from photos. Someone who knows Assetgrove needs only [setup.md](references/setup.md).
 - **Something is missing or refused:** run `doctor`; `ready.fixes` lists the steps.
 
@@ -56,7 +56,7 @@ A pick form holds no pictures, and an image in a tool result reaches you, not th
 
 1. Send each file in the result's `previews`, in order, with its `caption`, using whatever sends a file or image in your harness. If nothing can, give the full paths and wait until they have looked.
 2. With no `previews` in the result, send the run directory's `contact.png`, or the candidate files themselves (`c1.png`). That is normal for a first still, imports and variations.
-3. For an earlier session's run, send `contact.png` and each `compare-*.png`, `.usdz` and sound from its run directory. Repeating its exact request also returns it free, with `previews`.
+3. For an earlier session's run, `status` lists its `previews`.
 4. Say [which you would choose and why](references/pick-and-review.md#recommend-one), and name any `previewsSkipped`.
 
 Send Assetgrove's own files, not a comparison you build: the form names them. On an iPhone, a `.usdz` turns in the chat; from Files it stands in the room.
@@ -121,7 +121,7 @@ With `--json`, decide on `exitCode` and `error.code`, never the message text.
 | 5 | Nothing passed the checks. Say why and what it cost, change the spec or note, and forecast again. |
 | 6 | What was written was rejected. Read `error.problems`; on a `conflict:`, the person chooses which edit to keep. |
 | 7 | A licence or a supplier's terms forbid it. Say which; don't work around it. |
-| 8 | A person must answer. Give them `error.confirmation.confirmCommand` to run in their own terminal (`npx` in front where the game has it installed), then repeat the same call. If they declined, stop. |
+| 8 | A person must answer. Give them `error.confirmation.confirmCommand` exactly as printed, to run in their own terminal from the same folder, then repeat the same call. If they declined, stop. |
 | 9 | The prompt names something protected. Describe the look in plain visual words. |
 
 ## Gotchas

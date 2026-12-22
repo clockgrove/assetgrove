@@ -339,6 +339,8 @@ export interface Settings {
 }
 
 export interface LoadOptions {
+  /** Diagnostic commands alone may explain a missing explicit file using defaults. */
+  diagnoseMissing?: boolean;
   env?: Env;
   /** The working directory; every Git work tree holding it is a project the file may not be inside. */
   cwd?: string;
@@ -400,7 +402,7 @@ export function loadSettings(options: LoadOptions = {}): Settings {
   };
 
   if (!existsSync(path)) {
-    if (configOverride(env) !== undefined) {
+    if (configOverride(env) !== undefined && !options.diagnoseMissing) {
       throw new SettingsError(`ASSETGROVE_CONFIG names ${path}, which does not exist.`);
     }
     refuseConfigDir(configDir, projectOf(configDir));

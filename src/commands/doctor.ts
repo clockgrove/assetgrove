@@ -23,7 +23,7 @@ import { InputError, NotReadyError } from "../errors.ts";
 import { type Harness, HARNESSES, keyRecipe, markedHarness, paidRunsChecks } from "../keys.ts";
 import { adapterOf, CORE_ADAPTERS } from "../providers/adapter.ts";
 import { allowStep, bypassesProxy, proxyRoute } from "../env.ts";
-import { checkStoreEnvironment, contextUses } from "./context.ts";
+import { checkStoreEnvironment, contextUses, missingConfig } from "./context.ts";
 import type { Env } from "../env.ts";
 import { providerKeys } from "../dataflows.ts";
 
@@ -159,6 +159,15 @@ the vendor's free subscription endpoint.`,
       ...(ctx.env && { env: ctx.env }),
       ...(args.offline && { offline: true }),
     });
+    const missing = missingConfig(ctx);
+    if (missing)
+      prerequisites.unshift({
+        id: "settings",
+        status: "missing",
+        blocks: "now",
+        detail: missing.path,
+        fix: missing.fix,
+      });
     prerequisites.push(...attachedKeyRoutes(ctx));
     const { ready, later } = readiness(prerequisites);
     const blockedLine = `init blocked by ${ready.blocking.join(", ")}; first fix: ${ready.fixes[0]}`;
@@ -188,6 +197,7 @@ the vendor's free subscription endpoint.`,
       return {
         ...outcome,
         fields: {
+          ...(missing && { missingConfig: missing }),
           server,
           harness,
           keys,
@@ -207,6 +217,7 @@ the vendor's free subscription endpoint.`,
       return {
         ...outcome,
         fields: {
+          ...(missing && { missingConfig: missing }),
           server,
           harness,
           keys,
@@ -239,6 +250,7 @@ the vendor's free subscription endpoint.`,
     return {
       ...outcome,
       fields: {
+        ...(missing && { missingConfig: missing }),
         server,
         harness,
         keys,

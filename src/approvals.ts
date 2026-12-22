@@ -8,6 +8,7 @@
  * `assetgrove confirm <hex>` approves it. Commands never run through a shell; on Windows a `.cmd`
  * or `.bat` shim is refused (exit 2 `command_refused`).
  */
+import { terminalCommand } from "./confirm/command.ts";
 import { isGitMarker } from "./git-marker.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -323,7 +324,7 @@ function confirmation(identity: CommandIdentity): CommandConfirmation {
     kind: "command",
     id: identity.hash,
     summary: `run ${named(identity)} ${JSON.stringify(identity.argv)} in ${identity.cwd}`,
-    confirmCommand: `assetgrove confirm ${identity.hash}`,
+    confirmCommand: terminalCommand(identity.hash),
     command: {
       kind: identity.kind,
       ...(identity.tool !== undefined && { tool: identity.tool }),

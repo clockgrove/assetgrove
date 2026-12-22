@@ -3,12 +3,15 @@
  * session can pick up where the last one stopped. Free: no provider call, no ledger entry, no write.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, parse } from "node:path";
+import { dirname, join, parse, relative } from "node:path";
 import { loadBible } from "../bible.ts";
 import type { IdentityLock } from "../bible.ts";
+import { EXIT } from "../errors.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { parseReview } from "../library/review.ts";
 import { readRun } from "../loop.ts";
+import { previewFields, runPreviews } from "../previews.ts";
+import { realPathOf } from "../real-path.ts";
 import type { SharedText } from "../request.ts";
 import { RUN_RECORD_FILE } from "../runs/dir.ts";
 import type { CommandRunRecord } from "../runs/dir.ts";
@@ -16,6 +19,7 @@ import { loadAssets, openProject, projectDir } from "../tree/project.ts";
 import { runIds } from "../tree/read.ts";
 import { isTurnaroundRun, readTurnaround, TURNAROUND_FILE } from "../turnaround.ts";
 import type { Reason } from "../types.ts";
+import { missingConfig } from "./context.ts";
 import { annotationText } from "./review.ts";
 import { summary } from "./runs.ts";
 import { spendStanding } from "./spend.ts";
@@ -43,6 +47,8 @@ interface RunInfo {
   runDir: string;
   command: string | null;
   status: string;
+  exitCode: number | null;
+  target?: string;
   createdAt: string;
   kind: string | null;
   subject: string | null;
@@ -107,6 +113,13 @@ function turnaroundFault(record: unknown): string | undefined {
     )
   )
     return "has no candidates with an id, passed and reasons";
+  const picked = record["picked"];
+  const bible = record["bible"];
+  if (
+    picked != null &&
+    !(isObject(picked) && isText(picked["candidateId"]) && isObject(bible) && isText(bible["path"]))
+  )
+    return "has a pick with no candidateId or bible path";
   return undefined;
 }
 
@@ -189,7 +202,13 @@ async function readRunInfo(
   const base = summary(runDir);
   const reviewed = reviewRejections(runDir, base.runId, problems);
   const refused = new Set(reviewed.map((r) => r.candidate));
-  const common = { runId: base.runId, runDir, command: base.command, status: base.status };
+  const common = {
+    runId: base.runId,
+    runDir,
+    command: base.command,
+    status: base.status,
+    exitCode: base.exitCode,
+  };
   let info: RunInfo;
   if (isTurnaroundRun(runDir)) {
     let record;
@@ -223,7 +242,8 @@ async function readRunInfo(
         layout: record.layout,
       },
       staged: record.candidates.filter((c) => c.passed && !refused.has(c.id)).map((c) => c.id),
-      picked: pick?.runId === base.runId ? pick.candidate : null,
+      picked: pick?.runId === base.runId ? pick.candidate : (record.picked?.candidateId ?? null),
+      ...(record.picked && { target: dirname(record.bible.path) }),
       rejected: record.candidates
         .filter((c) => !c.passed)
         .map((c) => ({ candidate: c.id, rejectedBy: "qa", failed: failedChecks(c.reasons) })),
@@ -260,6 +280,7 @@ async function readRunInfo(
       spec,
       staged: record.candidates.map((c) => c.id).filter((id) => !refused.has(id)),
       picked: record.picked?.candidateId ?? null,
+      ...(record.picked && isText(record.picked.target) && { target: record.picked.target }),
       rejected: (record.rejections ?? []).map((r) => ({
         candidate: r.id ?? `c${r.candidate}`,
         rejectedBy: "qa",
@@ -273,7 +294,9 @@ async function readRunInfo(
   return withReviews(info, reviewed, sharedText);
 }
 
-const blank = (common: Pick<RunInfo, "runId" | "runDir" | "command" | "status">): RunInfo => ({
+const blank = (
+  common: Pick<RunInfo, "runId" | "runDir" | "command" | "status" | "exitCode">,
+): RunInfo => ({
   ...common,
   createdAt: "",
   kind: null,
@@ -358,8 +381,9 @@ function followUps(run: RunInfo, all: RunInfo[]) {
 }
 
 /** What an agent does next with an open run. */
-function runNext(run: RunInfo): "wait" | "resume" | "pick" {
+function runNext(run: RunInfo): "wait" | "resume" | "pick" | "change-spec" {
   if (run.status === "running") return "wait";
+  if (run.status === "failed" && run.exitCode === EXIT.qa_found_nothing) return "change-spec";
   if (run.status === "interrupted" || run.status === "failed") return "resume";
   return "pick";
 }
@@ -376,7 +400,8 @@ spend status gives them, and the lessons recorded on runs: each candidate its ch
 (failed check ids and reasons) or a person rejected (review --reject; the reason's text only under
 sharedText). A lesson's fixedBy is the later run of the same kind, subject, asset and animation
 family whose candidate was picked and whose spec differs, with the paths that changed; other later
-runs are listed under laterRuns. Each open run and hold says what to do next. A record that cannot
+runs are listed under laterRuns. Each open run and hold says what to do next. Open runs list previews;
+pickedRuns names the candidate and target folder for picks written to disk. A record that cannot
 be read is listed under problems (the bible's under bibleProblem). Spends nothing and writes
 nothing.`,
   input: {
@@ -442,8 +467,14 @@ nothing.`,
 
     const sharedText: SharedText[] = [];
     const runs: RunInfo[] = [];
+    const runsRoot = join(realPathOf(project.dir), relative(project.dir, project.runsDir));
     for (const id of runIds(project)) {
-      const run = await readRunInfo(join(project.runsDir, id), picks, problems, sharedText);
+      const runDir = join(project.runsDir, id);
+      if (realPathOf(runDir) !== join(runsRoot, id)) {
+        problems.push({ file: runDir, message: "run directory follows a symbolic link" });
+        continue;
+      }
+      const run = await readRunInfo(runDir, picks, problems, sharedText);
       if (run !== undefined) runs.push(run);
     }
     runs.sort((a, b) => (later(a, b) ? 1 : -1));
@@ -454,23 +485,36 @@ nothing.`,
       const from = pick && runs.find((o) => o.runId === pick.runId);
       return from !== undefined && (from === r || later(from, r));
     };
-    const openRuns = runs
-      .filter(
-        (r) =>
-          r.status === "running" ||
-          r.status === "interrupted" ||
-          r.status === "failed" ||
-          (r.staged.length > 0 && r.picked === null && !settled(r)),
+    const pickedRuns = runs.flatMap((r) =>
+      r.picked !== null && r.target !== undefined
+        ? [{ runId: r.runId, candidate: r.picked, target: r.target }]
+        : [],
+    );
+    const openRuns = [];
+    for (const r of runs) {
+      if (r.picked !== null) continue;
+      if (
+        r.status !== "running" &&
+        r.status !== "interrupted" &&
+        r.status !== "failed" &&
+        (r.staged.length === 0 || settled(r))
       )
-      .map((r) => ({
+        continue;
+      const fields = r.staged.length ? previewFields(await runPreviews(r.runDir)) : {};
+      openRuns.push({
         runId: r.runId,
         runDir: r.runDir,
         command: r.command,
         status: r.status,
         subject: r.subject,
         staged: r.staged,
+        ...fields,
+        previews: (fields.previews ?? []).filter(
+          (p) => p.candidate === undefined || r.staged.includes(p.candidate),
+        ),
         next: runNext(r),
-      }));
+      });
+    }
 
     const lessons = runs.flatMap((run) =>
       run.rejected.map((rejection) => ({
@@ -483,13 +527,16 @@ nothing.`,
 
     const { today, holds } = spendStanding(ctx);
 
+    const missing = missingConfig(ctx);
     const fields = {
+      ...(missing && { missingConfig: missing }),
       project: project.dir,
       bible: bible ? biblePath : null,
       ...(bibleProblem !== undefined && { bibleProblem }),
       subjects,
       approved,
       openRuns,
+      pickedRuns,
       holds,
       today,
       lessons,
@@ -497,22 +544,26 @@ nothing.`,
       problems,
     };
     const nextSays = {
+      "change-spec": "change the spec or start a new round: no candidate passed its checks",
       wait: "wait: it is still running",
       resume: "resume: repeat its request; it pays only for calls its journal lacks",
       pick: "pick: a person chooses one of its staged candidates",
     };
     const human = [
       `project ${project.dir}`,
+      ...(missing ? [missing.fix] : []),
       ...(bible ? [] : [bibleProblem ?? "no bible"]),
       ...subjects.map(
         (s) =>
           `subject ${s.subject}: ${s.look ? `look ${s.look.version} (turnaround ${s.look.turnaround})` : "no look picked"}`,
       ),
       ...approved.map((a) => `approved ${a.id}${a.subject ? ` (${a.subject})` : ""}`),
-      ...openRuns.map(
-        (r) =>
-          `open run ${r.runId} ${r.command ?? "?"} ${r.subject ?? "?"}: ${r.status}, staged ${r.staged.join(", ") || "none"}; ${nextSays[r.next]}`,
-      ),
+      ...pickedRuns.map((r) => `picked ${r.runId} ${r.candidate} into ${r.target}`),
+      ...openRuns.flatMap((r) => [
+        `open run ${r.runId} ${r.command ?? "?"} ${r.subject ?? "?"}: ${r.status}, staged ${r.staged.join(", ") || "none"}; ${nextSays[r.next]}`,
+        ...r.previews.map((p) => `  ${p.caption}: ${p.path}`),
+        ...(r.previewsError ? [r.previewsError] : []),
+      ]),
       ...holds.map(
         (h) =>
           `hold ${h.id} ${h.provider} run ${h.runId}: ${h.why}${h.next === null ? ", acknowledged" : `, open: ${h.next}`}`,

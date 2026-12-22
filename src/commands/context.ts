@@ -2,7 +2,8 @@
  * The one RunContext the CLI and the MCP server build: developer settings loaded fresh for each
  * CLI command and each tool call, the log, and the provider options the server was started with.
  */
-import { checkEnvironment, envUses, proxyRoute } from "../env.ts";
+import { formatLine } from "../formats.ts";
+import { configOverride, checkEnvironment, envUses, proxyRoute } from "../env.ts";
 import type { Env, EnvUses } from "../env.ts";
 import type { ConfirmPort } from "../confirm/prompt.ts";
 import { loadExtensions } from "../extensions/registry.ts";
@@ -14,6 +15,7 @@ import { loadSettings } from "../settings.ts";
 import type { CommandSpec, RunContext } from "./types.ts";
 
 export interface ContextOptions {
+  diagnoseMissing?: boolean;
   log: (message: string) => void;
   /** The environment settings are found from; the process environment when absent. */
   env?: Env;
@@ -82,7 +84,8 @@ const INPUT_PROPERTIES: readonly string[] = [
  */
 export function settingsScope(
   args: Record<string, unknown>,
-): Pick<ContextOptions, "target" | "inputs"> {
+  command?: string,
+): Pick<ContextOptions, "target" | "inputs" | "diagnoseMissing"> {
   const strings = (name: string): string[] => {
     const value = args[name];
     if (typeof value === "string" && value !== "") return [value];
@@ -92,7 +95,24 @@ export function settingsScope(
   };
   const target = TARGET_PROPERTIES.flatMap(strings)[0];
   const inputs = INPUT_PROPERTIES.flatMap(strings);
-  return { ...(target !== undefined && { target }), ...(inputs.length > 0 && { inputs }) };
+  const diagnoseMissing =
+    command === "mcp" ||
+    command === "doctor" ||
+    command === "status" ||
+    (command === "settings" && args["action"] === "path");
+  return {
+    ...(diagnoseMissing && { diagnoseMissing }),
+    ...(target !== undefined && { target }),
+    ...(inputs.length > 0 && { inputs }),
+  };
+}
+
+export function missingConfig(ctx: RunContext) {
+  if (ctx.settings.exists || configOverride(ctx.env) === undefined) return undefined;
+  const { path } = ctx.settings;
+  const format = formatLine("settings");
+  const fix = `The file ASSETGROVE_CONFIG names is missing at ${path}. Create its parent directory and write ${JSON.stringify({ format })} to the file, or unset ASSETGROVE_CONFIG to use the default path. Run assetgrove settings check.`;
+  return { path, exists: false, format, fix };
 }
 
 /**
@@ -102,6 +122,7 @@ export function settingsScope(
  */
 export async function createRunContext(options: ContextOptions): Promise<RunContext> {
   const settings = loadSettings({
+    ...(options.diagnoseMissing && { diagnoseMissing: true }),
     ...(options.env && { env: options.env }),
     ...(options.cwd && { cwd: options.cwd }),
     ...(options.target !== undefined && { target: options.target }),

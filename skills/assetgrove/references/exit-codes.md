@@ -24,7 +24,7 @@ Nothing was generated. Most name the field or file to fix.
 | Code | What to do |
 | --- | --- |
 | `invalid_input` | Fix the named option, field or file. `error.template` names a manifest or layout value the spec lacks; `fields.read` holds what an import read, for the person to confirm. |
-| `not_ready`, `git_required`, `lfs_required` | Run `doctor` and its `ready.fixes`; `init` writes the LFS rules. |
+| `not_ready`, `git_required`, `lfs_required` | Run `doctor` and its `ready.fixes`; for `lfs_required`, `init --directory <project> --git-only` adds only the missing Git rules. |
 | `settings_invalid` | The settings or environment are refused. Propose `error.fix` when there is one; otherwise the person edits the settings. For a file that "does not exist", see [below](#a-missing-settings-file). |
 | `key_tracked` | A file Git tracks holds a key. Tell the person which; they remove and replace the key. |
 | `route_unavailable` | No provider serves an operation. `error.providerIds` are the ones to declare with `settings_change`. |
@@ -47,9 +47,9 @@ Nothing was generated. Most name the field or file to fix.
 
 ## A missing settings file
 
-"`ASSETGROVE_CONFIG` names …, which does not exist" stops every command, `doctor` included. The variable points at a settings file that isn't there. It isn't a fault in the game: with the variable unset, Assetgrove needs no file and uses its defaults.
+"`ASSETGROVE_CONFIG` names …, which does not exist" stops every command but `doctor`, `status` and `settings path`, which report it as `missingConfig` with the fix. The variable points at a settings file that isn't there. It isn't a fault in the game: with the variable unset, Assetgrove needs no file and uses its defaults.
 
-The file is the person's, so don't create it. Tell them in a sentence that Assetgrove can't start until this is fixed, and offer the two ways: unset the variable (or correct its path) where it is set, or make the file there holding only `{"format": "assetgrove-settings/2"}`. Then the session restarts. Until then, go on with what needs no command: the idea, the look, the licence, pictures already in a run folder.
+The file is the person's, so don't create it. Tell them in a sentence that Assetgrove can't make anything until this is fixed, and offer the two ways: unset the variable (or correct its path) where it is set, or make the file there holding only `{"format": "assetgrove-settings/2"}`. Then the session restarts. Until then, go on with what needs no command: the idea, the look, the licence, pictures already in a run folder.
 
 ## The rest
 

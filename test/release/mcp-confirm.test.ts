@@ -16,6 +16,7 @@ import {
   stateDir,
   useAttended,
 } from "../fixtures/env.ts";
+import { terminalCli } from "../../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -210,7 +211,7 @@ test("stage over MCP: a cancelled spend form leaves the request pending, and its
   assert.equal(doc["exitCode"], 8);
   assert.equal(doc["error"].code, "confirmation_declined");
   const { id, confirmCommand: command } = doc["error"].confirmation;
-  assert.equal(command, `assetgrove confirm ${id}`);
+  assert.equal(command, `${terminalCli} confirm ${id}`);
   assert.ok(existsSync(join(stateDir, "pending", `${id}.json`)), "the request is pending");
   const confirmed = await runCommand(
     confirmCommand,
@@ -591,7 +592,7 @@ test("pick over MCP: a 2025-era client that declares form elicitation and never 
     listsTerms(doc);
     const { id, kind, confirmCommand: command } = doc["error"].confirmation;
     assert.equal(kind, "pick");
-    assert.equal(command, `assetgrove confirm ${id}`);
+    assert.equal(command, `${terminalCli} confirm ${id}`);
     assert.ok(existsSync(join(stateDir, "pending", `${id}.json`)));
     assert.ok(!existsSync(join(confirmationsDir, `${id}.json`)));
   } finally {

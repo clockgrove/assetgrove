@@ -140,7 +140,7 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       packLog: (m) => line(io.stderr, m),
       ...(spec.reportsPacks && { tolerantPacks: true }),
       ...(prompt !== undefined && { prompt }),
-      ...settingsScope(args),
+      ...settingsScope(args, spec.name),
     });
     // With --json stdout holds one document, so progress events are JSON lines on stderr.
     if (json) ctx.events = (event) => line(io.stderr, JSON.stringify(event));

@@ -486,7 +486,7 @@ export const pickCommand = defineCommand<PickArgs>({
   name: "pick",
   tool: "pick",
   summary:
-    "send the run's previews to the person first, then write a chosen candidate and its manifest into the target, review pending",
+    "send the run's previews to the person first, then write a chosen candidate and its manifest into the target, review pending; an agent may call pick, but only a person may answer the confirmation prompt",
   details: `A person confirms the pick (design section 7): headless settings record it unattended and
 must name --candidate (exit 2 without one); otherwise a record at <configDir>/confirmations/<hex>.json
 for the pick's digest, an MCP client's form, the TTY (which asks for the candidate when none is named), or exit 8
@@ -510,7 +510,7 @@ library.log is false). A reserved asset id exits 2 asset_id_reserved and one car
 exits 2 asset_conflict, before any write. A pick into an asset that has a version names that
 version's sha256 in its form and digest and warns when the working file differs from the card's
 lock.sha256; if the current version is another by the time it writes, it exits 2 version_changed,
-and media identical to an older version exits 2 version_exists, both before any write. A target outside a Git work tree exits 2 git_required, and media whose Git check-attr filter is neither lfs nor unset (-filter) exits 2 lfs_required naming it (run init), both before any write. A candidate of a
+and media identical to an older version exits 2 version_exists, both before any write. A target outside a Git work tree exits 2 git_required, and media whose Git check-attr filter is neither lfs nor unset (-filter) exits 2 lfs_required naming it (run init --git-only), both before any write. A candidate of a
 request_change run appends its version with answers naming the requests; one made on another version
 than the current one exits 2 version_changed. Re-running an interrupted pick completes it. Then runs
 the target profile's validator when it declares one. The validator runs only with an approval tied

@@ -9,7 +9,7 @@ Developer settings are one per-user file outside every project. Only this file s
 1. `$ASSETGROVE_CONFIG`: an absolute path to a file that exists.
 2. Otherwise `<configHome>/assetgrove/settings.json`. configHome is `$XDG_CONFIG_HOME` or `~/.config`, and `%APPDATA%` on Windows.
 
-`configDir` is the file's directory. With no file, every default applies and there are no providers.
+`configDir` is the file's directory. When the default file is absent, every default applies and there are no providers. If the explicit path is missing, `doctor`, `status` and `settings path` explain how to fix it. Restore the file, create it outside all repositories with `{"format":"assetgrove-settings/2"}`, or unset `ASSETGROVE_CONFIG` to use the default path. Spending stays blocked until the path is fixed.
 
 ## Schema
 

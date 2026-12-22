@@ -15,6 +15,7 @@ import {
   stateDir,
   useAttended,
 } from "../fixtures/env.ts";
+import { terminalCli } from "../../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -179,7 +180,10 @@ test("a paid command with attended settings, no TTY and no record exits 8 with c
   assert.equal(error.confirmation.kind, "spend");
   assert.match(error.confirmation.id, /^[0-9a-f]{64}$/);
   assert.equal(typeof error.confirmation.summary, "string");
-  assert.equal(error.confirmation.confirmCommand, `assetgrove confirm ${error.confirmation.id}`);
+  assert.equal(
+    error.confirmation.confirmCommand,
+    `${terminalCli} confirm ${error.confirmation.id}`,
+  );
   assert.equal(await provider.count(), 0, "no provider call");
   const id = error.confirmation.id as string;
   assert.ok(existsSync(join(stateDir, "pending", `${id}.json`)), "the request is pending");

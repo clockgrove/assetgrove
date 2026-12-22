@@ -1,10 +1,11 @@
+import { terminalCommand } from "../confirm/command.ts";
 import { ConfirmationError } from "../approvals.ts";
 import type { SettingsConfirmation } from "../approvals.ts";
 import { confirmOnGithub } from "../confirm/github.ts";
 import { savePending } from "../confirm/pending.ts";
 import { describeRequest } from "../confirm/prompt.ts";
 import { currentBinding, refusedVariables } from "../env.ts";
-import { contextUses } from "./context.ts";
+import { contextUses, missingConfig } from "./context.ts";
 import type { Env } from "../env.ts";
 import { InputError } from "../errors.ts";
 import { checkLimit } from "../limits.ts";
@@ -108,7 +109,9 @@ Read-only: never writes the settings; settings change proposes a change for a pe
     const s = ctx.settings;
     const where = `${s.path}${s.exists ? "" : " (no file: defaults apply)"}`;
     if (action === "path") {
+      const missing = missingConfig(ctx);
       const fields = {
+        ...(missing && { missingConfig: missing }),
         path: s.path,
         exists: s.exists,
         configDir: s.configDir,
@@ -117,9 +120,11 @@ Read-only: never writes the settings; settings change proposes a change for a pe
       return {
         exitCode: 0,
         fields,
-        human: [`path: ${where}`, `configDir: ${s.configDir}`, `stateDir: ${s.stateDir}`].join(
-          "\n",
-        ),
+        human: [
+          missing?.fix ?? `path: ${where}`,
+          `configDir: ${s.configDir}`,
+          `stateDir: ${s.stateDir}`,
+        ].join("\n"),
       };
     }
     if (action === "show") {
@@ -432,7 +437,7 @@ export function settingsConfirmation(request: SettingsRequest): SettingsConfirma
     kind: "settings",
     id: request.id,
     summary: request.summary,
-    confirmCommand: `assetgrove confirm ${request.id}`,
+    confirmCommand: terminalCommand(request.id),
     fields: changeFields(request.body.change),
     request: request.details,
     change: request.body.change,
@@ -810,12 +815,14 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
           "confirmation_declined",
           `the settings change ${request.id} was declined`,
         );
-      case "pending":
+      case "pending": {
+        const confirmation = settingsConfirmation(request);
         throw new ConfirmationError(
           "confirmation_required",
-          `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}${unchanged.length > 0 ? ` (unchanged, already listed: ${unchanged.join(", ")})` : ""}`,
-          settingsConfirmation(request),
+          `${request.summary} needs a person's confirmation; run: ${confirmation.confirmCommand}${unchanged.length > 0 ? ` (unchanged, already listed: ${unchanged.join(", ")})` : ""}`,
+          confirmation,
         );
+      }
     }
   },
 });

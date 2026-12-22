@@ -6,10 +6,11 @@
  * Each carries a caption naming its asset and candidate, sent with the file; the pick's form names
  * the previews of what it picks by the same caption and file name.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { basename, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { VIEWS_COMPARISON_FILE, candidateNumber, comparisonFile } from "./contact.ts";
+import { within } from "./library/write.ts";
 import { readMedia } from "./library/lfs.ts";
 import { RUN_FILE, readRun } from "./loop.ts";
 import type { RunRecord, StagedCandidate } from "./loop.ts";
@@ -100,6 +101,20 @@ export function imagePreview(
   return preview(extra.candidate, shows, path, "image/png", caption, { clip: extra.clip });
 }
 
+/** Check before reading even an image header. The run itself may be under a symlinked temp root. */
+function runFile(runDir: string, path: string): boolean {
+  if (!within(runDir, path)) return false;
+  try {
+    return (
+      lstatSync(runDir).isDirectory() &&
+      lstatSync(path).isFile() &&
+      realpathSync.native(path) === join(realpathSync.native(runDir), relative(runDir, path))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** A candidate's comparison picture, when its run wrote one; `name` is `<asset> <candidate>`. */
 function comparison(
   runDir: string,
@@ -109,7 +124,7 @@ function comparison(
   of: string,
 ): PickPreview[] {
   const path = join(runDir, comparisonFile(candidateNumber(id, n)));
-  if (!existsSync(path)) return [];
+  if (!runFile(runDir, path)) return [];
   return [preview(id, "comparison", path, "image/png", `${name} on top, the ${of} below (tinted)`)];
 }
 
@@ -131,7 +146,10 @@ export function stagedPreviews(
     if (!verified.has(c.id)) return [];
     const name = `${asset} ${c.id}`;
     const out = comparison(runDir, c.id, i + 1, name, "references it was made from");
-    if (c.mediaType.startsWith("audio/"))
+    if (
+      c.mediaType.startsWith("audio/") &&
+      runFile(runDir, join(runDir, readRecordPath(c.file, "staged file")))
+    )
       out.push(
         preview(
           c.id,
@@ -142,12 +160,13 @@ export function stagedPreviews(
           { sha256: c.sha256 },
         ),
       );
-    const artifacts = (c.artifacts ?? []).map((a) => ({
-      name: basename(a),
-      path: join(runDir, readRecordPath(a, "preview")),
-    }));
+    const artifacts = (c.artifacts ?? [])
+      .map((a) => ({
+        name: basename(a),
+        path: join(runDir, readRecordPath(a, "preview")),
+      }))
+      .filter(({ path }) => runFile(runDir, path));
     for (const { name, path } of artifacts) {
-      if (!existsSync(path)) continue;
       if (name === SOURCE_PREVIEW)
         out.push(imagePreview(path, "image", `${asset} ${c.id}`, { candidate: c.id }));
       if (name.endsWith(".usdz"))
@@ -163,7 +182,7 @@ export function stagedPreviews(
     }
     for (const { name: file, path } of artifacts) {
       const view = runKind === "look-dev" ? /^compare-(.+)\.png$/.exec(file)?.[1] : undefined;
-      if (view === undefined || !existsSync(path)) continue;
+      if (view === undefined) continue;
       out.push(
         imagePreview(
           path,
@@ -174,7 +193,7 @@ export function stagedPreviews(
       );
     }
     for (const { name: file, path } of artifacts) {
-      if (!LOOP_PREVIEW.test(file) || !existsSync(path)) continue;
+      if (!LOOP_PREVIEW.test(file)) continue;
       const clip = file.replace(LOOP_PREVIEW, "");
       // The Claude iPhone app shows an MP4 still until it is tapped.
       out.push(
@@ -187,7 +206,7 @@ export function stagedPreviews(
     }
     for (const { name: file, path } of artifacts) {
       const loop = /^(.+)-frames\.png$/.exec(file)?.[1];
-      if (loop === undefined || !existsSync(path)) continue;
+      if (loop === undefined) continue;
       out.push(
         imagePreview(
           path,
@@ -222,7 +241,9 @@ export async function verifiedCandidates(
 ): Promise<Set<string>> {
   const verified = new Set<string>();
   for (const candidate of candidates) {
-    const media = await readMedia(join(runDir, readRecordPath(candidate.file, "staged file")));
+    const path = join(runDir, readRecordPath(candidate.file, "staged file"));
+    if (!runFile(runDir, path)) continue;
+    const media = await readMedia(path);
     if (media.kind !== "lfs-pointer" && media.sha256 === candidate.sha256)
       verified.add(candidate.id);
   }
@@ -261,7 +282,7 @@ export async function runPreviews(
     // The shared picture shows every candidate: when any one's staged bytes no longer match the
     // record, it shows what is no longer there, so it is not listed at all.
     const side =
-      named.length > 0 && named.every((id) => verified.has(id)) && existsSync(views)
+      named.length > 0 && named.every((id) => verified.has(id)) && runFile(runDir, views)
         ? [
             imagePreview(
               views,
