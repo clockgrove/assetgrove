@@ -84,7 +84,7 @@ Every store definition names one auth source, and a definition with none is refu
 | `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }` |
 | `file:`    | `{ "kind": "local" }`                                                          |
 | `git:`     | `{ "kind": "git" }`: Git's own credentials                                     |
-| `https:`   | `{ "kind": "none" }` or `{ "kind": "anonymous" }` for a public root               |
+| `https:`   | `{ "kind": "none" }` or `{ "kind": "anonymous" }` for a public root            |
 
 `keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. Ambient AWS variables (`AWS_ACCESS_KEY_ID` and the like) are refused. Never put a key in a file in the repository.
 
