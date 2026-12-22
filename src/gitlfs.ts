@@ -7,7 +7,8 @@ import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { gitDirSet } from "./env.ts";
+import { lfsPointerText } from "./storage-lfs.ts";
+import { gitDirSet, gitReadOnlyEnv } from "./env.ts";
 import { InputError } from "./errors.ts";
 
 export const LFS_EXTENSIONS = [
@@ -93,6 +94,30 @@ function gitCwd(path: string): string {
 function ran(result: ReturnType<typeof git>): ReturnType<typeof git> {
   if (result.error) throw new Error(`could not run git: ${result.error.message}`);
   return result;
+}
+
+/** A staged blob alone is no backup. Look for the bytes or their LFS pointer at any
+ * path in reachable commits. An incomplete local history or timeout must leave the warning on. */
+export function committedMedia(
+  path: string,
+  bytes: Uint8Array,
+  oid: string,
+  size: number,
+): boolean {
+  const cwd = gitCwd(dirname(path));
+  const options = { cwd, env: { ...gitReadOnlyEnv(), GIT_NO_LAZY_FETCH: "1" }, timeout: 5000 };
+  const objects: string[] = [];
+  for (const input of [bytes, lfsPointerText(oid, size)]) {
+    const hash = spawnSync("git", ["hash-object", "--stdin"], { ...options, input });
+    if (hash.status !== 0) return false;
+    objects.push(`--find-object=${hash.stdout.toString().trim()}`);
+  }
+  const log = spawnSync(
+    "git",
+    ["log", "--format=%H", "-1", "--all", "-m", "--no-renames", ...objects],
+    options,
+  );
+  return log.status === 0 && log.stdout.length > 0;
 }
 
 /** Whether `path` (which may not exist yet) is inside a Git work tree. */

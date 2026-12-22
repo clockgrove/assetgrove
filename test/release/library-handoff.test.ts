@@ -8,7 +8,7 @@ import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,7 +50,7 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
-import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
+import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
@@ -628,6 +628,35 @@ test("picking the bytes of an older version again exits 2 version_exists before 
   assert.equal(doc(r)["error"].code, "version_exists");
   const after = await Promise.all(files.map((name) => readFile(join(dir, name))));
   files.forEach((name, i) => assert.deepEqual(after[i], before[i], name));
+});
+
+test("1329-3 pick warns about the working file until its bytes are committed", async () => {
+  const { world, runDir } = await stagedWorld();
+  const target = realpathSync(world.targetDir);
+  await picked(runDir, target);
+  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
+  const request = () =>
+    pickRequest({ run: doc(second)["runDir"] as string, candidate: "c1", target });
+  const media = "assets/source/fern/shelter.png";
+  await writeFile(join(target, ".gitattributes"), "*.png -filter -text\n");
+  git(target, ["add", media]);
+  const staged = await request();
+  assert.equal((staged.details as Record<string, unknown>)["uncommittedMedia"], media);
+  assert.ok(staged.facts?.some((fact) => fact.includes(media)));
+  assert.ok(staged.summary.includes(media));
+  git(target, [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "-qm",
+    "first",
+  ]);
+  assert.equal(
+    ((await request()).details as Record<string, unknown>)["uncommittedMedia"],
+    undefined,
+  );
 });
 
 test("the pick form names the version it replaces in its digest and warns of an outside change", async () => {

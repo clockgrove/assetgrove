@@ -28,6 +28,7 @@ import {
   resolve,
   sep,
 } from "node:path";
+import { committedMedia } from "../gitlfs.ts";
 import { InputError } from "../errors.ts";
 import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
@@ -566,6 +567,8 @@ export interface CurrentVersion {
   candidate?: string;
   /** Whether the working media differs from the card's `lock.sha256`. */
   outsideChange: boolean;
+  /** Target-relative working file whose bytes could not be found in Git history. */
+  uncommittedMedia?: string;
   /** The absolute path of the card's resource, when the card has one. */
   media?: string;
 }
@@ -588,6 +591,7 @@ export async function currentVersion(
   );
   const versions = review?.versions ?? [];
   let outsideChange = false;
+  let uncommittedMedia: string | undefined;
   if (card.resource !== undefined && card.sha256 !== undefined) {
     const media = resolve(card.dir, card.resource);
     if (within(config.root, media)) {
@@ -598,7 +602,10 @@ export async function currentVersion(
         bytes = undefined;
       }
       // A Git LFS pointer counts as present: its oid stands for the bytes (design section 1).
-      const held = bytes && (parseLfsPointer(bytes)?.oid ?? sha256Hex(bytes));
+      const pointer = bytes && parseLfsPointer(bytes);
+      const held = bytes && (pointer?.oid ?? sha256Hex(bytes));
+      if (bytes && held && !committedMedia(media, bytes, held, pointer?.size ?? bytes.length))
+        uncommittedMedia = relative(targetDir, media).split(sep).join("/");
       outsideChange = held !== card.sha256;
     }
   }
@@ -611,6 +618,7 @@ export async function currentVersion(
     ...(last?.candidate !== undefined && { candidate: last.candidate }),
     ...(review !== undefined && { head: recordHead(review) }),
     outsideChange,
+    ...(uncommittedMedia !== undefined && { uncommittedMedia }),
     ...(card.resource !== undefined && { media: resolve(card.dir, card.resource) }),
   };
 }

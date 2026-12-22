@@ -268,8 +268,13 @@ export async function planPick(
       ? undefined
       : `${args.candidate === undefined ? `candidate${unchecked.length === 1 ? "" : "s"} ${unchecked.join(", ")}: ` : ""}` +
         "the media is marked as model-made by another tool, and Assetgrove checked no licence grant for it";
+  const uncommittedMedia = selected === undefined ? current.uncommittedMedia : undefined;
+  const loss =
+    uncommittedMedia === undefined
+      ? undefined
+      : `Replacing ${uncommittedMedia} discards its current bytes. No Git commit was found containing them`;
   const warning =
-    [outsideChange, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
+    [outsideChange, loss, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
   const final: PickFinal = selected === undefined ? "offered" : "existing-version";
   const request: KindRequest = {
     kind: "pick",
@@ -295,6 +300,7 @@ export async function planPick(
               ? [`Keeps candidate ${args.candidate} as a separate copy of the same file`]
               : []),
           ]),
+      ...(loss !== undefined ? [loss] : []),
       ...(outsideChange !== undefined && selected === undefined
         ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
         : []),
@@ -335,6 +341,7 @@ export async function planPick(
         replaces: { assetId: current.assetId, version: current.version, sha256: current.sha256 },
       }),
       ...(usage.length > 0 && { usage }),
+      ...(uncommittedMedia !== undefined && { uncommittedMedia }),
       ...(outsideChange !== undefined && { outsideChange: true }),
       ...(unchecked.length > 0 && { licenceGrantUnchecked: unchecked }),
       ...(terms.length > 0 && { terms }),
