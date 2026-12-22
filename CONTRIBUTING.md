@@ -1,6 +1,6 @@
 # Contributing to Assetgrove
 
-Until 1.0, Assetgrove takes no pull requests from outside contributors. Instead:
+Pull requests are welcome. For anything beyond a small fix, open an issue first, so the outcome is agreed before you write the code. For everything else:
 
 - **A bug:** [open a bug report](https://github.com/clockgrove/assetgrove/issues/new?template=bug.yml).
 - **A feature request:** [open a feature request](https://github.com/clockgrove/assetgrove/issues/new?template=feature.yml).
