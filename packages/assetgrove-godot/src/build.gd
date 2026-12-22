@@ -168,7 +168,6 @@ func _build_frames(input: Dictionary) -> Dictionary:
 	var kept = record.get("animations", {})
 	if kept is Dictionary:
 		written = (kept as Dictionary).duplicate(true)
-	var families := []
 	var textures := {}
 	for animation in input["animations"]:
 		var name := StringName(animation["name"])
@@ -196,15 +195,21 @@ func _build_frames(input: Dictionary) -> Dictionary:
 		frames.add_animation(name)
 		frames.set_animation_speed(name, speed)
 		frames.set_animation_loop(name, bool(animation["loop"]))
-		for i in count:
+		var playback: Array = shape["playback"]
+		var length := count if playback.is_empty() else playback.size()
+		for i in length:
+			var cell: int = i if playback.is_empty() else int(playback[i][0])
+			if cell < 0 or cell >= count:
+				_fail("animation %s needs cell %d outside %s" % [name, cell, texture_path])
+				return {}
 			var region := AtlasTexture.new()
 			region.atlas = texture
-			region.region = Rect2(i * frame_width, 0, frame_width, frame_height)
-			frames.add_frame(name, region, 1.0)
-		families.append(String(name))
+			region.region = Rect2(cell * frame_width, 0, frame_width, frame_height)
+			frames.add_frame(name, region, 1.0 if playback.is_empty() else float(playback[i][1]))
 		written[String(name)] = {
 			"texture": texture_path,
-			"frames": count,
+			"frames": length,
+			"playback": playback,
 			"width": frame_width,
 			"height": frame_height,
 			"speed": speed,
@@ -225,7 +230,7 @@ func _build_frames(input: Dictionary) -> Dictionary:
 		return {}
 	if not _keep_uid(path, input.get("uid")):
 		return {}
-	return _reload(path, expected, families, textures)
+	return _reload(path, expected, record, input, textures)
 
 
 ## The preset's record in the resource's metadata, a copy; keys other than `animations` are the
@@ -246,6 +251,8 @@ func _shape(animation: Dictionary, wrote, input: Dictionary) -> Dictionary:
 		"width": int(animation.get("frameWidth", wrote.get("width", input["frameWidth"]))),
 		"height": int(animation.get("frameHeight", wrote.get("height", input["frameHeight"]))),
 		"speed": float(animation.get("speed", wrote.get("speed", input["speed"]))),
+		# A known layout replaces even a previous non-uniform cycle with its own.
+		"playback": animation.get("playback", []) if animation.has("frameWidth") else wrote.get("playback", []),
 	}
 
 
@@ -296,8 +303,13 @@ func _conflicts(
 				% [name, frames.get_frame_count(name), where, count]
 			)
 			continue
+		var playback: Array = wrote.get("playback", [])
+		if not playback.is_empty() and playback.size() != count:
+			conflicts.append('animation "%s": invalid playback record in %s' % [name, where])
+			continue
 		for i in count:
-			var problem := _frame_problem(frames, name, i, texture_path, width, height)
+			var step: Array = [i, 1.0] if playback.is_empty() else playback[i]
+			var problem := _frame_problem(frames, name, i, texture_path, width, height, step)
 			if problem != "":
 				conflicts.append('animation "%s": frame %d %s in %s' % [name, i, problem, where])
 				break
@@ -311,18 +323,20 @@ func _frame_problem(
 	index: int,
 	texture_path: String,
 	frame_width: int,
-	frame_height: int
+	frame_height: int,
+	step: Array
 ) -> String:
 	var frame = frames.get_frame_texture(name, index)
 	if not (frame is AtlasTexture):
 		return "is not an atlas region"
 	if frame.atlas == null or frame.atlas.resource_path != texture_path:
 		return "is not a region of %s" % texture_path
-	var region := Rect2(index * frame_width, 0, frame_width, frame_height)
+	var region := Rect2(int(step[0]) * frame_width, 0, frame_width, frame_height)
 	if frame.region != region:
 		return "is the region %s, the preset wrote %s" % [_rect(frame.region), _rect(region)]
-	if not is_equal_approx(frames.get_frame_duration(name, index), 1.0):
-		return "has duration %s, the preset wrote 1" % _number(frames.get_frame_duration(name, index))
+	var duration := frames.get_frame_duration(name, index)
+	if not is_equal_approx(duration, float(step[1])):
+		return "has duration %s, the preset wrote %s" % [_number(duration), _number(float(step[1]))]
 	return ""
 
 
@@ -345,7 +359,7 @@ func _rect(rect: Rect2) -> String:
 ## Reloads the saved resource from disk and checks it holds what was built: every animation with
 ## its frame count, and each family animation's frames as atlas regions. A developer's animation
 ## may hold any texture.
-func _reload(path: String, expected: Dictionary, families: Array, textures: Dictionary) -> Dictionary:
+func _reload(path: String, expected: Dictionary, record: Dictionary, input: Dictionary, textures: Dictionary) -> Dictionary:
 	var loaded = ResourceLoader.load(path, "SpriteFrames", ResourceLoader.CACHE_MODE_IGNORE)
 	if not (loaded is SpriteFrames):
 		_fail("ResourceLoader could not load %s back as SpriteFrames" % path)
@@ -354,12 +368,7 @@ func _reload(path: String, expected: Dictionary, families: Array, textures: Dict
 	for name in loaded.get_animation_names():
 		var count: int = loaded.get_frame_count(name)
 		animations[String(name)] = count
-		if not families.has(String(name)):
-			continue
-		for i in count:
-			var frame = loaded.get_frame_texture(name, i)
-			if not (frame is AtlasTexture) or frame.atlas == null:
-				_fail("frame %d of %s in %s is not an atlas region" % [i, name, path])
+	_errors.append_array(_conflicts(path, loaded, record, input))
 	if animations != expected:
 		_fail("%s loaded back with %s, built with %s" % [path, animations, expected])
 	return {

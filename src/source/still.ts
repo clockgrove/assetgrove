@@ -1,5 +1,5 @@
 /**
- * A still image the developer already has (a type `decodeAs` reads), taken as drawn for a
+ * A still image the developer already has (a type `decodeAs` reads), decoded for a
  * single-frame kind: decoded by its own bytes, required at the spec's frame size (else the
  * profile's), and staged as PNG with its pixels unchanged and the declared source type embedded.
  * Nothing is resized, matted or judged by a model; provenance names the file by its name and hash.
@@ -42,7 +42,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
       {
         check: "source-pixels",
         passed: true,
-        reason: `the pixels are read from ${name} as drawn (${width}x${height}, ${mediaType})`,
+        reason: `the displayed pixels are decoded from ${name} (${width}x${height}, ${mediaType})`,
         source: "deterministic",
       },
     ],
@@ -54,7 +54,7 @@ export async function stageStill(input: SourceInput): Promise<StagedMedia> {
     provenance: {
       generator: "file",
       route: "source:file",
-      prompt: `Taken from ${name} as drawn; no model call.`,
+      prompt: `Decoded from ${name}; no model call.`,
       parameters: { frame: { width, height }, frameCount: 1, anchor },
       sourceFile: {
         name,

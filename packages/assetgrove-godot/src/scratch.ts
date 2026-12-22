@@ -103,6 +103,8 @@ export interface BuildInput {
     frameHeight?: number;
     /** Absent, the build uses what the resource recorded for the animation, else the input's `speed`. */
     speed?: number;
+    /** One playback cycle as [strip cell, relative duration]. Defaults to each cell once. */
+    playback?: [number, number][];
     loop: boolean;
     /**
      * The frame count of the strip the target held before this hand-off (its width over the frame

@@ -93,8 +93,8 @@ export interface HandedOffFamily {
    */
   content?: Uint8Array;
   /**
-   * Its strip's frame layout, when known: this hand-off's families always; an earlier family's is
-   * unknown.
+   * Its strip's frame layout, when known: this hand-off's families always; earlier families
+   * when the current version records a layout matching the strip.
    */
   frames?: FrameLayout;
 }
