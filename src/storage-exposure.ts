@@ -1,13 +1,11 @@
 /** A single unsigned HEAD. An inconclusive probe is never evidence of exposure. */
-export async function exposedObject(uri: string, hash: string): Promise<boolean> {
+export async function exposedObject(uri: string, hash: string, held: boolean): Promise<boolean> {
   try {
     const url = new URL(uri);
-    const signal = AbortSignal.timeout(5000);
-    if (url.protocol === "https:") {
-      url.pathname = url.pathname.replace(/\/+$/, "") + "/sha256/" + hash;
-      return (await fetch(url, { method: "HEAD", redirect: "error", signal })).status === 200;
-    }
+    // GroveStore already checked HTTPS anonymously, including redirects.
+    if (url.protocol === "https:") return held;
     if (url.protocol !== "s3:") return false;
+    const signal = AbortSignal.timeout(5000);
     const { S3Client, HeadObjectCommand } = await import("@aws-sdk/client-s3");
     const endpoint = url.searchParams.get("endpoint");
     const style = url.searchParams.get("forcePathStyle");

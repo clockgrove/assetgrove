@@ -410,11 +410,15 @@ async function remoteFindings(
     const storage = ctx.settings.storage;
     if (!status.remoteError && storage && typeof storage.store === "object") {
       const name = storage.store.use;
-      const sample = status.assets
+      const files = status.assets
         .filter((asset) => asset.level === "private")
-        .flatMap((asset) => asset.files)
-        .find((file) => file.remote === "held");
-      if (sample && (await exposedObject(storage.stores[name]!.uri, sample.sha256))) {
+        .flatMap((asset) => asset.files);
+      const sample =
+        files.find((file) => file.remote === "held") ?? files.find((file) => file.sha256 !== "");
+      if (
+        sample &&
+        (await exposedObject(storage.stores[name]!.uri, sample.sha256, sample.remote === "held"))
+      ) {
         findings.push({
           code: `storage-exposure:${name}`,
           presets: ["core"],
