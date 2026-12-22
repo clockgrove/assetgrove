@@ -3,6 +3,7 @@ import { parseGlb } from "../../src/model3d/glb.ts";
 import { rigCharacter } from "../../src/model3d/rig/rig.ts";
 import { loadRig } from "../../src/model3d/rig/template.ts";
 import { normalize } from "../../src/model3d/scene.ts";
+import { sampleProfile } from "../../src/testing/samples.ts";
 
 export async function checkLoop(
   bytes: Uint8Array,
@@ -22,7 +23,7 @@ export async function checkLoop(
     rig: { template, kind: "quadruped" },
     motions: { pose: { loop: true, durationS: 1, keys } },
   };
-  const rig = await loadRig({ name: "pose", license: "MIT", model3d }, ".");
+  const rig = await loadRig({ ...sampleProfile(), model3d }, ".");
   const { reasons } = await rigCharacter({ source, rig, yaw: 0, families: ["pose"], sizePx: 32 });
   const limits = reasons.find((r) => r.check === "joint-limits-pose");
   assert.equal(limits?.passed, true, limits?.reason);
