@@ -452,7 +452,7 @@ async function checkStores(input: PrerequisiteInput, add: Add): Promise<void> {
       const kind = entry.auth.kind;
       const variables = "env" in entry.auth ? Object.values(entry.auth.env).join(", ") : "";
       try {
-        const d = await opened.store.describe();
+        const d = await opened.describe();
         const expiry = d.expiresAt ? `; expiresAt ${d.expiresAt.toISOString()}` : "";
         const ops = Object.entries(d.operations).map(([op, r]) => `${op} ${r.state}`);
         add({

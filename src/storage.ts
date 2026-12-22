@@ -887,6 +887,7 @@ export function overrideStoreAdapters(adapters: StoreAdapter[]): () => void {
 }
 
 export interface OpenedStore {
+  describe: BlobStore["describe"];
   store: BlobStore;
   /** The store's URI as the settings give it, without any password. */
   uri: string;
@@ -972,6 +973,7 @@ export function resolveStore(
         for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
           registry.registerAdapter(adapter);
         }
+        let keyExpiry: Date | undefined;
         if (credentials !== undefined) {
           // Some adapters load their optional SDK before asking for a credential.
           if (typeof named !== "string") {
@@ -981,21 +983,27 @@ export function resolveStore(
                 storeVariable(named.use, variable, options.env);
           }
           const source = credentials;
-          registry.registerCredentialSource(
-            limits === undefined
-              ? source
-              : {
-                  name: source.name,
-                  async resolve(request) {
-                    const answer = await source.resolve(request);
-                    if (answer?.kind !== "key") return answer;
-                    return { ...answer, expiresAt: limits.limitCredentialExpiry(answer.expiresAt) };
-                  },
-                },
-          );
+          registry.registerCredentialSource({
+            name: source.name,
+            async resolve(request) {
+              const answer = await source.resolve(request);
+              if (answer?.kind !== "key") return answer;
+              keyExpiry = answer.expiresAt;
+              if (!limits) return answer;
+              return { ...answer, expiresAt: limits.limitCredentialExpiry(keyExpiry) };
+            },
+          });
         }
+        const store = await registry.open(uri);
         return {
-          store: await registry.open(uri),
+          store,
+          async describe() {
+            // GroveStore reports S3 expiry for federated credentials only.
+            const description = await store.describe();
+            return description.expiresAt || !keyExpiry
+              ? description
+              : { ...description, expiresAt: keyExpiry };
+          },
           uri: shown,
           access,
           publish: () => git.publish(),

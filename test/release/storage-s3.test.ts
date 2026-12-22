@@ -171,6 +171,14 @@ test("a bucket store holds private media only: a public asset's media is never p
   assert.deepEqual([s.fake.objects.size, s.fake.requests.length], [0, 0]);
 });
 
+test("whoami reports the configured expiry of explicit S3 keys", async () => {
+  const END = "2099-01-01T00:00:00.000Z";
+  const s = await setup(AWS, { ID: {} }, { env: { ...ENV, END } });
+  const auth = { kind: "key", env: { ...KEYS, expiresAt: "END" } };
+  writeSettings({ storage: { store: { use: "m" }, stores: { m: { uri: AWS, auth } } } });
+  assert.equal((await s.run("whoami")).expiresAt, END);
+});
+
 test("an AWS store sends the session token the settings name", async () => {
   const s = await setup(AWS, { ID: { sessionToken: TOKEN } }, { env: { ...ENV, S3_TOKEN: TOKEN } });
   assert.equal((await s.run()).error, undefined);

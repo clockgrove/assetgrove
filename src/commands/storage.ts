@@ -534,10 +534,10 @@ the identity may not ask). No model call, no spend.`,
         `refused: the store ${resolved.uri} is declared "access": "read"`,
       );
     }
-    const { store, uri, access, publish } = await resolved.open();
+    const { store, uri, access, publish, describe } = await resolved.open();
     let described: Awaited<ReturnType<typeof store.describe>>;
     try {
-      described = await store.describe();
+      described = await describe();
     } catch (error) {
       throw storeErrorOf(error);
     }
