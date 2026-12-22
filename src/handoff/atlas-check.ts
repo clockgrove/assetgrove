@@ -17,7 +17,7 @@ import { framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import type { TargetProfile } from "../types.ts";
 import { InputError } from "../errors.ts";
-import { atlasPackOptions, crop, readAtlas } from "./presets/atlas-pack.ts";
+import { atlasPackOptions, crop, readAtlas, stripCells } from "./presets/atlas-pack.ts";
 import type { AtlasProblem } from "./presets/atlas-pack.ts";
 import type { TargetRead } from "./presets/index.ts";
 import { usageRead } from "./usage.ts";
@@ -118,7 +118,12 @@ export async function atlasCheck(input: AtlasCheckInput): Promise<AtlasCheckRepo
         problems.push({ preset: "atlas-pack", file: opts.index, code, reference, problem });
       // A still on a page that is missing or does not decode is listed: its page is the problem.
       if (doc.animations[card.id] === undefined && back.unread.has(card.id)) continue;
-      const names = doc.animations[card.id] ?? (back.frames.has(card.id) ? [card.id] : undefined);
+      const animation = doc.animations[card.id];
+      const names = animation
+        ? stripCells(animation, doc.meta.sprites[card.id]?.direction)
+        : back.frames.has(card.id)
+          ? [card.id]
+          : undefined;
       if (names === undefined || names.length === 0) {
         add("sprite_missing", `${opts.index} has no sprite ${card.id}, picked at ${source.file}`);
         continue;

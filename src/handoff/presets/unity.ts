@@ -20,6 +20,7 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { Document, isMap, isSeq, parseDocument, type YAMLMap, YAMLSeq } from "yaml";
 import { z } from "zod";
+import { frameLayoutOf } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { decodeImage } from "../../image/raster.ts";
 import { frameName, stripGeometry } from "./atlas-json.ts";
@@ -633,6 +634,9 @@ async function warnings(
     said.push(
       `${media} is outside the Unity project's Assets folder (${posix.join(options.project, "Assets")}), so Unity does not import it`,
     );
+  const frames = frameLayoutOf(ctx.context["output"]);
+  if (frames?.durationsMs || frames?.direction)
+    said.push("Unity .meta sprite slices cannot store frame durations or playback direction.");
   if (!isModel(ctx)) return said;
   const manifest = posix.join(options.project, "Packages/manifest.json");
   const bytes = await read(manifest);

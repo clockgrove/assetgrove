@@ -25,7 +25,9 @@ export const asepriteJsonPreset: HandoffPreset<{ shape: AtlasShape }> = {
     const g = stripGeometry(ctx, "aseprite-json");
     const doc = buildAtlas(g, shape, true);
     doc.animations = animationsOf(g);
-    doc.meta["frameTags"] = [{ name: g.animation, from: 0, to: g.count - 1, direction: "forward" }];
+    doc.meta["frameTags"] = [
+      { name: g.animation, from: 0, to: g.count - 1, direction: g.direction ?? "forward" },
+    ];
     return [atlasFile(sidecarPath(g.media, ".aseprite.json"), doc)];
   },
   async check(ctx, { shape }, files, read) {
@@ -40,6 +42,18 @@ export const asepriteJsonPreset: HandoffPreset<{ shape: AtlasShape }> = {
       const tags = Array.isArray(meta["frameTags"]) ? (meta["frameTags"] as unknown[]) : [];
       const covered = new Set<number>();
       const problems = animationProblems(g, doc, file);
+      if (
+        !tags.some((t) => {
+          const tag = t as Record<string, unknown> | null;
+          return (
+            tag?.["name"] === g.animation &&
+            tag["direction"] === (g.direction ?? "forward") &&
+            tag["from"] === 0 &&
+            tag["to"] === g.count - 1
+          );
+        })
+      )
+        problems.push(`${file} meta.frameTags does not preserve the animation and direction`);
       for (const t of tags) {
         const { from, to } = (t ?? {}) as { from?: unknown; to?: unknown };
         if (Number.isInteger(from) && Number.isInteger(to)) {
@@ -57,8 +71,13 @@ export const asepriteJsonPreset: HandoffPreset<{ shape: AtlasShape }> = {
       }
       const frames = doc["frames"];
       const list = Array.isArray(frames) ? frames : Object.values((frames ?? {}) as object);
-      if (list.some((f) => (f as { duration?: unknown })?.duration !== g.durationMs)) {
-        problems.push(`${file} a frame has no duration of ${g.durationMs}`);
+      if (
+        list.some(
+          (f, i) =>
+            (f as { duration?: unknown })?.duration !== (g.durationsMs?.[i] ?? g.durationMs),
+        )
+      ) {
+        problems.push(`${file} a frame has the wrong duration`);
       }
       return problems;
     });

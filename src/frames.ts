@@ -25,21 +25,38 @@ export interface FrameLayout {
   width: number;
   height: number;
   order?: "left-to-right";
-  /** Each frame's duration, when the kind sets one; the profile's otherwise. */
+  /** Per-frame times take precedence over a uniform duration and the profile default. */
+  durationsMs?: number[];
+  direction?: z.infer<typeof PLAYBACK_DIRECTION>;
   durationMs?: number;
+}
+
+export const PLAYBACK_DIRECTION = z.enum(["forward", "reverse", "pingpong", "pingpong_reverse"]);
+
+/** One cycle in display order, without repeating either turning frame. */
+export function playback<T>(frames: T[], direction: FrameLayout["direction"]): T[] {
+  const ordered =
+    direction === "reverse" || direction === "pingpong_reverse" ? frames.toReversed() : frames;
+  return direction === "pingpong" || direction === "pingpong_reverse"
+    ? ordered.concat(ordered.slice(1, -1).reverse())
+    : ordered;
 }
 
 const positive = z.number().int().positive();
 
 /** Core's check of a frame layout. */
-export const FRAME_LAYOUT_SCHEMA = z.object({
-  count: positive,
-  width: positive,
-  height: positive,
-  order: z.literal("left-to-right").optional(),
-  // A profile's frames.durationMs is an open number (sprite-strip copies it as given): any positive.
-  durationMs: z.number().positive().optional(),
-});
+export const FRAME_LAYOUT_SCHEMA = z
+  .object({
+    count: positive,
+    width: positive,
+    height: positive,
+    order: z.literal("left-to-right").optional(),
+    // A profile's frames.durationMs is an open number (sprite-strip copies it as given): any positive.
+    durationMs: z.number().positive().optional(),
+    durationsMs: z.array(positive).optional(),
+    direction: PLAYBACK_DIRECTION.optional(),
+  })
+  .refine((f) => !f.durationsMs || f.durationsMs.length === f.count, "each frame needs a duration");
 
 /** The kinds whose traits a frame feature reads: a registry, or a list of kinds. */
 export interface KindTraits {

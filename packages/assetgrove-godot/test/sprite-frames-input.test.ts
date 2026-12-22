@@ -135,13 +135,21 @@ test("the build compares a resource from before the record with the frame count 
 test("a family with a known frame layout carries its own frame size and speed; one without carries neither", async () => {
   const seen: ToolRunOptions[] = [];
   const imports = Object.fromEntries(
-    ["idle", "run"].map((n) => [`game/characters/fern-${n}.png.import`, `[remap]\n`]),
+    ["idle", "run", "bat"].map((n) => [`game/characters/fern-${n}.png.import`, `[remap]\n`]),
   );
   const base = context(scripted(seen, { ok: true, errors: [] }));
   const [idle] = base.families;
+  const timing = { durationsMs: [100, 200, 300], direction: "pingpong" as const };
   const families = [
     { ...idle!, frames: { count: 4, width: 16, height: 16, durationMs: 250 } },
     { ...idle!, name: "run", id: "fern-run", media: "game/characters/fern-run.png" },
+    {
+      ...idle!,
+      name: "bat",
+      id: "fern-bat",
+      media: "game/characters/fern-bat.png",
+      frames: { count: 3, width: 16, height: 16, ...timing },
+    },
   ];
   await write({ ...base, families }, options, targetReader(imports));
   const input = JSON.parse(String(seen[0]!.files![INPUT_PATH])) as BuildInput;
@@ -151,6 +159,13 @@ test("a family with a known frame layout carries its own frame size and speed; o
     [second!.frameWidth, second!.frameHeight, second!.speed],
     [undefined, undefined, undefined],
   );
+  assert.equal(input.animations[2]!.speed, 1000);
+  assert.deepEqual(input.animations[2]!.playback, [
+    [0, 100],
+    [1, 200],
+    [2, 300],
+    [1, 200],
+  ]);
   assert.equal(input.frameWidth, sampleProfile().frames?.width);
 });
 

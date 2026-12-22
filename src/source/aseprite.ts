@@ -1,4 +1,5 @@
 /** Reads an Aseprite file into composited frames, with ase-parser doing the file decoding. */
+import type { FrameLayout } from "../frames.ts";
 import Aseprite from "ase-parser";
 import { InputError } from "../errors.ts";
 import { createRaster } from "../image/raster.ts";
@@ -10,7 +11,7 @@ export interface AsepriteDocument {
   /** Each frame composited from its visible normal image layers, bottom to top. */
   frames: Raster[];
   durationsMs: number[];
-  tags: Array<{ name: string; from: number; to: number }>;
+  tags: Array<{ name: string; from: number; to: number; direction?: FrameLayout["direction"] }>;
 }
 
 const MAGIC = 0xa5e0;
@@ -68,7 +69,21 @@ export function readAseprite(bytes: Uint8Array, path: string): AsepriteDocument 
     height: file.height,
     frames,
     durationsMs: file.frames.map((frame) => frame.frameDuration),
-    tags: file.tags.map(({ name, from, to }) => ({ name, from, to })),
+    tags: file.tags.map(({ name, from, to, animDirection }) => {
+      const tag = { name, from, to };
+      switch (animDirection) {
+        case "Forward":
+          return tag;
+        case "Reverse":
+          return { ...tag, direction: "reverse" };
+        case "Ping-pong":
+          return { ...tag, direction: "pingpong" };
+        case "Ping-pong Reverse":
+          return { ...tag, direction: "pingpong_reverse" };
+        default:
+          throw new InputError(`${path}: unsupported playback direction for tag ${name}`);
+      }
+    }),
   };
 }
 

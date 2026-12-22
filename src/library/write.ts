@@ -1,3 +1,4 @@
+import { frameLayoutOf, type FrameLayout } from "../frames.ts";
 import type { StorageField } from "../storage.ts";
 import {
   evaluateProjectRules,
@@ -193,6 +194,7 @@ export interface FoundCard {
   kind?: string;
   subject?: string;
   animationFamily?: string;
+  frames?: FrameLayout;
   action?: string;
   facing?: string;
 }
@@ -268,7 +270,9 @@ export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: Unr
           action?: unknown;
           facing?: unknown;
         };
+        const frames = frameLayoutOf(data.lock);
         found.push({
+          ...(frames && { frames }),
           dir,
           id,
           title: data.title,
@@ -778,6 +782,7 @@ export function newer(a: string, b: string): boolean {
 }
 
 export interface LibraryVersionInput {
+  frames?: FrameLayout;
   /** The media bytes as written. */
   mediaBytes: Uint8Array;
   provenance: Pick<Provenance, "route" | "bibleVersion" | "license" | "finishedAt"> &
@@ -886,6 +891,8 @@ async function prepareLibraryVersion(plan: LibraryPlan, input: LibraryVersionInp
   if (!appended && input.provenanceBytes !== undefined) {
     record.versions.at(-1)!.provenanceSha256 = sha256Hex(input.provenanceBytes);
   }
+  // A change in playback alone has the same strip bytes and updates the current version.
+  if (input.frames) record.versions.at(-1)!["frameLayout"] = input.frames;
   // 4. The card: machine fields from the records; person fields set once, then kept.
   const fields = machineFields({
     resource,

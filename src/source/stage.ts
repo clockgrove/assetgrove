@@ -49,6 +49,7 @@ import type {
 import { readAseprite } from "./aseprite.ts";
 import { stageModel } from "./model.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
+import { inspectStill, inspectStrip } from "./inspect.ts";
 import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
@@ -133,7 +134,9 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   let region: SourceRegion | undefined;
   let local: boolean;
   if (frames === "single" && !sound && !model) {
-    const image = await readSourceImage(options.source, "--source");
+    const image = await readSourceImage(options.source, "--source", process.cwd(), {
+      inspect: inspectStill,
+    });
     ({ path, bytes, region } = image);
     local = image.local !== undefined;
   } else {
@@ -270,9 +273,11 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
   const source = input.path;
   const family = spec.animationFamily as string;
   const sourceSha = sha256(bytes);
+  inspectStrip(bytes, source);
   const doc = readAseprite(bytes, source);
 
   let tag: string | undefined;
+  let direction;
   let frames: number[];
   if (doc.tags.length === 0) {
     frames = doc.frames.map((_, i) => i);
@@ -283,6 +288,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
         `${source} has no tag named "${family}" (the spec's animationFamily); its tags are ${doc.tags.map((t) => `"${t.name}"`).join(", ")}`,
       );
     tag = found.name;
+    direction = found.direction;
     frames = Array.from({ length: found.to - found.from + 1 }, (_, i) => found.from + i);
   }
   const { width, height } = frameSize(spec, profile);
@@ -316,12 +322,16 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
   const png = embedDigitalSourceType(encodePng(strip), "image/png", input.digitalSourceType);
 
   const anchor: Point = spec.anchor ?? { x: Math.floor(width / 2), y: height - 1 };
-  const durationMs = spec.frames?.durationMs ?? profile.frames?.durationMs;
+  const durationMs = spec.frames?.durationMs;
+  const durationsMs = frames.map((i) => doc.durationsMs[i] as number);
+  if (durationMs === undefined && durationsMs.some((ms) => !(ms > 0)))
+    throw new InputError(`${source} needs positive frame times or a spec frames.durationMs`);
   const fieldFrames = {
     count: frames.length,
     width,
     height,
-    ...(durationMs !== undefined && { durationMs }),
+    ...(durationMs !== undefined ? { durationMs } : { durationsMs }),
+    ...(direction && { direction }),
   };
   const editableSource: EditableSource = {
     path: await realpath(source),
@@ -329,7 +339,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
     format: "aseprite",
     ...(tag !== undefined && { tag }),
     frames,
-    durationsMs: frames.map((i) => doc.durationsMs[i] as number),
+    durationsMs,
   };
   return {
     bytes: png,
@@ -339,7 +349,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
       {
         check: "source-frames",
         passed: true,
-        reason: `the frames are read from the source as drawn (${frames.length} from ${basename(source)})`,
+        reason: `the frames were composited from visible layers (${frames.length} from ${basename(source)})`,
         source: "deterministic",
       },
     ],
@@ -354,6 +364,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
         anchor,
         ...(tag !== undefined && { tag }),
         sourceFrames: frames,
+        ...(direction && { direction }),
       },
       editableSource,
       steps: [metadataStep(input.digitalSourceType, [pixelHash(strip)])],
