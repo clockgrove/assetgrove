@@ -41,6 +41,7 @@ test("a first subject and perspective each show their change and wait for confir
   const path = JSON.parse(anchor.stdout).anchor.path;
   assert.equal((await run("perspective", "--path", "absent.png")).code, 2);
   await edit(["perspective", "--path", path], "perspective", path);
+  assert.equal((await run("anchor", "remove", "--path", path, "--preview")).code, 2);
   const { data } = await loadBible(bible);
   assert.equal(data.subjects?.["sage"]?.description, "green fox");
   assert.equal(data.perspective, path);

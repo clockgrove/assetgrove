@@ -480,6 +480,12 @@ function anchorRemove(
       "path",
       `styleReferences still names the anchor ${named.anchor}: remove that entry first`,
     );
+  const { perspective } = document.data;
+  if (removed.some((anchor) => anchor.path === perspective))
+    throw new BibleFieldError(
+      "path",
+      `perspective still names the anchor ${perspective}. Choose another with bible perspective --path first`,
+    );
   const kept = removed.map((a) => resolve(document.dir, a.path));
   return {
     field: "path",
