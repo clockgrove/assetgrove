@@ -1,6 +1,6 @@
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -10,8 +10,9 @@ import { importSheet, readImport } from "../../src/sheet/import.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticProfile } from "../fixtures/synthetic.ts";
 
-test("op, recipe and import turn an orientation 6 JPEG clockwise before processing", async () => {
+test("op, recipe and import turn an orientation 6 JPEG clockwise before processing", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "display-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const photo = createRaster(48, 32);
   photo.data.fill(255);
   for (let y = 8; y < 24; y++)
@@ -44,25 +45,9 @@ test("op, recipe and import turn an orientation 6 JPEG clockwise before processi
     assert.deepEqual(getPixel(image, 16, 12), getPixel(decodeImage(sheet), 12, 15));
   }
   const importsDir = join(dir, "imports");
-  const run = await cli([
-    "import",
-    "--sheet",
-    path,
-    "--profile",
-    profile,
-    "--asset",
-    "fern",
-    "--tool",
-    "synthetic",
-    "--grid",
-    "1",
-    "--frames",
-    "1",
-    "--no-propose",
-    "--imports",
-    importsDir,
-    "--json",
-  ]);
+  const source = ["--sheet", path, "--profile", profile, "--asset", "fern", "--tool", "synthetic"];
+  const slice = ["--grid", "1", "--frames", "1", "--no-propose"];
+  const run = await cli(["import", ...source, ...slice, "--imports", importsDir, "--json"]);
   assert.equal(run.code, 0, run.stderr + run.stdout);
   const imported = await readImport(JSON.parse(run.stdout).importDir);
   const { record } = await importSheet({
