@@ -8,6 +8,7 @@ import {
   useAttended,
   writeSettings,
 } from "./fixtures/env.ts";
+import { terminalCli } from "../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
@@ -174,7 +175,7 @@ test("pick with an unapproved validator exits 8 carrying the command; approved i
   const expected = commandIdentity("validator", validator, world.targetDir);
   assert.equal(confirmation.kind, "command");
   assert.equal(confirmation.id, expected.hash);
-  assert.equal(confirmation.confirmCommand, `assetgrove confirm ${expected.hash}`);
+  assert.equal(confirmation.confirmCommand, `${terminalCli} confirm ${expected.hash}`);
   assert.deepEqual(confirmation.command, {
     kind: "validator",
     hash: expected.hash,

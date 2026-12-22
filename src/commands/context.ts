@@ -96,6 +96,7 @@ export function settingsScope(
   const target = TARGET_PROPERTIES.flatMap(strings)[0];
   const inputs = INPUT_PROPERTIES.flatMap(strings);
   const diagnoseMissing =
+    command === "mcp" ||
     command === "doctor" ||
     command === "status" ||
     (command === "settings" && args["action"] === "path");

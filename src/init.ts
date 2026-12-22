@@ -594,14 +594,25 @@ interface Change extends Desired {
   lines?: true;
 }
 
-const linesOf = (text: string) => text.split(/\r?\n/).filter((line) => line.trim() !== "");
+const linesOf = (text: string) =>
+  text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== "");
+
+// Git ignores trailing spaces in an ignore pattern, but leading spaces are literal.
+function existingRules(text: string, role: "gitignore" | "gitattributes") {
+  return new Set(
+    linesOf(text).map((line) => (role === "gitignore" ? line.replace(/ +$/, "") : line.trim())),
+  );
+}
 
 /** .gitignore with the output-folder rules it lacks; every other line is kept. */
 async function gitignoreChange(directory: string): Promise<Change> {
   const path = join(directory, ".gitignore");
   const before = await existing(path);
   const text = before ?? "";
-  const present = new Set(text.split(/\r?\n/).map((line) => line.trim()));
+  const present = existingRules(text, "gitignore");
   const missing = GITIGNORE_RULES.filter((rule) => !present.has(rule));
   const separator = text === "" || text.endsWith("\n") ? "" : "\n";
   const content =
@@ -888,7 +899,7 @@ async function repairRules(
 ): Promise<Change> {
   const before = await existing(path);
   const text = before ?? "";
-  const present = new Set(linesOf(text).map((line) => line.trim()));
+  const present = existingRules(text, role);
   const missing = rules.filter((rule) => !present.has(rule));
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
   const separator = text === "" || text.endsWith("\n") ? "" : newline;
@@ -897,7 +908,7 @@ async function repairRules(
   const content = !missing.length
     ? text
     : role === "gitattributes"
-      ? additions + text
+      ? text.replace(/^\uFEFF?/, (bom) => bom + additions)
       : text + separator + additions;
   return { path, role, before, content, lines: true };
 }

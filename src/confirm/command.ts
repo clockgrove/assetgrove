@@ -1,13 +1,16 @@
-import { existsSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
-/** Use the project's installed bin even outside a package script, where it isn't on PATH. */
+const cli = fileURLToPath(
+  new URL(import.meta.url.endsWith(".ts") ? "../cli.ts" : "../cli.js", import.meta.url),
+);
+
+function quoted(path: string): string {
+  return process.platform === "win32" ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`;
+}
+
+/** Bind the terminal request to this installation, even when the project supplies its own bin. */
+export const terminalCli = `${quoted(process.execPath)} ${quoted(cli)}`;
+
 export function terminalCommand(id: string): string {
-  const cwd = process.cwd();
-  const bin = process.platform === "win32" ? "assetgrove.cmd" : "assetgrove";
-  for (let dir = cwd; ; dir = dirname(dir)) {
-    const path = join(dir, "node_modules", ".bin", bin);
-    if (existsSync(path)) return `.${sep}${relative(cwd, path)} confirm ${id}`;
-    if (dirname(dir) === dir) return `assetgrove confirm ${id}`;
-  }
+  return `${terminalCli} confirm ${id}`;
 }

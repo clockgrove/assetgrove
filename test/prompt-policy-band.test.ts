@@ -6,6 +6,7 @@
  */
 import "./fixtures/env.ts";
 import { approve, approveProfile, confirmationsDir, writeSettings } from "./fixtures/env.ts";
+import { terminalCli } from "../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -120,7 +121,7 @@ test("0.6 is borderline: exit 8 kind policy before any other call, even under he
   assert.match(error.confirmation.summary, /0\.60/);
   assert.deepEqual(await events(), ["prompt-policy"], "no generation call was made");
   const id = error.confirmation.id as string;
-  assert.equal(error.confirmation.confirmCommand, `assetgrove confirm ${id}`);
+  assert.equal(error.confirmation.confirmCommand, `${terminalCli} confirm ${id}`);
   assert.equal(
     existsSync(join(confirmationsDir, `${id}.json`)),
     false,

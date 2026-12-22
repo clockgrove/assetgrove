@@ -353,7 +353,7 @@ A dropped connection or a killed process must not lose paid work or pay for it a
 
 `status` uses the same verified previews as the run result so a new session can show the candidates. It reports a pick's recorded destination even when that folder differs from the project. After exit 5, `next` is `change-spec` because replaying the journal repeats the failed candidates. A changed spec or new round starts fresh.
 
-An agent may initiate a pick. Only a person answers the prompt. For a terminal request, `confirmCommand` uses the nearest local Assetgrove bin relative to the working directory when available, so a development dependency works outside package scripts.
+An agent may initiate a pick. Only a person answers the prompt. For a terminal request, `confirmCommand` quotes the running Node executable and this package’s CLI for the shell (Command Prompt on Windows). A development dependency works outside package scripts without trusting an executable from the working directory.
 
 ### A paid run holds its lock by exclusive create
 

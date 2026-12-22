@@ -3,7 +3,7 @@
  * session can pick up where the last one stopped. Free: no provider call, no ledger entry, no write.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, parse } from "node:path";
+import { dirname, join, parse, relative } from "node:path";
 import { loadBible } from "../bible.ts";
 import type { IdentityLock } from "../bible.ts";
 import { EXIT } from "../errors.ts";
@@ -11,6 +11,7 @@ import { BIBLE_PATH } from "../init.ts";
 import { parseReview } from "../library/review.ts";
 import { readRun } from "../loop.ts";
 import { previewFields, runPreviews } from "../previews.ts";
+import { realPathOf } from "../real-path.ts";
 import type { SharedText } from "../request.ts";
 import { RUN_RECORD_FILE } from "../runs/dir.ts";
 import type { CommandRunRecord } from "../runs/dir.ts";
@@ -112,6 +113,13 @@ function turnaroundFault(record: unknown): string | undefined {
     )
   )
     return "has no candidates with an id, passed and reasons";
+  const picked = record["picked"];
+  const bible = record["bible"];
+  if (
+    picked != null &&
+    !(isObject(picked) && isText(picked["candidateId"]) && isObject(bible) && isText(bible["path"]))
+  )
+    return "has a pick with no candidateId or bible path";
   return undefined;
 }
 
@@ -234,7 +242,8 @@ async function readRunInfo(
         layout: record.layout,
       },
       staged: record.candidates.filter((c) => c.passed && !refused.has(c.id)).map((c) => c.id),
-      picked: pick?.runId === base.runId ? pick.candidate : null,
+      picked: pick?.runId === base.runId ? pick.candidate : (record.picked?.candidateId ?? null),
+      ...(record.picked && { target: dirname(record.bible.path) }),
       rejected: record.candidates
         .filter((c) => !c.passed)
         .map((c) => ({ candidate: c.id, rejectedBy: "qa", failed: failedChecks(c.reasons) })),
@@ -458,8 +467,14 @@ nothing.`,
 
     const sharedText: SharedText[] = [];
     const runs: RunInfo[] = [];
+    const runsRoot = join(realPathOf(project.dir), relative(project.dir, project.runsDir));
     for (const id of runIds(project)) {
-      const run = await readRunInfo(join(project.runsDir, id), picks, problems, sharedText);
+      const runDir = join(project.runsDir, id);
+      if (realPathOf(runDir) !== join(runsRoot, id)) {
+        problems.push({ file: runDir, message: "run directory follows a symbolic link" });
+        continue;
+      }
+      const run = await readRunInfo(runDir, picks, problems, sharedText);
       if (run !== undefined) runs.push(run);
     }
     runs.sort((a, b) => (later(a, b) ? 1 : -1));

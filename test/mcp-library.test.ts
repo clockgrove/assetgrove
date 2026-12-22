@@ -1,5 +1,6 @@
 import "./fixtures/env.ts";
 import { approve, useAttended } from "./fixtures/env.ts";
+import { terminalCli } from "../src/confirm/command.ts";
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -178,10 +179,10 @@ test("stage links resolve the staged bytes a pick confirms, the pick form shows 
   const fallback = await client.callTool({ name: "pick", arguments: args });
   const error = (fallback.structuredContent as Record<string, unknown>)["error"] as {
     code: string;
-    confirmation: { how: string };
+    confirmation: { confirmCommand: string };
   };
   assert.equal(error.code, "confirmation_required");
-  assert.match(JSON.stringify(error), /assetgrove confirm/);
+  assert.equal(error.confirmation.confirmCommand, `${terminalCli} confirm ${request.id}`);
   let inspected = false;
   const formClient = await connect(world.targetDir, false, async (form) => {
     // The form reads as one plain decision: no digest and no link; the stage result's links

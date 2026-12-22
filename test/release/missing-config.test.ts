@@ -4,6 +4,8 @@ import { existsSync, realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { formatLine } from "../../src/formats.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticWorld } from "../fixtures/synthetic.ts";
@@ -40,4 +42,25 @@ test("a missing explicit settings file gives repair steps to diagnostics and blo
   });
   assert.equal(JSON.parse(stage.stdout).error.code, "settings_invalid");
   assert.equal(existsSync(path), false);
+});
+
+test("MCP starts with missing settings but still refuses stage", async (t) => {
+  const path = settingsPath + ".missing";
+  const client = new Client({ name: "testing", version: "1" });
+  t.after(() => client.close());
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["src/cli.ts", "mcp"],
+      env: { ASSETGROVE_CONFIG: path },
+    }),
+  );
+  const call = async (name: string, args: Record<string, string>) =>
+    (await client.callTool({ name, arguments: args })).structuredContent;
+  assert.partialDeepStrictEqual(await call("settings", { action: "path" }), {
+    missingConfig: { path, format: formatLine("settings") },
+  });
+  assert.partialDeepStrictEqual(await call("stage", { spec: "s", profile: "p", bible: "b" }), {
+    error: { code: "settings_invalid" },
+  });
 });

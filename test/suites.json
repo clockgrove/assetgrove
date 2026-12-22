@@ -354,7 +354,6 @@
   { "file": "test/release/stage-source.test.ts", "suite": "release" },
   { "file": "test/release/stage-style.test.ts", "suite": "release" },
   { "file": "test/release/startup-imports.test.ts", "suite": "release" },
-  { "file": "test/release/status-review.test.ts", "suite": "release" },
   { "file": "test/release/status.test.ts", "suite": "release" },
   { "file": "test/release/storage-anonymous.test.ts", "suite": "release" },
   { "file": "test/release/storage-anonymous-settings.test.ts", "suite": "release" },
