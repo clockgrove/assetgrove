@@ -211,7 +211,7 @@ async function libraryLfsFinding(
     code: "lfs-rules-outdated",
     path: `${prefix}.gitattributes`,
     problem: `Git does not store ${list} files in the library in Git LFS`,
-    correction: `run assetgrove init again to update its managed block, or add ${missing
+    correction: `run assetgrove init --directory <project> --git-only, or add ${missing
       .map((ext) => `\`*.${ext} filter=lfs diff=lfs merge=lfs -text\``)
       .join(", ")}`,
   };

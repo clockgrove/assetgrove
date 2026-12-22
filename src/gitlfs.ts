@@ -57,7 +57,7 @@ export class LfsRequiredError extends InputError {
   readonly paths: string[];
   constructor(refused: readonly { path: string; filter: string }[]) {
     super(
-      `Git does not send ${refused.map((r) => `${r.path} (git check-attr filter: ${r.filter})`).join(", ")} to LFS; before picking, run init for the library or add the LFS rule to .gitattributes, or, in a repository that does not use LFS, unset the filter for them (-filter) to keep them in Git as ordinary files`,
+      `Git does not send ${refused.map((r) => `${r.path} (git check-attr filter: ${r.filter})`).join(", ")} to LFS; before picking, run assetgrove init --directory <project> --git-only or add the LFS rule to .gitattributes, or, in a repository that does not use LFS, unset the filter for them (-filter) to keep them in Git as ordinary files`,
     );
     this.name = "LfsRequiredError";
     this.paths = refused.map((r) => r.path);

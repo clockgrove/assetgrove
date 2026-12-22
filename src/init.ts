@@ -15,8 +15,11 @@ import { providerFacts, providerKeys, suggestedRoutes, type ProviderFacts } from
 import type { Env } from "./env.ts";
 import { InputError } from "./errors.ts";
 import { formatLine } from "./formats.ts";
+import { loadProfile } from "./inputs.ts";
+import { realPathOf, isInside } from "./real-path.ts";
 import { libraryConfig } from "./library/write.ts";
 import {
+  BLOCK_RULES,
   installLfsHooks,
   lfsHooksInstalled,
   lfsSize,
@@ -778,7 +781,7 @@ function filesStep(
 }
 
 /** The call that writes what a preview listed: the same options without `preview`. */
-function applyCall(given: InitOptions): NonNullable<InitResult["apply"]> {
+function applyCall(given: InitOptions & { gitOnly?: true }): NonNullable<InitResult["apply"]> {
   const { directory, providers, overwrite, realSubjects, lfsHooks, preview: _, ...text } = given;
   const args: Record<string, unknown> = {
     directory: resolve(directory),
@@ -865,6 +868,65 @@ function paidRunsSteps(
   }));
 }
 
+function guardProject(directory: string, context: { settings: Settings; env?: Env }) {
+  requireWorkTree(directory);
+  try {
+    checkTrackedKeys(directory, {
+      settings: context.settings,
+      ...(context.env && { env: context.env }),
+    });
+  } catch (error) {
+    if (error instanceof KeyTrackedError) throw new InitRefusedError(error);
+    throw error;
+  }
+}
+
+async function repairRules(
+  path: string,
+  role: "gitignore" | "gitattributes",
+  rules: readonly string[],
+): Promise<Change> {
+  const before = await existing(path);
+  const text = before ?? "";
+  const present = new Set(linesOf(text).map((line) => line.trim()));
+  const missing = rules.filter((rule) => !present.has(rule));
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const separator = text === "" || text.endsWith("\n") ? "" : newline;
+  // Put attribute defaults before local overrides such as an explicit -filter.
+  const additions = missing.join(newline) + newline;
+  const content = !missing.length
+    ? text
+    : role === "gitattributes"
+      ? additions + text
+      : text + separator + additions;
+  return { path, role, before, content, lines: true };
+}
+
+/** Repair the project's own library, even when it no longer matches any preset. */
+export async function repairGit(
+  directory: string,
+  preview: boolean,
+  context: { settings: Settings; env?: Env },
+) {
+  directory = resolve(directory);
+  guardProject(directory, context);
+  const { value } = await loadProfile(join(directory, PROFILE_PATH));
+  const { root } = libraryConfig(value, directory);
+  if (!isInside(realPathOf(root), realPathOf(directory)))
+    throw new InputError("library.root leaves the target directory");
+  const files = await applyChanges(
+    [
+      await repairRules(join(directory, ".gitignore"), "gitignore", GITIGNORE_RULES),
+      await repairRules(join(root, ".gitattributes"), "gitattributes", BLOCK_RULES),
+    ],
+    { preview },
+  );
+  return {
+    files,
+    ...(preview && { preview, conflicts: [], apply: applyCall({ directory, gitOnly: true }) }),
+  };
+}
+
 /**
  * Runs init: the tracked-key guard on the target (a refusal throws InitRefusedError before
  * anything is written), the project files, then the steps that remain.
@@ -878,16 +940,7 @@ export async function initProject(
   const chosen = checkOptions(options, adapters, context.env);
   const harness = chosen.id;
   const directory = resolve(options.directory);
-  requireWorkTree(directory);
-  try {
-    checkTrackedKeys(directory, {
-      settings: context.settings,
-      ...(context.env && { env: context.env }),
-    });
-  } catch (error) {
-    if (error instanceof KeyTrackedError) throw new InitRefusedError(error);
-    throw error;
-  }
+  guardProject(directory, context);
   const changes = await projectChanges(directory, options);
   const root = libraryConfig(PROFILE_PRESETS[options.profilePreset]!(), directory).root;
   const files = await applyChanges([...changes, await gitattributesChange(root)], options);

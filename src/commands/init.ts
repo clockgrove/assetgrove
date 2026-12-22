@@ -5,6 +5,7 @@ import {
   InitConflictError,
   InitRefusedError,
   initProject,
+  repairGit,
   PROFILE_PRESETS,
 } from "../init.ts";
 import { BIBLE_PRESETS } from "../bible.ts";
@@ -21,6 +22,7 @@ interface InitArgs {
   harness?: string;
   providers?: string;
   overwrite?: boolean;
+  gitOnly?: boolean;
   look?: string;
   realSubjects?: boolean;
   lfsHooks?: boolean;
@@ -31,7 +33,9 @@ export const initCommand = defineCommand<InitArgs>({
   name: "init",
   tool: "init",
   summary: "set up a project and list the steps a person takes next",
-  details: `Writes into --directory the target profile (.assetgrove/profile.json), the style bible
+  details: `For an existing project, --git-only adds only missing .gitignore and library .gitattributes rules using its current profile. Use --preview to inspect the additions.
+
+By default, writes into --directory the target profile (.assetgrove/profile.json), the style bible
 (.assetgrove/art-direction/BIBLE.md, referenceLicense NOASSERTION) and its presets, the prompt
 template (.assetgrove/prompts/default.md), the art-direction skill and this version's assetgrove
 skill in .claude/skills and .agents/skills, and .gitignore rules for the output folders. Never interactive and idempotent: an
@@ -145,6 +149,10 @@ Harnesses: ${HARNESSES.join(", ")} (default: from a session marker in the enviro
         description:
           "run git lfs install --local in the repository when its Git LFS hooks are not set (a cloud checkout's push would not upload media without them)",
       },
+      gitOnly: {
+        type: "boolean",
+        description: "add only missing Git rules for an existing project",
+      },
       overwrite: {
         type: "boolean",
         description: "replace project files that differ from what init writes",
@@ -161,6 +169,15 @@ Harnesses: ${HARNESSES.join(", ")} (default: from a session marker in the enviro
   effect: { readOnly: false, spends: "never", writes: "target" },
   async run(args, ctx) {
     try {
+      if (args.gitOnly) {
+        const fields = await repairGit(args.directory, args.preview === true, ctx);
+        const lines = fields.files.map(
+          (file) =>
+            `${file.status} ${file.path}${file.adds?.length ? "\n" + file.adds.join("\n") : ""}`,
+        );
+        if (fields.apply) lines.push(`Apply: ${fields.apply.command}`);
+        return { exitCode: 0, fields, human: lines.join("\n") };
+      }
       const result = await initProject(
         {
           directory: args.directory,
