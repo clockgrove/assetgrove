@@ -62,9 +62,22 @@ Fill `terms` from the licence's own words and have the person confirm them. Neve
 
 `stage-source` makes one candidate, `c1`, in a run. Show its `previews`, then `pick`. A picture must match the frame size of the spec or profile exactly; it is never resized. A sound is trimmed and levelled like a generated one, and must pass the same checks.
 
+For several finished files, call `stage_source` once with `entries`, or save the same JSON array and run `stage-source --batch files.json --profile profile.json --target game --json`. Mix kinds freely. Get each kind and asset ID from the person or their specs. Never guess from folder names.
+
+```json
+[
+  {"source":"fox.png","spec":{"kind":"still","assetId":"fox"},"digitalSourceType":"digitalCreation"},
+  {"source":"bell.wav","spec":"bell.json","digitalSourceType":"algorithmicMedia"}
+]
+```
+
+Give shared `profile`, `target`, `digitalSourceType` and `origin` once on the command or tool. An entry can override them. Each needs a profile. An entry's spec and optional origin can be objects or paths. Resolve paths from the working directory.
+
+Fix every error by its one-based index and retry. Invalid entries prevent all staging. Intact runs are reused. Show each run's previews and fill in missing targets. Pass the returned `entries` to `pick_batch`, or save just that array and run `pick --batch picks.json` for one confirmation.
+
 ## A sprite sheet
 
-For finished frames, use `stage-source` with a spec like `{"kind":"sprite-strip","assetId":"fox","animationFamily":"walk","frames":{"width":32,"height":32,"count":4}}`. Cells run from 0 left to right, then top to bottom. To take just the second row of a four-column grid, add `"cells":[4,5,6,7]` inside `frames`. Stage once per animation with its own spec. If the target names files by `assetId` alone, use distinct IDs such as `fox-walk` and `fox-idle` so one animation cannot overwrite the other.
+For finished frames, use `stage-source` with a spec like `{"kind":"sprite-strip","assetId":"fox","animationFamily":"walk","frames":{"width":32,"height":32,"count":4}}`. Cells run from 0 left to right, then top to bottom. To take just the second row of a four-column grid, add `"cells":[4,5,6,7]` inside `frames`. Give each animation its own spec. If the target names files by `assetId` alone, use distinct IDs such as `fox-walk` and `fox-idle` so one animation cannot overwrite the other.
 
 For a generated contact sheet, show the person any scale and movement the preview reports. With crisp edges and fractional scaling, offer `stage-source` if the art is already finished.
 
@@ -99,6 +112,7 @@ MCP tool: `import`, arguments `sheet`, `spec`, `profile`, `asset`, `tool`, `orig
 
 ```text
 stage-source --source <file> --spec <spec.json> --profile <profile.json> [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--origin <origin.json>] [--json]
+stage-source --batch <file.json> [--profile <profile.json>] [--target <dir>] [--runs .assetgrove/runs] [--digital-source-type <IPTC code or URI>] [--origin <origin.json>] [--json]
 ```
 
 Stages a file the developer has as candidate `c1`: no model call, key or spend. The spec's kind decides what the file is:
@@ -108,9 +122,9 @@ Stages a file the developer has as candidate `c1`: no model call, key or spend. 
 - A 3D kind (`character-3d`, `prop-3d`): a self-contained `.glb`. Stages the original bytes. Show the turntable `previews` and measurements in `fields`. A prop can have animated nodes. Leave clips out of its spec.
 - An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH).
 
-A still or Aseprite canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.
+A still or Aseprite canvas must match the spec's `frames` size, else the profile's (exit 2). Unless the file embeds a type, declare `--digital-source-type` or staging exits 2. `--origin` records an origin as `import` takes it.
 
-MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`, `origin`.
+MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`, `origin`, `entries`, `target`.
 
 ### `render-sprite`
 
