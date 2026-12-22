@@ -26,6 +26,13 @@ test("the committed fern fixture is what the writer produces, edited or not", ()
   assert.notDeepEqual(fernAseprite({ edited: true }), fernAseprite());
 });
 
+test("an oversized canvas is refused before parsing missing frames", () => {
+  const header = Buffer.from(fernAseprite().subarray(0, 128));
+  header.writeUInt16LE(12000, 8);
+  header.writeUInt16LE(12000, 10);
+  refusal(header, /12000x12000.*67108864/u);
+});
+
 test("fern: canvas, frames, durations and tags", () => {
   const doc = readAseprite(new Uint8Array(readFileSync(fernPath)), fernPath);
   assert.equal(doc.width, 32);

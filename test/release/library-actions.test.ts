@@ -1,11 +1,11 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * A person reviews, approves, adopts hand edits and edits cards (docs/library.md,
  * "Review actions"). These run the real CLI against a still picked into a temporary Git repository.
  */
-import "../fixtures/env.ts";
 import { approve, approveProfile, confirmationsDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, readFile, readdir, symlink, writeFile } from "node:fs/promises";
@@ -24,32 +24,18 @@ import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.
 import { loadSettings } from "../../src/settings.ts";
 import type { AssetSpec, TargetProfile } from "../../src/types.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
 
+import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
+  return callCli(args, { process: true, cwd: root, env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -95,21 +81,8 @@ async function pickedStill(
 ): Promise<Picked> {
   const world = await syntheticWorld();
   gitTarget(world.targetDir);
-  const profile: Partial<TargetProfile> = {
-    layout: {
-      media: "props/{{spec.assetId}}.{{output.extension}}",
-      manifest: manifestLayout,
-    },
-    manifest: {
-      assetId: "{{spec.assetId}}",
-      review: { status: "pending" },
-      contentHash: "{{output.sha256}}",
-      ...manifestFields,
-    },
-  };
-  Object.assign(world.profile, profile);
+  configureStill(world.profile, "props", manifestLayout, manifestFields);
   if (style !== undefined) world.profile.style = style;
-  delete world.profile.validator;
   if (validator !== undefined) {
     // A validator script in the target, approved for its exact command.
     await writeFile(join(world.targetDir, "check.mjs"), validator);
@@ -118,30 +91,14 @@ async function pickedStill(
     };
     approveProfile(world.profile, { targetDir: world.targetDir });
   }
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profilePath = join(world.dir, "profile.json");
-  await writeFile(specPath, JSON.stringify(spec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profilePath, JSON.stringify(world.profile));
-  const staged = await cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profilePath],
-    // The project's runs directory, where adopt finds the run that made the asset.
-    ...["--runs", join(world.targetDir, ".assetgrove/runs"), "--candidates", "1"],
-    ...["--provider-script", passingScript, "--json"],
-  ]);
+  // Adopt looks for the run under the project.
+  const runs = join(world.targetDir, ".assetgrove/runs");
+  const staged = await cli(await stageArgs(world, spec, runs));
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   const runDir = doc(staged)["runDir"] as string;
   const pick = await pickCommand([
     "pick",
-    "--run",
-    runDir,
-    "--candidate",
-    "c1",
-    "--target",
-    world.targetDir,
-    "--json",
+    ...["--run", runDir, "--candidate", "c1", "--target", world.targetDir, "--json"],
   ]);
   assert.equal(pick.code, 0, pick.stdout + pick.stderr);
   const dir = join(world.targetDir, "props");
@@ -433,6 +390,7 @@ async function handEdit(path: string): Promise<Uint8Array> {
 }
 
 test("library adopt on a modified PNG records a new version with a human-edit step and the composite source type, after the free QA checks", async () => {
+  await useSigning();
   const p = await pickedStill();
   const edited = await handEdit(p.mediaPath);
   // Headless settings never adopt, and nothing is written.

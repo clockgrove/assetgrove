@@ -118,6 +118,7 @@ function decode(address: string, bytes: Uint8Array): Raster {
   try {
     return decodeImage(bytes);
   } catch (error) {
+    if (error instanceof InputError) throw error;
     throw new InputError(`${address} is not a PNG or JPEG image`, { cause: error });
   }
 }

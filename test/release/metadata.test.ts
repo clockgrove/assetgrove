@@ -35,7 +35,7 @@ function chunks(bytes: Uint8Array, png = false) {
 const raster = createRaster(3, 2);
 raster.data.set([200, 80, 42, 255, 0, 0, 0, 0, 12, 34, 56, 128]);
 
-test("model-input PNGs are fast and deterministic while library PNGs keep their level-9 bytes", () => {
+test("model-input PNGs are fast and deterministic while library PNGs use adaptive level-9 compression", () => {
   const fast = encodeModelPng(raster);
   assert.deepEqual(encodeModelPng(raster), fast);
   assert.deepEqual(decodePng(fast), raster);
@@ -45,7 +45,7 @@ test("model-input PNGs are fast and deterministic while library PNGs keep their 
     colorType: 6,
     inputColorType: 6,
     deflateLevel: 9,
-    filterType: 0,
+    deflateStrategy: 0,
   });
   assert.deepEqual(Buffer.from(encodePng(raster)), level9);
 });

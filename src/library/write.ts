@@ -571,10 +571,14 @@ function olderVersionCheck(
   assetId: string,
   contentSha256?: string,
 ) {
+  // An unsigned copy can precede the current signed version of the same pixels.
+  if (versions.at(-1)?.sha256 === sha256) return;
   // A signed image is new bytes each time it is signed: its content is what it was signed over.
   const index = versions.findIndex(
     (v) =>
-      v.sha256 === sha256 || (contentSha256 !== undefined && v.contentSha256 === contentSha256),
+      v.sha256 === sha256 ||
+      (contentSha256 !== undefined &&
+        (v.sha256 === contentSha256 || v.contentSha256 === contentSha256)),
   );
   if (index !== -1 && index !== versions.length - 1) {
     throw new AssetIdError(
@@ -836,7 +840,7 @@ export interface LibraryVersionInput {
     Partial<Pick<Provenance, "parameters">>;
   /** The provenance file's bytes, when it is a file of its own. */
   provenanceBytes?: Uint8Array | string;
-  /** The sha256 of the media before C2PA credentials were signed in, when they were. */
+  /** The sha256 of the marked image before any optional signing. */
   contentSha256?: string;
   spec: AssetSpec;
   run: string;

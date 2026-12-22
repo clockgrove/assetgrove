@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -104,6 +105,7 @@ test("WAV mark check passes, and fails once the _PMX chunk is removed", () => {
 });
 
 test("a WAV hand-off writes Content Credentials and the mark", async () => {
+  await useSigning();
   const target = temp("handoff");
   const result = await writeToTarget(handoff(target, toneWav()));
   const bytes = new Uint8Array(await readFile(join(target, "assets/source/fern/shelter.wav")));
@@ -164,6 +166,7 @@ test("a vendor manifest in the source WAV becomes a componentOf ingredient", asy
 });
 
 test("a WAV Assetgrove already handed off gains no vendor ingredient when handed off again", async () => {
+  await useSigning();
   const first = temp("first");
   await writeToTarget(handoff(first, toneWav()));
   const master = new Uint8Array(await readFile(join(first, "assets/source/fern/shelter.wav")));

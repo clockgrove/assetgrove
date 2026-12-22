@@ -2,6 +2,7 @@
  * Core's helpers a pack reaches through its `ExtensionContext` (design section 11), so it never
  * copies core's raster, QA or prompt code nor imports core by path. Each is core's own function.
  */
+import { encodeExtensionPng } from "./reference.ts";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +14,6 @@ import {
   decodeImage,
   decodePng,
   encodeModelPng,
-  encodePng,
   getPixel,
   opaqueBox,
   parseHex,
@@ -49,8 +49,8 @@ export const raster = Object.freeze({
   setPixel,
   /** Any image format core decodes, to RGBA. */
   decode: decodeImage,
+  encodePng: encodeExtensionPng,
   decodePng,
-  encodePng,
   /** Fast PNG for images sent to a model as input only; never write it to the library. */
   encodeModelPng,
   crop: cropRaster,

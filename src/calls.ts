@@ -16,6 +16,7 @@ import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
 import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
 import { leaving } from "./image/sent.ts";
+import { extensionModelReference } from "./extension/reference.ts";
 import { currentCommand, refuseLocal } from "./local-use.ts";
 import { BudgetExceededError, EstimateAboveCeilingError } from "./budget.ts";
 import { assertLimitDeclared, billingOf } from "./limits.ts";
@@ -1284,6 +1285,7 @@ export class Caller {
       maxOutputTokens?: number;
     },
   ): Promise<string> {
+    images = images.map(extensionModelReference);
     const route = this.route(operation);
     const forecastUsd =
       options?.maxOutputTokens === undefined
@@ -1333,6 +1335,7 @@ export class Caller {
     images: LoadedReference[],
     question: DecisionQuestion,
   ): Promise<{ result: DecisionResult; record: CallRecord }> {
+    images = images.map(extensionModelReference);
     const parameters = {
       question,
       images: images.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),

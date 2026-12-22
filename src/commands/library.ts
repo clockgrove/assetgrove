@@ -618,7 +618,7 @@ asset, its profile's sha256 and the review record's head, so it asks again once 
 changes. Under headless settings it exits 8 confirmation_required and writes nothing. The edit is then
 handed off as pick hands off, from the run that made the asset (<target>/.assetgrove/runs/<run>, or
 the import <target>/.assetgrove/imports/<run> of a family write-families handed off; the target is
---target, else the Git top level of the asset's folder), in the version's media type: the file is marked compositeWithTrainedAlgorithmicMedia and signed with C2PA
+--target, else the Git top level of the asset's folder), in the version's media type: the file is marked compositeWithTrainedAlgorithmicMedia and, when configured, signed with C2PA
 credentials that name the original as a parentOf ingredient, its provenance gets a human-edit step and
 the confirmation, every file the profile's hand-off presets write (the manifest included, review
 pending) is rendered again and read back, and the profile's validator runs under pick's rules (an

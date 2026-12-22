@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import { readLibrary, rebuildLibrary } from "../../src/library/maintain.ts";
 import { parseCard } from "../../src/library/card.ts";
 /**
@@ -147,11 +148,12 @@ async function edit(media: string, red = 200) {
 }
 
 test("an adopted hand edit records the edit with the AI-made original as an ingredient", async () => {
+  await useSigning();
   const { targetDir, media, options } = await handedOff();
   await edit(media);
   const result = await adoptHandEdit(await options());
   assert.equal(result.version, 2);
-  assert.ok(result.contentCredentials?.warning);
+  assert.equal(result.contentCredentials?.warning, undefined);
 
   const bytes = new Uint8Array(await readFile(media));
   const read = await readCredentials(bytes, "image/png");
@@ -191,6 +193,7 @@ test("adopting refuses a wrong original and an unedited file with exit 2", async
 });
 
 test("an asset with a provenance file of its own gets it rewritten with the adopt step", async () => {
+  await useSigning();
   const { targetDir, profile, card, media, options } = await handedOff(OWN_PROVENANCE);
   await edit(media);
   await adoptHandEdit(await options());
@@ -208,6 +211,7 @@ test("an asset with a provenance file of its own gets it rewritten with the adop
 });
 
 test("a provenance file of another name keeps its card source and gets the adopt step", async () => {
+  await useSigning();
   const { targetDir, media, options } = await handedOff(
     "assets/source/{{spec.assetId}}/{{spec.animationFamily}}.provenance.json",
   );

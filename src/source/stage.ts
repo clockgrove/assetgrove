@@ -17,6 +17,7 @@ import { frameSize, framesOf } from "../frames.ts";
 import type { KindTraits } from "../frames.ts";
 import { readSourceImage, splitImageArg } from "../image/region.ts";
 import { createRaster, decodeImage, encodePng, stripBounds } from "../image/raster.ts";
+import { checkStripSize } from "../image/size.ts";
 import { alphaThreshold } from "../style.ts";
 import type { Raster } from "../image/raster.ts";
 import { readBytes, readJson, loadProfile } from "../inputs.ts";
@@ -328,6 +329,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
       `${source} has ${frames.length} frames in ${tag ?? "the file"}; the spec's frames count is ${spec.frames.count}`,
     );
 
+  checkStripSize(doc, frames.length);
   const strip = createRaster(width * frames.length, height);
   frames.forEach((from, i) => {
     const frame = doc.frames[from] as Raster;

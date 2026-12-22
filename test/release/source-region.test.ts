@@ -17,6 +17,7 @@ import {
   createRaster,
   decodeImage,
   encodePng,
+  encodeReferencePng,
   getPixel,
   setPixel,
 } from "../../src/image/raster.ts";
@@ -87,7 +88,7 @@ test("turnaround --photo with a region sends the provider only the box and recor
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const run = doc(r.stdout);
   assert.deepEqual(run["candidates"][0].calls[0].referenceHashes, [
-    sha256(encodePng(box(scene, 40, 40, 80, 80))),
+    sha256(encodeReferencePng(box(scene, 40, 40, 80, 80))),
   ]);
   const record = JSON.parse(await readFile(join(run["runDir"], "turnaround.json"), "utf8"));
   assert.deepEqual(record.photos, [

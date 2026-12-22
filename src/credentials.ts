@@ -1,12 +1,12 @@
 /**
- * C2PA content credentials (design section 6): a signed manifest in each PNG,
+ * C2PA content credentials (design section 6): an optional signed manifest in each PNG,
  * JPEG and WebP hand-off writes, beside the IPTC mark. The manifest is built, embedded and read
  * by the Content Authenticity Initiative's SDK (`@contentauth/c2pa-wasm`, c2pa-rs in
  * WebAssembly); its signer callback must return a whole COSE_Sign1, which `src/cose.ts` builds.
  * Assetgrove writes no JUMBF itself (docs/decisions.md).
  *
  * The signer is the developer's certificate and key from the developer settings
- * (`contentCredentials`), or else a development certificate created once in the state directory.
+ * (`contentCredentials`).
  */
 import { createHash, createPrivateKey, webcrypto, X509Certificate } from "node:crypto";
 import type { KeyObject } from "node:crypto";
@@ -306,28 +306,11 @@ export async function developmentSigner(stateDir: string): Promise<ContentSigner
   return signerOf(chain, createPrivateKey(readFileSync(keyPath, "utf8")), true);
 }
 
-/** The signer the developer settings choose: their certificate, else the development one. */
-export async function resolveSigner(settings: {
-  stateDir: string;
+/** Only an explicit certificate opts in. Old state directories can still hold development keys. */
+export function resolveSigner(settings: {
   contentCredentials?: CredentialSettings;
-}): Promise<ContentSigner> {
-  return settings.contentCredentials
-    ? settingsSigner(settings.contentCredentials)
-    : developmentSigner(settings.stateDir);
-}
-
-/**
- * The signer `resolveSigner` would give, without creating anything: undefined when the settings
- * name none and the development certificate does not exist yet. For a preview, which never writes.
- */
-export async function existingSigner(settings: {
-  stateDir: string;
-  contentCredentials?: CredentialSettings;
-}): Promise<ContentSigner | undefined> {
-  if (settings.contentCredentials) return settingsSigner(settings.contentCredentials);
-  const dir = join(settings.stateDir, DEVELOPMENT_DIR);
-  if (!existsSync(join(dir, "chain.pem")) || !existsSync(join(dir, "signer.key"))) return undefined;
-  return developmentSigner(settings.stateDir);
+}): ContentSigner | undefined {
+  return settings.contentCredentials && settingsSigner(settings.contentCredentials);
 }
 
 /** What a manifest says: how the file was made, and from what. */

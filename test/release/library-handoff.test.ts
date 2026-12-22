@@ -2,11 +2,11 @@
  * Every hand-off writes the library beside the media, under the one library write lock (docs/library.md): the review record, the card, each index.md and the folder's log.md.
  * These run the real CLI and the real write-families into temporary Git repositories.
  */
-import "../fixtures/env.ts";
 import { HEADLESS_OPERATOR, approve, approveProfile, useAttended } from "../fixtures/env.ts";
-import { stateDir } from "../fixtures/env.ts";
+import { useSigning } from "../fixtures/signing.ts";
+import { resetSettings, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -52,33 +52,19 @@ import {
 import type { World } from "../fixtures/synthetic.ts";
 import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 
+import { configureStill, passingScript, stageArgs } from "../fixtures/library-stage.ts";
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 const script3d = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.meta.url));
 const validator3d = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 approve(passingScript, script3d);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    delete env["TRIPO_API_KEY"];
-    delete env["MESHY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
+  delete env["TRIPO_API_KEY"];
+  delete env["MESHY_API_KEY"];
+  return callCli(args, { process: true, cwd: root, env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -97,32 +83,16 @@ async function tree(dir: string): Promise<string[]> {
 const text = (path: string) => readFile(path, "utf8");
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-/** The world's target as a Git repository. */
-function gitInit(dir: string): void {
-  gitTarget(dir);
-}
-
 /** A world whose target is a Git repository. */
 async function gitWorld(): Promise<World> {
   const world = await syntheticWorld();
-  gitInit(world.targetDir);
+  gitTarget(world.targetDir);
   return world;
 }
 
 /** Writes the world's inputs and stages one candidate through the CLI. */
 async function stage(world: World, spec: AssetSpec = shelterSpec) {
-  const specPath = join(world.dir, "spec.json");
-  const bible = join(world.bibleDir, "BIBLE.md");
-  const profile = join(world.dir, "profile.json");
-  await writeFile(specPath, JSON.stringify(spec));
-  await writeStyleBible(bible, world.bible);
-  await writeFile(profile, JSON.stringify(world.profile));
-  return cli([
-    "stage",
-    ...["--spec", specPath, "--bible", bible, "--profile", profile],
-    ...["--runs", world.runsDir, "--candidates", "1"],
-    ...["--provider-script", passingScript, "--json"],
-  ]);
+  return cli(await stageArgs(world, spec));
 }
 
 /** A git world whose profile `change` edits (its validator approved), with one candidate staged. */
@@ -135,22 +105,6 @@ async function stagedWorld(change: (profile: TargetProfile) => void = () => {}) 
   return { world, runDir: doc(staged)["runDir"] as string };
 }
 
-/** A profile for a still with no animation family: media `<root>/<assetId>.png`, no validator. */
-function stillProfile(folder: string, library?: TargetProfile["library"]): Partial<TargetProfile> {
-  return {
-    layout: {
-      media: `${folder}/{{spec.assetId}}.{{output.extension}}`,
-      manifest: "manifests/{{spec.assetId}}.json",
-    },
-    manifest: {
-      assetId: "{{spec.assetId}}",
-      review: { status: "pending" },
-      contentHash: "{{output.sha256}}",
-    },
-    ...(library && { library }),
-  };
-}
-
 const stillSpec = (assetId: string): AssetSpec => ({ kind: "still", assetId, subject: "fern" });
 
 /** A git world with a validator-free still profile, one candidate of `assetId` staged. */
@@ -161,8 +115,8 @@ async function stagedStill(
   world?: World,
 ) {
   const w = world ?? (await gitWorld());
-  Object.assign(w.profile, stillProfile(folder, library));
-  delete w.profile.validator;
+  configureStill(w.profile, folder);
+  if (library) w.profile.library = library;
   const staged = await stage(w, stillSpec(assetId));
   assert.equal(staged.code, 0, staged.stdout + staged.stderr);
   return { world: w, runDir: doc(staged)["runDir"] as string };
@@ -315,7 +269,7 @@ test("with library.log false a pick writes no log.md anywhere", async () => {
 test("write-families of a sprite-strip family writes the library per family, and carries the family's candidate comment", async () => {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-library-"));
   const targetDir = join(dir, "target");
-  gitInit(targetDir);
+  gitTarget(targetDir);
   const world = await syntheticWorld();
   const profile = world.profile;
   delete profile.validator;
@@ -463,7 +417,7 @@ test("a 3D hand-off (stage character-3d, then pick) writes the library beside th
   });
   await writeFile(files.profile, JSON.stringify(profile3d()));
   const target = join(dir, "target");
-  gitInit(target);
+  gitTarget(target);
   approveProfile(profile3d() as { validator: { command: string[] } }, { targetDir: target });
   const runs = join(dir, "runs");
   const staged = await cli([
@@ -613,21 +567,34 @@ test("a second pick of the same asset with different bytes replaces the media, a
   assert.deepEqual(lines.map((line) => LOG_LINE.exec(line)?.[1]).sort(), ["pick", "replace"]);
 });
 
-test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {
-  const { world, runDir: runA } = await stagedWorld();
-  await picked(runA, world.targetDir);
-  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
-  assert.equal(second.code, 0, second.stdout + second.stderr);
-  await picked(doc(second)["runDir"], world.targetDir);
-  const dir = join(world.targetDir, "assets/source/fern");
-  const files = ["shelter.png", "fern-shelter.md", "fern-shelter.review.json", "log.md"];
-  const before = await Promise.all(files.map((name) => readFile(join(dir, name))));
+test("a repeated signed pick matches the current version before its unsigned predecessor", async () => {
+  const { world, runDir } = await stagedWorld();
+  await picked(runDir, world.targetDir);
+  await useSigning();
+  await picked(runDir, world.targetDir);
+  await picked(runDir, world.targetDir);
+});
 
-  const r = await pick(runA, world.targetDir);
-  assert.equal(r.code, 2, r.stdout + r.stderr);
-  assert.equal(doc(r)["error"].code, "version_exists");
-  const after = await Promise.all(files.map((name) => readFile(join(dir, name))));
-  files.forEach((name, i) => assert.deepEqual(after[i], before[i], name));
+test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {
+  for (const change of ["unchanged", "disable", "enable"]) {
+    if (change === "disable") await useSigning();
+    const { world, runDir: runA } = await stagedWorld();
+    await picked(runA, world.targetDir);
+    const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
+    assert.equal(second.code, 0, second.stdout + second.stderr);
+    await picked(doc(second)["runDir"], world.targetDir);
+    const dir = join(world.targetDir, "assets/source/fern");
+    const files = ["shelter.png", "fern-shelter.md", "fern-shelter.review.json", "log.md"];
+    const before = await Promise.all(files.map((name) => readFile(join(dir, name))));
+
+    if (change === "disable") resetSettings();
+    if (change === "enable") await useSigning();
+    const r = await pick(runA, world.targetDir);
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    assert.equal(doc(r)["error"].code, "version_exists");
+    const after = await Promise.all(files.map((name) => readFile(join(dir, name))));
+    files.forEach((name, i) => assert.deepEqual(after[i], before[i], name));
+  }
 });
 
 test("1329-3 pick warns about the working file until its bytes are committed", async () => {

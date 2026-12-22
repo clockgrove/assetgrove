@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -206,6 +207,7 @@ test("an audio rendition takes only audio operations, and an image one only rast
 });
 
 test("the rendition CLI writes the Ogg and its sidecar with the settings' signer", async () => {
+  await useSigning();
   const p = await project();
   const { stdout } = await exec(process.execPath, [
     CLI,
@@ -264,10 +266,13 @@ test("a rendition preview writes nothing, the development certificate included, 
   assert.equal(existsSync(certificate), false);
   assert.equal(existsSync(out), false);
   assert.equal(planned.contentCredentials?.sha256, undefined);
-  assert.match(planned.contentCredentials!.path, /\.c2pa$/);
+  assert.equal(planned.contentCredentials, undefined);
+  assert.equal((await run()).contentCredentials, undefined);
+  assert.equal(existsSync(certificate), false);
 });
 
 test("a rendition preview after a build reports the sidecar already on disk", async () => {
+  await useSigning();
   const p = await project();
   const out = join(p.dir, "out");
   const run = async (...extra: string[]) => {

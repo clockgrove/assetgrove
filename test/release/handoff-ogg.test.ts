@@ -1,10 +1,11 @@
+import { useSigning } from "../fixtures/signing.ts";
 /**
  * Ogg renditions for packs: `context.audio.oggRendition` builds the deterministic, marked
  * Ogg a rendition makes, and a hand-off gives an Ogg a preset writes a C2PA sidecar beside it.
  */
-import "../fixtures/env.ts";
+import { resetSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rename, rm, symlink } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,10 +32,10 @@ after(async () => {
 const MODELS = ["stable-audio-2.5"];
 const { audio } = createExtensionContext("test");
 
-function master(): Uint8Array {
+function master(hz = 440): Uint8Array {
   const rate = 22050;
   const tone = new Float64Array(rate);
-  for (let i = 0; i < rate; i++) tone[i] = 0.3 * Math.sin((2 * Math.PI * 440 * i) / rate);
+  for (let i = 0; i < rate; i++) tone[i] = 0.3 * Math.sin((2 * Math.PI * hz * i) / rate);
   const item: AudioItem = {
     name: "m",
     channels: [tone],
@@ -124,12 +125,12 @@ async function handOff() {
   });
   delete profile.validator;
   profile.handoff = [{ preset: "manifest" }, { preset: "ext:ogg" }];
-  const write = () =>
+  const write = (bytes = master()) =>
     writeToTarget({
       profile,
       spec: { kind: "ambience", assetId: "wind", fields: {} } as never,
       bibleVersion: "synthetic-1",
-      output: { bytes: master(), mediaType: "audio/wav", extension: "wav", fields: {} },
+      output: { bytes, mediaType: "audio/wav", extension: "wav", fields: {} },
       provenance: { ...provenance },
       run: { runId: "r1", candidateId: "c1", pickedAt: "2026-01-01T00:00:02.000Z" },
       targetDir,
@@ -139,6 +140,7 @@ async function handOff() {
 }
 
 test("a hand-off signs a C2PA sidecar beside an Ogg a preset writes and keeps it when unchanged", async () => {
+  await useSigning();
   const { targetDir, write } = await handOff();
   const result = await write();
   const entry = result.handoff.find((h) => h.preset === "ext:ogg")!;
@@ -161,4 +163,16 @@ test("a hand-off signs a C2PA sidecar beside an Ogg a preset writes and keeps it
 
   await write();
   assert.deepEqual(new Uint8Array(await readFile(join(targetDir, "audio", "wind.c2pa"))), manifest);
+
+  resetSettings();
+  const other = join(targetDir, "other.json");
+  await rename(result.manifestPath, other);
+  const before = await readFile(other);
+  await symlink(other, result.manifestPath).catch((error: NodeJS.ErrnoException) => {
+    if (process.platform !== "win32" || error.code !== "EPERM") throw error;
+  });
+  await write(master(220));
+  assert.ok((await lstat(result.manifestPath)).isFile());
+  assert.deepEqual(await readFile(other), before);
+  await assert.rejects(readFile(join(targetDir, "audio", "wind.c2pa")), { code: "ENOENT" });
 });

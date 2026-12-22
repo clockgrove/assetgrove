@@ -1,7 +1,8 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,6 +23,7 @@ import { writeRun } from "../../src/loop.ts";
 import type { RunRecord, StagedCandidate } from "../../src/loop.ts";
 import {
   DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
   readDigitalSourceType,
   readMarkedModels,
 } from "../../src/metadata.ts";
@@ -180,24 +182,24 @@ function cases(): Record<string, () => Omit<TargetWrite, "targetDir">> {
 const BASE: Record<string, Record<string, string>> = {
   "embedded provenance": {
     "assets/source/fern/shelter.png":
-      "7a9eba1529a12f7d9ff1745c9fd39feac6490081edd369cdd852b8f7bfecab18",
+      "eae29499d87e74eb3220cb196396ece765051c893484ecc55d1063f51b879b35",
     "assets/manifests/fern/shelter.json":
-      "ad2a07c7f76d56c77f0b74d76a66a0e10cd02937508288ab8d1d7ab480d38187",
+      "74e42563b62f23b78323fd4f6f907a1f61cc76f35e104565b83b02501f8e7733",
   },
   "provenance beside the media": {
     "assets/source/fern/shelter.png":
-      "7a9eba1529a12f7d9ff1745c9fd39feac6490081edd369cdd852b8f7bfecab18",
+      "eae29499d87e74eb3220cb196396ece765051c893484ecc55d1063f51b879b35",
     "assets/source/fern/shelter.png.provenance.json":
       "69ba466f7b597a2e4b4e9bbafeec1e89e7c8843ba6408438d5898a1a50d2699b",
     "assets/manifests/fern/shelter.json":
-      "945c47aeb2885fc73b88baa80a0c2b7140e97b1f34f5d48f5a1d48f6b1d90319",
+      "e770445618e3a9a3caa9a060d61a1490699989407fb6a0d6138ce391787aca04",
   },
   "3d with sidecars and a provenance path": {
     "characters/fox/fox.eyes.png":
-      "5776c2fcd01c9eafa29183ae58dd1b2bc8e30c8d1c1b53af59030f5a1c5b3c24",
-    "characters/fox/fox.glb": "f31f2b4b295278a9310da3b9562a54c2791e796837f470246c57898f946baf16",
+      "ab0c481cf022d98577c408dea3099b6be87187c2ce25937b00a7d160e4e94306",
+    "characters/fox/fox.glb": "830d5d02aebcdf9db8e0f17894c23e7f5a388bc5831b8958126ec1904d127fd9",
     "characters/fox/manifest.json":
-      "30e4d819102d39457e5910fc938df606ff8b3918dbd6086895e8a153ca62ac06",
+      "31d89ca5c905719f338c40992c83bf1148759f33f7ac03406d875f3a1b455c5f",
     "characters/fox/provenance.json":
       "c079a6364f9a15eaf50a2da1fca7f6df319f722b31a329c9f607a1d953e601fb",
   },
@@ -322,7 +324,30 @@ test("the default manifest omits review state", async () => {
   assert.equal(manifest.review, undefined);
 });
 
+test("configured signing covers a preset PNG even when the GLB has no sidecars", async () => {
+  await useSigning();
+  const write = cases()["3d with sidecars and a provenance path"]!();
+  delete write.output.sidecars;
+  const content = embedDigitalSourceType(
+    SIDE,
+    "image/png",
+    DIGITAL_SOURCE_TYPES.generated,
+    provenance,
+  );
+  const preset: HandoffPreset = {
+    name: "ext:image",
+    optionsSchema: z.strictObject({}),
+    write: async () => [{ path: "fox.png", content }],
+    check: async () => [],
+  };
+  write.profile.handoff = [{ preset: "manifest" }, { preset: preset.name }];
+  const registry = { presets: new Map([...PRESETS, [preset.name, preset]]) };
+  const result = await writeToTarget({ ...write, registry, targetDir: await target() });
+  assert.deepEqual(result.contentCredentials?.files, ["fox.png"]);
+});
+
 test("existing fixtures produce byte-identical manifests through the manifest preset", async () => {
+  await useSigning();
   for (const [name, make] of Object.entries(cases())) {
     const implicit = await target();
     await writeToTarget({ ...make(), targetDir: implicit });
@@ -354,23 +379,8 @@ test("a spec with an action but no facing is refused before anything is written"
   assert.deepEqual(await readdir(dir), []);
 });
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  return callCli(args, { process: true, cwd: root, env: process.env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

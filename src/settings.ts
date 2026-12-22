@@ -326,7 +326,7 @@ export interface Settings {
     /** Cuts measured on the developer's own decisions routes, keyed `<adapter>:<model>`. */
     cuts: NonNullable<NonNullable<SettingsFile["promptPolicy"]>["cuts"]>;
   };
-  /** The C2PA signing certificate chain and key files; absent, a development certificate signs. */
+  /** The C2PA signing certificate chain and key files; absent, hand-off skips signing. */
   contentCredentials?: NonNullable<SettingsFile["contentCredentials"]>;
   confirmedBy: NonNullable<SettingsFile["confirmedBy"]>;
   /** The `storage` block (docs/storage.md): the store's address and each repository's visibility. */

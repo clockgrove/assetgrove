@@ -10,6 +10,7 @@
  */
 import { InputError } from "../errors.ts";
 import type { Raster } from "./raster.ts";
+import { checkPixelCount } from "./size.ts";
 
 /** Whether a file's media type, as its signature names it, is one `decodeHeif` reads. */
 export function isHeif(mediaType: string): boolean {
@@ -84,6 +85,13 @@ export function heifProfile(bytes: Uint8Array, name: string, maxIccBytes: number
 
 export async function decodeHeif(bytes: Uint8Array, name = "image"): Promise<Raster> {
   return withPrimary(bytes, name, (libheif, handle) => {
+    checkPixelCount(
+      {
+        width: libheif.heif_image_handle_get_width(handle),
+        height: libheif.heif_image_handle_get_height(handle),
+      },
+      name,
+    );
     const decoded = libheif.heif_js_decode_image2(
       handle,
       libheif.heif_colorspace.heif_colorspace_RGB,

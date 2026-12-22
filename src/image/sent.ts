@@ -26,8 +26,9 @@ import {
   withoutMetadata,
 } from "./file-metadata.ts";
 import { isHeif } from "./heif-decode.ts";
-import { encodePng } from "./raster.ts";
+import { encodeReferencePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
+import { checkPixelCount, imageSize } from "./size.ts";
 
 /** The JPEG quality decoded pixels go on at. */
 const JPEG_QUALITY = 92;
@@ -40,7 +41,7 @@ const JPEG_QUALITY = 92;
  */
 export function encodeDisplayed(image: Raster): { bytes: Uint8Array; mediaType: string } {
   for (let i = 3; i < image.data.length; i += 4)
-    if (image.data[i] !== 255) return { bytes: encodePng(image), mediaType: "image/png" };
+    if (image.data[i] !== 255) return { bytes: encodeReferencePng(image), mediaType: "image/png" };
   return { bytes: new Uint8Array(jpeg.encode(image, JPEG_QUALITY).data), mediaType: "image/jpeg" };
 }
 
@@ -78,6 +79,7 @@ export async function sentImage(
     throw new InputError(
       `${name} is not an image of a type Assetgrove reads (${READ_IMAGE_TYPES.join(", ")})`,
     );
+  checkPixelCount(imageSize(file), name);
   let sent: { bytes: Uint8Array; mediaType: string } | undefined;
   if (isHeif(fileType) || (!asStored && exifOrientation(file, fileType) !== 1)) {
     sent = encodeDisplayed(await decodeAs(file, fileType, name));
@@ -142,7 +144,7 @@ export function leaving<R extends LoadedReference>(ref: R): R | Promise<R> {
   if (!READ_IMAGE_TYPES.includes(type)) return ref;
   const from = (sent: SentImage): R =>
     sent.bytes === ref.bytes ? ref : { ...ref, bytes: sent.bytes, mediaType: sent.mediaType };
-  return isHeif(type)
-    ? sentImage(ref.bytes, ref.path, { asStored: true }).then(from)
-    : from(withMark(ref.bytes, type, ref.path));
+  if (isHeif(type)) return sentImage(ref.bytes, ref.path, { asStored: true }).then(from);
+  checkPixelCount(imageSize(ref.bytes), ref.path);
+  return from(withMark(ref.bytes, type, ref.path));
 }

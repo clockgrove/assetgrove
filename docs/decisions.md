@@ -283,7 +283,7 @@ The release gate's licence windows ([transform.md](transform.md#the-release-gate
 - **The library review record** (`<assetId>.review.json`). A version listing the media's sha256 with a `provenanceSha256` must list this file's sha256.
 - **The run record** (`run.json`). A candidate staging the media's sha256 must have this record as its provenance.
 
-Every record Assetgrove writes beside media also carries `binding`: `mediaSha256` (the exact bytes) and `recordSha256` (the record without `binding`). Hand-off binds last, after the mark and content credentials rewrite the file. A binding is a pair of digests, not a signature.
+Every record Assetgrove writes beside media also carries `binding`: `mediaSha256` (the exact bytes) and `recordSha256` (the record without `binding`). Hand-off binds last, after the mark and any content credentials rewrite the file. A binding is a pair of digests, not a signature.
 
 **Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
 
@@ -1266,6 +1266,11 @@ Operations are declared once, by name and parameter schema, in `src/transform/op
 - Provenance chains steps by pixel hashes, so intermediate images are never encoded. Sources and written files also record their file SHA-256. The record holds no time, so reruns are byte-identical.
 - WebP output is lossless VP8L from an in-house encoder: it is deterministic and needs no native dependency.
 
+### Raster size and compression
+
+- Before decoding, reject images declaring more than 67,108,864 pixels. Even a tiny compressed file can require hundreds of megabytes as RGBA. Planning applies the same cap to the entire output, including all frames in a strip, before any provider call.
+- For shipped PNGs, `pngjs` chooses a filter per row to compress repeated patterns while preserving every RGBA byte. If the result exceeds 1.25 times the size with `pngjs` defaults, use the default encoding. Model inputs keep their own encoding because the call journal hashes the bytes.
+
 ### The image XMP writer stays hand-written
 
 The marking module (`src/metadata.ts`) writes the IPTC digital source type and model names (`AISystemUsed`) with its own XMP writer. It writes PNG (`iTXt`), JPEG (APP1) and WebP (`XMP ` chunk). The prompt is never written.
@@ -1284,15 +1289,15 @@ The marking module (`src/metadata.ts`) writes the IPTC digital source type and m
 - glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`. To preserve exact numbers and unknown GLB chunks, we mark only JSON with Node's raw number tokens and copy subsequent chunks unchanged.
 - `writeKtx2Container` writes with `ktx-parse` (2.0.0) and then sets each key-value entry's length from its bytes, so an entry of 256 bytes or more reads back whole whatever length the writer put there; `ktx-parse` reads correctly.
 
-C2PA content credentials are written beside these marks ([below](#c2pa-content-credentials-on-the-cais-webassembly-sdk)).
+[C2PA credentials](#c2pa-content-credentials-on-the-cais-webassembly-sdk) are optional.
 
 ### C2PA content credentials on the CAI's WebAssembly SDK
 
-Hand-off signs a C2PA manifest into every PNG, JPEG and WebP it writes, and reads each back (`src/credentials.ts`; [disclosure.md](disclosure.md#content-credentials)).
+With [`contentCredentials`](settings.md#content-credentials) configured, hand-off signs and reads back a C2PA manifest for each supported file (`src/credentials.ts`, [disclosure.md](disclosure.md#content-credentials)).
 
 - **SDK: `@contentauth/c2pa-wasm`** 0.15.3, the Content Authenticity Initiative's WebAssembly build of c2pa-rs. The official `@contentauth/c2pa-node` downloads a native binary in `postinstall`, which CI's `--ignore-scripts` install skips.
 - **A shim.** The SDK reads through the browser's `FileReaderSync`; `src/credentials.ts` supplies one over in-memory bytes.
-- **Development certificate.** `pkijs` 4.0.1 and `asn1js` 4.1.0 create a development CA and ECDSA P-256 signer under `<stateDir>/content-credentials/` when the settings' `contentCredentials` ([settings.md](settings.md#content-credentials)) name none. Readers report it valid but untrusted.
+- **Signing is opt-in.** A local development certificate adds bytes without establishing trust. Without configured credentials, keep the marks and provenance and add no manifest. Existing signatures still undergo verification.
 - **Byte stability.** Each signature is new, so a hand-off keeps the file at its destination when it validates and names the same bytes, claim and certificate.
 - c2pa-rs has no handler for glTF, GLB or KTX2; those keep only the XMP marks.
 - **The independent reader.** No second C2PA implementation installs without a native binary. So `test/fixtures/c2pa-reader.ts` verifies with exiftool, `cbor2` and `node:crypto`: the signature, the chain, the assertion hashes and the data hash. It shares `cbor2` with `src/cose.ts`, whose bytes are pinned separately.
@@ -1350,6 +1355,7 @@ The `tiled` preset writes and reads its `.tsx` with `fast-xml-parser` 5.12.1 (MI
 ### Aseprite files are parsed by `ase-parser`, composited by us
 
 `stage-source` reads an editable Aseprite file and renders its frames as a strip. `ase-parser` 0.0.19 (MIT, no dependencies) reads the header, layers, cels, tags and palette.
+The typed `ase-parser` API parses all frames at once. Assetgrove reads the canvas width and height beside the magic number first so it can reject oversized canvases before decoding.
 
 No maintained library composites Aseprite frames, and the Aseprite tools are a native binary. So layer compositing in `src/source/aseprite.ts` is written here, for the normal blend only. A layer with another blend mode, or a visible group with its own blend mode or partial opacity, is refused rather than drawn wrongly. A hidden layer is not drawn.
 
@@ -1359,7 +1365,7 @@ The selected frames carry their durations and the tag's direction through hand-o
 
 The WAV master carries the AI mark as XMP in a `_PMX` chunk. `wavefile` 11.0.0 (MIT, no dependencies, no native code) reads and writes the WAV and that chunk.
 
-wavefile drops chunks it does not know, notably a vendor's `C2PA` chunk, and no maintained library keeps unknown WAV chunks. So `src/metadata.ts` scans the input's top-level chunks, appends each `C2PA` chunk after wavefile's write and fixes the RIFF size. The same scan tells the credentials path a source WAV carries a vendor manifest, which becomes a `componentOf` ingredient.
+wavefile drops chunks it does not know, notably a vendor's `C2PA` chunk, and no maintained library keeps unknown WAV chunks. So `src/metadata.ts` scans the input's top-level chunks, appends each `C2PA` chunk after wavefile's write and fixes the RIFF size. The same scan tells the credentials path a source WAV carries a vendor manifest, which becomes a `componentOf` ingredient when signing.
 
 ### Audio is measured by the `@audio/loudness` family and resampled by libsamplerate
 
@@ -1374,7 +1380,7 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 
 - **Encoder: `@audio/encode-ogg`** 1.3.2 (MIT). Its WebAssembly is libvorbis and libogg (BSD-3-Clause), recorded as `OGG_ENCODER_LICENSE` and on each Ogg's `encodedBy`. It carries no LGPL code; `wasm-media-encoders` also ships an LGPL MP3 build. libvorbis picks a random stream serial. So `src/audio/ogg.ts` sets it from the sample hash and recomputes the page CRCs, keeping renditions deterministic.
 - **Vorbis comments are hand-written.** `@audio/encode-ogg/meta` writes only a fixed tag set and drops other fields, `music-metadata` only reads, and `node-taglib-sharp` is LGPL. So `src/audio/vorbis-comments.ts` replaces the comment packet (keeping the vendor string and other fields), re-laces the headers and re-CRCs the audio pages (RFC 3533, Vorbis I). The tests decode every Ogg with `@wasm-audio-decoders/ogg-vorbis` 0.1.20.
-- **C2PA sidecar.** c2pa-rs has no Ogg handler, so the manifest is a sidecar signed with `no_embed`. It binds the Ogg through Assetgrove's signed assertion `org.clockgrove.assetgrove.input`, whose sha256 must equal the Ogg's (`readSidecarCredentials`).
+- **C2PA sidecar.** c2pa-rs has no Ogg handler, so configured signing produces a sidecar signed with `no_embed`. It binds the Ogg through Assetgrove's signed assertion `org.clockgrove.assetgrove.input`, whose sha256 must equal the Ogg's (`readSidecarCredentials`).
 - Core never decodes an Ogg it writes: checks judge the master.
 
 ### Audio hand-off contract and web renditions: Opus through `@audio/encode-opus`, AAC through a pinned tool
@@ -1385,7 +1391,7 @@ The audio operations ([transform.md](transform.md#audio)) use libraries for ever
 - **So AAC-LC is FFmpeg's native encoder as the core tool `audio:ffmpeg`.** Core runs the executable `audio.ffmpeg` names (unset: `ffmpeg` on PATH) through the tool runner (`src/extension/tools.ts`), tying the approval to its sha256. Assetgrove ships and downloads no binary, and never uses `libfdk_aac`.
 - The master reaches FFmpeg on stdin, so one approval holds for every sound. `-fflags +bitexact`, `-map_metadata -1` and `-movie_timescale 48000` make the bytes repeatable.
 - **AAC padding** is read with `mp4box` 2.6.0 from the edit list.
-- **AAC mark.** The XMP packet goes in a top-level `uuid` box appended after the audio. An earlier packet becomes a `free` box of the same size, so chunk offsets hold. `@contentauth/c2pa-wasm` embeds the C2PA manifest.
+- **AAC mark.** The XMP packet goes in a top-level `uuid` box appended after the audio. An earlier packet becomes a `free` box of the same size, so chunk offsets hold. When signing is enabled, `@contentauth/c2pa-wasm` embeds the C2PA manifest.
 - The FFmpeg tests skip without `ffmpeg` on PATH.
 - **Rendition sidecars** are `<file name>.c2pa` (`theme.ogg.c2pa`): two renditions never share one.
 

@@ -31,6 +31,7 @@ import {
   createRaster,
   decodeImage,
   encodePng,
+  encodeReferencePng,
   getPixel,
   opaqueBox,
   parseHex,
@@ -598,8 +599,9 @@ export async function importSheet(
     ids,
     frame,
   );
-  const contact = embedDigitalSourceType(encodePng(contactRaster), "image/png", digitalSourceType);
-  await writeFile(join(importDir, CONTACT_FILE), contact);
+  const markedContact = (encode: typeof encodePng) =>
+    embedDigitalSourceType(encode(contactRaster), "image/png", digitalSourceType);
+  await writeFile(join(importDir, CONTACT_FILE), markedContact(encodePng));
 
   const record: ImportRecord = {
     ...(origin && { origin }),
@@ -656,13 +658,21 @@ export async function importSheet(
     calls: [],
   };
 
-  const contactRef: LoadedReference = {
-    role: "contact sheet",
-    path: CONTACT_FILE,
-    mediaType: "image/png",
-    bytes: contact,
-    sha256: sha256(contact),
-  };
+  // Paid calls hash the original marked encoding. Manual imports only need the disk copy.
+  let reference: LoadedReference | undefined;
+  function contactRef(): LoadedReference {
+    if (!reference) {
+      const bytes = markedContact(encodeReferencePng);
+      reference = {
+        role: "contact sheet",
+        path: CONTACT_FILE,
+        mediaType: "image/png",
+        bytes,
+        sha256: sha256(bytes),
+      };
+    }
+    return reference;
+  }
   const grouped = (): Grouping => ({
     status: "proposed",
     families: [],
@@ -681,7 +691,7 @@ export async function importSheet(
             caller,
             record: lock,
             references,
-            candidate: contactRef,
+            candidate: contactRef(),
             describe: `a numbered contact sheet of ${ids.length} frames of one character${options.spec?.animationFamily ? `, from its "${options.spec.animationFamily}" animation` : ""}`,
             settings,
             edges: style.edges,
@@ -692,7 +702,7 @@ export async function importSheet(
       },
       async () => {
         if (propose)
-          grouping = await proposeGrouping(propose.call, contactRef, propose.references ?? [], {
+          grouping = await proposeGrouping(propose.call, contactRef(), propose.references ?? [], {
             frameIds: ids,
             subject: options.subject ?? options.assetId,
             ...(propose.subjectDescription !== undefined && {

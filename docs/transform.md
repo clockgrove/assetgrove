@@ -17,6 +17,7 @@ assetgrove ops --json
 ```
 
 - When `--out` has an extension, it is the single output, and the extension must match the output's format. Otherwise `--out` is a directory and each output is `<name>.<extension>` there.
+- A header declaring more than 67,108,864 pixels exits 2 before decoding. The error gives the dimensions and limit.
 - An input keeps its format when an engine can encode it; JPEG is written as PNG unless a `convert` step says otherwise.
 - Outputs are named after the source: `slice` adds `-f001`, `-f002`…, `renditions` adds `@1x` and `@2x`, `join` adds `-strip` or `-sheet`.
 - The provenance record goes beside the output as `<out>.provenance.json`, or `<dir>/provenance.json`.
@@ -120,7 +121,7 @@ assetgrove rendition --recipes .assetgrove/recipes --recipe icon \
 }
 ```
 
-The Ogg carries the AI mark as Vorbis comments and its C2PA credentials as a sidecar, `<stem>.c2pa` ([disclosure.md](disclosure.md#content-credentials)). The output's `contentCredentials` names the sidecar, its sha256 and the signer. A rebuild keeps a sidecar that still holds for the same bytes and certificate. A preview signs nothing: it reports the sidecar's sha256 only when the one already in `<out>/<digest>/` still holds.
+The Ogg carries the AI mark as Vorbis comments. With `contentCredentials` configured, it also gets a C2PA sidecar, `<stem>.c2pa` ([disclosure.md](disclosure.md#content-credentials)). The output's `contentCredentials` names the sidecar, its sha256 and the signer. A rebuild keeps a sidecar that still holds for the same bytes and certificate. A preview signs nothing: it reports the sidecar's sha256 only when the one already in `<out>/<digest>/` still holds.
 
 ## Delivery sets from exact library versions
 
@@ -194,7 +195,7 @@ A recorded generation call sets `trainedAlgorithmicMedia`. Deterministic operati
 
 Assetgrove never infers `digitalCreation`. Declare a source type with `--digital-source-type <code or URI>`; provenance records the declaration and who made it. Without one, provenance records `undeclared` and the file gets no source type. Staging and previews still work, but writes into a target, hand-offs and packages refuse an undeclared asset.
 
-Writing the mark is an `embed-digital-source-type` step with identical input and output pixel hashes. Operations never sign. Hand-off adds C2PA credentials, and `rendition` signs an Ogg's sidecar ([disclosure.md](disclosure.md#content-credentials)).
+Writing the mark is an `embed-digital-source-type` step with identical input and output pixel hashes. Operations never sign. With signing enabled, hand-off adds C2PA credentials, and `rendition` signs an Ogg's sidecar ([disclosure.md](disclosure.md#content-credentials)).
 
 ## Engines
 

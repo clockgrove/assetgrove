@@ -114,6 +114,7 @@ test("named recipe reproduces exact output bytes and records pinned source, reci
 test("parameter, source and engine version changes each select a new identity", async () => {
   const f = await fixture();
   const original = await buildRendition({ ...f.options, preview: true });
+  assert.equal(rasterEngine.version, "1.3.0");
   const version = await buildRendition({
     ...f.options,
     preview: true,

@@ -1,3 +1,4 @@
+import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -279,6 +280,18 @@ test("a page shared with a person's sprite marks the combined source type and ev
   assert.equal(readMarkedModels(page, "image/png"), "scripted");
 });
 
+test("an oversized indexed page retains its pixel limit error", async () => {
+  const target = await dir();
+  const pick = () => writeToTarget(handoff(target, "walk", 10, 16, { maxSize: 64 }));
+  await pick();
+  const path = join(target, "atlas/sprites-0.png");
+  const page = await readFile(path);
+  page.writeUInt32BE(8192, 16);
+  page.writeUInt32BE(8193, 20);
+  await writeFile(path, page);
+  await assert.rejects(pick(), /8192x8193.*67108864/u);
+});
+
 test("a page whose pixels no longer match the index is refused, not repacked", async () => {
   const target = await dir();
   await writeToTarget(handoff(target, "walk", 10, 16, { maxSize: 64 }));
@@ -384,6 +397,7 @@ test("a KTX2 page whose used area is not a multiple of 4 is padded and decodes w
 });
 
 test("the index records the sha256 of each PNG and KTX2 page as written, after signing", async () => {
+  await useSigning();
   const target = await dir();
   const result = await writeToTarget(
     handoff(target, "walk", 10, 16, { maxSize: 64, formats: ["png", "ktx2"] }),

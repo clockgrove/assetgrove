@@ -10,7 +10,7 @@ import {
   readDigitalSourceType,
 } from "../metadata.ts";
 import { InputError } from "../errors.ts";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeImage, encodePng, encodeReferencePng } from "../image/raster.ts";
 import { keyFreeEnv, redact } from "../redact.ts";
 import { sha256, sniffMediaType } from "../request.ts";
 import type {
@@ -134,7 +134,7 @@ export const materialEngine: ImageEngine = {
               } else {
                 if (!context.materialCall)
                   throw new InputError("model-assisted material recipe requires a budgeted Caller");
-                const source = encodePng(item.raster);
+                const source = encodeReferencePng(item.raster);
                 const result = await context.materialCall.image(
                   `material-${channel}`,
                   `Derive an aligned ${channel} material map. Preserve every frame pose and alpha. ${channel === "normal" ? "Encode tangent-space +Y normals in normalized RGB." : "Encode scalar grayscale [0,1]."} Only these named light sources may emit: ${(params["lightSources"] as string[]).join(", ") || "none"}. Method version: ${params["version"]}.`,

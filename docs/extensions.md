@@ -227,7 +227,7 @@ A kind without the matching hook refuses `--propose-labels` or `--labels` (exit 
 
 ## Engine presets
 
-A preset's async `write(ctx, options, read)` returns files, each `{ path, content, mark? }` relative to the target. Core writes them with the hand-off the person confirms. A path outside the target, in `.git`, in the settings or state, or named by the validator, exits 2 `invalid_input` and nothing is written. Core reads the files back through `check`, marks and signs any image, and lists them under `handoff` (`{ preset, files }`).
+A preset's async `write(ctx, options, read)` returns files, each `{ path, content, mark? }` relative to the target. Core writes them with the hand-off the person confirms. A path outside the target, in `.git`, in the settings or state, or named by the validator, exits 2 `invalid_input` and nothing is written. Core reads the files back through `check` and lists them under `handoff` (`{ preset, files }`). It marks the images and signs them when configured.
 
 `read(path)` reads a target file as it is before the hand-off: its bytes, or `undefined`. The media this hand-off writes is in `PresetContext.mediaBytes`.
 
@@ -236,7 +236,7 @@ Optional members:
 | Member                         | What                                                                                                                                                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mark` on a file               | `{ digitalSourceType, models }` for an image holding other hand-offs' pixels, such as a shared atlas page. It may not disclose less than this hand-off's own mark.                                 |
-| `seal(files, options)`         | Called with the signed files; returns the same paths in order, so a file can record another's checksum.                                                                                            |
+| `seal(files, options)`         | Called after marking and optional signing. Returns the same paths in order, so a file can record another's checksum.                                                                               |
 | `warnings(ctx, options, read)` | Advisory lines, listed under `handoff[i].warnings` and printed as `warning: <preset>: <line>`. A throw fails the hand-off.                                                                         |
 | `usage(ctx, options, read)`    | Where the target's files refer to the asset a pick replaces, for the replacement preview. `ctx.cache` persists under `<stateDir>/cache/usage/`. A throw shows `usage unknown`.                     |
 | `doctor(ctx, options, read)`   | Read-only hygiene findings `{ code, path, line?, problem, correction }` for `assetgrove doctor --profile <profile.json>`. A throw shows `doctor unknown`.                                          |

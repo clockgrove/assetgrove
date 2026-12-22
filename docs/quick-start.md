@@ -124,7 +124,7 @@ Compare the candidates in the run directory's `contact.png` and pick one:
 npx assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target . # timed-run: pick
 ```
 
-`pick` writes the image, its manifest (the file your game reads), its provenance (model, prompt, cost) and its card (the asset's library page). Its review is pending until a person runs `npx assetgrove approve`. It warns that the content credentials use Assetgrove's local development certificate; name your own before release ([settings.md](settings.md#content-credentials)).
+`pick` writes the image, its manifest (the file your game reads), its provenance (model, prompt, cost) and its card (the asset's library page). Its review is pending until a person runs `npx assetgrove approve`. Signing is off unless you configure a certificate and private key ([settings.md](settings.md#content-credentials)).
 
 ## 7. Open it in Godot, and commit
 
