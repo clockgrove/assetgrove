@@ -77,6 +77,7 @@ test("anonymous access allows only reads and refuses push before contacting the 
     list: "unsupported",
     remove: "unsupported",
     share: "unsupported",
+    upload: "unsupported",
   });
   assert.equal((await p.run(["storage", "push"])).error?.code, "storage_denied");
   assert.deepEqual(p.requests, []);

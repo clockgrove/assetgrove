@@ -318,6 +318,7 @@ test("storage whoami names a file store's identity, auth and each operation's st
     "put",
     "remove",
     "share",
+    "upload",
   ]);
 });
 

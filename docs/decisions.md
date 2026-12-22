@@ -216,7 +216,7 @@ Prune binds confirmation to a saved report and shows the store, count, bytes and
 
 A store explicitly selects one [credential source](storage.md#store-credentials) its adapter accepts. This prevents accidental fallback to ambient credentials. Explicit inputs name variables read at each call. Only a selected profile or platform identity opts into the corresponding SDK's credential sources, which `settings check` lists. S3 identity refuses even a confirmed `AWS_PROFILE` because it would change the SDK’s credential precedence. GroveStore and the SDK own renewal so Assetgrove never needs to persist a token.
 
-GroveStore's Azure and Google Cloud adapters can read, write and check objects. Commands requiring listing, removal or sharing refuse those stores before transfer to avoid partial work.
+On Azure and Google Cloud stores, Assetgrove reads, writes and checks objects. Commands requiring listing, removal or sharing refuse those stores before transfer, because they have been tested against stand-ins only.
 
 - A store decides where private media goes and whose credential sends it, so only a person adds or changes one: `settings change` with a store exits 8 for an agent, and delegation never answers it.
 
