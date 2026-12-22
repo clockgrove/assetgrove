@@ -1313,7 +1313,7 @@ The `tiled` preset writes and reads its `.tsx` with `fast-xml-parser` 5.12.1 (MI
 
 No maintained library composites Aseprite frames, and the Aseprite tools are a native binary. So layer compositing in `src/source/aseprite.ts` is written here, for the normal blend only. A layer with another blend mode, or a visible group with its own blend mode or partial opacity, is refused rather than drawn wrongly. A hidden layer is not drawn.
 
-The selected frames carry their durations and the tag's direction through hand-off. A spec's explicit `frames.durationMs` overrides the source, but a profile default cannot override the artist's timing. Aseprite JSON writes the tag direction. Atlas animation lists express one cycle in playback order so a ping-pong strip can reuse its cells. A preset that loses timing or direction warns by name so the developer knows which export to change.
+The selected frames carry their durations and the tag's direction through hand-off. A spec's explicit `frames.durationMs` overrides the source, but a profile default cannot override the artist's timing. The library version records the effective frame layout and projects it into the card lock so a new SpriteFrames resource can rebuild earlier families even after a timing-only edit. Aseprite JSON writes the tag direction. Atlas animation lists express one cycle in playback order so a ping-pong strip can reuse its cells. A preset that loses timing or direction warns by name so the developer knows which export to change.
 
 ### WAV is read and written by `wavefile`, plus a short scan for `C2PA` chunks
 

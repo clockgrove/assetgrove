@@ -45,6 +45,7 @@ import {
   requireDeclared,
 } from "./metadata.ts";
 import { KTX2_ENCODER, ktx2Texture, texturesOf } from "./image/ktx2.ts";
+import { imageSize } from "./model3d/scene.ts";
 import { decodeImage } from "./image/raster.ts";
 import { pixelHash } from "./transform/run.ts";
 import { InputError } from "./errors.ts";
@@ -832,9 +833,15 @@ async function handedOffFamilies(
     if (card.sha256 === undefined || card.resource === undefined) continue;
     const file = join(card.dir, card.resource);
     const content = await readFile(file).catch(() => undefined);
+    const layout = card.frames;
+    const size = layout && content && imageSize(content);
     families.set(name, {
       name,
       id: card.id,
+      ...(layout &&
+        size &&
+        layout.width * layout.count === size.width &&
+        layout.height === size.height && { frames: layout }),
       media: relativeRecordPath(last.targetDir, file),
       sha256: card.sha256,
       ...(card.action !== undefined &&
@@ -1730,7 +1737,9 @@ export async function commitTargetWrite(prepared: PreparedTargetWrite): Promise<
 function libraryVersionInput(prepared: PreparedTargetWrite): LibraryVersionInput {
   if (prepared.libraryInput) return prepared.libraryInput;
   const { write } = prepared;
+  const frames = write.spec.animationFamily && frameLayoutOf(write.output.fields);
   return (prepared.libraryInput = {
+    ...(frames && { frames }),
     mediaBytes: prepared.mediaBytes,
     provenance: prepared.provenance,
     ...(prepared.provenanceBytes !== undefined && { provenanceBytes: prepared.provenanceBytes }),
