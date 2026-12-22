@@ -1,216 +1,137 @@
 ---
 name: assetgrove
-description: Load when you need the Assetgrove CLI or its MCP server to plan, generate, import, check or transform game assets within a cost cap and stage the results, with QA and provenance, for a human to pick, including setting it up for a developer new to it, whether 2D art, sound (sfx, ambience, music) or 3D models (characters, props), or files the developer already has (stage-source, import, render-sprite); and for library work on picked assets (review, approval, storage levels, the credits report, delivery, disclosure, atlas checks). Lists every command with its options, what it spends and whether it writes into the target, plus the exit codes, environment, network hosts, the steps only a person takes and what a delegation lets an agent confirm.
+description: Makes, imports and checks game assets for a game project with the Assetgrove CLI or MCP server, under a spending cap, for a person to pick. Covers sprites and walk cycles, stills and icons, 3D characters and props, sound effects, ambience and music, from a description, from photos or from files the person already has. Use when someone working on a game asks for art, animation, a model or a sound ("I need a walk cycle for my fox", "make some coin sounds", "turn these photos of my dog into a character"), wants a sprite sheet, sound or model they have or bought brought into the game, wants to compare, pick, change, approve or ship assets already made, or asks what an image cost or why it failed. Also use when the project has an .assetgrove folder. Not for images with no game or project behind them, for art drawn directly in code or SVG, or for editing game code that only loads assets.
+license: MIT
+compatibility: Needs Node 26 or later, Git and Git LFS. Paid steps need network access and a provider key.
 metadata:
   version: "1.0.0"
 ---
 
 # Assetgrove
 
-Assetgrove generates game assets through generation models and stages the ones that pass QA, with provenance, for a person to pick. It also imports sheets and files, checks animation and identity, and transforms media locally.
+Assetgrove generates game assets through AI models, or takes in files the person has, and stages the ones that pass its checks. A person picks, and Assetgrove writes the pick into the game with its provenance and cost.
 
-Run it as `npx @clockgrove/assetgrove@<version> <command>`, or as `assetgrove` (`pnpm exec assetgrove`) when the game pins it as a dev dependency.
+You do the work up to each choice; the person makes the choices.
 
-## Contract
+## Talking to the person
 
-- Pass `--json` to every command except `mcp`. Stdout is one JSON document with `ok`, `exitCode`, `command` and, on refusal, `error: { code, message }`. A spend-limit refusal also carries `error.limit`. Over MCP, `form` is `accepted`, `declined`, `cancelled`, `unanswered` (the person did not answer in time; ask again) or `unavailable` (no forms). If the form could not show every fact, the result carries `formUnshown`: tell the person those lines.
-- Logs go to stderr. A command prompts only when stdin and stderr are a terminal, never in an agent's shell: a command that needs a person exits 8.
-- `assetgrove --help` lists the commands. `assetgrove <command> --help` prints one command's usage and rules; with `--json`, its `usage` field holds the text. `--version` prints the version.
+- Short, plain messages that fit a phone. Say "the second one", "ready to choose from" and "checks", not `c2`, "staged", "QA" or a run id.
+- Move their request forward in the first reply: propose something concrete they can say yes to.
+- If something can't run, say so in a sentence, with the step that fixes it for them. Say what setup you changed. State only facts you measured.
 
-## The rule
+## Look first
 
-**Agents may plan, apply authorized plans, stage, generate and import, check, fix frames and run local operations. Dry-run every paid command first.** Assetgrove never marks anything approved. Hand the person the run or import directory and the candidate IDs instead.
+- **The project has `.assetgrove/profile.json`:** run `status`, free. It says where the last session stopped, so don't ask for a recap. Each of `openRuns` has its `previews` and a `next`: `pick` (show its candidates), `resume` (repeat its request; only missing calls are paid), `change-spec` (every candidate failed, and repeating replays them) or `wait`. `pickedRuns` are done. `holds` name what the person must clear, and `lessons` why earlier candidates failed. If it doesn't show work they remember, use `runs list` ([find earlier work](references/spend.md#find-earlier-work)).
+- **It does not:** the person is probably new. Follow [the first run](references/first-run.md) from their first message; it has a path for a picture, a file they have, and a character from photos. Someone who knows Assetgrove needs only [setup.md](references/setup.md).
+- **Something is missing or refused:** run `doctor`; `ready.fixes` lists the steps.
 
-Only a person:
+## How to call it
 
-- runs `approve`, `library adopt`, `card accept` and `write-families`;
-- sets a grouping's `status` to `confirmed`;
-- confirms spend, a pick or a write, or runs `assetgrove confirm`;
-- fixes an identity record that `identity-check` reports as disagreeing;
-- raises a cap or a spend limit. Never raise one; ask.
+Prefer the MCP server when connected: only its tools can show the person a form to answer. A tool is its command in snake case (`stage-source` is `stage_source`, `settings change` is `settings_change`, `pick --batch` is `pick_batch`), and an option is camelCase (`--work-item` is `workItem`). Harnesses add a prefix (`mcp__assetgrove__stage`): use the name yours lists. MCP has no dry-run option: call `estimate` with the command and its `args`.
 
-Headless settings are the operator's, never an agent's. An agent may call `pick` or start a [batch pick](#batch-picks). Only a person answers a confirmation prompt. Give them `error.confirmation.confirmCommand` exactly as printed to run from the same directory.
+On the command line, run `npx assetgrove <command> --json` (`pnpm exec assetgrove` with pnpm) where the game has it installed, else `npx -y @clockgrove/assetgrove@<version> <command> --json`, with `metadata.version` above unless the person named one. `confirm`, `keys` and `mcp` exist only there.
 
-### Delegation
+`assetgrove <command> --help --json` is exact for the installed version. Trust it over these.
 
-Only the developer sets `delegation` (`{by, scopes, note?}`), in the developer settings outside the repository. `settings change` cannot write it. `init`, `doctor` and `settings show` show it. Within a listed scope, the agent's own call answers a confirmation that would otherwise ask a person. Its record has method `delegated`, `delegatedBy`, `scope`, `client` and `selfReported: true`.
+## Make an asset
 
-- `pick`: `pick`, a turnaround pick and `pick_batch`. The pick must name its candidate (`--candidate`, or `candidate` in every batch entry), else exit 2. A pick with `--labels` is never delegated.
-- `spend`: Spend confirmations only. Every cap and limit still applies.
-- `command`: The exact hash of a gated command (a validator, a material command, a provider script, a pack tool), for that run only.
+1. **Look for something to reuse** with `ls asset://<name>/by-subject/` (`<name>` is the profile's `name`) and any asset search tool you have. Show near matches first.
+2. **Write the spec**, a small JSON file such as `{"kind": "still", "assetId": "fern", "animationFamily": "idle"}`. The [table below](#what-to-read) names the reference for each kind.
+3. **Dry-run it.** It is free, needs a declared provider but no key, and names most mistakes. `stage` makes most kinds; the reference says when another command does.
 
-`approve`, `library adopt`, `card accept`, `write-families`, a borderline prompt-policy clearance and `settings change` are never delegated. See [docs/settings.md](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#delegation).
+   ```sh
+   assetgrove stage --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --dry-run --json
+   ```
 
-Codex cloud tasks confirm through [GitHub approval](references/github-approval.md).
+4. **Tell the person in one line** what they will get and the most it can cost (`forecastUsd`).
+5. **Run it for real.** Over MCP, their form is the yes, so don't ask in chat as well. Exit 8 means it still needs them: see [Exit codes](#exit-codes).
+6. **Say what came back:** how many passed, why others failed, and what those cost (`unusableSpend`).
+7. **Show them every candidate**, as the next section says.
+8. **They pick.** First [check the pick can go through](references/pick-and-review.md#before-you-ask-for-a-choice) and say what "in the game" will mean. Then call `pick --run <runDir> --target <game>`; the form, or `confirm`, records their choice. For several runs, call `pick_batch` once.
+9. **Say what was written and what is next.** A pick with the form's `final` on is approved too. Otherwise its review is pending until they `approve` it.
 
-## Packs
+## Show before you ask
 
-`assetgrove extensions add <name>` installs the version core loads, proposes the settings change listing it (one confirmation, with caps and provider limits) and runs its setup. `assetgrove extensions setup <name>` reruns a pack’s setup. `assetgrove extensions` shows each download’s size first.
+A pick form holds no pictures, and an image in a tool result reaches you, not the person. So before `pick`, look at each yourself, then put them in the chat:
 
-The `@clockgrove/assetgrove-godot` pack adds the hand-off presets `godot:sprite-frames`, `godot:tile-set`, `godot:gltf` and `godot:audio`, built by a pinned headless Godot. Its [assetgrove-godot](https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-godot/skills/assetgrove-godot/SKILL.md) skill describes them.
+1. Send each file in the result's `previews`, in order, with its `caption`, using whatever sends a file or image in your harness. If nothing can, give the full paths and wait until they have looked.
+2. With no `previews` in the result, send the run directory's `contact.png`, or the candidate files themselves (`c1.png`). That is normal for a first still, imports and variations.
+3. For an earlier session's run, `status` lists its `previews`.
+4. Say [which you would choose and why](references/pick-and-review.md#recommend-one), and name any `previewsSkipped`.
 
-## Suggested flow
+Send Assetgrove's own files, not a comparison you build: the form names them. On an iPhone, a `.usdz` turns in the chat; from Files it stands in the room.
 
-When a search MCP server is connected, use it to search the asset library for near matches before proposing a paid generation. Show the person what they could reuse.
+## What only the person decides
 
-### Pick up an existing project
+Call the tool, then let them answer. Never answer for them: don't run `confirm`, pipe in a yes or edit the settings.
 
-When the target already has `.assetgrove/profile.json`, run `status --json` first (the `status` tool). It is free and writes nothing, and it says where the last session stopped, so never ask the person for a hand-off prompt. Continue from what it reports:
+- **Spending:** it is their money, on their accounts.
+- **Picking** (`pick`, and a sheet's `grouping.json` before `write-families`): taste is theirs, and the pick is what ships.
+- **Approving** (`approve`, `library adopt`, `card accept`): it puts the asset in the game in their name.
+- **Raising a cap or limit, or clearing a hold** (`settings change`): caps exist to bound you.
+- **Changing the bible or an existing spec:** later assets follow it. The `bible` actions and `spec-edit` show the change and ask.
+- **Rejecting or marking a placeholder** (`review --reject`, `--placeholder`): only when they ask.
+- **Sharing or deleting for good** (`storage share`, `storage prune --apply`, `runs remove --apply`): it can't be undone.
+- **Keys:** never ask for one in chat, or read or write one.
 
-- `openRuns`: follow `next`. For `pick`, show the run's `previews` and `staged` candidate ids as [Before a pick](#before-a-pick) says. For `resume`, repeat the request. For `change-spec`, all candidates failed QA. Change the spec or start a new round because the same request replays the same answers. For `wait`, the run is still running.
-- `pickedRuns` lists the chosen candidate and `target` folder, even for a pick into another project.
-- `holds`: each open hold's `next` says which tool the person clears it with. Paid runs are refused until then; never acknowledge one yourself.
-- `lessons`: why each candidate was rejected (its failed check ids, or a person's reason under `sharedText`). `fixedBy` names the later picked run and the spec fields it changed; apply that change before restaging. `laterRuns` are only facts, not fixes.
-- `problems`: records that could not be read. Report them to the person.
+If their settings hold a `delegation`, your own call answers the scopes it lists and nothing else. Name the `candidate`, and still show the previews ([delegation](references/spend.md#delegation)).
 
-### Set up a target
+## What to read
 
-With a developer new to Assetgrove, follow [the first run](references/first-run.md) from their first message, before anything is installed: it orders what to check, say and ask. In a Claude cloud session, set up as [cloud sessions](references/cloud-session.md) says.
+Read the one file for the request: it has the steps and the commands' options.
 
-1. Run `doctor`; while `ready.now` is false, run `ready.fixes` in order. `init --preview` lists every change and writes nothing; `init` makes them. Its `steps` give the key recipe for their harness, `settings_change` for the caps, all provider `limits` and the settings step's `rates` (one confirmation), and `spend check`. A limit's `provider` is one of the `settings` step's `providerIds` (`vercel-ai-gateway` with no settings file). A paid command run before any provider is declared exits 2 `route_unavailable`; its `error.providerIds` are the ids to declare.
-2. Draft the bible with the person from `bibleQuestions`. Relay `providers` as given: its pages, limits, `receives`.
-3. `bible describe` the bible, write a brief, run `plan`, show the plan to the person, and `apply` it once they approve.
+| They ask for | Read |
+| --- | --- |
+| Setting up, or their first asset, with no `.assetgrove` folder | [first-run.md](references/first-run.md) |
+| A picture, icon or scene; a character's reference views from photos; a change to one picked | [images.md](references/images.md) |
+| A walk cycle, sprite sheet, missing directions, one bad frame | [animation.md](references/animation.md) |
+| A 3D character or prop | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
+| A sound effect, ambience or music | [sound.md](references/sound.md) |
+| A file they have or bought brought into the game | [own-files.md](references/own-files.md) |
+| Choosing, approving, commenting on or hand-editing an asset; getting it into Godot, Unity, Tiled or Three.js | [pick-and-review.md](references/pick-and-review.md) |
+| What things cost, caps, holds, an old run | [spend.md](references/spend.md) |
+| The game's look, a subject's description, a spec field | [style-bible.md](references/style-bible.md) |
+| What is in the library, what is stale or inconsistent | [library.md](references/library.md) |
+| Keeping media private, freeing disk, sharing a link, archiving runs | [storage.md](references/storage.md) |
+| Release files, resizing or converting, store AI disclosure | [deliver.md](references/deliver.md) |
+| Keys, settings, packs, the server | [setup.md](references/setup.md) |
+| Why it failed, with an error code you don't know | [exit-codes.md](references/exit-codes.md) |
+| What is sent where, or a blocked host | [network.md](references/network.md) |
+| Anything else, or a command by name | [commands.md](references/commands.md) |
 
-`--bible` is the target's `.assetgrove/art-direction/BIBLE.md`. `stage`, `generate-sheet`, `import` and `look-dev` also need reference images of the subject and, for 2D, a `perspective` sample. A bible fresh from `init` has neither: use `plan` and `apply` until the person adds them. See [generation knobs](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md).
+### Where you are running
 
-### Stage candidates
+Also read the file for your session, if one fits: [a Claude cloud session](references/cloud-session.md), [a Codex cloud task that must ask for a yes](references/github-approval.md), or [any task that can see a photo but has no file of it](references/photos-through-github.md).
 
-Write a `character-3d` or `prop-3d` spec from [3D specs](references/specs-3d.md).
+### Packs
 
-1. `stage --dry-run --json`: check the planned calls and the forecast. For `character-3d`, name each `plan.clips[]` family whose `delivery` is `map` (may come back missing) or `cannot` (will).
-2. `stage --json`. A paid run exits 8 `confirmation_required` until a person confirms its spend at a terminal. Give them `error.confirmation.confirmCommand`, then rerun.
-3. Report `unusableSpend`: rejected candidates' and missing clips' cost.
-
-### Change the bible or a spec
-
-Change BIBLE.md (a subject's description, moods, content limits, anchors, preset) and specs only with `bible subject --subject <name> --description <text>`, `bible moods --mood`, `bible content-limits --limit`, `bible preset`, `bible anchor add|remove` and `spec-edit --spec <file> --field <path> (--value <json> | --remove)` (MCP `bible`, `spec_edit`). Each returns the change and writes only after a person confirms (exit 8 until they run `confirmCommand`, then rerun); `--preview` returns it and writes nothing. Show the person the change. Never edit BIBLE.md, the identity lock or a spec by hand, or commit or push such a change before their yes.
-
-### Repair setup
-
-If `ASSETGROVE_CONFIG` names a missing file, `doctor`, `status` and `settings path` give the repair steps and required format line. Ask the developer to fix it before spending.
-
-For `lfs_required`, use `init --directory <project> --git-only` to add missing Git rules without replacing the profile or bible. Add `--preview` to inspect first.
-
-### Before a pick
-
-Forms hold no pictures, so just before `pick` or `pick_batch`, send the run result's `previews` in order, with their captions. `stage`, `look_dev` and `bible swatch` results list them: never build a comparison, contact sheet, before-and-after or swatch picture (no PIL or ffmpeg), and if one is missing, say so. An iPhone turns a `.usdz` in chat; from Files, it stands in the room at real size.
-
-New-image calls send the bible's `styleReferences`, up to the route's count. Never edit that list without the person. Suggest a refresh when approved art shows the look better. See [style references](https://github.com/clockgrove/assetgrove/blob/main/docs/style-references.md).
-
-### Make a subject's references from photos
-
-1. Ask for photos as [the first run](references/first-run.md#2-photos-of-each-subject) does. `turnaround --check-photos --json`, `--dry-run` first, reports each `missing` view; more are optional.
-2. Likewise `turnaround --json`. They `pick --run <run> --candidate <id>` (no `--target`), writing the bible's views and identity lock.
-3. Several subjects: confirm every check and sheet once with `spend_batch`, starting each before any pick, which rewrites the bible. After the picks, batch the 3D `stage` runs.
-
-Photos reach only the `turnaround` and `reference-view` providers. No policy judges images: what they show is the person's responsibility. See [turnaround](https://github.com/clockgrove/assetgrove/blob/main/docs/turnaround.md).
-
-### Fill a character's directions
-
-When `library check` reports `facing_missing`, run `fill-facings --dry-run --json` and show the person `steps`. A missing facing is mirrored from its opposite (free) or generated (paid). List a facing in the spec's `generateFacings` for a character with a one-sided feature. With a rigged `.glb` as the spec's `model` and a profile `camera`, generated facings are rendered from the model, free.
-
-Once they confirm the spend, run it: one import per direction. The person reviews each `grouping.json`, confirms it and runs `write-families`. Show them each direction's `handedness` reasons; a generated direction's are advisory. A mirror that would flip a one-sided feature of the identity lock fails (exit 5): rerun with that facing in `generateFacings`.
-
-Then check the set: `animation-qa --action <action> --subject <subject> --target <dir> --profile <profile.json>` (add `--bible` for identity). See [animation](https://github.com/clockgrove/assetgrove/blob/main/docs/animation.md#filling-a-direction-set).
-
-### Animation cycles
-
-`generate-sheet` draws a whole cycle as one sheet. `generate-sheet --technique video` animates the key pose with an image-to-video model, and needs the developer's approved FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH). Choose video when a character's sheets drift between frames, or for motion with many in-betweens; it costs more per accepted strip, so dry-run both. See [the video route](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#the-video-route).
-
-`render-sprite` draws a `.glb` at the profile's camera into a still or strip, free: [rendered sprites](https://github.com/clockgrove/assetgrove/blob/main/docs/rendered-sprites.md).
-
-### A four-legged 3D character
-
-When the provider's rig or clips fail a four-legged `character-3d` candidate, use the shared rig the package ships. In the target profile's `model3d`, set `rig` to `{ "template": "assetgrove:quadruped-plantigrade", "kind": "quadruped" }` and `gaits.walk` to `"assetgrove:quadruped-plantigrade-walk"`. For an animal that walks on its toes, name `assetgrove:quadruped-digitigrade` and `assetgrove:quadruped-digitigrade-walk` instead. No file is copied. `stage` then makes no provider rig or clip call, and `rig` re-rigs an existing model, free. See [the shipped rigs](https://github.com/clockgrove/assetgrove/blob/main/rig/README.md).
-
-### After a pick
-
-- `review` and `card edit` ask no confirmation: when asked, an agent may comment or reply with `review` and edit a card's person fields with `card edit`. Never run `review --reject` or `review --placeholder` unless told to.
-- `card describe <address> --propose` writes a suggestion without changing the card; check its `--dry-run` forecast first. Give the person the proposal path. They apply it with `card accept <proposal> --field description` and/or `--field labels`.
-- Every asset has a storage level, public < private < local, never looser than its origin's terms allow. `storage set`, `storage push` and `storage fetch` change it and move private media; `storage whoami` shows the store. See [docs/storage.md](https://github.com/clockgrove/assetgrove/blob/main/docs/storage.md).
-
-## Batch picks
-
-When several runs wait for a pick, send every run's `previews` and ask for every choice in one reply. Then call `pick_batch` once with every entry, `{run, candidate?, target?, profile?}`. The person confirms the one form. Never answer it yourself; only a `pick` delegation does, with every entry naming its `candidate`.
-
-- An entry whose candidate exactly matches a tracked version fails the batch: pick that run alone, where a person chooses the duplicate outcome.
-- A failing entry writes nothing for the whole batch; fix it and retry.
-- A validator that rejects an entry exits 6 `validator_rejected` after every entry is written.
-- When a write fails after shared `atlas-pack` pages were written, `unwrittenInAtlas` lists the entries to pick again.
-
-## Commands
-
-[The command reference](references/commands.md) lists every command with its options and MCP tool. Staging commands write under `.assetgrove/` in the working directory by default.
-
-Only these write into the target: `init`, `bible preset`, `pick`, `pick --batch`, `write-families`, `review`, `approve`, `card edit`, `card accept`, `library adopt`, `library rebuild`, `library labels` (with `--apply`), `storage set`, `storage fetch`, and `mcp` through the tools that serve them. `pick` of a turnaround run writes beside the bible.
-
-## Hand-off
-
-The target profile's `handoff` lists presets, applied in order at `pick` and `write-families`. Core's are `manifest` (default), `atlas-json`, `aseprite-json`, `atlas-pack`, `unity` and `tiled`; packs add their own. See [docs/handoff.md](https://github.com/clockgrove/assetgrove/blob/main/docs/handoff.md).
-
-- A `unity` or `tiled` hand-off whose file the developer changed in a part the preset owns exits 6 `handoff_check_failed` with a `conflict:` problem. Tell the person which part; they choose.
-- `atlas check` re-reads every committed `atlas-pack` atlas offline, so a game's CI can run it.
-- For a Three.js game, follow [docs/threejs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) to put a picked 3D model in a scene. Ask before adding a file or a dependency to their game.
-- Every library write rewrites the credits report (`credits.report.json`, `credits.report.md`) at the library root. `library check` reports a stale one (`credits_stale`).
-
-## Sound
-
-The audio kinds are `sfx`, `ambience` and `music`. Each is staged as a WAV master and checked for loudness, true peak and, where its spec declares a loop, its loop points. The profile's `audio.loudness` has no default: audio kinds are refused at plan until the person sets it, as `init`'s `audioQuestions` ask. The `audio` role's routes call Stability (`STABILITY_API_KEY`) and ElevenLabs (`ELEVENLABS_API_KEY`, and its SDK `@elevenlabs/elevenlabs-js` beside Assetgrove; a free tier is refused). With both configured, the person sets `roles.audio`. `stage-source` makes a sound the developer has (WAV, Ogg or M4A) a master with no model call. See [docs/audio.md](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md) and the [audio routes](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#audio-routes).
+Tile sets, icon families and Godot resources come from packs (`tiles`, `icons`, `godot`), which `extensions add <name>` installs after the person confirms. Each has its own skill, `assetgrove-<name>`; if yours doesn't list it, read it under `node_modules/@clockgrove/assetgrove-<name>/skills/`.
 
 ## Exit codes
 
-| Exit | Meaning                 | Codes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | success                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| 1    | internal error          | `internal_error`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| 2    | invalid input           | `invalid_input`, `not_ready`, `settings_invalid`, `key_tracked`, `git_required`, `lfs_required`, `format_unsupported`, `extension_unavailable`, `extension_refused`, `extension_conflict`, `route_unavailable`, `plan_changed`, `run_in_progress`, `command_refused`, `asset_id_reserved`, `asset_conflict`, `version_exists`, `version_changed`, `card_field_owned`, `provenance_mismatch`, `restricted_media_public`, `storage_level_looser`, `storage_unset`, `storage_failed`, `storage_pinned`, `storage_denied`, `storage_unauthenticated`, `storage_expired`, `storage_path_unsafe`, `github_approval_refused` |
-| 3    | spend refused           | `cap_refused`, `provider_limit_undeclared`, `provider_limit_mismatch`, `spend_hold`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 4    | provider error          | `provider_error`, `install_failed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| 5    | QA found nothing        | `qa_found_nothing`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| 6    | written output rejected | `validator_rejected`, `handoff_check_failed`, `library_check_failed`, `storage_checksum`, `storage_missing`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 7    | licence refused         | `license_refused`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 8    | a person must confirm   | `confirmation_required`, `confirmation_declined`, `github_approval_pending`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 9    | prompt refused          | `prompt_refused`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+With `--json`, decide on `exitCode` and `error.code`, never the message text.
 
-Decide on the exit and `error.code`, not the message.
+| Exit | What to do next |
+| --- | --- |
+| 0 | Read the result. `running: true` means it is still going: call `runs_result` with its `taskId` until it ends. |
+| 1 | Something broke, or a check disagreed. Report it. |
+| 2 | The request, setup or a file is wrong. Fix what the error names and call again. |
+| 3 | A cap, limit or hold stopped the spend. Say which (`error.limit`); offer fewer candidates. |
+| 4 | The provider failed or its key is missing. Check `doctor`'s `keySeen`, then repeat the request once: paid answers are kept. |
+| 5 | Nothing passed the checks. Say why and what it cost, change the spec or note, and forecast again. |
+| 6 | What was written was rejected. Read `error.problems`; on a `conflict:`, the person chooses which edit to keep. |
+| 7 | A licence or a supplier's terms forbid it. Say which; don't work around it. |
+| 8 | A person must answer. Give them `error.confirmation.confirmCommand` exactly as printed, to run in their own terminal from the same folder, then repeat the same call. If they declined, stop. |
+| 9 | The prompt names something protected. Describe the look in plain visual words. |
 
-- 1: also `identity-check` when a record disagrees or could not be checked (no `error`).
-- 3: the run's cap or a spend limit across runs, also when a dry-run forecast is over either.
-- 4: a missing key where a call needs one (`VERCEL_AI_GATEWAY_API_KEY`, or `TRIPO_API_KEY` for a 3D stage), or every candidate failed to generate.
-- 5: no candidate passed, or a check failed.
-- 6: a hand-off preset's check or the target's validator rejected what was written; `error.problems` lists each. Or `library check` found records that disagree. Or a stored file's bytes are wrong or missing.
-- 7: the provider's output grant, or a third-party origin's terms, do not allow the output. Nothing is written.
-- 9: the prompt text names a blocklisted artist, studio, game, character or person, or the prompt-policy model check refused it (`error.policy`). A blocklist refusal spends nothing; a model-check refusal, only that check. Describe the look in plain visual words. A borderline answer exits 8 with confirmation kind `policy`, which only a person clears. See [prompt policy](https://github.com/clockgrove/assetgrove/blob/main/docs/prompt-policy.md).
+## Gotchas
 
-A model-backed QA check (a vision verdict, identity flicker, holes, look-dev markings) filters only where it is measured stable on the run's model. Otherwise its reasons are advisory: marked `shadow`, never filtering a candidate or causing an exit 5. The run's `filtering: [{check, state, cause?}]` says which: `state` is `filtering` or `advisory`, and `cause` is `no-entry` or `model-differs`.
-
-## Environment
-
-- Node 26 or later is required.
-- `VERCEL_AI_GATEWAY_API_KEY` or `OPENROUTER_API_KEY`: the gateway's or OpenRouter's key. Not needed for `--dry-run` or `--provider-script`.
-- `TRIPO_API_KEY`: the Tripo key, for the 3D calls of a `character-3d` or `prop-3d` stage.
-- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`: the direct adapters' keys, read when the settings configure that provider. A provider's `keyEnv` renames its variable.
-- Keys come only from the server's environment, never the agent's shell; `docs/keys.md` in the repository has each harness's recipe.
-- `--provider-script <module>` answers every model call from a module whose default export is `{ image, vision }`. Its calls are free and unrecorded; `--cap` still applies.
-- Caps come from the developer settings: `caps.runUsd`, `caps.dailyUsd` (last 24 hours) and `caps.workItemUsd`. `--cap`, a run options file's `capUsd` and a command's own lower default may only lower the run cap; `capSource` names which applied. A profile's `spend.dailyLimitUsd` and `spend.workItemLimitUsd` lower the other two.
-- Quote spend and balances in the units Assetgrove reports: credits as credits, an `estimated` dollar figure only as a list-price estimate; never convert credits yourself.
-- Every paid call is recorded in `<stateDir>/spend.jsonl`. A call that would cross a cap exits 3. `--dry-run` shows the spend left under each.
-- A paid call to a provider whose settings entry declares no `limit` exits 3 `provider_limit_undeclared`. `spend check` compares declared limits with the provider's balance; `settings check` validates the settings.
-- Name the work item with `--work-item` or `ASSETGROVE_WORK_ITEM`. Without one, only the daily cap applies.
-
-## Network
-
-| Host                                                                         | Reached by                                                                                                                       |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ai-gateway.vercel.sh`                                                       | Paid commands (those `estimate` takes) whose routes are on the gateway. A `baseURL` on the gateway entry in the settings moves it. |
-| `openrouter.ai`, `api.openai.com`, `api.anthropic.com`, `api.stability.ai`, `api.elevenlabs.io` | Only operations the settings route to that adapter.                                                                              |
-| `api.tripo3d.ai`, and the download URL each Tripo task returns               | `stage` of a `character-3d` or `prop-3d` spec.                                                                                   |
-| Each gateway, OpenRouter or Tripo key                                        | `spend check` and `settings check`, to read the balance. Free.                                                                   |
-| `api.elevenlabs.io` (`GET /v1/user/subscription`)                            | When that provider is configured: `doctor`, the plan step of a request with a job routed to it (`--dry-run` too), and each call. |
-| Each provider with a pending cost lookup                                     | `spend reconcile`, and the start of each paid run. Free.                                                                         |
-| The store `storage.store` names (a Git address, or a `storage.stores` entry's URI host) | `storage push`, `storage fetch` and `storage share` (except `--list`) reach it; `storage whoami` of a git store touches nothing remote. |
-| The hosts a pack's setup names                                               | `extensions setup`.                                                                                                              |
-| `api.github.com`                                                             | `githubApproval` confirmations.                                                                                                  |
-| The download origin of each listed pack's setup (`HEAD`, such as `huggingface.co`, `github.com`) | `doctor` without `--offline`, when a listed pack declares them. Free. |
-
-Nothing else reaches a host. `--provider-script` reaches none. `pick` and `write-families` run the target's validator command locally.
+- **A fresh bible has no reference pictures.** `stage` and `generate-sheet` then pass a dry run and fail in the paid run. Use `plan`, then `apply`, for a first still, or make references first ([images.md](references/images.md#which-command)).
+- **Sprite profiles need `animationFamily` in every spec**, even a still's or a sound's, because it names the file. 3D needs a profile with a `model3d` section (`init --profile-preset model-3d`).
+- **Repeating a request makes nothing new.** It returns the same run. For another try, change the spec or note, or raise `--round`.
+- **A changed input asks again,** even after their yes.
+- **Picking a character's views rewrites the bible**, so start every run confirmed with it before that pick.
+- **A character, artist or game someone else owns:** say no kindly before any setup, and don't offer a lookalike. Propose something original from what they like about it ([how](references/images.md#a-character-artist-or-game-someone-else-owns)).
+- **`shadow` checks are advice.** They never reject a candidate.
+- **Credits are not dollars.** Quote what Assetgrove reports.
+- **`unanswered` is not a no.** The form timed out: ask again. Pass on any `formUnshown`.

@@ -73,7 +73,7 @@ test("every error code of design section 5 maps to its exit, and no other code e
   assert.deepEqual(Object.keys(EXIT_MEANING).map(Number), Object.keys(DESIGN).map(Number));
 });
 
-/** The skill's exit table: `| <exit> | <meaning> | <codes> |` rows under `## Exit codes`. */
+/** The skill's exit table (references/exit-codes.md): `| <exit> | <meaning> | <codes> |` rows under `## Exit codes`. */
 function skillExitTable(skill: string): Map<number, { meaning: string; codes: string[] }> {
   const section = skill.split(/^## Exit codes$/m)[1]?.split(/^## /m)[0] ?? "";
   const rows = new Map<number, { meaning: string; codes: string[] }>();
@@ -86,13 +86,19 @@ function skillExitTable(skill: string): Map<number, { meaning: string; codes: st
   return rows;
 }
 
-test("the exit table in SKILL.md equals src/errors.ts", async () => {
-  const skill = await readFile(new URL("../skills/assetgrove/SKILL.md", import.meta.url), "utf8");
+test("the skill's exit table equals src/errors.ts", async () => {
+  const skill = await readFile(
+    new URL("../skills/assetgrove/references/exit-codes.md", import.meta.url),
+    "utf8",
+  );
   assert.deepEqual(skillExitTable(skill), table());
 });
 
 test("the skill exit-table check fails on a copy that disagrees", async () => {
-  const skill = await readFile(new URL("../skills/assetgrove/SKILL.md", import.meta.url), "utf8");
+  const skill = await readFile(
+    new URL("../skills/assetgrove/references/exit-codes.md", import.meta.url),
+    "utf8",
+  );
   const changed = skill.replace("`spend_hold`", "`spend_held`");
   assert.notEqual(changed, skill);
   assert.notDeepEqual(skillExitTable(changed), table());

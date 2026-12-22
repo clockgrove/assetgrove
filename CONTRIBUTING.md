@@ -53,8 +53,9 @@ Skills follow the Agent Skills format. `test/skills.test.ts` checks those under 
 
 - The front matter is strict YAML, and its `name` matches the folder (`a-z`, `0-9` and `-`, at most 64 characters).
 - The `description` is at most 1,024 characters.
-- `SKILL.md` is under 500 lines; detail goes in linked reference files.
-- Each command has a `### <name>` section in `references/commands.md`. It names exactly its flags, its MCP tool and that tool's arguments. A new command or flag updates the skill in the same change.
+- `SKILL.md` stays under 500 lines and about 5,000 tokens. It holds what every request needs; detail goes in `references/`, one file per task, each linked from `SKILL.md`. A file over 100 lines has a `## Contents`.
+- Each command has one `### <name>` section, in the reference of its task. It names exactly its flags, its MCP tool and that tool's arguments. `references/commands.md` lists every command by file. A new command or flag updates the skill in the same change.
+- `test/skill-evals.json` holds requests and what a good answer does, to run by hand when a skill changes.
 
 ### Scripts
 

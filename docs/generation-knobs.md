@@ -180,7 +180,7 @@ It logs one JSON line per case to `--log` and reports ROC AUC and error rates pe
 assetgrove mcp --provider-script scripted-provider.mjs
 ```
 
-The server speaks MCP over stdio ([decisions.md](decisions.md#mcp-server-on-the-official-sdk)). Every command except `mcp` is a tool named in snake case (`look-dev` is `look_dev`); [commands.md](../skills/assetgrove/references/commands.md) lists each tool's arguments and the `asset://` resources. `--read-only` serves only tools that never spend or write ([library.md](library.md#read-only-mcp-mounting)).
+The server speaks MCP over stdio ([decisions.md](decisions.md#mcp-server-on-the-official-sdk)). Every command except `mcp`, `confirm` and `keys` is a tool named in snake case (`look-dev` is `look_dev`); [commands.md](../skills/assetgrove/references/commands.md) names the file that lists each tool's arguments. `--read-only` serves only tools that never spend or write ([library.md](library.md#read-only-mcp-mounting)).
 
 - Arguments outside a tool's schema return `invalid_input`; an unknown tool is JSON-RPC error `-32602`.
 - A tool that needs a confirmation asks through a form when the client supports form elicitation. Decline exits 8 `confirmation_declined`; a request that changed while the form was open exits 2 `plan_changed`; a client without forms gets exit 8 `confirmation_required`. No argument can supply a confirmation.
