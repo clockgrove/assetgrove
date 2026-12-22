@@ -10,6 +10,18 @@ assetgrove stage --spec fern-3d.json --bible .assetgrove/art-direction/BIBLE.md 
 assetgrove pick --run .assetgrove/runs/<run> --candidate c2 --target ../my-game
 ```
 
+## Bring in an existing model
+
+For a character you made, save `{"kind":"character-3d","assetId":"fern","gait":"biped"}` as `fern.json`. Use a self-contained binary glTF and a profile with `model3d`. No key, reference views, provenance file or `lods` block is needed.
+
+```sh
+assetgrove stage-source --source fern.glb --spec fern.json --profile profile.json --digital-source-type digitalCreation
+```
+
+For a purchased model, supply [supplier terms](sheet-import.md#supplier-terms) with `--origin origin.json` and declare how it was made. A character's gait must match the configured rig. For a [prop](props-3d.md), even an animated door, use `prop-3d` and give its size. Leave clips out of the prop spec. The file supplies them.
+
+The free checks and turntable renders let you review `c1` before `pick`. Open the PNGs in `previews`. The result’s `fields` give `bounds.min` and `bounds.max` in metres, triangles, materials, textures, bones and clips with names and durations in milliseconds. If the size disagrees, check the measurements against your intent before copying them into the spec. Staging keeps the original bytes. It never rescales, repairs or retargets the model. Picking this candidate adds the usual metadata and skips profile compression.
+
 ## Contract
 
 Targets read the field names below. Fields may be added, not renamed.
@@ -102,7 +114,7 @@ The render folder also holds `<subject>-c<n>.usdz`, listed with the clip loops i
 
 ## Core's model checks
 
-Core checks every `.glb` that `stage`, `rig`, `lod` and `look-dev` write, before staging and before the target's validator runs at `pick`. The checks read the file and its side images through glTF-Transform, with no model call. A failure names the measured value and the limit:
+Core checks every `.glb` that `stage`, `stage-source`, `rig`, `lod` and `look-dev` write, before staging and before the target's validator runs at `pick`. The checks read the file and its side images through glTF-Transform, with no model call. A failure names the measured value and the limit:
 
 - `glb-container`: the header, chunks and `asset.version` make a binary glTF 2.0. A file that fails gets only this reason.
 - `budget-<name>`: each of `triangles`, `textureMaxPx`, `materials`, `bones` and `lods` is within its budget. A failure reads, for example, `triangles 52000 over the budget of 20000 (tier phone, class character)`. The budget is `model3d.budgets` (under the class when nested), with the spec's `tier` replacing the keys it declares. `stage --dry-run` reports it in `plan.budget`.
@@ -319,6 +331,8 @@ An undefined manifest or layout value exits 2 `invalid_input`, named in `error.t
 A malformed field exits 2 before any spend; other `handoff` fields are the target's notes. `pick` measures each clip's `durationMs` and `output.bounds` on the handed-off file, unrounded.
 
 ### Compression
+
+These settings do not apply to a direct pick from `stage-source`, which preserves the supplied model.
 
 ```json
 "model3d": {
