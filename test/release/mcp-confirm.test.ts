@@ -461,13 +461,14 @@ test("pick_batch over MCP: two entries that write one file name the entry and wr
   const first = await stagedRun();
   const second = await stagedRun();
   useAttended();
-  const { client } = await connect(freeScript, acceptAll());
+  const { client, forms } = await connect(freeScript, acceptAll());
   const doc = await call(client, "pick_batch", {
     entries: [
       { run: first.runDir, candidate: "c1", target: first.world.targetDir },
       { run: second.runDir, candidate: "c1", target: first.world.targetDir },
     ],
   });
+  assert.deepEqual(forms, []);
   assert.equal(doc["exitCode"], 2, JSON.stringify(doc["error"]));
   assert.equal(doc["entry"].entry, 2);
   assert.match(doc["error"].message, /^entry 2 \(.*\): it writes .*, which entry 1 .*alone/);

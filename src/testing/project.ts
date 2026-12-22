@@ -16,7 +16,12 @@ import type { Outcome, RunContext } from "../commands/types.ts";
 import type { ConfirmPort, ConfirmRequest } from "../confirm/prompt.ts";
 import { isolateForSettings, withConfigOverride } from "../env.ts";
 import type { Extension, ExtensionEntry } from "../extension/api.ts";
-import { CORE_ENTRY, CORE_REGISTRY, ExtensionRegistry } from "../extensions/registry.ts";
+import {
+  CORE_ENTRY,
+  CORE_REGISTRY,
+  ExtensionRegistry,
+  loadExtensions,
+} from "../extensions/registry.ts";
 import { formatLine } from "../formats.ts";
 import { presetsFor, resolveHandoff } from "../handoff/presets/index.ts";
 import { serveMcp } from "../mcp.ts";
@@ -47,7 +52,7 @@ export interface McpSession {
 }
 
 export interface RunOptions {
-  /** The packs to register beside core: extension objects or entries (factories). */
+  /** Override the project’s configured packs with extension objects or entries (factories). */
   extensions?: ReadonlyArray<Extension | ExtensionEntry>;
   /** Answers each confirmation as a person on a TTY would; absent, no one can be asked. */
   confirm?: (request: ConfirmRequest) => boolean | Promise<boolean>;
@@ -171,6 +176,23 @@ export function tempProject(options: { settings?: Record<string, unknown> } = {}
 
   const env = (): NodeJS.ProcessEnv => withConfigOverride(settingsPath);
 
+  async function context(opts: RunOptions): Promise<RunContext> {
+    const settings = loadSettings({ cwd: dir });
+    const log = opts.log ?? (() => {});
+    const extensions =
+      opts.extensions === undefined && settings.extensions.length > 0
+        ? await loadExtensions(settings, dir, log)
+        : await registryOf(opts.extensions);
+    const prompt = portOf(opts);
+    return {
+      settings,
+      extensions,
+      log,
+      ...(prompt !== undefined && { prompt }),
+      ...(opts.env !== undefined && { env: opts.env }),
+    };
+  }
+
   return {
     dir,
     settingsPath,
@@ -210,26 +232,13 @@ export function tempProject(options: { settings?: Record<string, unknown> } = {}
     async run(command, args = {}, opts = {}) {
       const spec = commands.find((c) => c.name === command);
       if (spec === undefined) throw new Error(`no core command is named "${command}"`);
-      const prompt = portOf(opts);
-      const ctx: RunContext = {
-        settings: loadSettings({ cwd: dir }),
-        extensions: await registryOf(opts.extensions),
-        log: opts.log ?? (() => {}),
-        ...(prompt !== undefined && { prompt }),
-        ...(opts.env !== undefined && { env: opts.env }),
-      };
-      return runCommand(spec, args, ctx);
+      return runCommand(spec, args, await context(opts));
     },
     async mcp(opts = {}) {
       const input = new PassThrough();
       const output = new PassThrough();
-      const prompt = portOf(opts);
       const ctx: RunContext = {
-        settings: loadSettings({ cwd: dir }),
-        extensions: await registryOf(opts.extensions),
-        log: opts.log ?? (() => {}),
-        ...(prompt !== undefined && { prompt }),
-        ...(opts.env !== undefined && { env: opts.env }),
+        ...(await context(opts)),
         ...(opts.providerScript !== undefined && { providerScript: opts.providerScript }),
       };
       const served = serveMcp(ctx, input, output, { target: dir });

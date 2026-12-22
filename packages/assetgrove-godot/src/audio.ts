@@ -27,7 +27,7 @@ import type {
 } from "@clockgrove/assetgrove/extension";
 import { externalReferences, importParams, importUid, resourceHeader } from "./godot-text.ts";
 import { dependencies } from "./references.ts";
-import { GodotInputError, inProject, relativePath, runGodot, savedFile } from "./run.ts";
+import { GodotInputError, inProject, relativePath, runGodot, savedFile, TOOL } from "./run.ts";
 import { GODOT_RELEASE } from "./setup.ts";
 import { godotDoctor } from "./doctor.ts";
 import { godotUsage } from "./usage.ts";
@@ -91,7 +91,7 @@ export interface AudioAsset {
 }
 
 /** The asset's WAV, loop and tempo from the hand-off context; media that is not a WAV is refused. */
-export function audioAsset(ctx: PresetContext): AudioAsset {
+export function audioAsset(ctx: Pick<PresetContext, "context">): AudioAsset {
   const spec = record(ctx.context["spec"]);
   const output = record(ctx.context["output"]);
   const path = output["path"];
@@ -536,6 +536,13 @@ export function audioPreset(context: ExtensionContext): EnginePreset<AudioOption
   const { z } = context;
   return {
     name: AUDIO_PRESET,
+    async toolsForPick(context, options, read) {
+      const { stream, randomizer, layers } = layoutOf(audioAsset({ context }), options);
+      if (randomizer !== undefined || layers !== undefined) return [TOOL];
+      return options.format === "ogg" && (await read(`${stream}.import`)) === undefined
+        ? [TOOL]
+        : [];
+    },
     supports: (kind) => kind.media === "audio",
     optionsSchema: z.strictObject({
       project: z.string().default(""),

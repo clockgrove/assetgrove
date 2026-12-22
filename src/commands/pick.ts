@@ -6,7 +6,7 @@ import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
 import { InputError } from "../errors.ts";
 import { shownTerms, shownTermsText, termsLines } from "../origin.ts";
-import { pick } from "../handoff.ts";
+import { pick, preflightPick } from "../handoff.ts";
 import {
   ProfileChangedError,
   pickProfile,
@@ -34,12 +34,15 @@ import {
   verifiedCandidates,
 } from "../previews.ts";
 import { approvedLine, pickApproval } from "./review.ts";
+import { errorOutcome } from "./runner.ts";
+import type { Outcome, RunContext } from "./types.ts";
 import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
-/** What the replacement preview's usage scan needs: the presets, and the directories it never reads. */
-export interface UsageInput {
+/** The loaded presets and settings for hand-off checks and the replacement usage scan. */
+export interface UsageInput extends Pick<RunContext["settings"], "contentCredentials" | "audio"> {
   registry?: PresetRegistry;
+  prompt?: RunContext["prompt"];
   stateDir: string;
   configDir: string;
 }
@@ -113,13 +116,25 @@ export async function pickRequest(
   usageInput?: UsageInput,
   loudness?: AudioLoudness,
 ): Promise<KindRequest> {
+  const { request, preflight } = await planPick(args, usageInput, loudness);
+  usageInput?.prompt?.checkDigest?.(request);
+  await preflight?.();
+  return request;
+}
+
+/** A batch must compare its whole sealed digest before checking any entry's staged bytes. */
+export async function planPick(
+  args: PickArgs,
+  usageInput?: UsageInput,
+  loudness?: AudioLoudness,
+): Promise<{ request: KindRequest; preflight?: () => Promise<string[]> }> {
   if (
     args.duplicate !== undefined &&
     !["existing-version", "keep-separate", "exit"].includes(args.duplicate)
   )
     throw new InputError("--duplicate must be existing-version, keep-separate or exit");
   const runDir = resolve(args.run);
-  if (isTurnaroundRun(runDir)) return turnaroundPickRequest(args, runDir);
+  if (isTurnaroundRun(runDir)) return { request: await turnaroundPickRequest(args, runDir) };
   if (args.labels !== undefined && args.candidate === undefined)
     throw new InputError("--labels confirms one candidate's labels: name it with --candidate");
   const labels = args.labels === undefined ? undefined : await readLabels(args.labels);
@@ -153,10 +168,10 @@ export async function pickRequest(
   const candidates = run.candidates.filter(
     (c) => args.candidate === undefined || c.id === args.candidate,
   );
-  // Only bytes that still match the run's record are compared. A changed staged file is refused
-  // by pick at write time, and a changed run shows as a new request digest (plan_changed).
+  // On MCP re-entry the sealed digest must be checked before refusing a changed file.
+  // Only verified bytes are shown or compared. The write checks the chosen bytes again.
   const verified = await verifiedCandidates(runDir, candidates);
-  // A form holds no image, audio or model: it names what the agent sent the person before it.
+  // A form holds no image, audio or model. It names the run's previews.
   const previews = stagedPreviews(runDir, run.spec.assetId, candidates, verified, run.kind);
   const previewsSkipped = skippedPreviews(candidates, verified);
   const hashes = candidates.filter((c) => verified.has(c.id)).map((c) => c.sha256);
@@ -256,7 +271,7 @@ export async function pickRequest(
   const warning =
     [outsideChange, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
   const final: PickFinal = selected === undefined ? "offered" : "existing-version";
-  return {
+  const request: KindRequest = {
     kind: "pick",
     id,
     final,
@@ -339,6 +354,28 @@ export async function pickRequest(
     body,
     choices: ids,
   };
+  async function preflight(): Promise<string[]> {
+    if (
+      usageInput &&
+      args.duplicate !== "exit" &&
+      selected === undefined &&
+      (duplicates.length === 0 || args.duplicate === "keep-separate")
+    ) {
+      if (!candidates.length) throw new InputError(`run ${run.runId} has no QA-passing candidates`);
+      return preflightPick(
+        profile,
+        run,
+        resolve(target),
+        usageInput,
+        usageInput.registry,
+        candidates,
+        verified,
+        runDir,
+      );
+    }
+    return [];
+  }
+  return { request, preflight };
 }
 
 /** The pick request of a turnaround run: its candidates' sheets, the bible it rewrites and the subject. */
@@ -432,10 +469,24 @@ function usageSummary({ preset, report, error }: PresetUsage): string {
   return `${head}${rest.map((r) => `; ${referenceText(r)}`).join("")}`;
 }
 
+/** A recorded answer is reusable only for the same request digest. */
+export async function afterPickConfirmation(
+  confirmation: ConfirmationRecord,
+  finish: () => Promise<Outcome>,
+): Promise<Outcome> {
+  const outcome = await finish().catch(errorOutcome);
+  if (outcome.error && confirmation.method !== "headless" && confirmation.method !== "delegated") {
+    outcome.error.message +=
+      " Your choice was saved. Run the same command again to reuse it without asking if the request is unchanged.";
+  }
+  return outcome;
+}
+
 export const pickCommand = defineCommand<PickArgs>({
   name: "pick",
   tool: "pick",
-  summary: "write a chosen candidate and its manifest into the target, review pending",
+  summary:
+    "send the run's previews to the person first, then write a chosen candidate and its manifest into the target, review pending",
   details: `A person confirms the pick (design section 7): headless settings record it unattended and
 must name --candidate (exit 2 without one); otherwise a record at <configDir>/confirmations/<hex>.json
 for the pick's digest, an MCP client's form, the TTY (which asks for the candidate when none is named), or exit 8
@@ -527,19 +578,21 @@ A human runs pick; agents never do.`,
       // The pick approves the identity lock, and approval is a person's: headless settings
       // never answer it (AGENTS.md), so it needs a record, a form, the TTY or `confirm`.
       const confirmation = await requireConfirmation(request, gateOf(ctx), { person: true });
-      const recheck = await pickRequest(args).then(
-        (rebuilt) => rebuilt.id,
-        () => undefined,
-      );
-      if (recheck !== request.id)
-        return refusal("plan_changed", "the run's candidates changed; pick again", {}, "");
-      const result = await pickTurnaround({
-        runDir: resolve(args.run),
-        candidate: confirmation.choice ?? args.candidate ?? "",
-        confirmation,
+      return afterPickConfirmation(confirmation, async () => {
+        const recheck = await pickRequest(args).then(
+          (rebuilt) => rebuilt.id,
+          () => undefined,
+        );
+        if (recheck !== request.id)
+          return refusal("plan_changed", "the run's candidates changed; pick again", {}, "");
+        const result = await pickTurnaround({
+          runDir: resolve(args.run),
+          candidate: confirmation.choice ?? args.candidate ?? "",
+          confirmation,
+        });
+        const { fields, lines } = turnaroundPicked(result, confirmation);
+        return { exitCode: 0, fields, human: lines.join("\n") };
       });
-      const { fields, lines } = turnaroundPicked(result, confirmation);
-      return { exitCode: 0, fields, human: lines.join("\n") };
     }
     const loudness = ctx.settings.audio?.loudness;
     let request: KindRequest;
@@ -548,6 +601,11 @@ A human runs pick; agents never do.`,
         args,
         {
           ...(ctx.extensions && { registry: ctx.extensions }),
+          prompt: ctx.prompt,
+          ...(ctx.settings.audio && { audio: ctx.settings.audio }),
+          ...(ctx.settings.contentCredentials && {
+            contentCredentials: ctx.settings.contentCredentials,
+          }),
           stateDir: ctx.settings.stateDir,
           configDir: ctx.settings.configDir,
         },
@@ -585,74 +643,76 @@ A human runs pick; agents never do.`,
       person: duplicates !== undefined || labelled !== undefined,
       undelegated: labelled !== undefined,
     });
-    const recheck = await pickRequest(args, undefined, loudness).then(
-      (rebuilt) => rebuilt.id,
-      () => undefined,
-    );
-    if (recheck !== request.id)
-      return refusal(
-        "plan_changed",
-        "the candidate, the target profile or matching library versions changed; pick again",
-        {},
-        "",
+    return afterPickConfirmation(confirmation, async () => {
+      const recheck = await pickRequest(args, undefined, loudness).then(
+        (rebuilt) => rebuilt.id,
+        () => undefined,
       );
-    if (args.duplicate === "existing-version")
-      return {
-        exitCode: 0,
-        fields: {
-          outcome: "existing-version",
-          existingVersion: request.details["existingVersion"],
-          duplicates,
-          confirmation,
-        },
-        human: `selected existing version ${args.existingVersion}; library unchanged`,
+      if (recheck !== request.id)
+        return refusal(
+          "plan_changed",
+          "the candidate, the target profile or matching library versions changed; pick again",
+          {},
+          "",
+        );
+      if (args.duplicate === "existing-version")
+        return {
+          exitCode: 0,
+          fields: {
+            outcome: "existing-version",
+            existingVersion: request.details["existingVersion"],
+            duplicates,
+            confirmation,
+          },
+          human: `selected existing version ${args.existingVersion}; library unchanged`,
+        };
+      // Final on: the approval is appended under the pick's own write lock, on the asset it wrote.
+      const approving =
+        confirmation.approved === true && request.final === "offered"
+          ? pickApproval(confirmation, confirmedHead(request.body))
+          : undefined;
+      const result = await pick({
+        runDir: args.run,
+        candidateId: confirmation.choice ?? args.candidate ?? "",
+        targetDir: args.target as string,
+        currentProfile: await readCurrentProfile(
+          args.profile,
+          resolve(args.target as string),
+          loudness,
+        ),
+        gate: gateOf(ctx),
+        validatorContext: ctx,
+        ...(ctx.extensions && { registry: ctx.extensions }),
+        confirmation,
+        requireLfs: true,
+        replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
+        ...(labelled !== undefined && { fields: labelled }),
+        ...(approving !== undefined && { underLock: approving.underLock }),
+      });
+      const picked = targetPicked(result, confirmation);
+      const approval = approving?.approval();
+      const human = [
+        ...picked.lines,
+        ...(approval === undefined ? [] : [approvedLine(approval, confirmation)]),
+      ].join("\n");
+      const fields = {
+        ...picked.fields,
+        ...(approval !== undefined && { approval }),
+        ...((duplicates !== undefined || args.duplicate === "keep-separate") && {
+          outcome: "keep-separate",
+          ...(duplicates !== undefined && { duplicates }),
+        }),
       };
-    // Final on: the approval is appended under the pick's own write lock, on the asset it wrote.
-    const approving =
-      confirmation.approved === true && request.final === "offered"
-        ? pickApproval(confirmation, confirmedHead(request.body))
-        : undefined;
-    const result = await pick({
-      runDir: args.run,
-      candidateId: confirmation.choice ?? args.candidate ?? "",
-      targetDir: args.target as string,
-      currentProfile: await readCurrentProfile(
-        args.profile,
-        resolve(args.target as string),
-        loudness,
-      ),
-      gate: gateOf(ctx),
-      validatorContext: ctx,
-      ...(ctx.extensions && { registry: ctx.extensions }),
-      confirmation,
-      requireLfs: true,
-      replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
-      ...(labelled !== undefined && { fields: labelled }),
-      ...(approving !== undefined && { underLock: approving.underLock }),
+      if (result.validator?.accepted === false) {
+        return refusal(
+          "validator_rejected",
+          "the target's validator rejected the pick",
+          fields,
+          human,
+        );
+      }
+      return { exitCode: 0, fields, human };
     });
-    const picked = targetPicked(result, confirmation);
-    const approval = approving?.approval();
-    const human = [
-      ...picked.lines,
-      ...(approval === undefined ? [] : [approvedLine(approval, confirmation)]),
-    ].join("\n");
-    const fields = {
-      ...picked.fields,
-      ...(approval !== undefined && { approval }),
-      ...((duplicates !== undefined || args.duplicate === "keep-separate") && {
-        outcome: "keep-separate",
-        ...(duplicates !== undefined && { duplicates }),
-      }),
-    };
-    if (result.validator?.accepted === false) {
-      return refusal(
-        "validator_rejected",
-        "the target's validator rejected the pick",
-        fields,
-        human,
-      );
-    }
-    return { exitCode: 0, fields, human };
   },
 });
 
