@@ -250,14 +250,14 @@ Every library write rewrites the report: a pick, `write-families`, `library adop
 
 `pick`, `write-families` and the 3D hand-off write the library after preset checks, before ordinary validators and after [`{{decide}}` validators](handoff.md#validator-exchange), even on rejection. The profile's [`library`](target-profile.md#library) block sets the root, the game id and whether logs are kept.
 
-- **Asset id.** The spec's `assetId`, or `<assetId>-<animationFamily>` for an animation family. Before any write, an id of `index`, `log` or a view name, in any case, exits 2 `asset_id_reserved`. An id carded in another folder, or for other media in the same folder, exits 2 `asset_conflict`. So does an id differing from an existing id only by case, even on Linux.
+- **Asset id.** The spec's `assetId`, or `<assetId>-<animationFamily>` for an animation family. Before any write, an id of `index`, `log` or a view name, in any case, exits 2 `asset_id_reserved`. An id carded in another folder, or for other media in the same folder, exits 2 `asset_conflict`. The same error covers another id's media path and Unicode case variants of an id in a card or review record, even on Linux.
 - **One lock.** The whole hand-off holds the library write lock: `assetgrove/library.lock` in the repository's common Git directory. A library outside Git locks a file under `<stateDir>/library-locks/` instead. A second writer exits 2 `run_in_progress`; a lock held by a dead process is taken over. `review`, `approve`, `card edit` and `library rebuild` take the same lock.
 - **Order.** Each file is written to a temporary file and renamed over the target: media and hand-off files, provenance, then the review record (the commit point), then the card, each `index.md` from the root down, and `log.md`.
 ### Picking a version
 
 - **Versions.** The version is appended with a `moderating` annotation: `pick` for the first version, `replace` for a later one. A later hand-off replaces the media at the same path; the card's person fields and body are kept. Media equal to an older version, before or after signing, exits 2 `version_exists`.
 - **The pick form.** A replacement names the current version in the form and its digest, so a stored confirmation does not outlive a new version. The form warns when the working media differs from `lock.sha256`, and lists each hand-off preset's known usage of the asset ([extensions.md](extensions.md#engine-presets)). If the version changed meanwhile, the pick exits 2 `version_changed` and writes nothing.
-- **Uncommitted media.** The confirmation names the file and warns if Git cannot find its current bytes or LFS pointer in any reachable local commit. Staging the file alone leaves the warning in place.
+- **Uncommitted media.** The confirmation names the file and warns if Git cannot find its current bytes or LFS pointer in any reachable local commit. Staging alone leaves the warning in place. A change to the path, file contents or warning requires fresh confirmation.
 - **Candidate annotations.** Notes in `<run>/reviews/<candidate>.review.json` move into the asset's record, retargeted at the new version.
 - **Card.** The first hand-off sets `title` (else the asset id), `description` and `tags` from the spec's `fields`.
 - **Recovery.** On a failed hand-off check, the pick removes its new files and restores each file it replaced. Re-running the pick completes a half-finished hand-off without appending the version twice.
@@ -279,7 +279,7 @@ A failing check writes nothing for the batch and names the `entry`. After that e
 **`library check`** is read-only and reports `problems: [{file, code}]`, relative to the library root, and exits 6 `library_check_failed` on any.
 
 - `card_missing`, `card_invalid`, `review_missing`, `review_invalid`, `media_missing`, `media_invalid`;
-- `media_without_card`, `manifest_without_media`, `provenance_without_media` name the file found under the profile's layout. A path starting with `../` points outside the library root within the target.
+- `media_without_card`, `manifest_without_media`, `provenance_without_media` name the file found under the profile's layout. A dotted id such as `lantern.blue` can have its own media. Check uses recorded sidecars to distinguish auxiliary files and can match metadata by media hash or resource path. A path starting with `../` points outside the library root within the target.
 - `media_not_lfs`: `git check-attr filter` is not `lfs` or `unset` (skipped outside Git);
 - `machine_field_mismatch`, and `index_*` or `log_*` with `missing`, `mismatch` or `invalid`;
 - `credits_stale`, `credits_invalid`: see [Credits report](#credits-report);
