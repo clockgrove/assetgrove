@@ -268,6 +268,19 @@ function triangleIndices(glb: Glb, primitive: { indices?: number; mode?: number 
   return Uint32Array.from(out);
 }
 
+function addMorphDelta(
+  glb: Glb,
+  values: Float64Array,
+  accessor: number | undefined,
+  weight: number,
+): void {
+  if (accessor === undefined) return;
+  const delta = readAccessor(glb, accessor);
+  if (delta.length !== values.length)
+    throw new InputError("morph target and base attribute must have the same size");
+  for (let i = 0; i < values.length; i++) values[i]! += weight * delta[i]!;
+}
+
 /**
  * Every triangle primitive in world space for a pose (the rest pose when none is given): skinned
  * meshes through their joints, the rest through their node's world matrix.
@@ -304,6 +317,14 @@ export function posedPrimitives(glb: Glb, pose?: Pose): PosedPrimitive[] {
         primitive.attributes["NORMAL"] === undefined
           ? undefined
           : readAccessor(glb, primitive.attributes["NORMAL"]);
+      // Morph deltas are in mesh space, before skinning or the node transform.
+      const morphWeights = node.weights ?? mesh.weights;
+      for (const [index, target] of (primitive.targets ?? []).entries()) {
+        const weight = morphWeights?.[index];
+        if (!weight) continue;
+        addMorphDelta(glb, source, target["POSITION"], weight);
+        if (normalsSource) addMorphDelta(glb, normalsSource, target["NORMAL"], weight);
+      }
       const positions = new Float64Array(source.length);
       const normals = normalsSource ? new Float64Array(normalsSource.length) : undefined;
       const joints =
