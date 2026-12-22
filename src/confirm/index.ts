@@ -11,6 +11,7 @@
  * exit 8 `confirmation_required` carries it, and
  * `assetgrove confirm <id>` completes it (method `terminal`). Every method writes the record.
  */
+import { terminalCommand } from "./command.ts";
 import { ConfirmationError } from "../approvals.ts";
 import { InputError } from "../errors.ts";
 import type { Settings } from "../settings.ts";
@@ -155,7 +156,7 @@ function asked(request: KindRequest): RequestConfirmation {
     kind: request.kind,
     id: request.id,
     summary: request.summary,
-    confirmCommand: `assetgrove confirm ${request.id}`,
+    confirmCommand: terminalCommand(request.id),
   };
 }
 
@@ -295,9 +296,10 @@ export async function requireConfirmation(
     await writeConfirmation(settings.configDir, record);
     return record;
   }
+  const confirmation = asked(request);
   throw new ConfirmationError(
     "confirmation_required",
-    `${request.summary} needs a person's confirmation; run: assetgrove confirm ${request.id}`,
-    asked(request),
+    `${request.summary} needs a person's confirmation; run: ${confirmation.confirmCommand}`,
+    confirmation,
   );
 }
