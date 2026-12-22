@@ -119,7 +119,7 @@ The bar is a first committed asset in 10 minutes (`BAR_MS` in `scripts/quick-sta
 
 The script lays out what [quick-start.md](quick-start.md) lists under "You need": a fresh home folder, a Godot game repository, and core's tarball in `assetgrove-release/` beside it. It writes developer settings outside the repository, with `headless.operator`, the scripted provider and the approval of `scripts/quick-start-provider.mjs`. Then it runs every line of the quick start's shell blocks in order, from the install to the commit.
 
-A line ending in `# timed-run: <id>` runs `MARKS[id]` in `scripts/quick-start.ts` instead: `install` installs the release tarball, and `register`, `plan`, `apply` and `pick` stand in for steps that need a key, Claude Code or a run id. A marker with no entry, or an entry no line carries, fails the run; `test/release/quick-start.test.ts` checks both.
+A line ending in `# timed-run: <id>` runs `MARKS[id]` in `scripts/quick-start.ts` instead: `install` installs the release tarball, `own-profile` and `own-model` run in a project of their own on a door the run makes, and `register`, `plan`, `apply` and `pick` stand in for steps that need a key, Claude Code or a run id. A marker with no entry, or an entry no line carries, fails the run; `test/release/quick-start.test.ts` checks both.
 
 The job fails when a command exits non-zero, prints a Godot error line, or the first command to the commit takes over the bar.
 

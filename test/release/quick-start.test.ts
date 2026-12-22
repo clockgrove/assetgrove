@@ -81,9 +81,9 @@ test("the quick start installs core from npm, which the run swaps for this relea
   assert.equal(commit, docs.length - 1, "the commit is not the last step");
 });
 
-test("only the install and the lines that need a key, Claude Code or a printed id are marked", () => {
+test("only the install, the own-model steps and the lines that need a key, Claude Code or a printed id are marked", () => {
   const marked = docCommands(doc).filter((command) => command.mark !== undefined);
-  for (const command of marked)
+  for (const command of marked.filter(({ mark }) => !mark!.startsWith("own-")))
     assert.match(command.doc, /^(npm install|npx assetgrove (keys|plan|apply|pick)) /);
   // The scripted plan and apply are the doc's own lines with the provider script added.
   for (const id of ["plan", "apply"]) {
@@ -92,6 +92,16 @@ test("only the install and the lines that need a key, Claude Code or a printed i
       MARKS[id],
       `${line.doc.replace(/\s+# timed-run: \w+$/, "")} --provider-script "$ASSETGROVE_QUICK_START_PROVIDER"`,
     );
+  }
+  // The own-model steps are the doc's own lines, moved to the project the run makes for them.
+  for (const [id, moves] of [
+    ["own-profile", { "../door": "." }],
+    ["own-model", { "../door/door": "door", "../door/.assetgrove/profile": ".assetgrove/profile" }],
+  ] as const) {
+    let run = MARKS[id]!.replace(" --runs ../door/.assetgrove/runs", "");
+    for (const [from, to] of Object.entries(moves)) run = run.replaceAll(from, to);
+    const line = marked.find((command) => command.mark === id)!;
+    assert.equal(run, line.doc.replace(/\s+# timed-run: [\w-]+$/, ""));
   }
   // The dry run spends nothing and needs no key, so it runs as written.
   assert.ok(docCommands(doc).some((command) => command.doc.endsWith("--dry-run") && !command.mark));
