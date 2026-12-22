@@ -42,6 +42,7 @@ import {
   frameLayout,
   stillLayout,
   frameGrid,
+  bibleInputPaths,
   loadBibleInputs,
   withNote,
   loadReference,
@@ -727,11 +728,22 @@ function refinePrompt(subject: string, art: Raster, times: number): string {
   ].join("\n");
 }
 
+const planImageRequest: NonNullable<Generator["planRequest"]> = (
+  spec,
+  _profile,
+  _routes,
+  bible,
+) => {
+  bibleInputPaths(spec, bible);
+  return [];
+};
+
 /** A still image: one text-and-reference generation, post-processed to a single frame. */
 export const stillGenerator: Generator = {
   kind: "still",
   checks: STILL_CHECKS,
   media: "image",
+  planRequest: planImageRequest,
   frames: "single",
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
@@ -865,6 +877,7 @@ export const spriteStripGenerator: Generator = {
   kind: "sprite-strip",
   checks: IMAGE_KIND_CHECKS,
   media: "image",
+  planRequest: planImageRequest,
   frames: "strip",
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,

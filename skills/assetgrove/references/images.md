@@ -22,7 +22,7 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 | More like one candidate | `vary` |
 | A marked part of a picked asset changed | `request-change` |
 
-`stage`, `generate-sheet`, `import` with `--bible` and `look-dev` send reference images: at least one positive anchor or identity lock naming the subject and, for 2D, the bible's `perspective` sample. A bible fresh from `init` has neither. A dry run doesn't check this for 2D, so check the bible first with `bible describe`. A 3D spec needs only the subject's `front` view, and its dry run does check.
+`stage`, `generate-sheet`, `import` with `--bible` and `look-dev` send reference images: at least one positive anchor or identity lock naming the subject and, for 2D, the bible's `perspective` sample. A bible fresh from `init` has neither. A 3D spec needs only the subject's `front` view. A dry run refuses when one is missing, and names it and the command that adds it.
 
 Add an approved picture as a reference with `bible anchor add --role positive --subject <id>` ([style-bible.md](style-bible.md)).
 

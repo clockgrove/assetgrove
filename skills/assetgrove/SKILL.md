@@ -126,7 +126,7 @@ With `--json`, decide on `exitCode` and `error.code`, never the message text.
 
 ## Gotchas
 
-- **A fresh bible has no reference pictures.** `stage` and `generate-sheet` then pass a dry run and fail in the paid run. Use `plan`, then `apply`, for a first still, or make references first ([images.md](references/images.md#which-command)).
+- **A fresh bible has no reference pictures.** `stage` and `generate-sheet` then refuse, at the dry run too, and name what is missing. Use `plan`, then `apply`, for a first still, or make references first ([images.md](references/images.md#which-command)).
 - **Sprite profiles need `animationFamily` in every spec**, even a still's or a sound's, because it names the file. 3D needs a profile with a `model3d` section (`init --profile-preset model-3d`).
 - **Repeating a request makes nothing new.** It returns the same run. For another try, change the spec or note, or raise `--round`.
 - **A changed input asks again,** even after their yes.

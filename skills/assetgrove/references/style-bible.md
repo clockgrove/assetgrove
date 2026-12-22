@@ -6,11 +6,11 @@ Read this to change what the game looks like, a subject's description or an exis
 
 Every later asset follows the bible, so a person agrees to each change.
 
-1. Use the action for the field: `bible subject` (an existing subject's description), `bible moods`, `bible content-limits`, `bible preset`, `bible anchor add` or `remove`, and `spec-edit` for a field of an existing spec. Each touches only its own lines.
+1. Use the action for the field: `bible add-subject` (a new subject), `bible subject` (an existing one's description), `bible perspective` (the camera sample), `bible moods`, `bible content-limits`, `bible preset`, `bible anchor add` or `remove`, and `spec-edit` for a field of an existing spec. Each touches only its own lines.
 2. Show the person the change by its effect ("brighter greens, softer shadows"), not raw values, and say that art already made stays as it is until it is remade. `--preview` returns the change and writes nothing.
 3. Call it. It writes only after their yes.
 
-A field with no action, such as `perspective`, `styleReferences`, `axes` or a new subject, is edited in the file: show the exact change, wait for their yes in chat, edit only those lines, then run `bible describe`. Never commit or push a bible or spec change before their yes. Never change an identity lock by hand; a turnaround pick writes it.
+A field with no action, such as `styleReferences` or `axes`, is edited in the file: show the exact change, wait for their yes in chat, edit only those lines, then run `bible describe`. Never commit or push a bible or spec change before their yes. Never change an identity lock by hand; a turnaround pick writes it.
 
 **New colours: show the new palette, not the current one.** `bible swatch` draws whatever bible file it is given and takes no proposed change, so copy BIBLE.md to `BIBLE.proposed.md` beside it, change the copy, run `bible swatch --bible` on that, send the picture, then delete the copy. A swatch shows colours only; describe other changes in words. `bible preset` keeps the palette, so it changes no swatch.
 
@@ -27,7 +27,9 @@ bible preview --look <file.json> --style-preset <id> [--world <name>] [--real-su
 bible swatch --bible <BIBLE.md> --out <file.png>
 bible anchor add --bible <BIBLE.md> --image <file>[#xywh=…] --role positive|negative [--subject] [--look] [--view] [--license] [--preview]
 bible anchor remove --bible <BIBLE.md> --path <path> [--preview]
+bible add-subject --bible <BIBLE.md> --subject <id> --description <text> [--preview]
 bible subject --bible <BIBLE.md> --subject <id> --description <text> [--preview]
+bible perspective --bible <BIBLE.md> --path <positive-anchor-path> [--preview]
 bible moods --bible <BIBLE.md> --mood <mood>... [--preview]
 bible content-limits --bible <BIBLE.md> --limit <limit>... [--preview]
 ```
@@ -38,7 +40,7 @@ MCP tool: `bible`, arguments `action`, `bible`, `preset`, `look`, `stylePreset`,
 
 ### `bible` edits
 
-`subject` sets a subject's description and puts it in its identity lock's `signatureFeatures` in place of the old description (else first; other features kept), bumping the lock's `version` to `<version>+features-<hash>`; `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`. `preset`, `anchor add|remove`, `subject`, `moods` and `content-limits` return `changes` and `diff`, edit only their lines (comments and formatting keep their bytes) and write only after a person confirms: exit 8 `confirmation_required` until an MCP form, the terminal or `assetgrove confirm <id>`; headless settings and delegations do not answer. `anchor add` copies its image only after the yes. `--preview` returns the change, writes nothing and asks no one.
+`add-subject` creates a new subject. `perspective` sets the camera sample to a positive anchor, by its path in the bible. `subject` sets a subject's description and puts it in its identity lock's `signatureFeatures` in place of the old description (else first; other features kept), bumping the lock's `version` to `<version>+features-<hash>`; `moods` sets `tone.moodRange` (dropped moods leave `adjustable.mood`), `content-limits` sets `tone.contentLimits`. `preset`, `anchor add|remove`, `add-subject`, `perspective`, `subject`, `moods` and `content-limits` return `changes` and `diff`, edit only their lines (comments and formatting keep their bytes) and write only after a person confirms: exit 8 `confirmation_required` until an MCP form, the terminal or `assetgrove confirm <id>`; headless settings and delegations do not answer. `anchor add` copies its image only after the yes. `--preview` returns the change, writes nothing and asks no one.
 
 ### `spec-edit`
 

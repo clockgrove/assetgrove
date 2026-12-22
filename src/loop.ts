@@ -399,7 +399,11 @@ function provenanceOf(
   bibleDir: string,
 ): Provenance {
   const unique = <T>(values: T[]) => [...new Set(values)];
-  const licenses = referenceLicenses(bible.referenceLicense, bible.references ?? [], bibleDir);
+  const licenses = referenceLicenses(
+    bible.referenceLicense,
+    [...(bible.references ?? []), ...(bible.perspectiveAnchors ?? [])],
+    bibleDir,
+  );
   return {
     generator: generator.kind,
     route: unique(calls.map((c) => c.route)).join(" + "),

@@ -54,7 +54,7 @@ Caps are in [spend.md](spend.md#caps-and-limits).
 Runs, imports and reports go under `.assetgrove/` in the working directory or to `--out`. Only these change the game's own files:
 
 - **Setup:** `init`.
-- **Bible and specs:** `bible preset`, `bible anchor add` and `remove`, `bible subject`, `bible moods`, `bible content-limits`, `spec-edit`, and `pick` of a turnaround run, which writes beside the bible.
+- **Bible and specs:** `bible preset`, `bible anchor add` and `remove`, `bible add-subject`, `bible perspective`, `bible subject`, `bible moods`, `bible content-limits`, `spec-edit`, and `pick` of a turnaround run, which writes beside the bible.
 - **Library and hand-off:** `pick`, `pick --batch`, `write-families`, `review`, `approve`, `card edit`, `card accept`, `card describe` without `--propose`, `library adopt`, `library rebuild`, `library labels --apply`.
 - **Media storage:** `storage set`, `storage fetch`, `storage evict`.
 - **Dependencies:** `extensions add`.

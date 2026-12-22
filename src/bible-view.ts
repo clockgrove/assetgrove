@@ -4,8 +4,10 @@
  * `request-change` and `fix-frame` read. BIBLE.md is the one style bible; this view is derived from
  * it on every load and never written, so the constitution and these commands cannot drift apart.
  */
+import { resolve } from "node:path";
 import type { ArtBible, BibleDocument } from "./bible.ts";
 import { biblePalette } from "./bible.ts";
+import { realIfExists } from "./real-path.ts";
 import type { BibleReference, StyleBible, StyleReference, StyleSubject } from "./types.ts";
 
 type Axes = ArtBible["axes"];
@@ -78,18 +80,26 @@ function styleNotesOf(bible: ArtBible): {
  * turnaround and references not already listed for that subject. Negative anchors are planning's
  * alone and are not sent here.
  */
-function referencesOf(bible: ArtBible): BibleReference[] {
-  const anchors = bible.anchors.positive
-    .filter((anchor) => anchor.path !== bible.perspective || anchor.subject !== undefined)
-    .map(({ path, role, subject, look, view, license, use }) => ({
-      path,
-      role,
-      ...(subject !== undefined && { subject }),
-      ...(look !== undefined && { look }),
-      ...(view !== undefined && { view }),
-      ...(license !== undefined && { license }),
-      ...(use !== undefined && { use }),
-    }));
+function referencesOf({
+  data: bible,
+  dir,
+}: BibleDocument): Pick<StyleBible, "references" | "perspectiveAnchors"> {
+  const real = (path: string) => realIfExists(resolve(dir, path));
+  const perspective = bible.perspective === undefined ? undefined : real(bible.perspective);
+  const { subjects = [], perspectiveAnchors } = Object.groupBy(bible.anchors.positive, (anchor) =>
+    anchor.subject === undefined && perspective !== undefined && real(anchor.path) === perspective
+      ? "perspectiveAnchors"
+      : "subjects",
+  );
+  const anchors = subjects.map(({ path, role, subject, look, view, license, use }) => ({
+    path,
+    role,
+    ...(subject !== undefined && { subject }),
+    ...(look !== undefined && { look }),
+    ...(view !== undefined && { view }),
+    ...(license !== undefined && { license }),
+    ...(use !== undefined && { use }),
+  }));
   const listed = new Set(anchors.map((r) => `${r.subject ?? ""}\0${r.path}`));
   const locked: BibleReference[] = Object.entries(bible.identities).flatMap(([subject, lock]) =>
     [
@@ -99,7 +109,10 @@ function referencesOf(bible: ArtBible): BibleReference[] {
       .map((r) => (lock.use !== undefined ? { ...r, use: lock.use } : r))
       .filter((r) => !listed.has(`${subject}\0${r.path}`)),
   );
-  return [...anchors, ...locked];
+  return {
+    references: [...anchors, ...locked],
+    ...(perspectiveAnchors && { perspectiveAnchors }),
+  };
 }
 
 /**
@@ -169,7 +182,7 @@ export function styleBibleOf(doc: BibleDocument): StyleBible {
     version: bible.version,
     ...(bible.referenceLicense !== undefined && { referenceLicense: bible.referenceLicense }),
     palette: biblePalette(bible),
-    references: referencesOf(bible),
+    ...referencesOf(doc),
     ...(bible.perspective !== undefined && { perspective: bible.perspective }),
     ...(bible.perspectiveDescription !== undefined && {
       perspectiveDescription: bible.perspectiveDescription,

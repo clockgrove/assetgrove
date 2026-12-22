@@ -202,6 +202,8 @@ export interface StyleBible {
    * the sample refuses without it (exit 2), naming the field.
    */
   perspective?: string;
+  /** Positive anchors used only for perspective. Keep their licences outside subject selection. */
+  perspectiveAnchors?: BibleReference[];
   /** How the perspective sample's view is described, for example `isometric, three-quarter view`. */
   perspectiveDescription?: string;
   subjects?: Record<string, StyleSubject>;

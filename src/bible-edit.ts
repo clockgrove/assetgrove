@@ -229,8 +229,10 @@ function dropAnchors(doc: Document.Parsed, matches: (path: unknown) => boolean) 
   }
 }
 
-/** A change to a bible: a subject's description, the moods, the content limits, the preset or an anchor. */
+/** A change to a bible: a subject, the perspective, the moods, the content limits, the preset or an anchor. */
 export type BibleChange =
+  | { action: "perspective"; path: string }
+  | { action: "add-subject"; subject: string; description: string }
   | { action: "subject"; subject: string; description: string }
   | { action: "moods"; moods: string[] }
   | { action: "content-limits"; limits: string[] }
@@ -462,10 +464,10 @@ function anchorRemove(
       return file;
     }
   };
+  const bibleFile = (path: string) => real(resolve(document.dir, path));
   const wanted = real(resolve(change.cwd, change.path));
   const matches = (path: unknown) =>
-    typeof path === "string" &&
-    (path === change.path || real(resolve(document.dir, path)) === wanted);
+    typeof path === "string" && (path === change.path || bibleFile(path) === wanted);
   const { positive, negative } = document.data.anchors;
   const removed = [...positive, ...negative].filter((a) => matches(a.path));
   if (!removed.length)
@@ -477,6 +479,16 @@ function anchorRemove(
     throw new BibleFieldError(
       "path",
       `styleReferences still names the anchor ${named.anchor}: remove that entry first`,
+    );
+  const { perspective } = document.data;
+  const perspectiveFile = perspective === undefined ? undefined : bibleFile(perspective);
+  if (
+    perspectiveFile !== undefined &&
+    removed.some((anchor) => bibleFile(anchor.path) === perspectiveFile)
+  )
+    throw new BibleFieldError(
+      "path",
+      `perspective still names the anchor ${perspective}. Choose another with bible perspective --path first`,
     );
   const kept = removed.map((a) => resolve(document.dir, a.path));
   return {
@@ -526,11 +538,35 @@ async function changeOf(document: BibleDocument, change: BibleChange): Promise<P
   if (change.action === "anchor-add") return anchorAdd(document, change);
   if (change.action === "anchor-remove") return anchorRemove(document, change);
   if (change.action === "preset") return presetChange(document, change.preset);
-  if (change.action === "subject") {
+  if (change.action === "perspective") {
+    const allowed = doc0.anchors.positive.map((anchor) => anchor.path);
+    if (!allowed.includes(change.path))
+      throw new BibleFieldError("path", "choose a positive anchor's path from bible describe", {
+        allowed,
+      });
+    return {
+      field: "path",
+      paths: [["perspective"]],
+      apply: (doc) => doc.set("perspective", change.path),
+    };
+  }
+  if (change.action === "subject" || change.action === "add-subject") {
     const { subject } = change;
     if (change.description.trim() === "")
       throw new BibleFieldError("description", "a subject's description cannot be empty");
     const known = [...Object.keys(doc0.subjects ?? {}), ...Object.keys(doc0.identities)];
+    if (change.action === "add-subject") {
+      if (known.includes(subject))
+        throw new BibleFieldError(
+          "subject",
+          `subject "${subject}" already exists; edit it with bible subject`,
+        );
+      return {
+        field: "subject",
+        paths: [["subjects", subject, "description"]],
+        apply: (doc) => doc.setIn(["subjects", subject, "description"], change.description),
+      };
+    }
     if (!known.includes(subject))
       throw new BibleFieldError(
         "subject",

@@ -331,6 +331,10 @@ Confirmation, the run journal, estimates and the gate need a request's work and 
 
 The digest covers input files' bytes, including files a material profile's commands name, but not the settings: a changed grant is the same request. A new `--round` runs it again.
 
+### 2D plans check the subject and perspective before confirmation
+
+Plans that need 2D bible inputs select the same subject references and perspective sample as generation. A missing picture refuses the plan before anyone confirms a spend. A person can confirm a new subject, add a positive anchor for it and select that anchor as the perspective sample, so one picture can provide both identity and camera angle.
+
 ### Paid runs resume from their journal and never pay twice
 
 A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.

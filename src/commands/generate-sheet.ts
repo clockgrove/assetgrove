@@ -25,7 +25,7 @@ import type { AssetSpec } from "../types.ts";
 import { loadBible } from "../bible.ts";
 import { loadIdentity } from "../identity.ts";
 import { loadSourceReference } from "../image/region.ts";
-import { sharedTexts, subjectOf, withSharedText } from "../request.ts";
+import { bibleInputPaths, sharedTexts, subjectOf, withSharedText } from "../request.ts";
 import { formatImport } from "./import.ts";
 import { dryRunOutcome, formatStyleReferences, refusal, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -99,6 +99,7 @@ async function prepare(args: GenerateSheetArgs, ctx: RunContext) {
       : sheetBrief((await readJson<unknown>(args.brief)).value, ctx.settings.promptPolicy.allow);
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
+  bibleInputPaths(spec.value, bible.value);
   const subject = spec.value.subject ?? spec.value.assetId;
   const lock = await lockFor(lockBible, args.identityMode, subject, profile.value, routes);
   // The video route starts from the subject's identity lock when the spec gives no first frame,
