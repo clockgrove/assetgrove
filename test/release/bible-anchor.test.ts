@@ -87,7 +87,7 @@ test("bible anchor add copies a region and lists it, again changes nothing, remo
     view: "front",
     license: "CC-BY-4.0",
   });
-  const cropped = await readSourceImage(`${image}#xywh=0,0,16,8`, "--image");
+  const cropped = await readSourceImage(args.at(-1)!, "--image", undefined, { reference: true });
   assert.deepEqual(new Uint8Array(await readFile(join(w.bibleDir, entry.path))), cropped.bytes);
   assert.equal(added.source, `${image}#xywh=0,0,16,8`);
   assert.deepEqual(added.region, { x: 0, y: 0, w: 16, h: 8 });
