@@ -22,7 +22,7 @@ import {
   scoreIdentity,
 } from "../identity.ts";
 import type { IdentityRecord, IdentityScore } from "../identity.ts";
-import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
+import { createRaster, decodeImage, encodeReferencePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { sha256, subjectOf, withNote } from "../request.ts";
 import {
@@ -33,7 +33,7 @@ import {
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, LoadedReference, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { ClipMapCache, familiesToMap, clipPlan, resolveClipPlan } from "./clip-map.ts";
-import { judgeFacing } from "./facing.ts";
+import { facingArtifact, judgeFacing } from "./facing.ts";
 import { dequantize } from "./dequantize.ts";
 import { GLB_MEDIA_TYPE, parseGlb, writeGlb } from "./glb.ts";
 import type { Glb } from "./glb.ts";
@@ -308,10 +308,7 @@ export const character3dGenerator: Generator = {
           references: viewRecord(references),
           facing: facingParameters,
         },
-        artifacts: facing.renders.map((r) => ({
-          name: `facing-yaw-${r.yawDeg}.png`,
-          bytes: r.bytes,
-        })),
+        artifacts: facing.renders.map(facingArtifact),
       };
     }
     let rigged: Awaited<ReturnType<typeof riggedCandidate>> | undefined;
@@ -466,7 +463,7 @@ export const character3dGenerator: Generator = {
         if (!render) throw new Error(`no ${name} render`);
         return decodeImage(render.png);
       });
-      const composite = encodePng(sideBySide(views));
+      const composite = encodeReferencePng(sideBySide(views));
       identity = await scoreIdentity({
         caller: call,
         record: identityRecordOf(spec, bible, references),

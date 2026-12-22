@@ -35,7 +35,7 @@ import { loadProfile, readJson } from "./inputs.ts";
 import { localMarkOf, localSends } from "./local-use.ts";
 import type { RefusedLocalImage } from "./local-use.ts";
 import { frameGrid, loadReference, paletteSwatch, sha256, subjectOf, withNote } from "./request.ts";
-import { decodeImage, encodePng } from "./image/raster.ts";
+import { decodeImage, encodePng, encodeReferencePng } from "./image/raster.ts";
 import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./postprocess.ts";
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
@@ -1732,13 +1732,13 @@ export async function applyPlan(
         (run.rejections ??= []).push({ candidate: index + 1, reasons: haloReasons });
         continue;
       }
-      const image = { mediaType: "image/png", bytes: encodePng(strip) };
+      const referenceBytes = encodeReferencePng(strip);
       const candidateRef: LoadedReference = {
         role: "candidate",
         path: "(candidate)",
-        mediaType: image.mediaType,
-        bytes: image.bytes,
-        sha256: sha256(image.bytes),
+        mediaType: "image/png",
+        bytes: referenceBytes,
+        sha256: sha256(referenceBytes),
       };
       // The halo gate above decided; the paid style verdict and identity score need only the candidate.
       let violation!: number;
@@ -1819,9 +1819,14 @@ export async function applyPlan(
           ? DIGITAL_SOURCE_TYPES.composite
           : DIGITAL_SOURCE_TYPES.generated;
       const calls = caller.records;
-      const bytes = embedDigitalSourceType(image.bytes, image.mediaType, digitalSourceType, {
-        models: [...new Set(calls.map((c) => c.model))],
-      });
+      const bytes = embedDigitalSourceType(
+        encodePng(strip),
+        candidateRef.mediaType,
+        digitalSourceType,
+        {
+          models: [...new Set(calls.map((c) => c.model))],
+        },
+      );
       await writeFile(join(runDir, file), bytes);
       const provenance = {
         digitalSourceType,
@@ -1874,7 +1879,7 @@ export async function applyPlan(
       run.candidates.push({
         id,
         file,
-        mediaType: image.mediaType,
+        mediaType: "image/png",
         extension,
         sha256: sha256(bytes),
         reasons: [

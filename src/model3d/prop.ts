@@ -25,14 +25,14 @@ import {
   scoreIdentity,
 } from "../identity.ts";
 import type { IdentityScore } from "../identity.ts";
-import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
+import { createRaster, decodeImage, encodeReferencePng } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { sha256, subjectOf, withNote } from "../request.ts";
 import { MODEL3D_FACING_OPERATION, REFERENCE_VIEW_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
 import type { AssetSpec, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
-import { judgePropFacing } from "./facing.ts";
+import { facingArtifact, judgePropFacing } from "./facing.ts";
 import type { PropFacingAnswer } from "./facing.ts";
 import { MODEL_OPERATION, identityRecordOf } from "./generator.ts";
 import { dequantize } from "./dequantize.ts";
@@ -350,7 +350,7 @@ export const prop3dGenerator: Generator = {
         if (!render) throw new Error(`no ${name} render`);
         return decodeImage(render.png);
       });
-      const composite = encodePng(sideBySide(views));
+      const composite = encodeReferencePng(sideBySide(views));
       identity = await scoreIdentity({
         caller: call,
         record: identityRecordOf(spec, bible, references),
@@ -394,7 +394,7 @@ export const prop3dGenerator: Generator = {
         ...preview.files,
         phone,
         // The renders the facing decision saw, so a person can check its answer.
-        ...facing.renders.map((r) => ({ name: `facing-yaw-${r.yawDeg}.png`, bytes: r.bytes })),
+        ...facing.renders.map(facingArtifact),
       ],
     };
   },

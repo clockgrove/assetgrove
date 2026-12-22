@@ -17,7 +17,13 @@ import { checkWrites } from "../../paths.ts";
 import type { GenerationProvider } from "../../gateway/provider.ts";
 import { identityReason, identitySettings3d, scoreIdentity } from "../../identity.ts";
 import type { IdentityScore } from "../../identity.ts";
-import { createRaster, decodeImage, encodeModelPng, encodePng } from "../../image/raster.ts";
+import {
+  createRaster,
+  decodeImage,
+  encodeModelPng,
+  encodePng,
+  encodeReferencePng,
+} from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
 import { grantOf } from "../../license.ts";
 import { writeRun } from "../../loop.ts";
@@ -1501,7 +1507,7 @@ export async function lookDev(
     });
     const flat = flatView.raster;
     const flatMask = figureMask(flatView.depth);
-    const flatPng = encodePng(flat);
+    const flatPng = encodeReferencePng(flat);
     const matching = references.filter((r) => r.view === v.reference);
     const refs = [...matching, ...references.filter((r) => !matching.includes(r))].slice(
       0,
@@ -1533,7 +1539,7 @@ export async function lookDev(
       );
     }
     viewArtifacts.push(
-      { name: `lookdev-view-${v.name}-render.png`, bytes: flatPng },
+      { name: `lookdev-view-${v.name}-render.png`, bytes: encodePng(flat) },
       { name: `lookdev-view-${v.name}-restyled.png`, bytes: encodePng(aligned) },
     );
     for (const a of viewArtifacts.slice(-2)) await writeFile(join(runDir, dir, a.name), a.bytes);
@@ -2028,7 +2034,7 @@ export async function lookDev(
   const firstSeason = plan.seasons[0]!;
   if (identityMode.mode !== "off") {
     const views = afterBySeason[firstSeason]!;
-    const composite = encodePng(sideBySide([views[0]!, views[1]!], turntablePx));
+    const composite = encodeReferencePng(sideBySide([views[0]!, views[1]!], turntablePx));
     const subject = subjectOf(spec);
     identity = await scoreIdentity({
       caller,

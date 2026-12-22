@@ -5,6 +5,7 @@ import {
   decodeImage,
   encodeModelPng,
   encodePng,
+  encodeReferencePng,
   getPixel,
   parseHex,
   setPixel,
@@ -170,8 +171,13 @@ export const CUTOUT_QUESTION: DecisionQuestion = {
   whenFalse: "image 2 shows the whole subject and nothing of the background",
 };
 
-function pngReference(image: Raster, role: string, path: string): LoadedReference {
-  const bytes = encodeModelPng(image);
+function pngReference(
+  image: Raster,
+  role: string,
+  path: string,
+  encode = encodeModelPng,
+): LoadedReference {
+  const bytes = encode(image);
   return { role, path, mediaType: "image/png", bytes, sha256: sha256(bytes) };
 }
 
@@ -470,13 +476,7 @@ async function finish(
       { fringeOnly: true },
     ).filter((r) => r.check === "edge-halo"),
   ];
-  const candidate: LoadedReference = {
-    role: "candidate",
-    path: "(candidate)",
-    mediaType: "image/png",
-    bytes,
-    sha256: sha256(bytes),
-  };
+  const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
@@ -609,13 +609,7 @@ async function finishFullFrame(
     deterministic = deterministic.filter((r) => r.check !== "palette");
   deterministic.push(fullFrameReason(strip, why, flattened));
   const bytes = encodePng(strip);
-  const candidate: LoadedReference = {
-    role: "candidate",
-    path: "(candidate)",
-    mediaType: "image/png",
-    bytes,
-    sha256: sha256(bytes),
-  };
+  const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({

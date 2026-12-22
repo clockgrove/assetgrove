@@ -21,7 +21,7 @@ import { decodeAs } from "./decode.ts";
 import { exifOrientation } from "./file-metadata.ts";
 import { isHeif } from "./heif-decode.ts";
 import { sentImage } from "./sent.ts";
-import { createRaster, decodePngWithAlpha, encodePng } from "./raster.ts";
+import { createRaster, decodePngWithAlpha, encodePng, encodeReferencePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
 
 /** The syntax, as error messages and help name it. */
@@ -249,7 +249,7 @@ export async function sourceImageOf(
   const embedded = readDigitalSourceType(file, mediaType);
   return {
     path,
-    bytes: encodePng(image),
+    bytes: reference ? encodeReferencePng(image) : encodePng(image),
     mediaType: "image/png",
     region: {
       ...(selector !== undefined && { selector }),

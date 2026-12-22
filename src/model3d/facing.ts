@@ -10,7 +10,7 @@
  */
 import type { Caller } from "../calls.ts";
 import { ProviderError } from "../errors.ts";
-import { encodePng } from "../image/raster.ts";
+import { decodePng, encodePng, encodeReferencePng } from "../image/raster.ts";
 import { sha256 } from "../request.ts";
 import { MODEL3D_FACING_OPERATION } from "../routes.ts";
 import type { LoadedReference, Reason } from "../types.ts";
@@ -51,7 +51,7 @@ export function renderFacingViews(glb: Glb, sizePx: number): FacingRender[] {
   if (!framing) throw new ProviderError("the provider returned a model with no geometry");
   return Object.keys(FACING_YAWS).map((name) => {
     const yawDeg = Number(name);
-    const bytes = encodePng(renderView(glb, { sizePx, yawDeg, framing }));
+    const bytes = encodeReferencePng(renderView(glb, { sizePx, yawDeg, framing }));
     return {
       role: `raw mesh, yaw ${yawDeg}`,
       path: `(raw mesh render, yaw ${yawDeg})`,
@@ -61,6 +61,11 @@ export function renderFacingViews(glb: Glb, sizePx: number): FacingRender[] {
       yawDeg,
     };
   });
+}
+
+/** Only persisted views need the separate, compact encoding. */
+export function facingArtifact({ yawDeg, bytes }: FacingRender) {
+  return { name: `facing-yaw-${yawDeg}.png`, bytes: encodePng(decodePng(bytes)) };
 }
 
 function options(): Record<string, string> {

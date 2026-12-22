@@ -26,7 +26,7 @@ import {
   withoutMetadata,
 } from "./file-metadata.ts";
 import { isHeif } from "./heif-decode.ts";
-import { encodePng } from "./raster.ts";
+import { encodeReferencePng } from "./raster.ts";
 import type { Raster } from "./raster.ts";
 
 /** The JPEG quality decoded pixels go on at. */
@@ -40,7 +40,7 @@ const JPEG_QUALITY = 92;
  */
 export function encodeDisplayed(image: Raster): { bytes: Uint8Array; mediaType: string } {
   for (let i = 3; i < image.data.length; i += 4)
-    if (image.data[i] !== 255) return { bytes: encodePng(image), mediaType: "image/png" };
+    if (image.data[i] !== 255) return { bytes: encodeReferencePng(image), mediaType: "image/png" };
   return { bytes: new Uint8Array(jpeg.encode(image, JPEG_QUALITY).data), mediaType: "image/jpeg" };
 }
 
