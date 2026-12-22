@@ -30,6 +30,14 @@ assetgrove render-sprite --model crate.glb --spec crate.json --profile profile.j
 
 A `still` spec renders the rest pose. A `sprite-strip` spec renders the clip named its `animationFamily`; a model without it is refused, naming its clips. The frame count is the spec's `frames.count`, else the clip's length over `frames.durationMs`. Frame `i` samples the clip at `i / count` of its length. The frame size is the spec's `frames.width` and `height`, else the profile's.
 
+## What the renderer draws
+
+Export a binary `.glb` with embedded PNG or JPEG textures. The CPU renderer multiplies base colour by vertex colours (`COLOR_0`). For `alphaMode: MASK` it discards pixels below the material's alpha cutoff (default 0.5).
+
+The renderer refuses undecodable texture images, including WebP and KTX2, and unsupported required extensions. Export uncompressed geometry and bake texture transforms before rendering.
+
+It does not draw translucent surfaces (`alphaMode: BLEND`), apply `KHR_texture_transform` or animate morph weights. Each of these features in the model adds a failed reason to the staged candidate. A required texture transform stops rendering altogether. A facing with a failed render cannot be imported by `fill-facings`.
+
 ## Placement and ground point
 
 The ground point is the centre of the base of the model's rest-pose bounding box. It lands at the spec's `anchor`, a pixel with integer `x` and `y`; any other anchor is refused. Without one, it lands where every frame's combined outline is centred. The candidate records that pixel as `fields.groundPoint` and `fields.anchor`. The point sits at the pixel's horizontal centre and bottom edge, so a base on the ground plane, seen side-on, ends on that pixel's row.

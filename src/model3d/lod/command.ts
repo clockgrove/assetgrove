@@ -190,7 +190,7 @@ async function givenSource(options: LodOptions): Promise<Source> {
   }
   // A handed-off model may be meshopt-compressed: the chain is made from its decoded geometry.
   const bytes = await uncompressedGlb(model.bytes);
-  const glb = parseGlb(bytes);
+  const glb = parseGlb(bytes, []);
   return {
     bytes,
     sides: await sidesBeside(glb, dirname(resolve(model.path))),
@@ -271,7 +271,7 @@ export async function lodChain(
     throw new InputError("the spec needs an assetId: the chain's files are named after it");
   }
   const sourceSha256 = sha256(source.bytes);
-  const glb = withoutChain(parseGlb(source.bytes));
+  const glb = withoutChain(parseGlb(source.bytes, []));
   const chain = await buildChain({
     source: glb,
     // A chain made before (a re-run on a chained candidate) is made again, not carried.

@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import validator from "gltf-validator";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { createRaster } from "../../src/image/raster.ts";
+import { bufferViewBytes, parseGlb } from "../../src/model3d/glb.ts";
 import {
   clipPreviews,
   framedCamera,
+  parallelCamera,
+  renderViewWithDepth,
   renderTurntable,
   renderView,
   viewCamera,
@@ -162,4 +165,76 @@ test("two clips whose names slug alike each get a loop and frames sheet of their
   const made = await clipPreviews(glb, { sizePx: 128, forwardYawDeg: 0 });
   const sheets = made.files.map((f) => f.name).filter((n) => n.endsWith("-frames.png"));
   assert.deepEqual(sheets, ["run-fast-frames.png", "run-fast-2-frames.png"]);
+});
+
+function maskCard() {
+  const glb = parseGlb(syntheticCharacter());
+  const { attributes, indices } = glb.json.meshes![0]!.primitives[0]!;
+  glb.json.accessors![indices!]!.count = 6; // Only the front card.
+  const color = attributes["JOINTS_0"]!;
+  delete attributes["JOINTS_0"];
+  delete attributes["WEIGHTS_0"];
+  attributes["COLOR_0"] = color;
+  const accessor = glb.json.accessors![color]!;
+  accessor.normalized = true;
+  const bytes = bufferViewBytes(glb, accessor.bufferView!);
+  for (let i = 0; i < 4; i++) bytes.set([i % 2 ? 0 : 255, 128, 0, 255], 4 * i);
+  const material = glb.json.materials![0]!;
+  material["alphaMode"] = "MASK";
+  const texture = createRaster(2, 1);
+  texture.data.set([200, 255, 255, 255, 200, 255, 255, 0]);
+  const camera = parallelCamera({
+    sizePx: 4,
+    yawDeg: 0,
+    elevationDeg: 0,
+    pixelsPerUnit: 2,
+    pin: [0.3, 1.5, 0],
+    at: [2, 2],
+  });
+  const render = () =>
+    renderViewWithDepth(glb, {
+      sizePx: 4,
+      yawDeg: 0,
+      camera,
+      unlit: true,
+      framing: boundsOf(posedPrimitives(glb))!,
+      baseColor: texture,
+    });
+  return { render, material, bytes, accessor, attributes, glb };
+}
+
+test("1328-mask a cut-out tests texture, vertex and factor alpha before writing depth", () => {
+  const { render, material, bytes } = maskCard();
+  const { raster, depth } = render();
+  assert.deepEqual([...raster.data.slice(20, 24)], [150, 128, 0, 255]);
+  assert.equal(depth[6], Infinity);
+  material.pbrMetallicRoughness!.baseColorFactor![3] = 0.4;
+  assert.equal(render().depth[5], Infinity);
+  material["alphaCutoff"] = 0.3;
+  assert.ok(Number.isFinite(render().depth[5]));
+  for (let i = 0; i < 4; i++) bytes[4 * i + 3] = 128;
+  assert.equal(render().depth[5], Infinity);
+});
+
+test("1328-sparse normalized colour overrides replace implicit transparent black", () => {
+  const { render, bytes, accessor } = maskCard();
+  const bufferView = accessor.bufferView!;
+  delete accessor.bufferView;
+  bytes.set([0, 1, 2, 3], 16);
+  accessor.sparse = {
+    count: 4,
+    indices: { bufferView, byteOffset: 16, componentType: 5121 },
+    values: { bufferView },
+  };
+  assert.deepEqual([...render().raster.data.slice(20, 24)], [150, 128, 0, 255]);
+});
+
+test("1328-uv a mask samples the selected base colour coordinates", () => {
+  const { render, glb, attributes, material } = maskCard();
+  const accessors = glb.json.accessors!;
+  const uv = accessors[attributes["TEXCOORD_0"]!]!;
+  attributes["TEXCOORD_1"] =
+    accessors.push({ type: "VEC2", componentType: 5126, count: uv.count }) - 1;
+  material.pbrMetallicRoughness!.baseColorTexture!.texCoord = 1;
+  assert.ok(Number.isFinite(render().depth[6]));
 });
