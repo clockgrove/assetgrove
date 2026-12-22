@@ -63,7 +63,7 @@ export async function rerig(
   const rig = await loadRig(profile, options.profileDir);
   const sourceSha256 = sha256(options.model.bytes);
   // A handed-off model may be meshopt-compressed: it is re-rigged from its decoded geometry.
-  const source = parseGlb(await uncompressedGlb(options.model.bytes));
+  const source = parseGlb(await uncompressedGlb(options.model.bytes), []);
   const resources = await externalImages(source, dirname(resolve(options.model.path)));
   const candidate = await riggedCandidate({
     source,

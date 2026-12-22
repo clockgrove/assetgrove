@@ -357,6 +357,9 @@ export async function renderedImport(options: {
     yawOffsetDeg: yaw,
     clip: options.clip,
   });
+  if (rendered.failures.length) {
+    throw new InputError(rendered.failures.map((f) => f.reason).join(". "));
+  }
   const family = `${action}-${facing}`;
   const sheet = embedDigitalSourceType(
     encodePng(rendered.strip),

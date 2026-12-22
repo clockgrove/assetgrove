@@ -2,6 +2,7 @@
  * Binary glTF (`.glb`) reading and writing: the JSON document, the binary chunk and typed access to
  * accessors. Only what the 3D character path needs; the Khronos validator checks conformance.
  */
+import { extname } from "node:path";
 import { InputError } from "../errors.ts";
 
 const MAGIC = 0x46546c67; // "glTF"
@@ -36,8 +37,9 @@ export interface GltfDocument {
     [key: string]: unknown;
   }>;
   textures?: Array<{ source?: number; [key: string]: unknown }>;
-  images?: Array<{ bufferView?: number; mimeType?: string; uri?: string }>;
+  images?: Array<{ name?: string; bufferView?: number; mimeType?: string; uri?: string }>;
   extensionsUsed?: string[];
+  extensionsRequired?: string[];
   extensions?: Record<string, unknown>;
   [key: string]: unknown;
 }
@@ -88,8 +90,44 @@ export interface Glb {
   bin: Uint8Array;
 }
 
+export function assertGlbPath(path: string): void {
+  const suffix = extname(path).toLowerCase();
+  if (suffix === ".gltf" || suffix === ".fbx" || suffix === ".obj") {
+    const format = suffix === ".gltf" ? ".gltf (JSON glTF)" : suffix.slice(1).toUpperCase();
+    throw new InputError(`${path} is ${format}; export a .glb instead`);
+  }
+}
+
+export class UnsupportedGlbExtension extends InputError {}
+
+// Compression and quantization have dedicated readers. A sprite needs a stricter check.
+const SUPPORTED = ["EXT_meshopt_compression", "KHR_texture_basisu", "KHR_mesh_quantization"];
+
+function checkRequired(json: GltfDocument, supported: readonly string[]): void {
+  const required = json.extensionsRequired ?? [];
+  if (!Array.isArray(required) || required.some((name) => typeof name !== "string")) {
+    throw new InputError("glTF extensionsRequired must be an array of extension names");
+  }
+  const unsupported = new Set(required.filter((name) => !supported.includes(name)));
+  if (!unsupported.size) return;
+  const images: string[] = [];
+  for (const texture of json.textures ?? []) {
+    const extensions = texture.extensions as Record<string, { source?: number }> | undefined;
+    for (const [name, extension] of Object.entries(extensions ?? {})) {
+      if (!unsupported.has(name)) continue;
+      const index = extension?.source;
+      if (index === undefined) continue;
+      const image = json.images?.[index];
+      images.push(`image ${index} (${image?.name ?? image?.uri ?? image?.mimeType ?? name})`);
+    }
+  }
+  throw new UnsupportedGlbExtension(
+    `unsupported required glTF extension: ${[...unsupported, ...images].join(", ")}`,
+  );
+}
+
 /** Parses a `.glb`. Throws an InputError naming what is wrong when the bytes are not one. */
-export function parseGlb(bytes: Uint8Array): Glb {
+export function parseGlb(bytes: Uint8Array, supported: readonly string[] = SUPPORTED): Glb {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.byteLength < 20 || view.getUint32(0, true) !== MAGIC) {
     throw new InputError("not a binary glTF: the glTF magic is missing");
@@ -113,6 +151,7 @@ export function parseGlb(bytes: Uint8Array): Glb {
     offset += 8 + chunkLength;
   }
   if (!json) throw new InputError("not a binary glTF: it has no JSON chunk");
+  checkRequired(json, supported);
   return { json, bin };
 }
 

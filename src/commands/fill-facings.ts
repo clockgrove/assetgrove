@@ -37,7 +37,8 @@ import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { readDigitalSourceType, sourceDeclaration, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
 import { declarer } from "../machine-identity.ts";
-import { parseGlb } from "../model3d/glb.ts";
+import { assertGlbPath } from "../model3d/glb.ts";
+import { parseSpriteGlb } from "../sprite/render.ts";
 import { clips } from "../model3d/scene.ts";
 import { libraryConfig, libraryFile } from "../library/write.ts";
 import {
@@ -131,11 +132,12 @@ async function modelOf(
       `target profile ${args.profile} declares no camera; fill-facings renders from ${model} at the profile's camera`,
     );
   const path = resolve(spec.dir, model);
+  assertGlbPath(path);
   const bytes = await readBytes(path, "model");
   // write-families records the model as each family's editable source, which must be in the library.
   libraryFile(profile, resolve(args.target), path);
   const clip = spec.value.animationFamily ?? action;
-  const all = clips(parseGlb(bytes));
+  const all = clips(parseSpriteGlb(bytes));
   if (!all.some((c) => c.name === clip))
     throw new InputError(
       `${path} has no clip named "${clip}"; its clips are ${all.map((c) => `"${c.name}"`).join(", ") || "none"}`,

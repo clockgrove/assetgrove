@@ -27,8 +27,9 @@ import {
   sourceDeclaration,
 } from "../metadata.ts";
 import type { DigitalSourceType } from "../metadata.ts";
-import { parseGlb } from "../model3d/glb.ts";
-import { parallelCamera, renderViewWithDepth } from "../model3d/render.ts";
+import type { Glb, GltfDocument } from "../model3d/glb.ts";
+import { assertGlbPath, parseGlb } from "../model3d/glb.ts";
+import { imageRaster, parallelCamera, renderViewWithDepth } from "../model3d/render.ts";
 import { boundsOf, clips, posedPrimitives, samplePose } from "../model3d/scene.ts";
 import type { Pose } from "../model3d/scene.ts";
 import { frameGrid, sha256 } from "../request.ts";
@@ -39,6 +40,7 @@ import type {
   AssetSpec,
   EditableSource,
   Point,
+  Reason,
   Provenance,
   Size,
   TargetProfile,
@@ -84,7 +86,67 @@ export interface RenderFramesOptions {
   clip?: string;
 }
 
+/** Validate texture sources even when a primitive lacks UVs or is outside the camera. */
+export function parseSpriteGlb(bytes: Uint8Array): Glb {
+  const glb = parseGlb(bytes, []);
+  const { textures, images } = glb.json;
+  for (const texture of textures ?? []) {
+    const extensions = texture.extensions as Record<string, { source?: number }> | undefined;
+    for (const extension of ["KHR_texture_basisu", "EXT_texture_webp"]) {
+      const source = extensions?.[extension]?.source;
+      if (source !== undefined) {
+        throw new InputError(
+          `render-sprite cannot decode image ${source} (${images?.[source]?.name ?? images?.[source]?.uri ?? extension}) using ${extension}`,
+        );
+      }
+    }
+    const source = texture.source;
+    if (source === undefined) throw new InputError("render-sprite needs a texture source image");
+    const image = images?.[source];
+    const mime = image?.mimeType;
+    if ((mime && mime !== "image/png" && mime !== "image/jpeg") || !imageRaster(glb, source)) {
+      throw new InputError(
+        `render-sprite cannot decode image ${source} (${image?.name ?? image?.uri ?? "embedded"}, ${mime ?? "unknown type"}). Embed a PNG or JPEG.`,
+      );
+    }
+  }
+  return glb;
+}
+
+function renderFailures(json: GltfDocument): Reason[] {
+  const failures: Reason[] = [];
+  function unsupported(feature: string) {
+    failures.push({
+      check: "render",
+      passed: false,
+      reason: `render-sprite does not draw ${feature}`,
+      source: "deterministic",
+    });
+  }
+  if (json.materials?.some((m) => m.alphaMode === "BLEND")) unsupported("alphaMode: BLEND");
+  const transform = "KHR_texture_transform";
+  function transformed(info: unknown) {
+    return (
+      (info as { extensions?: Record<string, unknown> } | undefined)?.extensions?.[transform] !==
+      undefined
+    );
+  }
+  if (
+    json.extensionsUsed?.includes(transform) ||
+    json.materials?.some(
+      (m) =>
+        Object.values(m).some(transformed) ||
+        Object.values(m.pbrMetallicRoughness ?? {}).some(transformed),
+    )
+  )
+    unsupported(transform);
+  if (json.animations?.some((a) => a.channels.some((c) => c.target.path === "weights")))
+    unsupported("animated morph weights");
+  return failures;
+}
+
 export interface RenderedFrames {
+  failures: Reason[];
   strip: Raster;
   count: number;
   frame: Size;
@@ -123,7 +185,8 @@ export async function renderFrames(options: RenderFramesOptions): Promise<Render
     );
   const { bytes } = options;
   const modelSha = sha256(bytes);
-  const glb = parseGlb(bytes);
+  assertGlbPath(options.path);
+  const glb = parseSpriteGlb(bytes);
   const style = resolveStyle(profile.value.style);
 
   const rest = posedPrimitives(glb);
@@ -281,6 +344,7 @@ export async function renderFrames(options: RenderFramesOptions): Promise<Render
     durationsMs: frames.map(() => durationMs ?? 0),
   };
   return {
+    failures: renderFailures(glb.json),
     strip,
     count,
     frame,
@@ -390,14 +454,16 @@ export async function renderSprite(options: RenderSpriteOptions): Promise<Render
     mediaType: "image/png",
     extension: "png",
     sha256: sha256(png),
-    reasons: [
-      {
-        check: "render",
-        passed: true,
-        reason: `rendered ${count} frame${count === 1 ? "" : "s"} of ${basename(options.model)} at the profile's camera`,
-        source: "deterministic",
-      },
-    ],
+    reasons: rendered.failures.length
+      ? rendered.failures
+      : [
+          {
+            check: "render",
+            passed: true,
+            reason: `rendered ${count} frame${count === 1 ? "" : "s"} of ${basename(options.model)} at the profile's camera`,
+            source: "deterministic",
+          },
+        ],
     fields: { frames: fieldFrames, anchor: groundPoint, groundPoint, bounds },
     provenance,
   };

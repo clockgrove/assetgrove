@@ -10,7 +10,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { cli as runCli } from "../../src/testing/cli.ts";
+import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { clips as clipsOf } from "../../src/model3d/scene.ts";
 import { sha256 } from "../../src/request.ts";
 import { gitTarget } from "../fixtures/git.ts";
@@ -615,4 +616,39 @@ test("a candidate rejected only on a clip check is re-rigged with another profil
     rerun["candidates"][0].provenance.calls.map((c: { requestId: string }) => c.requestId),
     rejected.provenance.calls.map((c: { requestId: string }) => c.requestId),
   );
+});
+
+test("rig and lod name the required extension they cannot read", async () => {
+  const w = await world();
+  const model = join(w.dir, "m.glb");
+  const provenance = join(w.dir, "p.json");
+  await writeFile(
+    provenance,
+    JSON.stringify({ calls: [], digitalSourceType: DIGITAL_SOURCE_TYPES.generated }),
+  );
+  const glb = parseGlb(syntheticQuadruped());
+  for (const [command, name] of [
+    ["rig", "EXT_mesh_gpu_instancing"],
+    ["lod", "KHR_draco_mesh_compression"],
+  ] as const) {
+    glb.json.extensionsUsed = [name];
+    glb.json.extensionsRequired = [name];
+    await writeFile(model, writeGlb(glb));
+    const result = await runCli([
+      command,
+      "--model",
+      model,
+      "--provenance",
+      provenance,
+      "--spec",
+      w.files.spec,
+      "--profile",
+      w.files.profile,
+      "--runs",
+      w.runs,
+      "--json",
+    ]);
+    assert.equal(result.code, 2, result.stdout + result.stderr);
+    assert.ok(doc(result)["error"].message.includes(name), result.stdout);
+  }
 });
