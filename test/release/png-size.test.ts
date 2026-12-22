@@ -5,12 +5,16 @@ import { sheetOf } from "../fixtures/synthetic.ts";
 import { createRaster, decodePng, encodePng } from "../../src/image/raster.ts";
 
 const flat = createRaster(512, 512);
-flat.data.fill(255);
 const painted = createRaster(512, 512);
 let seed = 42;
-const noise = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 28;
-for (let i = 0; i < painted.data.length; i++)
-  painted.data[i] = i % 4 === 3 ? 255 : 64 + (i >>> 13) + noise();
+for (let i = 0; i < painted.data.length; i += 4) {
+  flat.data.set([80, 40, 10, 255], i);
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  const x = (i / 4) % 512;
+  const y = Math.floor(i / (4 * 512));
+  const tint = ((x + y) >> 3) + (seed >>> 28);
+  painted.data.set([80 + tint, 40 + tint, 10 + tint, 255], i);
+}
 for (const [kind, raster] of Object.entries({ flat, painted, atlas: sheetOf() })) {
   test(`shipped PNG size, pixels and bytes for ${kind} pixels`, () => {
     const png = new PNG({ width: raster.width, height: raster.height });
