@@ -1,8 +1,8 @@
 /**
  * The undo journal of a write that must leave every file as it was when it fails (`library adopt`,
- * docs/library.md): each file is read before it is first written, then written through any
- * symbolic link to its real path, and `restore` puts back each file written: its earlier bytes and
- * permission bits, its removal (with the folders made for it) when it was new, or the dangling
+ * docs/library.md): each file is read before it is first written, then written through a link for adoption
+ * or over it for a regular pick, and `restore` puts back each file written: its earlier bytes and
+ * permission bits, its removal (with the folders made for it) when it was new, or the
  * symbolic link it was.
  */
 import {
@@ -23,11 +23,11 @@ import { writeAtomic } from "./write.ts";
 interface Snapshot {
   /** The path the write named. */
   path: string;
-  /** The real path the write goes to, through any symbolic link. */
+  /** The destination chosen according to the write’s link policy. */
   real: string;
   /** The earlier bytes and permission bits, or undefined when the file was not there. */
   before?: { bytes: Uint8Array; mode: number };
-  /** The target of a dangling symbolic link at `path`, which a write replaces and `restore` remakes. */
+  /** The target of a symbolic link at `path`, which a write replaces and `restore` remakes. */
   link?: string;
   /** The folders a write of a new file makes, deepest first. */
   made: string[];
@@ -84,6 +84,12 @@ export class WriteJournal {
   private readonly snapshots = new Map<string, Snapshot>();
   private readonly order: Snapshot[] = [];
 
+  private readonly links: "replace" | "follow";
+
+  constructor(links: "replace" | "follow" = "follow") {
+    this.links = links;
+  }
+
   /**
    * Reads `path` as it is before any write: its bytes and permission bits, or that it is absent.
    * Any other read error (a file that cannot be read, a folder) throws, so nothing is written.
@@ -95,24 +101,19 @@ export class WriteJournal {
   private async take(path: string): Promise<Snapshot> {
     const known = this.snapshots.get(path);
     if (known) return known;
-    const real = await realOf(path);
+    const real = this.links === "follow" ? await realOf(path) : path;
     let before: Snapshot["before"];
+    let link: string | undefined;
     try {
-      const bytes = new Uint8Array(await readFile(real));
-      before = { bytes, mode: (await stat(real)).mode & 0o7777 };
+      // Ordinary picks replace even live links. Adoption follows all but dangling links.
+      if (real === path && (await lstat(path)).isSymbolicLink()) {
+        link = await readlink(path);
+      } else {
+        const bytes = new Uint8Array(await readFile(real));
+        before = { bytes, mode: (await stat(real)).mode & 0o7777 };
+      }
     } catch (error) {
       if (!absent(error)) throw error;
-    }
-    let link: string | undefined;
-    if (before === undefined && real === path) {
-      // A dangling link: the write renames a file over it, so its target is kept to remake it.
-      link = await lstat(path).then(
-        (stats) => (stats.isSymbolicLink() ? readlink(path) : undefined),
-        (error: unknown) => {
-          if (absent(error)) return undefined;
-          throw error;
-        },
-      );
     }
     const made = before === undefined ? await missingFolders(dirname(real)) : [];
     const snapshot: Snapshot = {

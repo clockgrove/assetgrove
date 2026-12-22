@@ -2,7 +2,7 @@ import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -23,6 +23,7 @@ import { writeRun } from "../../src/loop.ts";
 import type { RunRecord, StagedCandidate } from "../../src/loop.ts";
 import {
   DIGITAL_SOURCE_TYPES,
+  embedDigitalSourceType,
   readDigitalSourceType,
   readMarkedModels,
 } from "../../src/metadata.ts";
@@ -323,6 +324,28 @@ test("the default manifest omits review state", async () => {
   assert.equal(manifest.review, undefined);
 });
 
+test("configured signing covers a preset PNG even when the GLB has no sidecars", async () => {
+  await useSigning();
+  const write = cases()["3d with sidecars and a provenance path"]!();
+  delete write.output.sidecars;
+  const content = embedDigitalSourceType(
+    SIDE,
+    "image/png",
+    DIGITAL_SOURCE_TYPES.generated,
+    provenance,
+  );
+  const preset: HandoffPreset = {
+    name: "ext:image",
+    optionsSchema: z.strictObject({}),
+    write: async () => [{ path: "fox.png", content }],
+    check: async () => [],
+  };
+  write.profile.handoff = [{ preset: "manifest" }, { preset: preset.name }];
+  const registry = { presets: new Map([...PRESETS, [preset.name, preset]]) };
+  const result = await writeToTarget({ ...write, registry, targetDir: await target() });
+  assert.deepEqual(result.contentCredentials?.files, ["fox.png"]);
+});
+
 test("existing fixtures produce byte-identical manifests through the manifest preset", async () => {
   await useSigning();
   for (const [name, make] of Object.entries(cases())) {
@@ -356,23 +379,8 @@ test("a spec with an action but no facing is refused before anything is written"
   assert.deepEqual(await readdir(dir), []);
 });
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env: process.env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  return callCli(args, { process: true, cwd: root, env: process.env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

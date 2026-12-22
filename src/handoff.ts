@@ -1510,26 +1510,33 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
       );
     }
   };
+  let presetSigner = signer;
   const signPresetFiles = async (files: PresetFile[]): Promise<PresetFile[]> => {
     const out: PresetFile[] = [];
     for (const file of files) {
       if (file.mark !== undefined) requireDisclosing(file.path, file.mark);
       const type = markableMediaType(file.path);
-      if (type === undefined || typeof file.content === "string") {
+      if (type === undefined || (!takesSidecar(type) && !canCarryCredentials(type))) {
         out.push(file);
         continue;
       }
       const rel = file.path.replaceAll("\\", "/");
+      const own = (presetSigner ??= resolveSigner(gate.settings));
+      if (own) {
+        credentials ??= { signer: own.record, rels: signed };
+        if (later.target !== undefined) later.target.credentials ??= credentials;
+      }
+      if (typeof file.content === "string") {
+        out.push(file);
+        continue;
+      }
       if (takesSidecar(type)) {
         const sidecarRel = posix.join(posix.dirname(rel), sidecarName(posix.basename(rel)));
-        const own = signer ?? resolveSigner(gate.settings);
         if (!own) {
           await retireSidecar(rel, sidecarRel);
           out.push(file);
           continue;
         }
-        credentials ??= { signer: own.record, rels: signed };
-        if (later.target !== undefined) later.target.credentials ??= credentials;
         const existing = await readFile(targetPath(guard, sidecarRel)).then(
           (data) => new Uint8Array(data),
           () => undefined,
@@ -1548,12 +1555,14 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
         );
         if (!signed.includes(sidecarRel)) signed.push(sidecarRel);
         out.push(file, { path: sidecarRel, content });
-      } else if (sign && canCarryCredentials(type)) {
+      } else if (own) {
         // A shared image is signed with the mark the preset gave it (PresetFile.mark).
-        const signFile =
-          file.mark === undefined || signer === undefined
-            ? sign
-            : credentialSigner(signer, guard, file.mark.digitalSourceType, file.mark.models);
+        const signFile = credentialSigner(
+          own,
+          guard,
+          file.mark?.digitalSourceType ?? digitalSourceType,
+          file.mark?.models ?? provenance.models,
+        );
         const content = await signFile(rel, file.content, type);
         if (!signed.includes(rel)) signed.push(rel);
         out.push({ ...file, content });
@@ -1811,7 +1820,7 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
     return await commitWritten(prepared);
   }
   // Never leave an old manifest paired with new audio, even if read-back fails.
-  const journal = new WriteJournal();
+  const journal = new WriteJournal(prepared.write.adopt === undefined ? "replace" : "follow");
   for (const [path] of writes) await journal.snapshot(path);
   for (const path of libraryWritePaths(prepared.library)) await journal.snapshot(path);
   let result: TargetWriteResult;

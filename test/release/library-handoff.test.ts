@@ -7,7 +7,7 @@ import { HEADLESS_OPERATOR, approve, approveProfile, useAttended } from "../fixt
 import { useSigning } from "../fixtures/signing.ts";
 import { resetSettings, stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -59,27 +59,12 @@ const script3d = fileURLToPath(new URL("../fixtures/model3d-script.ts", import.m
 const validator3d = fileURLToPath(new URL("../fixtures/validator-3d.ts", import.meta.url));
 approve(passingScript, script3d);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    delete env["TRIPO_API_KEY"];
-    delete env["MESHY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
+  delete env["TRIPO_API_KEY"];
+  delete env["MESHY_API_KEY"];
+  return callCli(args, { process: true, cwd: root, env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -612,6 +597,14 @@ test("a second pick of the same asset with different bytes replaces the media, a
 
   const lines = await logLines(join(dir, "log.md"));
   assert.deepEqual(lines.map((line) => LOG_LINE.exec(line)?.[1]).sort(), ["pick", "replace"]);
+});
+
+test("a repeated signed pick matches the current version before its unsigned predecessor", async () => {
+  const { world, runDir } = await stagedWorld();
+  await picked(runDir, world.targetDir);
+  await useSigning();
+  await picked(runDir, world.targetDir);
+  await picked(runDir, world.targetDir);
 });
 
 test("picking the bytes of an older version again exits 2 version_exists before any write", async () => {

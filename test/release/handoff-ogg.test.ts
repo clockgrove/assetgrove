@@ -5,7 +5,7 @@ import { useSigning } from "../fixtures/signing.ts";
  */
 import { resetSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rename, rm, symlink } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -165,6 +165,14 @@ test("a hand-off signs a C2PA sidecar beside an Ogg a preset writes and keeps it
   assert.deepEqual(new Uint8Array(await readFile(join(targetDir, "audio", "wind.c2pa"))), manifest);
 
   resetSettings();
+  const other = join(targetDir, "other.json");
+  await rename(result.manifestPath, other);
+  const before = await readFile(other);
+  await symlink(other, result.manifestPath).catch((error: NodeJS.ErrnoException) => {
+    if (process.platform !== "win32" || error.code !== "EPERM") throw error;
+  });
   await write(master(220));
+  assert.ok((await lstat(result.manifestPath)).isFile());
+  assert.deepEqual(await readFile(other), before);
   await assert.rejects(readFile(join(targetDir, "audio", "wind.c2pa")), { code: "ENOENT" });
 });

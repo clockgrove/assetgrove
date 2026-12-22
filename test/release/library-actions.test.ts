@@ -6,7 +6,7 @@ import { useSigning } from "../fixtures/signing.ts";
 import "../fixtures/env.ts";
 import { approve, approveProfile, confirmationsDir, useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { cli as callCli, type CliCallResult as Result } from "../../src/testing/cli.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, readFile, readdir, symlink, writeFile } from "node:fs/promises";
@@ -32,25 +32,10 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(passingScript);
 
-interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
 function cli(args: string[]): Promise<Result> {
-  return new Promise((resolve) => {
-    const env = { ...process.env };
-    delete env["VERCEL_AI_GATEWAY_API_KEY"];
-    const child = execFile(
-      process.execPath,
-      ["src/cli.ts", ...args],
-      { cwd: root, env },
-      (error, stdout, stderr) =>
-        resolve({ code: error ? (error.code as unknown as number) : 0, stdout, stderr }),
-    );
-    child.stdin?.end();
-  });
+  const env = { ...process.env };
+  delete env["VERCEL_AI_GATEWAY_API_KEY"];
+  return callCli(args, { process: true, cwd: root, env });
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document

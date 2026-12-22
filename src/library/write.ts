@@ -544,6 +544,8 @@ function olderVersionCheck(
   assetId: string,
   contentSha256?: string,
 ) {
+  // An unsigned copy can precede the current signed version of the same pixels.
+  if (versions.at(-1)?.sha256 === sha256) return;
   // A signed image is new bytes each time it is signed: its content is what it was signed over.
   const index = versions.findIndex(
     (v) =>
