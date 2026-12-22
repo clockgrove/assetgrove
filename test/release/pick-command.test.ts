@@ -35,7 +35,13 @@ test("confirmCommand reaches the installed CLI without a global executable", asy
   assert.equal(result.code, 8, result.stderr);
   const { id, confirmCommand } = JSON.parse(result.stdout).error.confirmation;
   const quote = (path: string) => (win ? `"${path}"` : `'${path.replaceAll("'", "'\\''")}'`);
-  assert.equal(confirmCommand, `${quote(process.execPath)} ${quote(cliPath)} confirm ${id}`);
+  // confirm.test.ts runs the program part in both Windows shells; here it is only the full path.
+  const [program, rest] = confirmCommand.split(` ${quote(cliPath)} `);
+  assert.equal(
+    win ? program.replaceAll('"', "") : program,
+    win ? process.execPath : quote(process.execPath),
+  );
+  assert.equal(rest, `confirm ${id}`);
   const run = spawnSync(confirmCommand, { cwd, shell: true, encoding: "utf8" });
   assert.equal(run.status, 2, run.stderr);
   assert.equal(run.stderr, (await cli(["confirm", id], { cwd })).stderr);
