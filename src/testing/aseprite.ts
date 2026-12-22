@@ -37,7 +37,7 @@ export interface AsepriteInput {
   height: number;
   layers: AsepriteLayerInput[];
   frames: Array<{ durationMs: number; cels: AsepriteCelInput[] }>;
-  tags?: Array<{ name: string; from: number; to: number }>;
+  tags?: Array<{ name: string; from: number; to: number; direction?: 0 | 1 | 2 | 3 }>;
   /** 32 (RGBA, default), 16 (grayscale) or 8 (indexed). */
   colorDepth?: 8 | 16 | 32;
   /** Indexed files: RGBA entries; the index is the position. */
@@ -131,7 +131,15 @@ function paletteChunk(palette: NonNullable<AsepriteInput["palette"]>): Bytes {
 function tagsChunk(tags: NonNullable<AsepriteInput["tags"]>): Bytes {
   const body = new Bytes().word(tags.length).zeros(8);
   for (const t of tags) {
-    body.word(t.from).word(t.to).byte(0).word(0).zeros(6).zeros(3).zeros(1).string(t.name);
+    body
+      .word(t.from)
+      .word(t.to)
+      .byte(t.direction ?? 0)
+      .word(0)
+      .zeros(6)
+      .zeros(3)
+      .zeros(1)
+      .string(t.name);
   }
   return chunk(0x2018, body);
 }

@@ -141,6 +141,8 @@ With a spec of kind `sprite-strip`, `import --spec` imports the file as a contac
 `stage-source --source <file.aseprite> --spec <spec.json> --profile <profile.json>` renders an Aseprite file as a strip, staged as candidate `c1` of a run. It makes no model call and spends nothing.
 
 - It reads the tag named the spec's `animationFamily`, or every frame when the file has no tags.
+- It keeps the tag's playback direction. Each frame keeps its own duration even if the profile sets a default. Set `frames.durationMs` in the spec to give all frames the same duration.
+- `pick` warns when a hand-off format loses timing or direction. Include `{{output.frames}}` in a manifest template to keep both.
 - Only the normal blend mode is supported, for layers and visible groups; a group must be fully opaque.
 - The canvas must be the spec's `frames` size, else the profile's frame size.
 - Provenance records `editableSource`: path, sha256, tag, frames and durations. An edited file is a new run.
@@ -153,12 +155,25 @@ With a spec of kind `sprite-strip`, `import --spec` imports the file as a contac
 With a single-frame kind such as `still`, `stage-source --source <file> --spec <spec.json> --profile <profile.json>` stages a PNG, JPEG, WebP, HEIC or HEIF, as displayed. It becomes candidate `c1` of a run. It makes no model call, needs no key and spends nothing.
 
 - It must be the spec's `frames` size, else the profile's, with a visible pixel (exit 2 otherwise).
-- Pixels are staged as drawn, as a PNG: not resized, matted or recoloured. A JPEG is staged opaque.
+- The decoded pixels become a PNG. A JPEG is opaque. An animated PNG or WebP, a 16-bit PNG or a non-sRGB profile exits 2 before a crop or mask can hide it.
 - The candidate has `frames`, `anchor` (the spec's, else the bottom centre) and `bounds`, and one reason, `source-pixels`.
 - `--digital-source-type` declares what made it: `algorithmicMedia` for a script, `digitalCreation` for a person. An embedded type is kept. Undeclared, `pick` refuses it.
 - `--origin <origin.json>` records who made it ([Declared origins](#declared-origins)). Provenance names the file, never its path.
 
 `pick` the run, or several under one confirmation with `pick --batch`. The still then goes through hand-off, `atlas check` and the library like a generated one; the [credits report](library.md#credits-report) lists its origin. In a batch, entries sharing `atlas-pack` pages are packed together and the pages written once. Any other file two entries both write is refused before anything is written.
+
+## What to export before staging
+
+For a still, convert the colours to sRGB before exporting one frame as an 8-bit PNG. Removing the profile alone leaves the wrong colours.
+
+| Tool or project                                     | Export for Assetgrove                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| Photoshop (PSD), Krita (KRA), GIMP (XCF), Procreate | A flattened PNG with transparency where needed                      |
+| Illustrator, Inkscape (SVG)                         | A PNG rasterised at the target frame size                           |
+| Aseprite                                            | A tagged Aseprite file for a strip, or one frame as PNG for a still |
+| Spine                                               | A PNG sprite sheet for `import`, or a single pose as PNG            |
+| LDtk                                                | The tileset PNG for `import`                                        |
+| Blender, Maya, 3ds Max (FBX, OBJ, USD)              | A PNG render for a still, or a rendered sheet for `import`          |
 
 ## A sound you already have
 

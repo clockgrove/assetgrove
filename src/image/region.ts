@@ -183,7 +183,10 @@ export async function readSourceImage(
   value: string,
   option: string,
   baseDir = process.cwd(),
-  { reference = false } = {},
+  {
+    reference = false,
+    inspect,
+  }: { reference?: boolean; inspect?: (file: Uint8Array, path: string) => Promise<void> } = {},
 ): Promise<SourceImage> {
   const arg = splitImageArg(value, option, baseDir);
   const { path, use } = arg;
@@ -198,6 +201,7 @@ export async function readSourceImage(
   }
   const pointer = isLfsPointer(file) ? referenceImageProblem(file, full) : undefined;
   if (pointer !== undefined) throw new InputError(`${option} ${full} ${pointer}`);
+  await inspect?.(file, path);
   const read = noteRead(full, path, file, use === "local" ? suffixSource(option) : undefined);
   const image = await sourceImageOf(file, arg, option, value, { reference });
   return { ...image, ...(read && { local: read }) };

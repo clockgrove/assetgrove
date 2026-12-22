@@ -22,6 +22,7 @@ import { LIBRARY_FORMATS, currentVersion, versionNumber, versionStatus } from ".
 import type { ReviewRecord } from "./review.ts";
 import { libraryPath } from "./paths.ts";
 import { isSummaryEntry, matchingSummaryEntry } from "./summary.ts";
+import { frameLayoutOf } from "../frames.ts";
 import type { CardSummary, SummaryEntry } from "./summary.ts";
 import type { MediaEvidence } from "./media-metadata.ts";
 
@@ -335,6 +336,11 @@ function storageEntry(field: StorageField): { storage?: StorageField } {
   return field.level === "public" ? {} : { storage: field };
 }
 
+function playbackLock(version: Record<string, unknown>) {
+  const frames = frameLayoutOf({ frames: version["frameLayout"] });
+  return frames ? { frames } : {};
+}
+
 /** The machine fields a card carries for these records, in card order. */
 export function machineFields(input: MachineInput): Record<string, unknown> {
   const { provenance, review } = input;
@@ -377,7 +383,7 @@ export function machineFields(input: MachineInput): Record<string, unknown> {
         { path: input.resource, sha256: current.sha256 },
       ]),
     ),
-    lock: { sha256: current.sha256, bible: provenance.bibleVersion },
+    lock: { sha256: current.sha256, bible: provenance.bibleVersion, ...playbackLock(current) },
     ...(input.media !== undefined && { media: input.media }),
   };
 }
@@ -550,7 +556,11 @@ export function refreshFromReview(
   fields["verified"] = verifiedOf(review, qaAt, source);
   fields["state"] = versionStatus(review, current.sha256);
   fields["version"] = versionNumber(review, current.sha256);
-  fields["lock"] = { sha256: current.sha256, ...(bible !== undefined && { bible }) };
+  fields["lock"] = {
+    sha256: current.sha256,
+    ...(bible !== undefined && { bible }),
+    ...playbackLock(current),
+  };
   const media = fields["media"] as MediaEvidence | undefined;
   if (media && media.sha256 !== current.sha256) {
     fields["media"] = {

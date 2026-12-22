@@ -259,6 +259,9 @@ importers:
       gltf-validator:
         specifier: 2.0.0-dev.3.10
         version: 2.0.0-dev.3.10
+      icc:
+        specifier: 4.0.0
+        version: 4.0.0
       jpeg-js:
         specifier: 0.4.4
         version: 0.4.4
@@ -1350,6 +1353,10 @@ packages:
   he@1.2.0:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
+
+  icc@4.0.0:
+    resolution: {integrity: sha512-gtkfKMx/NzH2xWBz2LQ9PJgEnuQZSemzb+UVug5ZeJIpXv/rYKNcqPx+wMvvNnKufG6JeFR8QId6TwneSKsuFQ==}
+    engines: {node: '>=20'}
 
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
@@ -2514,6 +2521,8 @@ snapshots:
   h264-mp4-encoder@1.0.12: {}
 
   he@1.2.0: {}
+
+  icc@4.0.0: {}
 
   ieee754@1.2.1: {}
 

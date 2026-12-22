@@ -40,6 +40,7 @@ import {
 } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import { applyStyle } from "../image/apply-style.ts";
+import { rasterEngine } from "../transform/raster-engine.ts";
 import { pixelHash, runOperation, runRecipe } from "../transform/run.ts";
 import type { ImageItem, Recipe, TransformStep } from "../transform/types.ts";
 import { sha256, sniffMediaType } from "../request.ts";
@@ -461,7 +462,7 @@ export async function importSheet(
     );
   let raster: Raster;
   try {
-    raster = decodeImage(options.sheet);
+    raster = rasterEngine.decode(options.sheet);
   } catch (error) {
     throw new InputError(
       `cannot decode the sheet ${options.sheetPath}: ${(error as Error).message}`,

@@ -17,6 +17,7 @@ import { posix } from "node:path";
 import { MaxRectsPacker } from "maxrects-packer";
 import type { Rectangle } from "maxrects-packer";
 import { z } from "zod";
+import { frameLayoutOf, playback, PLAYBACK_DIRECTION, type FrameLayout } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { decodeImage, decodePng, createRaster, encodePng } from "../../image/raster.ts";
 import type { Raster } from "../../image/raster.ts";
@@ -72,6 +73,7 @@ interface Source {
 interface SpriteNames {
   assetId: string;
   animationFamily?: string;
+  direction?: FrameLayout["direction"];
 }
 /** A strip (animated, listed in `animations`) or a still of one frame. */
 interface Sprite {
@@ -150,6 +152,8 @@ function spriteOf(ctx: PresetContext): Sprite {
       `preset "atlas-pack": the strip is smaller than its ${count} frames of ${width}x${height}`,
     );
   }
+  const layout = frameLayoutOf(output);
+  if (layout?.direction) names.direction = layout.direction;
   const wanted = g["durationMs"] ?? ctx.profile.frames?.durationMs;
   const duration = posInt(wanted) ? wanted : 100;
   return {
@@ -160,7 +164,7 @@ function spriteOf(ctx: PresetContext): Sprite {
     frames: Array.from({ length: count }, (_, i) => ({
       name: frameName(id, i),
       pixels: crop(image, i * width, 0, width, height),
-      duration,
+      duration: layout?.durationsMs?.[i] ?? duration,
     })),
   };
 }
@@ -212,6 +216,7 @@ const indexDoc = z.object({
           z.object({
             assetId: z.string().min(1),
             animationFamily: z.string().min(1).optional(),
+            direction: PLAYBACK_DIRECTION.optional(),
           }),
         )
         .default({}),
@@ -219,6 +224,18 @@ const indexDoc = z.object({
     .default({ sources: {}, sprites: {} }),
 });
 export type IndexDoc = z.infer<typeof indexDoc>;
+
+/** Reverse the playback ordering for pixel checks and repacking, keeping each cell once. */
+export function stripCells(names: string[], direction: FrameLayout["direction"]) {
+  const cells = direction?.startsWith("pingpong") ? [...new Set(names)] : names;
+  return direction === "reverse" || direction === "pingpong_reverse" ? cells.toReversed() : cells;
+}
+
+const animationOf = (s: Sprite) =>
+  playback(
+    s.frames.map((f) => f.name),
+    s.names?.direction,
+  );
 
 async function readIndex(index: string, read: TargetRead): Promise<IndexDoc | undefined> {
   const bytes = await read(index);
@@ -302,7 +319,12 @@ async function recover(index: string, doc: IndexDoc, read: TargetRead): Promise<
   const sprites: Sprite[] = [];
   const inAnimation = new Set<string>();
   for (const [id, names] of Object.entries(doc.animations)) {
-    const frames = names.map((n) => {
+    const direction = doc.meta.sprites[id]?.direction;
+    const cells = stripCells(names, direction);
+    const expected = playback(cells, direction);
+    if (names.length !== expected.length || names.some((n, i) => n !== expected[i]))
+      throw new InputError(`the atlas-pack index ${index} has inconsistent playback for ${id}`);
+    const frames = cells.map((n) => {
       const frame = byName.get(n);
       if (!frame)
         throw new InputError(
@@ -616,7 +638,7 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     const out = {
       textures,
       animations: Object.fromEntries(
-        sprites.filter((s) => s.strip).map((s) => [s.id, s.frames.map((f) => f.name)]),
+        sprites.filter((s) => s.strip).map((s) => [s.id, animationOf(s)]),
       ),
       meta: {
         app: "assetgrove",
@@ -661,10 +683,11 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     const found = back.frames;
     if (mine.strip) {
       const listed = doc.animations[mine.id];
+      const expected = animationOf(mine);
       if (
         !listed ||
-        listed.length !== mine.frames.length ||
-        listed.some((n, i) => n !== mine.frames[i]!.name)
+        listed.length !== expected.length ||
+        listed.some((n, i) => n !== expected[i])
       ) {
         problems.push(`${file} animations does not list ${mine.id} frame by frame in order`);
       }
@@ -687,7 +710,8 @@ export const atlasPackPreset: HandoffPreset<Options> = {
     const named = doc.meta.sprites[mine.id];
     if (
       named?.assetId !== mine.names!.assetId ||
-      named?.animationFamily !== mine.names!.animationFamily
+      named?.animationFamily !== mine.names!.animationFamily ||
+      named?.direction !== mine.names!.direction
     )
       problems.push(
         `${file} meta.sprites does not name ${mine.id}'s asset id and animation family`,

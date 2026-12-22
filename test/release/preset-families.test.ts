@@ -42,6 +42,7 @@ const familiesPreset: FamiliesPreset = {
         name: family.name,
         media: family.media,
         sha256: family.sha256,
+        frames: family.frames,
         uid: imported === undefined ? null : new TextDecoder().decode(imported).trim(),
       });
     }
@@ -138,6 +139,7 @@ test("a families-scope preset after two hand-offs of different families writes o
   assert.ok(second.families[0]!.result.files.includes(OUT));
   const doc = await readOut(targetDir);
   assert.equal(doc.asset, "fern");
+  assert.deepEqual(doc.families[0].frames, { count: 4, width: 32, height: 32, durationMs: 250 });
   assert.deepEqual(
     doc.families.map((f: { name: string; media: string; uid: string | null }) => [
       f.name,
