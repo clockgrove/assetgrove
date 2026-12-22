@@ -2130,7 +2130,11 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       : undefined;
   const shaped =
     candidate.mediaType === GLB_MEDIA_TYPE && profile.model3d !== undefined
-      ? await shapeModelHandoff(profile, { bytes, fields, sidecars })
+      ? await shapeModelHandoff(
+          profile,
+          { bytes, fields, sidecars },
+          candidate.provenance.sourceFile?.sha256 === candidate.sha256,
+        )
       : audio !== undefined
         ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
         : { bytes, fields, sidecars };

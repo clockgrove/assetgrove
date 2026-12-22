@@ -171,6 +171,7 @@ function measuredDurations(glb: Glb, clipList: unknown): unknown {
 export async function shapeModelHandoff(
   profile: TargetProfile,
   output: ModelHandoff,
+  preserveSource = false,
 ): Promise<ModelHandoff> {
   const settings = handoffSettings(profile);
   const decoded: ModelHandoff = {
@@ -198,6 +199,8 @@ export async function shapeModelHandoff(
     fields["clips"] =
       settings.clipFields === undefined ? measured : shapeClips(measured, settings.clipFields);
   }
+  // For a supplied model the decoded scene is for measurement only, even with a compression profile.
+  if (preserveSource) return { ...output, fields };
   if (!compresses(settings.compression)) return { ...shaped, fields };
   return compressHandoff({ ...shaped, fields }, settings.compression);
 }
