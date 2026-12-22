@@ -6,11 +6,62 @@ The agent holds a shell. These steps stop a drifting agent or text in shared fil
 
 Register the server at user scope with the key in its `env`, never in the project or on a command line: `npx assetgrove keys` asks for each key without echo. `NODE_OPTIONS` cannot be defended from inside the process, so review project-scope harness config as code. The server is `<game>/node_modules/@clockgrove/assetgrove/dist/cli.js` ([quick-start.md](quick-start.md#1-install)), `<game>` the game's absolute path.
 
-Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. A store's credentials are variables its `auth.env` names ([storage.md](storage.md#store-credentials)); they reach the server the same way, never in a file in the repository. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
+Each step's id is marked `key:<id>`. `init` fills in your directories, packs' key variables and fixed hosts. Pass explicit store inputs the same way. Keep them out of the repository. Key variables: `VERCEL_AI_GATEWAY_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TRIPO_API_KEY`, `STABILITY_API_KEY`, `ELEVENLABS_API_KEY`.
+
+## Bucket sign-in
+
+Choose one [auth definition](storage.md#store-credentials) per store. Set the named variables in the server environment. Check admitted variables and files with `assetgrove settings check` and the selected account and expiry with `assetgrove storage whoami`.
+
+- S3 or R2 `key` (`keys`) needs an ID and secret. Supply a session token for temporary credentials. For AWS `profile`, set the named variable to a signed-in profile from `~/.aws/config` or `~/.aws/credentials`. Renew an SSO session with `aws sso login --profile NAME`.
+- Azure `accountKey` uses the storage account key. For a narrower grant, `sas` takes a shared access signature token. Keep it out of the URI.
+- Google Cloud `serviceAccount` takes the project ID, client email and PEM private key in separate variables. Preserve line breaks in the key.
+- `identity` uses the platform credential chain. On AWS, use a workload role. On Azure, use managed identity or sign in with `az login` (CLI cache under `~/.azure`). On Google Cloud, use an attached service account or `gcloud auth application-default login` (Application Default Credentials under `~/.config/gcloud` on Linux).
+
+Replace expired explicit inputs and update the expiry variable if configured. GroveStore and the SDK refresh profile and identity credentials. If renewal fails, sign in again or restore the workload's identity.
+
+## GitHub Actions without stored secrets
+
+Configure cloud trust for GitHub's OIDC issuer and restrict it to your repository and intended branch or environment. Grant the identity only the needed bucket or container access. Use GitHub configuration variables for public identifiers. Give the job `permissions: { contents: read, id-token: write }`.
+
+On an Ubuntu runner, check out the project and install Assetgrove and the [SDK packages](storage.md#the-aws-sdk) for your cloud and `identity`. Select a store with `"auth": {"kind":"identity"}` in developer settings outside the checkout. Insert one of the following steps, then run `npx assetgrove storage whoami --remote` and `npx assetgrove storage fetch` in that job. Keep temporary credentials and generated files out of logs, artifacts and caches.
+
+### AWS S3
+
+Create an IAM role trusting GitHub with audience `sts.amazonaws.com`. [Configure AWS credentials](https://github.com/aws-actions/configure-aws-credentials) exports temporary session variables.
+
+```yaml
+- uses: aws-actions/configure-aws-credentials@v6
+  with:
+    role-to-assume: ${{ vars.ART_ROLE_ARN }}
+    aws-region: ${{ vars.ART_REGION }}
+```
+
+### Azure Blob
+
+Add a federated identity credential to the application with audience `api://AzureADTokenExchange`. [Azure Login](https://github.com/Azure/login) signs the runner into the CLI.
+
+```yaml
+- uses: azure/login@v3
+  with:
+    client-id: ${{ vars.ART_CLIENT_ID }}
+    tenant-id: ${{ vars.ART_TENANT_ID }}
+    subscription-id: ${{ vars.ART_SUBSCRIPTION_ID }}
+```
+
+### Google Cloud Storage
+
+Create a Workload Identity Federation pool and provider. Allow the trusted principal to impersonate the service account with Workload Identity User. Give [Google Auth](https://github.com/google-github-actions/auth) the full provider resource name and service account email. It sets `GOOGLE_APPLICATION_CREDENTIALS` to the generated file.
+
+```yaml
+- uses: google-github-actions/auth@v3
+  with:
+    workload_identity_provider: ${{ vars.ART_PROVIDER }}
+    service_account: ${{ vars.ART_SERVICE_ACCOUNT }}
+```
 
 ## Run archive credentials
 
-For a [run archive](storage.md#run-archives) in a bucket, supply the variables named by the archive store's `auth.env`. Grant read access to the archive and list access under `runs/`. Add write access only on machines that run `runs push` or use [automatic archiving](storage.md#automatic-archiving). Neither mode needs deletion rights.
+For a [run archive](storage.md#run-archives) in a bucket, use the archive store's S3 sign-in. Grant read access to the archive and list access under `runs/`. Add write access only on machines that run `runs push` or use [automatic archiving](storage.md#automatic-archiving). Neither mode needs deletion rights.
 
 For [remote listing and removal reports](storage.md#removing-archived-runs), allow listing both `runs/` and `sha256/` under the archive root. Grant delete access there only to machines that apply confirmed reports. Uploads and confirmed removal also need list and write access under `runs/operations/` for coordination.
 
@@ -36,7 +87,7 @@ For a temporary store credential, name the variable holding its expiry in `auth.
 - `key:claude-code.no-provider-hosts`: keep `ai-gateway.vercel.sh`, `openrouter.ai`, `api.anthropic.com`, `api.openai.com`, `api.tripo3d.ai`, `api.stability.ai` and `api.elevenlabs.io` out of the sandbox network allowlist.
 - `key:claude-code.shell-env`: do not export the key from a shell profile the agent's shell starts with.
 
-- Store credentials: `npx assetgrove keys` also asks, without echo, for each variable of each `keys` store in `storage.stores`, and writes them to the same `env`.
+- Store credentials: `npx assetgrove keys` also asks, without echo, for each variable named in a store's `auth.env` in `storage.stores`, and writes them to the same `env`.
 
 Limits:
 
@@ -69,7 +120,7 @@ Limits:
 - `key:copilot-cli.deny-read`: in `~/.copilot/settings.json`, set `sandbox.enabled: true`, `sandbox.userPolicy.filesystem.deniedPaths` to `~/.copilot/mcp-config.json` and `<configDir>`, and `sandbox.allowBypass: false` (its default `true` lets a blocked command re-run unsandboxed). Otherwise the agent's shell can read both.
 - `key:copilot-cli.shell-env`: as `claude-code.shell-env`.
 
-- Store credentials: `npx assetgrove keys --harness copilot-cli` asks for each `keys` store's variables without echo and writes them to the same `env`.
+- Store credentials: `npx assetgrove keys --harness copilot-cli` asks for each store's `auth.env` variables without echo and writes them to the same `env`.
 
 Limits:
 
@@ -83,7 +134,7 @@ Limits:
 - `key:codex.shell-sandbox`: keep the shell sandboxed, with `sandbox_workspace_write.network_access` off.
 - `key:codex.shell-env-policy`: set `shell_environment_policy.ignore_default_excludes = false` (its default `true` passes `KEY`, `SECRET` and `TOKEN` variables to the shell), or filter key variables in `shell_environment_policy.filters`.
 
-- Store credentials: `npx assetgrove keys --harness codex` asks for each `keys` store's variables without echo and writes them to `env`.
+- Store credentials: `npx assetgrove keys --harness codex` asks for each store's `auth.env` variables without echo and writes them to `env`.
 
 Limits:
 
@@ -95,7 +146,7 @@ Limits:
 - `key:other.plugin-registered`: a secret plugin setting the harness substitutes into the server's env, else `other.user-scope`. Afterwards: restart the harness.
 - `key:other.shell-env`: as `claude-code.shell-env`.
 
-- Store credentials: set each `keys` store's variables in the server's `env` in that config file.
+- Store credentials: set each store's `auth.env` variables in the server's `env` in that config file.
 
 Limits:
 

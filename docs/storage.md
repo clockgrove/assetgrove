@@ -52,7 +52,7 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 
 ### Named stores
 
-`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write", "auth": {...} }`; `access` defaults to `read-write`. A bucket can hold private library media or a [run archive](#run-archives) in a separate root. Public library media defaults to the Git host's LFS.
+`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write", "auth": {...} }`; `access` defaults to `read-write`. Every bucket can hold private library media. S3 and R2 can also hold a [run archive](#run-archives) in a separate root. Public library media defaults to the Git host's LFS.
 
 ```jsonc
 "storage": {
@@ -71,6 +71,8 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 | `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                                  |
 | `https://...`                                | Read-only.                                                                                      |
 | `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the three optional [AWS SDK packages](#the-aws-sdk) at 3.1194.0 or a later 3.x. |
+| `az://account/container/prefix`              | Azure Blob Storage. |
+| `gs://bucket/prefix`                         | Google Cloud Storage. |
 | `git:<Git address>`                          | The `git` store.                                                                                |
 
 A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for every check. A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another by real path (a folder not made yet by its nearest existing ancestor's), are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
@@ -82,13 +84,25 @@ Every store definition names one auth source, and a definition with none is refu
 | URI scheme | `auth`                                                                         |
 | ---------- | ------------------------------------------------------------------------------ |
 | `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }` |
+| `s3:`      | `{ "kind": "key", "env": { "id": "ART_ID", "secret": "ART_SECRET" } }` (same as `keys`) |
+| `s3:`      | `{ "kind": "profile", "env": { "profile": "ART_PROFILE" } }` |
+| `az:`      | `{ "kind": "accountKey", "env": { "accountKey": "ART_ACCOUNT_KEY" } }` |
+| `az:`      | `{ "kind": "sas", "env": { "token": "ART_SAS" } }` |
+| `gs:`      | `{ "kind": "serviceAccount", "env": { "projectId": "ART_PROJECT", "clientEmail": "ART_EMAIL", "privateKey": "ART_PRIVATE_KEY" } }` |
+| `s3:`, `az:`, `gs:` | `{ "kind": "identity" }` |
 | `file:`    | `{ "kind": "local" }`                                                          |
 | `git:`     | `{ "kind": "git" }`: Git's own credentials                                     |
 | `https:`   | `{ "kind": "none" }` or `{ "kind": "anonymous" }` for a public root            |
 
-`keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. Ambient AWS variables (`AWS_ACCESS_KEY_ID` and the like) are refused. Never put a key in a file in the repository.
+`keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. For explicit keys, ambient AWS credentials are refused. For `accountKey`, `sas` or `serviceAccount` you can also name an `expiresAt` variable containing an ISO timestamp with a time zone. Keep secrets out of URIs and repositories.
+
+Run `assetgrove settings check` to see which variables and files your [sign-in](keys.md#bucket-sign-in) admits. GroveStore and the cloud SDK renew profile and platform credentials. See [GitHub Actions](keys.md#github-actions-without-stored-secrets) for one example per cloud.
 
 A person alone adds or changes a store: `assetgrove settings change --store <name>=<json> --use-store <name>` (MCP `settings_change` `stores` and `useStore`), confirmed like other protected settings ([settings.md](settings.md#who-writes-the-file)).
+
+### Azure and Google Cloud operations
+
+Azure Blob and Google Cloud Storage have been tested against stand-ins only. Their adapters support `put`, `get` and `has`, so you can push and fetch private media. Commands that need `list`, `remove` or `share` (including pruning, run archives and review links) refuse before transfer and identify the store and unsupported operation.
 
 ### Publishing a public root
 
@@ -124,6 +138,17 @@ npm install @aws-sdk/client-s3@^3.1194.0 @aws-sdk/lib-storage@^3.1194.0 @aws-sdk
 
 Without them the command is refused before any transfer, naming the packages, the version and this command (fields `packages`, `install`).
 
+For `profile`, also install `@aws-sdk/credential-provider-ini@^3.974.2`. For `identity`, add `@aws-sdk/credential-provider-node@^3.973.2` instead.
+
+### Azure and Google Cloud SDKs
+
+Install the package for your store beside Assetgrove. The second package on each line is needed only for `identity`. A missing SDK produces GroveStore's install command.
+
+```sh
+npm install @azure/storage-blob@^12.34.0 @azure/identity@^4.14.1
+npm install @google-cloud/storage@^9.1.0 google-auth-library@^11.4.1
+```
+
 ### Provider grants
 
 Assetgrove does not enforce these; grant the least that works. On AWS, an IAM policy on the bucket and prefix with `s3:GetObject`, `s3:PutObject` and `s3:ListBucket` (conditioned on the prefix); read-only drops `PutObject`. On R2, an API token with Object Read & Write (or Read only) scoped to the one bucket. R2 tokens scope to buckets, not prefixes, so name the bucket root (or container) when the provider grants nothing narrower.
@@ -156,8 +181,8 @@ A build with access runs `storage fetch` first, then reads the media.
 ### Results and checks
 
 - Every push and fetch result echoes `store` (its name), `objects` with sizes, `bytes` and what was already in place (`present`). Card `files` entries record `size`, which a fetch dry run sums (`bytes` is null when a card records none).
-- `storage whoami` prints the store's URI (any password in it removed), identity, auth kind and access, and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`). It also shows the store name and credential source (variable names, never values). `--remote` probes `has`, `get` and `list`; `--probe-write` puts one fixed object (`assetgrove storage probe`) and is refused for a `read` store.
-- `doctor` checks each store as `storage-store:<name>` (SDK installed, credential variables set, the store answers; `--offline` skips the call), and for the store in use `storage-identity` and `storage-access`.
+- `storage whoami` prints the store's URI (any password in it removed), identity, auth kind, credential expiry when available, access and the state of each operation (`put get has list remove share`): `allowed`, `denied`, `unsupported` or `unknown`, with how it was learned (`adapter`, `probe` or `credential`). It also shows the store name and credential source (variable names, never values). `--remote` probes `has`, `get` and `list`; `--probe-write` puts one fixed object (`assetgrove storage probe`) and is refused for a `read` store.
+- `doctor` checks each store as `storage-store:<name>` (SDK installed, credential variables set, the store answers; `--offline` skips the call), and for the store in use `storage-identity` and `storage-access`. Check these for the credential's expiry when available and the operations the store offers.
 
 ### Refusals
 
@@ -168,8 +193,8 @@ A build with access runs `storage fetch` first, then reads the media.
 - exit 6 `storage_checksum`: bytes that differ from the card's sha256, or the store's `hash_mismatch`;
 - exit 2 `storage_denied`: the store's `forbidden`, with fields `store`, `operation` and `identity`, and `mayBeAbsent` when the store cannot tell a missing object from a refused one (the message says the object may also be absent), such as a host refusing a push (GitHub over 100 MiB, with the host's message; the store's branch is unchanged) or a folder that forbids reading;
 - exit 2 `storage_unauthenticated`: `unauthenticated` (no credential) or `credential_failed`;
-- exit 2 `storage_expired`: `expired`;
-- exit 2 `storage_failed`: `unavailable` or `unsupported`, which includes a missing AWS SDK (fields `packages`, `install`);
+- exit 2 `storage_expired`: `expired`, with instructions for renewing that credential;
+- exit 2 `storage_failed`: `unavailable` or `unsupported`, which includes a missing cloud SDK (fields `packages`, `install`);
 - exit 2 `settings_invalid`: `invalid_input` or `unknown_scheme`.
 
 A store that fails mid-push can leave objects already copied; the refusals before that come before anything is written.

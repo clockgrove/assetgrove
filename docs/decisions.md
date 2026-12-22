@@ -214,13 +214,15 @@ Prune binds confirmation to a saved report and shows the store, count, bytes and
 
 ### A store names one auth source, and only a person writes it
 
-Every store definition names one auth source (`keys`, `local`, `git` or `none`), the one its URI scheme takes; a definition with none, or the wrong one, is refused, so a store never falls back to whatever credentials the process happens to hold. Keys come only from environment variables the definition names, read at each call, never from a file, and ambient AWS variables are refused.
+A store explicitly selects one [credential source](storage.md#store-credentials) its adapter accepts. This prevents accidental fallback to ambient credentials. Explicit inputs name variables read at each call. Only a selected profile or platform identity opts into the corresponding SDK's credential sources, which `settings check` lists. GroveStore and the SDK own renewal so Assetgrove never needs to persist a token.
+
+GroveStore's Azure and Google Cloud adapters can read, write and check objects. Commands requiring listing, removal or sharing refuse those stores before transfer to avoid partial work.
 
 - A store decides where private media goes and whose credential sends it, so only a person adds or changes one: `settings change` with a store exits 8 for an agent, and delegation never answers it.
 
-### The AWS SDK is an optional peer of core
+### Cloud SDKs are optional
 
-A bucket store needs the AWS SDK, which is large and which most installs never use. `@aws-sdk/client-s3`, `@aws-sdk/lib-storage` and `@aws-sdk/s3-request-presigner` are optional peers of GroveStore, pinned to one exact version, so a default install holds no cloud SDK. A command that needs them is refused before any transfer, naming the packages, the version and the install command.
+Most installs never use a bucket. GroveStore declares optional packages per adapter and sign-in, so the default install holds no cloud SDK. A missing package stops the command before transfer with GroveStore's install command so dependency ranges stay in sync.
 
 ### Only a person can share a version
 
