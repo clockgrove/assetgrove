@@ -47,7 +47,7 @@ import type {
 } from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
-import { inspectStill } from "./inspect.ts";
+import { inspectStill, inspectStrip } from "./inspect.ts";
 import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
@@ -255,6 +255,7 @@ async function renderAseprite(input: SourceInput): Promise<StagedMedia> {
   const source = input.path;
   const family = spec.animationFamily as string;
   const sourceSha = sha256(bytes);
+  inspectStrip(bytes, source);
   const doc = readAseprite(bytes, source);
 
   let tag: string | undefined;

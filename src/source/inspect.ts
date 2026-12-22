@@ -11,6 +11,8 @@ import { sniffMediaType } from "../request.ts";
 
 function formatOf(bytes: Uint8Array, path: string): string {
   const head = Buffer.from(bytes.subarray(0, 512)).toString("latin1");
+  const media = sniffMediaType(bytes);
+  if (media !== "application/octet-stream") return media.split("/")[1]!.toUpperCase();
   if (head.startsWith("8BPS")) return "Photoshop PSD";
   if (head.startsWith("GIF8")) return "GIF";
   if (head.startsWith("Kaydara FBX Binary")) return "FBX";
@@ -32,6 +34,13 @@ function formatOf(bytes: Uint8Array, path: string): string {
   return Object.hasOwn(tools, ext) ? tools[ext]! : ext.toUpperCase() || "unknown format";
 }
 
+export function inspectStrip(bytes: Uint8Array, path: string) {
+  if (bytes[4] !== 0xe0 || bytes[5] !== 0xa5)
+    throw new InputError(
+      `${basename(path)}: ${formatOf(bytes, path)} cannot be staged as a strip. Export an Aseprite file instead.`,
+    );
+}
+
 function colour(primaries: number, transfer: number) {
   if ((primaries === 1 || primaries === 2) && (transfer === 13 || transfer === 2)) return;
   if (primaries === 12 && transfer === 13) return "Display P3";
@@ -41,13 +50,57 @@ function colour(primaries: number, transfer: number) {
 
 const MAX_ICC = 16 * 1024 * 1024;
 
+// LittleCMS cmsCreate_sRGBProfile: D50-adapted colourants and the type 3 sRGB transfer curve.
+// icc reads the header and description but does not expose these colour transforms.
+const srgbCurve = "706172610000000000030000000266660000f2a700000d59000013d000000a5b";
+const srgbTags = new Map([
+  ["wtpt", "58595a20000000000000f6d6000100000000d32d"],
+  ["rXYZ", "58595a200000000000006fa0000038f500000390"],
+  ["gXYZ", "58595a2000000000000062970000b787000018d9"],
+  ["bXYZ", "58595a20000000000000249f00000f840000b6c3"],
+  ["rTRC", srgbCurve],
+  ["gTRC", srgbCurve],
+  ["bTRC", srgbCurve],
+]);
+
+const srgbOptional = new Map([
+  [
+    "chad",
+    "736633320000000000010c42000005defffff325000007930000fd90fffffba1fffffda2000003dc0000c06e",
+  ],
+  ["chrm", "6368726d00000000000300000000a3d70000547b00004ccd0000999a0000266600000f5c"],
+]);
+
+function isSrgbMatrix(bytes: Buffer) {
+  const remaining = new Map(srgbTags);
+  const count = bytes.readUInt32BE(128);
+  for (let i = 0; i < count; i++) {
+    const at = 132 + i * 12;
+    const name = bytes.toString("latin1", at, at + 4);
+    // Other transforms (notably A2B and D2B lookup tables) can override the matrix.
+    if (["desc", "cprt", "dmnd", "dmdd"].includes(name)) continue;
+    const expected = remaining.get(name) ?? srgbOptional.get(name);
+    const start = bytes.readUInt32BE(at + 4);
+    const length = bytes.readUInt32BE(at + 8);
+    if (
+      !expected ||
+      length * 2 !== expected.length ||
+      bytes.toString("hex", start, start + length) !== expected
+    )
+      return false;
+    remaining.delete(name);
+  }
+  return remaining.size === 0;
+}
+
 function profileName(bytes: Buffer) {
   // Bound the tag table before handing it to icc, which trusts the declared count.
   if (bytes.length > MAX_ICC || bytes.readUInt32BE(128) > (bytes.length - 132) / 12)
     throw new Error("invalid ICC profile");
   const profile = parse(bytes);
   const description = profile.description?.trim() || "unnamed ICC";
-  if (profile.colorSpace === "RGB" && /^sRGB(?:\b|2014|_)/iu.test(description)) return;
+  if (profile.colorSpace === "RGB" && profile.connectionSpace === "XYZ" && isSrgbMatrix(bytes))
+    return;
   return description;
 }
 
@@ -57,7 +110,8 @@ function pngProblem(bytes: Uint8Array) {
   if (anim) return `animated PNG (${anim.data.readUInt32BE(0)} frames)`;
   if (chunks.find((c) => c.type === "IHDR")?.data[8] === 16) return "16-bit PNG";
   const cicp = chunks.find((c) => c.type === "cICP")?.data;
-  if (cicp) return colour(cicp.readUInt8(0), cicp.readUInt8(1));
+  const issue = cicp && colour(cicp.readUInt8(0), cicp.readUInt8(1));
+  if (issue) return issue;
   const icc = chunks.find((c) => c.type === "iCCP")?.data;
   if (icc) {
     const end = icc.indexOf(0);
@@ -100,15 +154,18 @@ async function problem(bytes: Uint8Array, path: string) {
     const count = chunks.filter((c) => c.type === "ANMF").length;
     if (count || chunks.some((c) => c.type === "ANIM")) return `animated WebP (${count} frames)`;
     const profile = chunks.find((c) => c.type === "ICCP");
-    if (profile) return profileName(profile.data);
+    const issue = profile && profileName(profile.data);
+    if (issue) return issue;
   } else if (media === "image/jpeg") {
     const profile = jpegIcc(bytes);
-    if (profile) return profileName(profile);
+    const issue = profile && profileName(profile);
+    if (issue) return issue;
   }
   const block = exifBlock(bytes, media);
   if (block) {
-    const id = exif(block).Photo?.ColorSpace;
-    if (id === 2) return "Adobe RGB";
+    const tags = exif(block);
+    const id = tags.Photo?.ColorSpace;
+    if (id === 2 || tags.Iop?.InteroperabilityIndex === "R03") return "Adobe RGB";
     if (id !== undefined && id !== 1 && id !== 65535) return `EXIF ColorSpace ${id}`;
   }
 }
@@ -123,6 +180,6 @@ export async function inspectStill(bytes: Uint8Array, path: string) {
   }
   if (reason)
     throw new InputError(
-      `${basename(path)}: ${reason} cannot be staged as a still. Export a single-frame 8-bit sRGB PNG instead.`,
+      `${basename(path)}: ${reason} cannot be staged as a still. Convert to sRGB and export a single-frame 8-bit PNG with an sRGB chunk instead of an ICC profile.`,
     );
 }
