@@ -34,14 +34,8 @@ function setup(t: TestContext) {
   const shared = ["--profile", profile, "--runs", runs, "--json"];
   const stage = (list: unknown) =>
     project.cli([
-      "stage-source",
-      "--batch",
-      save("list.json", list),
-      ...shared,
-      "--target",
-      target,
-      "--digital-source-type",
-      "digitalCreation",
+      ...["stage-source", "--batch", save("list.json", list), ...shared],
+      ...["--target", target, "--digital-source-type", "digitalCreation"],
     ]);
   async function ready(list: unknown = entries) {
     const r = await stage(list);
@@ -104,20 +98,34 @@ test("batch2 reports every bad index and reason without staging earlier valid fi
     { ...entries[1], source: save("broken.png", new Uint8Array(5)) },
     { ...entries[1], origin: { kind: "unknown" } },
     { ...entries[1], digitalSourceType: "unknown" },
+    { ...entries[1], spec: { ...entries[1]!.spec, facing: "invalid" } },
   ]);
   assert.equal(r.code, 2);
   const errors = r.json!["errors"] as { index: number; reason: string }[];
   assert.deepEqual(
     errors.map((e) => e.index),
-    [2, 3, 4],
+    [2, 3, 4, 5],
   );
   for (const e of errors) assert.ok(e.reason.length);
   assert.equal(existsSync(runs), false);
 });
 
+test("missing target prevents staging the whole batch", async (t) => {
+  const { project, entries, shared, runs, save, target } = setup(t);
+  const file = save("list.json", [{ ...entries[0], target }, entries[1]]);
+  const r = await project.cli([
+    ...["stage-source", "--batch", file, ...shared],
+    "--digital-source-type",
+    "digitalCreation",
+  ]);
+  assert.equal(r.code, 2);
+  assert.equal(existsSync(runs), false);
+});
+
 test("batch3 the returned entries go straight to one pick confirmation", async (t) => {
   const { project, ready, save, target } = setup(t);
-  const file = save("pick.json", await ready());
+  const list = await ready();
+  const file = save("pick.json", list);
   project.writeSettings({}, { attended: true });
   let asks = 0;
   const r = await project.run(
@@ -132,6 +140,10 @@ test("batch3 the returned entries go straight to one pick confirmation", async (
   );
   assert.equal(r.exitCode, 0, r.human);
   assert.equal(asks, 1);
+  const records = () => list.map(({ run }) => readFileSync(join(run, "run.json"), "utf8"));
+  const picked = records();
+  assert.deepEqual(await ready(), list);
+  assert.deepEqual(records(), picked);
   for (const name of ["lamp", "crate"])
     assert.ok(existsSync(join(target, "assets", name + ".png")));
 });
@@ -139,17 +151,13 @@ test("batch3 the returned entries go straight to one pick confirmation", async (
 test("batch4 a single unmarked file without a declaration is refused before staging", async (t) => {
   const { project, entries, shared, runs, save } = setup(t);
   const { source, spec } = entries[0]!;
-  const r = await project.cli([
-    "stage-source",
-    "--source",
-    source,
-    "--spec",
-    save("spec.json", spec),
-    ...shared,
-  ]);
-  assert.equal(r.code, 2);
-  assert.equal((r.json!["error"] as { code: string }).code, "invalid_input");
-  assert.equal(existsSync(runs), false);
+  const args = ["stage-source", "--source", source, "--spec", save("spec.json", spec), ...shared];
+  for (const flags of [[], ["--digital-source-type", "algorithmicMedia"]]) {
+    const r = await project.cli([...args, ...flags]);
+    assert.equal(r.code, 2);
+    assert.equal((r.json!["error"] as { code: string }).code, "invalid_input");
+    assert.equal(existsSync(runs), false);
+  }
 });
 
 test("batch5 replay leaves both runs untouched and replaces only a changed source", async (t) => {
@@ -175,6 +183,18 @@ test("batch6 stage_source accepts the same entries through MCP", async (t) => {
   const client = new Client({ name: "test", version: "1" });
   await connectMcp(client, { target });
   t.after(() => client.close());
+  const invalid = [{ source: entries[0]!.source }, { ...entries[1], origin: { kind: "unknown" } }];
+  const bad = await client.callTool({
+    name: "stage_source",
+    arguments: { entries: invalid, profile, runs, target, digitalSourceType: "digitalCreation" },
+  });
+  const { errors } = bad.structuredContent as { errors: { index: number; reason: string }[] };
+  assert.deepEqual(
+    errors.map((e) => e.index),
+    [1, 2],
+  );
+  for (const e of errors) assert.ok(e.reason.length);
+  assert.equal(existsSync(runs), false);
   const r = await client.callTool({
     name: "stage_source",
     arguments: { entries, profile, runs, target, digitalSourceType: "digitalCreation" },
