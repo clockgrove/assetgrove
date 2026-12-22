@@ -220,7 +220,7 @@ test("a layout that sends the provenance onto the media exits 2 with nothing wri
   });
   const linked = await pick(runDir, world.targetDir);
   assert.equal(linked.code, 2, linked.stderr);
-  assert.match(doc(linked)["error"].message, /reach one file/);
+  assert.match(doc(linked)["error"].message, /conflicting writes/);
   assert.deepEqual(await readdir(join(world.targetDir, "assets")), []);
 
   // stage refuses the same layout before it spends.

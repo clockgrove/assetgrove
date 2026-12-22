@@ -553,3 +553,23 @@ test("apply --auto-approve exits 2 invalid_input and a saved plan has no approve
   assert.equal(refused.code, 2, refused.stderr);
   assert.equal(doc(refused)["error"].code, "invalid_input");
 });
+
+test("the printed confirm command runs in PowerShell and in Command Prompt", {
+  skip: process.platform !== "win32",
+}, async () => {
+  const dir = await tempDir("assetgrove-shells-");
+  const shells = {
+    "run.ps1": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"],
+    "run.cmd": ["cmd.exe", "/d", "/c"],
+  };
+  for (const [name, [shell, ...args]] of Object.entries(shells)) {
+    const script = join(dir, name);
+    await writeFile(script, `${terminalCli} --version\r\n`);
+    const ran = await new Promise<string>((resolve) =>
+      execFile(shell!, [...args, script], (error, stdout, stderr) =>
+        resolve(error ? `${error.message}${stderr}` : stdout),
+      ),
+    );
+    assert.match(ran.trim(), /\d+\.\d+\.\d+\S*$/, name);
+  }
+});

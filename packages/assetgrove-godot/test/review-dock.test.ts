@@ -341,7 +341,7 @@ test("the dock accepts a candidate only after the person confirms at a terminal"
   const asked = drive({ phase: "act", command: dockCommand, candidate: "c1", action: "accept" });
   assert.equal(asked.result?.outcome, "confirm", JSON.stringify(asked.result));
   const confirmCommand = String(asked.result?.confirmCommand);
-  assert.match(confirmCommand, /^assetgrove confirm [0-9a-f]+$/);
+  assert.match(confirmCommand, / confirm [0-9a-f]+$/);
   assert.ok(!existsSync(join(project.dir, "game", "art", "fern.png")));
   assert.equal(asked.state, "pending");
   // Refresh only re-reads the runs: the person completes the request with the same button.

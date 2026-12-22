@@ -391,12 +391,12 @@ test("on the Lyria route, other kinds and durations exit 2 at plan; a 45 s track
     [true, "the master is 45.00 s, 45.00 s ± 0.50 s wanted"],
   );
 
-  // A kept MP3 replaced after stage is refused at pick, never signed as the ingredient.
-  await writeFile(join(runDir, kept), TONE);
+  // A kept MP3 replaced after the confirmation is refused at pick, never signed as the ingredient.
   const pick = ["pick", "--run", runDir, "--candidate", "c1", "--target", p.target, "--json"];
   const asked = await cli(pick, p.target);
   assert.equal(asked.code, 8, asked.stdout + asked.stderr);
   await confirm(doc(asked)["error"].confirmation.id as string);
+  await writeFile(join(runDir, kept), TONE);
   const swapped = await cli(pick, p.target);
   assert.deepEqual([swapped.code, doc(swapped)["error"].code], [2, "invalid_input"]);
   await rename(join(runDir, kept), join(runDir, "gone.mp3"));

@@ -609,7 +609,12 @@ test("stage, generate-sheet and look-dev name a subject-less spec's asset id in 
     await writeFile(path, JSON.stringify({ ...spec, assetId: id }));
   };
   await withId(stage.spec);
-  // The look-dev bible's references name the id, as the spec's asset id will.
+  // Both bibles' references name the id, as the spec's asset id will.
+  const { references } = stage.world.bible;
+  await writeStyleBible(stage.bible, {
+    ...stage.world.bible,
+    references: references.map((r) => (r.subject === "fern" ? { ...r, subject: id } : r)),
+  });
   const lookDev = await lookDevFiles(await tempDir("assetgrove-policy-subject-ld-"), "", id);
   await withId(lookDev.spec);
   const stageArgs = ["--spec", stage.spec, "--bible", stage.bible, "--profile", stage.profile];

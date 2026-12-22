@@ -550,7 +550,10 @@ test("import and generate-sheet hash the identity threshold record they filter a
   const spec = join(world.dir, "spec.json");
   const bible = join(world.bibleDir, "BIBLE.md");
   await writeFile(spec, JSON.stringify({ ...shelterSpec, subject: "bram" }));
-  await writeStyleBible(bible, world.bible);
+  const references = world.bible.references.map((r) =>
+    r.subject === "fern" ? { ...r, subject: "bram" } : r,
+  );
+  await writeStyleBible(bible, { ...world.bible, references });
   await writeFile(join(world.dir, "profile.json"), JSON.stringify(world.profile));
   const lock = ["--lock-bible", f.bible, "--identity-mode", "enforce", "--dry-run", "--json"];
   const requests = {
