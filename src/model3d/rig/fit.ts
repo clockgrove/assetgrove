@@ -73,6 +73,8 @@ export interface Skeleton {
   parent: number[];
   /** Rest world positions in the facing frame. */
   rest: V3[];
+  /** Pose pivots, before the bind joints move inside the mesh. */
+  poseRest: V3[];
   bodyLength: number;
   /** The facing-frame point template coordinates are measured from (bounds centre on x and z). */
   origin: V3;
@@ -80,6 +82,11 @@ export interface Skeleton {
   template: SkeletonTemplate;
   /** How far fitting moved each joint from its template position, in body lengths. */
   moved: number[];
+}
+
+/** Solve the declared motion about its own pivots. Fitted pivots locate the bind skin. */
+export function poseSkeleton(bind: Skeleton): Skeleton {
+  return { ...bind, rest: bind.poseRest };
 }
 
 /** Indices ordered so that parents come before children. */
@@ -297,13 +304,14 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
   const index = new Map(names.map((n, i) => [n, i]));
   const parent = template.joints.map((j) => (j.parent === null ? -1 : index.get(j.parent)!));
   const initial = template.joints.map((j) => add(origin, scale(j.rest, L)) as V3);
+  const poseRest = initial.map((p) => [...p] as V3);
   // Each foot first goes to its ground contact on the mesh: the ankle and toe by the whole shift,
-  // the knee (or elbow) by half, the hip (or shoulder) not at all.
+  // the knee (or elbow) halfway across the leg, the hip (or shoulder) not at all.
   let groundY = Infinity;
   for (let v = 0; v < mesh.count; v++) groundY = Math.min(groundY, mesh.facing[v * 3 + 1]!);
   footShifts(template, initial, index, mesh, L).forEach(([dx, shiftZ], f) => {
     const foot = template.feet[f]!;
-    const [, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
+    const [upper, lower, ankle, toe] = foot.joints.map((n) => index.get(n)!);
     for (const j of [lower!, ankle!, toe!]) initial[j]![0] += dx * (j === lower ? 0.5 : 1);
     // A plantigrade foot that rests with its heel raised touches the ground only at its toe, so
     // its ground contact is not its middle: its underside, heel to toe, places it instead, and
@@ -317,9 +325,19 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
       const dead = FOOT_DEAD_ZONE_BODY_LENGTHS * L;
       dz = Math.sign(off) * Math.max(0, Math.abs(off) - dead);
     }
-    for (const j of [lower!, ankle!, toe!]) initial[j]![2] += dz * (j === lower ? 0.5 : 1);
+    // A toe contact alone locates the foot but says nothing about where the
+    // knee bends along the body. Pulling the knee toward it pinches the skin.
+    if (foot.plantigrade) initial[lower!]![2] += dz / 2;
+    initial[ankle!]![2] += dz;
+    initial[toe!]![2] += dz;
     if (under) {
-      for (const j of [ankle!, toe!]) initial[j]![1] += under.heightAt(initial[j]![2]);
+      // Raising just the ankle shortens the available leg and forces the other
+      // pair into a deeper crouch. Carry the pose chain with the heel.
+      const rise = under.heightAt(initial[ankle!]![2]);
+      for (const j of [upper!, lower!, ankle!]) poseRest[j]![1] += rise;
+      initial[ankle!]![1] += rise;
+      initial[toe!]![1] += under.heightAt(initial[toe!]![2]);
+      poseRest[toe!]![1] = initial[toe!]![1];
     }
   });
   const children = names.map((_, i) => parent.flatMap((p, c) => (p === i ? [c] : [])));
@@ -371,7 +389,7 @@ export function fitSkeleton(template: SkeletonTemplate, mesh: BakedMesh): Skelet
     ...foot,
     chain: foot.joints.map((name) => index.get(name)!) as [number, number, number, number],
   }));
-  return { names, parent, rest, bodyLength: L, origin, feet, template, moved };
+  return { names, parent, rest, poseRest, bodyLength: L, origin, feet, template, moved };
 }
 
 /** Per-vertex skin: four joint indices and weights each. */

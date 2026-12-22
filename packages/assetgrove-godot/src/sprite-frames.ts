@@ -27,6 +27,7 @@ import {
   resourceProblems,
   runGodot,
   savedFile,
+  TOOL,
 } from "./run.ts";
 import { GODOT_RELEASE } from "./setup.ts";
 import { godotDoctor } from "./doctor.ts";
@@ -195,6 +196,7 @@ export function spriteFramesPreset(context: ExtensionContext): EnginePreset<Spri
   const { z } = context;
   return {
     name: PRESET,
+    requiredTools: [TOOL],
     scope: "families",
     // Each family is a strip of frames (README, the godot:sprite-frames preset).
     supports: (kind) => kind.frames === "strip",

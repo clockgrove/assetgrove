@@ -26,6 +26,9 @@ function segmentDistance(p: V3, a: V3, b: V3): number {
 
 // Bound the heat solve even on very fine or poorly shaped triangles.
 const HEAT_ROUNDS = 80;
+// After reducing to four influences, relax the resulting seams with the same solver.
+// 24 projected rounds bring the dense quadruped's back within the stretch limit.
+const SPARSE_ROUNDS = 24;
 // Carry part of the previous step to spread heat farther on fine meshes
 // within that bound. Below one, momentum decays between updates.
 const MOMENTUM = 0.85;
@@ -131,32 +134,11 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
   let welded = source.slice();
   let previous = source.slice();
   const heat = new Float64Array(J);
-  for (let round = 0; round < HEAT_ROUNDS; round++) {
-    for (let id = 0; id < ids.size; id++) {
-      const row = id * J;
-      const sum = diagonal[id]!;
-      if (!sum) continue;
-      for (let j = 0; j < J; j++) heat[j] = anchor[id]! * source[row + j]!;
-      for (const [n, cot] of neighbours[id]!) {
-        for (let j = 0; j < J; j++) heat[j]! += cot * welded[n * J + j]!;
-      }
-      for (let j = 0; j < J; j++) {
-        const current = welded[row + j]!;
-        const step = current - previous[row + j]!;
-        previous[row + j] = (current + heat[j]! / sum) / 2 + MOMENTUM * step;
-      }
-    }
-    [welded, previous] = [previous, welded];
-  }
-
-  const joints = new Uint16Array(mesh.count * 4);
-  const weights = new Float32Array(mesh.count * 4);
   const top: Array<[number, number]> = [];
-  for (let v = 0; v < mesh.count; v++) {
-    const row = weldId[v]! * J;
+  function project(values: Float64Array, row: number) {
     top.length = 0;
     for (let j = 0; j < J; j++) {
-      const w = welded[row + j]!;
+      const w = values[row + j]!;
       if (w <= 0) continue;
       top.push([j, w]);
     }
@@ -170,13 +152,45 @@ export function skinWeights(skeleton: Skeleton, mesh: BakedMesh): SkinWeights {
       .map(([j, w]): [number, number] => [j, w - fifth])
       .filter(([, w]) => w > 0);
     const total = kept.reduce((s, [, w]) => s + w, 0) || 1;
-    kept.forEach(([j, w], k) => {
-      joints[v * 4 + k] = j;
-      weights[v * 4 + k] = w / total;
-    });
-    if (kept.length === 0) {
-      joints[v * 4] = top[0]?.[0] ?? 0;
-      weights[v * 4] = 1;
+    values.fill(0, row, row + J);
+    for (const [j, w] of kept) values[row + j] = w / total;
+    if (!kept.length) values[row + (top[0]?.[0] ?? 0)] = 1;
+  }
+  for (let round = 0; round < HEAT_ROUNDS + SPARSE_ROUNDS; round++) {
+    // Restart momentum at the sparse solution. Project every subsequent step so
+    // the neighbours smooth the actual four weights that will move the skin.
+    if (round === HEAT_ROUNDS) {
+      for (let id = 0; id < ids.size; id++) project(welded, id * J);
+      previous.set(welded);
+    }
+    for (let id = 0; id < ids.size; id++) {
+      const row = id * J;
+      const sum = diagonal[id]!;
+      if (!sum) continue;
+      for (let j = 0; j < J; j++) heat[j] = anchor[id]! * source[row + j]!;
+      for (const [n, cot] of neighbours[id]!) {
+        for (let j = 0; j < J; j++) heat[j]! += cot * welded[n * J + j]!;
+      }
+      for (let j = 0; j < J; j++) {
+        const current = welded[row + j]!;
+        const step = current - previous[row + j]!;
+        previous[row + j] = (current + heat[j]! / sum) / 2 + MOMENTUM * step;
+      }
+      if (round >= HEAT_ROUNDS) project(previous, row);
+    }
+    [welded, previous] = [previous, welded];
+  }
+
+  const joints = new Uint16Array(mesh.count * 4);
+  const weights = new Float32Array(mesh.count * 4);
+  for (let v = 0; v < mesh.count; v++) {
+    const row = weldId[v]! * J;
+    let k = v * 4;
+    for (let j = 0; j < J; j++) {
+      const w = welded[row + j]!;
+      if (w <= 0) continue;
+      joints[k] = j;
+      weights[k++] = w;
     }
   }
   return { joints, weights };

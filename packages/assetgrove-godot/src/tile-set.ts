@@ -34,6 +34,7 @@ import {
   resourceProblems,
   runGodot,
   savedFile,
+  TOOL,
 } from "./run.ts";
 import { GODOT_RELEASE } from "./setup.ts";
 import { godotDoctor } from "./doctor.ts";
@@ -466,6 +467,7 @@ export function tileSetPreset(context: ExtensionContext): EnginePreset<TileSetOp
   const { z } = context;
   return {
     name: TILE_SET_PRESET,
+    requiredTools: [TOOL],
     // The tiles pack's sheets: `tiles:terrain`, `tiles:sheet` and `tiles:objects`.
     supports: (kind) => kind.kind.startsWith("tiles:"),
     optionsSchema: z.strictObject({

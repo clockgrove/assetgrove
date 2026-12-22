@@ -19,7 +19,7 @@ import type {
   TargetRead,
 } from "@clockgrove/assetgrove/extension";
 import { importUid } from "./godot-text.ts";
-import { GodotInputError, inProject, relativePath, runGodot, savedFile } from "./run.ts";
+import { GodotInputError, inProject, relativePath, runGodot, savedFile, TOOL } from "./run.ts";
 import { GODOT_RELEASE } from "./setup.ts";
 import { godotDoctor } from "./doctor.ts";
 import { godotUsage } from "./usage.ts";
@@ -139,6 +139,7 @@ export function gltfPreset(context: ExtensionContext): EnginePreset<GltfOptions>
   const { z } = context;
   return {
     name: GLTF_PRESET,
+    requiredTools: [TOOL],
     supports: (kind) => kind.media === "model",
     optionsSchema: z.strictObject({
       project: z.string().default(""),

@@ -312,6 +312,13 @@ test("the temporary project runs core's CLI and commands with the pack installed
   // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
   const names = (listed.json?.["extensions"] as Array<{ name: string }>).map((e) => e.name);
   assert.deepEqual(names, ["core", "fixture"]);
+  const configured = await project.run("extensions");
+  assert.deepEqual(configured.fields["extensions"], listed.json?.["extensions"]);
+  const core = await project.run("extensions", {}, { extensions: [] });
+  assert.deepEqual(
+    (core.fields["extensions"] as { name: string }[]).map((e) => e.name),
+    ["core"],
+  );
   const inProcess = await project.run("extensions", {}, { extensions: [fixtureEntry] });
   assert.equal(inProcess.exitCode, 0, JSON.stringify(inProcess.error));
   project.writeSettings();

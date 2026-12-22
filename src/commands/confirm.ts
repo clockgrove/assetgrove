@@ -307,6 +307,10 @@ import or grouping) no longer makes that id. Declining exits 8 confirmation_decl
         pending,
         {
           ...(ctx.extensions && { registry: ctx.extensions }),
+          ...(ctx.settings.audio && { audio: ctx.settings.audio }),
+          ...(ctx.settings.contentCredentials && {
+            contentCredentials: ctx.settings.contentCredentials,
+          }),
           stateDir,
           configDir,
         },
