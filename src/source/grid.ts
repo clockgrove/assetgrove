@@ -4,7 +4,7 @@ import { InputError } from "../errors.ts";
 import { decodeAs } from "../image/decode.ts";
 import { encodePng, stripBounds } from "../image/raster.ts";
 import { crop } from "../image/region.ts";
-import { embedDigitalSourceType, metadataStep } from "../metadata.ts";
+import { embedDigitalSourceType, metadataStep, pngChunks } from "../metadata.ts";
 import { sha256 } from "../request.ts";
 import { alphaThreshold } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
@@ -19,6 +19,20 @@ function positive(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
+// pngjs clears all four channels for a transparency key. In grayscale and RGB
+// PNGs the key is the only possible source of transparent pixels.
+function restorePngKey(bytes: Uint8Array, data: Uint8Array) {
+  const chunks = pngChunks(bytes);
+  const key = chunks.find((chunk) => chunk.type === "tRNS")?.data;
+  const header = chunks.find((chunk) => chunk.type === "IHDR")?.data;
+  if (!key || !header || (header[9] !== 0 && header[9] !== 2)) return;
+  const scale = 255 / (2 ** header.readUInt8(8) - 1);
+  const rgb = [0, 2, 4].map((offset) => key.readUInt16BE(header[9] === 0 ? 0 : offset) * scale);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) data.set(rgb, i);
+  }
+}
+
 export async function stageGrid(input: SourceInput, mediaType: string): Promise<StagedMedia> {
   const { bytes, spec, profile, digitalSourceType } = input;
   const name = basename(input.path);
@@ -27,6 +41,7 @@ export async function stageGrid(input: SourceInput, mediaType: string): Promise<
     throw new InputError(`${name} needs positive whole numbers for frames.width, height and count`);
   await inspectStill(bytes, input.path);
   const image = await decodeAs(bytes, mediaType, name);
+  if (mediaType === "image/png") restorePngKey(bytes, image.data);
   const columns = image.width / width;
   const rows = image.height / height;
   const total = columns * rows;

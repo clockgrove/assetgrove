@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { PNG } from "pngjs";
 import { BLOCK } from "../../src/gitlfs.ts";
 import {
   createRaster,
@@ -12,6 +13,7 @@ import {
   setPixel,
 } from "../../src/image/raster.ts";
 import { encodeWebpLossless } from "../../src/image/webp.ts";
+import { encodePngChunk } from "../../src/metadata.ts";
 import { sha256 } from "../../src/request.ts";
 import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 
@@ -77,6 +79,18 @@ function setup(t: TestContext, columns = 2) {
 test("finished raster PNG grid picks every RGBA pixel in row-major order", async (t) => {
   const { sheet, check } = setup(t);
   await check([0, 1, 2, 3], encodePng(sheet));
+});
+
+test("finished raster PNG transparency key keeps magenta under zero alpha after pick", async (t) => {
+  const { sheet, check } = setup(t);
+  sheet.data.fill(255);
+  setPixel(sheet, 5, 4, [255, 0, 255, 255]);
+  const source = new PNG({ width: sheet.width, height: sheet.height });
+  source.data.set(sheet.data);
+  const rgb = PNG.sync.write(source, { colorType: 2 });
+  const key = encodePngChunk({ type: "tRNS", data: Buffer.from([0, 255, 0, 0, 0, 255]) });
+  setPixel(sheet, 5, 4, [255, 0, 255, 0]);
+  await check([0, 1, 2, 3], Buffer.concat([rgb.subarray(0, 33), key, rgb.subarray(33)]));
 });
 
 test("finished raster WebP strip picks every RGBA pixel", async (t) => {
