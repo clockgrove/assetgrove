@@ -39,19 +39,25 @@ export function bibleVersionOfText(text: string, json: boolean): string | undefi
   }
 }
 
-/** Source staging and media import write "none" when no style bible shaped the asset. */
-export function withoutBible(cardBible: string | undefined): boolean {
-  return cardBible === "none";
+/** "none" is also a valid version. Check the provenance route projected onto the card. */
+export function withoutBible(cardBible: string | undefined, generated: unknown): boolean {
+  const by = (generated as { by?: unknown } | undefined)?.by;
+  return (
+    cardBible === "none" &&
+    typeof by === "string" &&
+    /^assetgrove\/\S+ via (?:source:|import:|render:parallel$)/.test(by)
+  );
 }
 
 /** Whether an asset was made under another bible version than the current one: equality only. */
 export function madeUnderOtherVersion(
   cardBible: string | undefined,
   current: string | undefined,
+  generated?: unknown,
 ): boolean {
   return (
     cardBible !== undefined &&
-    !withoutBible(cardBible) &&
+    !withoutBible(cardBible, generated) &&
     current !== undefined &&
     cardBible !== current
   );

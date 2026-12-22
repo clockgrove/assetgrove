@@ -371,6 +371,20 @@ test("drift lists a file staged without a bible separately from version changes"
   assert.deepEqual(drift["stale"], []);
 });
 
+test("drift compares a generated asset whose bible version is none", async () => {
+  const l = await library([]);
+  l.world.bible.version = "none";
+  await pickStill(l.world, "torch");
+  const bible = join(l.world.dir, "current-bible.json");
+  await writeFile(bible, JSON.stringify({ version: "2" }));
+  const drift = doc(await l.lib("drift", "--bible", bible));
+  assert.deepEqual(drift["imported"], []);
+  assert.deepEqual(
+    drift["otherVersion"].map((s: Doc) => [s.asset, s.bible]),
+    [["torch", "none"]],
+  );
+});
+
 test("a bible version change adds one root-log line on the first write, none on the second, and rebuild keeps it; drift lists assets made under another version and modified ones", async () => {
   const l = await library(["lantern"]);
   const logPath = join(dir(l), "log.md");

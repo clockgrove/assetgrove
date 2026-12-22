@@ -915,6 +915,7 @@ export function bibleVersionOf(path: string): string | undefined {
 }
 
 interface CardData {
+  generated?: unknown;
   resource: string;
   bible?: string;
   kind?: unknown;
@@ -935,7 +936,8 @@ export function staleSubjects(state: LibraryState, bibleVersion: string): StaleS
     const data = asset.card.parsed.data as unknown as CardData;
     const cardBible = data.bible ?? data.lock?.bible;
     const sha256 = data.lock?.sha256;
-    if (!madeUnderOtherVersion(cardBible, bibleVersion) || sha256 === undefined) continue;
+    if (!madeUnderOtherVersion(cardBible, bibleVersion, data.generated) || sha256 === undefined)
+      continue;
     const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
     const kind = text(data.kind);
     const subject = text(data.subject);
@@ -979,8 +981,11 @@ export async function libraryDrift(
     const file = rel(state.config, join(asset.dir, data.resource));
     const cardBible = data.bible ?? data.lock?.bible;
     const lock = data.lock?.sha256;
-    if (withoutBible(cardBible)) imported.push({ asset: asset.id, file });
-    if (bibleVersion !== undefined && madeUnderOtherVersion(cardBible, bibleVersion)) {
+    if (withoutBible(cardBible, data.generated)) imported.push({ asset: asset.id, file });
+    if (
+      bibleVersion !== undefined &&
+      madeUnderOtherVersion(cardBible, bibleVersion, data.generated)
+    ) {
       const from = String(cardBible);
       const judgement =
         cache === undefined ? "unjudged" : judgementOf(cache, lock, from, bibleVersion);
