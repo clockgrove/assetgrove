@@ -8,7 +8,7 @@ export const stageSourceCommand = defineCommand<StageSourceArgs>({
   name: "stage-source",
   tool: "stage_source",
   summary:
-    "stage a file you already have (a strip, a still image, a sound or a 3D model) as a candidate, with no model call",
+    "stage existing files (strips, still images, sounds or 3D models) as candidates, with no model call",
   details: `Stages a file the developer already has as one candidate, c1, in a run directory a \`pick\`
 can take. Calls no model, needs no key and spends nothing. The spec's kind decides what the file is:
 
@@ -43,13 +43,15 @@ Declare the source type with --digital-source-type
 (for example algorithmicMedia for a script-made image, digitalCreation for a hand-drawn one): an
 .aseprite file embeds none, and a still, sound or model keeps the one it embeds. Without either, staging exits 2.
 --origin records who made it, as import takes it: human-made with its evidence, or third-party
-with its source and licence. Staging the same file again rewrites the same run; an edited file is
-a new run.
+with its source and licence. Staging exits 2 if the origin is unknown. A digitalCreation
+declaration or a generated or composite AI source type establishes origin on its own.
+For algorithmicMedia, supply --origin. Staging an edited file makes a new run.
 
 With --batch <file.json> (entries in stage_source), give a non-empty list of {source, spec}
-with optional origin, profile, digitalSourceType and target. A spec or origin can be inline or a
-file path. Command options supply defaults. Give a target to pass the returned entries directly
-to pick --batch. All entries are checked before staging. Repeating a batch reuses intact runs.`,
+with optional origin and digitalSourceType. A spec or origin can be inline or a file path.
+Give each entry a profile and target. Command options supply shared defaults for profile,
+target, origin and digitalSourceType. Pass the returned entries directly to pick --batch.
+All entries are checked before staging. Repeating a batch reuses intact runs.`,
   input: {
     type: "object",
     properties: {
@@ -85,21 +87,10 @@ to pick --batch. All entries are checked before staging. Repeating a batch reuse
       },
       entries: {
         type: "array",
-        description: "Files to stage together, overriding shared options per entry",
+        // stageBatch validates each item so one malformed entry cannot hide later errors.
+        description:
+          "Nonempty list of {source: file path, spec: object or path}. Each entry needs profile and target paths, shared or per entry. Entries can override digitalSourceType and origin (object or path). Supply origin if the source type and declaration leave it unknown.",
         toolOnly: true,
-        items: {
-          type: "object",
-          properties: {
-            source: { type: "string", description: "source file" },
-            spec: { type: ["string", "object"], description: "inline spec or path" },
-            profile: { type: "string", description: "target profile path" },
-            digitalSourceType: { type: "string", description: "IPTC code or URI" },
-            origin: { type: ["string", "object"], description: "inline origin or path" },
-            target: { type: "string", description: "directory for pick" },
-          },
-          required: ["source", "spec"],
-          additionalProperties: false,
-        },
       },
       target: {
         type: "string",
