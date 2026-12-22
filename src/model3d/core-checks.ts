@@ -11,6 +11,7 @@ import type { JSONDocument } from "@gltf-transform/core";
 import { InputError } from "../errors.ts";
 import type { AssetSpec, Reason, TargetProfile } from "../types.ts";
 import { uncompressedGlb } from "./compress.ts";
+import { UnsupportedGlbExtension } from "./glb.ts";
 import type { GltfDocument } from "./glb.ts";
 import { MemoryIO } from "./gltf-io.ts";
 import { tierBudget } from "./lod/settings.ts";
@@ -145,6 +146,7 @@ export async function coreModelChecks(input: CoreModelInput): Promise<Reason[]> 
     if (version !== "2.0")
       throw new Error(`asset.version is ${JSON.stringify(version)}, not "2.0"`);
   } catch (error) {
+    if (error instanceof UnsupportedGlbExtension) throw error;
     return [
       deterministic(
         "glb-container",

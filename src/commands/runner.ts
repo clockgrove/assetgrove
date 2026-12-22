@@ -290,6 +290,7 @@ async function planned(spec: CommandSpec, args: Args, ctx: RunContext): Promise<
   const own = args["providerScript"];
   const script = typeof own === "string" ? own : ctx.providerScript;
   const prior = spec.priorConfirmation;
+  const replay = spec.replayFinished;
   const outcome = await executeRun({
     command: spec.name,
     plan,
@@ -300,7 +301,9 @@ async function planned(spec: CommandSpec, args: Args, ctx: RunContext): Promise<
     ...(prior && { prior: () => prior(args, ctx, plan) }),
     run: (runCtx) => spec.run(args, runCtx),
     toOutcome: errorOutcome,
-    ...(spec.replayFinished === false && { replayFinished: false }),
+    ...(replay !== undefined && {
+      replayFinished: replay && ((stored: Outcome) => replay(args, stored, plan)),
+    }),
     ...(script !== undefined && { providerScript: script }),
   });
   if (spec.replayed && outcome.exitCode === 0 && outcome.fields["reused"] === true)

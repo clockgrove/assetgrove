@@ -1,6 +1,6 @@
 import { decodeAudio, frameCount } from "../audio/engine.ts";
 import { decodeImage } from "../image/raster.ts";
-import { GLB_MEDIA_TYPE, parseGlb } from "../model3d/glb.ts";
+import { GLB_MEDIA_TYPE, parseGlb, UnsupportedGlbExtension } from "../model3d/glb.ts";
 import { sniffMediaType } from "../request.ts";
 import { sha256Hex } from "./canonical.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
@@ -68,7 +68,8 @@ export function measureMediaBytes(bytes: Uint8Array, sha256: string): MediaEvide
   try {
     parseGlb(bytes);
     return { format: "assetgrove-media/1", sha256, status: "available", mediaType: GLB_MEDIA_TYPE };
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedGlbExtension) throw error;
     return {
       format: "assetgrove-media/1",
       sha256,

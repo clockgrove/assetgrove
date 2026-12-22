@@ -1210,7 +1210,7 @@ export async function lookDev(
   const sourceSha256 = sha256(options.model.bytes);
   // A handed-off model may be meshopt-compressed: look-dev reads its decoded geometry.
   const modelBytes = await uncompressedGlb(options.model.bytes);
-  const glb = parseGlb(modelBytes);
+  const glb = parseGlb(modelBytes, []);
   if (glb.json.extensionsUsed?.includes("KHR_texture_basisu")) {
     throw new InputError(
       "the model's textures are KTX2; look-dev reads the staged candidate or a model handed off without ktx2",

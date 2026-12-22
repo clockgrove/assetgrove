@@ -6,6 +6,8 @@
 import { createHash } from "node:crypto";
 import { combineDigitalSourceTypes, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { InputError } from "../errors.ts";
+import { displayed, exifOrientation } from "../image/file-metadata.ts";
+import { sniffMediaType } from "../request.ts";
 import { applyStyle } from "../image/apply-style.ts";
 import { detectPixelGrid, fitArtHeight } from "../image/pixel-grid.ts";
 import { createRaster, decodeImage, encodePng, toHex } from "../image/raster.ts";
@@ -182,6 +184,7 @@ const slice: OperationImpl = ([item], p) => {
 function figureHash(figure: SlicedFigure): string {
   const h = createHash("sha256");
   h.update(`figure ${figure.crop.width}x${figure.crop.height} ${toHex(figure.background)}\n`);
+  if (figure.usesBackgroundColour === false) h.update("transparent background\n");
   h.update(figure.mask);
   if (figure.excluded) h.update("excluded\n").update(figure.excluded);
   return h.digest("hex");
@@ -195,7 +198,11 @@ const matte: OperationImpl = ([item], p, { style }) => {
   // hash. Any other image (generated, hand-made, or changed since slicing) is one figure: every
   // pixel away from its border colour is kept, however small or detached.
   const figure = it.figure ?? wholeImageFigure(it.raster, p["sliceTolerance"] as number);
-  const matted = matteFigure(figure, style, options);
+  // A crop can miss the sheet’s transparency or contain a translucent marking on a solid sheet.
+  const matted = matteFigure(figure, style, {
+    ...options,
+    checkBackgroundColour: it.figure?.usesBackgroundColour,
+  });
   return {
     items: [
       derive(it, matted.image, {
@@ -391,7 +398,7 @@ export const rasterEngine: ImageEngine = {
   encoders: ENCODERS,
   decode(bytes) {
     try {
-      return decodeImage(bytes);
+      return displayed(decodeImage(bytes), exifOrientation(bytes, sniffMediaType(bytes)));
     } catch (error) {
       throw new InputError(`cannot decode the image: ${(error as Error).message}`, {
         cause: error,

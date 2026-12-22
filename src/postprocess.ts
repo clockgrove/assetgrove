@@ -590,7 +590,7 @@ export function pixelGridReason(outcome: PixelGridOutcome): Reason {
     reason:
       failures.length > 0
         ? failures.join("; ")
-        : `every frame's art is one art pixel per strip pixel (${recovered} of ${outcome.frames.length} resampled onto a detected grid${unfound.length > 0 ? `; left as drawn: ${unfound.join("; ")}` : ""})`,
+        : `every frame's art is one art pixel per strip pixel (${recovered} of ${outcome.frames.length} resampled onto a detected grid${unfound.length > 0 ? `; no grid detected: ${unfound.join("; ")}` : ""})`,
     source: "deterministic",
   };
 }

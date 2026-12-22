@@ -21,7 +21,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fernAseprite, sampleProfile, tempProject } from "@clockgrove/assetgrove/testing";
+import {
+  asepriteFile,
+  fernAseprite,
+  sampleProfile,
+  tempProject,
+} from "@clockgrove/assetgrove/testing";
 import type { CliResult } from "@clockgrove/assetgrove/testing";
 import { findGodot } from "./helpers/godot.ts";
 import { buildPack, packNodeModules } from "./helpers/pack.ts";
@@ -216,7 +221,18 @@ test("the developer adds an animation, a scene and an import option in Godot", (
 
 test("an edited source picks as a new version of fern and the developer's Godot data survives", async (t) => {
   if (!usable) return t.skip(SKIP!);
-  writeFileSync(join(project.dir, SOURCE), fernAseprite({ edited: true }));
+  const rgba = new Uint8Array([20, 80, 40, 255]);
+  const cel = { layer: 0, x: 8, y: 8, width: 1, height: 1, rgba };
+  writeFileSync(
+    join(project.dir, SOURCE),
+    asepriteFile({
+      width: 32,
+      height: 40,
+      layers: [{ name: "body" }],
+      frames: [100, 200, 300].map((durationMs) => ({ durationMs, cels: [cel] })),
+      tags: [{ name: "idle", from: 0, to: 2, direction: 2 }],
+    }),
+  );
   git("add", SOURCE);
   git("commit", "--quiet", "-m", "the developer edits the idle frames");
 
@@ -262,6 +278,10 @@ func _init():
 \tvar frames = sprite.sprite_frames
 \tfor name in frames.get_animation_names():
 \t\tprint("ANIM ", name, " ", frames.get_frame_count(name))
+\tfor i in frames.get_frame_count("idle"):
+\t\tvar cell = frames.get_frame_texture("idle", i).region.position.x / 32
+\t\tvar ms = 1000 * frames.get_frame_duration("idle", i) / frames.get_animation_speed("idle")
+\t\tprint("STEP %d %d" % [cell, roundi(ms)])
 \tprint("PLAYER ", " ".join((root.get_node("Animator") as AnimationPlayer).get_animation_list()))
 \tprint("CURRENT ", sprite.animation)
 \troot.free()
@@ -273,6 +293,8 @@ func _init():
   const out = run(script);
   const anims = [...out.matchAll(/^ANIM (\S+) (\d+)$/gm)].map((m) => `${m[1]} ${m[2]}`).sort();
   assert.deepEqual(anims, ["hurt 2", "idle 4"]);
+  const steps = [...out.matchAll(/^STEP (\d+ \d+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(steps, ["0 100", "1 200", "2 300", "1 200"]);
   assert.match(out, /^PLAYER blink$/m);
   assert.match(out, /^CURRENT idle$/m);
 });

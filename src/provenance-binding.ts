@@ -30,6 +30,7 @@ import {
   readMarkedModels,
 } from "./metadata.ts";
 import type { DigitalSourceType } from "./metadata.ts";
+import { UnsupportedGlbExtension } from "./model3d/glb.ts";
 import type { Provenance, ProvenanceBinding } from "./types.ts";
 
 /** A provenance file that is not the record of the media it is named with: exit 2. */
@@ -269,7 +270,8 @@ export function upToDateCommand(record: Pick<Provenance, "generator">): string {
 function markRead(read: () => string | undefined): string | undefined {
   try {
     return read();
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedGlbExtension) throw error;
     return undefined;
   }
 }

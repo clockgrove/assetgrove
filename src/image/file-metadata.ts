@@ -91,7 +91,7 @@ function jpegSegments(b: Buffer): { segments: JpegSegment[]; end: number } {
 const startsWith = (data: Buffer, id: Buffer) => data.subarray(0, id.length).equals(id);
 
 /** The file's EXIF block (a TIFF structure), or undefined when it has none. */
-function exifBlock(bytes: Uint8Array, mediaType: string): Buffer | undefined {
+export function exifBlock(bytes: Uint8Array, mediaType: string): Buffer | undefined {
   if (mediaType === "image/jpeg")
     return jpegSegments(Buffer.from(bytes))
       .segments.find((s) => s.marker === 0xe1 && startsWith(s.data, JPEG_EXIF))
@@ -133,6 +133,18 @@ export function displayed(image: Raster, orientation: number): Raster {
       out.data.set(image.data.subarray(from, from + 4), (y * out.width + x) * 4);
     }
   return out;
+}
+
+/** Reassemble the numbered APP2 parts in ICC order. */
+export function jpegIcc(bytes: Uint8Array): Buffer | undefined {
+  const parts = jpegSegments(Buffer.from(bytes))
+    .segments.filter((s) => s.marker === 0xe2 && startsWith(s.data, JPEG_ICC))
+    .map((s) => s.data.subarray(JPEG_ICC.length));
+  if (!parts.length) return undefined;
+  parts.sort((a, b) => a.readUInt8(0) - b.readUInt8(0));
+  if (parts.some((p, i) => p[0] !== i + 1 || p[1] !== parts.length))
+    throw new Error("incomplete JPEG ICC profile");
+  return Buffer.concat(parts.map((p) => p.subarray(2)));
 }
 
 /** The segments of a JPEG that hold its colour profile, as they are, to copy into another JPEG. */

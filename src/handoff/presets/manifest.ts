@@ -4,20 +4,62 @@
  * bytes hand-off wrote before presets. It takes no options.
  */
 import { z } from "zod";
+import { frameLayoutOf } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
 import { lookup, render, setPath } from "../../template.ts";
-import type { HandoffPreset } from "./index.ts";
+import type { HandoffPreset, PresetContext } from "./index.ts";
+
+function renderManifest(profile: PresetContext["profile"], context: PresetContext["context"]) {
+  const manifest = render(profile.manifest, context, "manifest");
+  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new InputError("the profile's manifest template must render to a JSON object");
+  }
+  setPath(manifest as Record<string, unknown>, profile.review.path, profile.review.pending);
+  return manifest;
+}
 
 export const manifestPreset: HandoffPreset<Record<string, never>> = {
   name: "manifest",
   optionsSchema: z.strictObject({}),
   async write({ profile, context, manifestRel }) {
-    const manifest = render(profile.manifest, context, "manifest");
-    if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
-      throw new InputError("the profile's manifest template must render to a JSON object");
-    }
-    setPath(manifest as Record<string, unknown>, profile.review.path, profile.review.pending);
+    const manifest = renderManifest(profile, context);
     return [{ path: manifestRel, content: `${JSON.stringify(manifest, null, 2)}\n` }];
+  },
+  async warnings({ profile, context }) {
+    const frames = frameLayoutOf(context["output"]);
+    if (!frames?.durationsMs && !frames?.direction) return [];
+    // Change only playback and compare corresponding fields after the review write.
+    // An equal family name or literal stays put, while a template reference changes.
+    const { direction, durationsMs } = frames;
+    const probe = structuredClone(context);
+    if (direction) setPath(probe, "output.frames.direction", "");
+    if (durationsMs)
+      setPath(
+        probe,
+        "output.frames.durationsMs",
+        durationsMs.map((ms) => -ms),
+      );
+    let hasDirection = !direction;
+    let hasTimes = !durationsMs;
+    function compare(value: unknown, changed: unknown) {
+      if (value === direction && changed === "") hasDirection = true;
+      if (
+        Array.isArray(value) &&
+        Array.isArray(changed) &&
+        value.length === durationsMs?.length &&
+        value.every((ms, i) => ms === durationsMs?.[i] && changed[i] === -ms)
+      )
+        hasTimes = true;
+      if (value && typeof value === "object" && changed && typeof changed === "object")
+        for (const [key, item] of Object.entries(value))
+          compare(item, (changed as Record<string, unknown>)[key]);
+    }
+    compare(renderManifest(profile, context), renderManifest(profile, probe));
+    return !hasDirection || !hasTimes
+      ? [
+          "The manifest template omits animation timing or direction. Include {{output.frames}} to keep both.",
+        ]
+      : [];
   },
   async check({ profile }, _options, files, read) {
     const problems: string[] = [];

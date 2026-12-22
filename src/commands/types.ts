@@ -224,9 +224,12 @@ export interface CommandSpec<A = Record<string, unknown>> {
   /**
    * False when a finished run of the same digest runs again (in its run directory, the journal
    * answering every call it holds) instead of being returned as it ended. A
-   * command that updates mutable state may need to repeat the update.
+   * command that updates mutable state may need to repeat the update. A function may refresh
+   * the outcome under the run lock without provider calls, or return undefined to resume.
    */
-  replayFinished?: false;
+  replayFinished?:
+    | false
+    | ((args: A, stored: Outcome, plan: WorkPlan) => Promise<Outcome | undefined>);
   /**
    * Puts back what a finished run left outside its run directory (its effect can be deleted) when
    * the executor returns that run as it ended (`reused: true`); it makes no provider call.

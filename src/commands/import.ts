@@ -4,6 +4,7 @@ import { InputError } from "../errors.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { importMedia } from "../sheet/media-import.ts";
 import { readJson } from "../json.ts";
+import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadVocabulary, tileKinds, vocabularyPath } from "../library/labels.ts";
 import { Budget, runCapParts } from "../budget.ts";
@@ -18,8 +19,16 @@ import {
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { bibleInputPaths, loadBibleInputs, sha256 } from "../request.ts";
 import { readSourceImage } from "../image/region.ts";
-import { CONTACT_FILE, GROUPING_FILE, importSheet } from "../sheet/import.ts";
+import {
+  CONTACT_FILE,
+  GROUPING_FILE,
+  importSheet,
+  readImport,
+  writeImport,
+} from "../sheet/import.ts";
 import type { ImportOptions, ImportRecord } from "../sheet/import.ts";
+import { hasTransparency } from "../sheet/slice.ts";
+import { matteChecks } from "../sheet/matte.ts";
 import type { Grouping } from "../sheet/types.ts";
 import { ledgerFor } from "../spend.ts";
 import type { AssetSpec, TargetProfile } from "../types.ts";
@@ -47,7 +56,7 @@ import {
   routesOf,
 } from "../runs/plan.ts";
 import type { ImageSend } from "../local-use.ts";
-import { dryRunOutcome, formatWork } from "./result.ts";
+import { dryRunOutcome, formatWork, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { Outcome, RunContext } from "./types.ts";
 
@@ -62,7 +71,7 @@ export function formatIdentity(record: ImportRecord): string[] {
 }
 
 /** An import as text: the frames, their failed checks and the proposed grouping. */
-export function formatImport(record: ImportRecord, importDir: string, grouping: Grouping): string {
+export function formatImport(record: ImportRecord, importDir: string, grouping?: Grouping): string {
   const lines = [
     `import ${record.importId}: ${record.frames.length} frames (${record.slice.mode}) from ${record.sheet.path}`,
     `staged in ${importDir}; contact sheet ${join(importDir, CONTACT_FILE)}`,
@@ -73,6 +82,7 @@ export function formatImport(record: ImportRecord, importDir: string, grouping: 
       lines.push(`  frame ${f.id} ${c.check}: ${c.reason}`);
     }
   }
+  if (!grouping) return lines.join("\n");
   lines.push("", `proposed grouping (${join(importDir, GROUPING_FILE)}):`);
   for (const f of grouping.families) {
     const frames = f.mirrorOf ? `mirror of ${f.mirrorOf}` : (f.frames ?? []).join(" ");
@@ -404,6 +414,27 @@ async function prepare(args: ImportArgs, ctx: RunContext) {
   };
 }
 
+function importOutcome(record: ImportRecord, importDir: string, grouping: Grouping): Outcome {
+  const fields = { importDir, ...record, grouping };
+  const failed = record.frames.flatMap(({ id, checks }) => {
+    const failures = checks.filter((c) => !c.passed);
+    return failures.length ? [{ frame: id, checks: failures }] : [];
+  });
+  if (failed.length) {
+    return refusal(
+      "qa_found_nothing",
+      `Frame checks failed for ${failed.map((f) => f.frame).join(", ")}. write-families will refuse these frames.`,
+      { ...fields, failed },
+      formatImport(record, importDir),
+    );
+  }
+  return {
+    exitCode: 0,
+    fields,
+    human: formatImport(record, importDir, grouping),
+  };
+}
+
 export const importCommand = defineCommand<ImportArgs>({
   name: "import",
   tool: "import",
@@ -414,7 +445,8 @@ families in <import>/grouping.json with status "proposed" (--no-propose skips th
 model; it needs no key unless --lock-bible names a locked subject, whose identity score is a
 model call in shadow and enforce modes: add --identity-mode off to skip it, or the sheet holds
 blobs slicing cannot tell by area, such as number labels or a detached part, each judged by one
-sheet-blob decision; a clean sheet makes none). A human reviews the proposal against contact.png, edits it and sets its status
+sheet-blob decision; a clean sheet makes none). A failed frame check exits 5 (qa_found_nothing)
+and lists the failed checks by frame in fields.failed. On success a human reviews the proposal against contact.png, edits it and sets its status
 to "confirmed" before write-families. See docs/sheet-import.md.
 
 With --frames, the sheet must hold exactly that many figures: slicing another number is refused
@@ -560,6 +592,36 @@ strip. --asset must be the spec's assetId.`,
   effect: { readOnly: false, spends: "conditional", writes: "runs" },
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
+  async replayFinished(args, stored, plan) {
+    const importDir = stored.fields["importDir"];
+    if (typeof importDir !== "string") return stored;
+    if (!statSync(importDir, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+    // Older imports could finish successfully even when their frames failed QA.
+    const frames = stored.fields["frames"] as ImportRecord["frames"];
+    if (!frames.some((frame) => frame.checks.some((check) => !check.passed))) return stored;
+    const record = await readImport(importDir);
+    if (record.importId !== stored.fields["importId"]) return undefined;
+    const { bytes } = await readSourceImage(args.sheet, "--sheet");
+    if (sha256(bytes) !== plan.inputs["sheet"]) throw new InputError("sheet changed during import");
+    if (
+      hasTransparency(decodeImage(bytes)) &&
+      record.frames.some((f) => f.quality.haloPixels || f.quality.backgroundPixels)
+    ) {
+      for (const frame of record.frames) {
+        const quality = { ...frame.quality, haloPixels: 0, haloFraction: 0, backgroundPixels: 0 };
+        const checks = matteChecks(
+          quality,
+          args.maxHalo === undefined ? {} : { maxHaloFraction: args.maxHalo },
+        );
+        frame.quality = quality;
+        frame.checks = frame.checks.map((c) => checks.find((next) => next.check === c.check) ?? c);
+      }
+      await writeImport(importDir, record);
+    }
+    const grouping = await readJson<Grouping>(join(importDir, GROUPING_FILE));
+    const result = importOutcome(record, importDir, grouping.value);
+    return { ...result, fields: { ...stored.fields, ...result.fields } };
+  },
   async run(args, ctx) {
     const ledger = spendLedger(ctx, args.workItem);
     const {
@@ -652,10 +714,6 @@ strip. --asset must be the spec's assetId.`,
         },
       }),
     });
-    return {
-      exitCode: 0,
-      fields: { importDir, ...record, grouping },
-      human: formatImport(record, importDir, grouping),
-    };
+    return importOutcome(record, importDir, grouping);
   },
 });

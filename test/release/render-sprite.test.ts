@@ -6,7 +6,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { BLOCK } from "../../src/gitlfs.ts";
-import { decodeImage } from "../../src/image/raster.ts";
+import { encodeWebpLossless } from "../../src/image/webp.ts";
+import { createRaster, decodeImage } from "../../src/image/raster.ts";
+import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
+import type { Reason } from "../../src/types.ts";
 import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 import type { CliResult } from "../../src/testing/index.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
@@ -200,6 +203,97 @@ test("a rendered sprite is pickable and the pick records the model as its source
     assert.equal(provenance.editableSource.format, "glb");
     assert.equal(provenance.editableSource.path, "source/box.glb");
     assert.equal(provenance.editableSource.sha256, candidate.provenance.editableSource.sha256);
+  } finally {
+    project.close();
+  }
+});
+
+async function refused(model: Uint8Array, names: string[], suffix = ".glb") {
+  const project = tempProject();
+  try {
+    const s = await setup({ model });
+    s.model = join(s.dir, `model${suffix}`);
+    await writeFile(s.model, model);
+    const result = await project.cli(renderArgs(s));
+    assert.equal(result.code, 2);
+    for (const name of names) assert.ok((result.stdout + result.stderr).includes(name), name);
+  } finally {
+    project.close();
+  }
+}
+
+test("1328-image refuses an unsupported texture by image name", async () => {
+  const glb = parseGlb(syntheticCharacter());
+  const image = glb.json.images![0]!;
+  Object.assign(image, { name: "leaf", mimeType: "image/webp" });
+  const view = glb.json.bufferViews![image.bufferView!]!;
+  const bytes = encodeWebpLossless(createRaster(2, 2));
+  glb.bin.set(bytes, view.byteOffset);
+  view.byteLength = bytes.length;
+  await refused(writeGlb(glb), ["leaf", "image/webp"]);
+  for (const extension of ["EXT_texture_webp", "KHR_texture_basisu"]) {
+    glb.json.textures = [{ extensions: { [extension]: { source: 0 } } }];
+    glb.json.extensionsRequired = [extension];
+    image.mimeType = extension === "EXT_texture_webp" ? "image/webp" : "image/ktx2";
+    await refused(writeGlb(glb), ["leaf", extension]);
+  }
+});
+
+test("1328-avif refuses an alternate image even with a PNG fallback", async () => {
+  const glb = parseGlb(syntheticCharacter());
+  glb.json.images!.push({ name: "leaf", uri: "leaf.avif", mimeType: "image/avif" });
+  glb.json.extensionsUsed = ["EXT_texture_avif"];
+  glb.json.textures = [{ source: 0, extensions: { EXT_texture_avif: { source: 1 } } }];
+  await refused(writeGlb(glb), ["leaf", "EXT_texture_avif"]);
+});
+
+test("1328-required refuses each required extension the sprite renderer cannot read", async () => {
+  for (const extension of [
+    "EXT_mesh_gpu_instancing",
+    "KHR_draco_mesh_compression",
+    "EXT_meshopt_compression",
+  ]) {
+    const glb = parseGlb(syntheticCharacter());
+    glb.json.extensionsRequired = [extension];
+    await refused(writeGlb(glb), [extension]);
+  }
+});
+
+test("1328-format names the input format and export target", async () => {
+  for (const format of [".gltf", "FBX", "OBJ"]) {
+    await refused(
+      new Uint8Array([1]),
+      [format, ".glb"],
+      format === ".gltf" ? ".GLTF" : "." + format.toLowerCase(),
+    );
+  }
+});
+
+test("1328-unsupported marks each missing effect on the staged clip", async () => {
+  const project = tempProject();
+  try {
+    const glb = parseGlb(
+      syntheticCharacter({
+        extents: [2.1, 3, 1],
+        clips: [{ name: "walk", durationS: 0.4, loopClosed: true }],
+      }),
+    );
+    const material = glb.json.materials![0]!;
+    material.alphaMode = "BLEND";
+    Object.assign(material.pbrMetallicRoughness!.baseColorTexture!, {
+      extensions: { KHR_texture_transform: { offset: [0.5, 0] } },
+    });
+    glb.json.animations![0]!.channels[0]!.target.path = "weights";
+    const s = await setup({
+      model: writeGlb(glb),
+      spec: { kind: "sprite-strip", animationFamily: "walk", frames: { count: 4 } },
+    });
+    const { candidate } = await staged(await project.cli(renderArgs(s)));
+    const failed = (candidate.reasons as Reason[]).filter((r) => !r.passed);
+    assert.equal(failed.length, 3);
+    for (const name of ["BLEND", "KHR_texture_transform", "morph weights"]) {
+      assert.ok(failed.some((r) => r.reason.includes(name)));
+    }
   } finally {
     project.close();
   }

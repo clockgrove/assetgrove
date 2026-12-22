@@ -1,3 +1,4 @@
+import { assertGlbPath, parseGlb } from "./model3d/glb.ts";
 import { checkDeclaredView } from "./model3d/views.ts";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -81,11 +82,11 @@ export async function readBytes(path: string, what: string): Promise<Uint8Array>
 
 /** A 3D model file's bytes and path. */
 export async function readModel(path: string): Promise<{ bytes: Uint8Array; path: string }> {
-  try {
-    return { bytes: new Uint8Array(await readFile(path)), path };
-  } catch {
-    throw new InputError(`cannot read the model ${path}`);
-  }
+  assertGlbPath(path);
+  const bytes = await readBytes(path, "the model");
+  // rig, lod and look-dev decode meshopt geometry before editing.
+  parseGlb(bytes, ["EXT_meshopt_compression"]);
+  return { bytes, path };
 }
 
 /**

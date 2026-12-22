@@ -345,7 +345,7 @@ Plans that need 2D bible inputs select the same subject references and perspecti
 
 A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.
 
-**Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
+**Reuse and resume.** Exit 0 replays with `reused: true`, without calls or ledger entries. Sheet imports recheck legacy frame failures against transparency, correcting stale matte results in place to preserve grouping edits. Missing import directories and other exits trigger resume, restoring outputs using journalled calls. Changing `--round` changes the digest and starts a new run.
 
 **The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. Model-input images are hashed as sent (`encodeModelPng`). A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
 
@@ -533,6 +533,8 @@ Art direction lives in a target-owned Markdown bible: validated YAML front matte
 The model generates a whole animation cycle as one contact sheet, because one sheet keeps identity consistent. A per-frame reference edit is the fallback for fixing one frame. Sheets made by other tools take the same import path ([sheet-import.md](sheet-import.md)).
 
 - A vision model proposes the families, order and mirror pairs. The author confirms them by setting the grouping file's status to `confirmed`; Assetgrove never does.
+- When importing a sliced sheet, the RGB under transparency can match an outline. The matte checks therefore use background colour to detect halos and leftover background only on opaque sheets.
+- A failed frame check makes `import` exit 5 and list failures by frame before the author confirms anything. `write-families` refuses a grouping that uses a failed frame.
 - Registration pins a planted family by its ground footprint and a moving family by its centre of mass. Pinning the other point would slide the feet or the body.
 
 ### Style profile
@@ -990,6 +992,12 @@ The on-model step names no species or cast. Posture is not drift; hue, marking a
 
 `identity-eval` reports 3D cases apart and marks them provisional: no threshold or bar rests on them. Identity never filters a 3D character (`stage` of a `character-3d` spec, `look-dev`), because no question separates lit renders of the right character from their drift. With `enforce`, a 3D character is scored in shadow mode, its reason says why, and no record check runs.
 
+### Model readers reject unsupported required extensions
+
+A GLB can omit fallback geometry or images when an extension is required. Only paths that handle meshopt compression, `KHR_mesh_quantization` or KTX2 can accept the corresponding required extension. Sprite renders use the deterministic CPU rasterizer and the existing PNG and JPEG decoders. An unreadable texture stops the render because a white substitute can look like a valid asset. Unsupported optional effects leave [failed reasons on the sprite](rendered-sprites.md#what-the-renderer-draws) so a reviewer can inspect the result.
+
+The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
+
 ### Characters are real-time 3D
 
 Characters are rigged real-time 3D models with an animation clip per family. Zoom, lighting and camera come from the game's renderer, and a new animation is a clip on the same rig rather than new art. The 2D path serves props, terrain, effects, UI and targets that use sprites.
@@ -1318,6 +1326,8 @@ The `tiled` preset writes and reads its `.tsx` with `fast-xml-parser` 5.12.1 (MI
 
 No maintained library composites Aseprite frames, and the Aseprite tools are a native binary. So layer compositing in `src/source/aseprite.ts` is written here, for the normal blend only. A layer with another blend mode, or a visible group with its own blend mode or partial opacity, is refused rather than drawn wrongly. A hidden layer is not drawn.
 
+The selected frames carry their durations and the tag's direction through hand-off. A spec's explicit `frames.durationMs` overrides the source, but a profile default cannot override the artist's timing. The library version records the effective frame layout and projects it into the card lock so a new SpriteFrames resource can rebuild earlier families even after a timing-only edit. Aseprite JSON writes the tag direction. Atlas animation lists express one cycle in playback order so a ping-pong strip can reuse its cells. A preset that loses timing or direction warns by name so the developer knows which export to change.
+
 ### WAV is read and written by `wavefile`, plus a short scan for `C2PA` chunks
 
 The WAV master carries the AI mark as XMP in a `_PMX` chunk. `wavefile` 11.0.0 (MIT, no dependencies, no native code) reads and writes the WAV and that chunk.
@@ -1409,6 +1419,14 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 - **The self-check.** Each compressed `.glb` is validated and measured against the uncompressed file, each texture compared by RMSE; a file that differs is refused before anything is written.
 - glTF-Transform drops an image's `uri`, `MSFT_lod` and `asset.generator`; the hand-off restores them.
 
+### Staging checks the original still before decoding
+
+A crop, mask or rotation can discard metadata. So `stage-source` inspects the original first. A single 8-bit PNG cannot preserve 16-bit PNG samples, animation in PNG or WebP, or a non-sRGB colour space without conversion. These inputs exit 2 with export guidance. Candidate reasons describe decoding or compositing without promising pixel identity.
+
+The [container walks](#metadata-is-removed-at-the-container-exif-reader-reads-the-orientation) expose depth, animation and colour chunks before decoders discard them. `icc` 4.0.0 (Apache-2.0) reads the colour space and profile description, including multilingual descriptions. A name alone cannot establish sRGB. `icc` omits the matrix and transfer curves, and LittleCMS needs a native library. A bounded tag comparison therefore accepts only the known sRGB matrix and curves from LittleCMS’s `cmsCreate_sRGBProfile`, refusing unverified profiles and alternative transforms. EXIF interoperability index R03 identifies Adobe RGB even with an uncalibrated colour space. PNG profile inflation stops at 16 MiB to bound memory. Unspecified colour primaries or transfer characteristics keep decoder defaults.
+
+`op`, `recipe` and `import` apply EXIF orientation once on input, like staging, so stripping the tag leaves the picture upright. Internal rasters and library media still use stored coordinates.
+
 ### WebP stills are decoded by libwebp through `@jsquash/webp`
 
 `stage-source` takes a still as a PNG (`pngjs` 7.0.0), JPEG (`jpeg-js` 0.4.4) or WebP.
@@ -1425,7 +1443,7 @@ A HEIC or HEIF, a phone's default photo format, is read wherever a source or ref
 - **LGPL.** The audio rules pass over LGPL packages where a permissive one fits; none does here. Core's build bundles no dependency, so it stays a separate, replaceable package. A bundler of the CLI should leave it external.
 - **Not the MIT decoders**, measured on libheif-written files and phone photos: `@stacksjs/ts-heic` 0.0.4 ignores the crop box (`clap`) and refuses 10-bit files; `@ohah/heic` 0.2.0 mirrors on the other axis from libheif and FFmpeg. Each is under three months old.
 - **Not `heic-decode`**, the usual wrapper: it leaves `libheif-js` unpinned and uses its `HeifDecoder` class, which prints a failure to standard output, where a command's JSON and the MCP server's messages go. Core calls libheif's own functions.
-- **As displayed.** libheif applies the file's rotation, mirror and crop (`irot`, `imir`, `clap`), not the EXIF orientation. The colour profile is not carried over: a Display P3 photo is read as sRGB.
+- **As displayed.** libheif applies the file's rotation, mirror and crop (`irot`, `imir`, `clap`), not the EXIF orientation. References lose the profile. For staging, libheif’s WebAssembly getters expose the primary image’s ICC or `nclx` profile so Display P3 is refused.
 
 ### A HEIC or HEIF reference goes on as a JPEG, its region as a PNG
 

@@ -15,12 +15,12 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { REFUSED_VARIABLES } from "../../src/env.ts";
 import { encodePng } from "../../src/image/raster.ts";
-import { parseGlb } from "../../src/model3d/glb.ts";
+import { parseGlb, writeGlb } from "../../src/model3d/glb.ts";
 import { measure } from "../../src/model3d/scene.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -552,4 +552,38 @@ test("lod makes a prop's detail levels and tier renditions from the profile's ti
   const manifest = JSON.parse(await readFile(join(w.target, "props/bench/manifest.json"), "utf8"));
   assert.equal(manifest.model.tiers.phone.model.path, "props/bench/bench.phone.glb");
   assert.ok(existsSync(join(w.target, "props/bench/bench.phone.glb")));
+});
+
+function requiresExtension(name: string) {
+  return writeGlb({
+    json: { asset: { version: "2.0" }, extensionsRequired: [name], extensionsUsed: [name] },
+    bin: new Uint8Array(),
+  });
+}
+
+test("1328-stage reports unsupported required extensions on provider models", async () => {
+  const w = await world();
+  const script = join(w.dir, "draco.mjs");
+  const glb = requiresExtension("KHR_draco_mesh_compression");
+  await writeFile(
+    script,
+    `import base from "${pathToFileURL(SCRIPT).href}";
+    export default {...base, model: () => ({handle: "bench", costUsd: 0.3, glb: new Uint8Array([${glb}])})};`,
+  );
+  approve(script);
+  const r = await cli(stageArgs(w, 1).map((arg) => (arg === SCRIPT ? script : arg)));
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /KHR_draco_mesh_compression/);
+});
+
+test("1328-disclosure reports unsupported required extensions reading embedded marks", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "disclosure-glb-"));
+  await writeFile(
+    join(dir, "bench.md"),
+    "---\ntype: Game Asset\nformat: assetgrove-card/1\ntitle: Bench\nresource: bench.glb\n---\n",
+  );
+  await writeFile(join(dir, "bench.glb"), requiresExtension("EXT_mesh_gpu_instancing"));
+  const r = await cli(["disclosure", dir, "--json"]);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /EXT_mesh_gpu_instancing/);
 });

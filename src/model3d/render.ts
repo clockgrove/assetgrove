@@ -82,6 +82,7 @@ const LIGHT = (() => {
 })();
 
 type Vec = [number, number, number];
+type Texel = [number, number, number, number];
 
 const textureCache = new WeakMap<Glb, Map<number, Raster | null>>();
 
@@ -103,7 +104,10 @@ function emissiveTexture(glb: Glb, material: number | undefined): Raster | null 
 function textureRaster(glb: Glb, textureIndex: number | undefined): Raster | null {
   if (textureIndex === undefined) return null;
   const source = glb.json.textures?.[textureIndex]?.source;
-  if (source === undefined) return null;
+  return source === undefined ? null : imageRaster(glb, source);
+}
+
+export function imageRaster(glb: Glb, source: number): Raster | null {
   let perGlb = textureCache.get(glb);
   if (!perGlb) textureCache.set(glb, (perGlb = new Map()));
   if (perGlb.has(source)) return perGlb.get(source) ?? null;
@@ -120,7 +124,7 @@ function textureRaster(glb: Glb, textureIndex: number | undefined): Raster | nul
   return decoded;
 }
 
-function sampleTexture(texture: Raster, u: number, v: number, out: Vec): void {
+function sampleTexture(texture: Raster, u: number, v: number, out: Texel): void {
   const { width, height, data } = texture;
   const x = (u - Math.floor(u)) * width - 0.5;
   const y = (v - Math.floor(v)) * height - 0.5;
@@ -133,7 +137,7 @@ function sampleTexture(texture: Raster, u: number, v: number, out: Vec): void {
   const xb = wrap(x0 + 1, width);
   const ya = wrap(y0, height);
   const yb = wrap(y0 + 1, height);
-  for (let c = 0; c < 3; c++) {
+  for (let c = 0; c < 4; c++) {
     const top = data[(ya * width + xa) * 4 + c]! * (1 - fx) + data[(ya * width + xb) * 4 + c]! * fx;
     const bottom =
       data[(yb * width + xa) * 4 + c]! * (1 - fx) + data[(yb * width + xb) * 4 + c]! * fx;
@@ -511,7 +515,7 @@ export function renderViewWithDepth(
   const tone = toneFor(options);
 
   const depthBuffer = new Float64Array(size * size).fill(Infinity);
-  const texel: Vec = [0, 0, 0];
+  const texel: Texel = [0, 0, 0, 0];
 
   const primitives: PosedPrimitive[] = posedPrimitives(glb, options.pose);
   for (const prim of primitives) {
@@ -533,8 +537,17 @@ export function renderViewWithDepth(
     }
     const material = prim.material === undefined ? undefined : glb.json.materials?.[prim.material];
     const factor = material?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
-    const own = prim.uvs ? baseColorTexture(glb, prim.material) : null;
+    const uvs = prim.baseColorUvs ?? prim.uvs;
+    const own = uvs ? baseColorTexture(glb, prim.material) : null;
     const texture = own && options.baseColor ? options.baseColor : own;
+    const cutoff =
+      material?.["alphaMode"] === "MASK"
+        ? typeof material["alphaCutoff"] === "number"
+          ? material["alphaCutoff"]
+          : 0.5
+        : undefined;
+    const colors = prim.colors;
+    const channels = colors ? colors.length / count : 0;
     const gloss = unlit
       ? 0
       : glossStrength(
@@ -544,7 +557,7 @@ export function renderViewWithDepth(
     const emissive = unlit || !prim.uvs ? null : emissiveTexture(glb, prim.material);
     const emissiveFactor = (material as { emissiveFactor?: number[] } | undefined)
       ?.emissiveFactor ?? [0, 0, 0];
-    const uvs = prim.uvs;
+    const emissiveUvs = prim.uvs;
     const normals = prim.normals;
 
     for (let t = 0; t + 2 < prim.indices.length; t += 3) {
@@ -608,7 +621,6 @@ export function renderViewWithDepth(
           const depth = parallel ? w0 * z0 + w1 * z1 + w2 * z2 : 1 / invZ;
           const at = y * size + x;
           if (depth >= depthBuffer[at]!) continue;
-          depthBuffer[at] = depth;
           const b0 = (w0 * iz0) / invZ;
           const b1 = (w1 * iz1) / invZ;
           const b2 = 1 - b0 - b1;
@@ -626,6 +638,17 @@ export function renderViewWithDepth(
           let r = factor[0] ?? 1;
           let g = factor[1] ?? 1;
           let b = factor[2] ?? 1;
+          let alpha = factor[3] ?? 1;
+          if (colors) {
+            const color = (channel: number) =>
+              b0 * colors[i0 * channels + channel]! +
+              b1 * colors[i1 * channels + channel]! +
+              b2 * colors[i2 * channels + channel]!;
+            r *= color(0);
+            g *= color(1);
+            b *= color(2);
+            if (channels === 4) alpha *= color(3);
+          }
           if (texture && uvs) {
             sampleTexture(
               texture,
@@ -636,7 +659,10 @@ export function renderViewWithDepth(
             r *= texel[0];
             g *= texel[1];
             b *= texel[2];
+            alpha *= texel[3];
           }
+          if (cutoff !== undefined && alpha < cutoff) continue;
+          depthBuffer[at] = depth;
           if (unlit) light = 1;
           r *= light;
           g *= light;
@@ -670,11 +696,13 @@ export function renderViewWithDepth(
             g += spec;
             b += spec;
           }
-          if (emissive && uvs) {
+          if (emissive && emissiveUvs) {
             sampleTexture(
               emissive,
-              b0 * uvs[i0 * 2]! + b1 * uvs[i1 * 2]! + b2 * uvs[i2 * 2]!,
-              b0 * uvs[i0 * 2 + 1]! + b1 * uvs[i1 * 2 + 1]! + b2 * uvs[i2 * 2 + 1]!,
+              b0 * emissiveUvs[i0 * 2]! + b1 * emissiveUvs[i1 * 2]! + b2 * emissiveUvs[i2 * 2]!,
+              b0 * emissiveUvs[i0 * 2 + 1]! +
+                b1 * emissiveUvs[i1 * 2 + 1]! +
+                b2 * emissiveUvs[i2 * 2 + 1]!,
               texel,
             );
             r += texel[0] * (emissiveFactor[0] ?? 0);
@@ -753,7 +781,7 @@ function drawFur(
   const BEND = 0.35;
   const shade = shaderFor(options, camera);
   const tone = toneFor(options);
-  const texel: Vec = [0, 0, 0];
+  const texel: Texel = [0, 0, 0, 0];
   // Fur behind the surface is hidden; fur behind other fur within this reach still blends, so
   // semi-transparent shells do not cut each other off at the silhouette.
   const reach = fur.maxLengthM * 2;

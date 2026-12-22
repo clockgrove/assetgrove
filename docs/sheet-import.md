@@ -30,7 +30,7 @@ Imports are staged under `--imports` (default `.assetgrove/imports`). The sheet 
 
    **The frame count is checked.** `generate-sheet` requires exactly the spec's `frames.count` figures, and `import --frames <count>` that many. Another number is refused, naming the empty cells or outsize figures. `import` exits 2. `generate-sheet` exits 5 and keeps the sheet and `sheet.json` in the import directory, to import by hand with `--grid`.
 
-2. **Remove the background**, to the target's [style profile](#style-profile). Pale markings inside the figure stay opaque (`markingPixels` counts them). The figure's outer edge gets soft 8-bit alpha with no background tint. Every frame is checked for halos and leftover background, each under 0.5% by default. A style with a pale rim needs a wider limit: `--max-halo <fraction>` (0 to 1). A failing frame is refused at write time. `frames/` keeps each cleaned frame (`fNNN.png`) and its crop before removal (`fNNN.source.png`) for the [`holes` check](animation.md#the-checks).
+2. **Remove the background**, to the target's [style profile](#style-profile). Pale markings inside the figure stay opaque (`markingPixels` counts them). The figure's outer edge gets soft 8-bit alpha with no background tint. See [Frame checks](#frame-checks) for halo limits and refusals. `frames/` keeps each cleaned frame (`fNNN.png`) and its crop before removal (`fNNN.source.png`) for the [`holes` check](animation.md#the-checks).
 
 3. **Register.** Each frame's feet baseline and its family's pin point go to the anchor, by default the bottom centre of the target's frame. Within a family, scale is normalised to the median √(opaque area), clamped to ×0.8–1.25. A `planted` family (by its [motion template](animation.md#which-template), or with none) pins the centre of its bottom 10%; a `moving` one pins its centre of mass. The first write fits one scale for every family and stores it in `import.json` as `scale`; later writes reuse it. `crisp` edges resample nearest-neighbour, `antialiased` ones with premultiplied alpha.
 
@@ -78,6 +78,14 @@ Imports are staged under `--imports` (default `.assetgrove/imports`). The sheet 
 ```
 
 The steps are [transform](transform.md) operations. Importing is `slice → matte`, the contact sheet is `register → apply-style`, and writing is `flip` (for mirrored families) `→ register → apply-style → join`. `import.json` and each strip's provenance list them under `steps`.
+
+### Frame checks
+
+On opaque sheets, halos and leftover background each have a 0.5% limit by default. Set `--max-halo <fraction>` (0 to 1) for a wider limit. On transparent sheets, outline colours never count as background.
+
+Repeating an older import that reported success despite failed frames rechecks the result and keeps your edits to `grouping.json`.
+
+If a frame fails a check, `import` exits 5 (`qa_found_nothing`) and lists failed checks by frame (`failed` in JSON). `write-families` refuses any grouping that uses a failed frame.
 
 ## Pixel rendering
 
@@ -133,6 +141,8 @@ With a spec of kind `sprite-strip`, `import --spec` imports the file as a contac
 `stage-source --source <file.aseprite> --spec <spec.json> --profile <profile.json>` renders an Aseprite file as a strip, staged as candidate `c1` of a run. It makes no model call and spends nothing.
 
 - It reads the tag named the spec's `animationFamily`, or every frame when the file has no tags.
+- It keeps the tag's playback direction. Each frame keeps its own duration even if the profile sets a default. Set `frames.durationMs` in the spec to give all frames the same duration.
+- `pick` warns when a hand-off format loses timing or direction. Include `{{output.frames}}` in a manifest template to keep both.
 - Only the normal blend mode is supported, for layers and visible groups; a group must be fully opaque.
 - The canvas must be the spec's `frames` size, else the profile's frame size.
 - Provenance records `editableSource`: path, sha256, tag, frames and durations. An edited file is a new run.
@@ -145,12 +155,25 @@ With a spec of kind `sprite-strip`, `import --spec` imports the file as a contac
 With a single-frame kind such as `still`, `stage-source --source <file> --spec <spec.json> --profile <profile.json>` stages a PNG, JPEG, WebP, HEIC or HEIF, as displayed. It becomes candidate `c1` of a run. It makes no model call, needs no key and spends nothing.
 
 - It must be the spec's `frames` size, else the profile's, with a visible pixel (exit 2 otherwise).
-- Pixels are staged as drawn, as a PNG: not resized, matted or recoloured. A JPEG is staged opaque.
+- The decoded pixels become a PNG. A JPEG is opaque. An animated PNG or WebP, a 16-bit PNG or a non-sRGB profile exits 2 before a crop or mask can hide it.
 - The candidate has `frames`, `anchor` (the spec's, else the bottom centre) and `bounds`, and one reason, `source-pixels`.
 - `--digital-source-type` declares what made it: `algorithmicMedia` for a script, `digitalCreation` for a person. An embedded type is kept. Undeclared, `pick` refuses it.
 - `--origin <origin.json>` records who made it ([Declared origins](#declared-origins)). Provenance names the file, never its path.
 
 `pick` the run, or several under one confirmation with `pick --batch`. The still then goes through hand-off, `atlas check` and the library like a generated one; the [credits report](library.md#credits-report) lists its origin. In a batch, entries sharing `atlas-pack` pages are packed together and the pages written once. Any other file two entries both write is refused before anything is written.
+
+## What to export before staging
+
+For a still, convert the colours to sRGB before exporting one frame as an 8-bit PNG. Removing the profile alone leaves the wrong colours.
+
+| Tool or project                                     | Export for Assetgrove                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| Photoshop (PSD), Krita (KRA), GIMP (XCF), Procreate | A flattened PNG with transparency where needed                      |
+| Illustrator, Inkscape (SVG)                         | A PNG rasterised at the target frame size                           |
+| Aseprite                                            | A tagged Aseprite file for a strip, or one frame as PNG for a still |
+| Spine                                               | A PNG sprite sheet for `import`, or a single pose as PNG            |
+| LDtk                                                | The tileset PNG for `import`                                        |
+| Blender, Maya, 3ds Max (FBX, OBJ, USD)              | A PNG render for a still, or a rendered sheet for `import`          |
 
 ## A sound you already have
 

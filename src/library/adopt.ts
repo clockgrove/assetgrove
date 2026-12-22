@@ -43,7 +43,7 @@ import { readRun, RUN_FILE } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { readRecordPath, relativeRecordPath } from "../paths.ts";
-import { GLB_MEDIA_TYPE, parseGlb } from "../model3d/glb.ts";
+import { GLB_MEDIA_TYPE, parseGlb, UnsupportedGlbExtension } from "../model3d/glb.ts";
 import { shapeModelHandoff } from "../model3d/handoff.ts";
 import { shapeAudioHandoff } from "../audio/handoff.ts";
 import {
@@ -426,7 +426,8 @@ export function isMediaType(bytes: Uint8Array, mediaType: string): boolean {
       try {
         parseGlb(bytes);
         return true;
-      } catch {
+      } catch (error) {
+        if (error instanceof UnsupportedGlbExtension) throw error;
         return false;
       }
     case "model/gltf+json":

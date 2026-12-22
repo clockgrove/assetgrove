@@ -14,6 +14,7 @@ import type {
   EnginePreset,
   ExtensionContext,
   FamiliesContext,
+  FrameLayout,
   PresetFile,
   TargetRead,
 } from "@clockgrove/assetgrove/extension";
@@ -71,6 +72,20 @@ function pngWidth(bytes: Uint8Array | string): number | undefined {
 const speedOf = (durationMs: number | undefined) =>
   durationMs !== undefined && durationMs > 0 ? 1000 / durationMs : 10;
 
+/** Godot plays cells in list order. At 1000 fps each unit of relative duration is one ms. */
+function playback(layout: FrameLayout, fallback: number | undefined) {
+  const { durationsMs: times, direction } = layout;
+  const variable = times?.some((ms) => ms !== times[0]);
+  const speed = variable ? 1000 : speedOf(times?.[0] ?? layout.durationMs ?? fallback);
+  if (!variable && (!direction || direction === "forward")) return { speed };
+  const cells = Array.from({ length: layout.count }, (_, i) => i);
+  if (direction === "reverse" || direction === "pingpong_reverse") cells.reverse();
+  const order = direction?.startsWith("pingpong")
+    ? cells.concat(cells.slice(1, -1).reverse())
+    : cells;
+  return { speed, playback: order.map((i): [number, number] => [i, variable ? times![i]! : 1]) };
+}
+
 /** The animation a family is: `<action>_<facing>` when it has both (the documented pattern), else its name. */
 const animationName = (family: FamiliesContext["families"][number]) =>
   family.action !== undefined && family.facing !== undefined
@@ -124,7 +139,7 @@ async function write(
       ...(layout !== undefined && {
         frameWidth: layout.width,
         frameHeight: layout.height,
-        speed: speedOf(layout.durationMs ?? frames.durationMs),
+        ...playback(layout, frames.durationMs),
       }),
       loop: options.loop,
       ...(previousFrames !== undefined && previousFrames > 0 && { previousFrames }),
