@@ -68,7 +68,7 @@ test("--help, --version and ls load no provider, codec or MCP server SDK", () =>
   for (const [args, cwd] of [
     [["--help"], root],
     [["--version"], root],
-    [["ls", "asset://my-game/"], project],
+    [["ls", "asset://startup/"], project],
   ] as const) {
     const { status, packages } = loaded([...args], cwd);
     assert.equal(status, 0, `${args.join(" ")} failed`);

@@ -238,6 +238,7 @@ test("library check names an asset removed by hand, and rebuild drops it from th
   for (const name of await readdir(assets)) {
     if (name.startsWith("fern-walk-right")) await rm(join(assets, name), { recursive: true });
   }
+  await rm(join(t.root, "manifests", "fern-walk-right.json"));
   const checked = await t.run(["library", "check"]);
   assert.equal(checked.error?.code, "library_check_failed");
   assert.ok(

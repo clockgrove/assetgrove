@@ -18,7 +18,7 @@ import { InputError } from "../../src/errors.ts";
 import type { DecisionRequest, ImageRequest } from "../../src/gateway/provider.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { imageGenerators, stillGenerator } from "../../src/generators/image.ts";
-import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, decodeImage, encodeReferencePng, setPixel } from "../../src/image/raster.ts";
 import { stage } from "../../src/loop.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { loadReference, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
@@ -54,7 +54,7 @@ function layoutPng(shift = 0): Uint8Array {
       const block = (x > 10 + shift && x < 40 && y > 140) || (x > 130 && y < 60);
       setPixel(r, x, y, block ? [90, 90, 90, 255] : [255, 255, 255, 255]);
     }
-  return encodePng(r);
+  return encodeReferencePng(r);
 }
 
 async function world(): Promise<World> {
@@ -133,7 +133,10 @@ const flatRoutes: Routes = {
 /** The still's image request on `routes`, with one style reference. */
 async function stillRequest(routes: Routes, s: AssetSpec): Promise<ImageRequest> {
   const w = await world();
-  await writeFile(join(w.dir, "style.png"), encodePng(drawSubject(48, 6, [230, 200, 160])));
+  await writeFile(
+    join(w.dir, "style.png"),
+    encodeReferencePng(drawSubject(48, 6, [230, 200, 160])),
+  );
   const provider = new ScriptedProvider({
     image: () => {
       throw new Error("captured");
@@ -213,8 +216,8 @@ test("without a composition reference the still request is byte-for-byte what it
   assert.deepEqual(
     [pin(await stillRequest(flatRoutes, plain)), pin(asked)],
     [
-      "7de6245292e1657464bc35780814983217bea969af059d55fda4128616bad091",
-      "d472f28ad38e02f72fc9d97d201b348b384dd8483019e61eacf05c960e31cad0",
+      "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
+      "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
     ],
   );
 });

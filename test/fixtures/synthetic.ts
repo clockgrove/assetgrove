@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import type { ArtBible } from "../../src/bible.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { ImageRequest, ReportedImageSettings } from "../../src/gateway/provider.ts";
-import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
+import { createRaster, encodePng, encodeReferencePng, setPixel } from "../../src/image/raster.ts";
 import { encodePngChunk } from "../../src/metadata.ts";
 import { bibleMarkdown } from "../../src/testing/samples.ts";
 import type { Raster } from "../../src/image/raster.ts";
@@ -132,12 +132,15 @@ export async function syntheticWorld(): Promise<World> {
   const dir = await mkdtemp(join(tmpdir(), "assetgrove-"));
   const bibleDir = join(dir, "bible");
   await mkdir(join(bibleDir, "refs"), { recursive: true });
-  await writeFile(join(bibleDir, "refs/fern-sheet.png"), encodePng(drawSubject(48)));
-  await writeFile(join(bibleDir, "refs/fern-turnaround.png"), encodePng(drawSubject(48, 4)));
-  await writeFile(join(bibleDir, "refs/den.png"), encodePng(drawSubject(48, -2)));
+  await writeFile(join(bibleDir, "refs/fern-sheet.png"), encodeReferencePng(drawSubject(48)));
+  await writeFile(
+    join(bibleDir, "refs/fern-turnaround.png"),
+    encodeReferencePng(drawSubject(48, 4)),
+  );
+  await writeFile(join(bibleDir, "refs/den.png"), encodeReferencePng(drawSubject(48, -2)));
   await writeFile(
     join(bibleDir, "refs/perspective.png"),
-    encodePng(drawSubject(48, 0, [200, 220, 200])),
+    encodeReferencePng(drawSubject(48, 0, [200, 220, 200])),
   );
   const bible: StyleBible = {
     version: "synthetic-1",
@@ -157,7 +160,7 @@ export async function syntheticWorld(): Promise<World> {
     mood: ["quiet", "storybook realism"],
   };
   // An author-approved key pose beside the spec, which shelterSpec names.
-  await writeFile(join(dir, "key-pose.png"), encodePng(drawSubject(96, 3)));
+  await writeFile(join(dir, "key-pose.png"), encodeReferencePng(drawSubject(96, 3)));
   const targetDir = join(dir, "target");
   await mkdir(targetDir);
   return {

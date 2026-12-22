@@ -14,7 +14,7 @@ import {
 import { appendFile, chmod, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { beforeEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PROFILE_PATH } from "../../src/init.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
@@ -103,6 +103,10 @@ async function publicAsset() {
   };
   return { ...t, remote, bytes, hex, toPointer };
 }
+
+// Unsigned picks of one fixture are the same bytes, so a pin or a cached copy from one test would
+// answer for the next.
+beforeEach(() => rm(join(stateDir, "storage"), { recursive: true, force: true }));
 
 test("storage status --remote follows a private asset from not pushed to held to missing, and a store that forbids reading to denied", async (t) => {
   const a = await privateAsset();

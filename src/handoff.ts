@@ -747,7 +747,7 @@ function recordLayout(write: TargetWrite, mediaRel: string, embedsRecord: boolea
   const context = layoutContext(write, write.provenance, write.output);
   return (
     ownProvenanceRel(write.profile, context, mediaRel, embedsRecord) ??
-    renderString(layoutFor(write.profile, write.spec.kind).manifest, context, "layout.manifest")
+    renderString(layoutFor(write.profile, write.spec).manifest, context, "layout.manifest")
   );
 }
 
@@ -762,7 +762,7 @@ function handoffRecordDir(write: TargetWrite, embedsRecord: boolean): string {
   try {
     const context = layoutContext(write, write.provenance, write.output);
     const mediaRel = renderString(
-      layoutFor(write.profile, write.spec.kind).media,
+      layoutFor(write.profile, write.spec).media,
       context,
       "layout.media",
     );
@@ -1139,7 +1139,7 @@ export async function preflightPick(
       run: { runId: run.runId, candidateId: candidate.id },
       output: { extension: candidate.extension, mediaType: candidate.mediaType },
     };
-    const layout = layoutFor(profile, spec.kind);
+    const layout = layoutFor(profile, spec);
     const media = knownPath(() => renderString(layout.media, context, "layout.media"));
     const rels: string[] = [];
     const binary: string[] = [];
@@ -1326,7 +1326,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     provenance.commands = [...(provenance.commands ?? []), validatorStep];
   }
   const context = layoutContext(write, provenance, output);
-  const layout = layoutFor(profile, spec.kind);
+  const layout = layoutFor(profile, spec);
   checkKindLayoutPaths(
     profile,
     spec.kind,

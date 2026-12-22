@@ -4,7 +4,7 @@ description: Makes, imports and checks game assets for a game project with the A
 license: MIT
 compatibility: Needs Node 26 or later, Git and Git LFS. Paid steps need network access and a provider key.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Assetgrove

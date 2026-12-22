@@ -22,7 +22,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, mock, test } from "node:test";
+import { after, mock, test, afterEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import type { ElicitRequest, ElicitResult } from "@modelcontextprotocol/client";
@@ -49,8 +49,9 @@ const CLIENT = "assetgrove-confirm-test";
 
 const temporary: string[] = [];
 const clients: Client[] = [];
+// Each server holds about half a gigabyte, so a test's own end with it.
+afterEach(() => Promise.all(clients.splice(0).map((c) => c.close())));
 after(async () => {
-  await Promise.all(clients.map((c) => c.close()));
   await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 

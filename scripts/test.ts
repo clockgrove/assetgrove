@@ -11,11 +11,13 @@
 // min(4, cores - 1) at a time, or ASSETGROVE_TEST_CONCURRENCY when it holds a positive integer, so
 // the suite never floods a shared machine.
 //
-// The suite runs with TMPDIR pointing at a symlink to the real temp folder, as macOS's /var ->
-// /private/var does, so a path comparison that uses the typed path rather than its real path fails
-// here too. ASSETGROVE_TEST_REAL_TMP=1 turns that off.
+// The suite runs with TMPDIR pointing at a symlink to a folder of its own, removed when it ends, as
+// macOS's /var -> /private/var does, so a path comparison that uses the typed path rather than its
+// real path fails here too. ASSETGROVE_TEST_REAL_TMP=1 turns that off.
+//
+// scripts/short-byte-diff.mjs keeps a failed comparison of two files from exhausting memory.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +27,8 @@ export interface TestInvocation {
   env: NodeJS.ProcessEnv;
 }
 
+/** Loads the guard by full path: a child process that inherits the option may start in another folder. */
+export const BYTE_GUARD = `--import=${new URL("short-byte-diff.mjs", import.meta.url).href}`;
 export const CHANGE_GLOB = "test/*.test.ts";
 export const RELEASE_GLOB = "test/release/*.test.ts";
 
@@ -51,6 +55,7 @@ export function testInvocation(
   const files = rest.filter((arg) => !arg.startsWith("-"));
   return {
     args: [
+      BYTE_GUARD,
       "--test",
       `--test-concurrency=${concurrency}`,
       ...flags,
@@ -66,7 +71,7 @@ export function testInvocation(
   };
 }
 
-/** A symlink to the real temp folder to run the suite under, or undefined when off or not possible. */
+/** A symlink to a new folder in the real temp folder to run the suite under, or undefined when off or not possible. */
 export function linkTemp(
   env: NodeJS.ProcessEnv,
   realTemp: string = realpathSync.native(tmpdir()),
@@ -76,7 +81,9 @@ export function linkTemp(
     const folder = mkdtempSync(join(realTemp, "assetgrove-tmp-"));
     const link = join(folder, "tmp");
     try {
-      symlinkSync(realTemp, link, "junction");
+      // The run's own folder, so what its tests leave behind goes with it.
+      mkdirSync(join(folder, "real"));
+      symlinkSync(join(folder, "real"), link, "junction");
     } catch (error) {
       rmSync(folder, { recursive: true, force: true });
       throw error;

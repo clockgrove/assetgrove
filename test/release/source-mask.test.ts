@@ -13,7 +13,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { PNG } from "pngjs";
-import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
+import {
+  createRaster,
+  decodeImage,
+  encodePng,
+  encodeReferencePng,
+  setPixel,
+} from "../../src/image/raster.ts";
 import type { Raster } from "../../src/image/raster.ts";
 import { sha256 } from "../../src/request.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -127,7 +133,7 @@ test("turnaround --photo with a mask sends the masked pixels and records the mas
   assert.equal(r.code, 0, r.stdout + r.stderr);
   const run = doc(r.stdout);
   assert.deepEqual(run["candidates"][0].calls[0].referenceHashes, [
-    sha256(encodePng(masked(scene, 0, 0, 160, 160))),
+    sha256(encodeReferencePng(masked(scene, 0, 0, 160, 160))),
   ]);
   const record = JSON.parse(await readFile(join(run["runDir"], "turnaround.json"), "utf8"));
   const photo = { label: "photo 1", sha256: sha256(bytes), mediaType: "image/png" };
