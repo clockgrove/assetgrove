@@ -55,6 +55,7 @@ import {
   libraryDrift,
   staleSubjects,
   libraryStats,
+  checkOrphans,
   readLibrary,
   rebuildLibrary,
 } from "../library/maintain.ts";
@@ -175,7 +176,9 @@ error.problems [{file, code}]. Read-only.`,
   effect: { readOnly: true, spends: "never", writes: "none" },
   async run(args) {
     const { targetDir, profile } = await open(args);
-    return checkOutcome(await readLibrary(profile, targetDir));
+    const state = await readLibrary(profile, targetDir);
+    await checkOrphans(state, profile, targetDir);
+    return checkOutcome(state);
   },
 });
 

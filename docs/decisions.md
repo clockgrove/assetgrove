@@ -285,6 +285,10 @@ Every record Assetgrove writes beside media also carries `binding`: `mediaSha256
 
 **Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
 
+### Source declarations for 3D models
+
+The mark and the provenance must agree when a pick reads the model back. So `lod`, `rig` and `look-dev` accept an IPTC short code such as `digitalCreation` or its full URI in `digitalSourceType` and record the URI. An unknown value exits 2 at input.
+
 ### The exact provenance checks, and what no check can catch
 
 A record with no calls is refused, bound or not, when the mark records calls, or when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, because a new record would drop them and their grant.
@@ -430,6 +434,14 @@ Presets declare unconditional tools in `requiredTools` and can use `toolsForPick
 
 The agent sends run previews before asking, including the staged master for a sound. Assetgrove cannot know what reached the person. The terminal prints paths, and the form names files in the run previews. Even when the names overflow, the form says to ask for any missing previews.
 
+### A failed hand-off check leaves the target intact
+
+A pick checks files after writing them, so a failed check could otherwise destroy a working version. Under the library lock, the pick saves each destination before replacing it. On failure it removes new files and restores previous ones, including changes to Git ignore rules. Validator rejection still records the version for review.
+
+To keep picks portable, cards and review records reserve their ids across Unicode case variants. Different ids cannot share a media destination. A replacement confirmation names the working file if Git cannot find its bytes or their LFS pointer in reachable local commits. A staged copy alone can disappear on the next `git add`. The confirmation binds the path, working hash and warning so a later edit requires a new decision.
+
+An interrupted hand-off can leave files without any library record. So `library check` also looks for media without cards and manifests or provenance without media using the profile's layout. Recorded sidecars distinguish auxiliary files from dotted asset ids. A media hash or resource path identifies a pair when layout fields cannot.
+
 ### The MCP confirmation form
 
 The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequired` with a `requestState` sealed by `createRequestStateCodec`. On re-entry the command runs again from its free plan; another digest or other arguments exit 2 `plan_changed`.
@@ -440,7 +452,7 @@ The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequir
 
 ### A confirmation form shows typed fields whole
 
-The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, so ids, hashes, paths and URIs are left out by construction. Text is only control-character-escaped, never cut or filtered: filtering free text deletes real words ("Labels: pose:idle, facing left" would lose "pose:idle").
+The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, omitting ids, hashes, paths and URIs unless needed for the choice, as with the file a replacement may lose. Text is only control-character-escaped, never cut or filtered: filtering free text deletes real words ("Labels: pose:idle, facing left" would lose "pose:idle").
 
 - `formLines` shows whole lines only, in the order question, facts, terms, points, previews, within `FORM_MAX_LINES` (6) and `FORM_MAX_CHARS` (480) so it reads on a phone. The question is never cut.
 - Lines that do not fit are neither folded nor truncated. The form's last line says how many more there are and that the tool's result lists them, and the result carries `formUnshown: string[]` with those lines.

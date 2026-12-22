@@ -13,12 +13,17 @@ import {
   readCurrentProfile,
 } from "../handoff/current-profile.ts";
 import type { AudioLoudness } from "../audio/profile.ts";
-import type { PickResult } from "../handoff.ts";
+import type { PickResult, UnderLock } from "../handoff.ts";
 import type { ConfirmationRecord } from "../types.ts";
 import { replacementUsage } from "../handoff/usage.ts";
 import type { PresetUsage } from "../handoff/usage.ts";
 import type { PresetRegistry, UsageReference } from "../handoff/presets/index.ts";
-import { AssetIdError, changeVersionChanged, currentVersion } from "../library/write.ts";
+import {
+  AssetIdError,
+  changeVersionChanged,
+  currentVersion,
+  workingMedia,
+} from "../library/write.ts";
 import type { RecordHead } from "../library/review.ts";
 import { notFinalLine } from "../confirm/prompt.ts";
 import type { PickFinal } from "../confirm/prompt.ts";
@@ -122,6 +127,29 @@ export async function pickRequest(
   return request;
 }
 
+/** An edit between the digest recheck and taking the write lock needs fresh consent too. */
+export function pickGuard(request: KindRequest, approval?: UnderLock): UnderLock {
+  return {
+    ...approval,
+    async before(plan) {
+      const current = await workingMedia(request.body["target"] as string, plan.mediaPath);
+      const expected = request.body["working"];
+      // A retry can find its own identical media before a card was written.
+      const completing =
+        expected === undefined && current !== undefined && current.sha256 === plan.expects.sha256;
+      if (
+        !completing &&
+        digestOf({ working: current ?? null }) !== digestOf({ working: expected ?? null })
+      )
+        throw new AssetIdError(
+          "version_changed",
+          `the working media at ${plan.mediaPath} changed since confirmation; pick again`,
+        );
+      await approval?.before?.(plan);
+    },
+  };
+}
+
 /** A batch must compare its whole sealed digest before checking any entry's staged bytes. */
 export async function planPick(
   args: PickArgs,
@@ -213,6 +241,7 @@ export async function planPick(
       const shown = shownTerms(c.provenance?.origin);
       return shown === undefined ? [] : [{ candidate: c.id, ...shown }];
     });
+  const working = selected === undefined ? current.working : undefined;
   const body = {
     command: "pick",
     run: runDir,
@@ -226,6 +255,7 @@ export async function planPick(
     ...(duplicates.length > 0 && { duplicates, duplicate: args.duplicate ?? null }),
     ...(selected !== undefined && { existingVersion: args.existingVersion }),
     ...(current.sha256 !== undefined && { replaces: current.sha256 }),
+    ...(working !== undefined && { working }),
     // The record's head, so a review action after the confirmation is a new request.
     ...(selected === undefined && { head: current.head ?? null }),
     // The profile named or used, so confirm rebuilds the same request from the body.
@@ -268,8 +298,13 @@ export async function planPick(
       ? undefined
       : `${args.candidate === undefined ? `candidate${unchecked.length === 1 ? "" : "s"} ${unchecked.join(", ")}: ` : ""}` +
         "the media is marked as model-made by another tool, and Assetgrove checked no licence grant for it";
+  const uncommittedMedia = working?.uncommitted ? working.path : undefined;
+  const loss =
+    uncommittedMedia === undefined
+      ? undefined
+      : `Replacing ${uncommittedMedia} discards its current bytes. No Git commit was found containing them`;
   const warning =
-    [outsideChange, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
+    [outsideChange, loss, licence].filter((w) => w !== undefined).join(". Warning: ") || undefined;
   const final: PickFinal = selected === undefined ? "offered" : "existing-version";
   const request: KindRequest = {
     kind: "pick",
@@ -295,6 +330,7 @@ export async function planPick(
               ? [`Keeps candidate ${args.candidate} as a separate copy of the same file`]
               : []),
           ]),
+      ...(loss !== undefined ? [loss] : []),
       ...(outsideChange !== undefined && selected === undefined
         ? [`Discards a change made outside Assetgrove to the working file of ${current.assetId}`]
         : []),
@@ -335,6 +371,7 @@ export async function planPick(
         replaces: { assetId: current.assetId, version: current.version, sha256: current.sha256 },
       }),
       ...(usage.length > 0 && { usage }),
+      ...(uncommittedMedia !== undefined && { uncommittedMedia }),
       ...(outsideChange !== undefined && { outsideChange: true }),
       ...(unchecked.length > 0 && { licenceGrantUnchecked: unchecked }),
       ...(terms.length > 0 && { terms }),
@@ -687,7 +724,7 @@ A human runs pick; agents never do.`,
         requireLfs: true,
         replaces: typeof request.body["replaces"] === "string" ? request.body["replaces"] : null,
         ...(labelled !== undefined && { fields: labelled }),
-        ...(approving !== undefined && { underLock: approving.underLock }),
+        underLock: pickGuard(request, approving?.underLock),
       });
       const picked = targetPicked(result, confirmation);
       const approval = approving?.approval();

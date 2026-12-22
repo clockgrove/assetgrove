@@ -5,7 +5,7 @@ import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { checkTrackedKeys } from "../guard.ts";
-import { checkBatchWrites, checkBatchPaths, preparePick } from "../handoff.ts";
+import { checkBatchWrites, checkBatchPaths, preparePick, realOf } from "../handoff.ts";
 import { ProfileChangedError, readCurrentProfile } from "../handoff/current-profile.ts";
 import type { BatchCollision, PickResult, PreparedPick } from "../handoff.ts";
 import {
@@ -15,6 +15,7 @@ import {
   unwrittenInPages,
   writeOrder,
 } from "../handoff/shared-pages.ts";
+import { AssetIdError, assetIdKey } from "../library/write.ts";
 import { readRun } from "../loop.ts";
 import { readRecordPath } from "../paths.ts";
 import { sha256 } from "../request.ts";
@@ -27,6 +28,7 @@ import type { AudioLoudness } from "../audio/profile.ts";
 import {
   afterPickConfirmation,
   confirmedHead,
+  pickGuard,
   planPick,
   targetPicked,
   turnaroundPicked,
@@ -419,6 +421,7 @@ async function finishBatch(
   );
   const prepared: Prepared[] = [];
   const packed = new SharedPages();
+  const ids = new Map<string, string>();
   const targets = entries.map((e) => (e.target === undefined ? "" : resolve(e.target)));
   try {
     for (const [i, entry] of entries.entries()) {
@@ -450,8 +453,18 @@ async function finishBatch(
             replaces: typeof replaces === "string" ? replaces : null,
             overlay: packed.overlay(targets[i]!),
             layerPeers: packed.layerPeers(targets[i]!),
-            ...(approving[i] !== undefined && { underLock: approving[i].underLock }),
+            underLock: pickGuard(picks[i]!, approving[i]?.underLock),
           });
+          // Separate folders can hide an id collision from the batch path checks.
+          const { config, assetId } = pick.prepared.library;
+          const key = `${realOf(config.root).toLowerCase()}\0${assetIdKey(assetId)}`;
+          const prior = ids.get(key);
+          if (prior !== undefined && prior !== assetId)
+            throw new AssetIdError(
+              "asset_conflict",
+              `asset id "${assetId}" differs only by case from "${prior}" in this batch`,
+            );
+          ids.set(key, assetId);
           packed.add(targets[i]!, pick.prepared);
           return { turnaround: false, pick, commit: () => pick.commit() };
         }),

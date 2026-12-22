@@ -25,6 +25,7 @@ import { readRun } from "./loop.ts";
 import type { RunRecord } from "./loop.ts";
 import {
   DIGITAL_SOURCE_TYPES,
+  parseDigitalSourceType,
   readDigitalSourceType,
   readMarkedCallsSha256,
   readMarkedModels,
@@ -475,10 +476,14 @@ export function declaredSourceType(
   media: Pick<NamedProvenance["media"], "path" | "bytes" | "mediaType">,
 ): DigitalSourceType {
   const stated = record.digitalSourceType;
-  const declared =
-    stated && stated !== "undeclared"
-      ? stated
-      : readDigitalSourceType(media.bytes, media.mediaType);
+  if (stated !== undefined && stated !== "undeclared") {
+    const parsed = parseDigitalSourceType(stated);
+    if (parsed) return parsed;
+    throw new InputError(
+      `unknown digitalSourceType in the provenance record for ${basename(media.path)}`,
+    );
+  }
+  const declared = readDigitalSourceType(media.bytes, media.mediaType);
   if (declared && declared !== "undeclared") return declared;
   throw new InputError(
     `neither the provenance record nor ${basename(media.path)} declares a digital source type; state it in the record, for example "digitalSourceType": "${DIGITAL_SOURCE_TYPES.human}" for media made by hand`,

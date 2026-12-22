@@ -8,7 +8,7 @@ import { stateDir } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,7 +50,7 @@ import {
   writeStyleBible,
 } from "../fixtures/synthetic.ts";
 import type { World } from "../fixtures/synthetic.ts";
-import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
+import { bareGitTarget, git, gitTarget } from "../fixtures/git.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const passingScript = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
@@ -630,7 +630,54 @@ test("picking the bytes of an older version again exits 2 version_exists before 
   files.forEach((name, i) => assert.deepEqual(after[i], before[i], name));
 });
 
-test("the pick form names the version it replaces in its digest and warns of an outside change", async () => {
+test("1329-3 pick warns about the working file until its bytes are committed", async () => {
+  const { world, runDir } = await stagedWorld();
+  const target = realpathSync(world.targetDir);
+  await picked(runDir, target);
+  const second = await stage(world, { ...shelterSpec, frames: { count: 4 } });
+  const request = () =>
+    pickRequest({ run: doc(second)["runDir"] as string, candidate: "c1", target });
+  const media = "assets/source/fern/shelter.png";
+  await writeFile(join(target, ".gitattributes"), "*.png -filter -text\n");
+  git(target, ["add", media]);
+  const staged = await request();
+  assert.equal((staged.details as Record<string, unknown>)["uncommittedMedia"], media);
+  assert.ok(staged.facts?.some((fact) => fact.includes(media)));
+  assert.ok(staged.summary.includes(media));
+  git(target, [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "-qm",
+    "first",
+  ]);
+  assert.equal(
+    ((await request()).details as Record<string, unknown>)["uncommittedMedia"],
+    undefined,
+  );
+});
+
+test("1329-3-793 pick rejects another asset's rendered resource before confirmation", async () => {
+  const { world, runDir } = await stagedWorld((p) => {
+    p.layout.media = "assets/source/fern/{{spec.animationFamily}}.{{output.extension}}";
+  });
+  await picked(runDir, world.targetDir);
+  const second = await stage(world, {
+    ...shelterSpec,
+    assetId: "another",
+    subject: "fern",
+    frames: { count: 4 },
+  });
+  assert.equal(second.code, 0, second.stderr);
+  useAttended();
+  const r = await pick(doc(second)["runDir"], world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+});
+
+test("1329-3-787 the pick form names the version it replaces in its digest and warns of an outside change", async () => {
   const { world, runDir } = await stagedWorld();
   const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
   assert.equal(first.body["replaces"], undefined);
@@ -654,7 +701,7 @@ test("the pick form names the version it replaces in its digest and warns of an 
   );
   assert.equal((request.details as Record<string, unknown>)["outsideChange"], undefined);
 
-  // A change outside Assetgrove: the form warns, and its digest is the same request's.
+  // A change outside Assetgrove: the form warns, and a saved confirmation no longer applies.
   await writeFile(
     join(dir, "shelter.png"),
     encodePng({ width: 2, height: 2, data: new Uint8Array(16) }),
@@ -662,7 +709,9 @@ test("the pick form names the version it replaces in its digest and warns of an 
   const changed = await pickRequest(args);
   assert.equal((changed.details as Record<string, unknown>)["outsideChange"], true);
   assert.match(changed.summary, /discards an outside change/);
-  assert.equal(changed.id, request.id);
+  assert.notEqual(changed.id, request.id);
+  await writeFile(join(dir, "shelter.png"), "another edit");
+  assert.notEqual((await pickRequest(args)).id, changed.id);
 });
 
 test("a pick whose confirmed replaced version is no longer current exits 2 version_changed before any write", async () => {
@@ -786,6 +835,36 @@ test("a reserved asset id exits 2 asset_id_reserved with nothing written; stage 
     assert.equal(doc(r)["error"].code, "asset_id_reserved");
     assert.deepEqual(await tree(world.targetDir), [".gitattributes"], assetId);
   }
+});
+
+test("1329-4-797 a review record reserves its id after card removal", async () => {
+  const { world, runDir } = await stagedStill("lantern", "props");
+  await picked(runDir, world.targetDir);
+  await rm(join(world.targetDir, "props", "lantern.md"));
+  const second = await stagedStill("Lantern", "props", undefined, world);
+  const r = await pick(second.runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+});
+
+test("1329-4-799 a final sigma collides with capital sigma", async () => {
+  const { world, runDir } = await stagedStill("Σ", "props");
+  await picked(runDir, world.targetDir);
+  const second = await stagedStill("ς", "props", undefined, world);
+  const r = await pick(second.runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+});
+
+test("1329-4 a pick refuses an asset id differing only by case before writing", async () => {
+  const { world, runDir } = await stagedStill("lantern", "props");
+  await picked(runDir, world.targetDir);
+  const before = await tree(world.targetDir);
+  const second = await stagedStill("Lantern", "props", undefined, world);
+  const r = await pick(second.runDir, world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+  assert.deepEqual(await tree(world.targetDir), before);
 });
 
 test("an asset id already carded at another folder exits 2 asset_conflict with nothing written", async () => {
