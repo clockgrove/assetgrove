@@ -1,6 +1,6 @@
 # 3D specs
 
-A spec is the JSON file `stage --spec` reads. A malformed or refused field exits 2 before any spend, `--dry-run` included. The tables are generated from `src/model3d/spec-schema.ts` by `pnpm specs-3d`; do not edit them by hand.
+Read this to write a `character-3d` or `prop-3d` spec; [models-3d.md](models-3d.md) has the steps around it. A spec is the JSON file `stage --spec` reads. A malformed or refused field exits 2 before any spend, `--dry-run` included. The tables are generated from `src/model3d/spec-schema.ts` by `pnpm specs-3d`; do not edit them by hand.
 
 ## `character-3d`
 

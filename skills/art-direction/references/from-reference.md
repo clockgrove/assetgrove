@@ -1,6 +1,8 @@
 # A bible from a reference image
 
-Use this when the look comes from a reference image: a painting, a poster, a scan. Assetgrove only measures, locally: no model call, no spend. You write the axes, tone and subjects from looking at the image.
+Read this when the look comes from a reference image: a painting, a poster, a scan. Assetgrove only measures, locally: no model call, no spend. You write the axes, tone and subjects from looking at the image.
+
+## Measure it
 
 1. Sample the art.
 
@@ -13,6 +15,8 @@ Use this when the look comes from a reference image: a painting, a poster, a sca
 2. Look at the preview and the swatches. In the preview, pixels left out are dimmed and the mask's outline is magenta: the background, mat, frame or torn border should be dim. The swatches show one block per colour, grouped by role.
 
 3. Re-run with `--exclude <x>,<y>,<w>,<h>` (the file's pixels) only where a mark should not count, and `--include` for art the detection missed. Marks are excluded by your judgement, not by kind: a watermark or a caption that only adds noise goes, but a seal that carries the work's only accent colour stays in. Against a visible colour cast, `--white-point <x>,<y>,<w>,<h>` names a box that should be neutral; `--white-point none` measures colour as captured.
+
+## Use it
 
 4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `init --look <file.json>` ([passing a look](bible-format.md#passing-a-look)).
 
@@ -29,5 +33,7 @@ Use this when the look comes from a reference image: a painting, a poster, a sca
    ```
 
    It copies the image into the bible's folder and lists it. Its JSON says what it took and wrote: `source` (the `--image` value), `region` (`{x, y, w, h}`, null without `#xywh=`), the copy's `width`, `height`, `mediaType`, `bytes` and `sha256`, and `anchors`, the bible's anchors after the change. Show the person the anchor from these; there is no need to read the bible back. `undo.command` is the exact `bible anchor remove` that takes it out again (`undo.mcp` gives the `bible` tool's arguments); it unlists the anchor and keeps the file, returning `path`, `role`, `fileKept` and `anchors`. Neither bumps `version`: bump it yourself when the look changed. A refused option names `field`, and `allowed` when it takes one of a fixed set.
+
+## Segment separately
 
 To segment separately, run `look segment --image ref.png --out ref.mask.png --preview ref.preview.png`, look at the preview, then sample with the mask: `look sample --image <source>`, where `source` is what `look segment` printed. Any option that takes a source image reads only the art through `source`. Do not pass the reference to `stage-source` to measure it: that stages it as a candidate asset in a run.
