@@ -3,10 +3,11 @@ import { ConfirmationError, type ApprovalGate } from "./approvals.ts";
 import { BudgetExceededError } from "./budget.ts";
 import type { RunContext } from "./commands/types.ts";
 import { Caller } from "./calls.ts";
-import { checkEnvironment } from "./env.ts";
+import { checkEnvironment, envUses } from "./env.ts";
 import type { DecisionAnswer, ImageInput } from "./gateway/provider.ts";
 import type { Script } from "./gateway/scripted.ts";
 import { readRun, spendProfile, writeRun } from "./loop.ts";
+import { holdsKey } from "./providers/adapter.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { sha256 } from "./request.ts";
 import { OPERATION_ROLES, RouteAmbiguousError, RouteUnavailableError } from "./routes.ts";
@@ -32,7 +33,8 @@ export async function validatorDecision(
   try {
     const { extensions, env, workItem } = context;
     const settings = loadSettings({ inputs: [runDir], ...(env && { env }) });
-    checkEnvironment(settings.environment.allow, env);
+    const uses = envUses(settings, holdsKey(settings, env, extensions?.adapters));
+    checkEnvironment(settings.environment.allow, env, uses, settings.path);
     const provider = ProviderSet.fromSettings(settings, {
       ...(env && { env }),
       ...(extensions && {

@@ -228,7 +228,7 @@ export async function runCommand(spec: CommandSpec, args: Args, ctx: RunContext)
 async function runInScope(spec: CommandSpec, args: Args, ctx: RunContext): Promise<Outcome> {
   try {
     const guard = { settings: ctx.settings, ...(ctx.env && { env: ctx.env }) };
-    // A store command sends its store's credentials to an s3 store: the variables that redirect them are refused.
+    // A store command sends its store's credentials to a cloud store: the variables that redirect them are refused.
     if (STORE_COMMANDS.has(spec.name) && contextUses(ctx).remoteStore) checkContextEnvironment(ctx);
     // The server starts in any environment: each of its tool calls that sends a key checks it.
     if (spec.name !== "mcp" && sendsKey(spec, args)) checkContextEnvironment(ctx);

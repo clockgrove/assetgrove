@@ -52,10 +52,10 @@ blocks init and the first fix. It checks a Git work tree at the target (git-repo
 Git LFS installed (git-lfs) and its pre-push hook set in the repository (git-lfs-hooks, which blocks
 only a push: init --lfs-hooks sets it), a Git new enough for the git store (git, blocks storage:git),
 storage folders that do not share or nest (storage-roots, when storage is set), for each entry of
-storage.stores (storage-store:<name>, blocks storage) whether its SDK is installed (an s3 store's
-AWS SDK packages, with the install command), its credential variables are set (named, never their
+storage.stores (storage-store:<name>, blocks storage) whether its SDK is installed (adapter and
+credential packages, with the install command), its credential variables are set (named, never their
 values) and the store answers a has; with --offline the store is not asked, and a git store is never
-opened; for the store in use, when it is not git and not --offline, its identity and auth
+opened; for the store in use, when it is not git and not --offline, its identity, auth and known expiry
 (storage-identity) and the access the settings give against what each operation allows
 (storage-access, missing when read-write settings meet a denied put), the Node
 version core supports (node), each pack the settings list and whether it runs on this OS and CPU
@@ -79,7 +79,7 @@ paid-runs step): refused, naming each key variable set (AI_GATEWAY_API_KEY inclu
 With --remote it also asks each asset's store whether it holds the current version (network),
 reading the library of --profile (default: the target's profile): each version it lacks is a
 storage-cold finding, one it refuses to answer for a storage-denied finding; a library that
-cannot be read, no storage setting, an unset credential variable, or with an s3 store a variable that
+cannot be read, no storage setting, an unset credential variable, or with a bucket store a variable that
 could redirect its credentials and is not allowed (checked before the store is asked), is one
 storage-remote-failed finding. A private object accessible without credentials is a
 storage-exposure:<name> finding. Without it nothing goes to the network; --remote with --offline exits 2.

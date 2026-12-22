@@ -29,7 +29,13 @@ import type {
   StoreErrorKind,
 } from "@clockgrove/grovestore";
 import { z } from "zod";
-import { gitReadOnlyEnv, keyValue } from "./env.ts";
+import {
+  DEFAULT_KEY_ENV,
+  gitReadOnlyEnv,
+  keyValue,
+  SDK_KEY_ENV,
+  STORE_SECRET_VARIABLES,
+} from "./env.ts";
 import type { Env } from "./env.ts";
 import { InputError, SettingsError } from "./errors.ts";
 import { isInside, realPathOf } from "./real-path.ts";
@@ -72,26 +78,26 @@ export const storageFieldSchema = z.strictObject({
     .optional(),
 });
 
-/** The one source of a store's credentials: variables for `s3`, the disk, Git's own, or none. */
-export type StoreAuth =
-  | { kind: "keys"; env: { id: string; secret: string; sessionToken?: string; expiresAt?: string } }
-  | { kind: "local" }
-  | { kind: "git" }
-  | { kind: "none" }
-  | { kind: "anonymous" };
+/** The one source of a store's credentials. */
+export type StoreAuth = z.infer<typeof storeAuthSchema>;
 
-/** The auth kind each URI scheme accepts. */
-const SCHEME_AUTH: Record<string, StoreAuth["kind"]> = {
-  s3: "keys",
-  file: "local",
-  git: "git",
-  https: "none",
+const SCHEME_AUTH: Record<string, StoreAuth["kind"][]> = {
+  s3: ["key", "keys", "profile", "identity"],
+  az: ["accountKey", "sas", "identity"],
+  gs: ["serviceAccount", "identity"],
+  file: ["local"],
+  git: ["git"],
+  https: ["none"],
 };
-const AUTH_KINDS = ["keys", "local", "git", "none", "anonymous"];
+const AUTH_KINDS = [...new Set([...Object.values(SCHEME_AUTH).flat(), "anonymous"])];
 
 /** The scheme of a store URI in lower case, read as `parseStoreUri` reads it. */
 export function storeScheme(uri: string): string | undefined {
-  return /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase();
+  // Keep rejecting malformed cloud URLs in settings even when the URL parser fails.
+  return (
+    URL.parse(uri)?.protocol.slice(0, -1) ??
+    /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri)?.[1]?.toLowerCase()
+  );
 }
 
 /** Bind automatic archive consent to the selected destination without copying its URI into audit output. */
@@ -129,13 +135,32 @@ export const EMPTY_STORAGE: StorageSettings = {
 
 const variableName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "must be a variable name");
 
-const storeAuthSchema = z.discriminatedUnion("kind", [
+export const storeAuthSchema = z.discriminatedUnion("kind", [
   z.strictObject({
-    kind: z.literal("keys"),
+    kind: z.enum(["keys", "key"]),
     env: z.strictObject({
       id: variableName,
       secret: variableName,
       sessionToken: variableName.optional(),
+      expiresAt: variableName.optional(),
+    }),
+  }),
+  z.strictObject({ kind: z.literal("profile"), env: z.strictObject({ profile: variableName }) }),
+  z.strictObject({ kind: z.literal("identity") }),
+  z.strictObject({
+    kind: z.literal("accountKey"),
+    env: z.strictObject({ accountKey: variableName, expiresAt: variableName.optional() }),
+  }),
+  z.strictObject({
+    kind: z.literal("sas"),
+    env: z.strictObject({ token: variableName, expiresAt: variableName.optional() }),
+  }),
+  z.strictObject({
+    kind: z.literal("serviceAccount"),
+    env: z.strictObject({
+      projectId: variableName,
+      clientEmail: variableName,
+      privateKey: variableName,
       expiresAt: variableName.optional(),
     }),
   }),
@@ -182,11 +207,20 @@ const storeEntrySchema = z
       return;
     }
     const scheme = storeScheme(entry.uri);
+    if (scheme === "az" || scheme === "gs") {
+      const url = URL.parse(entry.uri);
+      if (!url || url.username || url.password || /[?#]/.test(url.href))
+        ctx.addIssue({
+          code: "custom",
+          path: ["uri"],
+          message: `a ${scheme}: store requires a URI without credentials, query or fragment`,
+        });
+    }
     const accepted = scheme === undefined ? undefined : SCHEME_AUTH[scheme];
-    if (accepted !== undefined && entry.auth.kind !== accepted) {
+    if (accepted !== undefined && !accepted.includes(entry.auth.kind)) {
       ctx.addIssue({
         code: "custom",
-        message: `a ${scheme}: store takes auth.kind "${accepted}", not "${entry.auth.kind}"`,
+        message: `a ${scheme}: store takes auth.kind "${accepted.join('", "')}", not "${entry.auth.kind}"`,
       });
     }
   });
@@ -231,7 +265,7 @@ export const storageSettingsSchema = z
           ctx.addIssue({
             code: "custom",
             path: ["runs"],
-            message: "select a named file or s3 store for runs",
+            message: `runs require list on store ${storage.runs.use}; select a named file or s3 store for runs`,
           });
         } else if (storage.runs.archive === "automatic" && archive.access === "read") {
           ctx.addIssue({
@@ -254,28 +288,50 @@ export const storageSettingsSchema = z
         });
       }
     }
-    // An identity is shown in output: no store's id variable may hold another's secret, token or expiry.
-    const secrets = new Set(storeSecretEnv(storage.stores ?? {}));
-    for (const [name, entry] of Object.entries(storage.stores ?? {})) {
-      if (entry.auth?.kind !== "keys" || !secrets.has(entry.auth.env.id)) continue;
-      ctx.addIssue({
-        code: "custom",
-        path: ["stores", name, "auth", "env", "id"],
-        message: `${entry.auth.env.id} is also a store's secret, session token or expiry; an id variable names the public key id only`,
-      });
-    }
+    const secrets = [
+      ...DEFAULT_KEY_ENV,
+      ...SDK_KEY_ENV,
+      ...STORE_SECRET_VARIABLES,
+      ...storeSecretEnv(storage.stores),
+      "GITHUB_TOKEN",
+      "GH_TOKEN",
+      "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+    ];
+    for (const issue of identityAliases(storage.stores, secrets)) ctx.addIssue(issue);
   });
 
-/** The variables that hold a store's secret, session token or expiry, for every `keys` store: never shown. */
+/** Adapters may show public identities. Check provider keys too once the full settings are known. */
+export function* identityAliases(
+  stores: Record<string, { auth?: StoreAuth | undefined }> | undefined,
+  secrets: string[],
+) {
+  const canonical = (variable: string) =>
+    process.platform === "win32" ? variable.toUpperCase() : variable;
+  const names = new Set(secrets.map(canonical));
+  for (const [name, { auth }] of Object.entries(stores ?? {})) {
+    if (!auth || !("env" in auth)) continue;
+    for (const [field, variable] of Object.entries(auth.env)) {
+      if (!IDENTITY_FIELDS.has(field) || !names.has(canonical(variable))) continue;
+      yield {
+        code: "custom" as const,
+        path: ["stores", name, "auth", "env", field],
+        message: `${variable} also holds a secret, token or expiry; an identity variable names a public identifier only`,
+      };
+    }
+  }
+}
+
+const IDENTITY_FIELDS = new Set(["id", "clientEmail", "projectId", "profile"]);
+
+/** Variables that must be redacted and kept out of child processes. */
 export function storeSecretEnv(
   stores: Record<string, { auth?: StoreAuth | undefined }> | undefined,
 ): string[] {
   const names = new Set<string>();
-  for (const entry of Object.values(stores ?? {})) {
-    if (entry.auth?.kind !== "keys") continue;
-    names.add(entry.auth.env.secret);
-    if (entry.auth.env.sessionToken !== undefined) names.add(entry.auth.env.sessionToken);
-    if (entry.auth.env.expiresAt !== undefined) names.add(entry.auth.env.expiresAt);
+  for (const { auth } of Object.values(stores ?? {})) {
+    if (!auth || !("env" in auth)) continue;
+    for (const [field, variable] of Object.entries(auth.env))
+      if (!IDENTITY_FIELDS.has(field)) names.add(variable);
   }
   return [...names];
 }
@@ -748,6 +804,21 @@ const STORE_CODES: Record<StoreErrorKind, StorageError["code"] | "settings_inval
   unknown_scheme: "settings_invalid",
 };
 
+// GroveStore gives sign-in instructions for federated sessions. Explicit credentials
+// must instead be replaced in the environment by the person who provided them.
+function renewal(store: string | undefined): string {
+  switch (storeScheme(store ?? "")) {
+    case "az":
+      return " For explicit credentials, issue a new SAS token or replace the storage account key in the named variable.";
+    case "gs":
+      return " For a service account, replace its private key in the named variable.";
+    case "s3":
+      return " For explicit keys, obtain fresh AWS credentials and replace the named key and session variables.";
+    default:
+      return "";
+  }
+}
+
 /** A store's error as Assetgrove's own; any other error unchanged. */
 export function storeErrorOf(error: unknown): Error {
   if (!isStoreError(error)) return error as Error;
@@ -767,32 +838,30 @@ export function storeErrorOf(error: unknown): Error {
   const message = absent
     ? `${error.message}; the object may also be absent: the store does not let this identity tell a missing object from a refused one`
     : error.message;
-  return new StorageError(code, message, [], details);
+  return new StorageError(
+    code,
+    error.kind === "expired" ? message + renewal(details.store) : message,
+    [],
+    details,
+  );
 }
 
-/**
- * The credential source of an `s3` store whose auth is `keys`: it reads the named variables from
- * `env` each time it is asked, and names a missing one without its value.
- */
-export function keysCredentialSource(
-  name: string,
-  auth: Extract<StoreAuth, { kind: "keys" }>,
-  env?: Env,
-): CredentialSource {
-  const read = (variable: string) => {
-    const value = keyValue(variable, env);
-    if (value === undefined || value === "") {
-      throw new StoreError("invalid_input", `${variable} is not set (storage.stores.${name})`);
-    }
-    return value;
-  };
+function storeVariable(name: string, variable: string, env?: Env): string {
+  const value = keyValue(variable, env);
+  if (!value)
+    throw new StoreError("invalid_input", `${variable} is not set (storage.stores.${name})`);
+  return value;
+}
+
+/** Read the named variables afresh on each adapter request. The adapter owns renewal. */
+export function storeCredentialSource(name: string, auth: StoreAuth, env?: Env): CredentialSource {
+  const read = (variable: string) => storeVariable(name, variable, env);
   return {
     name: `env:${name}`,
     async resolve() {
-      const id = read(auth.env.id);
-      const secret = read(auth.env.secret);
-      const sessionToken =
-        auth.env.sessionToken === undefined ? undefined : read(auth.env.sessionToken);
+      if (auth.kind === "identity") return { kind: "identity" };
+      if (!("env" in auth)) return undefined;
+      if (auth.kind === "profile") return { kind: "profile", profile: read(auth.env.profile) };
       let expiresAt: Date | undefined;
       if (auth.env.expiresAt !== undefined) {
         const expiry = z.iso.datetime({ offset: true }).safeParse(read(auth.env.expiresAt));
@@ -804,12 +873,25 @@ export function keysCredentialSource(
         }
         expiresAt = new Date(expiry.data);
       }
+      const expiry = expiresAt ? { expiresAt } : {};
+      if (auth.kind === "accountKey")
+        return { kind: auth.kind, accountKey: read(auth.env.accountKey), ...expiry };
+      if (auth.kind === "sas") return { kind: auth.kind, token: read(auth.env.token), ...expiry };
+      if (auth.kind === "serviceAccount")
+        return {
+          kind: auth.kind,
+          projectId: read(auth.env.projectId),
+          clientEmail: read(auth.env.clientEmail),
+          privateKey: read(auth.env.privateKey),
+          ...expiry,
+        };
+      const id = read(auth.env.id);
       return {
         kind: "key",
         id,
-        secret,
-        ...(sessionToken !== undefined && { sessionToken }),
-        ...(expiresAt !== undefined && { expiresAt }),
+        secret: read(auth.env.secret),
+        ...(auth.env.sessionToken && { sessionToken: read(auth.env.sessionToken) }),
+        ...expiry,
         identity: id,
       };
     },
@@ -828,6 +910,7 @@ export function overrideStoreAdapters(adapters: StoreAdapter[]): () => void {
 }
 
 export interface OpenedStore {
+  describe: BlobStore["describe"];
   store: BlobStore;
   /** The store's URI as the settings give it, without any password. */
   uri: string;
@@ -880,8 +963,8 @@ export function resolveStore(
     }
     access = entry.access;
     loopback = entry.auth.kind === "anonymous" && storeScheme(entry.uri) === "http";
-    if (entry.auth.kind === "keys") {
-      credentials = keysCredentialSource(named.use, entry.auth, options.env);
+    if ("env" in entry.auth || entry.auth.kind === "identity") {
+      credentials = storeCredentialSource(named.use, entry.auth, options.env);
     }
     shown = redactAddress(entry.uri);
     let parsed: ReturnType<typeof parseStoreUri>;
@@ -913,23 +996,37 @@ export function resolveStore(
         for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
           registry.registerAdapter(adapter);
         }
+        let keyExpiry: Date | undefined;
         if (credentials !== undefined) {
+          // Some adapters load their optional SDK before asking for a credential.
+          if (typeof named !== "string") {
+            const { auth } = settings.stores[named.use]!;
+            if ("env" in auth)
+              for (const variable of Object.values(auth.env))
+                storeVariable(named.use, variable, options.env);
+          }
           const source = credentials;
-          registry.registerCredentialSource(
-            limits === undefined
-              ? source
-              : {
-                  name: source.name,
-                  async resolve(request) {
-                    const answer = await source.resolve(request);
-                    if (answer?.kind !== "key") return answer;
-                    return { ...answer, expiresAt: limits.limitCredentialExpiry(answer.expiresAt) };
-                  },
-                },
-          );
+          registry.registerCredentialSource({
+            name: source.name,
+            async resolve(request) {
+              const answer = await source.resolve(request);
+              if (answer?.kind !== "key") return answer;
+              keyExpiry = answer.expiresAt;
+              if (!limits) return answer;
+              return { ...answer, expiresAt: limits.limitCredentialExpiry(keyExpiry) };
+            },
+          });
         }
+        const store = await registry.open(uri);
         return {
-          store: await registry.open(uri),
+          store,
+          async describe() {
+            // GroveStore reports S3 expiry for federated credentials only.
+            const description = await store.describe();
+            return description.expiresAt || !keyExpiry
+              ? description
+              : { ...description, expiresAt: keyExpiry };
+          },
           uri: shown,
           access,
           publish: () => git.publish(),
@@ -1202,12 +1299,12 @@ export function storeNameOf(settings: StorageSettings): string | null {
   return typeof named === "string" ? redactAddress(`git:${named}`) : named.use;
 }
 
-/** Where the store's credentials come from: the variable names for keys, never their values. */
+/** Where the store's credentials come from: the variable names, never their values. */
 export function credentialSourceOf(settings: StorageSettings): { kind: string; env?: object } {
   const named = settings.store;
   if (named === undefined || typeof named === "string") return { kind: "git" };
   const auth = settings.stores[named.use]?.auth ?? { kind: "none" };
-  return auth.kind === "keys" ? { kind: "keys", env: { ...auth.env } } : { kind: auth.kind };
+  return "env" in auth ? { kind: auth.kind, env: { ...auth.env } } : { kind: auth.kind };
 }
 
 const PROBE_HASH = sha256(new Uint8Array());

@@ -158,20 +158,81 @@ export const TLS_PROXY_VARIABLES = [
   "ALL_PROXY",
 ] as const;
 
-/** The AWS variables refused when an S3 store is configured. */
+const profile = {
+  variables: ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_LOGIN_CACHE_DIRECTORY"],
+  files: [
+    "$AWS_CONFIG_FILE (default ~/.aws/config)",
+    "$AWS_SHARED_CREDENTIALS_FILE (default ~/.aws/credentials)",
+    "~/.aws/sso/cache/*",
+    "$AWS_LOGIN_CACHE_DIRECTORY (default ~/.aws/login/cache)/*",
+  ],
+};
+
+const identity = {
+  s3: {
+    variables: [
+      ...profile.variables,
+      "AWS_REGION",
+      "AWS_DEFAULT_REGION",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "AWS_SESSION_TOKEN",
+      "AWS_CREDENTIAL_EXPIRATION",
+      "AWS_ROLE_ARN",
+      "AWS_ROLE_SESSION_NAME",
+      "AWS_WEB_IDENTITY_TOKEN_FILE",
+      "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+      "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
+    ],
+    files: [
+      ...profile.files,
+      "$AWS_WEB_IDENTITY_TOKEN_FILE",
+      "$AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
+    ],
+  },
+  az: {
+    variables: [
+      "AZURE_TENANT_ID",
+      "AZURE_CLIENT_ID",
+      "AZURE_FEDERATED_TOKEN_FILE",
+      "AZURE_CONFIG_DIR",
+    ],
+    files: ["$AZURE_FEDERATED_TOKEN_FILE", "$AZURE_CONFIG_DIR (default ~/.azure)"],
+  },
+  gs: {
+    variables: ["GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT"],
+    files: [
+      "$GOOGLE_APPLICATION_CREDENTIALS",
+      process.platform === "win32"
+        ? "%APPDATA%/gcloud/application_default_credentials.json"
+        : "~/.config/gcloud/application_default_credentials.json",
+    ],
+  },
+};
+
+// A credential chain never admits a service endpoint override.
 export const AWS_STORE_VARIABLES = [
+  ...identity.s3.variables,
   "AWS_ENDPOINT_URL",
   "AWS_ENDPOINT_URL_S3",
-  "AWS_REGION",
-  "AWS_DEFAULT_REGION",
-  "AWS_ACCESS_KEY_ID",
-  "AWS_SECRET_ACCESS_KEY",
-  "AWS_SESSION_TOKEN",
   "AWS_PROFILE",
-  "AWS_CONFIG_FILE",
-  "AWS_SHARED_CREDENTIALS_FILE",
   "AWS_ALLOW_HTTP",
+  "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+  "AWS_EC2_METADATA_SERVICE_ENDPOINT",
 ] as const;
+
+const storeVariables = {
+  s3: AWS_STORE_VARIABLES,
+  az: [
+    ...identity.az.variables,
+    "AZURE_AUTHORITY_HOST",
+    "AZURE_CLIENT_SECRET",
+    "AZURE_CLIENT_CERTIFICATE_PATH",
+  ],
+  gs: [...identity.gs.variables, "STORAGE_EMULATOR_HOST", "GCE_METADATA_HOST", "GCE_METADATA_IP"],
+};
+
+const cloudVariables: readonly string[] = Object.values(storeVariables).flat();
 
 /** The Anthropic SDK's endpoint variable; refused when an anthropic adapter is configured. */
 export const ANTHROPIC_BASE_URL_VARIABLE = "ANTHROPIC_BASE_URL";
@@ -187,13 +248,17 @@ export const REFUSED_VARIABLES = [
   ...TLS_PROXY_VARIABLES,
   ANTHROPIC_BASE_URL_VARIABLE,
   OPENAI_BASE_URL_VARIABLE,
-  ...AWS_STORE_VARIABLES,
+  ...cloudVariables,
 ] as const;
 
 /** What the configuration uses, so the variables only those read are refused only then. */
 export interface EnvUses {
-  /** An s3:// store: the AWS variables its object store reads. */
+  /** Cloud SDK inputs and variables that still need a confirmed binding. */
   remoteStore: boolean;
+  refusedStoreVariables: Set<string>;
+  /** AWS_PROFILE changes the default chain even when its value has been confirmed. */
+  s3Identity: boolean;
+  storeCredentials: { store: string; kind: string; variables: string[]; files: string[] }[];
   /** The adapter name of each configured provider. */
   adapters: readonly string[];
   /**
@@ -205,16 +270,39 @@ export interface EnvUses {
 }
 
 /**
- * The uses of `settings`: an s3:// store, each provider's adapter (`adapter`, else its id),
+ * The uses of `settings`: cloud stores, each provider's adapter (`adapter`, else its id),
  * and whether this process holds a key one of them sends (`keysHeld`).
  */
 export function envUses(
   settings: Pick<Settings, "providers" | "storage">,
   keysHeld: boolean,
 ): EnvUses {
-  const storesS3 = Object.values(settings.storage?.stores ?? {}).some((s) => /^s3:/i.test(s.uri));
+  const storeCredentials: EnvUses["storeCredentials"] = [];
+  const refusedStoreVariables = new Set<string>();
+  const admitted = new Set<string>();
+  let s3Identity = false;
+  for (const [store, { uri, auth }] of Object.entries(settings.storage?.stores ?? {})) {
+    const scheme = URL.parse(uri)?.protocol.slice(0, -1);
+    if (scheme !== "s3" && scheme !== "az" && scheme !== "gs") continue;
+    for (const name of storeVariables[scheme]) refusedStoreVariables.add(name);
+    if (auth?.kind !== "identity" && auth?.kind !== "profile") continue;
+    if (scheme === "s3" && auth.kind === "identity") s3Identity = true;
+    const chain = auth.kind === "identity" ? identity[scheme] : profile;
+    const variables =
+      auth.kind === "profile" ? [auth.env.profile, ...chain.variables] : chain.variables;
+    storeCredentials.push({ store, kind: auth.kind, variables, files: chain.files });
+    if (auth.kind === "profile" && auth.env.profile === "AWS_PROFILE") admitted.add("AWS_PROFILE");
+    for (const name of chain.variables) admitted.add(name);
+  }
+  // AWS_PROFILE changes the default credential provider’s precedence even when a
+  // different store names it. Explicit profiles can use a store-specific variable.
+  if (s3Identity) admitted.delete("AWS_PROFILE");
+  for (const name of admitted) refusedStoreVariables.delete(name);
   return {
-    remoteStore: storesS3,
+    remoteStore: refusedStoreVariables.size > 0,
+    refusedStoreVariables,
+    s3Identity,
+    storeCredentials,
     adapters: Object.entries(settings.providers).map(([id, entry]) => entry.adapter ?? id),
     keysHeld,
   };
@@ -222,7 +310,7 @@ export function envUses(
 
 function inUse(name: string, uses: EnvUses | undefined): boolean {
   if (uses === undefined) return true;
-  if ((AWS_STORE_VARIABLES as readonly string[]).includes(name)) return uses.remoteStore;
+  if (cloudVariables.includes(name)) return uses.refusedStoreVariables.has(name);
   if (name === ANTHROPIC_BASE_URL_VARIABLE)
     return uses.keysHeld && uses.adapters.includes("anthropic");
   if (name === OPENAI_BASE_URL_VARIABLE) return uses.keysHeld && uses.adapters.includes("openai");
@@ -240,6 +328,9 @@ const URL_VARIABLES: readonly string[] = [
   OPENAI_BASE_URL_VARIABLE,
   "AWS_ENDPOINT_URL",
   "AWS_ENDPOINT_URL_S3",
+  "AWS_EC2_METADATA_SERVICE_ENDPOINT",
+  "AZURE_AUTHORITY_HOST",
+  "STORAGE_EMULATOR_HOST",
 ];
 
 /** Variables naming a file: bound by its path and the sha256 of its bytes. */
@@ -247,10 +338,20 @@ const FILE_VARIABLES: readonly string[] = [
   "NODE_EXTRA_CA_CERTS",
   "AWS_CONFIG_FILE",
   "AWS_SHARED_CREDENTIALS_FILE",
+  "AWS_WEB_IDENTITY_TOKEN_FILE",
+  "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
+  "AZURE_CLIENT_CERTIFICATE_PATH",
+  "AZURE_FEDERATED_TOKEN_FILE",
+  "GOOGLE_APPLICATION_CREDENTIALS",
 ];
 
 /** Variables holding a secret: bound by its sha256 alone, so the value is never shown or written. */
-const SECRET_VARIABLES: readonly string[] = ["AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"];
+export const STORE_SECRET_VARIABLES: readonly string[] = [
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
+  "AZURE_CLIENT_SECRET",
+  "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+];
 
 /** The certificate variable a loopback proxy bound with any port needs bound beside it. */
 const CA_VARIABLE = "NODE_EXTRA_CA_CERTS";
@@ -301,7 +402,7 @@ export function bindingOf(name: string, raw: string): AllowedVariable | undefine
       return undefined;
     }
   }
-  if (SECRET_VARIABLES.includes(upper)) return { name: upper, sha256: sha256(raw) };
+  if (STORE_SECRET_VARIABLES.includes(upper)) return { name: upper, sha256: sha256(raw) };
   if (!URL_VARIABLES.includes(upper)) return { name: upper, value: raw };
   const url = hostUrl(raw);
   if (url === undefined) return undefined;
@@ -394,6 +495,7 @@ export function refusedVariables(
 ): string[] {
   const entry = (name: string) => allow.find((e) => e.name.toUpperCase() === name);
   const bound = (name: string) => {
+    if (uses?.s3Identity && name === "AWS_PROFILE") return false;
     const set = setVariants(name, env);
     return set.length > 0 && set.every(([, raw]) => sameBinding(bindingOf(name, raw), entry(name)));
   };
@@ -446,6 +548,11 @@ export function checkEnvironment(
 ): void {
   const refused = refusedVariables(allow, env, uses);
   if (refused.length === 0) return;
+  if (uses?.s3Identity && refused.some((name) => name.toUpperCase() === "AWS_PROFILE")) {
+    throw new SettingsError(
+      "Unset AWS_PROFILE before using S3 identity. Name a separate variable for any profile store.",
+    );
+  }
   const them = refused.length === 1 ? "it" : "them";
   const step = allowStep(refused);
   const file = settingsPath === undefined ? "the settings file" : settingsPath;

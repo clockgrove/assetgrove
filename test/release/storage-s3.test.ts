@@ -171,6 +171,14 @@ test("a bucket store holds private media only: a public asset's media is never p
   assert.deepEqual([s.fake.objects.size, s.fake.requests.length], [0, 0]);
 });
 
+test("whoami reports the configured expiry of explicit S3 keys", async () => {
+  const END = "2099-01-01T00:00:00.000Z";
+  const s = await setup(AWS, { ID: {} }, { env: { ...ENV, END } });
+  const auth = { kind: "key", env: { ...KEYS, expiresAt: "END" } };
+  writeSettings({ storage: { store: { use: "m" }, stores: { m: { uri: AWS, auth } } } });
+  assert.equal((await s.run("whoami")).expiresAt, END);
+});
+
 test("an AWS store sends the session token the settings name", async () => {
   const s = await setup(AWS, { ID: { sessionToken: TOKEN } }, { env: { ...ENV, S3_TOKEN: TOKEN } });
   assert.equal((await s.run()).error, undefined);
@@ -339,5 +347,32 @@ test("file, git and https stores report share as unsupported", async () => {
     assert.equal(who.operations?.share.state, "unsupported", JSON.stringify(who.error));
     const { error } = (await t.run(["storage", "share", asset, "--until", after(90)])) as Doc;
     assert.equal(error.operation, "share");
+  }
+});
+
+test("Azure and Google refuse unsupported operations before opening a store", async (t) => {
+  const fixture = await target("no");
+  await fixture.handOff();
+  let opened = 0;
+  const open = (): never => {
+    opened++;
+    throw new Error("unexpected open");
+  };
+  t.after(useStoreAdapters(["az", "gs"].map((scheme) => ({ scheme, open }))));
+  for (const uri of ["az://account/container", "gs://bucket/media", " gs://bucket/media"]) {
+    const storage = { store: { use: "art" }, stores: { art: { uri, auth: { kind: "identity" } } } };
+    writeSettings({ storage });
+    for (const [operation, ...args] of [
+      ["list", "prune"],
+      ["remove", "prune", "--apply", "a".repeat(64)],
+      ["share", "share", asset, "--until", after(90)],
+    ]) {
+      const { error } = (await fixture.run(["storage", ...args])) as Doc;
+      assert.deepEqual([error.store, error.operation, opened], ["art", operation, 0]);
+    }
+    writeSettings({ storage: { ...storage, runs: { use: "art" } } });
+    const { error } = (await fixture.run(["storage", "whoami"])) as Doc;
+    assert.equal(error.code, "settings_invalid");
+    assert.ok(error.message.includes("art") && error.message.includes("list"));
   }
 });

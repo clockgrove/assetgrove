@@ -145,7 +145,7 @@ function restricted(state: LibraryState): Array<{
   });
 }
 
-/** A credential source as a line shows it: its kind and, for keys, each variable's name. */
+/** A credential source as a line shows it: its kind and each explicit variable's name. */
 function credentialWords(source: ReturnType<typeof credentialSourceOf>): string {
   if (source.env === undefined) return source.kind;
   return `${source.kind} (${Object.entries(source.env)
@@ -498,9 +498,8 @@ export const storageWhoamiCommand = defineCommand<WhoamiArgs>({
   tool: "storage_whoami",
   summary: "show the identity the store uses and what it may do",
   details: `Opens storage.store (or storage.public when no private store is selected) and asks it who it is acting as. Returns store (the storage.stores name, or the Git
-address without any password), credentialSource (for keys, { kind, env } naming the variables of id,
-secret, sessionToken and expiresAt, never their values; else { kind } local, git, none or anonymous), uri
-(any password in it removed), scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
+address without any password), credentialSource ({ kind, env? } naming the variables, never
+their values), uri (any password in it removed), scheme, identity, auth, expiresAt when known, access (the settings' read or
 read-write), operations (put, get, has, list, remove and share, each with its state, allowed,
 denied, unsupported or unknown, and learnedBy: adapter, probe or credential) and, when the store
 knows it, versioning. --target is only where a Git store is checked against the repository's
@@ -535,14 +534,15 @@ the identity may not ask). No model call, no spend.`,
         `refused: the store ${resolved.uri} is declared "access": "read"`,
       );
     }
-    const { store, uri, access, publish } = await resolved.open();
+    const { store, uri, access, publish, describe } = await resolved.open();
     let described: Awaited<ReturnType<typeof store.describe>>;
     try {
-      described = await store.describe();
+      described = await describe();
     } catch (error) {
       throw storeErrorOf(error);
     }
     const { scheme, identity, auth, versioning } = described;
+    const expiresAt = described.expiresAt?.toISOString();
     const operations = { ...described.operations };
     if (args.remote === true) Object.assign(operations, await probeRead(store));
     let probe: Awaited<ReturnType<typeof probeWrite>>["probe"] | undefined;
@@ -562,6 +562,7 @@ the identity may not ask). No model call, no spend.`,
         auth,
         access,
         operations,
+        ...(expiresAt !== undefined && { expiresAt }),
         ...(versioning !== undefined && { versioning }),
         ...(probe !== undefined && { probe }),
       },
@@ -570,6 +571,7 @@ the identity may not ask). No model call, no spend.`,
         `identity ${identity}`,
         `credentials ${credentialWords(credentialSourceOf(settings))}`,
         `auth ${auth}`,
+        ...(expiresAt ? [`expiresAt ${expiresAt}`] : []),
         `access ${access}`,
         ...Object.entries(operations).map(
           ([op, r]) =>

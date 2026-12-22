@@ -1,12 +1,13 @@
 import { lstat, readdir } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { S3ClientConfig } from "@aws-sdk/client-s3";
-import type { BlobStore, StoreEntry } from "@clockgrove/grovestore";
+import { SDK_PACKAGES, type BlobStore, type StoreEntry } from "@clockgrove/grovestore";
 import type { Env } from "../env.ts";
 import {
   isArchiveRunId,
-  keysCredentialSource,
+  storeCredentialSource,
   resolveRunStores,
   resolveStore,
   StorageError,
@@ -59,15 +60,33 @@ async function discover(options: InventoryOptions, name: string) {
     const folder = join(fileURLToPath(url), "runs");
     return (await directory(folder)) ? (await readdir(folder)).filter(isArchiveRunId) : [];
   }
-  if (auth.kind !== "keys") throw new StorageError("storage_denied", "missing S3 keys");
-  const credentials = await keysCredentialSource(name, auth, options.env).resolve({
+  const answer = await storeCredentialSource(name, auth, options.env).resolve({
     scheme: "s3",
     uri,
-    accepts: ["key"],
+    accepts: ["key", "profile", "identity"],
     operations: ["list"],
   });
-  if (credentials?.kind !== "key") throw new StorageError("storage_denied", "missing S3 keys");
-  const { S3Client, paginateListObjectsV2 } = await import("@aws-sdk/client-s3");
+  // Opening the media store already checked these peers. Resolve the same SDK as GroveStore.
+  const sdk = createRequire(import.meta.resolve("@clockgrove/grovestore"));
+  const { S3Client, paginateListObjectsV2 }: typeof import("@aws-sdk/client-s3") =
+    sdk("@aws-sdk/client-s3");
+  let credentials: S3ClientConfig["credentials"];
+  if (answer?.kind === "key") {
+    credentials = {
+      accessKeyId: answer.id,
+      secretAccessKey: answer.secret,
+      ...(answer.sessionToken && { sessionToken: answer.sessionToken }),
+    };
+  } else if (answer?.kind === "profile") {
+    credentials = sdk(SDK_PACKAGES.s3.profile.name).fromIni({
+      profile: answer.profile,
+      ignoreCache: true,
+    });
+  } else if (answer?.kind === "identity") {
+    credentials = sdk(SDK_PACKAGES.s3.identity.name).defaultProvider({ ignoreCache: true });
+  } else {
+    throw new StorageError("storage_unauthenticated", `no S3 credential for ${name}`);
+  }
   const endpoint = url.searchParams.get("endpoint");
   const style = url.searchParams.get("forcePathStyle");
   const client = new S3Client({
@@ -75,11 +94,7 @@ async function discover(options: InventoryOptions, name: string) {
     ...(endpoint && { endpoint }),
     ...(style !== null && { forcePathStyle: style === "true" }),
     ...(options.requestHandler && { requestHandler: options.requestHandler }),
-    credentials: {
-      accessKeyId: credentials.id,
-      secretAccessKey: credentials.secret,
-      ...(credentials.sessionToken && { sessionToken: credentials.sessionToken }),
-    },
+    credentials,
   });
   const root = decodeURIComponent(url.pathname.replace(/^\/+|\/+$/g, ""));
   const prefix = root ? root + "/runs/" : "runs/";
@@ -102,11 +117,30 @@ async function discover(options: InventoryOptions, name: string) {
     }
     return [...ids];
   } catch (error) {
+    if (error instanceof StorageError) throw error;
     const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    throw new StorageError(
-      status === 403 || status === 401 ? "storage_denied" : "storage_failed",
-      "could not list archived runs",
-    );
+    const code = error instanceof Error ? error.name : "";
+    const message = `could not list archived runs in ${name}`;
+    if (
+      [
+        "ExpiredToken",
+        "ExpiredTokenException",
+        "TokenRefreshRequired",
+        "CredentialsProviderError",
+      ].includes(code)
+    ) {
+      const renew =
+        answer.kind === "profile"
+          ? "sign in to the AWS profile again"
+          : answer.kind === "identity"
+            ? "restore the AWS platform identity"
+            : "replace the S3 key and session variables";
+      throw new StorageError("storage_expired", `${message}: ${renew}`);
+    }
+    if (code === "InvalidAccessKeyId" || code === "SignatureDoesNotMatch" || status === 401)
+      throw new StorageError("storage_unauthenticated", message);
+    if (status === 404) throw new StorageError("storage_missing", message);
+    throw new StorageError(status === 403 ? "storage_denied" : "storage_failed", message);
   } finally {
     client.destroy();
   }
@@ -132,13 +166,14 @@ async function scan(options: InventoryOptions, recordsOnly: boolean) {
   const { settings, stateDir, targetDir, env } = options;
   const store = settings.runs;
   if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
-  const media = await resolveStore(
-    { ...settings, store },
-    stateDir,
-    targetDir,
-    env ? { env } : {},
-  ).open();
+  const resolved = resolveStore({ ...settings, store }, stateDir, targetDir, env ? { env } : {});
   const uri = new URL(settings.stores[store.use]!.uri);
+  if (uri.protocol !== "file:" && uri.protocol !== "s3:")
+    throw new StorageError("storage_denied", `list is unsupported by ${store.use}`, [], {
+      store: store.use,
+      operation: "list",
+    });
+  const media = await resolved.open();
   const root = uri.protocol === "file:" ? fileURLToPath(uri) : undefined;
   const runs: ArchivedRun[] = [];
   const referenced = new Set<string>();

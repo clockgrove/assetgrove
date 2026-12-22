@@ -229,6 +229,15 @@ const paidScript = {
   decide: () => ({ answer, costUsd: route.estimatedCostUsd }),
 };
 
+test("validator decisions admit the configured Google identity file", async () => {
+  const options = await stageValidator("sidecar");
+  const stores = { art: { uri: "gs://bucket", auth: { kind: "identity" } } };
+  writeSettings({ roles: { decisions: route }, storage: { stores } });
+  const env = { ...process.env, GOOGLE_APPLICATION_CREDENTIALS: "synthetic.json" };
+  const result = await pick({ ...options, validatorScript: paidScript, validatorContext: { env } });
+  assert.deepEqual(JSON.parse(result.validator!.output.split(/\r?\n/).at(-1)!).reply, { answer });
+});
+
 test("a lower current run cap refuses the validator before payment", async () => {
   const options = await stageValidator("sidecar");
   writeSettings({ roles: { decisions: route }, caps: { runUsd: 0.001 } });

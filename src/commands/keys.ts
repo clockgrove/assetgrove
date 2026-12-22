@@ -27,8 +27,8 @@ export const keysCommand = defineCommand<KeysArgs>({
   summary: "enter each provider's key once, hidden, and register the server for your harness",
   details: `Asks, at a terminal and without echo, for the key of each provider the project uses or will use
 (the keys list of doctor: each entry of the settings, each --providers adapter, core or a loaded
-pack's, else the gateway) and then for each variable of each keys-auth store in storage.stores (id,
-secret, session token and expiry when named; one already listed is asked once), then writes the server's user-scope registration (name assetgrove, command node, this CLI's mcp)
+pack's, else the gateway) and then for each variable named in storage.stores by auth.env
+(one already listed is asked once), then writes the server's user-scope registration (name assetgrove, command node, this CLI's mcp)
 with those variables as its env into the harness's config file: claude-code ~/.claude.json
 (CLAUDE_CONFIG_DIR/.claude.json), copilot-cli ~/.copilot/mcp-config.json, codex
 ~/.codex/config.toml (CODEX_HOME). --config names the file instead; a file inside a Git work tree (the
@@ -105,7 +105,7 @@ the server sees each key.`,
 
     const storeListed: { store: string; keyEnv: string }[] = [];
     for (const [store, entry] of Object.entries(ctx.settings.storage?.stores ?? {})) {
-      if (entry.auth.kind !== "keys") continue;
+      if (!("env" in entry.auth)) continue;
       for (const keyEnv of Object.values(entry.auth.env))
         if (
           !listed.some((l) => l.keyEnv === keyEnv) &&

@@ -8,7 +8,7 @@ import { commands } from "../../src/commands/registry.ts";
 import { parseCommandLine, runCommand } from "../../src/commands/runner.ts";
 import type { ConfirmPort } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
-import { archiveTarget, keysCredentialSource } from "../../src/storage.ts";
+import { archiveTarget, storeCredentialSource } from "../../src/storage.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped JSON document
@@ -133,7 +133,7 @@ test("a confirmed store passes its named expiry to the signing credential source
     ART_KEY_SECRET: "synthetic",
     ART_EXPIRY: "2030-01-02T03:04:05+02:00",
   };
-  const source = keysCredentialSource("art", saved, env);
+  const source = storeCredentialSource("art", saved, env);
   const resolve = () =>
     source.resolve({ scheme: "s3", uri: STORE.uri, accepts: ["key"], operations: ["share"] });
   const answer = await resolve();
@@ -141,6 +141,16 @@ test("a confirmed store passes its named expiry to the signing credential source
   assert.equal(answer.expiresAt?.toISOString(), "2030-01-02T01:04:05.000Z");
   env.ART_EXPIRY = "2030-01-02T03:04:05";
   await assert.rejects(resolve(), { kind: "invalid_input" });
+});
+
+test("public store identities cannot name GitHub or provider secrets", () => {
+  const providers = { scripted: { keyEnv: "CUSTOM_KEY" } };
+  for (const clientEmail of ["ASSETGROVE_GITHUB_TOKEN", "OPENAI_API_KEY", "CUSTOM_KEY"]) {
+    const env = { clientEmail, privateKey: "PRIVATE", projectId: "PROJECT" };
+    const art = { uri: "gs://bucket/art", auth: { kind: "serviceAccount", env } };
+    writeSettings({ providers, storage: { stores: { art } } });
+    assert.throws(() => loadSettings(), { code: "settings_invalid" });
+  }
 });
 
 test("settings reject shared or nested runs and library roots, including aliases", () => {

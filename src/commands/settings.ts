@@ -87,7 +87,7 @@ export const settingsCommand = defineCommand<SettingsArgs>({
   check  per provider: key present, limit declared and verified against the provider's reading,
          where a call's cost comes from (settle: reported or declared), whether it can be looked
          up later (reconcile: lookup or unavailable); and the environment variables refused (when
-         any is, no reading is taken)
+         any is, no reading is taken). Lists SDK variables and files admitted by each profile or identity.
 Read-only: never writes the settings; settings change proposes a change for a person to confirm.`,
   input: {
     type: "object",
@@ -157,7 +157,9 @@ Read-only: never writes the settings; settings change proposes a change for a pe
       return { exitCode: 0, fields, human: JSON.stringify(fields, null, 2) };
     }
     // A refused environment could redirect the key a reading sends, so nothing is read.
-    const refused = refusedVariables(s.environment.allow, ctx.env, contextUses(ctx));
+    const uses = contextUses(ctx);
+    const { storeCredentials } = uses;
+    const refused = refusedVariables(s.environment.allow, ctx.env, uses);
     const checks = [];
     for (const configured of providers(ctx)) {
       const billing = configured.provider.billing;
@@ -188,7 +190,11 @@ Read-only: never writes the settings; settings change proposes a change for a pe
         reconcile: billing.reconcile,
       });
     }
-    const fields = { path: s.path, providers: checks, environment: { refused } };
+    const fields = {
+      path: s.path,
+      providers: checks,
+      environment: { refused, ...(storeCredentials.length && { storeCredentials }) },
+    };
     const human = [
       `settings ${where}`,
       ...checks.map(
@@ -196,6 +202,10 @@ Read-only: never writes the settings; settings change proposes a change for a pe
           `  ${c.provider} (${c.adapter}, ${c.paid ? "paid" : "free"}): key ${c.keyEnv ?? "none"} ` +
           `${c.keyPresent ? "set" : "not set"}; limit ${c.limit.declared ? "declared" : "not declared"}` +
           `${c.limit.verified ? ", verified" : ""}${c.limit.mismatch ? `, mismatch: ${c.limit.note}` : ""}; settle ${c.settle}; reconcile ${c.reconcile}`,
+      ),
+      ...storeCredentials.map(
+        ({ store, kind, variables, files }) =>
+          `  store ${store} (${kind}): variables ${variables.join(", ")}; files ${files.join(", ")}`,
       ),
       refused.length > 0 ? `  refused environment: ${refused.join(", ")}` : "  environment: ok",
     ].join("\n");
@@ -572,8 +582,7 @@ files whose key-named assignments are not live keys (--acknowledge-blobs, writte
 keyGuard.acknowledgedBlobs) and extension packages to add to the extensions list (--extension
 <package>, repeatable; the tool's extensions argument), named stores (--store ${STORE_FLAG_FORMAT},
 repeatable; the tool's stores argument, a list of {name, uri, access?, auth}; written whole to
-storage.stores.<name>; auth is {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} holding variable names for
-s3:, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} or {kind:"anonymous"} (public reads only) for https:) and the store to use
+storage.stores.<name>; auth is {kind,env?}, with variable names only in env. Use key (or keys) or profile for s3:, accountKey or sas for az:, serviceAccount for gs:, identity for any of these clouds, {kind:"local"} for file:, {kind:"git"} for git: or {kind:"none"} or {kind:"anonymous"} (public reads only) for https:) and the store to use
 (--use-store <name>, written to storage.store as {"use": name}; a store in the settings or in this
 change). --runs-archive automatic|explicit (tool runsArchive) controls uploads to the selected
 storage.runs store. Automatic uploads include private prompts and rejected candidates.
@@ -734,7 +743,7 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
       stores: {
         type: "array",
         description:
-          "the stores to name, one entry each: {name, uri, access?, auth}; auth is {kind, env?} where keys auth holds the names of the variables with the id, secret and optional session token and expiry (never their values); one confirmation writes them all",
+          "the stores to name, one entry each: {name, uri, access?, auth}; auth is {kind, env?} where env holds only variable names; one confirmation writes them all",
         items: {
           type: "object",
           properties: {
@@ -744,7 +753,7 @@ not 40 or 64 hex digits, a store whose name is not word characters or whose defi
             auth: {
               type: "object",
               description:
-                'the one credential source: {kind:"keys",env:{id,secret,sessionToken?,expiresAt?}} for s3, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} or {kind:"anonymous"} (public reads only) for https',
+                'the one credential source: key (or keys) or profile for s3, accountKey or sas for az, serviceAccount for gs, identity for any cloud, {kind:"local"} for file, {kind:"git"} for git, {kind:"none"} or {kind:"anonymous"} (public reads only) for https',
             },
           },
           required: ["name", "uri", "auth"],

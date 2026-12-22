@@ -297,7 +297,7 @@ These variables can redirect a key or store data, or unwrap its TLS; a set one e
 
 - While a provider key is set (never with `keyAttached`) or the store is remote: `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_USE_ENV_PROXY`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`.
 - With that key: `ANTHROPIC_BASE_URL` for `anthropic`, `OPENAI_BASE_URL` for `openai`.
-- With an `s3://` store: `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE`, `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_ALLOW_HTTP`.
+- With a cloud store, SDK credentials, config files and endpoint overrides for its scheme. A [profile or identity](keys.md#bucket-sign-in) admits its credential sources automatically. `settings check` lists their variable names and file locations. If S3 identity and profile stores coexist, unset `AWS_PROFILE` and name a separate profile variable. Endpoint overrides still require confirmation.
 
 Allow only what a proxy or CA needs: whoever runs it can read the key. The refusal's `error.fix` opens one form showing each value the server sees.
 

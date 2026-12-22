@@ -492,3 +492,15 @@ test("a file changed while it is pushed is storage_checksum and is never stored"
   assert.equal(await store.has(hash), false);
   assert.equal(await store.has(sha(Buffer.from("other bytes"))), false);
 });
+
+test("a missing cloud variable names the setting before SDK loading", async () => {
+  const t = await target("no");
+  const auth = { kind: "sas", env: { token: "MISSING_MEDIA_TOKEN" } };
+  const m = { uri: "az://account/container", auth };
+  writeSettings({ storage: { store: { use: "m" }, stores: { m } } });
+  const result = await cli(["storage", "whoami", "--target", t.root, "--json"]);
+  assert.equal(result.code, 2);
+  const { error } = JSON.parse(result.stdout);
+  assert.equal(error.code, "settings_invalid");
+  assert.ok(error.message.includes(auth.env.token));
+});

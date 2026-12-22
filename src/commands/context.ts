@@ -3,7 +3,13 @@
  * CLI command and each tool call, the log, and the provider options the server was started with.
  */
 import { formatLine } from "../formats.ts";
-import { configOverride, checkEnvironment, envUses, proxyRoute } from "../env.ts";
+import {
+  configOverride,
+  checkEnvironment,
+  envUses,
+  proxyRoute,
+  STORE_SECRET_VARIABLES,
+} from "../env.ts";
 import type { Env, EnvUses } from "../env.ts";
 import type { ConfirmPort } from "../confirm/prompt.ts";
 import { loadExtensions } from "../extensions/registry.ts";
@@ -155,6 +161,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...configured.flatMap((c) => (c.keyEnv !== undefined ? [c.keyEnv] : [])),
     // Each store's secret and session token: redacted, kept from child processes, tracked.
     ...storeSecretEnv(settings.storage?.stores),
+    ...STORE_SECRET_VARIABLES,
     ...extensions.adapters.flatMap((a) => (a.defaultKeyEnv !== undefined ? [a.defaultKeyEnv] : [])),
   ]);
   const prompt = options.prompt;
@@ -189,7 +196,7 @@ export function checkContextEnvironment(ctx: RunContext): void {
 }
 
 /**
- * The check a command that asks its storage store runs first: with an s3 store, the variables that
+ * The check a command that asks its storage store runs first: with a cloud store, the variables that
  * could redirect its credentials are refused (`settings_invalid`), as for `storage push`.
  */
 export function checkStoreEnvironment(ctx: RunContext): void {
