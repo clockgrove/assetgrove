@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-godot",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Hands generated sprites, tiles, models and sounds to a Godot 4 project as real Godot resources.",
   "keywords": [
     "assetgrove",
@@ -97,7 +97,7 @@
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^1.1.0"
+    "@clockgrove/assetgrove": "^1.1.1"
   },
   "dependencies": {
     "fflate": "0.8.4"
