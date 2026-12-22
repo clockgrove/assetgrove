@@ -102,6 +102,7 @@
     "fast-xml-parser": "5.12.1",
     "fflate": "0.8.4",
     "gltf-validator": "2.0.0-dev.3.10",
+    "icc": "4.0.0",
     "jpeg-js": "0.4.4",
     "jsonc-parser": "3.3.1",
     "ktx-parse": "2.0.0",

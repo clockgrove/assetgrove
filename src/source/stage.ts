@@ -47,6 +47,7 @@ import type {
 } from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
+import { inspectStill } from "./inspect.ts";
 import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
@@ -125,7 +126,9 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   let region: SourceRegion | undefined;
   let local: boolean;
   if (frames === "single" && !sound) {
-    const image = await readSourceImage(options.source, "--source");
+    const image = await readSourceImage(options.source, "--source", process.cwd(), {
+      inspect: inspectStill,
+    });
     ({ path, bytes, region } = image);
     local = image.local !== undefined;
   } else {
