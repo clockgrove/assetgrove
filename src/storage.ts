@@ -21,7 +21,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { StoreError, StoreRegistry, isStoreError } from "@clockgrove/grovestore";
+import { StoreError, StoreRegistry, httpsAdapter, isStoreError } from "@clockgrove/grovestore";
 import type {
   BlobStore,
   CredentialSource,
@@ -77,7 +77,8 @@ export type StoreAuth =
   | { kind: "keys"; env: { id: string; secret: string; sessionToken?: string; expiresAt?: string } }
   | { kind: "local" }
   | { kind: "git" }
-  | { kind: "none" };
+  | { kind: "none" }
+  | { kind: "anonymous" };
 
 /** The auth kind each URI scheme accepts. */
 const SCHEME_AUTH: Record<string, StoreAuth["kind"]> = {
@@ -86,7 +87,7 @@ const SCHEME_AUTH: Record<string, StoreAuth["kind"]> = {
   git: "git",
   https: "none",
 };
-const AUTH_KINDS = ["keys", "local", "git", "none"];
+const AUTH_KINDS = ["keys", "local", "git", "none", "anonymous"];
 
 /** The scheme of a store URI in lower case, read as `parseStoreUri` reads it. */
 export function storeScheme(uri: string): string | undefined {
@@ -102,6 +103,8 @@ export function archiveTarget(use: string, uri: string): string {
 export interface StorageSettings {
   /** A Git address (a URL or an absolute path), or the name of an entry of `stores`. */
   store?: string | { use: string };
+  /** Read-only source for public media in place of the Git host. */
+  public?: { use: string };
   /** Separate named store for archived runs. */
   runs?: { use: string; archive?: "explicit" | "automatic" | undefined };
   /** Named stores by URI, with what each may do. */
@@ -139,6 +142,7 @@ const storeAuthSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("local") }),
   z.strictObject({ kind: z.literal("git") }),
   z.strictObject({ kind: z.literal("none") }),
+  z.strictObject({ kind: z.literal("anonymous") }),
 ]);
 
 const storeEntrySchema = z
@@ -155,6 +159,28 @@ const storeEntrySchema = z
       });
       return;
     }
+    if (entry.auth.kind === "anonymous") {
+      const url = URL.parse(entry.uri);
+      const loopback =
+        url?.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
+      if (
+        !url ||
+        (url.protocol !== "https:" && !loopback) ||
+        url.username ||
+        url.password ||
+        url.href.includes("?") ||
+        url.href.includes("#")
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            "anonymous requires an https root (http on loopback only) without credentials, query or fragment",
+        });
+      }
+      if (entry.access === "read-write")
+        ctx.addIssue({ code: "custom", message: "an anonymous store is read-only" });
+      return;
+    }
     const scheme = storeScheme(entry.uri);
     const accepted = scheme === undefined ? undefined : SCHEME_AUTH[scheme];
     if (accepted !== undefined && entry.auth.kind !== accepted) {
@@ -167,6 +193,7 @@ const storeEntrySchema = z
 
 export const storageSettingsSchema = z
   .strictObject({
+    public: z.strictObject({ use: z.string().min(1) }).optional(),
     store: z.union([z.string().min(1), z.strictObject({ use: z.string().min(1) })]).optional(),
     runs: z
       .strictObject({
@@ -181,6 +208,21 @@ export const storageSettingsSchema = z
     lfs: z.strictObject({ access: z.enum(["read", "read-write"]).optional() }).optional(),
   })
   .superRefine((storage, ctx) => {
+    if (storage.public && storage.stores?.[storage.public.use]?.auth?.kind !== "anonymous")
+      ctx.addIssue({
+        code: "custom",
+        path: ["public"],
+        message: "select a named anonymous store for public media",
+      });
+    if (
+      typeof storage.store === "object" &&
+      storage.stores?.[storage.store.use]?.auth?.kind === "anonymous"
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["store"],
+        message: "an anonymous store cannot hold private media",
+      });
     if (storage.runs) {
       const archive = storage.stores?.[storage.runs.use];
       const library = storage.store;
@@ -816,6 +858,7 @@ export function resolveStore(
   let uri: string;
   let shown: string;
   let access: OpenedStore["access"] = "read-write";
+  let loopback = false;
   let credentials: CredentialSource | undefined;
   if (typeof named === "string") {
     requirePrivateStore(named, targetDir, settings);
@@ -829,6 +872,7 @@ export function resolveStore(
       );
     }
     access = entry.access;
+    loopback = entry.auth.kind === "anonymous" && storeScheme(entry.uri) === "http";
     if (entry.auth.kind === "keys") {
       credentials = keysCredentialSource(named.use, entry.auth, options.env);
     }
@@ -857,6 +901,8 @@ export function resolveStore(
       const git = createGitAdapter(stateDir, { deferred: true });
       try {
         const registry = new StoreRegistry().registerAdapter(git);
+        // Only loopback fixtures may use the HTTPS adapter over plain HTTP.
+        if (loopback) registry.registerAdapter({ ...httpsAdapter, scheme: "http" });
         for (const adapter of [...(options.adapters ?? []), ...testAdapters]) {
           registry.registerAdapter(adapter);
         }
