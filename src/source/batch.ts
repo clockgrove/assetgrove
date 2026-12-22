@@ -13,6 +13,8 @@ import { parseOrigin } from "../origin.ts";
 import { archiveStagedRun } from "../runs/execute.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { targetOf } from "../spend.ts";
+import { checkFacing } from "../animation/facing.ts";
+import { checkLayout } from "../paths.ts";
 import { prepareSource, type PreparedSource } from "./stage.ts";
 
 export interface StageSourceArgs {
@@ -118,6 +120,8 @@ export async function stageBatch(args: StageSourceArgs, ctx: RunContext) {
         const entry = entrySchema.parse(value);
         const prepared = await prepare(args, ctx, entry);
         const { runDir, run, candidate, files } = prepared;
+        checkLayout(run.profile, run.spec);
+        checkFacing("the spec", run.spec);
         const target = entry.target ?? args.target;
         if (!target?.trim()) throw new InputError("target must be a non-empty path");
         const earlier = entries.get(runDir);
