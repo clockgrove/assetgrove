@@ -87,7 +87,7 @@ Read the one file for the request: it has the steps and the commands' options.
 | A walk cycle, sprite sheet, missing directions, one bad frame | [animation.md](references/animation.md) |
 | A 3D character or prop | [models-3d.md](references/models-3d.md), then [specs-3d.md](references/specs-3d.md) for the spec |
 | A sound effect, ambience or music | [sound.md](references/sound.md) |
-| A file they have or bought brought into the game | [own-files.md](references/own-files.md) |
+| Bringing in a finished strip or grid (`stage-source`), a generated contact sheet (`import`) or another file they have or bought | [own-files.md](references/own-files.md) |
 | Choosing, approving, commenting on or hand-editing an asset; getting it into Godot, Unity, Tiled or Three.js | [pick-and-review.md](references/pick-and-review.md) |
 | What things cost, caps, holds, an old run | [spend.md](references/spend.md) |
 | The game's look, a subject's description, a spec field | [style-bible.md](references/style-bible.md) |

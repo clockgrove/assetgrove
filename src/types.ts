@@ -54,6 +54,8 @@ export interface AssetSpec {
   template?: string;
   frames?: {
     count?: number;
+    /** Finished raster strip cells in playback order, indexed from zero across rows. */
+    cells?: number[];
     width?: number;
     height?: number;
     durationMs?: number;

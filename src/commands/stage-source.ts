@@ -20,11 +20,14 @@ export const stageSourceCommand = defineCommand<StageSourceArgs>({
   name: "stage-source",
   tool: "stage_source",
   summary:
-    "stage a file you already have (an Aseprite source, a still image or a sound) as a candidate, with no model call",
+    "stage a file you already have (a strip, a still image or a sound) as a candidate, with no model call",
   details: `Stages a file the developer already has as one candidate, c1, in a run directory a \`pick\`
 can take. Calls no model, needs no key and spends nothing. The spec's kind decides what the file is:
 
-- A strip kind (such as sprite-strip): an Aseprite file. Its layers are composited (normal blend)
+- A strip kind (such as sprite-strip): a finished PNG or WebP strip or grid. Give frames.width,
+  frames.height and frames.count. Cells are copied left to right, top to bottom with no resizing
+  or repositioning. To choose cells, give frames.cells as count zero-based indices in order.
+- A strip kind also takes an Aseprite file. Its layers are composited (normal blend)
   and the frames of the tag named the spec's animationFamily (every frame when the file has no
   tags) are staged as a strip. The provenance records the source file's path and sha256, the tag
   and the frames read, so a pick keeps the lineage.
@@ -42,7 +45,7 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
   named in the developer settings' audio.ffmpeg (else ffmpeg on PATH), a run the developer approves once. The provenance
   records the file as sourceFile.
 
-An image's canvas must be the spec's frames width and height when it states them, else the
+A still's or Aseprite file's canvas must be the spec's frames width and height when it states them, else the
 profile's frame size; a strip's frame count and durationMs are the spec's too when it states them.
 An Aseprite strip keeps its tag direction and, unless overridden, each frame's duration.
 Declare the source type with --digital-source-type
@@ -57,13 +60,13 @@ a new run.`,
       source: {
         type: "string",
         description:
-          "the file: an .aseprite source, a PNG, JPEG, WebP, HEIC or HEIF still, or a WAV, Ogg or M4A sound; a still's <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> stages only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, stages the pixels the mask includes and makes the rest transparent",
+          "the file: a PNG or WebP grid, an .aseprite source, a PNG, JPEG, WebP, HEIC or HEIF still, or a WAV, Ogg or M4A sound; a still's <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> stages only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, stages the pixels the mask includes and makes the rest transparent",
         placeholder: "<file>",
       },
       spec: {
         type: "string",
         description:
-          "the spec: a strip kind for Aseprite, a single-frame kind for a still, an audio kind for a sound",
+          "the spec: a strip kind for PNG or WebP grids or Aseprite, a single-frame kind for a still, an audio kind for a sound",
         placeholder: "<spec.json>",
       },
       profile: { type: "string", description: "the target profile", placeholder: "<profile.json>" },

@@ -530,12 +530,20 @@ Art direction lives in a target-owned Markdown bible: validated YAML front matte
 
 ### Sheet generation first
 
-The model generates a whole animation cycle as one contact sheet, because one sheet keeps identity consistent. A per-frame reference edit is the fallback for fixing one frame. Sheets made by other tools take the same import path ([sheet-import.md](sheet-import.md)).
+The model generates a whole animation cycle as one contact sheet, because one sheet keeps identity consistent. A per-frame reference edit is the fallback for fixing one frame. Generated contact sheets from other tools take the same import path ([sheet-import.md](sheet-import.md)).
 
 - A vision model proposes the families, order and mirror pairs. The author confirms them by setting the grouping file's status to `confirmed`; Assetgrove never does.
 - When importing a sliced sheet, the RGB under transparency can match an outline. The matte checks therefore use background colour to detect halos and leftover background only on opaque sheets.
 - A failed frame check makes `import` exit 5 and list failures by frame before the author confirms anything. `write-families` refuses a grouping that uses a failed frame.
 - Registration pins a planted family by its ground footprint and a moving family by its centre of mass. Pinning the other point would slide the feet or the body.
+
+### Finished art keeps its grid
+
+A generated sheet needs registration, which can move and rescale even correctly sized frames. So `import` reports the preview transforms and `write-families` reports the transforms actually written. A fractional scale can distort crisp pixels, so those results direct the artist to `stage-source` when edges are crisp and scaling is fractional.
+
+For a finished PNG or WebP grid, `stage-source` uses the still image decoders and copies complete cells into a PNG strip. Explicit frame dimensions and count prevent guessing boundaries. Zero-based row-major indices let several animation specs share a sheet. The strip is limited to 65,536 frames and 67,108,864 pixels to bound preview work and memory when cells repeat.
+
+A tile sheet can be the artist's own work. So `import --spec` requires a declared origin, with authorship evidence for human-made art and supplier, purchase evidence and licence terms for third-party art.
 
 ### Style profile
 

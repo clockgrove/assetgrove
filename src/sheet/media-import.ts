@@ -85,9 +85,13 @@ export async function importMedia(
   validateKindSpec(kind, spec);
   validateKindProfile(kind, profile);
   const origin = options.origin;
-  if (origin?.kind !== "third-party" || origin.terms === undefined)
+  if (origin === undefined)
     throw new InputError(
-      `import --spec records the file's origin as third-party: give --origin <origin.json> with "kind": "third-party", the supplier as "source", the evidence of purchase as "evidence" and the licence "terms"`,
+      'import --spec needs --origin <origin.json> with kind "human-made" or "third-party" and evidence of origin',
+    );
+  if (origin.kind === "third-party" && origin.terms === undefined)
+    throw new InputError(
+      'A third-party import needs the supplier as "source", proof of purchase as "evidence" and the licence "terms" in --origin',
     );
   const bytes = options.sheet;
   const mediaType = sniffMediaType(bytes);

@@ -3,7 +3,7 @@
  * artwork file (Aseprite) rendered as a strip, with the source's path and hash recorded in
  * provenance so `pick` writes the lineage, a still image taken as drawn (src/source/still.ts), or a
  * sound made its kind's master (src/source/sound.ts). The spec's kind decides which: a strip kind
- * reads Aseprite, a single-frame kind an image, an audio kind a sound.
+ * reads Aseprite or a finished grid, a single-frame kind an image, an audio kind a sound.
  */
 import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
@@ -48,6 +48,7 @@ import type {
 import { readAseprite } from "./aseprite.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
 import { inspectStill, inspectStrip } from "./inspect.ts";
+import { stageGrid } from "./grid.ts";
 import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
@@ -97,7 +98,7 @@ export interface SourceInput {
   local?: boolean;
 }
 
-/** A still's or sound's own source type; a file too broken to read it from is bad input, named. */
+/** An image's or sound's own source type; a file too broken to read it from is bad input, named. */
 function embeddedSourceType(bytes: Uint8Array, path: string): DigitalSourceType | undefined {
   try {
     return readDigitalSourceType(bytes, soundType(bytes) ?? sniffMediaType(bytes));
@@ -146,9 +147,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType, declarer());
-  // A still or sound that carries its own source type keeps it; an .aseprite file embeds none.
+  const mediaType = sniffMediaType(whole);
+  const grid = frames === "strip" && (mediaType === "image/png" || mediaType === "image/webp");
+  // An image or sound keeps its embedded source type. An .aseprite file embeds none.
   const digitalSourceType =
-    (frames === "single" || sound ? embeddedSourceType(whole, path) : undefined) ??
+    (frames === "single" || grid || sound ? embeddedSourceType(whole, path) : undefined) ??
     declaration?.value ??
     DIGITAL_SOURCE_TYPES.undeclared;
   const input: SourceInput = {
@@ -162,9 +165,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
   };
   const media = sound
     ? await stageSound(input, options.run)
-    : frames === "strip"
-      ? await renderAseprite(input)
-      : await stageStill(input);
+    : grid
+      ? await stageGrid(input, mediaType)
+      : frames === "strip"
+        ? await renderAseprite(input)
+        : await stageStill(input);
 
   const runId = `r-${createHash("sha256")
     .update(
