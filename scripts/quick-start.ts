@@ -32,6 +32,7 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { Document, NodeIO } from "@gltf-transform/core";
 import { scriptIdentity } from "../src/approvals.ts";
 import { refusedVariables } from "../src/env.ts";
 import { formatLine } from "../src/formats.ts";
@@ -195,9 +196,9 @@ export function doorSpec(markdown: string): string {
 }
 
 /** A closed door as a `.glb`: a box 1 m wide, 2 m high and 5 cm deep, standing on the ground. */
-export function doorModel(): Uint8Array {
+export async function doorModel(): Promise<Uint8Array> {
   const [x, y, z] = [0.5, 2, 0.025];
-  // One face per direction, its corners counter-clockwise from outside.
+  // One face for each direction, its corners counter-clockwise from outside.
   const faces: Array<[number[], number[][]]> = [
     [
       [0, 0, 1],
@@ -254,56 +255,33 @@ export function doorModel(): Uint8Array {
       ],
     ],
   ];
-  const positions = Buffer.from(
-    Float32Array.from(faces.flatMap(([, corners]) => corners.flat())).buffer,
-  );
-  const normals = Buffer.from(
-    Float32Array.from(faces.flatMap(([normal]) => [normal, normal, normal, normal].flat())).buffer,
-  );
-  const indices = Buffer.from(
-    Uint16Array.from(faces.flatMap((_, f) => [0, 1, 2, 0, 2, 3].map((i) => f * 4 + i))).buffer,
-  );
-  const views = [positions, normals, indices];
-  const bin = Buffer.concat(views);
-  const json = JSON.stringify({
-    asset: { version: "2.0" },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ name: "door", mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.45, 0.28, 0.15, 1] } }],
-    accessors: [
-      {
-        bufferView: 0,
-        componentType: 5126,
-        count: 24,
-        type: "VEC3",
-        min: [-x, 0, -z],
-        max: [x, y, z],
-      },
-      { bufferView: 1, componentType: 5126, count: 24, type: "VEC3" },
-      { bufferView: 2, componentType: 5123, count: 36, type: "SCALAR" },
-    ],
-    bufferViews: views.map((view, i) => ({
-      buffer: 0,
-      byteOffset: views.slice(0, i).reduce((sum, v) => sum + v.length, 0),
-      byteLength: view.length,
-    })),
-    buffers: [{ byteLength: bin.length }],
-  });
-  const chunk = (type: string, data: Buffer, fill: number) => {
-    const body = Buffer.concat([data, Buffer.alloc((4 - (data.length % 4)) % 4, fill)]);
-    const head = Buffer.alloc(8);
-    head.writeUInt32LE(body.length, 0);
-    head.write(type, 4, "latin1");
-    return Buffer.concat([head, body]);
-  };
-  const chunks = Buffer.concat([chunk("JSON", Buffer.from(json), 0x20), chunk("BIN\0", bin, 0)]);
-  const header = Buffer.alloc(12);
-  header.write("glTF", 0, "latin1");
-  header.writeUInt32LE(2, 4);
-  header.writeUInt32LE(12 + chunks.length, 8);
-  return Buffer.concat([header, chunks]);
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const accessor = (
+    type: "VEC3" | "SCALAR",
+    array: Float32Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
+  ) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const door = doc
+    .createPrimitive()
+    .setAttribute(
+      "POSITION",
+      accessor("VEC3", Float32Array.from(faces.flatMap(([, corners]) => corners.flat()))),
+    )
+    .setAttribute(
+      "NORMAL",
+      accessor("VEC3", Float32Array.from(faces.flatMap(([n]) => [n, n, n, n].flat()))),
+    )
+    .setIndices(
+      accessor(
+        "SCALAR",
+        Uint16Array.from(faces.flatMap((_, f) => [0, 1, 2, 0, 2, 3].map((i) => f * 4 + i))),
+      ),
+    )
+    .setMaterial(doc.createMaterial().setBaseColorFactor([0.45, 0.28, 0.15, 1]));
+  doc
+    .createScene()
+    .addChild(doc.createNode("door").setMesh(doc.createMesh("door").addPrimitive(door)));
+  return new NodeIO().writeBinary(doc);
 }
 
 /** The tarball name `pnpm pack` gives a package: `@scope/name` → `scope-name-<version>.tgz`. */
@@ -398,7 +376,7 @@ async function main(): Promise<number> {
   const door = join(root, "door");
   mkdirSync(door);
   await setup("git init --quiet ../door");
-  writeFileSync(join(door, "door.glb"), doorModel());
+  writeFileSync(join(door, "door.glb"), await doorModel());
   writeFileSync(join(door, "door.json"), doorSpec(doc));
 
   // The provider script, outside the repository, resolving core's test kit from the game's install.
