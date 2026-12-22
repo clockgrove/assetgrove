@@ -227,6 +227,14 @@ export async function requireConfirmation(
     ? undefined
     : await readConfirmation(settings.configDir, request.kind, request.id);
   if (stored !== undefined) {
+    // An inline answer belongs to the prompt that received it. A later pick only saw a file.
+    // The separate confirm command has its own method, terminal, intended for replay.
+    if (
+      request.kind === "pick" &&
+      !["terminal", "headless", "delegated", "github"].includes(stored.method)
+    ) {
+      return { ...stored, method: "self-reported", selfReported: true };
+    }
     if (runDir === undefined) return stored;
     if (bindingAllows(stored.run, runDir)) {
       const record = { ...stored, run: stored.run ?? { runDir } };

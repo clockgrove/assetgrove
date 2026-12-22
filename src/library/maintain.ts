@@ -54,7 +54,7 @@ import type { CreditsAsset } from "./credits.ts";
 import { lfsAccepted, lfsFilters } from "../gitlfs.ts";
 import { MediaMissingError, readMedia } from "./lfs.ts";
 import { type MediaEvidence, measureMedia } from "./media-metadata.ts";
-import { bibleVersionOfText, judgementOf, madeUnderOtherVersion } from "./stale.ts";
+import { bibleVersionOfText, judgementOf, madeUnderOtherVersion, withoutBible } from "./stale.ts";
 import type { Judgement, StaleSubject, StalenessCache } from "./stale.ts";
 import { facingRequirement, missingFacings } from "../animation/facing.ts";
 import { libraryPath } from "./paths.ts";
@@ -895,6 +895,7 @@ export interface OtherVersionEntry {
 
 export interface LibraryDrift {
   bibleVersion: string | null;
+  imported: Pick<DriftEntry, "asset" | "file">[];
   /** Every asset whose card's bible differs from the current version (equality, not order). */
   otherVersion: OtherVersionEntry[];
   /** The assets of `otherVersion` judged to need redoing (cached yes answers). */
@@ -968,6 +969,7 @@ export async function libraryDrift(
   bibleVersion: string | undefined,
   cache?: StalenessCache,
 ): Promise<LibraryDrift> {
+  const imported: LibraryDrift["imported"] = [];
   const otherVersion: OtherVersionEntry[] = [];
   const stale: LibraryDrift["stale"] = [];
   const modified: DriftEntry[] = [];
@@ -977,6 +979,7 @@ export async function libraryDrift(
     const file = rel(state.config, join(asset.dir, data.resource));
     const cardBible = data.bible ?? data.lock?.bible;
     const lock = data.lock?.sha256;
+    if (withoutBible(cardBible)) imported.push({ asset: asset.id, file });
     if (bibleVersion !== undefined && madeUnderOtherVersion(cardBible, bibleVersion)) {
       const from = String(cardBible);
       const judgement =
@@ -1011,5 +1014,5 @@ export async function libraryDrift(
       modified.push({ asset: asset.id, file, reason: "missing" });
     }
   }
-  return { bibleVersion: bibleVersion ?? null, otherVersion, stale, modified };
+  return { bibleVersion: bibleVersion ?? null, imported, otherVersion, stale, modified };
 }

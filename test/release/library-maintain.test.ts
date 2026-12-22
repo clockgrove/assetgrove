@@ -348,6 +348,29 @@ test("rebuild rewrites a hand-edited machine field and keeps the person's fields
   assert.match(next, /^title: Hand title$/m);
 });
 
+test("drift lists a file staged without a bible separately from version changes", async () => {
+  const l = await library(["lantern"]);
+  const spec = join(l.world.dir, "import.json");
+  await writeFile(spec, JSON.stringify(stillSpec("lamp")));
+  const stage = await cli([
+    "stage-source",
+    "--source",
+    join(dir(l), "lantern.png"),
+    "--spec",
+    spec,
+    ...["--profile", l.profile, "--runs", l.world.runsDir, "--json"],
+  ]);
+  assert.equal(stage.code, 0, stage.stderr);
+  const pick = await cli([
+    ...["pick", "--run", doc(stage)["runDir"], "--candidate", "c1", "--target", l.target, "--json"],
+  ]);
+  assert.equal(pick.code, 0, pick.stderr);
+  const drift = doc(await l.lib("drift", "--bible", join(l.world.bibleDir, "BIBLE.md")));
+  assert.deepEqual(drift["imported"], [{ asset: "lamp", file: "lamp.png" }]);
+  assert.deepEqual(drift["otherVersion"], []);
+  assert.deepEqual(drift["stale"], []);
+});
+
 test("a bible version change adds one root-log line on the first write, none on the second, and rebuild keeps it; drift lists assets made under another version and modified ones", async () => {
   const l = await library(["lantern"]);
   const logPath = join(dir(l), "log.md");

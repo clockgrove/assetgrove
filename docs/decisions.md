@@ -447,6 +447,12 @@ The form is built from the request's typed fields: `question`, `facts`, `terms`,
 - A form too big for the budget is still asked. `form: "unavailable"` means only a client without form elicitation; a form left unanswered past the wait is `form: "unanswered"`. The omitted lines are sealed when the form is sent, so every ending lists them.
 - Choices use MCP's titled single-select schema (`oneOf` of `{ const, title }`), not `enumNames`. One formatter, `dollars`, writes every USD amount.
 
+### Asset records reflect their inputs
+
+A pick or approval using a saved inline answer records `self-reported` in the review, card and credits. Only a live prompt or form can attest to its own channel. The separate `confirm <id>` command records `terminal` for replay. Local records remain unsigned.
+
+`init` names the profile for the world (by default the directory). Its manifest takes the source kind from provenance, omits unavailable media fields and leaves mutable review state to the review record and card. Drift lists imported files separately because no bible shaped them.
+
 ### Review records order by stamps that never go back
 
 A record's versions and annotations are ordered by their stamps (`at`, `created`), and "current" is the last. So a pick, adopt or assessment that succeeds must be the current one afterwards, whatever any clock says.

@@ -268,6 +268,10 @@ export interface MachineInput {
   storage?: StorageField;
 }
 
+function reviewerOf(method: string | undefined): string {
+  return method === "self-reported" ? "process:confirmation-file" : "human:developer";
+}
+
 /**
  * The card's `verified` entries for the record's current version: Assetgrove's QA at `qaAt`, the
  * pick (a person with its confirmation method, the headless operator, or the person who delegated
@@ -299,7 +303,11 @@ export function verifiedOf(
         method: "delegated",
       });
     } else {
-      verified.push({ by: "human:developer", at: current.at, method: confirmation.method });
+      verified.push({
+        by: reviewerOf(confirmation.method),
+        at: current.at,
+        method: confirmation.method,
+      });
     }
   }
   for (const annotation of review.annotations) {
@@ -314,7 +322,7 @@ export function verifiedOf(
     }
     const method = annotation["ag:confirmation"]?.method;
     verified.push({
-      by: "human:developer",
+      by: reviewerOf(method),
       at: annotation.created,
       ...(method === undefined ? {} : { method }),
     });

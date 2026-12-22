@@ -39,12 +39,22 @@ export function bibleVersionOfText(text: string, json: boolean): string | undefi
   }
 }
 
+/** Source staging and media import write "none" when no style bible shaped the asset. */
+export function withoutBible(cardBible: string | undefined): boolean {
+  return cardBible === "none";
+}
+
 /** Whether an asset was made under another bible version than the current one: equality only. */
 export function madeUnderOtherVersion(
   cardBible: string | undefined,
   current: string | undefined,
 ): boolean {
-  return cardBible !== undefined && current !== undefined && cardBible !== current;
+  return (
+    cardBible !== undefined &&
+    !withoutBible(cardBible) &&
+    current !== undefined &&
+    cardBible !== current
+  );
 }
 
 /** One cached answer: whether the asset with this media should be redone for this version pair. */

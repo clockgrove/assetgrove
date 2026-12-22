@@ -642,7 +642,7 @@ export interface PreparedTargetWrite {
  * Writes one output into the target through the profile's hand-off presets (design section 14;
  * src/handoff/presets): first every preset's options are validated (exit 2), then the media,
  * sidecars and provenance are written with each preset's files (the `manifest` preset renders the
- * profile's template with the review field set to the profile's pending value), then each preset
+ * profile's template with the pending value when enabled), then each preset
  * checks what it wrote. A failed check throws a HandoffCheckError (exit 6 `handoff_check_failed`)
  * and the validator does not run. Then runs the target's validator, when the profile declares one;
  * the validator must be approved (src/approvals.ts) before anything is written, no write replaces a
@@ -664,7 +664,9 @@ function layoutContext(
   output: Pick<TargetWrite["output"], "bytes" | "mediaType" | "extension" | "fields">,
 ): Record<string, unknown> {
   const { profile, spec } = write;
+  const { kind } = originOf(provenance);
   return {
+    sourceKind: kind === "ai-generated" ? "generated" : kind,
     spec: { ...spec.fields, ...spec },
     profile: {
       ...profile.values,
