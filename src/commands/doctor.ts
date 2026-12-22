@@ -6,6 +6,7 @@ import { projectDoctor, sortFindings } from "../handoff/doctor.ts";
 import { loadProfile } from "../inputs.ts";
 import { PROFILE_PATH } from "../init.ts";
 import { readLibrary } from "../library/maintain.ts";
+import { exposedObject } from "../storage-exposure.ts";
 import { storageStatus } from "../storage-status.ts";
 import { EMPTY_STORAGE } from "../storage.ts";
 import type { DoctorFinding } from "../handoff/presets/index.ts";
@@ -80,7 +81,8 @@ reading the library of --profile (default: the target's profile): each version i
 storage-cold finding, one it refuses to answer for a storage-denied finding; a library that
 cannot be read, no storage setting, an unset credential variable, or with an s3 store a variable that
 could redirect its credentials and is not allowed (checked before the store is asked), is one
-storage-remote-failed finding. Without it nothing goes to the network; --remote with --offline exits 2.
+storage-remote-failed finding. A private object accessible without credentials is a
+storage-exposure:<name> finding. Without it nothing goes to the network; --remote with --offline exits 2.
 With --profile it also asks each hand-off preset of the profile that has a doctor to check the target and lists
 what it finds: each finding has the exact path (and line), what is wrong and a safe correction.
 Core also checks that Git sends every media type of the library's managed .gitattributes block
@@ -405,6 +407,28 @@ async function remoteFindings(
         return [];
       }),
     );
+    const storage = ctx.settings.storage;
+    if (!status.remoteError && storage && typeof storage.store === "object") {
+      const name = storage.store.use;
+      const files = status.assets
+        .filter((asset) => asset.level === "private")
+        .flatMap((asset) => asset.files);
+      const sample =
+        files.find((file) => file.remote === "held") ?? files.find((file) => file.sha256 !== "");
+      if (
+        sample &&
+        (await exposedObject(storage.stores[name]!.uri, sample.sha256, sample.remote === "held"))
+      ) {
+        findings.push({
+          code: `storage-exposure:${name}`,
+          presets: ["core"],
+          path: sample.path,
+          problem: `private store ${name} answered for this object without credentials`,
+          correction:
+            "remove public read access to the private store and run doctor --remote again",
+        });
+      }
+    }
     // The public answers stand beside a private store that could not be asked.
     if (status.remoteError !== undefined)
       findings.push({

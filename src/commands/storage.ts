@@ -68,6 +68,8 @@ import {
   withStateLock,
 } from "../storage-cache.ts";
 import {
+  checkoutPublicObjects,
+  fetchPublicObjects,
   dropFetchExclude,
   lfsEnsureHeld,
   lfsFetch,
@@ -262,7 +264,7 @@ export const storagePushCommand = defineCommand<StorageArgs>({
 storage.files lists against its sha256 and copies it to the store as sha256/<hex>. The store is
 settings storage.store: a Git address (a clone is kept under <stateDir>/storage/git), or { "use": name }
 of an entry of storage.stores, a GroveStore URI (file:, https:, s3: or git:) with an access of read or
-read-write. Local assets are never copied. With private media and no store named it exits 2
+read-write. With only storage.public selected, push exits 2 storage_denied before contacting the host. Local assets are never copied. With private media and no store named it exits 2
 storage_unset; a store the settings' storage.repositories call public, or one that is a remote of the
 target's repository, exits 2 restricted_media_public; a store with access read exits 2 storage_denied
 before it is touched; two storage folders that are the same or nested, or an unknown store name or
@@ -278,6 +280,9 @@ nothing, and returns dryRun true with the objects and bytes it would send. No mo
   async run(args, ctx) {
     const { targetDir, profile } = await openTarget(args);
     const settings = storageSettings(ctx);
+    if (!settings.store && settings.public) {
+      throw new StorageError("storage_denied", "the public store is read-only");
+    }
     const resolveTarget = () =>
       resolveStore(settings, ctx.settings.stateDir, targetDir, { env: ctx.env });
     const assets = restricted(await readLibrary(profile, targetDir)).filter(
@@ -308,7 +313,7 @@ nothing, and returns dryRun true with the objects and bytes it would send. No mo
 export const storageFetchCommand = defineCommand<StorageArgs>({
   name: "storage fetch",
   tool: "storage_fetch",
-  summary: "fetch every private asset's media from the store and every public asset's from Git LFS",
+  summary: "fetch private media from the store and public pointers from storage.public or Git LFS",
   details: `For each private asset of the library of --target's profile, writes each file its card's
 storage.files lists that is missing here, or here with other bytes, from the store (settings
 storage.store: a Git address, or { "use": name } of storage.stores), after checking the store's copy
@@ -317,8 +322,8 @@ exits 6 storage_missing, and either writes nothing; a store that refuses exits 2
 storage_unauthenticated or storage_expired, and one that fails storage_failed. Local assets are listed under local and not fetched: only the machine that made them has
 them. Media to fetch with no store named exits 2 storage_unset, and into a repository the settings
 call public exits 2 restricted_media_public, before anything is written. A public asset's file that is a Git LFS
-pointer is fetched through Git LFS, verified, and lifted from lfs.fetchexclude. Returns store (as for storage push), objects (the path relative to the target, sha256 and size of
-each file written), bytes written, fetched and present (paths relative to the target; fetched also names the public files filled through Git LFS), and local.
+pointer is fetched through the anonymous storage.public root when set, otherwise through Git LFS, verified, and lifted from lfs.fetchexclude. Returns store (as for storage push), objects (the path relative to the target, sha256 and size of
+each file written), bytes written, fetched and present (paths relative to the target; fetched also names the public files filled), and local.
 --dry-run reads only local files, never opens the store and fetches nothing through Git LFS: it returns dryRun true, the objects it
 would write (with the size the card records, when it does), bytes the sum of those sizes (null when
 a card records none for a file), and present.
@@ -343,7 +348,16 @@ No model call, no spend.`,
     const dry = args.dryRun === true;
     // Every public object is downloaded and verified before any private file is written, so a
     // mismatch in either half of the batch writes nothing in the working tree. A dry run moves nothing.
-    if (!dry) lfsFetchObjects(targetDir, lfsObjects);
+    if (!dry && lfsObjects.length > 0) {
+      if (settings.public) {
+        const { store } = await openStore(
+          { ...settings, store: settings.public },
+          ctx.settings.stateDir,
+          targetDir,
+        );
+        await fetchPublicObjects(targetDir, lfsObjects, store);
+      } else lfsFetchObjects(targetDir, lfsObjects);
+    }
     const result = await fetchFromStore(
       () => resolveStore(settings, ctx.settings.stateDir, targetDir, { env: ctx.env }),
       assets.filter((a) => a.level === "private").flatMap((a) => a.files),
@@ -352,14 +366,18 @@ No model call, no spend.`,
       { dryRun: dry, maxBytes: settings.cache.maxBytes },
     );
     const rel = (abs: string) => relPosix(targetDir, abs);
-    if (!dry) lfsFetch(targetDir, lfsObjects);
+    if (!dry) {
+      if (settings.public) checkoutPublicObjects(targetDir, lfsObjects);
+      else lfsFetch(targetDir, lfsObjects);
+    }
+    const source = storeNameOf(settings) ?? settings.public?.use ?? null;
     const fetched = [...result.fetched.map(rel), ...(dry ? [] : pointers.map((f) => f.path))];
     const local = assets.filter((a) => a.level === "local").map((a) => a.id);
     const objects = result.objects.map(({ abs, ...o }) => ({ path: rel(abs), ...o }));
     return {
       exitCode: 0,
       fields: {
-        store: storeNameOf(settings),
+        store: source,
         ...(dry && { dryRun: true }),
         objects,
         bytes: result.bytes,
@@ -367,7 +385,7 @@ No model call, no spend.`,
         present: result.present.map(rel),
         local,
       },
-      human: `${dry ? `would fetch ${objects.length}` : `fetched ${fetched.length}`} file(s)${result.bytes === null ? "" : `, ${result.bytes} byte(s)`} from ${storeNameOf(settings) ?? "no store"}, ${result.present.length} already here`,
+      human: `${dry ? `would fetch ${objects.length}` : `fetched ${fetched.length}`} file(s)${result.bytes === null ? "" : `, ${result.bytes} byte(s)`} from ${source ?? "no store"}, ${result.present.length} already here`,
     };
   },
 });
@@ -479,9 +497,9 @@ export const storageWhoamiCommand = defineCommand<WhoamiArgs>({
   name: "storage whoami",
   tool: "storage_whoami",
   summary: "show the identity the store uses and what it may do",
-  details: `Opens the store settings storage.store names and asks it who it is acting as. Returns store (the storage.stores name, or the Git
+  details: `Opens storage.store (or storage.public when no private store is selected) and asks it who it is acting as. Returns store (the storage.stores name, or the Git
 address without any password), credentialSource (for keys, { kind, env } naming the variables of id,
-secret, sessionToken and expiresAt, never their values; else { kind } local, git or none), uri
+secret, sessionToken and expiresAt, never their values; else { kind } local, git, none or anonymous), uri
 (any password in it removed), scheme, identity, auth (none, local, bearer, basic or key), access (the settings' read or
 read-write), operations (put, get, has, list, remove and share, each with its state, allowed,
 denied, unsupported or unknown, and learnedBy: adapter, probe or credential) and, when the store
@@ -505,7 +523,9 @@ the identity may not ask). No model call, no spend.`,
   },
   effect: { readOnly: true, spends: "never", writes: "none", writesWith: ["probeWrite"] },
   async run(args, ctx) {
-    const settings = storageSettings(ctx);
+    const storage = storageSettings(ctx);
+    const settings =
+      !storage.store && storage.public ? { ...storage, store: storage.public } : storage;
     const resolved = resolveStore(settings, ctx.settings.stateDir, resolve(args.target ?? "."), {
       env: ctx.env,
     });

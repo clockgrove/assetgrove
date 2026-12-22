@@ -1,6 +1,6 @@
 /**
  * Git LFS state, presence and fetching for library media. Reads local state and asks the LFS server
- * whether it holds an object; only `lfsFetch` downloads, and only through `git lfs pull`.
+ * whether it holds an object. A public GroveStore root can also supply verified objects.
  */
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -24,7 +24,7 @@ import {
   parseLfsPointer,
   readMedia,
 } from "./library/lfs.ts";
-import { StorageError } from "./storage.ts";
+import { StorageError, storeErrorOf, type OpenedStore } from "./storage.ts";
 
 export type LfsPresence = "held" | "missing" | "denied" | "unknown";
 
@@ -471,6 +471,25 @@ export function lfsFetchObjects(repoDir: string, objects: LfsObjectRef[]): void 
   }
 }
 
+/** Populate the local LFS store without contacting the Git host. GroveStore verifies each get. */
+export async function fetchPublicObjects(
+  repoDir: string,
+  objects: LfsObjectRef[],
+  store: OpenedStore["store"],
+): Promise<void> {
+  const media = lfsMediaDir(repoDir);
+  if (media === undefined) throw new StorageError("storage_failed", "not a Git repository");
+  const missing = checkLocalObjects(repoDir, objects);
+  for (const oid of new Set(missing.map((o) => o.oid))) {
+    const bytes = await store.get(oid).catch((error: unknown) => {
+      throw storeErrorOf(error);
+    });
+    const path = lfsObjectPath("", oid, media);
+    mkdirSync(dirname(path), { recursive: true });
+    replaceAtomic(path, bytes);
+  }
+}
+
 /**
  * Downloads `objects` into the LFS store and checks each against its oid (`lfsFetchObjects`), so
  * corrupt bytes never reach the working tree; then lifts their paths from `lfs.fetchexclude` and
@@ -494,8 +513,21 @@ export function lfsFetch(repoDir: string, objects: LfsObjectRef[]): void {
     if (kept.length !== current.length) writeFetchExclude(repoDir, current);
     throw lfsFailed("pull", result, rels);
   }
-  // `git lfs pull` checks out the checked-out commit's objects: a pointer staged apart from it stays
-  // a pointer, so it gets the verified object here. Success means every path now holds its bytes.
+  // Pointers staged apart from the checked-out commit can remain after pull.
+  fillPointers(repoDir, objects);
+}
+
+/** Check out verified objects from the public root without a pull, even if a pointer changed. */
+export function checkoutPublicObjects(repoDir: string, objects: LfsObjectRef[]): void {
+  if (objects.length === 0) return;
+  dropFetchExclude(
+    repoDir,
+    objects.map((o) => o.rel),
+  );
+  fillPointers(repoDir, objects);
+}
+
+function fillPointers(repoDir: string, objects: LfsObjectRef[]): void {
   const media = lfsMediaDir(repoDir);
   const left: string[] = [];
   for (const o of objects) {
@@ -516,7 +548,7 @@ export function lfsFetch(repoDir: string, objects: LfsObjectRef[]): void {
   if (left.length > 0) {
     throw new StorageError(
       "storage_failed",
-      `git lfs pull left ${left.join(", ")} without its bytes`,
+      `LFS checkout left ${left.join(", ")} without its bytes`,
       left,
     );
   }

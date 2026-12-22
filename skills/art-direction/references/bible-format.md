@@ -1,6 +1,14 @@
 # BIBLE.md, the style bible
 
+Read this to write or change a bible, or to learn what a field does and which commands read it.
+
 `BIBLE.md` is a world's style bible: YAML front matter (the constitution), then Markdown prose. `init` writes it to `.assetgrove/art-direction/BIBLE.md`; the target owns it. Every `--bible` command reads it (never JSON). The full reference is [target-profile.md](https://github.com/clockgrove/assetgrove/blob/main/docs/target-profile.md#style-bible) and [generation-knobs.md](https://github.com/clockgrove/assetgrove/blob/main/docs/generation-knobs.md#four-layers).
+
+- [Fields](#fields)
+- [Anchors and the swatch](#anchors-and-the-swatch)
+- [Who reads what](#who-reads-what)
+- [Passing a look](#passing-a-look)
+- [Changing the bible](#changing-the-bible)
 
 ## Fields
 
@@ -61,8 +69,8 @@ It may also set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects
 
 ## Changing the bible
 
-1. Edit the front matter, or run `bible preset`, `bible anchor add` or `bible anchor remove`.
+1. Use the action for the field: `bible preset`, `bible anchor add` or `remove`, `bible subject` (an existing subject's description), `bible moods` or `bible content-limits`. Each writes only after the person confirms. For any other field, show them the exact change, wait for their yes, then edit only those lines.
 2. Validate it: `assetgrove bible describe --bible BIBLE.md`. `warnings` names each non-`accent` palette colour whose HSV value or saturation leaves `valueRange` or `saturation`; it never fails.
 3. Change `version` when the look changes; `apply` refuses older plans.
-4. After changing an identity lock, run `assetgrove identity-check --bible BIBLE.md --subject <name>` (paid).
+4. A turnaround pick writes an identity lock. After one changes, run `assetgrove identity-check --bible BIBLE.md --subject <name>` (paid).
 5. Refresh `styleReferences` when the look or a referenced asset changes; drop entries whose asset was rejected or licence ended.

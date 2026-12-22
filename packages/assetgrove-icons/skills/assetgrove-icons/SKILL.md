@@ -1,18 +1,21 @@
 ---
 name: assetgrove-icons
-description: Load when an Assetgrove project makes icons, one icon per asset at one size, that must stay readable on set backgrounds. Needs the optional @clockgrove/assetgrove-icons package listed in the developer settings; covers the icons:family kind, its profile block, the icons:boundary-contrast and icons:identifiable checks, auditing a family and its limits.
+description: Makes UI icons for a game, one per asset at one size, and checks that each stays readable on the backgrounds it will sit on. Use when someone needs inventory, ability, button or menu icons ("icons for my crafting menu", "a save icon that matches the others"), says an icon is hard to see on a dark or light panel, or wants to check that an icon family looks consistent. Needs the optional @clockgrove/assetgrove-icons pack for Assetgrove. Not for app store or desktop app icons, web icon fonts, SVG icon sets or drawing an icon in code.
+license: MIT
+compatibility: Needs @clockgrove/assetgrove and Node 26 or later, and a provider key to generate.
 ---
 
 # Assetgrove for icons
 
-`@clockgrove/assetgrove-icons` loads only once a person lists it under `extensions` in the developer settings. It adds the kind `icons:family`: one icon per asset, at one size.
+The pack adds the kind `icons:family`: one icon per asset, at one size, checked for contrast against the backgrounds the game uses. The `assetgrove` skill has the loop every asset follows (forecast, confirm, show, pick) and what only a person decides; load it too. `extensions` shows whether the pack is loaded; `extensions add icons` installs it after the person confirms.
 
-## Set it up
+## Set up the profile
 
-Add `kinds["icons:family"]` to the target profile. `size` is the side of a square icon in whole pixels. `backgrounds` is a non-empty list of flat `#rrggbb` colours the icon will sit on. `layout` is optional. Without the block, plan exits 2 `invalid_input`.
+Ask the person two things: the icon size, and the colours of the panels the icons sit on. Then add to the target profile:
 
 ```json
 {
+  "style": { "alpha": { "mode": "soft", "threshold": 128 } },
   "kinds": {
     "icons:family": {
       "size": 32,
@@ -23,36 +26,40 @@ Add `kinds["icons:family"]` to the target profile. `size` is the side of a squar
 }
 ```
 
-Before making icons, set `style.alpha.threshold` (128 judges the half-covered edge) or `style.alpha.mode: "binary"` in the profile. Under soft alpha the default threshold is 1, so the faint edge pixels that scaling leaves become the boundary and fail the contrast check on every background.
+- `size` is the side of a square icon in whole pixels. A profile has one size.
+- `backgrounds` is one or more flat `#rrggbb` colours.
+- `layout` is optional.
+- Set `style.alpha.threshold` (128 judges the half-covered edge) or `style.alpha.mode: "binary"`. Under soft alpha the default threshold is 1, so the faint edge pixels that scaling leaves become the boundary, and every icon fails on every background.
+
+Without the block, plan exits 2 `invalid_input`.
 
 ## Make an icon
 
-An icon family is the assets that share a `subject`. Name it in each spec:
+1. Write one spec per icon. Icons that share a `subject` are a family:
 
-```json
-{ "kind": "icons:family", "assetId": "save-idle", "subject": "save" }
-```
+   ```json
+   { "kind": "icons:family", "assetId": "save-idle", "subject": "save" }
+   ```
 
-Then `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`; add `--dry-run` for the forecast. One `icons:still` call (role `image`) draws it; the pack scales it to fit `size` square, centred, and applies the profile's alpha and colour rule. Any image route works. Routes: settings `routes["icons:still"]` and `routes["icons:identify"]`, else roles `image` and `decisions`.
+2. Forecast, then run `assetgrove stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json>`. For a set, confirm every icon's run at once with `spend_batch`.
+3. Show the candidates, then the person picks; `pick_batch` takes the whole set in one form.
+
+One `icons:still` call (role `image`) draws each icon. The pack scales it to fit the square, centred, and applies the profile's alpha and colour rule. Any image route works: settings `routes["icons:still"]` and `routes["icons:identify"]`, else roles `image` and `decisions`.
 
 ## Read the checks
 
-- `icons:boundary-contrast` is exact, free and filters. It composites the icon over each background and takes the boundary at `style.alpha.threshold`. It fails when the lowest WCAG contrast ratio between boundary pixels and their adjacent background is below 3:1. One reason per background names it and the ratio, truncated to three decimals. An icon with nothing visible at the threshold fails. Do not retry the same image. When it fails on every background, check the threshold first; otherwise fix the icon or the backgrounds.
-- `icons:identifiable` asks a model, once per background, whether the icon is recognisable as its subject. It is advisory (`shadow`) and never filters. Treat its reasons as a prompt for a person.
+- **`icons:boundary-contrast`** is exact, free and rejects. It puts the icon on each background and fails when any boundary pixel's WCAG contrast ratio with the background beside it is below 3:1. One reason per background names it and the ratio, truncated to three decimals. An icon with nothing visible at the threshold also fails. If it fails on every background, check the threshold first. Otherwise change the icon (an outline often helps) or the backgrounds; retrying the same image can't pass.
+- **`icons:identifiable`** asks a model, once per background, whether the icon is recognisable as its subject. It is advice (`shadow`) and never rejects: pass its reasons on.
 
-The contrast check uses WCAG's formula. It does not prove WCAG conformance, which depends on what the icon conveys and its real surroundings.
+The contrast check uses WCAG's formula but doesn't prove WCAG conformance, which depends on what the icon conveys and its real surroundings. Don't claim it does.
 
-## Audit a family
+## Check a family
 
-There is no family check. Audit the subject's folder:
+No check covers a whole family. `audit` scores each member's style against the bible and the others and reports the spread. It is paid, informs the person, and never rejects or approves:
 
 ```sh
 assetgrove audit asset://<game>/by-subject/<family>/ --dry-run
 assetgrove audit asset://<game>/by-subject/<family>/
 ```
 
-It scores each member's style against the bible and the other members, and reports the spread. The audit informs a person; it never rejects or approves.
-
-## Limits
-
-One size per profile. To pack icons onto shared atlas pages, list core's `atlas-pack` hand-off preset in the target profile.
+To pack icons onto shared atlas pages, list core's `atlas-pack` hand-off preset in the profile.

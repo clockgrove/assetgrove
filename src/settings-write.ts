@@ -562,7 +562,7 @@ function storeWords({ uri, access, auth }: ProposedStore["definition"]): string 
     auth.kind === "keys"
       ? ` (variables ${[auth.env.id, auth.env.secret, auth.env.sessionToken, auth.env.expiresAt].filter(Boolean).join(", ")})`
       : "";
-  return `${redactAddress(uri)}, access ${access ?? "read-write"}, auth ${auth.kind}${variables}`;
+  return `${redactAddress(uri)}, access ${access ?? (auth.kind === "anonymous" ? "read" : "read-write")}, auth ${auth.kind}${variables}`;
 }
 
 /** The field path a rate is written to, which its `confirmedBy` entry is named for. */

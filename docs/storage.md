@@ -52,7 +52,7 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 
 ### Named stores
 
-`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write", "auth": {...} }`; `access` defaults to `read-write`. A bucket can hold private library media or a [run archive](#run-archives) in a separate root. Public library media stays on the Git host's LFS.
+`storage.stores` maps names to `{ "uri": "<store URI>", "access": "read" | "read-write", "auth": {...} }`; `access` defaults to `read-write`. A bucket can hold private library media or a [run archive](#run-archives) in a separate root. Public library media defaults to the Git host's LFS.
 
 ```jsonc
 "storage": {
@@ -84,11 +84,35 @@ Every store definition names one auth source, and a definition with none is refu
 | `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }` |
 | `file:`    | `{ "kind": "local" }`                                                          |
 | `git:`     | `{ "kind": "git" }`: Git's own credentials                                     |
-| `https:`   | `{ "kind": "none" }`                                                           |
+| `https:`   | `{ "kind": "none" }` or `{ "kind": "anonymous" }` for a public root            |
 
 `keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. Ambient AWS variables (`AWS_ACCESS_KEY_ID` and the like) are refused. Never put a key in a file in the repository.
 
 A person alone adds or changes a store: `assetgrove settings change --store <name>=<json> --use-store <name>` (MCP `settings_change` `stores` and `useStore`), confirmed like other protected settings ([settings.md](settings.md#who-writes-the-file)).
+
+### Publishing a public root
+
+Use a separate bucket or web directory containing only media cleared for public distribution. For each public Git LFS pointer, upload the original bytes under `sha256/<hex>`, where `<hex>` is the pointer's SHA-256 digest. Allow anyone to read those objects over HTTPS. For the settings below, serve the bytes at `https://media.example.test/art/sha256/<hex>`.
+
+```jsonc
+"storage": {
+  "public": { "use": "art" },
+  "stores": {
+    "art": {
+      "uri": "https://media.example.test/art",
+      "auth": { "kind": "anonymous" }
+    }
+  }
+}
+```
+
+Run `assetgrove storage fetch` to fill public pointers without credentials. GroveStore verifies each download against the pointer. A mismatch exits 6 `storage_checksum`. HTTP 404 gives `storage_missing` and 403 gives `storage_denied`. On-demand delivery and remote LFS presence checks still use Git LFS.
+
+Anonymous stores are read-only. With only the public store selected, `storage whoami` reports `get` and `has` allowed and other operations unsupported. `storage push` refuses before contacting the host. Neither `storage.store` nor `storage.runs` accepts anonymous stores because both can hold private files.
+
+### Checking for exposure
+
+`assetgrove doctor --remote` tries to read a sample private library object from the named S3 or HTTPS store without credentials. A `storage-exposure:<name>` warning means anyone with the object's address can read it. Disable public access on that store, review what it exposed and run the check again. Keep the public root separate. A refusal, a failed probe or no sample gives no warning, so silence cannot establish that every object is private.
 
 ### The AWS SDK
 
@@ -279,7 +303,7 @@ With `storage.fetch` `explicit`, no command reaches the network unasked. With `o
 
 ### Fetching, pins and the cache limit
 
-`storage fetch` also fetches public assets' pointer files: every public object is downloaded and verified before any private file is written, so a mismatch anywhere in the batch writes nothing in the working tree; after the objects verify, their paths leave `lfs.fetchexclude` and `git lfs pull --include=<path> --exclude=` fills them, listed under `fetched` only once each holds its bytes. A failed evict `git add` or `lfs.fetchexclude` write restores files still holding their new pointer. `storage pin` of a public asset removes its paths from `lfs.fetchexclude`, and evict never evicts a pinned asset.
+`storage fetch` also fetches public assets' pointer files: every public object is downloaded and verified before any private file is written, so a mismatch anywhere in the batch writes nothing in the working tree; after the objects verify, their paths leave `lfs.fetchexclude` and, by default, `git lfs pull --include=<path> --exclude=` fills them, listed under `fetched` only once each holds its bytes. A failed evict `git add` or `lfs.fetchexclude` write restores files still holding their new pointer. `storage pin` of a public asset removes its paths from `lfs.fetchexclude`, and evict never evicts a pinned asset.
 
 `storage evict --cache` releases the private cache's unpinned objects the store holds (an object the store lacks is kept), runs `git lfs prune --verify-remote --verify-unreachable` for public media (Git LFS 3.5.0 or later; an older one exits 2 `storage_failed` before anything is released) (an object the remote lacks stays, reachable or not; this machine's pinned objects are linked aside and put back, since Git LFS knows nothing of pins; objects are found where Git LFS keeps them, under `lfs.storage` when set, read in the work tree, so a linked worktree's own value counts), and deletes `<stateDir>/storage/git/`, the git store's partial clone; the next use re-clones trees only.
 

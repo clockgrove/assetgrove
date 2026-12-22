@@ -1,4 +1,4 @@
-// The --json shape (skills/assetgrove/SKILL.md): `ok`, `exitCode`, `command` and, on refusal,
+// The --json shape (skills/assetgrove/references/commands.md): `ok`, `exitCode`, `command` and, on refusal,
 // `error: { code, message }`. Focused; the CLI end to end is in test/release/cli.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
