@@ -48,10 +48,11 @@ async function withPrimary<T>(
 }
 
 /** libheif's profile getters are only exported as C functions in the WASM build. */
-export function heifProfile(bytes: Uint8Array, name: string) {
+export function heifProfile(bytes: Uint8Array, name: string, maxIccBytes: number) {
   return withPrimary(bytes, name, (lib, handle) => {
     const ptr = handle.$$.ptr;
     const size = lib._heif_image_handle_get_raw_color_profile_size(ptr);
+    if (size < 0 || size > maxIccBytes) throw new Error("invalid HEIF ICC profile size");
     // A returned heif_error takes three wasm32 words, followed by the output pointer or ICC bytes.
     const scratch = lib._malloc(12 + Math.max(size, 4));
     if (!scratch) throw new Error("no memory for HEIF profile");

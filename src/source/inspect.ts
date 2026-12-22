@@ -86,11 +86,11 @@ async function problem(bytes: Uint8Array, path: string) {
   const media = sniffMediaType(bytes);
   if (!READ_IMAGE_TYPES.includes(media)) return formatOf(bytes, path);
   if (isHeif(media)) {
-    const profile = await heifProfile(bytes, path);
+    const profile = await heifProfile(bytes, path, MAX_ICC);
     if (!profile) return;
-    return Buffer.isBuffer(profile)
-      ? profileName(profile)
-      : colour(profile.primaries, profile.transfer);
+    return "primaries" in profile
+      ? colour(profile.primaries, profile.transfer)
+      : profileName(profile);
   }
   if (media === "image/png") {
     const issue = pngProblem(bytes);
