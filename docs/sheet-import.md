@@ -83,6 +83,8 @@ The steps are [transform](transform.md) operations. Importing is `slice → matt
 
 On opaque sheets, halos and leftover background each have a 0.5% limit by default. Set `--max-halo <fraction>` (0 to 1) for a wider limit. On transparent sheets, outline colours never count as background.
 
+Repeating an older import that reported success despite failed frames rechecks the result and keeps your edits to `grouping.json`.
+
 If a frame fails a check, `import` exits 5 (`qa_found_nothing`) and lists failed checks by frame (`failed` in JSON). `write-families` refuses any grouping that uses a failed frame.
 
 ## Pixel rendering
