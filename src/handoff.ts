@@ -1,3 +1,6 @@
+import { aacTool } from "./audio/aac.ts";
+import { audioDelivery, RENDITION_EXTENSION } from "./audio/delivery.ts";
+import { AUDIO_KINDS } from "./audio/profile.ts";
 import { layerSetHandoff, shapeAudioHandoff } from "./audio/handoff.ts";
 import type { LayerCard } from "./audio/layer-set.ts";
 import type { RuleFinding } from "./project-rules.ts";
@@ -55,12 +58,12 @@ import { validatorCommand } from "./validator-command.ts";
 import { validatorDecision, type ValidatorContext } from "./validator-decision.ts";
 import type { Script } from "./gateway/scripted.ts";
 import { manifestPreset } from "./handoff/presets/manifest.ts";
-import { checkPresetTools, presetToolRunner } from "./extension/tools.ts";
+import { checkPresetTools, presetToolRunner, toolExecutable } from "./extension/tools.ts";
 import type { ToolRunner, ToolStep } from "./extension/tools.ts";
 import { GLB_MEDIA_TYPE } from "./model3d/glb.ts";
 import { handoffSettings, shapeModelHandoff } from "./model3d/handoff.ts";
 import { readRun, writeRun } from "./loop.ts";
-import type { StagedCandidate } from "./loop.ts";
+import type { RunRecord, StagedCandidate } from "./loop.ts";
 import type { CandidateSummary } from "./library/summary.ts";
 import {
   checkLayout,
@@ -85,6 +88,8 @@ import {
   commitLibraryWrite,
   checkLibraryRules,
   libraryFile,
+  libraryDestinations,
+  assetIdOf,
   libraryWritePaths,
   prepareLibraryWrite,
   recheckLibraryWrite,
@@ -339,14 +344,11 @@ export function dropPresetFiles(
 
 /** Refuses two writes that reach one file, through a link or a case-insensitive file system. */
 function sameFile(paths: readonly string[]): void {
-  const seen = new Map<string, string>();
-  for (const path of paths) {
-    const key = realOf(path).toLowerCase();
-    const other = seen.get(key);
-    if (other !== undefined)
-      throw new InputError(`two writes reach one file: ${other} and ${path}`);
-    seen.set(key, path);
-  }
+  const collision = checkBatchPaths(paths.map((path, index) => ({ index, paths: [path] })));
+  if (collision)
+    throw new InputError(
+      `conflicting writes: ${paths[collision.first]} and ${paths[collision.second]}`,
+    );
 }
 
 /**
@@ -386,13 +388,20 @@ export function checkBatchWrites(
 export function checkBatchPaths(
   entries: readonly { index: number; paths: string[] }[],
 ): BatchCollision | undefined {
-  const seen = new Map<string, number>();
+  const files = new Map<string, number>();
+  const folders = new Map<string, number>();
   for (const { index, paths } of entries)
     for (const path of paths) {
       const key = realOf(path).toLowerCase();
-      const other = seen.get(key);
+      const other = files.get(key) ?? folders.get(key);
       if (other !== undefined && other !== index) return { first: other, second: index, path };
-      seen.set(key, index);
+      files.set(key, index);
+      for (let dir = dirname(key); dir !== dirname(dir); dir = dirname(dir)) {
+        const parent = files.get(dir);
+        if (parent !== undefined && parent !== index)
+          return { first: parent, second: index, path: dir };
+        folders.set(dir, index);
+      }
     }
   return undefined;
 }
@@ -1033,84 +1042,148 @@ function knownPath(render: () => string | undefined): string | undefined {
 /** Check the hand-off without writing, asking for command approval or creating a signer. */
 export async function preflightPick(
   profile: TargetProfile,
-  spec: AssetSpec,
+  run: RunRecord,
   targetDir: string,
-  settings: Pick<ApprovalGate["settings"], "configDir" | "stateDir" | "contentCredentials">,
+  settings: Pick<
+    ApprovalGate["settings"],
+    "configDir" | "stateDir" | "contentCredentials" | "audio"
+  >,
   registry: PresetRegistry | undefined,
   candidates: readonly StagedCandidate[],
+  verified: ReadonlySet<string>,
   runDir: string,
 ): Promise<string[]> {
+  const { spec } = run;
   const { presets } = handoffPresets(profile, spec, registry);
   for (const { preset } of presets) checkPresetTools(preset, registry?.tools);
   checkLayout(profile, spec);
   const guard = targetGuard(targetDir, settings, profile.validator?.command);
   if (existsSync(targetDir) && !statSync(targetDir).isDirectory())
     throw new InputError(`the target ${targetDir} is not a directory`);
-  const candidate = candidates.length === 1 ? candidates[0] : undefined;
-  const licensed = candidate && declaredOutput(profile, candidate.provenance, registry);
-  if (candidate) {
-    for (const sidecar of candidate.sidecars ?? []) await stagedBytes(runDir, sidecar);
-    await providerSource(runDir, candidate);
-  }
-  // Only values shared by every possible answer are known before the pick.
-  const extension = candidates.every((c) => c.extension === candidates[0]?.extension)
-    ? candidates[0]?.extension
-    : undefined;
-  const context = {
-    spec: { ...spec.fields, ...spec },
-    profile: {
-      ...profile.values,
-      name: profile.name,
-      license: licensed?.license,
-      style: profile.style,
-    },
-    output: { extension, mediaType: candidate?.mediaType },
-  };
-  const layout = layoutFor(profile, spec.kind);
-  const media = knownPath(() => renderString(layout.media, context, "layout.media"));
-  const rels: string[] = [];
-  const binary: string[] = [];
-  if (media !== undefined) {
-    rels.push(media);
-    binary.push(media);
-    const embedded =
-      candidate?.mediaType === GLB_MEDIA_TYPE && handoffSettings(profile).sideImages === "embedded";
-    for (const sidecar of candidate?.sidecars ?? []) {
-      if (embedded && sidecar.mediaType !== GLB_MEDIA_TYPE) continue;
-      const rel = sidecarPath(media, sidecar.name);
-      rels.push(rel);
-      if (binarySidecar(sidecar)) binary.push(rel);
-    }
-  }
-  const provenance = knownPath(() =>
-    ownProvenanceRel(profile, context, media, embedsRecordInManifest(profile, presets)),
-  );
-  if (provenance !== undefined) rels.push(provenance);
-  if (presets.some(({ preset }) => preset === manifestPreset)) {
-    const manifest = knownPath(() => renderString(layout.manifest, context, "layout.manifest"));
-    if (manifest !== undefined) rels.push(manifest);
-  }
-  checkWrites(rels);
-  const paths = rels.map((rel) => targetPath(guard, rel));
-  for (const path of paths) checkDestination(path);
-  sameFile(paths);
-  if (media === undefined) requireWorkTree(targetDir);
-  else requireLfsMedia(binary.map((rel) => targetPath(guard, rel)));
   if (profile.validator) {
     const template = profile.validator.command;
     if (!template[0]) throw new InputError("the profile's validator command is empty");
     resolveProgram(template[0], targetDir);
     commandIdentity("validator", template, targetDir);
   }
-  if (
-    candidates.some(
-      (c) =>
-        canCarryCredentials(c.mediaType) ||
-        c.sidecars?.some((sidecar) => canCarryCredentials(markableMediaType(sidecar.name) ?? "")),
+  let common: string[] | undefined;
+  let failure: unknown;
+  for (const candidate of candidates) {
+    try {
+      const paths = await candidatePaths(candidate);
+      // Only paths shared by viable answers are certain batch destinations.
+      if (common === undefined) common = paths;
+      else {
+        const keys = new Set(paths.map((path) => realOf(path).toLowerCase()));
+        common = common.filter((path) => keys.has(realOf(path).toLowerCase()));
+      }
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (common === undefined) throw failure;
+  return common;
+
+  async function candidatePaths(candidate: StagedCandidate): Promise<string[]> {
+    if (!verified.has(candidate.id))
+      throw new InputError(`staged file ${candidate.file} changed since it was staged`);
+    const formats =
+      candidate.mediaType === "audio/wav" && (AUDIO_KINDS as readonly string[]).includes(spec.kind)
+        ? audioDelivery(profile).formats
+        : [];
+    if (formats.includes("aac")) toolExecutable(aacTool(settings));
+    const licensed = declaredOutput(profile, candidate.provenance, registry);
+    for (const sidecar of candidate.sidecars ?? []) await stagedBytes(runDir, sidecar);
+    await providerSource(runDir, candidate);
+    const context = {
+      spec: { ...spec.fields, ...spec },
+      profile: {
+        ...profile.values,
+        name: profile.name,
+        license: licensed.license,
+        style: profile.style,
+      },
+      bible: { version: run.bibleVersion },
+      run: { runId: run.runId, candidateId: candidate.id },
+      output: { extension: candidate.extension, mediaType: candidate.mediaType },
+    };
+    const layout = layoutFor(profile, spec.kind);
+    const media = knownPath(() => renderString(layout.media, context, "layout.media"));
+    const rels: string[] = [];
+    const binary: string[] = [];
+    if (media !== undefined) {
+      const values = { ...context, output: { ...context.output, path: media } };
+      for (const { preset, options } of presets) {
+        if (!preset.toolsForPick) continue;
+        const requiredTools = await preset.toolsForPick(values, options, targetRead(guard));
+        checkPresetTools({ name: preset.name, requiredTools }, registry?.tools);
+      }
+      rels.push(media);
+      binary.push(media);
+      for (const format of formats) {
+        if (format === "wav") continue;
+        const rel = sidecarPath(media, `${assetIdOf(spec)}.${RENDITION_EXTENSION[format]}`);
+        binary.push(rel);
+        rels.push(rel);
+      }
+      const texture = textureName(texturesOf(profile), media, candidate.mediaType);
+      if (texture !== undefined) {
+        const rel = sidecarPath(media, texture);
+        binary.push(rel);
+        rels.push(rel);
+      }
+      const embedded =
+        candidate.mediaType === GLB_MEDIA_TYPE &&
+        handoffSettings(profile).sideImages === "embedded";
+      for (const sidecar of candidate.sidecars ?? []) {
+        if (embedded && sidecar.mediaType !== GLB_MEDIA_TYPE) continue;
+        const rel = sidecarPath(media, sidecar.name);
+        rels.push(rel);
+        if (binarySidecar(sidecar)) binary.push(rel);
+      }
+    }
+    const provenance = knownPath(() =>
+      ownProvenanceRel(profile, context, media, embedsRecordInManifest(profile, presets)),
+    );
+    if (provenance !== undefined) rels.push(provenance);
+    if (presets.some(({ preset }) => preset === manifestPreset)) {
+      const manifest = knownPath(() => renderString(layout.manifest, context, "layout.manifest"));
+      if (manifest !== undefined) rels.push(manifest);
+    }
+    checkWrites(rels);
+    const paths = rels.map((rel) => targetPath(guard, rel));
+    if (media !== undefined) {
+      const { cardPath, reviewPath } = libraryDestinations({
+        profile,
+        spec,
+        targetDir,
+        mediaPath: targetPath(guard, media),
+      });
+      paths.push(cardPath, reviewPath);
+    }
+    for (const path of paths) checkDestination(path);
+    sameFile(paths);
+    if (media === undefined) requireWorkTree(targetDir);
+    else requireLfsMedia(binary.map((rel) => targetPath(guard, rel)));
+    if (
+      canCarryCredentials(candidate.mediaType) ||
+      candidate.sidecars?.some((sidecar) =>
+        canCarryCredentials(markableMediaType(sidecar.name) ?? ""),
+      )
     )
-  )
-    await existingSigner(settings);
-  return paths;
+      await existingSigner(settings);
+    return paths;
+  }
+}
+
+function textureName(
+  textures: ReturnType<typeof texturesOf>,
+  media: string,
+  mediaType: string,
+): string | undefined {
+  return textures.formats.includes("ktx2") && ["image/png", "image/jpeg"].includes(mediaType)
+    ? `${basename(media).replace(/\.[^.]*$/, "")}.ktx2`
+    : undefined;
 }
 
 function sidecarPath(media: string, name: string): string {
@@ -1268,9 +1341,9 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
   if (layers !== undefined)
     (context["output"] as Record<string, unknown>)["layerSet"] = layers.layerSet;
   const textures = texturesOf(profile);
-  if (textures.formats.includes("ktx2") && ["image/png", "image/jpeg"].includes(output.mediaType)) {
-    const name = `${basename(mediaRel).replace(/\.[^.]*$/, "")}.ktx2`;
-    const ktx2Rel = posix.join(posix.dirname(mediaRel.replaceAll("\\", "/")), name);
+  const name = textureName(textures, mediaRel, output.mediaType);
+  if (name !== undefined) {
+    const ktx2Rel = sidecarPath(mediaRel, name);
     const settings = textures.ktx2;
     const made = await ktx2Texture(ktx2Rel, decodeImage(output.bytes), settings);
     sidecars.push({

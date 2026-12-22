@@ -119,7 +119,7 @@ function collisionError(
     second,
     entries[second]!,
     new InputError(
-      `it writes ${path}, which entry ${first + 1} (${entries[first]!.run}) also writes; ` +
+      `its writes conflict at ${path} with entry ${first + 1} (${entries[first]!.run}); ` +
         "pick one of them alone",
     ),
   );
@@ -357,6 +357,7 @@ async function runBatch(entries: BatchEntry[], ctx: RunContext): Promise<Outcome
   const usage: UsageInput = {
     prompt: ctx.prompt,
     ...(ctx.extensions && { registry: ctx.extensions }),
+    ...(ctx.settings.audio && { audio: ctx.settings.audio }),
     ...(ctx.settings.contentCredentials && { contentCredentials: ctx.settings.contentCredentials }),
     stateDir: ctx.settings.stateDir,
     configDir: ctx.settings.configDir,

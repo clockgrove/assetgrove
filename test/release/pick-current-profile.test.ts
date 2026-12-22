@@ -11,7 +11,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { before, test } from "node:test";
+import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { encodePng } from "../../src/image/raster.ts";
 import { withSettingsLoudness } from "../../src/audio/profile.ts";
@@ -28,6 +28,7 @@ import { pickBatchCommand } from "../../src/commands/pick-batch.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
 import { approve, useAttended, confirmationsDir } from "../fixtures/env.ts";
+import { audioProject, cleanAudioProjects, stageAudio } from "../fixtures/audio-project.ts";
 import { bareGitTarget, gitTarget } from "../fixtures/git.ts";
 import { PALETTE, drawSubject, writeStyleBible } from "../fixtures/synthetic.ts";
 
@@ -320,3 +321,77 @@ test("a directory at the media path or a file at its parent stops a batch before
   }
   assert.deepEqual(asked, []);
 });
+
+after(cleanAudioProjects);
+
+for (const format of ["aac", "vorbis"]) {
+  test(`pick checks ${format} delivery before asking`, async () => {
+    const { ctx, asked } = attended();
+    const p = await audioProject({ delivery: { formats: ["wav", format] } });
+    const spec = await p.spec({ kind: "sfx", assetId: "tick", brief: "a tick", maxDurationS: 1 });
+    const run = (await stageAudio(p, spec))["runDir"];
+    if (format === "aac") ctx.settings.audio = { ffmpeg: join(dir, "missing-ffmpeg") };
+    else
+      await writeFile(
+        join(p.target, ".gitattributes"),
+        "*.wav filter=lfs diff=lfs merge=lfs -text\n",
+      );
+    const result = await runCommand(pickCommand, { run, target: p.target, candidate: "c1" }, ctx);
+    assert.deepEqual(asked, []);
+    assert.equal(
+      result.error?.code,
+      format === "aac" ? "command_refused" : "lfs_required",
+      result.error?.message,
+    );
+  });
+}
+
+for (const fault of ["undeclared", "stale"]) {
+  test(`pick refuses two ${fault} candidates before asking`, async () => {
+    const run = join(dir, fault);
+    await cp(runDir, run, { recursive: true });
+    const file = join(run, "run.json");
+    const staged = JSON.parse(await readFile(file, "utf8"));
+    const first = staged.candidates[0];
+    if (fault === "undeclared") first.provenance.digitalSourceType = fault;
+    else await writeFile(join(run, first.file), "changed");
+    staged.candidates.push({ ...first, id: "c2" });
+    await writeFile(file, JSON.stringify(staged));
+    const { ctx, asked } = attended();
+    const prompt = {
+      ...ctx.prompt,
+      choose: async () => {
+        asked.push("choice");
+        return "c1";
+      },
+    };
+    const result = await runCommand(
+      pickCommand,
+      { run, target: await target(`into-${fault}`) },
+      { ...ctx, prompt },
+    );
+    assert.deepEqual(asked, []);
+    assert.equal(result.error?.code, "invalid_input", result.error?.message);
+  });
+}
+
+for (const fault of ["candidate path", "library card", "library review", "planned parent"]) {
+  test(`pick checks the ${fault} conflict before asking`, async () => {
+    const value = profile("{{output.clips?}}");
+    if (fault === "candidate path") value.layout.media = "props/{{run.candidateId}}.glb";
+    if (fault === "library card") value.layout.manifest = "props/bench/bench.md";
+    if (fault === "library review") value.layout.manifest = "props/bench/bench.review.json";
+    if (fault === "planned parent") value.layout.manifest = "props/bench/bench.glb/manifest.json";
+    const into = await target(fault, value);
+    if (fault === "candidate path") await mkdir(join(into, "props/c1.glb"), { recursive: true });
+    const entry = { run: runDir, candidate: "c1", target: into };
+    const { ctx, asked } = attended();
+    for (const result of [
+      await runCommand(pickCommand, entry, ctx),
+      await runCommand(pickBatchCommand, { entries: [entry] }, ctx),
+    ]) {
+      assert.deepEqual(asked, []);
+      assert.equal(result.error?.code, "invalid_input", result.error?.message);
+    }
+  });
+}

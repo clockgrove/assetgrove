@@ -402,7 +402,9 @@ Delegation answers a confirmation by the agent's own call, for the scopes in `de
 
 ### Pick checks and previews
 
-Before asking, pick checks the effective profile’s hand-off presets, extensions, required settings and target for every entry. A preset lists its unconditional tool dependencies in `requiredTools` so pick can check their executable settings without running them. This avoids saving a choice that cannot be used. If a later step fails, the same unchanged request can reuse its saved choice.
+Before asking, pick checks each entry’s profile, presets, extensions, settings and target. At least one candidate must pass the checks possible before a choice, including integrity, licensing and known destinations. Those paths include renditions and library files. A file cannot also be a directory, even across batch entries.
+
+Presets declare unconditional tools in `requiredTools` and can use `toolsForPick` for dependencies determined by options, the candidate and existing target files. Pick resolves executables without running them, including FFmpeg for AAC. This avoids saving an unusable choice. If a later step fails, the unchanged request can reuse its saved choice.
 
 The agent sends run previews before asking, including the staged master for a sound. Assetgrove cannot know what reached the person. The terminal prints paths, and the form names files in the run previews. Even when the names overflow, the form says to ask for any missing previews.
 

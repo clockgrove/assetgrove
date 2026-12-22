@@ -41,6 +41,8 @@ export function audioDelivery(profile: TargetProfile): AudioDelivery {
   };
 }
 
+export const RENDITION_EXTENSION = { vorbis: "ogg", aac: "m4a", opus: "opus" } as const;
+
 /** An encoder as a rendition records it. */
 export interface RenditionEncoder {
   name: string;
@@ -91,7 +93,7 @@ export async function makeRenditions(
       const quality = OGG_QUALITY.default;
       out.push({
         format,
-        extension: "ogg",
+        extension: RENDITION_EXTENSION[format],
         mediaType: OGG_MEDIA_TYPE,
         codec: "vorbis",
         bytes: await encodeOgg(master, quality, serialOf(master)),
@@ -115,7 +117,7 @@ export async function makeRenditions(
       const { bitrate } = AAC_DEFAULTS;
       out.push({
         format,
-        extension: "m4a",
+        extension: RENDITION_EXTENSION[format],
         mediaType: AAC_MEDIA_TYPE,
         codec: "aac",
         bytes: made.bytes,
@@ -138,7 +140,7 @@ export async function makeRenditions(
     const made = await encodeOpus(master, { bitrate, serial: serialOf(master) });
     out.push({
       format,
-      extension: "opus",
+      extension: RENDITION_EXTENSION[format],
       mediaType: OGG_MEDIA_TYPE,
       codec: "opus",
       bytes: made.bytes,

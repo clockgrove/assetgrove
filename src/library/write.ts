@@ -383,6 +383,34 @@ export async function recheckLibraryWrite(plan: LibraryPlan): Promise<void> {
   checkVersions(review?.versions ?? [], plan.assetId, plan.expects);
 }
 
+export function libraryDestinations(input: {
+  profile: TargetProfile;
+  spec: AssetSpec;
+  targetDir: string;
+  mediaPath: string;
+}) {
+  const config = libraryConfig(input.profile, input.targetDir);
+  const assetId = assetIdOf(input.spec);
+  if (assetId === "" || assetId === "." || assetId === ".." || /[/\\\0]/.test(assetId)) {
+    throw new InputError(`asset id "${assetId}" is not a plain name`);
+  }
+  if ((RESERVED_IDS as readonly string[]).includes(assetId.toLowerCase())) {
+    throw new AssetIdError(
+      "asset_id_reserved",
+      `asset id "${assetId}" is reserved by the library (${RESERVED_IDS.join(", ")}); choose another`,
+    );
+  }
+  const dir = dirname(resolve(input.mediaPath));
+  if (!within(config.root, dir)) {
+    throw new InputError(
+      `the media ${input.mediaPath} lies outside the library root ${config.root} (library.root)`,
+    );
+  }
+  const cardPath = join(dir, `${assetId}.md`);
+  const reviewPath = join(dir, `${assetId}.review.json`);
+  return { config, assetId, dir, cardPath, reviewPath };
+}
+
 /**
  * Checks a hand-off's library write before anything is written: the asset id is not reserved
  * (exit 2 `asset_id_reserved`) and not carded at another path (exit 2 `asset_conflict`), the
@@ -416,23 +444,7 @@ export async function prepareLibraryWrite(input: {
    */
   sources?: Array<{ relation: "derived-from"; path: string; sha256: string }>;
 }): Promise<LibraryPlan> {
-  const config = libraryConfig(input.profile, input.targetDir);
-  const assetId = assetIdOf(input.spec);
-  if (assetId === "" || assetId === "." || assetId === ".." || /[/\\\0]/.test(assetId)) {
-    throw new InputError(`asset id "${assetId}" is not a plain name`);
-  }
-  if ((RESERVED_IDS as readonly string[]).includes(assetId.toLowerCase())) {
-    throw new AssetIdError(
-      "asset_id_reserved",
-      `asset id "${assetId}" is reserved by the library (${RESERVED_IDS.join(", ")}); choose another`,
-    );
-  }
-  const dir = dirname(resolve(input.mediaPath));
-  if (!within(config.root, dir)) {
-    throw new InputError(
-      `the media ${input.mediaPath} lies outside the library root ${config.root} (library.root)`,
-    );
-  }
+  const { config, assetId, dir, cardPath, reviewPath } = libraryDestinations(input);
   const cards = scanCards(config.root);
   const resource = basename(resolve(input.mediaPath));
   const elsewhere = cards.find(
@@ -447,8 +459,6 @@ export async function prepareLibraryWrite(input: {
       `asset id "${assetId}" is already carded for ${at}; asset ids are unique per game`,
     );
   }
-  const cardPath = join(dir, `${assetId}.md`);
-  const reviewPath = join(dir, `${assetId}.review.json`);
   const existingCard = await readOwnCard(cardPath, config.root, dir);
   const vocabulary = checkedVocabulary(input.targetDir);
   if (!existingCard && input.spec.fields?.["tags"] !== undefined)

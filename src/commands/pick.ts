@@ -40,7 +40,7 @@ import { refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 
 /** The loaded presets and settings for hand-off checks and the replacement usage scan. */
-export interface UsageInput extends Pick<RunContext["settings"], "contentCredentials"> {
+export interface UsageInput extends Pick<RunContext["settings"], "contentCredentials" | "audio"> {
   registry?: PresetRegistry;
   prompt?: RunContext["prompt"];
   stateDir: string;
@@ -362,16 +362,14 @@ export async function planPick(
       (duplicates.length === 0 || args.duplicate === "keep-separate")
     ) {
       if (!candidates.length) throw new InputError(`run ${run.runId} has no QA-passing candidates`);
-      const candidate = candidates.length === 1 ? candidates[0] : undefined;
-      if (candidate && !verified.has(candidate.id))
-        throw new InputError(`staged file ${candidate.file} changed since it was staged`);
       return preflightPick(
         profile,
-        run.spec,
+        run,
         resolve(target),
         usageInput,
         usageInput.registry,
         candidates,
+        verified,
         runDir,
       );
     }
@@ -604,6 +602,7 @@ A human runs pick; agents never do.`,
         {
           ...(ctx.extensions && { registry: ctx.extensions }),
           prompt: ctx.prompt,
+          ...(ctx.settings.audio && { audio: ctx.settings.audio }),
           ...(ctx.settings.contentCredentials && {
             contentCredentials: ctx.settings.contentCredentials,
           }),
