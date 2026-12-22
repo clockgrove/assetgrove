@@ -23,7 +23,7 @@ import type { PlannedCall } from "../generators/generator.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import jpeg from "jpeg-js";
-import { decodeImage, encodePng } from "../image/raster.ts";
+import { decodeImage, encodeReferencePng, encodePng } from "../image/raster.ts";
 import { loadSourceReference, regionFields, splitImageArg } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
@@ -179,7 +179,7 @@ export function sentFrame(
     sha256: sha256(bytes),
     encoding,
   });
-  const png = encodePng(raster);
+  const png = encodeReferencePng(raster);
   if (fits(png))
     return frame(png, "image/png", { format: "png", width: raster.width, height: raster.height });
   const original = raster;

@@ -66,27 +66,44 @@ export function decodePngWithAlpha(bytes: Uint8Array): { raster: Raster; alpha: 
   };
 }
 
-function writePng(r: Raster, model: boolean): Uint8Array {
+function rgbaPng(r: Raster): PNG {
   const png = new PNG({ width: r.width, height: r.height, colorType: 6, inputColorType: 6 });
   png.data.set(r.data);
-  return new Uint8Array(
-    PNG.sync.write(png, {
-      colorType: 6,
-      inputColorType: 6,
-      deflateStrategy: constants.Z_DEFAULT_STRATEGY,
-      ...(model ? { filterType: 0, deflateLevel: 1 } : { deflateLevel: 9 }),
-    }),
-  );
+  return png;
 }
 
 /** Deterministic 8-bit RGBA with pngjs's adaptive row filters. */
 export function encodePng(r: Raster): Uint8Array {
-  return writePng(r, false);
+  const png = rgbaPng(r);
+  const compressed = PNG.sync.write(png, {
+    deflateLevel: 9,
+    deflateStrategy: constants.Z_DEFAULT_STRATEGY,
+  });
+  // Sparse pixels can compress much better with pngjs's default run-length strategy.
+  const reference = PNG.sync.write(png);
+  return new Uint8Array(compressed.length <= 1.25 * reference.length ? compressed : reference);
+}
+
+/** Preserve the original unfiltered PNG bytes hashed into paid reference call keys. */
+export function encodeReferencePng(r: Raster): Uint8Array {
+  return new Uint8Array(
+    PNG.sync.write(rgbaPng(r), {
+      filterType: 0,
+      deflateLevel: 9,
+      deflateStrategy: constants.Z_RLE,
+    }),
+  );
 }
 
 /** Model inputs keep the fast, unfiltered encoding because call journals hash these bytes. */
 export function encodeModelPng(r: Raster): Uint8Array {
-  return writePng(r, true);
+  return new Uint8Array(
+    PNG.sync.write(rgbaPng(r), {
+      filterType: 0,
+      deflateLevel: 1,
+      deflateStrategy: constants.Z_DEFAULT_STRATEGY,
+    }),
+  );
 }
 
 /** The opaque bounding box (alpha > 0), or undefined when nothing is opaque. */
