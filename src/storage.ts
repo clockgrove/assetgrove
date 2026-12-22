@@ -875,8 +875,6 @@ export function storeCredentialSource(name: string, auth: StoreAuth, env?: Env):
   };
 }
 
-export { storeCredentialSource as keysCredentialSource };
-
 let testAdapters: StoreAdapter[] = [];
 
 /** Makes every store open register `adapters` last, replacing the built-in one of a scheme; returns the restore. Tests only (src/testing/storage.ts). */

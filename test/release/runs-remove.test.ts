@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { createS3Adapter } from "@clockgrove/grovestore";
 import { sha256Hex } from "../../src/library/canonical.ts";
+import { inventory } from "../../src/runs/inventory.ts";
 import { removeRuns } from "../../src/runs/remove.ts";
 import { pushRun } from "../../src/runs/archive.ts";
 import { EMPTY_STORAGE, resolveRunStores } from "../../src/storage.ts";
@@ -62,6 +63,33 @@ function archive(t: TestContext) {
   };
   return { options, fake, record, locked, shared, run, key, forbidDelete };
 }
+
+test("archive discovery uses the named AWS profile for sibling prefixes and run objects", async (t) => {
+  const { options, run } = archive(t);
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "profile-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "credentials");
+  writeFileSync(
+    path,
+    `[archive]
+aws_access_key_id=ID
+aws_secret_access_key=${SECRET}
+`,
+  );
+  process.env["AWS_SHARED_CREDENTIALS_FILE"] = path;
+  t.after(() => delete process.env["AWS_SHARED_CREDENTIALS_FILE"]);
+  const auth = { kind: "profile" as const, env: { profile: "ARCHIVE_PROFILE" } };
+  const archiveStore = { ...options.settings.stores.archive, auth };
+  const { runs } = await inventory({
+    ...options,
+    env: { ARCHIVE_PROFILE: "archive" },
+    settings: { ...options.settings, stores: { archive: archiveStore } },
+  });
+  assert.deepEqual(
+    runs.map((r) => r.summary.runId),
+    [run],
+  );
+});
 
 test("versioned run removal keeps locked objects and media newly referenced during confirmation", async (t) => {
   const { options, fake, record, locked, shared, run, key } = archive(t);
