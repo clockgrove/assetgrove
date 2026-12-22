@@ -40,6 +40,8 @@ test("op, recipe and import turn an orientation 6 JPEG clockwise before processi
     const out = join(dir, command + ".png");
     const run = await cli([command, step, path, "--out", out]);
     assert.equal(run.code, 0, run.stderr + run.stdout);
+    const provenance = JSON.parse(await readFile(`${out}.provenance.json`, "utf8"));
+    assert.notEqual(provenance.steps[0].engine.version, "1.1.0");
     const image = decodeImage(await readFile(out));
     assert.deepEqual([image.width, image.height], [32, 48]);
     assert.deepEqual(getPixel(image, 16, 12), getPixel(decodeImage(sheet), 12, 15));
