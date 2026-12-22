@@ -6,7 +6,7 @@ import { exactMatches } from "../library/exact.ts";
 import type { ExactMatch } from "../library/exact.ts";
 import { InputError } from "../errors.ts";
 import { shownTerms, shownTermsText, termsLines } from "../origin.ts";
-import { pick, preflightPick } from "../handoff.ts";
+import { pick, plannedMedia, preflightPick } from "../handoff.ts";
 import {
   ProfileChangedError,
   pickProfile,
@@ -241,7 +241,18 @@ export async function planPick(
       const shown = shownTerms(c.provenance?.origin);
       return shown === undefined ? [] : [{ candidate: c.id, ...shown }];
     });
-  const working = selected === undefined ? current.working : undefined;
+  // The file this pick replaces is the one at its destination, which may have no card yet. The write
+  // compares the same path.
+  const destinations = new Set(
+    candidates.map((c) => plannedMedia(profile, run, c, resolve(target))),
+  );
+  const [destination] = destinations;
+  const working =
+    selected !== undefined
+      ? undefined
+      : destinations.size === 1 && destination !== undefined
+        ? await workingMedia(resolve(target), destination)
+        : current.working;
   const body = {
     command: "pick",
     run: runDir,

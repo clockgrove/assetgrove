@@ -1071,6 +1071,33 @@ function knownPath(render: () => string | undefined): string | undefined {
   }
 }
 
+/**
+ * The absolute path a pick of `candidate` writes its media to, or undefined when the layout needs a
+ * value only the rendered output has. The write checks the path itself.
+ */
+export function plannedMedia(
+  profile: TargetProfile,
+  run: Pick<RunRecord, "runId" | "spec" | "bibleVersion">,
+  candidate: StagedCandidate,
+  targetDir: string,
+): string | undefined {
+  const context = {
+    spec: { ...run.spec.fields, ...run.spec },
+    profile: {
+      ...profile.values,
+      name: profile.name,
+      license: candidate.provenance?.license ?? profile.license,
+      style: profile.style,
+    },
+    bible: { version: run.bibleVersion },
+    run: { runId: run.runId, candidateId: candidate.id },
+    output: { extension: candidate.extension, mediaType: candidate.mediaType },
+  };
+  const { media } = layoutFor(profile, run.spec);
+  const rel = knownPath(() => renderString(media, context, "layout.media"));
+  return rel === undefined ? undefined : resolve(targetDir, rel);
+}
+
 /** Check the hand-off without writing, asking for command approval or creating a signer. */
 export async function preflightPick(
   profile: TargetProfile,

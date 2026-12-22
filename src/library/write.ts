@@ -17,7 +17,7 @@ import {
  */
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -617,13 +617,13 @@ export async function workingMedia(
   targetDir: string,
   media: string,
 ): Promise<WorkingMedia | undefined> {
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await readFile(media));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+  // Nothing to lose where no file is. The hand-off's own checks refuse a folder in the way.
+  const stats = await stat(media).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return undefined;
     throw error;
-  }
+  });
+  if (!stats?.isFile()) return undefined;
+  const bytes = new Uint8Array(await readFile(media));
   const pointer = parseLfsPointer(bytes);
   const sha256 = pointer?.oid ?? sha256Hex(bytes);
   return {
