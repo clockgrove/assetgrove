@@ -449,7 +449,7 @@ test("pick checks a required tool setting only for an applicable preset without 
   const check = () =>
     preflightPick(
       profile,
-      spec,
+      { runId: "r1", spec, bibleVersion: "synthetic-1" },
       targetDir,
       loadSettings(),
       { ...registry, tools: declared },
@@ -465,6 +465,7 @@ test("pick checks a required tool setting only for an applicable preset without 
           provenance,
         },
       ],
+      new Set(["c1"]),
       targetDir,
     );
   await assert.rejects(check(), { code: "command_refused" });

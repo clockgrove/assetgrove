@@ -113,13 +113,15 @@ async function forEntry<T>(i: number, entry: BatchEntry, step: () => Promise<T>)
 
 function collisionError(
   entries: readonly BatchEntry[],
-  { first, second, path }: BatchCollision,
+  { first, second, path, parentConflict }: BatchCollision,
 ): EntryError {
   return new EntryError(
     second,
     entries[second]!,
     new InputError(
-      `its writes conflict at ${path} with entry ${first + 1} (${entries[first]!.run}); ` +
+      (parentConflict
+        ? `it conflicts with entry ${first + 1} (${entries[first]!.run}) because ${path} would be both a file and a directory; `
+        : `it writes ${path}, which entry ${first + 1} (${entries[first]!.run}) also writes; `) +
         "pick one of them alone",
     ),
   );

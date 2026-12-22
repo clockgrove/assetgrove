@@ -362,8 +362,9 @@ export function checkPreparedWrites(prepared: readonly PreparedTargetWrite[]): v
   );
 }
 
-/** Two of a batch's picks that reach one file: their indexes in the batch and the file. */
+/** Two picks that need the same path as files or as a file and a directory. */
 export interface BatchCollision {
+  parentConflict?: true;
   first: number;
   second: number;
   path: string;
@@ -393,13 +394,16 @@ export function checkBatchPaths(
   for (const { index, paths } of entries)
     for (const path of paths) {
       const key = realOf(path).toLowerCase();
-      const other = files.get(key) ?? folders.get(key);
+      const other = files.get(key);
       if (other !== undefined && other !== index) return { first: other, second: index, path };
+      const child = folders.get(key);
+      if (child !== undefined && child !== index)
+        return { first: child, second: index, path, parentConflict: true };
       files.set(key, index);
       for (let dir = dirname(key); dir !== dirname(dir); dir = dirname(dir)) {
         const parent = files.get(dir);
         if (parent !== undefined && parent !== index)
-          return { first: parent, second: index, path: dir };
+          return { first: parent, second: index, path: dir, parentConflict: true };
         folders.set(dir, index);
       }
     }
@@ -1042,7 +1046,7 @@ function knownPath(render: () => string | undefined): string | undefined {
 /** Check the hand-off without writing, asking for command approval or creating a signer. */
 export async function preflightPick(
   profile: TargetProfile,
-  run: RunRecord,
+  run: Pick<RunRecord, "runId" | "spec" | "bibleVersion">,
   targetDir: string,
   settings: Pick<
     ApprovalGate["settings"],
