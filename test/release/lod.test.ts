@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cli } from "../../src/testing/cli.ts";
 import { pick } from "../../src/handoff.ts";
 import { InputError } from "../../src/errors.ts";
 import { parseCard } from "../../src/library/card.ts";
@@ -588,6 +589,27 @@ test("lod --model takes a record of no call alone once it declares the source ty
       [card.data["bible"], (card.data["origin"] as Doc).digitalSourceType],
       ["none", human],
     );
+  }
+});
+
+test("1329-2 lod records IPTC codes and URIs as URIs and refuses unknown codes", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "assetgrove-lod-cli-"));
+  const record = join(dir, "record.json");
+  await writeFile(join(dir, "model.glb"), lodModel());
+  await writeFile(join(dir, "spec.json"), JSON.stringify(spec));
+  await writeFile(join(dir, "profile.json"), JSON.stringify(profile()));
+  const uri = DIGITAL_SOURCE_TYPES.human;
+  for (const digitalSourceType of ["unknown", "digitalCreation", uri]) {
+    await writeFile(record, JSON.stringify({ calls: [], digitalSourceType }));
+    const r = await cli([
+      ...["lod", "--model", join(dir, "model.glb"), "--provenance", record],
+      ...["--spec", join(dir, "spec.json"), "--profile", join(dir, "profile.json")],
+      ...["--runs", dir, "--json"],
+    ]);
+    assert.equal(r.code, digitalSourceType === "unknown" ? 2 : 0, r.stdout + r.stderr);
+    if (r.code === 0)
+      assert.equal(JSON.parse(r.stdout)["candidates"][0].provenance.digitalSourceType, uri);
+    else assert.equal(JSON.parse(r.stdout)["error"].code, "invalid_input");
   }
 });
 
