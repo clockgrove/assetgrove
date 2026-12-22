@@ -1,9 +1,9 @@
 /**
- * The undo journal of a write that must leave every file as it was when it fails (`library adopt`,
- * docs/library.md): each file is read before it is first written, then written through a link for adoption
- * or over it for a regular pick, and `restore` puts back each file written: its earlier bytes and
- * permission bits, its removal (with the folders made for it) when it was new, or the
- * symbolic link it was.
+ * The undo journal of a hand-off that must leave every file as it was when it fails
+ * (docs/library.md): each file is read before it is first written, then, for adopt, written through any
+ * symbolic link to its real path, and `restore` puts back each file written: its earlier bytes and
+ * permission bits, its removal (with the folders made for it) when it was new, or the symbolic
+ * link it was.
  */
 import {
   chmod,
@@ -142,7 +142,7 @@ export class WriteJournal {
     this.order.push(snapshot);
   }
 
-  /** Writes `content` to `path`'s real path (a link stays a link), read first when it was not. */
+  /** Writes `content` to the recorded destination, read first when it was not. */
   async write(path: string, content: string | Uint8Array): Promise<void> {
     const snapshot = await this.take(path);
     if (!this.order.includes(snapshot)) this.order.push(snapshot);

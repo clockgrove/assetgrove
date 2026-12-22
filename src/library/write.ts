@@ -29,6 +29,7 @@ import {
   resolve,
   sep,
 } from "node:path";
+import { committedMedia } from "../gitlfs.ts";
 import { InputError } from "../errors.ts";
 import type { AssetSpec, ConfirmationRecord, Provenance, TargetProfile } from "../types.ts";
 import { sha256Hex } from "./canonical.ts";
@@ -223,7 +224,10 @@ export interface UnreadableRecord {
 }
 
 /** Every card under the library root, and the cards there that do not parse. */
-export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: UnreadableRecord[] } {
+export function scanLibrary(
+  root: string,
+  onReview?: (id: string, dir: string) => void,
+): { cards: FoundCard[]; unreadable: UnreadableRecord[] } {
   const found: FoundCard[] = [];
   const unreadable: UnreadableRecord[] = [];
   const walk = (dir: string): void => {
@@ -239,7 +243,10 @@ export function scanLibrary(root: string): { cards: FoundCard[]; unreadable: Unr
         if (!SKIP_DIR(entry.name)) walk(path);
         continue;
       }
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      if (!entry.isFile()) continue;
+      if (entry.name.endsWith(".review.json"))
+        onReview?.(entry.name.slice(0, -".review.json".length), dir);
+      if (!entry.name.endsWith(".md")) continue;
       if (entry.name === "index.md" || entry.name === "log.md") continue;
       let text: string;
       try {
@@ -378,11 +385,31 @@ function checkVersions(
   }
 }
 
+/** Uppercasing after lowering also unifies final sigma and the two forms of sharp S. */
+export function assetIdKey(id: string): string {
+  return id.toLowerCase().toUpperCase();
+}
+
+function cardsForWrite(root: string, assetId: string): FoundCard[] {
+  const key = assetIdKey(assetId);
+  function check(id: string, dir: string) {
+    if (id !== assetId && assetIdKey(id) === key)
+      throw new AssetIdError(
+        "asset_conflict",
+        `asset id "${assetId}" differs only by case from "${id}" in ${dir}`,
+      );
+  }
+  const { cards } = scanLibrary(root, check);
+  for (const card of cards) check(card.id, card.dir);
+  return cards;
+}
+
 /**
  * Checks the plan's versions again against the review record as it is now; the caller holds the
  * library write lock, so a pick prepared before another committed cannot replace the same version.
  */
 export async function recheckLibraryWrite(plan: LibraryPlan): Promise<void> {
+  cardsForWrite(plan.config.root, plan.assetId);
   const review = await readOwnReview(plan.reviewPath, plan.config.root, plan.dir, undefined);
   checkVersions(review?.versions ?? [], plan.assetId, plan.expects);
 }
@@ -449,7 +476,7 @@ export async function prepareLibraryWrite(input: {
   sources?: Array<{ relation: "derived-from"; path: string; sha256: string }>;
 }): Promise<LibraryPlan> {
   const { config, assetId, dir, cardPath, reviewPath } = libraryDestinations(input);
-  const cards = scanCards(config.root);
+  const cards = cardsForWrite(config.root, assetId);
   const resource = basename(resolve(input.mediaPath));
   const elsewhere = cards.find(
     (card) =>
@@ -574,8 +601,36 @@ export interface CurrentVersion {
   candidate?: string;
   /** Whether the working media differs from the card's `lock.sha256`. */
   outsideChange: boolean;
+  working?: WorkingMedia;
   /** The absolute path of the card's resource, when the card has one. */
   media?: string;
+}
+
+interface WorkingMedia {
+  path: string;
+  sha256: string;
+  uncommitted: boolean;
+}
+
+/** Capture the bytes and recovery status together so a confirmation covers both. */
+export async function workingMedia(
+  targetDir: string,
+  media: string,
+): Promise<WorkingMedia | undefined> {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFile(media));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+  const pointer = parseLfsPointer(bytes);
+  const sha256 = pointer?.oid ?? sha256Hex(bytes);
+  return {
+    path: relative(targetDir, media).split(sep).join("/"),
+    sha256,
+    uncommitted: !committedMedia(media, bytes, sha256, pointer?.size ?? bytes.length),
+  };
 }
 
 /** The current version of a spec's asset in a target's library, read without writing. */
@@ -586,7 +641,7 @@ export async function currentVersion(
 ): Promise<CurrentVersion> {
   const config = libraryConfig(profile, targetDir);
   const assetId = assetIdOf(spec);
-  const card = scanCards(config.root).find((c) => c.id === assetId);
+  const card = cardsForWrite(config.root, assetId).find((c) => c.id === assetId);
   if (!card) return { assetId, outsideChange: false };
   const review = await readOwnReview(
     join(card.dir, `${assetId}.review.json`),
@@ -595,21 +650,12 @@ export async function currentVersion(
     undefined,
   );
   const versions = review?.versions ?? [];
-  let outsideChange = false;
-  if (card.resource !== undefined && card.sha256 !== undefined) {
-    const media = resolve(card.dir, card.resource);
-    if (within(config.root, media)) {
-      let bytes: Uint8Array | undefined;
-      try {
-        bytes = new Uint8Array(await readFile(media));
-      } catch {
-        bytes = undefined;
-      }
-      // A Git LFS pointer counts as present: its oid stands for the bytes (design section 1).
-      const held = bytes && (parseLfsPointer(bytes)?.oid ?? sha256Hex(bytes));
-      outsideChange = held !== card.sha256;
-    }
-  }
+  const media = card.resource === undefined ? undefined : resolve(card.dir, card.resource);
+  const working =
+    media !== undefined && within(config.root, media)
+      ? await workingMedia(targetDir, media)
+      : undefined;
+  const outsideChange = card.sha256 !== undefined && working?.sha256 !== card.sha256;
   const last = versions.at(-1);
   const sha256 = last?.sha256;
   return {
@@ -619,6 +665,7 @@ export async function currentVersion(
     ...(last?.candidate !== undefined && { candidate: last.candidate }),
     ...(review !== undefined && { head: recordHead(review) }),
     outsideChange,
+    ...(working !== undefined && { working }),
     ...(card.resource !== undefined && { media: resolve(card.dir, card.resource) }),
   };
 }

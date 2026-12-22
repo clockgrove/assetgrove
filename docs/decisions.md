@@ -285,6 +285,10 @@ Every record Assetgrove writes beside media also carries `binding`: `mediaSha256
 
 **Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
 
+### Source declarations for 3D models
+
+The mark and the provenance must agree when a pick reads the model back. So `lod`, `rig` and `look-dev` accept an IPTC short code such as `digitalCreation` or its full URI in `digitalSourceType` and record the URI. An unknown value exits 2 at input.
+
 ### The exact provenance checks, and what no check can catch
 
 A record with no calls is refused, bound or not, when the mark records calls, or when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, because a new record would drop them and their grant.
@@ -430,6 +434,14 @@ Presets declare unconditional tools in `requiredTools` and can use `toolsForPick
 
 The agent sends run previews before asking, including the staged master for a sound. Assetgrove cannot know what reached the person. The terminal prints paths, and the form names files in the run previews. Even when the names overflow, the form says to ask for any missing previews.
 
+### A failed hand-off check leaves the target intact
+
+A pick checks files after writing them, so a failed check could otherwise destroy a working version. Under the library lock, the pick saves each destination before replacing it. On failure it removes new files and restores previous ones, including changes to Git ignore rules. Validator rejection still records the version for review.
+
+To keep picks portable, cards and review records reserve their ids across Unicode case variants. Different ids cannot share a media destination. A replacement confirmation names the working file if Git cannot find its bytes or their LFS pointer in reachable local commits. A staged copy alone can disappear on the next `git add`. The confirmation binds the path, working hash and warning so a later edit requires a new decision.
+
+An interrupted hand-off can leave files without any library record. So `library check` also looks for media without cards and manifests or provenance without media using the profile's layout. Recorded sidecars distinguish auxiliary files from dotted asset ids. A media hash or resource path identifies a pair when layout fields cannot.
+
 ### The MCP confirmation form
 
 The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequired` with a `requestState` sealed by `createRequestStateCodec`. On re-entry the command runs again from its free plan; another digest or other arguments exit 2 `plan_changed`.
@@ -440,7 +452,7 @@ The MCP form uses the SDK's multi-round-trip flow: the tool returns `inputRequir
 
 ### A confirmation form shows typed fields whole
 
-The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, so ids, hashes, paths and URIs are left out by construction. Text is only control-character-escaped, never cut or filtered: filtering free text deletes real words ("Labels: pose:idle, facing left" would lose "pose:idle").
+The form is built from the request's typed fields: `question`, `facts`, `terms`, `points` and each preview's caption and file name. Builders fill them with words a person reads, omitting ids, hashes, paths and URIs unless needed for the choice, as with the file a replacement may lose. Text is only control-character-escaped, never cut or filtered: filtering free text deletes real words ("Labels: pose:idle, facing left" would lose "pose:idle").
 
 - `formLines` shows whole lines only, in the order question, facts, terms, points, previews, within `FORM_MAX_LINES` (6) and `FORM_MAX_CHARS` (480) so it reads on a phone. The question is never cut.
 - Lines that do not fit are neither folded nor truncated. The form's last line says how many more there are and that the tool's result lists them, and the result carries `formUnshown: string[]` with those lines.
@@ -1004,6 +1016,10 @@ A GLB can omit fallback geometry or images when an extension is required. Only p
 
 The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
 
+### A supplied model keeps its original bytes
+
+`stage-source` reads a self-contained `.glb` with the existing model checks and renders turntable views for review. It stages the input bytes because writing a decoded scene back can lose attachment nodes, extras and extensions. For a direct pick, hand-off adds metadata and skips profile compression to preserve these bytes. A supplied prop can animate nodes, so its manifest clips come from the model even though generation makes static props. Size and rig mismatches call for a corrected spec, profile or file. Import never changes the model to fit.
+
 ### Characters are real-time 3D
 
 Characters are rigged real-time 3D models with an animation clip per family. Zoom, lighting and camera come from the game's renderer, and a new animation is a clip on the same rig rather than new art. The 2D path serves props, terrain, effects, UI and targets that use sprites.
@@ -1260,7 +1276,7 @@ The marking module (`src/metadata.ts`) writes the IPTC digital source type and m
 | KTX2            | `ktx-parse`: the XMP packet under the key-value entry `XMP` | `ktx-parse`                           |
 
 - KTX2 has no second reader that runs in Node without a native binary; the test also checks the level data survives.
-- glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`, so the glTF mark is written at the JSON level.
+- glTF-Transform's `KHRXMP` rewrites the whole file through `WebIO`. To preserve exact numbers and unknown GLB chunks, we mark only JSON with Node's raw number tokens and copy subsequent chunks unchanged.
 - `writeKtx2Container` writes with `ktx-parse` (2.0.0) and then sets each key-value entry's length from its bytes, so an entry of 256 bytes or more reads back whole whatever length the writer put there; `ktx-parse` reads correctly.
 
 [C2PA credentials](#c2pa-content-credentials-on-the-cais-webassembly-sdk) are optional.

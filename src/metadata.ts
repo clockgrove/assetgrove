@@ -3,9 +3,8 @@ import { crc32, inflateSync } from "node:zlib";
 import { read as readKtx2, write as writeKtx2 } from "ktx-parse";
 import type { TransformStep } from "./transform/types.ts";
 import wavefile from "wavefile";
-import { parseGlb, writeGlb } from "./model3d/glb.ts";
+import { parseGlb } from "./model3d/glb.ts";
 import { readVorbisComments, setVorbisComments, vorbisComment } from "./audio/vorbis-comments.ts";
-import type { GltfDocument } from "./model3d/glb.ts";
 
 const { WaveFile } = wavefile;
 
@@ -440,13 +439,21 @@ export function embedGltfDigitalSourceType(
   models?: readonly string[],
   callsSha256?: string,
 ): Gltf {
-  const result = structuredClone(document);
+  return markGltf(structuredClone(document), value, models, callsSha256);
+}
+
+function markGltf(
+  result: Gltf,
+  value: DigitalSourceType,
+  models?: readonly string[],
+  callsSha256?: string,
+): Gltf {
   if (value === "undeclared") return result;
   const extensions = (result.extensions ??= {});
   const old = extensions["KHR_xmp_json_ld"] as
     | { packets?: Record<string, unknown>[]; packet?: number }
     | undefined;
-  const packets = structuredClone(old?.packets ?? []);
+  const packets = old?.packets ?? [];
   const asset = (result.asset ??= { version: "2.0" });
   const assetExtensions = (asset.extensions ??= {});
   const reference = assetExtensions["KHR_xmp_json_ld"] as { packet?: number } | undefined;
@@ -466,7 +473,7 @@ export function embedGltfDigitalSourceType(
       ([key, value]) => key !== "asset" && key !== "extensions" && shared(value),
     )
   ) {
-    packets.push(structuredClone(packets[index] ?? {}));
+    packets.push({ ...packets[index] });
     index = packets.length - 1;
   }
   const packet = packets[index] ?? {};
@@ -487,6 +494,39 @@ export function embedGltfDigitalSourceType(
   assetExtensions["KHR_xmp_json_ld"] = { ...reference, packet: index };
   result.extensionsUsed = [...new Set([...(result.extensionsUsed ?? []), "KHR_xmp_json_ld"])];
   return result;
+}
+
+// Node exposes the original token even when parsing it as a Number loses precision.
+// Only XMP packet references need numeric comparisons during marking.
+function parseMarkableGltf(text: string): Gltf {
+  const json = JSON as JSON & { rawJSON(source: string): unknown };
+  return JSON.parse(text, (key, value: unknown, context?: { source?: string }) => {
+    if (
+      typeof value === "number" &&
+      context?.source !== undefined &&
+      !(key === "packet" && Number.isSafeInteger(value)) &&
+      JSON.stringify(value) !== context.source
+    )
+      return json.rawJSON(context.source);
+    return value;
+  }) as Gltf;
+}
+
+function markGlb(bytes: Uint8Array, value: DigitalSourceType, options: MarkOptions): Uint8Array {
+  parseGlb(bytes);
+  // GLB 2.0 starts with a 12-byte header and an 8-byte JSON chunk header.
+  // Keep all following chunks verbatim, including unrecognised application data.
+  const header = Buffer.from(bytes.subarray(0, 20));
+  const end = 20 + header.readUInt32LE(12);
+  const document = parseMarkableGltf(Buffer.from(bytes.subarray(20, end)).toString("utf8"));
+  const json = Buffer.from(
+    JSON.stringify(markGltf(document, value, options.models, options.callsSha256)),
+  );
+  const padding = Buffer.alloc((4 - (json.length % 4)) % 4, 0x20);
+  const tail = bytes.subarray(end);
+  header.writeUInt32LE(20 + json.length + padding.length + tail.length, 8);
+  header.writeUInt32LE(json.length + padding.length, 12);
+  return Buffer.concat([header, json, padding, tail]);
 }
 
 export function embedDigitalSourceType(
@@ -531,21 +571,10 @@ export function embedDigitalSourceType(
     header.writeUInt32LE(payload.length, 4);
     return Buffer.concat([header, payload]);
   }
-  if (mediaType === "model/gltf-binary") {
-    const glb = parseGlb(bytes);
-    return writeGlb({
-      ...glb,
-      json: embedGltfDigitalSourceType(
-        glb.json,
-        value,
-        models,
-        options.callsSha256,
-      ) as GltfDocument,
-    });
-  }
+  if (mediaType === "model/gltf-binary") return markGlb(bytes, value, options);
   if (mediaType === "model/gltf+json")
     return Buffer.from(
-      `${JSON.stringify(embedGltfDigitalSourceType(JSON.parse(Buffer.from(bytes).toString("utf8")) as Gltf, value, models, options.callsSha256))}\n`,
+      `${JSON.stringify(markGltf(parseMarkableGltf(Buffer.from(bytes).toString("utf8")), value, models, options.callsSha256))}\n`,
     );
   if (mediaType === "image/ktx2") {
     // The container's key-value data holds the XMP packet under `XMP`; ktx-parse is the only

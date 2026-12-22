@@ -405,6 +405,24 @@ test("an unreadable rig template is refused before any provider call", async () 
   assert.equal(record.spentUsd, 0);
 });
 
+test("1329-2 rig records IPTC codes and URIs as URIs and refuses unknown codes", async () => {
+  const w = await world();
+  const model = join(w.dir, "model.glb");
+  const record = join(w.dir, "record.json");
+  await writeFile(model, syntheticQuadruped({ providerRig: true }));
+  const uri = DIGITAL_SOURCE_TYPES.human;
+  for (const digitalSourceType of ["unknown", "digitalCreation", uri]) {
+    await writeFile(record, JSON.stringify({ calls: [], digitalSourceType }));
+    const r = await cli([
+      ...["rig", "--model", model, "--provenance", record],
+      ...["--spec", w.files.spec, "--profile", w.files.profile, "--runs", w.runs, "--json"],
+    ]);
+    assert.equal(r.code, digitalSourceType === "unknown" ? 2 : 0, r.stdout + r.stderr);
+    if (r.code === 0) assert.equal(doc(r)["candidates"][0].provenance.digitalSourceType, uri);
+    else assert.equal(doc(r)["error"].code, "invalid_input");
+  }
+});
+
 test("rig re-rigs a picked model with raised heels; the walk plants them and pick hands it off", async () => {
   const w = await world({ reference: true });
   const model = join(w.dir, "c3.glb");

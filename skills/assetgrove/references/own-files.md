@@ -38,6 +38,7 @@ For a bought door sound: "Found your door creak and its note: from the Old House
 | An Aseprite file | `stage-source` with a `sprite-strip` spec |
 | A finished picture | `stage-source` with a `still` spec, not `import` |
 | A sound (WAV, Ogg, M4A) | `stage-source` with an `sfx`, `ambience` or `music` spec, not `import` ([sound.md](sound.md)) |
+| A `.glb` to keep as a 3D model | `stage-source` with a `character-3d` or `prop-3d` spec |
 | A `.glb` to turn into 2D sprites | `render-sprite`, with a `camera` in the profile |
 | A `.glb` character to re-rig or simplify | `rig`, `lod` ([models-3d.md](models-3d.md)) |
 | A file that may already be in the library | `intake`: free, exact matches only |
@@ -99,6 +100,7 @@ Stages a file the developer has as candidate `c1`: no model call, key or spend. 
 
 - A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
 - A single-frame kind (`still`): a PNG, JPEG, WebP or HEIC. Stages the pixels as drawn, or the [region](commands.md#image-regions)'s, as a PNG.
+- A 3D kind (`character-3d`, `prop-3d`): a self-contained `.glb`. Stages the original bytes. Show the turntable `previews` and measurements in `fields`. A prop can have animated nodes. Leave clips out of its spec.
 - An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH).
 
 An image's canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.

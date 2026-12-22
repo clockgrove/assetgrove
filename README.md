@@ -37,6 +37,8 @@ npm install -D @clockgrove/assetgrove
 echo "node_modules/" >> .gitignore
 ```
 
+**Already have a 3D model?** Skip the provider steps. Use `stage-source --source door.glb` with a `prop-3d` or `character-3d` spec, then review the turntable before picking. [Free quick start](https://github.com/clockgrove/assetgrove/blob/main/docs/quick-start.md#bring-your-own-3d-model).
+
 **2. Declare your provider's limit.** Here, a Vercel AI Gateway key's budget:
 
 ```sh

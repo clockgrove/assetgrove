@@ -15,7 +15,8 @@ import { readMedia } from "./library/lfs.ts";
 import { RUN_FILE, readRun } from "./loop.ts";
 import type { RunRecord, StagedCandidate } from "./loop.ts";
 import { MP4_MEDIA_TYPE } from "./image/mp4.ts";
-import { LOOP_PREVIEW_CHECK } from "./model3d/render.ts";
+import { GLB_MEDIA_TYPE } from "./model3d/glb.ts";
+import { LOOP_PREVIEW_CHECK, TURNTABLE_VIEWS } from "./model3d/render.ts";
 import { imageSize } from "./model3d/scene.ts";
 import { USDZ_MEDIA_TYPE } from "./model3d/usdz.ts";
 import { readRecordPath } from "./paths.ts";
@@ -131,7 +132,7 @@ function comparison(
 /**
  * The previews of a staged run's `candidates` of `asset`, in order, but those `verified` does not
  * hold (their staged bytes changed, so a picture of them may be stale), each one's: its comparison
- * picture, its audio master, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
+ * picture, its audio master, its supplied model’s turntable views, its USDZ, its looping MP4s, each a clip (`<clip>-preview.mp4`)
  * or a prop's turn, and each loop's frames sheet (`<loop>-frames.png`); a look-dev run's
  * (`runKind` is `look-dev`) also each `compare-<view>.png` before/after picture.
  */
@@ -169,6 +170,13 @@ export function stagedPreviews(
     for (const { name, path } of artifacts) {
       if (name === SOURCE_PREVIEW)
         out.push(imagePreview(path, "image", `${asset} ${c.id}`, { candidate: c.id }));
+      if (c.mediaType === GLB_MEDIA_TYPE && c.provenance.sourceFile?.sha256 === c.sha256) {
+        const view = TURNTABLE_VIEWS.find((v) => name === `${v.name}.png`);
+        if (view)
+          out.push(
+            imagePreview(path, "turntable", `${asset} ${c.id} ${view.name}`, { candidate: c.id }),
+          );
+      }
       if (name.endsWith(".usdz"))
         out.push(
           preview(

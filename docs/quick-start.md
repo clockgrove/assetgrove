@@ -8,7 +8,7 @@ You need:
 - Git with Git LFS;
 - Godot 4.7.2 on your `PATH` as `godot`;
 - a game repository with `project.godot` at its root;
-- a Vercel AI Gateway or OpenRouter key, and a Tripo key for 3D, each with a provider-side spend limit.
+- for generation, a Vercel AI Gateway or OpenRouter key, and a Tripo key for 3D, each with a provider-side spend limit.
 
 Run every command in the game repository.
 
@@ -23,6 +23,17 @@ touch node_modules/.gdignore
 ```
 
 This page needs no pack; the optional Godot pack ([launch guide](launch-guide.md#1-versioned-source-everything-lives-in-the-games-repository)) builds Godot resources for strips, tile sets, models and sounds.
+
+### Bring your own 3D model
+
+Already made or bought a `.glb`? Skip the key and provider setup. For a two-metre door you modelled yourself, save `{"kind":"prop-3d","assetId":"door","heightM":2}` as `door.json`. In a new project, create the profile first.
+
+```sh
+npx assetgrove init --directory . --profile-preset model-3d
+npx assetgrove stage-source --source door.glb --spec door.json --profile .assetgrove/profile.json --digital-source-type digitalCreation
+```
+
+Review the turntable renders. If you want to keep it, use the run directory printed above in `npx assetgrove pick --run <run> --candidate c1 --target .`. For a purchased model, [declare its origin](sheet-import.md#supplier-terms) when staging. See [existing models](characters-3d.md#bring-in-an-existing-model) for characters and checks.
 
 ## 2. Keys: register the server
 

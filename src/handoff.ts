@@ -22,7 +22,7 @@ import { requireLfsMedia, requireWorkTree } from "./gitlfs.ts";
 import {
   defaultLevel,
   EMPTY_STORAGE,
-  ignoreRestricted,
+  restrictedIgnoreText,
   isRestricted,
   readStorageField,
   relPosix as storageRel,
@@ -90,6 +90,8 @@ import {
   checkLibraryRules,
   libraryFile,
   libraryDestinations,
+  AssetIdError,
+  scanCards,
   assetIdOf,
   libraryWritePaths,
   prepareLibraryWrite,
@@ -225,6 +227,17 @@ export function realOf(path: string): string {
 export function sameFilePath(a: string, b: string): boolean {
   const [x, y] = [realOf(resolve(a)), realOf(resolve(b))];
   return x === y || (process.platform !== "linux" && x.toLowerCase() === y.toLowerCase());
+}
+
+function checkResource(root: string, assetId: string, mediaPath: string): void {
+  const owner = scanCards(root).find(
+    (card) =>
+      card.id !== assetId &&
+      card.resource !== undefined &&
+      sameFilePath(resolve(card.dir, card.resource), mediaPath),
+  );
+  if (owner)
+    throw new AssetIdError("asset_conflict", `${mediaPath} already belongs to asset "${owner.id}"`);
 }
 
 /** What every hand-off write is checked against. */
@@ -565,7 +578,7 @@ export interface TargetWriteResult {
 }
 
 /**
- * The failure that stopped an adopt, with each file that could not be put back named in its
+ * The failure that stopped a hand-off, with each file that could not be put back named in its
  * message and listed as `notRestored`; the error itself when every file was put back.
  */
 async function undone(journal: WriteJournal, error: unknown): Promise<unknown> {
@@ -1172,12 +1185,14 @@ export async function preflightPick(
     checkWrites(rels);
     const paths = rels.map((rel) => targetPath(guard, rel));
     if (media !== undefined) {
-      const { cardPath, reviewPath } = libraryDestinations({
+      const mediaPath = targetPath(guard, media);
+      const { config, assetId, cardPath, reviewPath } = libraryDestinations({
         profile,
         spec,
         targetDir,
-        mediaPath: targetPath(guard, media),
+        mediaPath,
       });
+      checkResource(config.root, assetId, mediaPath);
       paths.push(cardPath, reviewPath);
     }
     for (const path of paths) checkDestination(path);
@@ -1759,7 +1774,8 @@ function credentialSigner(
 /**
  * Writes a prepared hand-off under the library write lock, each file through a temporary file
  * renamed over it: the media, its files and provenance, then each preset's check, then the library
- * (review record, card, indexes, log); then runs the approved validator. An adopt reads every file
+ * (review record, card, indexes, log); then runs the approved validator. A failed hand-off check undoes
+ * the writes under the lock. An adopt reads every file
  * before its first write (a file it cannot read stops it there), writes through symbolic links,
  * runs its validator before the library, and when any step fails, the validator rejects or the
  * library write fails, puts back every file it wrote (see `WriteJournal`).
@@ -1806,25 +1822,30 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   const { writes } = prepared;
   // Another writer may have committed since this was prepared: check again before any write.
   await recheckLibraryWrite(prepared.library);
+  checkResource(prepared.library.config.root, prepared.library.assetId, prepared.mediaPath);
   await prepared.write.underLock?.before?.(prepared.library);
   await prepared.write.adopt?.underLock?.();
-  // Restricted media is ignored by Git before it is written, so it is never left trackable.
-  if (prepared.storage !== undefined) ignoreRestricted(prepared.targetDir, prepared.storage.rels);
   prepared.ruleFindings = await checkLibraryRules(
     prepared.library,
     libraryVersionInput(prepared),
     prepared.write.profile.rules,
   );
-  if (prepared.write.adopt === undefined && prepared.obsoleteCredentials.size === 0) {
-    for (const [path, content] of writes) await writeAtomic(path, content);
-    return await commitWritten(prepared);
+  const adopting = prepared.write.adopt !== undefined;
+  const journal = new WriteJournal(adopting ? "follow" : "replace");
+  if (adopting || prepared.obsoleteCredentials.size > 0) {
+    // Read every destination before adopting or retiring an old manifest.
+    for (const [path] of writes) await journal.snapshot(path);
+    for (const path of libraryWritePaths(prepared.library)) await journal.snapshot(path);
   }
-  // Never leave an old manifest paired with new audio, even if read-back fails.
-  const journal = new WriteJournal(prepared.write.adopt === undefined ? "replace" : "follow");
-  for (const [path] of writes) await journal.snapshot(path);
-  for (const path of libraryWritePaths(prepared.library)) await journal.snapshot(path);
   let result: TargetWriteResult;
   try {
+    if (prepared.storage !== undefined) {
+      // Ignore restricted media before writing it and undo the ignore change last.
+      const path = targetPath(prepared.guard, ".gitignore");
+      const text = restrictedIgnoreText(prepared.targetDir, prepared.storage.rels);
+      if (text !== undefined) await journal.write(path, text);
+    }
+    // Never leave an old manifest paired with new audio, even if read-back fails.
     for (const [path, manifest] of prepared.obsoleteCredentials)
       await journal.remove(path, manifest);
     for (const [path, content] of writes) await journal.write(path, content);
@@ -1832,7 +1853,7 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   } catch (error) {
     throw await undone(journal, error);
   }
-  if (prepared.write.adopt !== undefined && result.validator?.accepted === false) {
+  if (adopting && result.validator?.accepted === false) {
     const failed = await journal.restore();
     if (failed.length > 0) result.notRestored = failed;
   }
@@ -1841,11 +1862,11 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
 
 /**
  * Everything after a hand-off's files are written: the read-back, the validator and the library.
- * An adopt (given its `journal`) runs the validator before the library and stops at a rejection.
+ * An adopt runs the validator before the library and stops at a rejection.
  */
 async function commitWritten(
   prepared: PreparedTargetWrite,
-  journal?: WriteJournal,
+  journal: WriteJournal,
 ): Promise<TargetWriteResult> {
   const { targetDir, guard, presets, presetContext, presetFiles, writes } = prepared;
   const result: TargetWriteResult = {
@@ -2192,7 +2213,11 @@ export async function preparePick(options: PickOptions): Promise<PreparedPick> {
       : undefined;
   const shaped =
     candidate.mediaType === GLB_MEDIA_TYPE && profile.model3d !== undefined
-      ? await shapeModelHandoff(profile, { bytes, fields, sidecars })
+      ? await shapeModelHandoff(
+          profile,
+          { bytes, fields, sidecars },
+          candidate.provenance.sourceFile?.sha256 === candidate.sha256,
+        )
       : audio !== undefined
         ? { bytes, fields: audio.fields, sidecars: audio.sidecars }
         : { bytes, fields, sidecars };

@@ -3,6 +3,7 @@ import { gateOf } from "../confirm/index.ts";
 import { declarationOption, readJson } from "../inputs.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { previewFields, runPreviews } from "../previews.ts";
+import { GLB_MEDIA_TYPE } from "../model3d/glb.ts";
 import { parseOrigin } from "../origin.ts";
 import { stageSource } from "../source/stage.ts";
 import { defineCommand } from "./types.ts";
@@ -20,7 +21,7 @@ export const stageSourceCommand = defineCommand<StageSourceArgs>({
   name: "stage-source",
   tool: "stage_source",
   summary:
-    "stage a file you already have (an Aseprite source, a still image or a sound) as a candidate, with no model call",
+    "stage a file you already have (an Aseprite source, a still image, a sound or a 3D model) as a candidate, with no model call",
   details: `Stages a file the developer already has as one candidate, c1, in a run directory a \`pick\`
 can take. Calls no model, needs no key and spends nothing. The spec's kind decides what the file is:
 
@@ -35,6 +36,9 @@ can take. Calls no model, needs no key and spends nothing. The spec's kind decid
   region suffix (file#xywh=x,y,w,h) stages only that box; a mask suffix (file#mask=m.png, or
   file#xywh=x,y,w,h&mask=m.png) makes every pixel the mask excludes transparent. sourceFile then
   records the region and the mask's path and sha256.
+- A 3D kind (character-3d or prop-3d): a self-contained .glb. Free checks measure the model
+  against the spec and profile. Review the turntable previews and measured fields before picking.
+  The original bytes are staged unchanged, including any node animation on a prop.
 - An audio kind (sfx, ambience or music): a WAV, Ogg or M4A, read by its bytes. It is made the
   kind's master by the kind's default recipe (resample, mono, trim, fade, loop, gain), as a
   generated sound is, and must pass the kind's exact checks (loudness, true peak, loop points where
@@ -47,7 +51,7 @@ profile's frame size; a strip's frame count and durationMs are the spec's too wh
 An Aseprite strip keeps its tag direction and, unless overridden, each frame's duration.
 Declare the source type with --digital-source-type
 (for example algorithmicMedia for a script-made image, digitalCreation for a hand-drawn one): an
-.aseprite file embeds none, and a still or sound keeps the one it embeds. Undeclared, pick refuses it.
+.aseprite file embeds none, and a still, sound or model keeps the one it embeds. Undeclared, pick refuses it.
 --origin records who made it, as import takes it: human-made with its evidence, or third-party
 with its source and licence. Staging the same file again rewrites the same run; an edited file is
 a new run.`,
@@ -57,13 +61,13 @@ a new run.`,
       source: {
         type: "string",
         description:
-          "the file: an .aseprite source, a PNG, JPEG, WebP, HEIC or HEIF still, or a WAV, Ogg or M4A sound; a still's <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> stages only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, stages the pixels the mask includes and makes the rest transparent",
+          "the file: an .aseprite source, a PNG, JPEG, WebP, HEIC or HEIF still, a WAV, Ogg or M4A sound, or a .glb model; a still's <file>#xywh=<x>,<y>,<w>,<h> or <file>#xywh=percent:<x>,<y>,<w>,<h> stages only that region; #mask=<mask.png>, or &mask=<mask.png> after the box, stages the pixels the mask includes and makes the rest transparent",
         placeholder: "<file>",
       },
       spec: {
         type: "string",
         description:
-          "the spec: a strip kind for Aseprite, a single-frame kind for a still, an audio kind for a sound",
+          "the spec: a strip kind for Aseprite, a single-frame kind for a still, an audio kind for a sound, character-3d or prop-3d for a .glb",
         placeholder: "<spec.json>",
       },
       profile: { type: "string", description: "the target profile", placeholder: "<profile.json>" },
@@ -103,13 +107,16 @@ a new run.`,
       editableSource !== undefined
         ? `${editableSource.frames.length} frames from ${editableSource.path}`
         : `from ${args.source}`;
+    const model = candidate.mediaType === GLB_MEDIA_TYPE;
+    const previews = previewFields(await runPreviews(runDir));
     return {
       exitCode: 0,
       fields: {
         runDir,
         runId: run.runId,
         ...(await archiveStagedRun(ctx, runDir)),
-        ...previewFields(await runPreviews(runDir)),
+        ...previews,
+        ...(model && { fields: candidate.fields, artifacts: candidate.artifacts }),
         candidate: candidate.id,
         sha256: candidate.sha256,
         digitalSourceType: candidate.provenance.digitalSourceType,
@@ -120,6 +127,12 @@ a new run.`,
       },
       human: [
         `staged ${candidate.id} (${from}) in ${runDir}`,
+        ...(model
+          ? [
+              `measurements (bounds in metres): ${JSON.stringify(candidate.fields)}`,
+              ...(previews.previews ?? []).map((view) => `${view.caption}: ${view.path}`),
+            ]
+          : []),
         `pick it with: assetgrove pick --run ${runDir} --candidate ${candidate.id} --target <dir>`,
       ].join("\n"),
     };

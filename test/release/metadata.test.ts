@@ -173,6 +173,18 @@ test("metadata replacement preserves unrelated XMP", () => {
   );
 });
 
+test("markExact preserves GLB numeric extras and unknown chunks", () => {
+  const json = '{"asset":{"version":"2.0"},"nodes":[{"extras":{"partNumber":9007199254740993}}]}';
+  const tail = Buffer.from("040000005445535401020304", "hex");
+  const source = Buffer.concat([Buffer.from("glTF\x02" + "\0".repeat(11) + "JSON" + json), tail]);
+  source.writeUInt32LE(source.length, 8);
+  source.writeUInt32LE(json.length, 12);
+  const marked = Buffer.from(embedDigitalSourceType(source, "model/gltf-binary", types.human));
+  assert.equal(readDigitalSourceType(marked, "model/gltf-binary"), types.human);
+  assert.ok(marked.includes("9007199254740993"));
+  assert.deepEqual(marked.subarray(20 + marked.readUInt32LE(12)), tail);
+});
+
 test("glTF attaches an XMP JSON-LD packet to the asset and preserves other packets", () => {
   const document = {
     asset: { version: "2.0" },
