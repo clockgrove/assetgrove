@@ -1446,9 +1446,9 @@ The ambience and music-loop kinds write one forward loop into the master's RIFF 
 
 ### Staging a list checks every file before publishing runs
 
-A person can review images, strips, sounds and models together. `stage-source` checks every entry and reports all failures before staging any candidate. Even for one file, an invalid origin or a missing digital source type exits 2 here because `pick` needs that provenance. A type embedded in the file suffices.
+A person can review images, strips, sounds and models together. `stage-source` checks every entry and reports all failures before staging any candidate. Even for one file, unknown origin or missing digital source type exits 2 so every candidate has provenance. AI source types and a human declaration establish origin. Other files need an explicit origin.
 
-A batch reuses intact runs by their existing identity, so editing one file stages only its new version. It returns one entry per distinct run in input order because `pick --batch` takes one candidate per run. Only the pick asks for confirmation and writes to the target.
+A batch requires a shared or per-entry target. It reuses intact runs even after a pick, so editing one file stages only its new version. It returns one entry per distinct run in input order because `pick --batch` takes one candidate per run. Only the pick asks for confirmation and writes to the target.
 
 ### Staging checks the original still before decoding
 

@@ -62,7 +62,9 @@ async function prepare(args: StageSourceArgs, ctx: RunContext, entry: z.infer<ty
 
 export async function stageSingle(args: StageSourceArgs, ctx: RunContext) {
   if (!args.source || !args.spec || args.target !== undefined)
-    throw new InputError("give --source and --spec, or use a batch with optional --target");
+    throw new InputError(
+      "give --source and --spec, or use a batch with a shared or per-entry target",
+    );
   const prepared = await prepare(args, ctx, { source: args.source, spec: args.spec });
   const { runDir, run, files } = prepared;
   await mkdir(runDir, { recursive: true });
@@ -71,14 +73,17 @@ export async function stageSingle(args: StageSourceArgs, ctx: RunContext) {
   return prepared;
 }
 
-/** Only the staging clock may differ. Check all rendered bytes as well as the record. */
+/** Compare the fields written at staging and all rendered bytes, ignoring later additions such as picked. */
 async function intact({ run, runDir, files }: PreparedSource) {
   try {
     const old = await readRun(runDir);
     const previous = old.candidates[0]!.provenance;
     old.createdAt = previous.startedAt = previous.finishedAt = run.createdAt;
-    if (canonicalJson(old) !== canonicalJson({ ...run, target: targetOf(run.profile) }))
-      return false;
+    const expected = { ...run, target: targetOf(run.profile) };
+    const staged = Object.fromEntries(
+      Object.entries(old).filter(([key]) => Object.hasOwn(expected, key)),
+    );
+    if (canonicalJson(staged) !== canonicalJson(expected)) return false;
     for (const file of files)
       if (!(await readFile(join(runDir, file.name))).equals(file.bytes)) return false;
     return true;
@@ -99,7 +104,7 @@ export async function stageBatch(args: StageSourceArgs, ctx: RunContext) {
   if (!Array.isArray(list) || !list.length)
     throw new InputError("a batch is a non-empty list of sources");
   const errors = [];
-  const entries = new Map<string, { run: string; candidate: string; target?: string }>();
+  const entries = new Map<string, { run: string; candidate: string; target: string }>();
   const pending = [];
   // Keep at most one entry's rendered media in memory. No run is visible during preflight.
   const scratch = await mkdtemp(join(tmpdir(), "stage-source-"));
@@ -110,7 +115,7 @@ export async function stageBatch(args: StageSourceArgs, ctx: RunContext) {
         const prepared = await prepare(args, ctx, entry);
         const { runDir, run, candidate, files } = prepared;
         const target = entry.target ?? args.target;
-        if (target === "") throw new InputError("target must be a non-empty path");
+        if (!target?.trim()) throw new InputError("target must be a non-empty path");
         const earlier = entries.get(runDir);
         if (earlier) {
           if (earlier.target !== target)
@@ -120,7 +125,7 @@ export async function stageBatch(args: StageSourceArgs, ctx: RunContext) {
         entries.set(runDir, {
           run: runDir,
           candidate: candidate.id,
-          ...(target !== undefined && { target }),
+          target,
         });
         if (await intact(prepared)) continue;
         const dir = join(scratch, run.runId);

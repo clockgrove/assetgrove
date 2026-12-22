@@ -47,7 +47,7 @@ For a bought door sound: "Found your door creak and its note: from the Old House
 
 ## Record where it came from
 
-Record what they confirmed, because `pick` refuses a file whose source it doesn't know:
+Record what they confirmed, because `stage-source` refuses unknown origins and source types:
 
 - **How it was made.** Pass `--digital-source-type`: `digitalCreation` for a person's work, `algorithmicMedia` for a script's, `trainedAlgorithmicMedia` for an AI model's.
 - **Who made it, if not them.** Write an `--origin` file: `{"kind": "third-party", "source": "<supplier>", "evidence": "<proof of purchase or licence note>", "license": "<name>", "terms": {"commercial": "yes", "modification": "yes", "redistribution": "not-stated", "reference": "no", "wording": "<the supplier's words>"}}`.
@@ -67,13 +67,13 @@ For several finished files, call `stage_source` once with `entries`, or save the
 ```json
 [
   {"source":"fox.png","spec":{"kind":"still","assetId":"fox"},"digitalSourceType":"digitalCreation"},
-  {"source":"bell.wav","spec":"bell.json","digitalSourceType":"algorithmicMedia"}
+  {"source":"bell.wav","spec":"bell.json","digitalSourceType":"algorithmicMedia","origin":{"kind":"human-made","evidence":"I scripted the bell."}}
 ]
 ```
 
-Give shared `profile`, `target`, `digitalSourceType` and `origin` once on the command or tool. An entry can override them. Each needs a profile. An entry's spec and optional origin can be objects or paths. Resolve paths from the working directory.
+Give shared `profile`, `target`, `digitalSourceType` and `origin` once on the command or tool. An entry can override them. Each needs a profile and target. An entry's spec and optional origin can be objects or paths. Resolve paths from the working directory.
 
-Fix every error by its one-based index and retry. Invalid entries prevent all staging. Intact runs are reused. Show each run's previews and fill in missing targets. Pass the returned `entries` to `pick_batch`, or save just that array and run `pick --batch picks.json` for one confirmation.
+Fix every error by its one-based index and retry. Invalid entries prevent all staging. Intact runs are reused. Show each run's previews. Pass the returned `entries` to `pick_batch`, or save just that array and run `pick --batch picks.json` for one confirmation.
 
 ## A sprite sheet
 
@@ -122,7 +122,7 @@ Stages a file the developer has as candidate `c1`: no model call, key or spend. 
 - A 3D kind (`character-3d`, `prop-3d`): a self-contained `.glb`. Stages the original bytes. Show the turntable `previews` and measurements in `fields`. A prop can have animated nodes. Leave clips out of its spec.
 - An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH).
 
-A still or Aseprite canvas must match the spec's `frames` size, else the profile's (exit 2). Unless the file embeds a type, declare `--digital-source-type` or staging exits 2. `--origin` records an origin as `import` takes it.
+A still or Aseprite canvas must match the spec's `frames` size, else the profile's (exit 2). Unless the file embeds a type, declare `--digital-source-type` or staging exits 2. Supply `--origin` as for `import` unless an AI source type or a `digitalCreation` declaration establishes origin.
 
 MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`, `origin`, `entries`, `target`.
 
