@@ -89,6 +89,8 @@ import {
   checkLibraryRules,
   libraryFile,
   libraryDestinations,
+  AssetIdError,
+  scanCards,
   assetIdOf,
   libraryWritePaths,
   prepareLibraryWrite,
@@ -224,6 +226,17 @@ export function realOf(path: string): string {
 export function sameFilePath(a: string, b: string): boolean {
   const [x, y] = [realOf(resolve(a)), realOf(resolve(b))];
   return x === y || (process.platform !== "linux" && x.toLowerCase() === y.toLowerCase());
+}
+
+function checkResource(root: string, assetId: string, mediaPath: string): void {
+  const owner = scanCards(root).find(
+    (card) =>
+      card.id !== assetId &&
+      card.resource !== undefined &&
+      sameFilePath(resolve(card.dir, card.resource), mediaPath),
+  );
+  if (owner)
+    throw new AssetIdError("asset_conflict", `${mediaPath} already belongs to asset "${owner.id}"`);
 }
 
 /** What every hand-off write is checked against. */
@@ -1157,12 +1170,14 @@ export async function preflightPick(
     checkWrites(rels);
     const paths = rels.map((rel) => targetPath(guard, rel));
     if (media !== undefined) {
-      const { cardPath, reviewPath } = libraryDestinations({
+      const mediaPath = targetPath(guard, media);
+      const { config, assetId, cardPath, reviewPath } = libraryDestinations({
         profile,
         spec,
         targetDir,
-        mediaPath: targetPath(guard, media),
+        mediaPath,
       });
+      checkResource(config.root, assetId, mediaPath);
       paths.push(cardPath, reviewPath);
     }
     for (const path of paths) checkDestination(path);
@@ -1757,6 +1772,7 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   const { writes } = prepared;
   // Another writer may have committed since this was prepared: check again before any write.
   await recheckLibraryWrite(prepared.library);
+  checkResource(prepared.library.config.root, prepared.library.assetId, prepared.mediaPath);
   await prepared.write.underLock?.before?.(prepared.library);
   await prepared.write.adopt?.underLock?.();
   prepared.ruleFindings = await checkLibraryRules(

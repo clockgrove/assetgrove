@@ -28,6 +28,7 @@ import type { AudioLoudness } from "../audio/profile.ts";
 import {
   afterPickConfirmation,
   confirmedHead,
+  pickGuard,
   planPick,
   targetPicked,
   turnaroundPicked,
@@ -452,7 +453,7 @@ async function finishBatch(
             replaces: typeof replaces === "string" ? replaces : null,
             overlay: packed.overlay(targets[i]!),
             layerPeers: packed.layerPeers(targets[i]!),
-            ...(approving[i] !== undefined && { underLock: approving[i].underLock }),
+            underLock: pickGuard(picks[i]!, approving[i]?.underLock),
           });
           // Separate folders can hide an id collision from the batch path checks.
           const { config, assetId } = pick.prepared.library;

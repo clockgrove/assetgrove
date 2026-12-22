@@ -659,7 +659,25 @@ test("1329-3 pick warns about the working file until its bytes are committed", a
   );
 });
 
-test("the pick form names the version it replaces in its digest and warns of an outside change", async () => {
+test("1329-3-793 pick rejects another asset's rendered resource before confirmation", async () => {
+  const { world, runDir } = await stagedWorld((p) => {
+    p.layout.media = "assets/source/fern/{{spec.animationFamily}}.{{output.extension}}";
+  });
+  await picked(runDir, world.targetDir);
+  const second = await stage(world, {
+    ...shelterSpec,
+    assetId: "another",
+    subject: "fern",
+    frames: { count: 4 },
+  });
+  assert.equal(second.code, 0, second.stderr);
+  useAttended();
+  const r = await pick(doc(second)["runDir"], world.targetDir);
+  assert.equal(r.code, 2, r.stdout + r.stderr);
+  assert.equal(doc(r)["error"].code, "asset_conflict");
+});
+
+test("1329-3-787 the pick form names the version it replaces in its digest and warns of an outside change", async () => {
   const { world, runDir } = await stagedWorld();
   const first = await pickRequest({ run: runDir, candidate: "c1", target: world.targetDir });
   assert.equal(first.body["replaces"], undefined);
@@ -683,7 +701,7 @@ test("the pick form names the version it replaces in its digest and warns of an 
   );
   assert.equal((request.details as Record<string, unknown>)["outsideChange"], undefined);
 
-  // A change outside Assetgrove: the form warns, and its digest is the same request's.
+  // A change outside Assetgrove: the form warns, and a saved confirmation no longer applies.
   await writeFile(
     join(dir, "shelter.png"),
     encodePng({ width: 2, height: 2, data: new Uint8Array(16) }),
@@ -691,7 +709,9 @@ test("the pick form names the version it replaces in its digest and warns of an 
   const changed = await pickRequest(args);
   assert.equal((changed.details as Record<string, unknown>)["outsideChange"], true);
   assert.match(changed.summary, /discards an outside change/);
-  assert.equal(changed.id, request.id);
+  assert.notEqual(changed.id, request.id);
+  await writeFile(join(dir, "shelter.png"), "another edit");
+  assert.notEqual((await pickRequest(args)).id, changed.id);
 });
 
 test("a pick whose confirmed replaced version is no longer current exits 2 version_changed before any write", async () => {

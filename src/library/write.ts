@@ -580,10 +580,36 @@ export interface CurrentVersion {
   candidate?: string;
   /** Whether the working media differs from the card's `lock.sha256`. */
   outsideChange: boolean;
-  /** Target-relative working file whose bytes could not be found in Git history. */
-  uncommittedMedia?: string;
+  working?: WorkingMedia;
   /** The absolute path of the card's resource, when the card has one. */
   media?: string;
+}
+
+interface WorkingMedia {
+  path: string;
+  sha256: string;
+  uncommitted: boolean;
+}
+
+/** Capture the bytes and recovery status together so a confirmation covers both. */
+export async function workingMedia(
+  targetDir: string,
+  media: string,
+): Promise<WorkingMedia | undefined> {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFile(media));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+  const pointer = parseLfsPointer(bytes);
+  const sha256 = pointer?.oid ?? sha256Hex(bytes);
+  return {
+    path: relative(targetDir, media).split(sep).join("/"),
+    sha256,
+    uncommitted: !committedMedia(media, bytes, sha256, pointer?.size ?? bytes.length),
+  };
 }
 
 /** The current version of a spec's asset in a target's library, read without writing. */
@@ -603,25 +629,12 @@ export async function currentVersion(
     undefined,
   );
   const versions = review?.versions ?? [];
-  let outsideChange = false;
-  let uncommittedMedia: string | undefined;
-  if (card.resource !== undefined && card.sha256 !== undefined) {
-    const media = resolve(card.dir, card.resource);
-    if (within(config.root, media)) {
-      let bytes: Uint8Array | undefined;
-      try {
-        bytes = new Uint8Array(await readFile(media));
-      } catch {
-        bytes = undefined;
-      }
-      // A Git LFS pointer counts as present: its oid stands for the bytes (design section 1).
-      const pointer = bytes && parseLfsPointer(bytes);
-      const held = bytes && (pointer?.oid ?? sha256Hex(bytes));
-      if (bytes && held && !committedMedia(media, bytes, held, pointer?.size ?? bytes.length))
-        uncommittedMedia = relative(targetDir, media).split(sep).join("/");
-      outsideChange = held !== card.sha256;
-    }
-  }
+  const media = card.resource === undefined ? undefined : resolve(card.dir, card.resource);
+  const working =
+    media !== undefined && within(config.root, media)
+      ? await workingMedia(targetDir, media)
+      : undefined;
+  const outsideChange = card.sha256 !== undefined && working?.sha256 !== card.sha256;
   const last = versions.at(-1);
   const sha256 = last?.sha256;
   return {
@@ -631,7 +644,7 @@ export async function currentVersion(
     ...(last?.candidate !== undefined && { candidate: last.candidate }),
     ...(review !== undefined && { head: recordHead(review) }),
     outsideChange,
-    ...(uncommittedMedia !== undefined && { uncommittedMedia }),
+    ...(working !== undefined && { working }),
     ...(card.resource !== undefined && { media: resolve(card.dir, card.resource) }),
   };
 }
