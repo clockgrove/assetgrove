@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { isPaid } from "../../src/commands/context.ts";
 import { commands } from "../../src/commands/registry.ts";
 import { cli } from "../../src/testing/cli.ts";
+import { libraryProfile } from "../fixtures/library.ts";
 import { shelterSpec, syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
 for (const command of commands.filter(isPaid)) {
@@ -26,15 +27,8 @@ for (const command of commands.filter(isPaid)) {
     const bible = await syntheticBibleMd(world);
     delete world.profile.validator;
     if (name === "stage") {
-      world.profile.layout = {
-        media: "assets/{{spec.assetId}}.{{output.extension}}",
-        manifest: "manifests/{{spec.assetId}}.json",
-      };
-      world.profile.manifest = {
-        assetId: "{{spec.assetId}}",
-        review: { status: "pending" },
-        contentHash: "{{output.sha256}}",
-      };
+      const { layout, manifest } = libraryProfile();
+      Object.assign(world.profile, { layout, manifest });
     }
     await writeFile(spec, JSON.stringify(shelterSpec));
     await writeFile(profile, JSON.stringify(world.profile));
@@ -45,7 +39,8 @@ for (const command of commands.filter(isPaid)) {
       `
       import { writeFileSync } from 'node:fs';
       function stop() { writeFileSync(${JSON.stringify(called)}, "called"); throw Error("provider reached"); }
-      export default { image: stop, vision: stop, decide: stop, audio: stop, video: stop };
+      const hooks = "image vision decide audio video model rig animate promptPolicy promptReading briefPolicy referenceView facing marking styleVerdict briefClamp uiAsset motionTemplate cutout holes turnaroundSubject sheetBlob mapFlicker clipMap";
+      export default Object.fromEntries(hooks.split(" ").map(key => [key, stop]));
     `,
     );
     approve(script);
@@ -87,17 +82,11 @@ for (const command of commands.filter(isPaid)) {
       assert.ok(plan.mock.callCount() > before, real.stdout);
       const { error } = JSON.parse(real.stdout);
       assert.equal(error.code, "invalid_input", real.stdout);
+      if (args.includes("typo")) assert.ok(error.message.includes("typo"), real.stdout);
       const checks = [await cli([...flags, "--dry-run"])];
       if (remedy) {
-        checks.push(
-          await cli([
-            "estimate",
-            name,
-            "--args",
-            JSON.stringify({ spec, bible, profile, runs }),
-            ...common,
-          ]),
-        );
+        const json = JSON.stringify({ spec, bible, profile, runs });
+        checks.push(await cli(["estimate", name, "--args", json, ...common]));
       }
       assert.ok(!existsSync(called));
       for (const check of checks) {
@@ -128,6 +117,15 @@ for (const command of commands.filter(isPaid)) {
       const args = cases[name];
       assert.ok(args, name);
       await compare(args);
+      if (name === "materials") {
+        const path = "key-pose.png";
+        const mask = { method: "mask-extraction", version: "1", path };
+        const maps = { height: mask, normal: mask, emissive: mask, roughness: mask, wind: mask };
+        await writeFile("derive.json", JSON.stringify({ maps }));
+        await writeFile(spec, JSON.stringify({ assetId: "fern", frames: { count: 1 } }));
+        const files = ["--albedo", path, "--spec", spec, "--derivation", "derive.json"];
+        await compare([...files, ...config, ...out, "--digital-source-type", "typo"]);
+      }
     }
   });
 }

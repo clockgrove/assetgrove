@@ -141,7 +141,8 @@ async function prepare(args: MaterialsArgs, ctx: RunContext) {
     providers: provider,
     candidates: 1,
   });
-  return { spec, profile, derivation, provider, routes, config, capUsd, perCall, work };
+  const declared = declarationOption(args.digitalSourceType);
+  return { spec, profile, derivation, provider, routes, config, capUsd, perCall, work, declared };
 }
 
 export const materialsCommand = defineCommand<MaterialsArgs>({
@@ -205,7 +206,7 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
-    const { spec, profile, derivation, provider, routes, config, capUsd, perCall, work } =
+    const { spec, profile, derivation, provider, routes, config, capUsd, perCall, work, declared } =
       await prepare(args, ctx);
     const ledger = spendLedger(ctx, args.workItem).forProfile(profile.value);
     if (args.dryRun) {
@@ -228,7 +229,6 @@ unapproved. Model calls reserve against --cap. See docs/materials.md.`,
       budget: new Budget(capUsd, ledgerFor(ledger, provider)),
       routes,
     });
-    const declared = declarationOption(args.digitalSourceType);
     const result = await runMaterials({
       albedoPath: resolve(args.albedo),
       ...(declared && { digitalSourceType: declared }),
