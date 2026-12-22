@@ -65,6 +65,16 @@ test("bible swatch writes the swatch stage sends, byte for byte, through the CLI
   await client.close();
 });
 
+test("oversized WebP anchor reports its dimensions before metadata parsing", async () => {
+  const { w, bible } = await world();
+  const image = join(w.dir, "anchor.webp");
+  await writeFile(image, Buffer.from("524946461c000000574542505650384c100000002fff1f0008", "hex"));
+  const args = ["bible", "anchor", "add", "--bible", bible, "--image", image];
+  const r = await cli([...args, "--role", "positive", "--subject", "fern", "--json"]);
+  assert.equal(r.code, 2);
+  assert.match(doc(r.stdout).error.message, /8192x8193.*67108864/);
+});
+
 test("bible anchor add copies a region and lists it, again changes nothing, remove keeps the file", async () => {
   const { w, bible, image } = await world();
   const before = await loadBible(bible);
