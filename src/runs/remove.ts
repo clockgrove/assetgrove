@@ -144,6 +144,7 @@ async function applyReport(
       throw new InputError("The archive or versioning changed. Report the removal again.");
   }
   const archive = resolveArchive(settings, stateDir, targetDir, env);
+  archive.preflight(["remove", "list", "get", "put"]);
   await check(await archive.media.open());
   const consequence =
     versioning === "on"

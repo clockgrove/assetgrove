@@ -157,8 +157,11 @@ test("settings reject shared or nested runs and library roots, including aliases
   const root = pathToFileURL(settingsPath + ".media").href;
   const file = (uri: string) => ({ uri, auth: { kind: "local" } });
   const s3 = (uri: string) => ({ uri, auth: AUTH });
+  const cloud = (uri: string) => ({ uri, auth: { kind: "identity" } });
   const runs = { use: "archive" };
   for (const [library, archive] of [
+    [cloud("az://account/container/art/sub"), cloud("az://account/container/%61rt")],
+    [cloud("gs://bucket/art"), cloud("gs://bucket/art/sub")],
     [file(root), file(root + "/")],
     [file(root), file(root + "/sub")],
     [s3("s3://bucket/art"), s3("s3://bucket/%61rt/?region=auto")],

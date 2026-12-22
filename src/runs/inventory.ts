@@ -7,6 +7,7 @@ import { SDK_PACKAGES, type BlobStore, type StoreEntry } from "@clockgrove/grove
 import type { Env } from "../env.ts";
 import {
   isArchiveRunId,
+  requireSasPermissions,
   storeCredentialSource,
   resolveRunStores,
   resolveStore,
@@ -52,10 +53,89 @@ async function directory(path: string) {
   return !!info;
 }
 
+type ListedObjects = AsyncIterable<{ name: string }>;
+
+async function discoverCloud(options: InventoryOptions, name: string, url: URL) {
+  const { auth, uri } = options.settings.stores[name]!;
+  const azure = url.protocol === "az:";
+  const answer = await storeCredentialSource(name, auth, options.env).resolve({
+    scheme: azure ? "az" : "gs",
+    uri,
+    accepts: azure ? ["identity", "accountKey", "sas"] : ["identity", "serviceAccount"],
+    operations: ["list"],
+  });
+  const sdk = createRequire(import.meta.resolve("@clockgrove/grovestore"));
+  const details = { store: name, operation: "list" };
+  const ids = new Set<string>();
+  try {
+    let objects: ListedObjects;
+    // Append before decoding, just as resolveArchive does for each run's store.
+    const path = url.pathname.replace(/\/+$/, "") + "/runs/";
+    let prefix: string;
+    if (
+      azure &&
+      (answer?.kind === "identity" || answer?.kind === "accountKey" || answer?.kind === "sas")
+    ) {
+      const { ContainerClient, StorageSharedKeyCredential } = sdk(SDK_PACKAGES.az.base[0].name);
+      const [, container, ...parts] = path.split("/");
+      prefix = decodeURIComponent(parts.join("/"));
+      const endpoint = new URL(`https://${url.hostname}.blob.core.windows.net/${container}`);
+      if (answer.kind === "sas") endpoint.search = answer.token;
+      const credential =
+        answer.kind === "identity"
+          ? new (sdk(SDK_PACKAGES.az.identity.name).DefaultAzureCredential)()
+          : answer.kind === "accountKey"
+            ? new StorageSharedKeyCredential(url.hostname, answer.accountKey)
+            : undefined;
+      objects = new ContainerClient(endpoint.href, credential).listBlobsFlat({ prefix });
+    } else if (!azure && (answer?.kind === "serviceAccount" || answer?.kind === "identity")) {
+      const { Storage } = sdk(SDK_PACKAGES.gs.base[0].name);
+      prefix = decodeURIComponent(path.replace(/^\/+/, ""));
+      const client = new Storage(
+        answer.kind === "identity"
+          ? {}
+          : {
+              projectId: answer.projectId,
+              credentials: { client_email: answer.clientEmail, private_key: answer.privateKey },
+            },
+      );
+      objects = client.bucket(url.hostname).getFilesStream({ prefix });
+    } else {
+      throw new StorageError(
+        "storage_unauthenticated",
+        `no credential to list ${name}`,
+        [],
+        details,
+      );
+    }
+    for await (const object of objects) {
+      if (!object.name.startsWith(prefix)) continue;
+      const id = object.name.slice(prefix.length).split("/")[0];
+      if (id && isArchiveRunId(id)) ids.add(id);
+    }
+    return [...ids];
+  } catch (error) {
+    if (error instanceof StorageError) throw error;
+    const failure = error as { statusCode?: number; code?: number };
+    const status = failure.statusCode ?? failure.code;
+    const code =
+      status === 403
+        ? "storage_denied"
+        : status === 401
+          ? "storage_unauthenticated"
+          : status === 404
+            ? "storage_missing"
+            : "storage_failed";
+    // SDK errors can include a signed request URL.
+    throw new StorageError(code, `could not list archived runs in ${name}`, [], details);
+  }
+}
+
 // GroveStore enumerates hashes within a store. Discover the sibling stores under runs/ first.
 async function discover(options: InventoryOptions, name: string) {
   const { auth, uri } = options.settings.stores[name]!;
   const url = new URL(uri);
+  if (url.protocol === "az:" || url.protocol === "gs:") return discoverCloud(options, name, url);
   if (url.protocol === "file:") {
     const folder = join(fileURLToPath(url), "runs");
     return (await directory(folder)) ? (await readdir(folder)).filter(isArchiveRunId) : [];
@@ -168,11 +248,12 @@ async function scan(options: InventoryOptions, recordsOnly: boolean) {
   if (!store) throw new StorageError("storage_unset", "set storage.runs to a named archive store");
   const resolved = resolveStore({ ...settings, store }, stateDir, targetDir, env ? { env } : {});
   const uri = new URL(settings.stores[store.use]!.uri);
-  if (uri.protocol !== "file:" && uri.protocol !== "s3:")
+  if (!["file:", "s3:", "az:", "gs:"].includes(uri.protocol))
     throw new StorageError("storage_denied", `list is unsupported by ${store.use}`, [], {
       store: store.use,
       operation: "list",
     });
+  requireSasPermissions({ ...settings, store }, ["list", "get"], env);
   const media = await resolved.open();
   const root = uri.protocol === "file:" ? fileURLToPath(uri) : undefined;
   const runs: ArchivedRun[] = [];
