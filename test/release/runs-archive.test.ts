@@ -310,3 +310,23 @@ test("cloud SAS archive preflight precedes marker writes, discovery and fetch", 
   await assert.rejects(fetchRun(dest, stores), denied);
   await assert.rejects(inventory({ settings, stateDir, targetDir: source, env }), denied);
 });
+
+test("SAS scope rejects archive push before marker writes", async (t) => {
+  const { source } = fixture(t);
+  const archive = { uri: "az://account/container", auth: { kind: "sas", env: { token: "SAS" } } };
+  writeSettings({ storage: { runs: { use: "archive" }, stores: { archive } } });
+  const settings = loadSettings().storage!;
+  for (const [scope, operation] of [
+    ["ss=b&srt=o", "list"],
+    ["ss=f&srt=co", "list"],
+    ["ss=b&srt=c", "get"],
+    ["sr=b", "list"],
+  ]) {
+    const env = { SAS: `sig=test&sp=rwl&${scope}` };
+    const stores = resolveRunStores(settings, stateDir, source, runId, env);
+    await assert.rejects(pushRun(source, stores), {
+      code: "storage_denied",
+      details: { store: "archive", operation },
+    });
+  }
+});

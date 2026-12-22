@@ -720,6 +720,23 @@ function sharedRunRoot(
   const target = new URL(uri);
   const prefix = (url: URL) => decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, "");
   const root = (...parts: string[]) => parts.filter(Boolean).join("/") + "/";
+  // Google’s XML API exposes the same objects through S3 interoperability credentials.
+  const [google, s3] = runs.scheme === "gs" ? [bucket, target] : [target, bucket];
+  if (google.protocol === "gs:" && s3.protocol === "s3:") {
+    const endpoint = s3.searchParams.get("endpoint");
+    if (!endpoint) return false;
+    const base = new URL(endpoint);
+    if (base.hostname.replace(/\.$/, "") !== "storage.googleapis.com") return false;
+    const native = root(google.host.toLowerCase(), prefix(google));
+    const bucketName = s3.host.toLowerCase();
+    const sameRoot = (path: string) => path.startsWith(native) || native.startsWith(path);
+    // A base path follows the bucket with virtual hosting and precedes it with path addressing.
+    return (
+      sameRoot(root(prefix(base), bucketName, prefix(s3))) ||
+      (s3.searchParams.get("forcePathStyle") !== "true" &&
+        sameRoot(root(bucketName, prefix(base), prefix(s3))))
+    );
+  }
   const libraryRoot = root(target.host.toLowerCase(), prefix(target));
   const overlaps = (path: string) => path.startsWith(libraryRoot) || libraryRoot.startsWith(path);
   const name = bucket.host.toLowerCase();
@@ -875,9 +892,21 @@ export function requireSasPermissions(
   const auth = settings.stores[named.use]?.auth;
   if (auth?.kind !== "sas") return;
   // A stored access policy can omit sp. Only the server knows those permissions.
-  const grants = new URLSearchParams(keyValue(auth.env.token, env)).get("sp");
+  const sas = new URLSearchParams(keyValue(auth.env.token, env));
+  const grants = sas.get("sp");
+  const services = sas.get("ss");
+  const types = sas.get("srt");
+  const resource = sas.get("sr");
   for (const operation of operations) {
-    if (operation === "share" || (grants !== null && !grants.includes(SAS_PERMISSIONS[operation])))
+    // List Blobs targets the container. Reads, writes and deletions target base blobs.
+    const list = operation === "list";
+    if (
+      operation === "share" ||
+      (grants !== null && !grants.includes(SAS_PERMISSIONS[operation])) ||
+      (services !== null && !services.includes("b")) ||
+      (types !== null && !types.includes(list ? "c" : "o")) ||
+      (resource !== null && resource !== "c" && resource !== "d" && (list || resource !== "b"))
+    )
       throw new StorageError(
         "storage_denied",
         `SAS credential cannot ${operation} on ${named.use}`,
