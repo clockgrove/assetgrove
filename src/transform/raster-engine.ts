@@ -6,6 +6,8 @@
 import { createHash } from "node:crypto";
 import { combineDigitalSourceTypes, DIGITAL_SOURCE_TYPES } from "../metadata.ts";
 import { InputError } from "../errors.ts";
+import { displayed, exifOrientation } from "../image/file-metadata.ts";
+import { sniffMediaType } from "../request.ts";
 import { applyStyle } from "../image/apply-style.ts";
 import { detectPixelGrid, fitArtHeight } from "../image/pixel-grid.ts";
 import { createRaster, decodeImage, encodePng, toHex } from "../image/raster.ts";
@@ -391,7 +393,7 @@ export const rasterEngine: ImageEngine = {
   encoders: ENCODERS,
   decode(bytes) {
     try {
-      return decodeImage(bytes);
+      return displayed(decodeImage(bytes), exifOrientation(bytes, sniffMediaType(bytes)));
     } catch (error) {
       throw new InputError(`cannot decode the image: ${(error as Error).message}`, {
         cause: error,
