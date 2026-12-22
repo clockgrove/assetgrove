@@ -41,7 +41,8 @@ import type { AssetSpec, FrameProvenance, TargetProfile } from "../../src/types.
 import { cli } from "../../src/testing/cli.ts";
 import { SHEET_BACKGROUND, syntheticSheet } from "../fixtures/sheet.ts";
 import { detectPixelGrid } from "../../src/image/pixel-grid.ts";
-import { opaqueBox } from "../../src/image/raster.ts";
+import { embedDigitalSourceType } from "../../src/metadata.ts";
+import { encodeReferencePng, opaqueBox } from "../../src/image/raster.ts";
 import { PALETTE, syntheticProfile, syntheticWorld } from "../fixtures/synthetic.ts";
 
 /** A painterly target: soft 8-bit alpha, full colour; the style passes through to the manifest. */
@@ -148,14 +149,14 @@ test("an imported sheet is sliced, cleaned to soft alpha, grouped by proposal, a
     assert.ok(f.transforms.some((t) => t.op === "strip-labels"));
     assert.ok(await exists(join(importDir, f.file)));
   }
-  assert.ok(await exists(join(importDir, "contact.png")));
+  const contact = await readFile(join(importDir, "contact.png"));
 
   // 3. The vision model proposed families from the numbered contact sheet; nothing is accepted.
   const vision = provider.calls.find((c) => c.kind === "vision")!.request as VisionRequest;
-  assert.deepEqual(
-    Buffer.from(vision.images[0]!.bytes),
-    await readFile(join(importDir, "contact.png")),
-  );
+  const marked = (encode: typeof encodePng) =>
+    embedDigitalSourceType(encode(decodePng(contact)), "image/png", record.digitalSourceType!);
+  assert.ok(contact.equals(marked(encodePng)));
+  assert.ok(Buffer.from(vision.images[0]!.bytes).equals(marked(encodeReferencePng)));
   assert.match(vision.prompt, /walk-right/);
   assert.equal(grouping.status, "proposed");
   assert.deepEqual(
