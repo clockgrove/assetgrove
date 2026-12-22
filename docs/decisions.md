@@ -345,7 +345,7 @@ Plans that need 2D bible inputs select the same subject references and perspecti
 
 A dropped connection or a killed process must not lose paid work or pay for it again. Every paid run goes through the executor (`src/runs/execute.ts`) in the receiving process.
 
-**Reuse and resume.** A run that finished with exit 0 is returned as it ended, with `reused: true`: no call, no ledger entry. If a sheet import directory is gone, `import` resumes to restore it. On replay, older successful imports with failed frames are checked against the sheet’s transparency again. Only stale matte measurements and checks are corrected in place, preserving manual grouping edits without another provider call. Any other ending is resumable: repeating the request answers each finished call from the journal. `--round` is in the digest, so a new round is a new run.
+**Reuse and resume.** Exit 0 replays with `reused: true`, without calls or ledger entries. Sheet imports recheck legacy frame failures against transparency, correcting stale matte results in place to preserve grouping edits. Missing import directories and other exits trigger resume, restoring outputs using journalled calls. Changing `--round` changes the digest and starts a new run.
 
 **The journal** is `calls/<callKey>.json`, with result bytes as `calls/<sha256>.bin`. The callKey hashes the call's operation, provider, model, prompt, reference hashes, seed and candidate index, plus a count of identical earlier calls. Model-input images are hashed as sent (`encodeModelPng`). A hit reserves nothing and returns the stored result. An answer is written before it is returned; a failed call is not journaled.
 
