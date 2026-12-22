@@ -7,6 +7,7 @@ Read this for what something costs, caps and holds, confirming several runs at o
 - [Caps and limits](#caps-and-limits)
 - [Several runs, one yes](#several-runs-one-yes)
 - [Delegation](#delegation)
+- [Find earlier work](#find-earlier-work)
 - [A long call](#a-long-call)
 - [Commands](#commands): [`estimate`](#estimate), [`spend`](#spend), [`spend batch`](#spend-batch), [`spend reconcile`](#spend-reconcile), [`confirm`](#confirm), [`status`](#status), [`runs list`](#runs-list), [`runs show`](#runs-show), [`runs status`](#runs-status), [`runs result`](#runs-result)
 
@@ -32,6 +33,16 @@ The developer may set `delegation` (`{by, scopes, note?}`) by editing the settin
 - `command`: the exact hash of a gated command (a validator, a material command, a provider script, a pack's tool), for that run only.
 
 Never delegated: `approve`, `library adopt`, `card accept`, `write-families`, bible and spec edits, a borderline prompt-policy answer, `settings change`, `storage share`, `storage prune --apply` and `runs remove --apply`. Headless settings are an operator's, for CI; never set them. See [delegation](https://github.com/clockgrove/assetgrove/blob/main/docs/settings.md#delegation).
+
+## Find earlier work
+
+`status` lists what is open, which leaves out a run that was picked, even one whose pick went to another copy of the project. When it doesn't show what the person remembers:
+
+1. `runs list` shows every run, newest work included; `runs list --remote` shows archived ones.
+2. `runs show <run>` gives its spec, each candidate's checks (`reasons`) and any `picked`.
+3. Its pictures are in the run's folder under `.assetgrove/runs/`. Use the folder in this project: paths stored in the record can point at where it was made.
+
+Runs are not in Git, so one made in another clone or a finished cloud session is only there, or in the archive.
 
 ## A long call
 

@@ -2,28 +2,57 @@
 
 Read this when the person drew, bought or made a file and wants it in the game: a sprite sheet, an Aseprite file, a picture, a sound or a 3D model. Most of it is free. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
+## Contents
+
+- [The first message](#the-first-message)
+- [Which command](#which-command)
+- [Record where it came from](#record-where-it-came-from)
+- [Stage it and pick it](#stage-it-and-pick-it)
+- [A sprite sheet](#a-sprite-sheet)
+- [Commands](#commands): [`import`](#import), [`stage-source`](#stage-source), [`render-sprite`](#render-sprite), [`intake`](#intake)
+
+## The first message
+
+Find out what you can first: read any licence or note beside the file, check the file itself, see which engine the game uses, and whether its repository is public (`gh repo view --json visibility`). Then ask for everything only they know in one message, two or three short numbered questions, each with an answer they can just accept:
+
+1. **Source and terms, said back in plain words, for a yes.** Quote only what the note says. Add what that means here: a file that may not be shared on its own must stay out of a public repository, so you'd keep it out of Git. The cost is that a teammate's copy of the game won't have it until they get the file too. If you couldn't tell, ask whether the repository is public.
+2. **For a sound, how loud,** as a recommendation: "I'd set your sounds to the usual reference level, so later ones match it. OK?" That is -23 LUFS, -1 dBTP ([sound.md](sound.md#before-the-first-sound)); don't make them give a number.
+3. **Setup,** if the project has no `.assetgrove` folder: a separate branch, nothing changes until they approve.
+
+Close with what they'll get: nothing is generated and it costs nothing, where the file will land, and what makes it work in their engine ([what "in the game" means](pick-and-review.md#what-in-the-game-means)).
+
+### An example
+
+For a bought door sound: "Found your door creak and its note: from the Old House pack by Example Audio, fine in commercial games, edits allowed, not to be passed on as a file. Bringing it in is free, and nothing is generated. 1) Is that right, and is your game's repository public? Either way I'd keep the sound file out of it. 2) I'd set it to the usual reference loudness, so later sounds match. OK? 3) OK to add Assetgrove on a separate branch? Then it's a normal sound file in your Unity project, and I can hook it up to the door if you like."
+
 ## Which command
+
+`stage-source` takes a finished file as it is. `import` is only for a sheet that has to be cut up.
 
 | They have | Use |
 | --- | --- |
 | A sheet of animation frames, from any tool | `import`, then `write-families` ([animation.md](animation.md)) |
 | A tile sheet | `import --spec` with the tiles pack's `tiles:sheet`; load the `assetgrove-tiles` skill |
 | An Aseprite file | `stage-source` with a `sprite-strip` spec |
-| A finished picture | `stage-source` with a `still` spec |
-| A sound (WAV, Ogg, M4A) | `stage-source` with an `sfx`, `ambience` or `music` spec ([sound.md](sound.md)) |
+| A finished picture | `stage-source` with a `still` spec, not `import` |
+| A sound (WAV, Ogg, M4A) | `stage-source` with an `sfx`, `ambience` or `music` spec, not `import` ([sound.md](sound.md)) |
 | A `.glb` to turn into 2D sprites | `render-sprite`, with a `camera` in the profile |
 | A `.glb` character to re-rig or simplify | `rig`, `lod` ([models-3d.md](models-3d.md)) |
 | A file that may already be in the library | `intake`: free, exact matches only |
 | A hand edit of an asset already picked | `library adopt` ([pick-and-review.md](pick-and-review.md)) |
 
-## Ask where it came from
+## Record where it came from
 
-Ask before importing, because `pick` refuses a file whose source it doesn't know:
+Record what they confirmed, because `pick` refuses a file whose source it doesn't know:
 
 - **How it was made.** Pass `--digital-source-type`: `digitalCreation` for a person's work, `algorithmicMedia` for a script's, `trainedAlgorithmicMedia` for an AI model's.
 - **Who made it, if not them.** Write an `--origin` file: `{"kind": "third-party", "source": "<supplier>", "evidence": "<proof of purchase or licence note>", "license": "<name>", "terms": {"commercial": "yes", "modification": "yes", "redistribution": "not-stated", "reference": "no", "wording": "<the supplier's words>"}}`.
 
-The person reads the licence and gives each `terms` answer. Never fill one in from a guess: Assetgrove refuses with exit 7 a use the terms don't allow, and it can only be as right as the record. See [supplier terms](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#supplier-terms).
+Fill `terms` from the licence's own words and have the person confirm them. Never guess one: record `not-stated` where the licence is silent.
+
+- `commercial` and `modification` must be `yes`, or the pick exits 7.
+- `redistribution` is sharing the file itself. "Don't share the files on their own" is `no`. The game can still ship with it, but the file stays `private`, out of Git, without being asked. A release `deliver` refuses it.
+- `reference` is using it to steer AI models. See [supplier terms](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#supplier-terms).
 
 ## Stage it and pick it
 

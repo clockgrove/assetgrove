@@ -25,7 +25,7 @@ Nothing was generated. Most name the field or file to fix.
 | --- | --- |
 | `invalid_input` | Fix the named option, field or file. `error.template` names a manifest or layout value the spec lacks; `fields.read` holds what an import read, for the person to confirm. |
 | `not_ready`, `git_required`, `lfs_required` | Run `doctor` and its `ready.fixes`; `init` writes the LFS rules. |
-| `settings_invalid` | The settings or environment are refused. Propose `error.fix` when there is one; otherwise the person edits the settings. |
+| `settings_invalid` | The settings or environment are refused. Propose `error.fix` when there is one; otherwise the person edits the settings. For a file that "does not exist", see [below](#a-missing-settings-file). |
 | `key_tracked` | A file Git tracks holds a key. Tell the person which; they remove and replace the key. |
 | `route_unavailable` | No provider serves an operation. `error.providerIds` are the ones to declare with `settings_change`. |
 | `extension_unavailable`, `extension_refused`, `extension_conflict` | A listed pack is missing, doesn't fit this version, or clashes with another. `extensions add <name>` installs the version core loads. |
@@ -44,6 +44,12 @@ Nothing was generated. Most name the field or file to fix.
 | `restricted_media_public`, `storage_level_looser` | Private media would become public. Stop and tell the person. |
 | Other `storage_*` | See [storage.md](storage.md). The person fixes access; you can't sign in for them. |
 | `github_approval_refused` | See [github-approval.md](github-approval.md). |
+
+## A missing settings file
+
+"`ASSETGROVE_CONFIG` names …, which does not exist" stops every command, `doctor` included. The variable points at a settings file that isn't there. It isn't a fault in the game: with the variable unset, Assetgrove needs no file and uses its defaults.
+
+The file is the person's, so don't create it. Tell them in a sentence that Assetgrove can't start until this is fixed, and offer the two ways: unset the variable (or correct its path) where it is set, or make the file there holding only `{"format": "assetgrove-settings/2"}`. Then the session restarts. Until then, go on with what needs no command: the idea, the look, the licence, pictures already in a run folder.
 
 ## The rest
 

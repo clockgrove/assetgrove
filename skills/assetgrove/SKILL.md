@@ -11,27 +11,33 @@ metadata:
 
 Assetgrove generates game assets through AI models, or takes in files the person has, and stages the ones that pass its checks. A person picks, and Assetgrove writes the pick into the game with its provenance and cost.
 
-You do the work up to each choice: look, write specs, forecast, run, check, show. The person makes the choices.
+You do the work up to each choice; the person makes the choices.
+
+## Talking to the person
+
+- Short, plain messages that fit a phone. Say "the second one", "ready to choose from" and "checks", not `c2`, "staged", "QA" or a run id.
+- Move their request forward in the first reply: propose something concrete they can say yes to.
+- If something can't run, say so in a sentence, with what you need. If you changed any setup, say that too. A note to yourself doesn't count.
 
 ## Look first
 
-- **The project has `.assetgrove/profile.json`:** run `status`. It is free, and says where the last session stopped, so never ask the person for a recap. Each of `openRuns` has a `next`: `pick` (show its candidates, step 7 below), `resume` (repeat its request; only missing calls are paid) or `wait`. Each of `holds` has one naming what the person must clear. `lessons` says why earlier candidates were rejected: use it before spending again. Tell the person about `problems`.
-- **It does not:** the person is probably new. Follow [the first run](references/first-run.md) from their first message; it covers what to check, say and ask, before anything is installed. Someone who knows Assetgrove needs only [setup.md](references/setup.md).
-- **Something is missing or refused:** run `doctor`. While `ready.now` is false, `ready.fixes` lists the steps in order.
+- **The project has `.assetgrove/profile.json`:** run `status`, free. It says where the last session stopped, so don't ask for a recap. Each of `openRuns` has a `next`: `pick` (show its candidates), `resume` (repeat its request; only missing calls are paid) or `wait`. `holds` name what the person must clear, and `lessons` why earlier candidates failed. If it doesn't show work they remember, use `runs list` ([find earlier work](references/spend.md#find-earlier-work)).
+- **It does not:** the person is probably new. Follow [the first run](references/first-run.md) from their first message; it has a path for a picture, a file they have, and a character from photos. Someone who knows Assetgrove needs only [setup.md](references/setup.md).
+- **Something is missing or refused:** run `doctor`; `ready.fixes` lists the steps.
 
 ## How to call it
 
-Prefer the MCP server when it is connected: only its tools can show the person a form to answer. A tool is its command in snake case (`stage-source` is `stage_source`, `settings change` is `settings_change`, `pick --batch` is `pick_batch`), and an option is camelCase (`--work-item` is `workItem`). Harnesses add their own prefix, such as `mcp__assetgrove__stage`; use the name yours lists. MCP has no dry-run option: call `estimate` with the command and its `args`.
+Prefer the MCP server when it is connected: only its tools can show the person a form to answer. A tool is its command in snake case (`stage-source` is `stage_source`, `settings change` is `settings_change`, `pick --batch` is `pick_batch`), and an option is camelCase (`--work-item` is `workItem`). Harnesses add a prefix (`mcp__assetgrove__stage`): use the name yours lists. MCP has no dry-run option: call `estimate` with the command and its `args`.
 
 On the command line, run `npx assetgrove <command> --json` (`pnpm exec assetgrove` with pnpm) where the game has it installed, else `npx -y @clockgrove/assetgrove@<version> <command> --json`, with `metadata.version` above unless the person named one. `confirm`, `keys` and `mcp` exist only there.
 
-`assetgrove <command> --help --json` is always exact for the installed version. Trust it over these files.
+`assetgrove <command> --help --json` is exact for the installed version. Trust it over these.
 
 ## Make an asset
 
-1. **Look for something to reuse.** Browse the library with `ls asset://<name>/by-subject/`, `<name>` being the profile's `name`, and any asset search tool you have. Show near matches first: they are free and already match.
+1. **Look for something to reuse** with `ls asset://<name>/by-subject/` (`<name>` is the profile's `name`) and any asset search tool you have. Show near matches first.
 2. **Write the spec**, a small JSON file such as `{"kind": "still", "assetId": "fern", "animationFamily": "idle"}`. The [table below](#what-to-read) names the reference for each kind.
-3. **Dry-run it.** It is free, needs no key and names most mistakes. `stage` makes most kinds; the reference says when to use `plan` and `apply`, `generate-sheet` or `import` instead.
+3. **Dry-run it.** It is free, needs a declared provider but no key, and names most mistakes. `stage` makes most kinds; the reference says when another command does.
 
    ```sh
    assetgrove stage --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --dry-run --json
@@ -41,19 +47,19 @@ On the command line, run `npx assetgrove <command> --json` (`pnpm exec assetgrov
 5. **Run it for real.** Over MCP, their form is the yes, so don't ask in chat as well. Exit 8 means it still needs them: see [Exit codes](#exit-codes).
 6. **Say what came back:** how many passed, why others failed, and what those cost (`unusableSpend`).
 7. **Show them every candidate**, as the next section says.
-8. **They pick.** Call `pick --run <runDir> --target <game>`; the form, or `confirm`, records their choice. For several runs, show them all, then call `pick_batch` once.
+8. **They pick.** First [check the pick can go through](references/pick-and-review.md#before-you-ask-for-a-choice) and say what "in the game" will mean. Then call `pick --run <runDir> --target <game>`; the form, or `confirm`, records their choice. For several runs, call `pick_batch` once.
 9. **Say what was written and what is next.** A pick with the form's `final` on is approved too. Otherwise its review is pending until they `approve` it.
 
 ## Show before you ask
 
-A pick form holds no pictures, and an image in a tool result reaches you, not the person. So before `pick`, put the candidates in front of them in the chat:
+A pick form holds no pictures, and an image in a tool result reaches you, not the person. So before `pick`, look at each yourself, then put them in the chat:
 
 1. Send each file in the result's `previews`, in order, with its `caption`, using whatever sends a file or image in your harness. If nothing can, give the full paths and wait until they have looked.
-2. With no `previews` in the result, send the run directory's `contact.png`, or the candidate files themselves (`c1.png`). That is normal for a still made from no reference pictures, for imports and for variations.
-3. For a run from an earlier session, repeat its exact request: a finished run comes back free with its `previews`. If you can't, send `contact.png` and each `compare-*.png`, `.usdz` and sound from its run directory.
-4. Say which candidate you would choose and why, and name any `previewsSkipped`.
+2. With no `previews` in the result, send the run directory's `contact.png`, or the candidate files themselves (`c1.png`). That is normal for a first still, imports and variations.
+3. For an earlier session's run, send `contact.png` and each `compare-*.png`, `.usdz` and sound from its run directory. Repeating its exact request also returns it free, with `previews`.
+4. Say which you would choose and why, and name any `previewsSkipped`.
 
-Send Assetgrove's own files rather than building a comparison yourself: the form names those files, so the person can match them. A sound's preview is the file to play. On an iPhone, a `.usdz` turns in the chat, and from Files stands in the room at real size.
+Send Assetgrove's own files, not a comparison you build: the form names them. On an iPhone, a `.usdz` turns in the chat, and from Files stands in the room at real size.
 
 ## What only the person decides
 
@@ -62,17 +68,17 @@ Call the tool, then let them answer. Never answer for them: don't run `confirm`,
 - **Spending:** it is their money, on their accounts.
 - **Picking** (`pick`, and a sheet's `grouping.json` before `write-families`): taste is theirs, and the pick is what ships.
 - **Approving** (`approve`, `library adopt`, `card accept`): it puts the asset in the game in their name.
-- **Raising a cap or limit, or clearing a hold** (`settings change`): caps exist to bound you. Propose; don't press.
-- **Changing the bible or an existing spec:** later assets follow it. Use the `bible` actions and `spec-edit`, which show the change and ask.
+- **Raising a cap or limit, or clearing a hold** (`settings change`): caps exist to bound you.
+- **Changing the bible or an existing spec:** later assets follow it. The `bible` actions and `spec-edit` show the change and ask.
 - **Rejecting or marking a placeholder** (`review --reject`, `--placeholder`): only when they ask.
 - **Sharing or deleting for good** (`storage share`, `storage prune --apply`, `runs remove --apply`): it can't be undone.
 - **Keys:** never ask for one in chat, or read or write one.
 
-If their settings hold a `delegation`, your own call answers the scopes it lists (`spend`, `pick`, `command`) and nothing else. Name the `candidate` when you pick, and still show them the previews. See [spending](references/spend.md#delegation).
+If their settings hold a `delegation`, your own call answers the scopes it lists and nothing else. Name the `candidate`, and still show the previews ([delegation](references/spend.md#delegation)).
 
 ## What to read
 
-Read the one file for the request. Each holds the steps and its commands' options.
+Read the one file for the request: it has the steps and the commands' options.
 
 | They ask for | Read |
 | --- | --- |
@@ -108,23 +114,24 @@ With `--json`, decide on `exitCode` and `error.code`, never the message text.
 | Exit | What to do next |
 | --- | --- |
 | 0 | Read the result. `running: true` means it is still going: call `runs_result` with its `taskId` until it ends. |
-| 1 | Something broke, or `identity-check` found a disagreement. Report it; don't loop. |
+| 1 | Something broke, or a check disagreed. Report it. |
 | 2 | The request, setup or a file is wrong. Fix what the error names and call again. |
-| 3 | A cap, limit or hold stopped the spend. Tell the person which (`error.limit`); offer fewer candidates or a smaller job. |
-| 4 | The provider failed or its key is missing. Check `doctor`'s `keySeen`, then repeat the same request once: paid answers are kept. |
-| 5 | Nothing passed the checks. Tell them why and what it cost, change the spec or note, and forecast again. |
+| 3 | A cap, limit or hold stopped the spend. Say which (`error.limit`); offer fewer candidates. |
+| 4 | The provider failed or its key is missing. Check `doctor`'s `keySeen`, then repeat the request once: paid answers are kept. |
+| 5 | Nothing passed the checks. Say why and what it cost, change the spec or note, and forecast again. |
 | 6 | What was written was rejected. Read `error.problems`; on a `conflict:`, the person chooses which edit to keep. |
 | 7 | A licence or a supplier's terms forbid it. Say which; don't work around it. |
-| 8 | A person must answer. Give them `error.confirmation.confirmCommand` to run in their own terminal (with `npx` in front where the game has Assetgrove installed), then repeat the same call. If they declined, stop. |
-| 9 | The prompt names a protected artist, studio, game or character. Describe the look in plain visual words. |
+| 8 | A person must answer. Give them `error.confirmation.confirmCommand` to run in their own terminal (`npx` in front where the game has it installed), then repeat the same call. If they declined, stop. |
+| 9 | The prompt names something protected. Describe the look in plain visual words. |
 
 ## Gotchas
 
 - **A fresh bible has no reference pictures.** `stage` and `generate-sheet` then pass a dry run and fail in the paid run. Use `plan`, then `apply`, for a first still, or make references first ([images.md](references/images.md#which-command)).
 - **Sprite profiles need `animationFamily` in every spec**, even a still's or a sound's, because it names the file. 3D needs a profile with a `model3d` section (`init --profile-preset model-3d`).
-- **Repeating a request does not make new candidates.** It returns the same run or replays its paid answers. For another try, change the spec or note, or raise `--round`.
-- **A changed input is a new request.** After their yes, editing the spec, bible or candidate count asks again.
-- **Picking a character's views rewrites the bible**, so start every run already confirmed together before the first such pick.
-- **`shadow` checks are advice.** They never reject a candidate; pass them on as things to look at.
-- **Credits are not dollars.** Quote what Assetgrove reports, and call an `estimated` figure an estimate.
-- **`unanswered` is not a no.** The form timed out: ask again when they are back. If the result has `formUnshown`, tell them those lines.
+- **Repeating a request makes nothing new.** It returns the same run. For another try, change the spec or note, or raise `--round`.
+- **A changed input asks again,** even after their yes.
+- **Picking a character's views rewrites the bible**, so start every run confirmed with it before that pick.
+- **A character, artist or game someone else owns:** say no kindly before any setup, and don't offer a lookalike. Propose something original from what they like about it ([how](references/images.md#a-character-artist-or-game-someone-else-owns)).
+- **`shadow` checks are advice.** They never reject a candidate.
+- **Credits are not dollars.** Quote what Assetgrove reports.
+- **`unanswered` is not a no.** The form timed out: ask again. Tell them any lines in `formUnshown`.

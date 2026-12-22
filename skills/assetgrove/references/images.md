@@ -6,6 +6,8 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 
 - [Which command](#which-command)
 - [A still from a fresh bible](#a-still-from-a-fresh-bible)
+- [How many versions](#how-many-versions)
+- [A character, artist or game someone else owns](#a-character-artist-or-game-someone-else-owns)
 - [Reference views from photos](#reference-views-from-photos)
 - [Steering toward the game's look](#steering-toward-the-games-look)
 - [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`vary`](#vary), [`request-change`](#request-change), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
@@ -26,11 +28,27 @@ Add an approved picture as a reference with `bible anchor add --role positive --
 
 ## A still from a fresh bible
 
-1. Write the spec: `{"kind": "still", "assetId": "fern", "animationFamily": "idle"}`. `animationFamily` is needed when the profile's file layout names it, as the sprite presets do. Set `"fullFrame": true` for a whole opaque scene, which suits the `painted` profile preset.
+1. Write the spec, with what to draw in `description`:
+   - Sprite presets: `{"kind": "still", "assetId": "fern", "animationFamily": "idle", "description": "a fern in a mossy clay pot"}`. `animationFamily` names the file.
+   - The `painted` preset has no frame size, so give one: `{"kind": "still", "assetId": "fern", "description": "…", "frames": {"width": 512, "height": 512}}`. For a whole opaque scene, add `"fullFrame": true`.
 2. Check the bible with `bible describe`, and write a brief if the person has a mood or setting in mind.
 3. `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
 4. Show them the plan's prompts and anything it clamped, then `apply <plan.json>`.
-5. Show the run's `contact.png` and any `previews`, then `pick`.
+5. Look at each picture, show the run's `contact.png` and any `previews`, then `pick`.
+
+## How many versions
+
+A picture run makes 4 candidates. `stage` takes `--candidates <n>`; `plan` takes `{"candidates": <n>}` in a `--run-options` file. Each one is paid for, so forecast the number you mean. `generate-sheet` makes one sheet a run; `--round 2` makes another.
+
+When someone asks for many, such as eight poses of a new hero, settle the design first: make two or three, let them pick, then make the rest from the picked one. Eight versions of a design they don't like all miss, and all cost.
+
+## A character, artist or game someone else owns
+
+Say no before any setup, in one sentence, and without a lecture. The model check refuses such names in the paid run (exit 9); a dry run can still pass, so its silence is not permission.
+
+Don't offer a lookalike either. The same costume, colours, job or silhouette under another name is still that character. For a caped hero with a letter on his chest, that means no cape, no letter and no red and blue.
+
+Find out what they like about it, because that is what they can have: the energy, the jump, the friendliness. Then propose one original character from that and from their own game, for a yes: "I can't make him; that character belongs to his publisher. If it's the feeling of soaring in to help that you love, how about a lighthouse keeper's gull who rides the wind with a lantern? It would fit your harbour. I'd draw three first so you can settle the design, then the other poses." For an artist or studio, describe the look in plain visual words instead.
 
 ## Reference views from photos
 

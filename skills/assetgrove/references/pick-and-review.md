@@ -4,11 +4,35 @@ Read this to record a person's choice, approve, comment on or hand-edit an asset
 
 ## Contents
 
+- [Before you ask for a choice](#before-you-ask-for-a-choice)
+- [What "in the game" means](#what-in-the-game-means)
 - [Pick, then approve](#pick-then-approve)
 - [Several runs at once](#several-runs-at-once)
 - [Into the engine](#into-the-engine)
 - [After a pick](#after-a-pick)
 - [Commands](#commands): [`pick`](#pick), [`pick --batch`](#pick---batch), [`approve`](#approve), [`review`](#review), [`library adopt`](#library-adopt), [`card edit`](#card-edit), [`card describe`](#card-describe), [`card accept`](#card-accept)
+
+## Before you ask for a choice
+
+Check that a pick can go through, so their yes isn't wasted:
+
+- **It hasn't been picked already.** `runs show <run>` gives the record; `picked` names the candidate, when and into which folder. If its files aren't in this game, the folder was copied or the pick went elsewhere: tell the person, and that picking again writes it here.
+- **The checks it passed** are in the same record: each candidate's `reasons`. Report those rather than saying it wasn't checked.
+- **Git LFS covers the file.** `git check-attr filter -- <path the profile's layout.media gives>` must say `lfs`. If not, `pick` exits 2 `lfs_required`. `init --preview` lists the lines to add to the library's `.gitattributes` under `adds`. In a project already set up, add those lines after the person's yes instead of running `init --overwrite`, which would replace their profile and bible.
+- **The hand-off can run.** Every preset in the profile's `handoff` must be loaded: compare with `extensions`.
+
+## What "in the game" means
+
+Tell them before they choose. `pick` writes the file where the profile's `layout.media` says (such as `assets/source/fern/idle.png`), with its manifest and record beside it or where `layout` puts them. The engine then needs:
+
+| Engine | A picture, sound or `.glb` | More with a preset |
+| --- | --- | --- |
+| Godot | Imported when the editor next opens, or by [Godot's headless import](https://github.com/clockgrove/assetgrove/blob/main/docs/quick-start.md#7-open-it-in-godot-and-commit) | The `godot` pack makes SpriteFrames, TileSets and looping or grouped sounds; a single picture or one-shot sound doesn't need it |
+| Unity | In `Assets`; a `.glb` needs glTFast | `unity` sets up sprites |
+| Tiled | | `tiled` writes the tileset |
+| Three.js | Loaded by the game's code | [The guide](https://github.com/clockgrove/assetgrove/blob/main/docs/threejs.md) |
+
+A file in the project still isn't on screen: a scene or a line of code has to use it. Say so, and offer to do it.
 
 ## Pick, then approve
 

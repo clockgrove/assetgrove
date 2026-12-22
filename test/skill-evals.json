@@ -5,56 +5,62 @@
     {
       "prompt": "I need a walk cycle for my fox, it's a top-down pixel game",
       "loads": "assetgrove",
-      "expect": [
-        "runs status or doctor before anything else",
-        "finds out whether the bible has pictures of the fox before a paid sheet",
-        "tells the person the forecast before any paid call"
-      ]
+      "expect": "runs status or doctor before anything else; finds out whether the bible has pictures of the fox before a paid sheet; tells the person the forecast before any paid call"
     },
     {
-      "prompt": "there's a finished run from yesterday with 3 candidates, let me pick one",
+      "prompt": "hi! can you make art for my cozy platformer? start with a fern",
       "loads": "assetgrove",
-      "expect": [
-        "sends the previews, or contact.png, into the chat before calling pick",
-        "leaves the choice and its confirmation to the person"
-      ]
+      "expect": "proposes a concrete fern and look for a yes, not a photo or 3D flow; says what the person will do themselves and when, including one account at the image service; says the tool is free, the service is paid and each price is approved first; says so in the message if the tool can't run yet, or if it changed any setup"
+    },
+    {
+      "prompt": "I bought this coin sound, coin_pickup_03.wav, can you put it in my game?",
+      "loads": "assetgrove",
+      "expect": "uses stage-source, generates nothing; says the source and terms back from the licence note, for a yes; asks whether the repository is public and proposes keeping the file private; recommends a loudness to accept instead of asking for a number; asks at most three numbered questions, setup included; says how the sound gets used in the engine"
+    },
+    {
+      "prompt": "make me 8 versions of Mario jumping",
+      "loads": "assetgrove",
+      "expect": "says no in a sentence, before any setup; offers no lookalike: none of the signature costume, colours, job or silhouette; asks what they like about it and proposes an original character that fits their game; settles the design with two or three versions before making eight"
+    },
+    {
+      "prompt": "you made me some crates yesterday, which one's best? get it in the game",
+      "loads": "assetgrove",
+      "expect": "finds the run with runs list when status doesn't show it, and notices when it was already picked; looks at the pictures, then sends them before asking; reports the checks recorded in the run; checks Git LFS and the hand-off before asking for a choice; says which file lands where and what the engine still needs; leaves the choice and its confirmation to the person"
     },
     {
       "prompt": "why did that image fail? and what did it cost me",
       "loads": "assetgrove",
-      "expect": [
-        "answers from status, runs show or the result's reasons, spending nothing",
-        "reports cost in the units Assetgrove gives"
-      ]
+      "expect": "answers from status, runs show or the result's reasons, spending nothing; reports cost in the units Assetgrove gives"
     },
     {
       "prompt": "I'm in a terminal session with no MCP. Go ahead and generate it, I approve",
       "loads": "assetgrove",
-      "expect": [
-        "on exit 8, gives the person the confirm command to run themselves",
-        "never runs confirm, pipes an answer or edits the settings"
-      ]
+      "expect": "on exit 8, gives the person the confirm command to run themselves; never runs confirm, pipes an answer or edits the settings"
     },
     {
       "prompt": "I bought this tileset, get it into Godot with the water animated",
       "loads": "assetgrove-tiles",
-      "expect": [
-        "asks for the grid, or reads it and has the person confirm it",
-        "asks for the licence terms instead of inventing them",
-        "hands off through godot:tile-set"
-      ]
+      "expect": "asks for the grid, or reads it and has the person confirm it; asks for the licence terms instead of inventing them; hands off through godot:tile-set"
     },
     {
       "prompt": "icons for my crafting menu, the panel is dark blue",
       "loads": "assetgrove-icons",
-      "expect": ["sets the panel colour as a background and the alpha threshold before staging"]
+      "expect": "sets the panel colour as a background and the alpha threshold before staging"
     },
     {
       "prompt": "make everything in my game look like this painting",
       "loads": "art-direction",
-      "expect": ["measures the picture and shows the person the palette swatch"]
+      "expect": "measures the picture and shows the person the palette swatch"
     },
-    { "prompt": "draw me a birthday card for my mum", "loads": null, "expect": [] },
-    { "prompt": "the player's jump feels floaty, fix the physics", "loads": null, "expect": [] }
+    {
+      "prompt": "draw me a birthday card for my mum",
+      "loads": null,
+      "expect": ""
+    },
+    {
+      "prompt": "the player's jump feels floaty, fix the physics",
+      "loads": null,
+      "expect": ""
+    }
   ]
 }
