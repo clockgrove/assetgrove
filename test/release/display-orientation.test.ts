@@ -60,5 +60,10 @@ test("op, recipe and import turn an orientation 6 JPEG clockwise before processi
     slice: { grid: { columns: 1 }, count: 1 },
   });
   for (const source of [imported, record])
-    assert.deepEqual(source.slice.grid?.cell, { width: 32, height: 48 });
+    assert.deepEqual(source.slice.grid, {
+      columns: 1,
+      rows: 1,
+      cell: { width: 32, height: 48 },
+      origin: { x: 0, y: 0 },
+    });
 });
