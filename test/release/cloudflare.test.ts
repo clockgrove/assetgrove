@@ -1,0 +1,245 @@
+import { writeSettings } from "../fixtures/env.ts";
+import { bareGitTarget } from "../fixtures/git.ts";
+import assert from "node:assert/strict";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { Budget, BudgetExceededError } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { createRunContext } from "../../src/commands/context.ts";
+import { keysCommand } from "../../src/commands/keys.ts";
+import { ProviderError } from "../../src/errors.ts";
+import { CloudflareProvider } from "../../src/gateway/cloudflare.ts";
+import { ProviderSet } from "../../src/providers/set.ts";
+import { RouteUnavailableError } from "../../src/routes.ts";
+import { Journal, withRunScope, type Clearance } from "../../src/runs/journal.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { SpendLedger } from "../../src/spend.ts";
+import { cli } from "../../src/testing/cli.ts";
+
+const providers = {
+  cf: {
+    adapter: "cloudflare",
+    keyEnv: "TEST_CF_TOKEN",
+    accountIdEnv: "TEST_CF_ID",
+    limit: { kind: "prepaid", usd: 5 },
+  },
+};
+const env = { TEST_CF_TOKEN: "synthetic-token", TEST_CF_ID: "synthetic-account" };
+const route = (model: string) => ({ provider: "cf", model });
+const chat = "openai/gpt-4.1-mini";
+const nano = "google/nano-banana-3";
+const bria = "bria/rmbg-3.0";
+const lyria = "google/lyria-4";
+const kling = "klingai/kling-v4";
+const sound = "elevenlabs/eleven-text-to-sound-v3";
+const jev = "typesafe/jev";
+
+function temp(t: TestContext) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "cloudflare-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("Cloudflare routes and roles resolve priced catalog models and reject unsupported operations", () => {
+  writeSettings({
+    providers,
+    roles: {
+      image: route(nano),
+      vision: route(chat),
+      planning: route(chat),
+      decisions: route(jev),
+      audio: route(lyria),
+      video: route(kling),
+    },
+    routes: { edit: route(bria) },
+  });
+  const { routes } = ProviderSet.fromSettings(loadSettings(), { env });
+  for (const [operation, model] of Object.entries({
+    still: nano,
+    sheet: nano,
+    edit: bria,
+    vision: chat,
+    compiler: chat,
+    identity: jev,
+    audio: lyria,
+    video: kling,
+  })) {
+    const r = routes[operation as keyof typeof routes]!;
+    assert.deepEqual([r.provider, r.model], ["cf", model]);
+    assert.ok(r.estimatedCostUsd > 0);
+  }
+  assert.throws(() => routes.model3d, RouteUnavailableError);
+});
+
+test("Cloudflare keys registers both variables and doctor reports their presence separately", async (t) => {
+  const dir = temp(t);
+  writeSettings({ providers });
+  const ctx = await createRunContext({ cwd: dir, log: () => {}, env: process.env });
+  const result = await keysCommand.run(
+    { harness: "claude-code", config: join(dir, "config.json") },
+    {
+      ...ctx,
+      prompt: {
+        method: "tty",
+        confirm: async () => false,
+        secret: async (label) =>
+          label.startsWith("TEST_CF_TOKEN") ? env.TEST_CF_TOKEN : env.TEST_CF_ID,
+      },
+    },
+  );
+  assert.deepEqual(
+    result.fields["keys"],
+    Object.keys(env).map((keyEnv) => ({ provider: "cf", keyEnv, set: true })),
+  );
+  const doctor = await cli(
+    ["doctor", "--target", bareGitTarget(join(dir, "repo")), "--offline", "--json"],
+    { env: { ...process.env, ...env, TEST_CF_ID: "" } },
+  );
+  const keys = JSON.parse(doctor.stdout).keys as { keyEnv: string; keySeen: boolean }[];
+  assert.deepEqual(
+    keys.map((k) => [k.keyEnv, k.keySeen]),
+    [
+      ["TEST_CF_TOKEN", true],
+      ["TEST_CF_ID", false],
+    ],
+  );
+  for (const value of Object.values(env))
+    assert.ok(!(JSON.stringify(result) + doctor.stdout).includes(value));
+});
+
+// Offline HTTP fixture. Actual provider construction, guarded fetch, ledger and journal.
+test("Cloudflare reserves before POST, refuses over cap and records usage price or reported cost", async (t) => {
+  const dir = temp(t);
+  writeSettings({ providers, stateDir: join(dir, "state") });
+  const settings = loadSettings();
+  const set = ProviderSet.fromSettings(settings, { env });
+  const ledger = SpendLedger.fromSettings(settings, { env });
+  const sent: Request[] = [];
+  const pending: number[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string | Request | URL, init?: RequestInit) => {
+    sent.push(new Request(input, init));
+    pending.push(
+      ...ledger
+        .entries()
+        .filter((e) => e.costUsd === undefined)
+        .map((e) => e.amountUsd),
+    );
+    return Response.json(
+      {
+        result: {
+          choices: [{ message: { content: "yes" } }],
+          usage: {
+            prompt_tokens: 10,
+            completion_tokens: 2,
+            ...(sent.length === 2 && { cost: 0.00001 }),
+          },
+        },
+      },
+      { headers: { "Cf-Aig-Log-Id": "log-" + sent.length } },
+    );
+  });
+  const caller = (cap: number) =>
+    new Caller({ provider: set, budget: new Budget(cap, ledger), routes: set.routes });
+  const clearance = { digest: "d", record: {} } as unknown as Clearance;
+  const run = (c: Caller, prompt: string) =>
+    withRunScope({ journal: new Journal(dir, "run-cf"), clearance }, () =>
+      c.vision("vision", prompt, [], { maxOutputTokens: 10 }),
+    );
+  const forecast = (5 * 0.4 + 10 * 1.6) / 1e6;
+  await assert.rejects(run(caller(forecast / 2), "check"), BudgetExceededError);
+  assert.equal(sent.length, 0);
+  const c = caller(1);
+  assert.equal(await run(c, "check"), "yes");
+  await run(c, "again");
+  assert.deepEqual(pending, [forecast, forecast]);
+  assert.deepEqual(
+    ledger.entries().map((e) => [e.requestId, e.costUsd]),
+    [
+      ["log-1", (10 * 0.4 + 2 * 1.6) / 1e6],
+      ["log-2", 0.00001],
+    ],
+  );
+  assert.deepEqual(
+    c.records.map((r) => [r.model, r.prompt, r.costSource, r.requestId]),
+    [
+      [chat, "check", "estimate", "log-1"],
+      [chat, "again", "provider", "log-2"],
+    ],
+  );
+  const request = sent[0]!;
+  assert.equal(
+    request.url,
+    "https://api.cloudflare.com/client/v4/accounts/synthetic-account/ai/run",
+  );
+  assert.equal(request.method, "POST");
+  assert.equal(request.headers.get("authorization"), "Bearer " + env.TEST_CF_TOKEN);
+  assert.equal(JSON.parse(await request.text()).input.max_tokens, 10);
+});
+
+test("Cloudflare disables collection on catalog calls and keeps credentials off media downloads", async () => {
+  const calls: Request[] = [];
+  const result = {
+    image: "https://examples.aig.cloudflare.com/example.png",
+    audio: "data:audio/mpeg;base64,YQ==",
+    video: "data:video/mp4;base64,Yg==",
+    answers: { answer: { type: "noul", noul: 0.9 } },
+  };
+  const client = new CloudflareProvider({
+    apiKey: env.TEST_CF_TOKEN,
+    accountId: env.TEST_CF_ID,
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      calls.push(request);
+      return request.method === "GET"
+        ? new Response("i", { headers: { "content-type": "image/png" } })
+        : Response.json({ result });
+    },
+  });
+  const frame = { mediaType: "image/png", bytes: new Uint8Array([1]) };
+  const prompt = "fox";
+  for (const model of [nano, bria]) {
+    const r = await client.generateImage({ model, prompt, references: [frame] });
+    assert.equal(r.images[0]?.mediaType, "image/png");
+  }
+  const sfx = await client.generateAudio({ model: sound, prompt, durationS: 3 });
+  assert.equal(sfx.estimateUsd, 0.006);
+  assert.equal((await client.generateAudio({ model: lyria, prompt })).estimateUsd, 0.1);
+  assert.equal(
+    (await client.generateVideo({ model: kling, prompt, firstFrame: frame, lastFrame: frame }))
+      .estimateUsd,
+    0.785,
+  );
+  const answer = await client.decide({
+    model: jev,
+    prompt,
+    images: [frame],
+    question: { type: "boolean", instructions: "Is it a fox?" },
+  });
+  assert.deepEqual(answer.answer, { type: "boolean", probability: 0.9 });
+  const posts = calls.filter((r) => r.method === "POST");
+  for (const r of posts) {
+    assert.equal(r.headers.get("cf-aig-collect-log"), "false");
+    assert.equal(r.headers.has("cf-aig-zdr"), false);
+  }
+  const bodies = await Promise.all(posts.map(async (r) => JSON.parse(await r.text())));
+  assert.deepEqual(
+    bodies.map((b) => b.model),
+    [nano, bria, sound, lyria, kling, jev],
+  );
+  const uri = "data:image/png;base64,AQ==";
+  assert.deepEqual(bodies[0].input.image_input, [uri]);
+  assert.deepEqual(bodies[1].input, { image: uri });
+  assert.equal(bodies[2].input.duration_seconds, 3);
+  assert.equal(bodies[4].input.last_frame, uri);
+  assert.equal(bodies[5].input.questions.answer.type, "noul");
+  assert.deepEqual(
+    calls.filter((r) => r.method === "GET").map((r) => r.headers.get("authorization")),
+    [null, null],
+  );
+  await assert.rejects(
+    client.generateAudio({ model: sound, prompt, durationS: 31 }),
+    ProviderError,
+  );
+});
