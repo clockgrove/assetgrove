@@ -71,8 +71,8 @@ The developer settings' `storage` block ([settings.md](settings.md)):
 | `file:///folder`                             | GroveStore's folder store; objects at `<folder>/sha256/<hex>`.                                  |
 | `https://...`                                | Read-only.                                                                                      |
 | `s3://bucket/prefix?endpoint=...&region=...` | S3 or R2. Needs the three optional [AWS SDK packages](#the-aws-sdk) at 3.1194.0 or a later 3.x. |
-| `az://account/container/prefix`              | Azure Blob Storage. |
-| `gs://bucket/prefix`                         | Google Cloud Storage. |
+| `az://account/container/prefix`              | Azure Blob Storage.                                                                             |
+| `gs://bucket/prefix`                         | Google Cloud Storage.                                                                           |
 | `git:<Git address>`                          | The `git` store.                                                                                |
 
 A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for every check. A scheme no adapter serves exits 2 `settings_invalid`, naming the available schemes. Roots that overlap (the state directory, each local store folder, a local Git store), two equal or one nested in another by real path (a folder not made yet by its nearest existing ancestor's), are refused by the storage commands with exit 2 `settings_invalid`; `doctor` lists them as the `storage-roots` prerequisite.
@@ -81,18 +81,18 @@ A scheme is read in any case, as GroveStore reads it (`GIT:` is `git:`), for eve
 
 Every store definition names one auth source, and a definition with none is refused, naming the accepted ones. The scheme decides which:
 
-| URI scheme | `auth`                                                                         |
-| ---------- | ------------------------------------------------------------------------------ |
-| `s3:`      | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }` |
-| `s3:`      | `{ "kind": "key", "env": { "id": "ART_ID", "secret": "ART_SECRET" } }` (same as `keys`) |
-| `s3:`      | `{ "kind": "profile", "env": { "profile": "ART_PROFILE" } }` |
-| `az:`      | `{ "kind": "accountKey", "env": { "accountKey": "ART_ACCOUNT_KEY" } }` |
-| `az:`      | `{ "kind": "sas", "env": { "token": "ART_SAS" } }` |
-| `gs:`      | `{ "kind": "serviceAccount", "env": { "projectId": "ART_PROJECT", "clientEmail": "ART_EMAIL", "privateKey": "ART_PRIVATE_KEY" } }` |
-| `s3:`, `az:`, `gs:` | `{ "kind": "identity" }` |
-| `file:`    | `{ "kind": "local" }`                                                          |
-| `git:`     | `{ "kind": "git" }`: Git's own credentials                                     |
-| `https:`   | `{ "kind": "none" }` or `{ "kind": "anonymous" }` for a public root            |
+| URI scheme          | `auth`                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `s3:`               | `{ "kind": "keys", "env": { "id", "secret", "sessionToken"?, "expiresAt"? } }`                                                     |
+| `s3:`               | `{ "kind": "key", "env": { "id": "ART_ID", "secret": "ART_SECRET" } }` (same as `keys`)                                            |
+| `s3:`               | `{ "kind": "profile", "env": { "profile": "ART_PROFILE" } }`                                                                       |
+| `az:`               | `{ "kind": "accountKey", "env": { "accountKey": "ART_ACCOUNT_KEY" } }`                                                             |
+| `az:`               | `{ "kind": "sas", "env": { "token": "ART_SAS" } }`                                                                                 |
+| `gs:`               | `{ "kind": "serviceAccount", "env": { "projectId": "ART_PROJECT", "clientEmail": "ART_EMAIL", "privateKey": "ART_PRIVATE_KEY" } }` |
+| `s3:`, `az:`, `gs:` | `{ "kind": "identity" }`                                                                                                           |
+| `file:`             | `{ "kind": "local" }`                                                                                                              |
+| `git:`              | `{ "kind": "git" }`: Git's own credentials                                                                                         |
+| `https:`            | `{ "kind": "none" }` or `{ "kind": "anonymous" }` for a public root                                                                |
 
 `keys` serves AWS and R2, with or without a session token. `env` holds variable names, never values, and the variables are read at each call. An unset one exits 2 `settings_invalid` naming it. For explicit keys, ambient AWS credentials are refused. For `accountKey`, `sas` or `serviceAccount` you can also name an `expiresAt` variable containing an ISO timestamp with a time zone. Keep secrets out of URIs and repositories.
 
