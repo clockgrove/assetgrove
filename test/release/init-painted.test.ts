@@ -81,7 +81,9 @@ test("stage on a painted profile takes the spec's frame size and refuses a still
     assert.match(unsized.stdout + unsized.stderr, /invalid_input[\s\S]*no frame size/);
     await writeFile(spec, JSON.stringify({ ...still, frames: { width: 640, height: 360 } }));
     const sized = await stage();
-    assert.equal(sized.code, 0, sized.stdout + sized.stderr);
+    // Past the frame size, the new bible still has no picture of the subject.
+    assert.equal(sized.code, 2, sized.stdout + sized.stderr);
+    assert.match(sized.stdout + sized.stderr, /no reference images for subject/);
   } finally {
     project.close();
   }
