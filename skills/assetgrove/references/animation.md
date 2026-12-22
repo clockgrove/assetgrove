@@ -1,6 +1,6 @@
 # Animation cycles and sprite strips
 
-Read this for a walk cycle or any other sprite animation, for missing directions, or for one bad frame. To bring in a sheet that already exists, read [own-files.md](own-files.md) first; it returns here to write the families. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
+Read this for a walk cycle or any other sprite animation, for missing directions, or for one bad frame. For an existing file, read [own-files.md](own-files.md) first. For finished PNG or WebP strips and grids, use `stage-source` then `pick`. For generated contact sheets that need registration, use `import` then return here for `write-families`. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
 ## Contents
 
@@ -61,6 +61,7 @@ write-families --import <import directory> --target <target directory> [--groupi
 
 Writes one strip and manifest per family of a `confirmed` grouping into the target, review pending, registered within the jitter bound in pixels. The status grants nothing: a person confirms these families' write and the grouping's digest.
 
+- Show the person any scale or movement reported for the written frames. The import preview may use a different scale.
 - Runs the target's validator (exit 6) and pick's licence checks (exit 7).
 - After a failed write of shared `atlas-pack` pages, `unwrittenInAtlas` names the families to write again.
 - A family with no motion template is written undecided; `animation-qa --import` decides it.

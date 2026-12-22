@@ -1418,6 +1418,7 @@ test("a generated sheet under pixel rendering fits each frame to the asked art h
   assert.ok(prompt.includes("48 art pixels") && !prompt.includes("will be scaled"), prompt);
   assert.equal(record.artHeight, 24);
   assert.equal(record.steps!.find((s) => s.op === "fit-art")?.report?.["factor"], 0.6);
+  assert.ok(record.previewTransforms?.frames[0]?.fitScale);
   const heights: number[] = [];
   for (const f of record.frames) {
     const art = decodePng(new Uint8Array(await readFile(join(importDir, f.file))));
@@ -1498,5 +1499,54 @@ test("write-families refuses a fitted pixel frame that its pin's placement at sc
       /frames 1, 2, 3, 4 do not fit the 32x32 frame at scale 1, and pixel art is not shrunk/.test(
         error.message,
       ),
+  );
+});
+
+test("registration transforms report the preview and written scales and route fractional crisp art to stage-source", async () => {
+  const { root, importsDir, targetDir } = await dirs();
+  const sheet = join(root, "sheet.png");
+  const profile = join(root, "profile.json");
+  await writeFile(sheet, syntheticSheet().png);
+  await writeFile(profile, JSON.stringify(pixelArtProfile()));
+  const imported = await cli([
+    "import",
+    ...["--sheet", sheet, "--profile", profile],
+    ...["--asset", "fern", "--tool", "editor"],
+    "--no-propose",
+    ...["--digital-source-type", "digitalCreation", "--imports", importsDir],
+    "--json",
+  ]);
+  assert.equal(imported.code, 0, imported.stdout);
+  const { importDir, previewTransforms, grouping } = JSON.parse(imported.stdout);
+  assert.equal(previewTransforms.route, "stage-source");
+  assert.equal(previewTransforms.frames.length, 16);
+  assert.equal(Number.isInteger(previewTransforms.frames[0].scale), false);
+  const confirmed = join(root, "confirmed.json");
+  await writeFile(
+    confirmed,
+    JSON.stringify({
+      ...grouping,
+      status: "confirmed",
+      families: [
+        PROPOSAL.families[0],
+        { ...PROPOSAL.families[1], frame: { width: 80, height: 80 } },
+      ],
+    }),
+  );
+  const written = await cli([
+    "write-families",
+    ...["--import", importDir, "--target", targetDir, "--grouping", confirmed],
+    "--json",
+  ]);
+  assert.equal(written.code, 0, written.stdout);
+  const [family, moved] = JSON.parse(written.stdout).families;
+  assert.equal(moved.transforms.route, undefined);
+  assert.deepEqual(moved.transforms.frames[0], { frame: 5, scale: 1, move: { x: 7, y: 23 } });
+  assert.equal(family.transforms.route, "stage-source");
+  const manifest = JSON.parse(await readFile(family.result.manifestPath, "utf8"));
+  const frames: FrameProvenance[] = manifest.provenance.generated.frames;
+  assert.deepEqual(
+    family.transforms.frames.map((f: { scale: number }) => f.scale),
+    frames.map((f) => f.transforms.find((t) => t.op === "scale")?.["factor"]),
   );
 });

@@ -29,11 +29,12 @@ For a bought door sound: "Found your door creak and its note: from the Old House
 
 ## Which command
 
-`stage-source` takes a finished file as it is. `import` is only for a sheet that has to be cut up.
+`stage-source` takes a finished file as it is. Use `import` for contact sheets that need cleanup and alignment or for tile sheets.
 
 | They have | Use |
 | --- | --- |
-| A sheet of animation frames, from any tool | `import`, then `write-families` ([animation.md](animation.md)) |
+| A finished PNG or WebP strip or grid | `stage-source` with a `sprite-strip` spec to keep every pixel in place |
+| A generated contact sheet | `import`, then `write-families` ([animation.md](animation.md)) |
 | A tile sheet | `import --spec` with the tiles pack's `tiles:sheet`; load the `assetgrove-tiles` skill |
 | An Aseprite file | `stage-source` with a `sprite-strip` spec |
 | A finished picture | `stage-source` with a `still` spec, not `import` |
@@ -63,6 +64,10 @@ Fill `terms` from the licence's own words and have the person confirm them. Neve
 
 ## A sprite sheet
 
+For finished frames, use `stage-source` with a spec like `{"kind":"sprite-strip","assetId":"fox","animationFamily":"walk","frames":{"width":32,"height":32,"count":4}}`. Cells run from 0 left to right, then top to bottom. To take just the second row of a four-column grid, add `"cells":[4,5,6,7]` inside `frames`. Stage once per animation with its own spec. If the target names files by `assetId` alone, use distinct IDs such as `fox-walk` and `fox-idle` so one animation cannot overwrite the other.
+
+For a generated contact sheet, show the person any scale and movement the preview reports. With crisp edges and fractional scaling, offer `stage-source` if the art is already finished.
+
 1. `import --sheet <file> --profile <profile.json> --asset <id> --tool "<what made it>"`, with `--hints idle,walk-right` for the animations they name and `--frames <count>` if they know it. Grouping is a paid model call; `--no-propose` skips it. Forecast it first with `--dry-run`.
 2. If it doesn't cut cleanly, try `--grid <columns>`, then `--components` for figures not on a grid.
 3. Continue from step 4 of [a new cycle](animation.md#a-new-cycle).
@@ -84,7 +89,7 @@ Slices a contact sheet from any tool into frames under `--imports` and removes t
 - With `--bible`, the bible's text makes the first call the prompt-policy check.
 - `--origin` records a human-made or third-party origin. A person writes a third-party supplier's `terms`; hand-offs exit 7 unless they allow the use. See [supplier terms](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#supplier-terms).
 
-**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a third-party `--origin`, staging candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
+**With `--spec`.** A `sprite-strip` spec still imports a contact sheet; its `fields` reach every family written. A kind that imports (the tiles pack's `tiles:sheet`) takes the file as given with a required `--origin` (give `human-made` and their authorship evidence for their own tiles, ask for supplier, purchase evidence and terms only for `third-party`), staging candidate `c1` for `pick`. What the spec omits returns in `fields.read` (exit 2) to confirm; `--propose-labels` has a model propose it (paid). Such a spec refuses the contact-sheet options.
 
 See [sheet import](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md).
 
@@ -98,12 +103,12 @@ stage-source --source <file> --spec <spec.json> --profile <profile.json> [--runs
 
 Stages a file the developer has as candidate `c1`: no model call, key or spend. The spec's kind decides what the file is:
 
-- A strip kind (`sprite-strip`): an Aseprite file. Stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
+- A strip kind (`sprite-strip`) takes a finished PNG or WebP [grid](#a-sprite-sheet) or an Aseprite file. For Aseprite it stages the frames of the tag named `animationFamily` (every frame when untagged), layers composited.
 - A single-frame kind (`still`): a PNG, JPEG, WebP or HEIC. Stages the pixels as drawn, or the [region](commands.md#image-regions)'s, as a PNG.
 - A 3D kind (`character-3d`, `prop-3d`): a self-contained `.glb`. Stages the original bytes. Show the turntable `previews` and measurements in `fields`. A prop can have animated nodes. Leave clips out of its spec.
 - An audio kind (`sfx`, `ambience`, `music`): a WAV, Ogg or M4A. Stages the kind's WAV master, which must pass its checks (exit 2). Ogg and M4A need FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH).
 
-An image's canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.
+A still or Aseprite canvas must match the spec's `frames` size, else the profile's (exit 2). Declare `--digital-source-type` (`algorithmicMedia` or `digitalCreation`), or `pick` refuses it. `--origin` records an origin as `import` takes it.
 
 MCP tool: `stage_source`, arguments `source`, `spec`, `profile`, `runs`, `digitalSourceType`, `origin`.
 

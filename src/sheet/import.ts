@@ -68,6 +68,8 @@ import { checkConfirmed, familyFrames, proposeGrouping } from "./group.ts";
 import { judgeBlobs } from "./blobs.ts";
 import type { JudgedBlobs } from "./blobs.ts";
 import { SliceError } from "./slice.ts";
+import { frameChanges } from "./transforms.ts";
+import type { FrameChanges } from "./transforms.ts";
 import { measureFrame } from "./register.ts";
 import { matteBackground } from "../animation/halo.ts";
 import { animationQa } from "../animation/qa.ts";
@@ -166,6 +168,7 @@ export interface RenderSource {
 }
 
 export interface ImportRecord {
+  previewTransforms?: FrameChanges;
   origin?: import("../origin.ts").OriginRecord;
   digitalSourceType?: DigitalSourceType;
   sourceDeclaration?: import("../metadata.ts").SourceDeclaration;
@@ -637,6 +640,12 @@ export async function importSheet(
       ...(blobs && blobs.unjudged > 0 && { unjudged: blobs.unjudged }),
     },
     frames,
+    previewTransforms: frameChanges(
+      frames,
+      preview.items.map((item) => item.meta["transforms"] as Transform[]),
+      style.edges,
+      true,
+    ),
     steps: [
       ...ran.steps,
       ...(fitted ? [fitted.step] : []),
@@ -966,6 +975,7 @@ export interface WriteFamiliesOptions {
 }
 
 export interface WrittenFamily {
+  transforms: FrameChanges;
   name: string;
   frames: number[];
   mirrored: boolean;
@@ -1513,6 +1523,11 @@ export async function writeFamilies(
       written.push({
         name: s.family.name,
         frames: s.frames,
+        transforms: frameChanges(
+          s.frames.map((id) => byId.get(id) as ImportedFrame),
+          s.registered.map((r, i) => [...(s.placed[i] ?? []), ...r.transforms]),
+          style.edges,
+        ),
         mirrored: s.mirrored,
         jitterPx: s.jitterPx,
         ...(specFamily?.note !== undefined &&

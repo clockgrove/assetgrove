@@ -27,6 +27,7 @@ import {
   writeImport,
 } from "../sheet/import.ts";
 import type { ImportOptions, ImportRecord } from "../sheet/import.ts";
+import { formatChanges } from "../sheet/transforms.ts";
 import { hasTransparency } from "../sheet/slice.ts";
 import { matteChecks } from "../sheet/matte.ts";
 import type { Grouping } from "../sheet/types.ts";
@@ -76,6 +77,7 @@ export function formatImport(record: ImportRecord, importDir: string, grouping?:
     `import ${record.importId}: ${record.frames.length} frames (${record.slice.mode}) from ${record.sheet.path}`,
     `staged in ${importDir}; contact sheet ${join(importDir, CONTACT_FILE)}`,
     ...formatIdentity(record),
+    ...formatChanges("preview", record.previewTransforms),
   ];
   for (const f of record.frames) {
     for (const c of f.checks.filter((c) => !c.passed)) {
@@ -461,9 +463,9 @@ below the threshold, off skips scoring.
 
 With --spec, the file is taken in as the asset of the spec's kind, which must be one that imports
 (the tiles pack's tiles:sheet, a bought or hand-drawn tile sheet), with its bytes as given: no
-slicing, no background removal, no model call. --origin is required, third-party with the supplier
-(source), the evidence of purchase (evidence) and the licence terms, and --asset must be the spec's
-assetId. The kind's exact checks run on it and a failing one refuses it (exit 2, the failed reasons
+slicing, no background removal, no model call. --origin is required. For human-made work give
+evidence of authorship. For third-party work give the supplier (source), evidence of purchase
+(evidence) and licence terms. --asset must be the spec's assetId. The kind's exact checks run on it and a failing one refuses it (exit 2, the failed reasons
 in fields.failed); otherwise it is staged as candidate c1 of the request's
 run under --runs, which pick takes. When the spec leaves out what the kind can read from the file (a tile
 sheet's grid), nothing is staged: exit 2 with what was read in fields.read, for a person to confirm

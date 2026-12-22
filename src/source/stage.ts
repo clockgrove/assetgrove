@@ -1,8 +1,9 @@
 /**
  * Stages a file the developer already has as a run's one candidate, with no model call: an editable
  * artwork file (Aseprite) rendered as a strip, with the source's path and hash recorded in
- * provenance so `pick` writes the lineage, a still image taken as drawn (src/source/still.ts), a
- * sound made its kind's master (src/source/sound.ts), or a 3D model staged unchanged.
+ * provenance so `pick` writes the lineage, a finished grid staged as a strip, a still image
+ * taken as drawn (src/source/still.ts), a sound made its kind's master (src/source/sound.ts),
+ * or a 3D model staged unchanged.
  */
 import { declarer } from "../machine-identity.ts";
 import { createHash } from "node:crypto";
@@ -51,6 +52,7 @@ import { readAseprite } from "./aseprite.ts";
 import { stageModel } from "./model.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
 import { inspectStill, inspectStrip } from "./inspect.ts";
+import { stageGrid } from "./grid.ts";
 import { stageStill } from "./still.ts";
 
 export interface StageSourceOptions {
@@ -155,9 +157,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     options.digitalSourceType === undefined
       ? undefined
       : sourceDeclaration(options.digitalSourceType, declarer());
-  // A still, sound or model that carries its own source type keeps it; an .aseprite file embeds none.
+  const mediaType = sniffMediaType(whole);
+  const grid = frames === "strip" && (mediaType === "image/png" || mediaType === "image/webp");
+  // An image, sound or model that carries its own source type keeps it; an .aseprite file embeds none.
   const digitalSourceType =
-    (frames === "single" || sound || model
+    (frames === "single" || grid || sound || model
       ? embeddedSourceType(whole, path, model ? GLB_MEDIA_TYPE : undefined)
       : undefined) ??
     declaration?.value ??
@@ -176,9 +180,11 @@ export async function stageSource(options: StageSourceOptions): Promise<StagedSo
     stagedModel ??
     (sound
       ? await stageSound(input, options.run)
-      : frames === "strip"
-        ? await renderAseprite(input)
-        : await stageStill(input));
+      : grid
+        ? await stageGrid(input, mediaType)
+        : frames === "strip"
+          ? await renderAseprite(input)
+          : await stageStill(input));
 
   const runId = `r-${createHash("sha256")
     .update(

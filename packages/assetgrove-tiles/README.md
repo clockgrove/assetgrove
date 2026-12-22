@@ -138,7 +138,7 @@ npx assetgrove import --sheet meadow.png --spec meadow-sheet.json --profile prof
 
 - **No grid stated.** The import reads the grid from the sheet's gutters, stages nothing, and exits 2 with it in `fields.read.grid`. State it in the spec and import again. A sheet with no gutters must be stated.
 - **No layout stated.** When the grid fits one or more terrain layouts, the import exits 2 with them in `fields.read.layouts`. State one, or `none`, and import again. A grid that fits none imports as `none`.
-- **Origin.** `--origin` is required and third-party: `source` the supplier, `evidence` the proof of purchase, `terms` the licence ([declared origins](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#declared-origins)). Pick, adopt and deliver enforce the terms.
+- **Origin.** `--origin` is required. `human-made` needs authorship `evidence`. Only `third-party` needs a supplier (`source`), purchase `evidence` and licence `terms` ([declared origins](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#declared-origins)). Pick, adopt and deliver enforce the terms.
 - **Checks.** `tiles:grid` and `tiles:animation` run; a failure refuses the import (exit 2). Empty cells are kept and listed in `fields.emptyCells`, unless the layout's autotile table needs them. `tiles:palette` does not run: a bought sheet keeps its colours.
 - **Animations** are refused on a layout with an autotile table, on a frame off the grid or used twice, and on a loop whose last frame jumps from the first beyond core's `qa.loopSeam` bound.
 - `output.fields` are `{ layout, grid, emptyCells }`, plus `terrains`, `autotile` and `animations` when present. `stage` of a `tiles:sheet` spec exits 2.

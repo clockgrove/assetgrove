@@ -4,8 +4,8 @@ Read this to bring an existing tile sheet into the game. It is free and calls no
 
 ## Steps
 
-1. Ask three things: the cell size, which autotile layout it follows if any, and where it came from with its licence.
-2. Write the spec and the origin file, leaving out any part they don't know.
+1. Ask for the cell size, the autotile layout if any, and who drew the sheet.
+2. Write the spec and the origin file, leaving unknown grid or layout details for confirmation.
 3. Import. If it exits 2 with `fields.read`, show the person what was read. Once they confirm it, write it into the spec and import again.
 4. Show the candidate and any warnings, then `pick`.
 
@@ -24,7 +24,8 @@ Import it with `assetgrove import --spec <spec.json> --sheet <file> --profile <p
 
 ## Origin and empty cells
 
-- `--origin` is a JSON file, `kind` `third-party`: `source` the supplier, `evidence` the proof of purchase, `terms` the licence terms as the person read them ([fields](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#declared-origins)). Never invent them: a use they don't allow is refused at pick (exit 7).
+- If they drew the sheet, give `--origin` a JSON file with `kind` set to `human-made` and their account of making it as `evidence`.
+- Only for `kind` `third-party`, ask for the supplier (`source`), proof of purchase (`evidence`) and licence terms (`terms`) as the person read them ([fields](https://github.com/clockgrove/assetgrove/blob/main/docs/sheet-import.md#declared-origins)). Never invent them: a use they don't allow is refused at pick (exit 7).
 - `tiles:grid` runs on the import; a failure exits 2, naming the size or the empty cell. Empty cells are kept and listed in `fields.emptyCells`. One the layout's autotile table needs is refused; one it marks optional (the blank spare of `blob-47` and `corner-16-2x2`) may be empty. `tiles:palette` does not run: a bought sheet keeps its colours.
 
 ## Animated tiles
