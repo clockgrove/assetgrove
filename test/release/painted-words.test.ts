@@ -13,6 +13,7 @@ import { drawText, textWidth } from "../../src/image/digits.ts";
 import { stage } from "../../src/loop.ts";
 import { checkPaintedWords } from "../../src/painted-words.ts";
 import { runPreviews } from "../../src/previews.ts";
+import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
@@ -51,7 +52,16 @@ test("stage shows exact differences beside verified pictures and only stages the
   const w = await syntheticWorld();
   approveProfile(w.profile, { targetDir: w.targetDir });
   const labels = ["OPEN NOW", "OPNE NOW", "NOW", "OPEN NOW FREE", ""];
+  // Concurrent requests can arrive in any order. Use stage's per-candidate seed.
+  const runId = "lettering";
+  const signs = new Map(
+    labels.map((label, index) => [
+      Number.parseInt(sha256(new TextEncoder().encode(`${runId}:${index}`)).slice(0, 8), 16),
+      label,
+    ]),
+  );
   const { run, runDir } = await stage({
+    runId,
     spec: {
       kind: "still",
       assetId: "fern",
@@ -64,8 +74,14 @@ test("stage shows exact differences beside verified pictures and only stages the
     bible: w.bible,
     bibleDir: w.bibleDir,
     profile: { ...w.profile, frames: undefined },
-    routes: defaultRoutes,
-    provider: scriptedProvider({ drawFrame: () => sign(labels.shift()!) }),
+    routes: { ...defaultRoutes, still: { ...defaultRoutes.still, supportsSeed: true } },
+    provider: scriptedProvider({
+      drawFrame: (_, request) => {
+        const label = signs.get(request.seed!);
+        assert.ok(label !== undefined);
+        return sign(label);
+      },
+    }),
     providerName: "scripted",
     generators: imageGenerators,
     runsDir: w.runsDir,

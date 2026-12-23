@@ -1,5 +1,3 @@
-/// <reference path="./tesseract-wasm.d.ts" />
-
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { diffArrays } from "diff";
