@@ -169,6 +169,12 @@ export interface VisionResult extends ProviderResult {
 export type CallKind =
   "image" | "vision" | "decide" | "model" | "rig" | "animate" | "audio" | "video";
 
+export interface SpeechRequest {
+  model: string;
+  prompt: string;
+  voice: import("../make.ts").Voice;
+}
+
 /**
  * One audio generation (docs/extensions.md). The typed parameters are the closed set a kind
  * may pass (src/audio-parameters.ts); `seed` is sent only on a route that has one. Every route is
@@ -406,6 +412,7 @@ export interface GenerationProvider {
    * clips' animations; Assetgrove sends one clip per call and reads no animation names.
    */
   animateModel?(request: AnimateRequest): Promise<ModelResult>;
+  generateSpeech?(request: SpeechRequest): Promise<AudioResult>;
   /** One audio generation. Providers without the `audio` capability leave it out. */
   generateAudio?(request: AudioRequest): Promise<AudioResult>;
   /** One image-to-video generation. Providers without the `video` capability leave it out. */

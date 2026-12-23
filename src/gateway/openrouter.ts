@@ -8,6 +8,7 @@ import { providerFailure } from "./failure.ts";
 import type {
   AudioRequest,
   AudioResult,
+  SpeechRequest,
   Billing,
   DecisionAnswer,
   DecisionRequest,
@@ -500,6 +501,29 @@ export class OpenRouterProvider implements GenerationProvider {
       ...requestIdOf(json["id"], response.headers.get("x-generation-id")),
       ...costOf(json["usage"]),
       ...(confidence !== undefined && { confidence }),
+    };
+  }
+
+  async generateSpeech({ model, prompt, voice }: SpeechRequest): Promise<AudioResult> {
+    const { bytes, generation } = await this.#guard("audio", async () => {
+      const response = await this.#request("audio", "/audio/speech", {
+        model,
+        input: prompt,
+        voice: voice.id,
+        response_format: "wav",
+        provider: { ...DENY, allow_fallbacks: false },
+      });
+      return {
+        bytes: new Uint8Array(await response.arrayBuffer()),
+        generation: response.headers.get("x-generation-id"),
+      };
+    });
+    const recorded = generation ? await this.generationCost(generation) : undefined;
+    return {
+      audio: { mediaType: "audio/wav", bytes },
+      ...requestIdOf(generation),
+      ...(typeof recorded === "number" && { costUsd: recorded }),
+      ...upstreamOf(undefined),
     };
   }
 

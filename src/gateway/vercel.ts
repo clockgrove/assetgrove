@@ -11,6 +11,8 @@ import { jsonText } from "./structured.ts";
 import { failureFacts, isQuotaRefusal, providerFailure } from "./failure.ts";
 import { reportedImageSettings } from "./provider.ts";
 import type {
+  AudioResult,
+  SpeechRequest,
   Billing,
   LimitReading,
   DecisionAnswer,
@@ -179,6 +181,29 @@ export class VercelGateway implements GenerationProvider {
     } catch (error) {
       throw providerFailure("gateway", label, error);
     }
+  }
+
+  async generateSpeech({ model, prompt, voice }: SpeechRequest): Promise<AudioResult> {
+    // Call the SDK model directly. The higher-level helper logs provider warnings globally.
+    const result = await this.#guard("speech", (gateway) =>
+      gateway.speechModel(model).doGenerate({
+        text: prompt,
+        voice: voice.id,
+        speed: voice.settings.speed,
+        outputFormat: "wav",
+      }),
+    );
+    const meta = gatewayMeta(result.providerMetadata as Metadata);
+    const cost = toNumber(meta["cost"]);
+    return {
+      audio: {
+        mediaType: "audio/wav",
+        bytes:
+          typeof result.audio === "string" ? Buffer.from(result.audio, "base64") : result.audio,
+      },
+      ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
+      ...(cost !== undefined && { costUsd: cost }),
+    };
   }
 
   /** The gateway's credit balance, in USD; spends nothing. */
