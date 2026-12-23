@@ -58,7 +58,17 @@ import { allowedHosts, guardedFetch } from "../extension/http.ts";
 import type { LimitKind, ProviderSettings, Settings } from "../settings.ts";
 
 export type Capability =
-  "image" | "edit" | "vision" | "decide" | "model" | "rig" | "animate" | "mask" | "audio" | "video";
+  | "image"
+  | "edit"
+  | "vision"
+  | "decide"
+  | "model"
+  | "rig"
+  | "animate"
+  | "mask"
+  | "audio"
+  | "speech"
+  | "video";
 
 /** What an adapter is given to make one provider instance. */
 export interface AdapterContext {
@@ -186,7 +196,7 @@ function billingFrom(c: AdapterContext): Pick<Billing, "providerId" | "limit"> {
 
 export const cloudflareAdapter: ProviderAdapter = {
   id: "cloudflare",
-  capabilities: ["image", "edit", "vision", "decide", "audio", "video"],
+  capabilities: ["image", "edit", "vision", "decide", "audio", "speech", "video"],
   defaultKeyEnv: "CLOUDFLARE_API_TOKEN",
   account: {
     vendor: "Cloudflare",
@@ -219,7 +229,7 @@ export const cloudflareAdapter: ProviderAdapter = {
 
 export const gatewayAdapter: ProviderAdapter = {
   id: "vercel-ai-gateway",
-  capabilities: ["image", "edit", "vision", "decide", "mask", "video"],
+  capabilities: ["image", "edit", "vision", "decide", "mask", "speech", "video"],
   defaultKeyEnv: "VERCEL_AI_GATEWAY_API_KEY",
   account: {
     vendor: "Vercel",
@@ -261,7 +271,7 @@ export const gatewayAdapter: ProviderAdapter = {
  */
 export const openrouterAdapter: ProviderAdapter = {
   id: "openrouter",
-  capabilities: ["image", "edit", "vision", "decide", "audio"],
+  capabilities: ["image", "edit", "vision", "decide", "audio", "speech"],
   defaultKeyEnv: "OPENROUTER_API_KEY",
   account: {
     vendor: "OpenRouter",
@@ -516,6 +526,7 @@ export const scriptedAdapter: ProviderAdapter = {
     "animate",
     "mask",
     "audio",
+    "speech",
     "video",
   ],
   fixedHosts: [],

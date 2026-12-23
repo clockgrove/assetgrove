@@ -12,6 +12,7 @@ import {
   INTERACTIONS_IMAGE_MODELS,
   languageImageSettings,
 } from "./image-model.ts";
+import { stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
 import type { ImageModel } from "./image-model.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
@@ -118,6 +119,8 @@ export const VIDEO_OPERATION = "video";
 
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
+  /** Resolved from the adapter and stock model, never supplied by a spec. */
+  speechGateway?: import("./make.ts").Route["gateway"];
   /** The settings id of the provider that serves it; set on every resolved route. */
   provider?: string;
   model: string;
@@ -1280,6 +1283,7 @@ export const OPERATION_ROLES: Readonly<Record<string, string>> = {
   rig3d: "rig3d",
   clips3d: "clips3d",
   [AUDIO_OPERATION]: "audio",
+  speech: "speech",
   [VIDEO_OPERATION]: "video",
 };
 
@@ -1344,6 +1348,7 @@ export const OPERATION_SENDS: Readonly<Record<string, readonly SentKind[]>> = {
   clips3d: ["generated"],
   // A music edit's parent and a new track's reference are picked library masters.
   [AUDIO_OPERATION]: ["library"],
+  speech: [],
   [VIDEO_OPERATION]: ["references", "sources"],
 };
 
@@ -1358,6 +1363,7 @@ export const ROLE_CAPABILITY: Readonly<Record<string, string>> = {
   rig3d: "rig",
   clips3d: "animate",
   audio: "audio",
+  speech: "speech",
   video: "video",
 };
 
@@ -1375,6 +1381,7 @@ export const ROLE_DEFAULT_OPERATION: Readonly<Record<string, string>> = {
   rig3d: "rig3d",
   clips3d: "clips3d",
   audio: AUDIO_OPERATION,
+  speech: "speech",
   video: VIDEO_OPERATION,
 };
 
@@ -1691,9 +1698,27 @@ export function resolveRoute(
       `route unavailable: ${what} names provider "${provider.id}", whose ${provider.adapter.id} adapter has no ${capability} capability; set ${fields} in the developer settings to a provider that has it`,
     );
   }
+  if (role === "speech") {
+    const gateway = (["vercel", "openrouter", "cloudflare"] as const).find(
+      (g) => stock[g].model === route.model,
+    );
+    if (
+      !gateway ||
+      (provider.adapter.id !== STAND_IN_ADAPTER &&
+        provider.adapter.id !== (gateway === "vercel" ? "vercel-ai-gateway" : gateway)) ||
+      route.providerOptions ||
+      route.supportsSeed
+    )
+      throw new RouteUnavailableError(
+        operation,
+        "speech requires a stock model on its gateway without provider options or seeds",
+      );
+    route.speechGateway = gateway;
+  }
   if (provider.adapter.id === "cloudflare") {
     const supported =
       defaultFor(provider)?.model === route.model ||
+      role === "speech" ||
       (role === "edit" && route.model === "google/nano-banana-3") ||
       (role === "audio" && route.model === "google/lyria-4") ||
       (role === "edit" && route.model === "bria/rmbg-3.0");

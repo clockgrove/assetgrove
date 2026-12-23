@@ -102,7 +102,6 @@ export interface BuiltSpec {
 
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
 async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
-  const candidates = args.candidates ?? DEFAULT_CANDIDATES;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const spec = built?.spec ?? (await readJson<AssetSpec>(args.spec!));
   const bible = await loadStyleBible(args.bible);
@@ -125,10 +124,11 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     profile: profile.value,
     routes,
     generators: stageGenerators,
-    candidates,
+    candidates: args.candidates,
     capUsd,
     bible: bible.value,
   });
+  const candidates = planned.requested;
   const plan = [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind)
     ? {
         ...planned,
@@ -171,6 +171,9 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     // plan step checks it, free, before the spend is confirmed.
     promptText: [
       subjectOf(spec.value),
+      ...(spec.value.kind === "speech" && "transcript" in spec.value
+        ? [String(spec.value.transcript)]
+        : []),
       ...(built?.promptText ?? []),
       ...(args.note !== undefined ? [args.note] : []),
     ],
