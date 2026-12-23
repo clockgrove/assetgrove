@@ -43,7 +43,7 @@ export interface CallKeyInput {
   /** The route's `keyedRouteOptions`; absent on default route fields, so the key is the one it always was. */
   routeOptions?: RouteOptions;
   /** The typed per-call parameters the kind passed, the palette by path and hash; absent when none, so the key is the one it always was. */
-  parameters?: KeyedCallParameters | AudioParameters;
+  parameters?: KeyedCallParameters | AudioParameters | { voice: import("../make.ts").Voice };
   /** An audio edit's record; absent when none, so the key is the one it always was. */
   edit?: Record<string, unknown>;
 }

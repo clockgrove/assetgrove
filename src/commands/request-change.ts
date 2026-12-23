@@ -267,6 +267,8 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const source = await sourceRun(asset, runsDir);
   const registry = ctx.extensions ?? CORE_REGISTRY;
   const generators = [...registry.kinds];
+  if (source.spec.kind === "speech")
+    throw new InputError("stage another line with the picked cast and revised transcript");
   const isAudio = generators.find((g) => g.kind === source.spec.kind)?.media === "audio";
   const kind = jobKind(regions, is3d, isAudio);
   const profile = withSettingsLoudness(source.profile, ctx.settings.audio?.loudness);

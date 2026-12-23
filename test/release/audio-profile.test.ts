@@ -40,7 +40,7 @@ test("audioSettings fills every default around the loudness block", () => {
   assert.deepEqual(audio, {
     sampleRate: 44100,
     bitDepth: "16",
-    channels: { sfx: "mono", ambience: "stereo", music: "stereo" },
+    channels: { sfx: "mono", ambience: "stereo", music: "stereo", speech: "mono" },
     loudness: LOUDNESS,
     durationToleranceS: 0.5,
     silenceLimitMs: 50,
@@ -62,7 +62,12 @@ test("audioSettings keeps what the profile sets", () => {
   );
   assert.equal(audio.sampleRate, 48000);
   assert.equal(audio.bitDepth, "24");
-  assert.deepEqual(audio.channels, { sfx: "stereo", ambience: "stereo", music: "stereo" });
+  assert.deepEqual(audio.channels, {
+    sfx: "stereo",
+    ambience: "stereo",
+    music: "stereo",
+    speech: "mono",
+  });
   assert.equal(audio.durationToleranceS, 1);
   assert.equal(audio.silenceLimitMs, 10);
   assert.equal(audio.setSpreadLu, 3);

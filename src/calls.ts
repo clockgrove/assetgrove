@@ -1,3 +1,5 @@
+import { speechPrice } from "./audio/speech-price.ts";
+import { voiceSchema } from "./speech.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { modelDeclarationRecord } from "./model-declarations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -175,7 +177,7 @@ export class Caller {
     /** Builds the request; `sent` is `references` as they leave (`leaving`), in the same order. */
     request: (route: Route, sent: LoadedReference[]) => CallTypes[K][0],
     direct: (provider: GenerationProvider, request: CallTypes[K][0]) => Promise<CallTypes[K][1]>,
-    keyedParameters?: KeyedCallParameters | AudioParameters,
+    keyedParameters?: KeyedCallParameters | AudioParameters | { voice: import("./make.ts").Voice },
     accept?: (result: CallTypes[K][1]) => boolean,
     styleSent?: LoadedReference[],
     /** The call's own forecast, in place of its route's estimate (`visionForecastUsd`). */
@@ -1001,6 +1003,32 @@ export class Caller {
     // Recorded and settled above; a mismatch is never silently kept.
     raiseOutputMismatches(operation, record.route, record.output?.mismatches ?? []);
     return image;
+  }
+
+  async speech(prompt: string, requested: import("./make.ts").Voice): Promise<ImageInput> {
+    const route = this.route("speech");
+    const voice = voiceSchema.parse(requested);
+    const forecast = speechPrice(route, prompt, voice);
+    const request = { model: route.model, prompt, voice };
+    const { result } = await this.record(
+      "audio",
+      "speech",
+      prompt,
+      [],
+      { voice },
+      undefined,
+      () => request,
+      async (provider) => {
+        if (!provider.generateSpeech) throw new ProviderError("speech unavailable");
+        return provider.generateSpeech(request);
+      },
+      { voice },
+      undefined,
+      undefined,
+      forecast,
+    );
+    if (!result.audio || !isWav(result.audio)) throw new ProviderError("speech requires a WAV");
+    return result.audio;
   }
 
   /**

@@ -4,6 +4,7 @@
  */
 import type { EnginePreset, Extension } from "../extension/api.ts";
 import { EXTENSION_API } from "../extension/api.ts";
+import { speechGenerator } from "../audio/speech.ts";
 import { audioGenerators } from "../audio/kinds.ts";
 import { imageGenerators } from "../generators/image.ts";
 import { asepriteJsonPreset } from "../handoff/presets/aseprite-json.ts";
@@ -21,7 +22,13 @@ export const CORE_EXTENSION_NAME = "core";
 export const coreExtension: Extension = {
   api: EXTENSION_API,
   name: CORE_EXTENSION_NAME,
-  kinds: [...imageGenerators, character3dGenerator, prop3dGenerator, ...audioGenerators],
+  kinds: [
+    ...imageGenerators,
+    character3dGenerator,
+    prop3dGenerator,
+    ...audioGenerators,
+    speechGenerator,
+  ],
   presets: [
     manifestPreset,
     atlasJsonPreset,

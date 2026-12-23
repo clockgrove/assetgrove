@@ -9,7 +9,7 @@ import { InputError } from "../errors.ts";
 import type { TargetProfile } from "../types.ts";
 
 /** Core's audio kinds. */
-export const AUDIO_KINDS = ["sfx", "ambience", "music"] as const;
+export const AUDIO_KINDS = ["sfx", "ambience", "music", "speech"] as const;
 export type AudioKind = (typeof AUDIO_KINDS)[number];
 
 /** A channel layout a profile may set for an audio kind. */
@@ -28,6 +28,7 @@ export interface AudioLoudness {
   /** Per-kind overrides of target, tolerance and truePeakCeiling; each falls back to the block's. */
   music?: AudioKindLoudness;
   ambience?: AudioKindLoudness;
+  speech?: AudioKindLoudness;
   sfx?: AudioKindLoudness;
 }
 
@@ -72,7 +73,7 @@ export interface ResolvedAudioProfile {
 export const AUDIO_DEFAULTS = {
   sampleRate: 44100,
   bitDepth: "16",
-  channels: { sfx: "mono", ambience: "stereo", music: "stereo" },
+  channels: { speech: "mono", sfx: "mono", ambience: "stereo", music: "stereo" },
   durationToleranceS: 0.5,
   silenceLimitMs: 50,
   setSpreadLu: 2,
@@ -106,6 +107,7 @@ export const audioLoudnessSchema = z.strictObject({
   encoderHeadroom: finite.min(0),
   music: kindLoudnessSchema.optional(),
   ambience: kindLoudnessSchema.optional(),
+  speech: kindLoudnessSchema.optional(),
   sfx: kindLoudnessSchema.optional(),
 });
 
@@ -153,7 +155,12 @@ export const audioProfileSchema = z.strictObject({
   sampleRate: z.number().int().min(1000).optional(),
   bitDepth: z.enum(["8", "16", "24", "32", "32f", "64"]).optional(),
   channels: z
-    .strictObject({ sfx: layout.optional(), ambience: layout.optional(), music: layout.optional() })
+    .strictObject({
+      speech: layout.optional(),
+      sfx: layout.optional(),
+      ambience: layout.optional(),
+      music: layout.optional(),
+    })
     .optional(),
   loudness: audioLoudnessSchema.optional(),
   durationToleranceS: finite.min(0).optional(),

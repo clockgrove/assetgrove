@@ -102,7 +102,6 @@ export interface BuiltSpec {
 
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
 async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
-  const candidates = args.candidates ?? DEFAULT_CANDIDATES;
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const spec = built?.spec ?? (await readJson<AssetSpec>(args.spec!));
   const bible = await loadStyleBible(args.bible);
@@ -115,7 +114,10 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   // extensions'.
   const registry = ctx.extensions ?? CORE_REGISTRY;
   registry.requireKind(spec.value.kind);
-  if (args.note !== undefined && [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind))
+  if (
+    args.note !== undefined &&
+    [CHARACTER_3D_KIND, PROP_3D_KIND, "speech"].includes(spec.value.kind)
+  )
     throw new InputError(`--note applies to image kinds; a ${spec.value.kind} spec takes no note`);
   const stageGenerators = [...registry.kinds];
   const providers = await providerSet(args.providerScript, ctx);
@@ -125,10 +127,11 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     profile: profile.value,
     routes,
     generators: stageGenerators,
-    candidates,
+    candidates: args.candidates,
     capUsd,
     bible: bible.value,
   });
+  const candidates = planned.requested;
   const plan = [CHARACTER_3D_KIND, PROP_3D_KIND].includes(spec.value.kind)
     ? {
         ...planned,
@@ -171,6 +174,9 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     // plan step checks it, free, before the spend is confirmed.
     promptText: [
       subjectOf(spec.value),
+      ...(spec.value.kind === "speech" && "transcript" in spec.value
+        ? [String(spec.value.transcript)]
+        : []),
       ...(built?.promptText ?? []),
       ...(args.note !== undefined ? [args.note] : []),
     ],
@@ -211,7 +217,7 @@ export const stageCommand = defineCommand<StageArgs>({
   details: `Generates candidates through the routed provider (its key from the environment)
 within the cost cap in USD, and stages only the ones that pass QA.
 --note adds the author's note to each candidate's prompt (policy-checked, part of the request's digest);
-with --round it asks for another round. 3D kinds do not take it.
+with --round it asks for another round. 3D and speech kinds do not take it. Speech stages one candidate per voice.
 --dry-run prints the planned calls, the cost forecast and the spend left under the daily and
 work-item limits, writes nothing and needs no key.
 --provider-script answers every model call from a module whose default export is
@@ -308,7 +314,7 @@ export async function runStage(
   if (args.dryRun) {
     return dryRunOutcome(
       work,
-      [formatPlan(plan), ...formatStyleReferences(work)].join("\n"),
+      [formatPlan(plan, work), ...formatStyleReferences(work)].join("\n"),
       ledger.forProfile(profile.value),
       plan as unknown as Record<string, unknown>,
     );

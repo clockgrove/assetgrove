@@ -144,7 +144,12 @@ export function planStage(options: {
   /** The style bible; with it, the request's own calls are forecast too. */
   bible?: StyleBible;
 }): StagePlan {
-  const requested = options.candidates ?? DEFAULT_CANDIDATES;
+  const voices = "voices" in options.spec ? options.spec.voices : undefined;
+  const speechCount =
+    options.spec.kind === "speech" ? (Array.isArray(voices) ? voices.length : 1) : undefined;
+  const requested = options.candidates ?? speechCount ?? DEFAULT_CANDIDATES;
+  if (speechCount !== undefined && requested !== speechCount)
+    throw new InputError("speech needs one candidate per voice");
   const capUsd = options.capUsd ?? DEFAULT_CAP_USD;
   if (!Number.isInteger(requested) || requested < 1) {
     throw new InputError(`invalid candidate count: ${requested}`);

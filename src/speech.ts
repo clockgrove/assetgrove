@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Route, Voice } from "./make.ts";
 
 const aura = ["luna", "thalia", "orion", "apollo"];
-const stock = {
+export const stock = {
   vercel: {
     model: "openai/tts-1",
     voices: ["alloy", "echo", "fable", "onyx", "nova", "shimmer"],
@@ -20,7 +20,7 @@ const stock = {
   },
 };
 
-const voiceSchema = z.strictObject({
+export const voiceSchema = z.strictObject({
   id: z.string(),
   settings: z.strictObject({ speed: z.number().min(0.25).max(4).default(1) }),
 });

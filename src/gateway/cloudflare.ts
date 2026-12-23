@@ -1,3 +1,4 @@
+import { speechForecastUsd } from "../speech.ts";
 import { z } from "zod";
 import { ProviderError } from "../errors.ts";
 import { OPERATION_ROLES, type Route, visionForecastUsd } from "../routes.ts";
@@ -250,6 +251,16 @@ export class CloudflareProvider implements GenerationProvider {
   };
 
   estimate(req: CallTypes[CallKind][0], kind: CallKind): number {
+    if (kind === "audio" && "voice" in req) {
+      const line = req as SpeechRequest;
+      const cost = speechForecastUsd(
+        { gateway: "cloudflare", model: line.model },
+        line.prompt,
+        line.voice,
+      );
+      if (cost === undefined) throw new ProviderError("cloudflare: unsupported speech request");
+      return cost;
+    }
     switch (kind) {
       case "vision": {
         const vision = req as VisionRequest;

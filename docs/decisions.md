@@ -41,6 +41,10 @@ A runtime caller provides its own keys, clock, cancellation and price bounds. It
 
 A speech request binds a stock voice ID to a gateway and model. The only setting is speed. The transcript goes to the speech endpoint as text, with no style instructions, samples, cloning or provider overrides. Use the AI SDK Gateway speech model directly to avoid global warning logs. OpenRouter and Cloudflare use the guarded requests described below. Charge admission uses the catalog character price times UTF-8 bytes, a conservative bound across counting conventions. Rebuilding the WAV from decoded samples removes provider metadata before applying the AI source mark.
 
+### Casting speech
+
+Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights every stock voice against Make’s catalog, then reserves once per candidate at the byte forecast under the route ceiling. Voice and speed enter the call journal key. The exact transcript goes through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. After resampling, shorter lines get trailing silence to complete the 400 ms block needed for integrated gain. Staging a new transcript with the selected cast keeps direction notes and imported recordings out of speech calls.
+
 ### No native builds in core's install
 
 pnpm 11 and later exit 1 on a build script no one approved, and a consumer's pnpm never reads core's own `allowBuilds`. So no package in core's production dependency tree may have a `preinstall`, `install` or `postinstall` script, or a `binding.gyp`. A dependency that needs a native build, even an optional one, is a dependency core does not take. `test/package.test.ts` installs the packed tarball with pnpm into a fresh project with an empty lockfile. It expects exit 0, no ignored-build notice and no build script in the installed tree. Packs' own native builds are theirs to declare (`allowBuilds` in the pack's `assetgrove` manifest field).

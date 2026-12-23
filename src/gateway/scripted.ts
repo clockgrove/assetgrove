@@ -483,6 +483,10 @@ export class ScriptedProvider implements GenerationProvider {
     return { requestId: `scripted-video-${index}`, ...this.script.video(request, index) };
   }
 
+  async generateSpeech(request: import("./provider.ts").SpeechRequest): Promise<AudioResult> {
+    return this.generateAudio(request);
+  }
+
   async generateAudio(request: AudioRequest): Promise<AudioResult> {
     this.calls.push({ kind: "audio", request });
     const index = this.audioCount++;

@@ -83,6 +83,7 @@ test("core registers its kinds, presets and adapters through the extension contr
     "sfx",
     "ambience",
     "music",
+    "speech",
   ]);
   assert.deepEqual(core?.presets, [
     "manifest",

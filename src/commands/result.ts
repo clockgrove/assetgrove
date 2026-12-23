@@ -5,6 +5,7 @@ import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
 import { LocalImageRefusedError } from "../local-use.ts";
 import { LookDevStopError } from "../model3d/lookdev/stop.ts";
+import { PROMPT_POLICY_OPERATION } from "../routes.ts";
 import { redact } from "../redact.ts";
 import { TemplateValueError } from "../template.ts";
 import { candidateCredits } from "../loop.ts";
@@ -211,6 +212,13 @@ export function formatStyleReferences(work: WorkPlan): string[] {
   ];
 }
 
+function formatForecast(work: WorkPlan): string {
+  return (
+    `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap${capFrom(work)}` +
+    (work.forecastUsd <= work.capUsd + 1e-9 ? "" : " (over the cap)")
+  );
+}
+
 /** A WorkPlan's jobs as dry-run text, for a command with no plan text of its own. */
 export function formatWork(command: string, work: WorkPlan): string {
   const calls = work.jobs.reduce((n, j) => n + j.count, 0);
@@ -219,22 +227,29 @@ export function formatWork(command: string, work: WorkPlan): string {
     ...work.jobs.map(
       (j) => `  ${j.operation}  ${j.model}  ${j.count} x ~${usd(j.estimatedCostUsd)}`,
     ),
-    `forecast ${usd(work.forecastUsd)} against a $${work.capUsd.toFixed(2)} cap${capFrom(work)}` +
-      (work.forecastUsd <= work.capUsd + 1e-9 ? "" : " (over the cap)"),
+    formatForecast(work),
     ...formatStyleReferences(work),
   ].join("\n");
 }
 
 /** A stage plan as dry-run text. */
-export function formatPlan(plan: StagePlan): string {
+export function formatPlan(plan: StagePlan, work: WorkPlan): string {
+  const calls = work.jobs.reduce((n, job) => n + job.count, 0);
+  const policy = work.jobs.filter((job) => job.operation === PROMPT_POLICY_OPERATION);
+  const perRequest = plan.perRequest.length + policy.reduce((n, job) => n + job.count, 0);
   const lines = [
-    `dry run: ${plan.requested} ${plan.kind} candidate(s), ${plan.calls} planned call(s), nothing spent`,
+    `dry run: ${plan.requested} ${plan.kind} candidate(s), ${calls} planned call(s), nothing spent`,
   ];
   for (const c of plan.perCandidate) {
     lines.push(`  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)} per call`);
   }
   for (const c of plan.perRequest) {
     lines.push(`  ${c.operation}  ${c.model}  ~${usd(c.estimatedCostUsd)} once per request`);
+  }
+  for (const job of policy) {
+    lines.push(
+      `  ${job.operation}  ${job.model}  ${job.count} x ~${usd(job.estimatedCostUsd)} per request`,
+    );
   }
   if (plan.budget) {
     const { limits, tier, tierClass } = plan.budget;
@@ -268,9 +283,8 @@ export function formatPlan(plan: StagePlan): string {
     );
   lines.push(
     `per candidate: ${plan.perCandidate.length} call(s)` +
-      (plan.perRequest.length > 0 ? `; per request: ${plan.perRequest.length} call(s)` : ""),
-    `forecast ${usd(plan.estimateUsd)} against a $${plan.capUsd.toFixed(2)} cap` +
-      (plan.withinCap ? "" : " (over the cap)"),
+      (perRequest > 0 ? `; per request: ${perRequest} call(s)` : ""),
+    formatForecast(work),
   );
   return lines.join("\n");
 }
