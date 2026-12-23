@@ -505,19 +505,21 @@ export class OpenRouterProvider implements GenerationProvider {
   }
 
   async generateSpeech({ model, prompt, voice }: SpeechRequest): Promise<AudioResult> {
-    const { bytes, generation } = await this.#guard("audio", async () => {
+    const { pcm, contentType, generation } = await this.#guard("audio", async () => {
       const response = await this.#request("audio", "/audio/speech", {
         model,
         input: prompt,
         voice: voice.id,
-        response_format: "wav",
+        response_format: "pcm",
         provider: { ...DENY, allow_fallbacks: false },
       });
       return {
-        bytes: new Uint8Array(await response.arrayBuffer()),
+        pcm: new Uint8Array(await response.arrayBuffer()),
+        contentType: response.headers.get("content-type") ?? "",
         generation: response.headers.get("x-generation-id"),
       };
     });
+    const { wav: bytes } = pcmWav(pcm, contentType);
     const recorded = generation ? await this.generationCost(generation) : undefined;
     return {
       audio: { mediaType: "audio/wav", bytes },

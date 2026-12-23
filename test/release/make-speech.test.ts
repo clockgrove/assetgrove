@@ -133,6 +133,8 @@ test("OpenRouter sends a stock Aura voice with data collection and fallback disa
   const route = { ...line.route, gateway: "openrouter", model: "deepgram/aura-2" } as const;
   const voice = { id: "aura-2-luna-en", settings: {} };
   const requests: Request[] = [];
+  const type = "audio/pcm;rate=16000;channels=2";
+  const headers = { "content-type": type, "x-generation-id": "gen-example" };
   const result = await make(
     { ...line, route, voice },
     {
@@ -142,11 +144,14 @@ test("OpenRouter sends a stock Aura voice with data collection and fallback disa
         requests.push(req);
         return req.method === "GET"
           ? Response.json({ data: { total_cost: 0.00033 } })
-          : new Response(Buffer.from(bytes), { headers: { "x-generation-id": "gen-example" } });
+          : new Response(Uint8Array.of(0, 64, 0, 192), { headers });
       },
     },
   );
   assert.ok(result.ok);
+  const audio = decodeAudio(result.value.bytes);
+  assert.equal(audio.sampleRate, 16000);
+  assert.deepEqual(audio.channels, [Float64Array.of(0.5), Float64Array.of(-0.5)]);
   assert.equal(result.costUsd, 0.00033);
   assert.equal(requests.length, 2);
   assert.equal(requests[0]!.url, "https://openrouter.ai/api/v1/audio/speech");
@@ -154,7 +159,7 @@ test("OpenRouter sends a stock Aura voice with data collection and fallback disa
     model: route.model,
     input: line.prompt,
     voice: voice.id,
-    response_format: "wav",
+    response_format: "pcm",
     provider: { data_collection: "deny", allow_fallbacks: false },
   });
   assert.equal(requests[1]!.url, "https://openrouter.ai/api/v1/generation?id=gen-example");
