@@ -29,6 +29,7 @@ import { PROMPT_POLICY_OPERATION, RouteUnavailableError } from "../routes.ts";
 import type { Route, RouteOptions } from "../routes.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import type { StyleReferencePlan } from "../style-references.ts";
+import type { TargetProfile } from "../types.ts";
 import { runDirOf } from "./dir.ts";
 
 /** One kind of call a request makes: `count` calls on a route, each estimated at `estimatedCostUsd`. */
@@ -268,6 +269,8 @@ export function forecastOf(jobs: readonly PlanJob[]): number {
 
 /** What a command gives `buildWorkPlan` beside its name, schema and arguments. */
 export interface WorkPlanParts {
+  /** Re-read effective limits for commands that inherit a staged target instead of --profile. */
+  spendProfile?: () => Promise<TargetProfile>;
   /** The argument names that are input files; their values are hashed, not listed as options. */
   inputs: readonly string[];
   jobs: readonly PlanJob[];
@@ -367,6 +370,13 @@ export function promptPolicyCutOf(providers: PolicyProviders): PromptPolicyCut {
       `the prompt-policy check has no measured cut for its decisions route (${adapter ?? "no adapter"}:${route.model}), so it is not run on it: add an entry for it to policy/prompt-policy-cuts.json in the package, or record one you measured on the red-team set (confirmAt, refuseAt, refusalRate >= ${PROMPT_POLICY_BAR_RATES.minRefusalRate}, falseRefusalRate <= ${PROMPT_POLICY_BAR_RATES.maxFalseRefusalRate}) under promptPolicy.cuts in the developer settings, or route the decisions role to a measured model`,
     );
   return cut;
+}
+
+// Keep the source run and its profile out of serialized plans.
+const inheritedProfiles = new WeakMap<WorkPlan, () => Promise<TargetProfile>>();
+
+export function inheritedProfileOf(plan: WorkPlan) {
+  return inheritedProfiles.get(plan)?.();
 }
 
 /** The prompt text each plan checked, kept beside the plan (never printed or digested as text). */
@@ -569,6 +579,7 @@ export async function buildWorkPlan(
     digest,
     runDir: runDirOf(resolve(runs), digest),
   };
+  if (parts.spendProfile) inheritedProfiles.set(plan, parts.spendProfile);
   if (ownPolicyJobs.length > 0) policyTexts.set(plan, promptParts);
   if (parts.styleReferences !== undefined) plan.styleReferences = parts.styleReferences;
   return plan;

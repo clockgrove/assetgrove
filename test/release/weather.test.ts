@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { scriptIdentity } from "../../src/approvals.ts";
 import { BLOCK } from "../../src/gitlfs.ts";
 import {
@@ -14,34 +14,44 @@ import {
 } from "../../src/image/raster.ts";
 import { sampleProfile, tempProject } from "../../src/testing/index.ts";
 
-test("vary screens a picked weather set, hands off protected lettering and retries only the moved scene", async () => {
+async function setup(
+  t: TestContext,
+  options: { nested?: boolean; origin?: unknown; paid?: boolean } = {},
+) {
   const project = tempProject();
-  try {
-    const file = (name: string) => join(project.dir, name);
-    const json = async (name: string) => JSON.parse(await readFile(file(name), "utf8"));
-    const write = async (name: string, value: unknown) =>
-      writeFile(file(name), JSON.stringify(value, null, 2).replaceAll("\n", "\r\n"));
-    const cli = async (...args: string[]) => {
-      const result = await project.cli([...args, "--json"]);
-      assert.equal(result.code, 0, result.stdout + result.stderr);
-      return result.json!;
-    };
-    await writeFile(file(".gitattributes"), BLOCK);
-    await write("profile.json", sampleProfile());
-    await write("scene.json", { kind: "still", assetId: "scene" });
-    const source = createRaster(8, 8);
-    for (let y = 0; y < 8; y++)
-      for (let x = 0; x < 8; x++)
-        setPixel(source, x, y, x < 4 ? [200, 200, 200, 255] : [20, 20, 20, 255]);
-    await writeFile(file("source.png"), encodePng(source));
-    const script = file("edit.mjs");
-    await writeFile(
-      script,
-      `
+  t.after(() => project.close());
+  const file = (name: string) => join(project.dir, name);
+  const json = async (name: string) => JSON.parse(await readFile(file(name), "utf8"));
+  const write = async (name: string, value: unknown) =>
+    writeFile(file(name), JSON.stringify(value, null, 2).replaceAll("\n", "\r\n"));
+  const cli = async (...args: string[]) => {
+    const result = await project.cli([...args, "--json"]);
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    return result.json!;
+  };
+  await writeFile(file(".gitattributes"), BLOCK);
+  const profile = sampleProfile();
+  if (options.nested) {
+    profile.library = { root: "assets" };
+    profile.layout.media = "assets/scenes/{{spec.assetId}}.{{output.extension}}";
+  }
+  await write("profile.json", profile);
+  if (options.origin) await write("origin.json", options.origin);
+  await write("scene.json", { kind: "still", assetId: "scene" });
+  const source = createRaster(8, 8);
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++)
+      setPixel(source, x, y, x < 4 ? [200, 200, 200, 255] : [20, 20, 20, 255]);
+  await writeFile(file("source.png"), encodePng(source));
+  const script = file("edit.mjs");
+  await writeFile(
+    script,
+    `
 import {appendFileSync} from "node:fs";
 import {decodeImage,encodePng,createRaster} from ${JSON.stringify(new URL("../../src/image/raster.ts", import.meta.url).href)};
 export default {
-promptPolicy:()=>({answer:{type:"boolean",probability:0}}),
+paid:${!!options.paid},
+promptPolicy:()=>{appendFileSync("policy","called");return {answer:{type:"boolean",probability:0}}},
 vision:()=>({text:"{}"}),
 image:({prompt,references})=>{
  const source=decodeImage(references[0].bytes);
@@ -51,88 +61,126 @@ image:({prompt,references})=>{
  for(let i=0;i<out.data.length;i++) out.data[i]=i%4===3?255:source.data[prompt.includes("rain")&&!palette?i^16:i]/(palette?4:prompt.includes("moonlight")?5:2);
  return {images:[{bytes:encodePng(out),mediaType:"image/png"}]};
 }};`,
-    );
-    const { hash, kind, argv } = scriptIdentity(script);
-    project.writeSettings({ commands: { approved: [{ hash, kind, argv }] } });
-    const runs = ["--runs", file("runs")];
-    const staged = await cli(
-      "stage-source",
-      "--source",
-      "source.png",
-      "--digital-source-type",
-      "digitalCreation",
-      "--spec",
-      "scene.json",
-      "--profile",
-      "profile.json",
-      ...runs,
-    );
-    const pick = ["--run", String(staged["runDir"]), "--candidate", "c1"];
-    await cli("pick", ...pick, "--target", project.dir);
-    const versions = [
-      { name: "dim", description: "dim twilight" },
-      { name: "dark", description: "moonlight" },
-      { name: "wet", description: "rain" },
-      { name: "cold", description: "snow" },
-    ];
-    await write("set.json", {
-      source: "assets/scene.md",
-      words: [{ x: 1, y: 1, width: 2, height: 1 }],
-      versions,
-    });
-    const vary = ["vary", ...pick, ...runs, "--versions", "set.json", "--provider-script", script];
-    const set = await cli(...vary);
-    const report = await json(join("runs", basename(String(set["runDir"])), "versions.json"));
-    assert.deepEqual(
-      report.results.map((r: { name: string; failed?: string }) => [r.name, r.failed]),
-      [
-        ["dim", undefined],
-        ["dark", undefined],
-        ["wet", "layout"],
-        ["cold", "size"],
-      ],
-    );
-    await cli("pick", "--batch", String(set["pickFile"]));
-    const dim = decodeImage(await readFile(file("assets/scene-dim.png")));
-    assert.deepEqual(getPixel(dim, 1, 1), getPixel(source, 1, 1));
-    assert.deepEqual(getPixel(dim, 2, 1), getPixel(source, 2, 1));
-    assert.deepEqual(getPixel(dim, 3, 1), [100, 100, 100, 255]);
-    const provenance = await json("assets/scene-dim.png.provenance.json");
-    assert.deepEqual(
-      provenance.weatherSet.versions,
-      versions.map((v) => ({ ...v, asset: "scene-" + v.name })),
-    );
-    const dark = await json("assets/scene-dark.png.provenance.json");
-    assert.deepEqual(dark.weatherSet.versions, provenance.weatherSet.versions);
-    assert.equal(dark.weatherSet.name, "dark");
-    const original = (await json("assets/scene.review.json"))["ag:versions"][0];
-    const link = { relation: "variant-of", asset: "scene", sha256: original.sha256 };
-    assert.deepEqual((await json("assets/scene-dim.review.json"))["ag:versions"][0].lineage, [
-      link,
-    ]);
-    const retry = await cli(...vary, "--only", "wet", "--palette", "assets/scene-dim.png");
-    await cli("pick", "--batch", String(retry["pickFile"]));
-    assert.deepEqual((await json("assets/scene-wet.review.json"))["ag:versions"][0].lineage, [
-      link,
-    ]);
-    const wet = decodeImage(await readFile(file("assets/scene-wet.png")));
-    assert.deepEqual(getPixel(wet, 1, 1), getPixel(source, 1, 1));
-    assert.deepEqual(getPixel(wet, 3, 1), [50, 50, 50, 255]);
-    const edits = (await readFile(file("edits"), "utf8"))
-      .trim()
-      .split(/\r?\n/)
-      .map((line) => JSON.parse(line));
-    assert.deepEqual(
-      edits.map(([prompt, pixel]) => [prompt.split("\n").at(-1), pixel]),
-      [
-        ["dim twilight", null],
-        ["moonlight", null],
-        ["rain", null],
-        ["snow", null],
-        ["rain", 100],
-      ],
-    );
-  } finally {
-    project.close();
-  }
+  );
+  const { hash, kind, argv } = scriptIdentity(script);
+  project.writeSettings({ commands: { approved: [{ hash, kind, argv }] } });
+  const runs = ["--runs", file("runs")];
+  const staged = await cli(
+    "stage-source",
+    "--source",
+    "source.png",
+    "--digital-source-type",
+    "digitalCreation",
+    ...(options.origin ? ["--origin", "origin.json"] : []),
+    "--spec",
+    "scene.json",
+    "--profile",
+    "profile.json",
+    ...runs,
+  );
+  const pick = ["--run", String(staged["runDir"]), "--candidate", "c1"];
+  await cli("pick", ...pick, "--target", project.dir);
+  const versions = [
+    { name: "dim", description: "dim twilight" },
+    { name: "dark", description: "moonlight" },
+    { name: "wet", description: "rain" },
+    { name: "cold", description: "snow" },
+  ];
+  await write("set.json", {
+    source: options.nested ? "assets/scenes/scene.md" : "assets/scene.md",
+    words: [{ x: 1, y: 1, width: 2, height: 1 }],
+    versions,
+  });
+  const vary = ["vary", ...pick, ...runs, "--versions", "set.json", "--provider-script", script];
+  return { project, cli, file, json, write, vary, source, versions };
+}
+
+test("weather links nested review paths", async (t) => {
+  const { cli, vary, project, json } = await setup(t, { nested: true });
+  const set = await cli(...vary, "--only", "dim");
+  await cli("pick", "--batch", String(set["pickFile"]));
+  await cli("library", "relations", "--target", project.dir, "--profile", "profile.json");
+  assert.equal(
+    (await json("assets/scenes/scene-dim.review.json"))["ag:versions"][0].lineage[0].asset,
+    "scenes/scene",
+  );
+});
+
+test("weather keeps supplier terms", async (t) => {
+  const origin = {
+    kind: "third-party",
+    source: "https://example.test/scene",
+    evidence: "Synthetic licence",
+    terms: {
+      commercial: "yes",
+      modification: "yes",
+      reference: "no",
+      redistribution: "no",
+      wording: "No references or redistribution.",
+    },
+  };
+  const { cli, vary, json } = await setup(t, { origin });
+  const set = await cli(...vary, "--only", "dim");
+  const report = await json(join("runs", basename(String(set["runDir"])), "versions.json"));
+  const run = JSON.parse(await readFile(join(report.results[0].runDir, "run.json"), "utf8"));
+  assert.deepEqual(run.candidates[0].provenance.origin, origin);
+});
+
+test("weather checks project limits before prompt policy", async (t) => {
+  const { project, vary, write, file } = await setup(t, { paid: true });
+  await write("profile.json", sampleProfile({ spend: { projectLimitUsd: 0.000001 } }));
+  const result = await project.cli([...vary, "--json"]);
+  assert.equal(result.code, 3, result.stdout + result.stderr);
+  await assert.rejects(readFile(file("policy")), { code: "ENOENT" });
+});
+
+test("vary screens a picked weather set, hands off protected lettering and retries only the moved scene", async (t) => {
+  const { cli, file, json, vary, source, versions } = await setup(t);
+  const set = await cli(...vary);
+  const report = await json(join("runs", basename(String(set["runDir"])), "versions.json"));
+  assert.deepEqual(
+    report.results.map((r: { name: string; failed?: string }) => [r.name, r.failed]),
+    [
+      ["dim", undefined],
+      ["dark", undefined],
+      ["wet", "layout"],
+      ["cold", "size"],
+    ],
+  );
+  await cli("pick", "--batch", String(set["pickFile"]));
+  const dim = decodeImage(await readFile(file("assets/scene-dim.png")));
+  assert.deepEqual(getPixel(dim, 1, 1), getPixel(source, 1, 1));
+  assert.deepEqual(getPixel(dim, 2, 1), getPixel(source, 2, 1));
+  assert.deepEqual(getPixel(dim, 3, 1), [100, 100, 100, 255]);
+  const provenance = await json("assets/scene-dim.png.provenance.json");
+  assert.deepEqual(
+    provenance.weatherSet.versions,
+    versions.map((v) => ({ ...v, asset: "scene-" + v.name })),
+  );
+  const dark = await json("assets/scene-dark.png.provenance.json");
+  assert.deepEqual(dark.weatherSet.versions, provenance.weatherSet.versions);
+  assert.equal(dark.weatherSet.name, "dark");
+  const original = (await json("assets/scene.review.json"))["ag:versions"][0];
+  const link = { relation: "variant-of", asset: "scene", sha256: original.sha256 };
+  assert.deepEqual((await json("assets/scene-dim.review.json"))["ag:versions"][0].lineage, [link]);
+  const retry = await cli(...vary, "--only", "wet", "--palette", "assets/scene-dim.png");
+  await cli("pick", "--batch", String(retry["pickFile"]));
+  assert.deepEqual((await json("assets/scene-wet.review.json"))["ag:versions"][0].lineage, [link]);
+  const wet = decodeImage(await readFile(file("assets/scene-wet.png")));
+  assert.deepEqual(getPixel(wet, 1, 1), getPixel(source, 1, 1));
+  assert.deepEqual(getPixel(wet, 3, 1), [50, 50, 50, 255]);
+  const edits = (await readFile(file("edits"), "utf8"))
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(
+    edits.map(([prompt, pixel]) => [prompt.split("\n").at(-1), pixel]),
+    [
+      ["dim twilight", null],
+      ["moonlight", null],
+      ["rain", null],
+      ["snow", null],
+      ["rain", 100],
+    ],
+  );
 });

@@ -105,6 +105,7 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
   const jobs = [jobOf("edit", route, weather?.selected.length ?? count)];
   const file = join(resolve(args.run), candidate.file);
   const work = await buildWorkPlan(varyCommand, args, {
+    spendProfile: () => spendProfile(run),
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: weather ? ["versions"] : [],
     reads: weather ? weather.reads : { candidate: file },
@@ -187,7 +188,9 @@ with an optional --palette <image>. Each passing version has its own run for pic
       ctx,
     );
     const ledger = spendLedger(ctx, args.workItem);
-    if (args.dryRun) return dryRunOutcome(work, formatWork("vary", work), ledger);
+    const profile = await spendProfile(run);
+    if (args.dryRun)
+      return dryRunOutcome(work, formatWork("vary", work), ledger.forProfile(profile));
     if (weather && ctx.run && ctx.run.plan.digest !== work.digest)
       return refusal(
         "plan_changed",
@@ -196,7 +199,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
         "",
       );
     const dir = ctx.run?.dir ?? work.runDir;
-    const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(run)));
+    const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile));
     if (weather) return makeWeather(weather, run, candidate, dir, providers, budget, work, ctx);
     const reference = await loadReference(file, `candidate ${candidate.id}`, ".");
     const before = decodeImage(reference.bytes);

@@ -46,7 +46,7 @@ import { bindConfirmation, digestOf, gateOf, requireConfirmation } from "../conf
 import type { ConfirmGate, KindRequest } from "../confirm/index.ts";
 import { dollars } from "../confirm/prompt.ts";
 import type { ConfirmationRecord } from "../types.ts";
-import { DEFAULT_ROUND, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
+import { DEFAULT_ROUND, inheritedProfileOf, policyPartsOf, promptPolicyCutOf } from "./plan.ts";
 import type { WorkPlan } from "./plan.ts";
 import {
   RUN_RECORD_FILE,
@@ -663,7 +663,9 @@ async function promptPolicyCheck(
 ): Promise<{ record: PromptPolicyRecord; spentUsd: number }> {
   const providers = await providerSet(options.providerScript, ctx);
   const profile =
-    options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
+    options.profile === undefined
+      ? await inheritedProfileOf(plan)
+      : (await loadProfile(options.profile)).value;
   const budget = new Budget(
     plan.capUsd,
     ledgerFor(spendLedger(ctx, options.workItem), providers, profile),
@@ -693,7 +695,9 @@ async function runCaps(
   plan: WorkPlan,
 ): Promise<RunCaps> {
   const profile =
-    options.profile === undefined ? undefined : (await loadProfile(options.profile)).value;
+    options.profile === undefined
+      ? await inheritedProfileOf(plan)
+      : (await loadProfile(options.profile)).value;
   return {
     runUsd: plan.capUsd,
     limits: spendLedger(ctx, options.workItem).forProfile(profile).limitsOf(),

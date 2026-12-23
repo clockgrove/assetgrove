@@ -9,6 +9,7 @@ import { decodeImage, encodePng } from "../image/raster.ts";
 import { layoutDrift, MAX_LAYOUT_DRIFT, restoreWords } from "../image/weather.ts";
 import { parseJsonFile } from "../json.ts";
 import { loadAsset, locateAsset } from "../library/actions.ts";
+import { reviewAssetId } from "../library/relations.ts";
 import { assetIdOf } from "../library/write.ts";
 import { licenseFields } from "../license.ts";
 import { type RunRecord, type StagedCandidate, writeRun } from "../loop.ts";
@@ -83,7 +84,7 @@ export async function prepareWeather(
     reads["palette"] = resolve(palette);
   }
   return {
-    source: { asset: asset.assetId, sha256: current.sha256 },
+    source: { asset: reviewAssetId(asset.config.root, asset.reviewPath), sha256: current.sha256 },
     words,
     versions: roster,
     selected,
@@ -156,6 +157,7 @@ export async function makeWeather(
     const provenance: Provenance = bindProvenance(
       {
         weatherSet: { source, name, versions },
+        ...(candidate.provenance.origin && { origin: candidate.provenance.origin }),
         generator: run.spec.kind,
         digitalSourceType,
         ...(promptPolicy && { promptPolicy }),
