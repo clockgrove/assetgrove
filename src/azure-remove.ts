@@ -9,7 +9,8 @@ import {
   type StoreErrorKind,
 } from "@clockgrove/grovestore";
 
-const sdk = createRequire(import.meta.resolve("@clockgrove/grovestore"));
+// Resolved on use, not at load: a program that bundles Assetgrove may have no such package.
+const sdk = (name: string) => createRequire(import.meta.resolve("@clockgrove/grovestore"))(name);
 
 function deletionClient(uri: URL, answer: CredentialAnswer | undefined) {
   const { ContainerClient, StorageSharedKeyCredential } = sdk(SDK_PACKAGES.az.base[0].name);
@@ -31,7 +32,7 @@ function deletionClient(uri: URL, answer: CredentialAnswer | undefined) {
   return (hash: string) => client.getBlockBlobClient(`${prefix}/${hash}`);
 }
 
-// GroveStore 1.2 includes snapshots in removeIf, but its listings and our confirmations omit them.
+// GroveStore includes snapshots in removeIf, but its listings and our confirmations omit them.
 export const azureAdapter: StoreAdapter = {
   scheme: "az",
   async open(uri, context) {
