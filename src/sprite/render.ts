@@ -362,6 +362,8 @@ export async function renderFrames(options: RenderFramesOptions): Promise<Render
 export async function renderSprite(options: RenderSpriteOptions): Promise<RenderedSprite> {
   const now = (options.now ?? (() => new Date()))();
   const spec = await readJson<AssetSpec>(options.spec);
+  if (spec.value.paintedWords !== undefined)
+    throw new InputError("Use stage to check paintedWords on delivered stills");
   const profile = await loadProfile(options.profile);
   if (!profile.value.camera)
     throw new InputError(

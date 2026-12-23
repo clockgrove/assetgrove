@@ -354,6 +354,10 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     if (!route) throw new InputError('no model route for operation "edit"');
     const frames = new Set(regions.flatMap((r) => (r.frame !== undefined ? [r.frame] : [])));
     if (kind === "frame") {
+      if (source.spec.paintedWords !== undefined)
+        throw new InputError(
+          "For a still with paintedWords, give regions without frame numbers so the edited picture can be checked",
+        );
       checkFrames(frames, imageSize(bytes), profileFrame(source.profile));
       // On a route that takes a mask the frame is fixed in place, with no scale decision:
       // the fix-scale route is needed, and its decisions forecast, only for a whole-frame fix.

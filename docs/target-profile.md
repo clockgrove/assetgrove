@@ -31,7 +31,7 @@ A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-prof
 
 ### Lettering on a still
 
-Add `"paintedWords": ["OPEN", "NOW!"]` to a `still` spec and use `stage`. List every word once per occurrence in reading order, attaching punctuation. Case matters. Spaces and line breaks separate words.
+Add `"paintedWords": ["OPEN", "NOW!"]` to a `still` spec and use `stage`. List every word once per occurrence in reading order, attaching punctuation. Case matters. Spaces and line breaks separate words. Use regions without frame numbers in `request-change`. Neither `stage-source` nor `render-sprite` accepts this field.
 
 The `painted-words` check reads the delivered picture locally with English OCR. Review the image captions for missing, misspelt or extra words. An unreadable result also keeps the picture out of `pick`. Inspect even a passing picture, especially stylised signs and digits that resemble letters. See [measured errors](decisions.md#exact-lettering-on-stills).
 

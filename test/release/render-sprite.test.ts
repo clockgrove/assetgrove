@@ -298,3 +298,11 @@ test("1328-unsupported marks each missing effect on the staged clip", async () =
     project.close();
   }
 });
+
+test("render-sprite refuses unchecked painted words", async (t) => {
+  const project = tempProject();
+  t.after(() => project.close());
+  const s = await setup({ spec: { paintedWords: ["OPEN"] } });
+  const r = await project.cli(renderArgs(s));
+  assert.equal((r.json?.["error"] as { code: string } | undefined)?.code, "invalid_input");
+});

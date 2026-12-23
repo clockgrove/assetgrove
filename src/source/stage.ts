@@ -132,6 +132,8 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     !spec.value.kind.trim()
   )
     throw new InputError("stage-source needs a spec with a kind and an assetId");
+  if (spec.value.paintedWords !== undefined)
+    throw new InputError("Use stage to check paintedWords on delivered stills");
   const model = spec.value.kind === CHARACTER_3D_KIND || spec.value.kind === PROP_3D_KIND;
   const sound = isSoundKind(spec.value.kind);
   const frames = framesOf(spec.value.kind, options.traits);

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import type { Raster } from "../../src/image/raster.ts";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
-import { context, inProject, project, script } from "../fixtures/request-change.ts";
+import { context, inProject, project, script, walkStrip } from "../fixtures/request-change.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { CORE_SPEC_SCHEMA } from "../../src/generators/spec-schema.ts";
 import { drawText, textWidth } from "../../src/image/digits.ts";
@@ -185,5 +185,28 @@ test("an all-filtered edit returns the unreadable picture for review", async () 
     assert.equal(reason?.words?.status, "unreadable");
     const previews = outcome.fields["previews"] as { candidate: string; caption: string }[];
     assert.ok(previews.some((p) => p.candidate === "c1" && p.caption.includes(reason!.reason)));
+  });
+});
+
+test("frame regions cannot bypass still lettering checks", async () => {
+  const p = await project(
+    { kind: "still", assetId: "lamp", animationFamily: "walk", paintedWords: ["OPEN"] },
+    walkStrip(),
+  );
+  const provider = await script(p.dir);
+  await inProject(p.dir, async () => {
+    const result = await runCommand(
+      requestChangeCommand,
+      {
+        address: p.card,
+        region: ["0,0,16,16 frame 1 : raise the paw"],
+        candidates: 1,
+        runs: p.runs,
+        providerScript: provider.path,
+      },
+      context(),
+    );
+    assert.equal(result.error?.code, "invalid_input");
+    assert.deepEqual(await provider.calls(), []);
   });
 });

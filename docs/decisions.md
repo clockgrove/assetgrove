@@ -857,7 +857,7 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 
 ### Exact lettering on stills
 
-A still with [`paintedWords`](target-profile.md#lettering-on-a-still) uses `stage` so rejected pictures remain available for review. Core checks final pixels over white, including edits. The pinned Tesseract WebAssembly engine and English weights run locally with a fresh engine per candidate. This fixed check needs no provider route or spend. It compares tokens exactly, aligning unchanged runs with `diff`. A replacement reports both spellings.
+A still with [`paintedWords`](target-profile.md#lettering-on-a-still) uses `stage` so rejected pictures remain available for review. Core checks final pixels over white, including edits. Source staging, sprite rendering and frame repair bypass still QA, so they refuse lettering specs. The pinned Tesseract WebAssembly engine and English weights run locally with a fresh engine per candidate. This fixed check needs no provider route or spend. It compares tokens exactly, aligning unchanged runs with `diff`. A replacement reports both spellings.
 
 No words, an engine error or any word below 0.80 confidence means unreadable and fails. A matching reading needs mean confidence at least 0.96. Below that mean, one 1.5× enlargement (at most four megapixels) can confirm the same reading at the required confidence. Otherwise it fails as unreadable.
 
