@@ -21,3 +21,13 @@ test("sound-alikes match without accepting a different number", () => {
   });
   assert.equal(check("John bring forty three gray swords to Zare").status, "mismatch");
 });
+
+test("an alternate pronunciation can match a name", () => {
+  assert.equal(lineComparator("Ask Reed")("Ask Read").status, "pass");
+});
+
+test("negative quantities require a spoken minus", () => {
+  const check = lineComparator("At −27 degrees");
+  assert.equal(check("at minus twenty seven degrees").status, "pass");
+  assert.deepEqual(check("at 27 degrees").edits, [{ kind: "missing", expected: "Minus" }]);
+});
