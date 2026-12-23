@@ -91,7 +91,8 @@ export function sheetPrompt(
   ];
   const prompt = [
     style,
-    "Draw game pieces in one style on a solid contrasting flat background. Same camera, lighting and scale across states, including growth. Leave a clear margin on every side. No text, labels, grid lines, shadows or scenery.",
+    // Dark outlines must differ from the ground: a painter left to choose took the ink colour.
+    "Draw game pieces in one style on a plain, flat, evenly lit pale grey (#e8e8e8) background. Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. Leave a clear margin on every side. No text, labels, grid lines, shadows or scenery.",
     ...instructions,
     `Use exactly ${grid.columns} equal columns and ${grid.rows} equal rows. One piece per cell in reading order, leave all other cells blank.`,
     ...wanted.map((p, i) => `${i + 1}. ${pieceLine(p, bible)}`),
