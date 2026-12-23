@@ -12,50 +12,48 @@ const pairs = [
   ["bring four red flags", "bring red flags"],
   ["take the high road", "take the high road now"],
   ["wait for me here", "wait for me there"],
-];
+] as const;
 const vocabulary = [...new Set(pairs.flat().join(" ").split(" "))];
 const styles = {
   normal: ["-v", "en-us"],
   whisper: ["-v", "en-us+whisper"],
   shout: ["-v", "en-us+croak", "-a", "200", "-p", "80", "-s", "195", "-k", "20"],
 };
-const stateDir = process.env.PENDULUM_STATE_DIR;
 const modulePath = process.env.ESPEAK_MODULE;
-const relay = process.env.PENDULUM_GATEWAY_URL;
-if (!stateDir || !modulePath || !relay || !process.env.VERCEL_AI_GATEWAY_API_KEY)
-  throw new Error("Supply a benchmark state directory, eSpeak module, relay and key");
+if (!modulePath) throw new Error("Supply the eSpeak module path");
 const { default: speak } = await import(pathToFileURL(modulePath).href);
-const gateway = new VercelGateway({
-  apiKey: process.env.VERCEL_AI_GATEWAY_API_KEY,
-  baseURL: relay + "/v4/ai",
-  quiet: true,
-});
-const budget = new Budget(
-  0.12,
-  SpendLedger.fromSettings({ stateDir, caps: { runUsd: 0.12, dailyUsd: 1, workItemUsd: 1 } }),
-);
+function paidRun() {
+  const stateDir = process.env.PENDULUM_STATE_DIR;
+  const relay = process.env.PENDULUM_GATEWAY_URL;
+  if (!stateDir || !relay || !process.env.VERCEL_AI_GATEWAY_API_KEY)
+    throw new Error("Supply a benchmark state directory, relay and key");
+  const gateway = new VercelGateway({
+    apiKey: process.env.VERCEL_AI_GATEWAY_API_KEY,
+    baseURL: relay + "/v4/ai",
+    quiet: true,
+  });
+  const budget = new Budget(
+    0.12,
+    SpendLedger.fromSettings({ stateDir, caps: { runUsd: 0.12, dailyUsd: 1, workItemUsd: 1 } }),
+  );
+  return { budget, gateway };
+}
+const paid = process.argv.includes("--paid") ? paidRun() : undefined;
 for (const [style, args] of Object.entries(styles)) {
-  const scores = {
-    local: { falsePass: 0, falseAlarm: 0 },
-    gateway: { falsePass: 0, falseAlarm: 0 },
-  };
+  let falsePass = 0,
+    falseAlarm = 0;
   for (const [right, wrong] of pairs) {
     const speech = await speak({
-      arguments: ["-w", "line.wav", ...args, style === "shout" ? right!.toUpperCase() : right],
+      arguments: ["-w", "line.wav", ...args, style === "shout" ? right.toUpperCase() : right],
     });
     const wav: Uint8Array = speech.FS.readFile("line.wav");
-    const local = await checkSpeech({ route: "local", wav, vocabulary, script: right! });
-    const paid = await paidTranscript((await samples(wav))!, gateway, budget);
-    for (const [route, result] of [
-      ["local", local],
-      ["gateway", paid],
-    ] as const) {
-      const score = scores[route];
-      if (lineComparator(right!)(result.transcript).status !== "pass") score.falseAlarm++;
-      if (lineComparator(wrong!)(result.transcript).status === "pass") score.falsePass++;
-      console.log(style, route, right, result.transcript, result.costUsd, result.estimated);
-    }
+    const result = paid
+      ? await paidTranscript((await samples(wav))!, paid.gateway, paid.budget)
+      : await checkSpeech({ route: "local", wav, vocabulary, script: right });
+    if (lineComparator(right)(result.transcript).status !== "pass") falseAlarm++;
+    if (lineComparator(wrong)(result.transcript).status === "pass") falsePass++;
+    console.log(style, right, result.transcript, result.costUsd, result.estimated);
   }
-  console.log(style, JSON.stringify(scores));
+  console.log(style, { falsePass, falseAlarm });
 }
-console.log("USD", budget.spentUsd);
+console.log("USD", paid?.budget.spentUsd ?? 0);
