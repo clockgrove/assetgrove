@@ -129,12 +129,14 @@ MCP tool: `generate_pieces`, arguments `spec`, `bible`, `profile`, `target`, `ca
 ### `vary`
 
 ```text
-vary --run <run> --candidate <id> [--count 4] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+vary --run <run> --candidate <id> [--count 4] [--versions <json>] [--only <name>] [--palette <image>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
 Makes variations of one still candidate: one reference-guided edit each, with fresh seeds. Writes `v<n>.<ext>`, `contact.png` and `compare.png` into its own run, reporting each `outsideChange`. Variations are not QA-filtered.
 
-MCP tool: `vary`, arguments `run`, `candidate`, `count`, `cap`, `workItem`, `runs`, `round`.
+For matching light and weather versions of a picked still, such as day and night, dry and in rain, give `--versions` a JSON file with `source` (its card), `words` (a rectangle in source pixels for every painted word, `[]` when it has none) and `versions` (`name` and `description` each). It replaces `--count` and costs one edit per version. A version that changes the size or moves the layout is named and dropped. The words are copied back from the source with its lighting, so look at them in dark versions. Pick the passing ones as a batch, with the printed pick file. `--only <name>` redoes one, and `--palette <image>` gives that one a finished picture for its colours.
+
+MCP tool: `vary`, arguments `run`, `candidate`, `count`, `versions`, `only`, `palette`, `cap`, `workItem`, `runs`, `round`.
 
 ### `request-change`
 

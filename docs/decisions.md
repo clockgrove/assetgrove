@@ -1661,3 +1661,9 @@ A double hyphen between slugs keeps subject and state unambiguous in a single st
 When the profile gives a minimum display size, check the registered frames together after repairs. Keep the frame padding and edge filter because both affect the displayed silhouette. Composite over each ground once and embed those pixels in the review. The 64 px and eight-ground limits bound work across up to 32,640 pairs per ground.
 
 For each pixel take the largest absolute RGB channel difference. Average over pixels with nonzero resampled alpha in either frame so shared empty space cannot hide a difference. Compare against the ground alone for visibility. Flag means at or below 24 (about a tenth of the channel range) to tolerate small tint and edge changes. Empty silhouettes also flag. A small distinctive detail can fall below that threshold, so the findings guide a human pick and never reject or approve a piece.
+
+## Light and weather sets
+
+Each named edit starts from the picked version so a bad edit cannot shift later ones. The author marks lettering because a prompt cannot guarantee spelling. Check layout before restoring those pixels so a bright text patch in a dark scene does not create a false edge. Only equal dimensions and a passing layout score reach pick.
+
+Cosine distance between horizontal and vertical gradients of a 24 by 24 grid of mean premultiplied RGBA values discounts exposure and fine detail. Smaller axes keep their native resolution. On six real scene and sign fixtures, cooling and dimming with rain scored at most 0.01367. Adding a horizontal shift of one sixteenth of the width scored at least 0.33905. The cutoff splits that gap equally (`test/release/weather-layout.test.ts`). This screen can miss small local changes or reject strong shadows. A person still checks the pictures.

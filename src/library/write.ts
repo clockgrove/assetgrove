@@ -341,10 +341,10 @@ export interface LibraryPlan {
   /** The cards in the library before this write. */
   cards: FoundCard[];
   /**
-   * The `lineage` the version records, from the editable source; absent without one. A pick whose
+   * The `lineage` the version records, from an editable source or a weather set. A pick whose
    * media is already the current version records it there in place of that file's earlier entry.
    */
-  lineage?: Array<{ relation: "derived-from"; file: string; sha256: string }>;
+  lineage?: import("./review.ts").VersionLineage;
   /** What the write was checked against, checked again under the lock (`recheckLibraryWrite`). */
   expects: VersionExpectations;
 }
@@ -474,6 +474,7 @@ export async function prepareLibraryWrite(input: {
    * root, else exit 2 before anything is written.
    */
   sources?: Array<{ relation: "derived-from"; path: string; sha256: string }>;
+  variantOf?: { asset: string; sha256: string };
 }): Promise<LibraryPlan> {
   const { config, assetId, dir, cardPath, reviewPath } = libraryDestinations(input);
   const cards = cardsForWrite(config.root, assetId);
@@ -495,11 +496,12 @@ export async function prepareLibraryWrite(input: {
   if (!existingCard && input.spec.fields?.["tags"] !== undefined)
     editLabels(input.spec.fields["tags"], [], vocabulary);
   const review = await readOwnReview(reviewPath, config.root, dir, undefined);
-  const lineage = input.sources?.map((source) => ({
+  const lineage: import("./review.ts").VersionLineage = (input.sources ?? []).map((source) => ({
     relation: source.relation,
     file: libraryRelative(config.root, source.path),
     sha256: source.sha256,
   }));
+  if (input.variantOf) lineage.push({ relation: "variant-of", ...input.variantOf });
   const sha256 = input.mediaBytes && sha256Hex(input.mediaBytes);
   const expects: VersionExpectations = {
     ...(sha256 !== undefined && { sha256 }),
@@ -520,7 +522,7 @@ export async function prepareLibraryWrite(input: {
     reviewPath,
     ...(source !== undefined && { provenanceSource: resolve(source) }),
     cards,
-    ...(lineage?.length && { lineage }),
+    ...(lineage.length && { lineage }),
     expects,
   };
 }

@@ -42,16 +42,20 @@ const key = (node: VersionReference | FileReference) =>
   "file" in node ? `file:${node.file}@${node.sha256}` : `${node.asset}@${node.sha256}`;
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+export function reviewAssetId(root: string, reviewPath: string): string {
+  return relative(root, reviewPath)
+    .split(sep)
+    .join("/")
+    .replace(/\.review\.json$/, "");
+}
+
 export function relationshipGraph(root: string, assets: readonly RecordAsset[]) {
   const nodes: VersionReference[] = [];
   const current = new Map<string, string>();
   const records = assets
     .filter((asset) => asset.review)
     .map((asset) => ({
-      asset: relative(root, asset.reviewPath)
-        .split(sep)
-        .join("/")
-        .replace(/\.review\.json$/, ""),
+      asset: reviewAssetId(root, asset.reviewPath),
       file: relative(root, asset.reviewPath).split(sep).join("/"),
       record: asset.review!.record,
     }));

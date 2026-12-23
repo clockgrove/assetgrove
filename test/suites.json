@@ -149,6 +149,8 @@
   { "file": "test/release/cli-bundle.test.ts", "suite": "release" },
   { "file": "test/release/clip-map.test.ts", "suite": "release" },
   { "file": "test/release/compare.test.ts", "suite": "release" },
+  { "file": "test/release/weather-layout.test.ts", "suite": "release" },
+  { "file": "test/release/weather.test.ts", "suite": "release" },
   { "file": "test/release/concurrent.test.ts", "suite": "release" },
   { "file": "test/release/confirm-binding.test.ts", "suite": "release" },
   { "file": "test/release/confirm-forms.test.ts", "suite": "release" },

@@ -459,3 +459,29 @@ Renditions are tracked media named with the card's asset prefix (`lamp.small.png
 - `--duplicate exit` exits and changes nothing.
 
 `existing-version` and `keep-separate` need a person's confirmation even under headless settings. The confirmation covers the candidate, the match set and the outcome, so a change to any of them asks again.
+
+## Light and weather sets
+
+For a picked still, give `vary` the run, picked candidate and a JSON file. The source names the current card, media or review record relative to the JSON file. Mark every painted word with a rectangle in source pixels from the top left. Supply `words: []` for a picture without text. These pixels are copied back exactly, including their original lighting.
+
+```json
+{
+  "source": "assets/porch.md",
+  "words": [{ "x": 10, "y": 20, "width": 60, "height": 18 }],
+  "versions": [
+    { "name": "day", "description": "Bright dry noon" },
+    { "name": "wet", "description": "Rain at dusk" }
+  ]
+}
+```
+
+```sh
+assetgrove vary --run "$run" --candidate c1 --versions set.json
+assetgrove vary --run "$run" --candidate c1 --versions set.json --only wet --palette assets/porch-day.png
+```
+
+### Picking the set
+
+Each unique lowercase name (letters, digits, internal underscores or hyphens) adds a suffix to the source id. The list replaces the count. Each selected name costs one edit plus the request's prompt check. Use `--dry-run` to forecast. Change `--round` to repeat identical inputs.
+
+Review `versions.json` in the result directory for named failures and passing runs. Pick individually or give `pick --batch` the printed pick file. Each hand-off's provenance lists the whole requested set, including outstanding names. Each picked member links to the original library version by `variant-of`. A retry keeps that source and takes an optional second picture for colours alone.
