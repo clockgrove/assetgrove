@@ -49,7 +49,7 @@ permissions:
 #   failures have been environment conventions (a symlinked temp folder, CRLF line endings) rather than OS
 #   behaviour, so a change does not wait for them.
 # - pack: every leg runs both its check and its tests, on all three systems.
-# - node-floor: the four packed tarballs installed and run on Node 26.0.0, the floor `engines.node` names.
+# - node-floor: the packed tarballs installed and run on Node 26.0.0, the floor `engines.node` names.
 # - reuse: the REUSE licence lint, which has never failed a change.
 #
 # The roll-up `ci`, the one required check, needs check, test, packs, every pack leg and, with full: true,
@@ -301,7 +301,7 @@ jobs:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: pnpm test
 
-  # node-floor: proves the four packed tarballs install and run on the floor `engines.node` (>=26) names:
+  # node-floor: proves the packed tarballs install and run on the floor `engines.node` (>=26) names:
   # the CLI's --version, doctor --json, a scripted dry run and each pack's entry point (scripts/node-floor.ts).
   # Development and CI run Node 26.15.0; this job packs there, then switches to 26.0.0. In the release suite
   # only (full: true): adding it to every change is an owner decision.
@@ -328,7 +328,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts
           for dir in packages/*/; do
-            if [ -f "$dir/package.json" ]; then pnpm --dir "$dir" install --frozen-lockfile --ignore-scripts; fi
+            if [ -f "$dir/pnpm-lock.yaml" ]; then pnpm --dir "$dir" install --frozen-lockfile --ignore-scripts; fi
           done
 
       - name: Pack core and every pack

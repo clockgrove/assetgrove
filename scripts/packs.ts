@@ -9,8 +9,11 @@
 //                                               or what it reads outside itself, else "false"
 //   node scripts/packs.ts tested <dir> <base>   "true" when the change since <base> touches the pack's
 //                                               directory or the root dependency files, else "false"
-//   node scripts/packs.ts release               core and every pack whose version is not yet on
-//                                               the registry, one JSON line (release's matrix)
+//   node scripts/packs.ts release               core and every pack and library whose version is not
+//                                               yet on the registry, one JSON line (release's matrix)
+//
+// A library is a directory under packages/ that npm publishes (`publishConfig`) and that is no pack:
+// it builds from core's source with the root's dependencies, so it has no lockfile and no CI leg.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -53,6 +56,7 @@ interface Manifest {
   version?: unknown;
   files?: unknown;
   assetgrove?: unknown;
+  publishConfig?: unknown;
 }
 
 function readManifest(path: string): Manifest | undefined {
@@ -85,7 +89,17 @@ export function packSkills(root: string, dir: string): PackSkill[] {
 }
 
 /** Every pack under `<root>/packages`, by directory name. */
-export function listPacks(root: string = ROOT): Pack[] {
+export const listPacks = (root: string = ROOT): Pack[] =>
+  listPackages(root, (manifest) => manifest.assetgrove !== undefined);
+
+/** Every library under `<root>/packages`, by directory name. */
+export const listLibraries = (root: string = ROOT): Pack[] =>
+  listPackages(
+    root,
+    (manifest) => manifest.assetgrove === undefined && manifest.publishConfig !== undefined,
+  );
+
+function listPackages(root: string, wanted: (manifest: Manifest) => boolean): Pack[] {
   const packages = join(root, "packages");
   if (!existsSync(packages)) return [];
   const packs: Pack[] = [];
@@ -93,9 +107,9 @@ export function listPacks(root: string = ROOT): Pack[] {
     if (!entry.isDirectory()) continue;
     const dir = `packages/${entry.name}`;
     const manifest = readManifest(join(root, dir, "package.json"));
-    if (manifest?.assetgrove === undefined) continue;
+    if (manifest === undefined || !wanted(manifest)) continue;
     if (typeof manifest.name !== "string" || typeof manifest.version !== "string")
-      throw new Error(`${dir}/package.json declares assetgrove but no name and version`);
+      throw new Error(`${dir}/package.json has no name and version`);
     packs.push({
       dir,
       short: entry.name,
@@ -259,7 +273,7 @@ export function tarballName(name: string, version: string): string {
 }
 
 /**
- * What release builds: every pack whose `name@version` is not on the registry yet, that is, whose
+ * What release builds: every pack and library whose `name@version` is not on the registry yet, that is, whose
  * version changed since it was last published, and core unless its `name@version` is already there
  * while a pack is to be released. So a pack released on its own is verified and published without
  * core's leg failing, and a run with no pack still lists core, whose own steps refuse a version or
@@ -287,7 +301,7 @@ export function releasePlan(root: string = ROOT, run: Runner = defaultRunner): R
     onRegistry: exists(name),
   });
   const packs: ReleaseTarget[] = [];
-  for (const pack of listPacks(root)) {
+  for (const pack of [...listPacks(root), ...listLibraries(root)]) {
     if (exists(`${pack.name}@${pack.version}`)) continue;
     packs.push(target(pack.dir, pack.short, pack.name, pack.version, false));
   }

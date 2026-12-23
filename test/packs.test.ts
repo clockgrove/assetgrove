@@ -257,6 +257,19 @@ test("release builds core and every pack whose version is not on the registry", 
     },
   ]);
   assert.ok(asked.includes("@clockgrove/alpha-pack@0.3.0"));
+
+  // A published library that is no pack is released too, with no CI leg.
+  put(
+    root,
+    "packages/library/package.json",
+    JSON.stringify({ name: "library", version: "1.0.0", publishConfig: { access: "public" } }),
+  );
+  assert.deepEqual(
+    releasePlan(root, run).map((t) => t.short),
+    ["assetgrove", "tiles-pack", "library"],
+  );
+  assert.equal(listPacks(root).length, 2);
+  rmSync(join(root, "packages/library"), { recursive: true });
   assert.equal(tarballName("plain", "1.0.0"), "plain-1.0.0.tgz");
 
   // Core's version already published: a pack whose version changed is released without core, so

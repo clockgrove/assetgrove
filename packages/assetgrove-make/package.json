@@ -2,7 +2,23 @@
   "name": "@clockgrove/assetgrove-make",
   "version": "1.0.0",
   "description": "In-memory image and sound generation and picture read-back",
+  "keywords": [
+    "assetgrove",
+    "image-generation",
+    "audio-generation",
+    "text-to-speech",
+    "gamedev",
+    "game-assets"
+  ],
   "license": "MIT",
+  "homepage": "https://github.com/clockgrove/assetgrove/tree/main/packages/assetgrove-make#readme",
+  "bugs": {
+    "url": "https://github.com/clockgrove/assetgrove/issues"
+  },
+  "author": {
+    "name": "Kirk Marple",
+    "url": "https://github.com/clockgrove"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/clockgrove/assetgrove.git",
@@ -16,7 +32,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -26,7 +43,7 @@
   },
   "scripts": {
     "build": "cd ../.. && node scripts/build-make.ts",
-    "prepack": "cd ../.. && node scripts/build-make.ts"
+    "prepack": "cd ../.. && node scripts/build-make.ts && node scripts/release-check.ts packages/assetgrove-make"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.110",

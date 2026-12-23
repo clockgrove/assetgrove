@@ -4,14 +4,14 @@
 // or a publint error.
 //
 //   node scripts/release-check.ts [<dir>]   check the package in <dir> (default: the cwd)
-//   node scripts/release-check.ts --all     check core and every pack
+//   node scripts/release-check.ts --all     check core, every pack and every library
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
-import { listPacks } from "./packs.ts";
+import { listLibraries, listPacks } from "./packs.ts";
 
 export interface Problem {
   code: string;
@@ -256,7 +256,7 @@ if (import.meta.main) {
   const arg = process.argv[2];
   const dirs =
     arg === "--all"
-      ? [ROOT, ...listPacks(ROOT).map((pack) => join(ROOT, pack.dir))]
+      ? [ROOT, ...[...listPacks(ROOT), ...listLibraries(ROOT)].map((pack) => join(ROOT, pack.dir))]
       : [resolve(arg ?? ".")];
   let failed = false;
   for (const dir of dirs) {
