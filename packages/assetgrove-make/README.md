@@ -128,3 +128,7 @@ const result = await mixScene(
 ```
 
 See the [scene format](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#scenes). Pass the profile's audio block. The promise returns outputs with marked bytes, transcript, missing fields and provenance. It rejects on cancellation or invalid input. No provider, logging or disk writes. Only AAC needs an absolute path to a trusted FFmpeg executable in the caller's options (`ffmpeg`). It pipes WAV to fragmented MP4 for encoding and AAC to WAV for decoding. Use streamable M4A or ADTS input. Missing FFmpeg raises an error with `requires: "ffmpeg"`.
+
+## License
+
+[MIT](https://github.com/clockgrove/assetgrove/blob/main/LICENSE). Two dependencies carry LGPL code as WebAssembly: `@audio/encode-mp3` (LAME, LGPL-2.0-or-later) and `mpg123-decoder` (mpg123, LGPL-2.1, though its package declares only MIT). Both are installed as separate packages, not built into this one. If you bundle your app, leave them external so they can be replaced.

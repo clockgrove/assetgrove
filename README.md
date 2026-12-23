@@ -108,4 +108,4 @@ Then ask the agent to set up Assetgrove and make your first asset. It can propos
 
 ## License
 
-[MIT](https://github.com/clockgrove/assetgrove/blob/main/LICENSE)
+[MIT](https://github.com/clockgrove/assetgrove/blob/main/LICENSE). Three dependencies carry LGPL code as WebAssembly, installed as separate packages: `@audio/encode-mp3` (LAME), `mpg123-decoder` (mpg123) and `libheif-js`.
