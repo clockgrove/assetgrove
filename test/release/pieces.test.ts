@@ -1,4 +1,4 @@
-import { approve, declareLimit } from "../fixtures/env.ts";
+import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
@@ -181,10 +181,11 @@ test("a two-cell route draws four pieces on exactly two sheets with a shared ref
   );
 });
 
-test("the provider ledger refuses a set below the run cap", async () => {
+test("the daily ledger refuses a set below the run cap", async () => {
   const { args } = await setup();
-  declareLimit("scripted", { kind: "prepaid", usd: 0.001 });
+  writeSettings({ caps: { dailyUsd: 0.001 } });
   const result = await cli(args);
   assert.equal(result.code, 3, result.stdout + result.stderr);
   assert.equal(JSON.parse(result.stdout).error.code, "cap_refused");
+  assert.equal(JSON.parse(result.stdout).error.limit.name, "daily");
 });

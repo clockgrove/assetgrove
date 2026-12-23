@@ -19,6 +19,7 @@ import {
   RUNS_PROPERTY,
 } from "../runs/plan.ts";
 import { drawPieces, gridFor, recognitionPrompt } from "../sheet/pieces.ts";
+import { ledgerFor } from "../spend.ts";
 import { dryRunOutcome, refusal, usd } from "./result.ts";
 import { defineCommand, type RunContext } from "./types.ts";
 
@@ -154,7 +155,7 @@ export const generatePiecesCommand = defineCommand<Args>({
         ledger,
         { sheets, grid, repairSheets: sheets },
       );
-    const budget = new Budget(work.capUsd, ledger);
+    const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
     budget.check(estimate, "drawing and identifying pieces including one repair pass");
     const caller = new Caller({
       provider: providers,
@@ -172,6 +173,7 @@ export const generatePiecesCommand = defineCommand<Args>({
     const human = [
       result.complete ? "Complete" : "Incomplete",
       ...result.reports.map((r) => JSON.stringify(r)),
+      ...result.paths,
       ...(result.batch ? [`Review the stills, then pick --batch "${result.batch}"`] : []),
       `Spent ${usd(budget.spentUsd)}`,
     ].join("\n");
