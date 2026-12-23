@@ -11,7 +11,7 @@ export default {
     throw new Error("unexpected vision");
   },
   audio(request: SpeechRequest) {
-    const length = request.voice.id === "nova" ? 44100 : 66150;
+    const length = request.prompt === "Go!" ? 13230 : request.voice.id === "nova" ? 44100 : 66150;
     return {
       audio: { mediaType: "audio/wav", bytes: toneWav({ length }) },
       costUsd: (Buffer.byteLength(request.prompt) * 15) / 1e6,

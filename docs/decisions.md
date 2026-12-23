@@ -43,7 +43,7 @@ A speech request binds a stock voice ID to a gateway and model. The only setting
 
 ### Casting speech
 
-Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights every stock voice against Make’s catalog, then reserves once per candidate at the byte forecast under the route ceiling. Voice and speed enter the call journal key. The exact transcript goes through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. Staging a new transcript with the selected cast keeps direction notes and imported recordings out of speech calls.
+Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights every stock voice against Make’s catalog, then reserves once per candidate at the byte forecast under the route ceiling. Voice and speed enter the call journal key. The exact transcript goes through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. After resampling, shorter lines get trailing silence to complete the 400 ms block needed for integrated gain. Staging a new transcript with the selected cast keeps direction notes and imported recordings out of speech calls.
 
 ### No native builds in core's install
 

@@ -314,7 +314,7 @@ export async function runStage(
   if (args.dryRun) {
     return dryRunOutcome(
       work,
-      [formatPlan(plan), ...formatStyleReferences(work)].join("\n"),
+      [formatPlan(plan, work), ...formatStyleReferences(work)].join("\n"),
       ledger.forProfile(profile.value),
       plan as unknown as Record<string, unknown>,
     );

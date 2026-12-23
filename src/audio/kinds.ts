@@ -323,11 +323,11 @@ function recipeOf(
   return steps;
 }
 
-/** The momentary loudness window, s: a clip shorter than this has no momentary loudness. */
-const MOMENTARY_WINDOW_S = 0.4;
+/** Both integrated and momentary loudness need one complete block. */
+const LOUDNESS_WINDOW_S = 0.4;
 
-const underMomentaryWindow = (item: AudioItem): boolean =>
-  (item.channels[0]?.length ?? 0) / item.sampleRate < MOMENTARY_WINDOW_S;
+const underLoudnessWindow = (item: AudioItem): boolean =>
+  (item.channels[0]?.length ?? 0) / item.sampleRate < LOUDNESS_WINDOW_S;
 
 /** A loudness figure as JSON: null where it is undefined (silence, or under 400 ms). */
 const finiteOrNull = (value: number | null): number | null =>
@@ -546,8 +546,16 @@ export async function masterOf(
   const steps: TransformStep[] = [];
   let refused: string | undefined;
   for (const step of recipeOf(spec, source, settings, cutS, fitFrames)) {
-    if (step.op === "gain" && kind === "sfx" && underMomentaryWindow(items[0]!)) continue;
+    if (step.op === "gain" && kind === "sfx" && underLoudnessWindow(items[0]!)) continue;
     try {
+      if (step.op === "gain" && kind === "speech" && underLoudnessWindow(items[0]!)) {
+        const padded = await runAudioOperation(items, {
+          op: "fit",
+          params: { frames: Math.ceil(items[0]!.sampleRate * LOUDNESS_WINDOW_S) },
+        });
+        items = padded.items;
+        steps.push(padded.step);
+      }
       const ran = await runAudioOperation(items, step);
       items = ran.items;
       steps.push(ran.step);

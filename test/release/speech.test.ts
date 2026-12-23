@@ -177,3 +177,25 @@ test("speech routes bind each model to its gateway and respect the route ceiling
     }
   }
 });
+
+test("short speech reaches integrated loudness and remains selectable", async () => {
+  await useSigning();
+  const { p, stage } = await project();
+  const run = await stage({ ...spec, transcript: "Go!", voices: [voices[0]] });
+  const [line] = run["candidates"];
+  const wav = decodeAudio(await readFile(join(run["runDir"], line.file)));
+  assert.equal(wav.channels[0]!.length, wav.sampleRate * 0.4);
+  assert.ok(Math.abs(line.fields.audio.loudness.integrated + 19) < 1);
+  await pickAudio(p, run["runDir"]);
+});
+
+test("terminal audition forecast counts prompt policy and both voices", async () => {
+  const { args } = await project();
+  const command = (await args(spec)).filter((arg) => arg !== "--json");
+  const dry = await cli([...command, "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+  const total = 0.001 + (Buffer.byteLength(transcript) * 30) / 1e6;
+  assert.ok(dry.stdout.includes(`$${total.toFixed(4)}`), dry.stdout);
+  assert.ok(dry.stdout.includes("prompt-policy"));
+  assert.equal(dry.stdout.split(",")[1]?.trim().split(" ")[0], "3");
+});
