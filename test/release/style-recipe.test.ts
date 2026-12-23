@@ -123,7 +123,7 @@ test("one set snapshot validates and supplies a standalone image request", async
     await readFile(new URL("../../docs/style-recipe.schema.json", import.meta.url), "utf8"),
   );
   assert.deepEqual(schema, styleRecipeSchema);
-  const recipe = JSON.parse(await readFile(join(dir, recipePath), "utf8"));
+  const recipe = await snapshot(dir);
   const validate = new Ajv2020().compile(schema);
   assert.equal(validate(recipe), true, JSON.stringify(validate.errors));
   assert.equal(recipe.format, "assetgrove-style-recipe/1");
@@ -143,13 +143,8 @@ test("one set snapshot validates and supplies a standalone image request", async
       assert.equal(hash(bytes), ref.sha256);
       images.push(bytes);
     }
-    const request = {
-      route,
-      model,
-      prompt: recipe.style + ". A new pine tree",
-      images,
-      ...settings,
-    };
+    const prompt = recipe.style + ". A new pine tree";
+    const request = { route, model, prompt, images, ...settings };
     assert.deepEqual(request, {
       route: "still",
       model: "vendor/ink",
@@ -163,20 +158,14 @@ test("one set snapshot validates and supplies a standalone image request", async
 
 test("a recipe excludes restricted cards and pictures, unverified paths and opaque provider data", async () => {
   const dir = await target();
-  await writeToTarget(member(dir, "hidden"));
-  const card = join(dir, "assets/source/hidden/hidden-shelter.md");
-  await writeFile(
-    card,
-    (await readFile(card, "utf8")).replace(/^---\r?\n/, "---\nstorage: { level: private }\n"),
-  );
+  for (const id of ["hidden", "other"]) {
+    await writeToTarget(member(dir, id));
+    const card = join(dir, `assets/source/${id}/${id}-shelter.md`);
+    const text = await readFile(card, "utf8");
+    await writeFile(card, text.replace(/^---\r?\n/, "---\nstorage: { level: private }\n"));
+  }
   const path = "assets/source/hidden/shelter.png";
   const sha256 = hash(await readFile(join(dir, path)));
-  await writeToTarget(member(dir, "other"));
-  const other = join(dir, "assets/source/other/other-shelter.md");
-  await writeFile(
-    other,
-    (await readFile(other, "utf8")).replace(/^---\r?\n/, "---\nstorage: { level: private }\n"),
-  );
   const sidecar = "assets/source/other/shelter.png.preview.png";
   await writeFile(join(dir, sidecar), picture);
   const writes = await prepareTargetWrites([
@@ -189,22 +178,11 @@ test("a recipe excludes restricted cards and pictures, unverified paths and opaq
     ]),
   ]);
   for (const write of writes) await commitTargetWrite(write);
-  const recipe = JSON.parse(await readFile(join(dir, recipePath), "utf8"));
-  assert.deepEqual(recipe.files, [
-    {
-      name: "oak-shelter",
-      path: "assets/source/oak/shelter.png",
-      state: "pending",
-      calls: [
-        {
-          route: "still",
-          model: "vendor/ink",
-          settings: { size: "512x512", seed: 17 },
-          references: [],
-        },
-      ],
-    },
-  ]);
+  const recipe = await snapshot(dir);
+  const settings = { size: "512x512", seed: 17 };
+  const calls = [{ route: "still", model: "vendor/ink", settings, references: [] }];
+  const oak = { name: "oak-shelter", path: "assets/source/oak/shelter.png", state: "pending" };
+  assert.deepEqual(recipe.files, [{ ...oak, calls }]);
 });
 
 test("credential-bearing style text leaves no public snapshot", async () => {
@@ -224,12 +202,9 @@ test("metadata removal keeps a verifiable source picture", async () => {
   await writeFile(join(dir, path), bytes);
   const ref = await loadReference(path, "style", dir);
   assert.notEqual(ref.sha256, hash(bytes));
-  const caller = new Caller({
-    provider: scriptedProvider(),
-    providerName: "scripted",
-    routes: defaultRoutes,
-    budget: new Budget(1),
-  });
+  const provider = scriptedProvider();
+  const budget = new Budget(1);
+  const caller = new Caller({ provider, providerName: "scripted", routes: defaultRoutes, budget });
   await caller.image("still", "a tree", [ref]);
   const write = member(dir, "fern");
   const { parameters, referenceHashes } = caller.records[0]!;
@@ -262,6 +237,7 @@ test("pick approval reaches the snapshot through the last batch member", async (
         kind: "pick",
         method: "elicitation",
         approved: true,
+        selfReported: true,
         digest: hash(picture),
         at: "2026-01-01T00:00:00Z",
         forecastUsd: 0,
@@ -301,18 +277,9 @@ test("a directory at the shared destination fails preflight and preparation", as
   const dir = await target();
   await mkdir(join(dir, recipePath), { recursive: true });
   const write = member(dir, "fern");
-  await assert.rejects(
-    preflightPick(
-      write.profile,
-      { runId: "r1", spec: write.spec, bibleVersion: "one" },
-      dir,
-      loadSettings(),
-      undefined,
-      [],
-      new Set(),
-      dir,
-    ),
-    { name: "InputError" },
-  );
+  const run = { runId: "r1", spec: write.spec, bibleVersion: "one" };
+  const gate = loadSettings();
+  const check = preflightPick(write.profile, run, dir, gate, undefined, [], new Set(), dir);
+  await assert.rejects(check, { name: "InputError" });
   await assert.rejects(prepareTargetWrites([write, member(dir, "oak")]), { name: "InputError" });
 });

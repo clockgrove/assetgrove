@@ -1871,9 +1871,7 @@ function credentialSigner(
 export async function commitTargetWrite(prepared: PreparedTargetWrite): Promise<TargetWriteResult> {
   const lock = acquireLibraryLock(prepared.library.config.root, prepared.gate.settings.stateDir);
   try {
-    const result = await commitLocked(prepared);
-    if (!prepared.styleSet) await prepared.write.underLock?.after?.(prepared.library, result);
-    return result;
+    return await commitLocked(prepared);
   } finally {
     lock.release();
   }
@@ -1944,6 +1942,23 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   if (adopting && result.validator?.accepted === false) {
     const failed = await journal.restore();
     if (failed.length > 0) result.notRestored = failed;
+  }
+  // A pick-time approval changes the card the last member is about to publish.
+  await prepared.write.underLock?.after?.(prepared.library, result);
+  if (prepared.styleSet && result.library) {
+    const {
+      targetDir,
+      guard,
+      styleSet: { path, members },
+    } = prepared;
+    try {
+      const rel = relativeRecordPath(targetDir, path);
+      const text = await styleSnapshot(members, (file) => targetPath(guard, file));
+      await journal.write(targetPath(guard, rel), text);
+      result.files.push(rel);
+    } catch (error) {
+      throw await undone(journal, error);
+    }
   }
   return result;
 }
@@ -2103,14 +2118,6 @@ async function commitWritten(
   if (!beforeLibrary) {
     const validator = await runValidator(prepared);
     if (validator !== undefined) result.validator = validator;
-  }
-  if (prepared.styleSet) {
-    await write.underLock?.after?.(prepared.library, result);
-    const { path, members } = prepared.styleSet;
-    const rel = relativeRecordPath(targetDir, path);
-    const text = await styleSnapshot(members, (file) => targetPath(guard, file));
-    await journal.write(targetPath(guard, rel), text);
-    result.files.push(rel);
   }
   return result;
 }

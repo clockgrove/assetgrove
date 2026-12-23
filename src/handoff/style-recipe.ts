@@ -65,16 +65,19 @@ async function imageCall(
   target: string,
   visible: (picture: Picture) => Promise<boolean>,
 ) {
+  // Bible inputs can be recorded relative to the bible instead of the target.
+  async function verified(ref: Picture) {
+    if (await visible(ref)) return ref;
+    const anchor = { ...ref, path: posix.join(posix.dirname(BIBLE_PATH), ref.path) };
+    return (await visible(anchor)) ? anchor : undefined;
+  }
   const refs = call.parameters["references"] ?? call.styleReferences;
   const references = [];
   for (const value of Array.isArray(refs) ? refs : []) {
     const sent = recorded.safeParse(targetPaths(value, target, target)).data;
     if (!sent || !call.referenceHashes.includes(sent.sha256)) continue;
-    const ref = { path: sent.path, sha256: sent.sourceSha256 ?? sent.sha256 };
-    // Anchors are recorded relative to the bible, library references relative to the target.
-    const anchor = { ...ref, path: posix.join(posix.dirname(BIBLE_PATH), ref.path) };
-    if (await visible(ref)) references.push(ref);
-    else if (await visible(anchor)) references.push(anchor);
+    const ref = await verified({ path: sent.path, sha256: sent.sourceSha256 ?? sent.sha256 });
+    if (ref) references.push(ref);
   }
   const typed = z
     .object({
@@ -95,7 +98,7 @@ async function imageCall(
       seed: call.seed,
       dimensions: typed?.size,
       tiling: typed?.tiling,
-      palette: palette && (await visible(palette)) ? palette : undefined,
+      palette: palette && (await verified(palette)),
     },
   };
 }
@@ -122,7 +125,12 @@ export async function styleSnapshot(
     const storage = storageField(
       libraryOriginSchema.safeParse(data["origin"]).data,
       localAssetMark(card.id) ? { ...field, level: "local" } : field,
-      () => (card.resource ? assetFiles(file, card.resource, card.sha256 ?? "") : []),
+      () => {
+        if (!card.resource) return [];
+        // Check the resource before assetFiles reads its bytes for the fallback inventory.
+        targetPath(relativeRecordPath(first.targetDir, resolve(card.dir, card.resource)));
+        return assetFiles(file, card.resource, card.sha256 ?? "");
+      },
     );
     if (!isRestricted(storage.level)) {
       states.set(card.id, data["state"]);
