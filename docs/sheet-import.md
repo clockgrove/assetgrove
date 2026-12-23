@@ -294,3 +294,18 @@ Remove `--dry-run` after checking the forecast. Review the named PNGs and the re
 In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined.
 
 Before release, generate at least 20 pieces on the default image route and have a person inspect the states, style, transparency and alignment.
+
+### Review at play size
+
+Set [pieceDisplay](target-profile.md#piece-display) before running `generate-pieces`. Open the returned `display.review` file at 100% zoom before picking. Each ground shows the registered frames at their smallest size. Piece names link to the staged run records. Incomplete sets show only recovered pieces. With no recovered pieces there is no review.
+
+For each entry in `display.grounds`, inspect `pairs` of similar asset IDs and `faint` IDs that blend into that ground. Check the [pixel comparison](decisions.md#piece-visibility) against the intended meaning yourself. Two different drawings can both read as a moon.
+
+### Labelled pair results
+
+Run `pnpm test --test-name-pattern=labelledPairs test/release/piece-display.test.ts`. Eight synthetic pairs compare a white 4×8 bar on black in an 8×8 frame with a variant. Labels follow the intended token identity.
+
+- False passes **1/4 (25%)**. A one-pixel shift escaped detection. The copy, slight shade change and chipped corner were flagged.
+- False alarms **1/4 (25%)**. A distinct token with a grey 2×2 badge was flagged. The grey, narrow and 2×2 corner-cut tokens passed.
+
+This small diagnostic set illustrates failure modes. It does not measure human recognition on game art or textured ground.
