@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { InputError } from "../errors.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
-import { checkPixelCount } from "../image/size.ts";
+import { checkPixelCount, imageSize } from "../image/size.ts";
 import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
 import { libraryConfig, scanCards } from "../library/write.ts";
 import { localAssetMark } from "../local-use.ts";
@@ -39,8 +39,8 @@ export async function pickedPieces(
       (source.region?.sha256 ?? source.sha256) !== version.sha256
     )
       throw new InputError(`changed picked piece: ${assetId}`);
-    const size = decodeImage(source.bytes);
-    if (size.width !== frame.width || size.height !== frame.height)
+    const size = imageSize(source.bytes);
+    if (!size || size.width !== frame.width || size.height !== frame.height)
       throw new InputError(`profile frame does not match picked piece: ${assetId}`);
     sources.set(assetId, source);
     reads["picked/" + assetId] = asset.mediaPath;

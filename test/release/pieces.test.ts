@@ -441,6 +441,13 @@ test("restylePicked keeps the inventory and registration through repair until ba
     const run = await readRun(join(next.runDir, "pieces", id));
     const previous = await readRun(join(old.runDir, "pieces", id));
     assert.deepEqual(run.spec, previous.spec);
+    const draw = run.candidates[0]!.provenance.calls.find((c) => c.operation === "sheet")!;
+    const refs = draw.parameters["references"] as { role: string }[];
+    assert.deepEqual(
+      refs.map((r) => r.role),
+      ["piece identity only", "palette only", ...(i === 1 ? ["piece sheet"] : [])],
+    );
+
     assert.deepEqual(run.candidates[0]!.fields?.["anchor"], { x: 16, y: 31 });
     assert.deepEqual(run.candidates[0]!.fields?.["frames"], { width: 32, height: 32, count: 1 });
     assert.deepEqual(await readFile(media[i]!), before[i]);
@@ -448,4 +455,21 @@ test("restylePicked keeps the inventory and registration through repair until ba
   const replaced = await pick(next.batch);
   assert.equal(replaced.code, 0, replaced.stdout + replaced.stderr);
   for (const [i, path] of media.entries()) assert.notDeepEqual(await readFile(path), before[i]);
+});
+
+test("restyling refuses changed picks and incompatible frames before drawing", async () => {
+  const { args, input, targetDir } = await setup();
+  const original = await cli(args);
+  assert.equal(original.code, 0, original.stderr + original.stdout);
+  const { batch } = JSON.parse(original.stdout);
+  const pick = await cli(["pick", "--batch", batch, "--json"]);
+  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+  const plan = () => cli([...args, "--restyle", "--dry-run"]);
+  assert.equal((await plan()).code, 0);
+  const profile = JSON.parse(await readFile(input.profile, "utf8"));
+  await writeFile(input.profile, JSON.stringify({ ...profile, frames: { width: 33, height: 32 } }));
+  assert.equal((await plan()).code, 2);
+  await writeFile(input.profile, JSON.stringify(profile));
+  await writeFile(join(targetDir, "assets", ids[0] + ".png"), encodePng(createRaster(32, 32)));
+  assert.equal((await plan()).code, 2);
 });
