@@ -106,6 +106,16 @@ test("weather links nested review paths", async (t) => {
   );
 });
 
+test("a version flagged for its layout is kept for a person and can be picked on its own", async (t) => {
+  const { cli, vary, project, file } = await setup(t);
+  const set = await cli(...vary, "--only", "wet");
+  assert.equal(set["pickFile"], undefined);
+  const [wet] = set["results"] as { runDir: string; review: string }[];
+  assert.equal(wet!.review, "layout");
+  await cli("pick", "--run", wet!.runDir, "--candidate", "c1", "--target", project.dir);
+  assert.ok(await readFile(file("assets/scene-wet.png")));
+});
+
 test("weather keeps supplier terms", async (t) => {
   const origin = {
     kind: "third-party",
@@ -139,13 +149,21 @@ test("vary screens a picked weather set, hands off protected lettering and retri
   const set = await cli(...vary);
   const report = await json(join("runs", basename(String(set["runDir"])), "versions.json"));
   assert.deepEqual(
-    report.results.map((r: { name: string; failed?: string }) => [r.name, r.failed]),
+    report.results.map((r: { name: string; failed?: string; review?: string }) => [
+      r.name,
+      r.failed ?? r.review,
+    ]),
     [
       ["dim", undefined],
       ["dark", undefined],
       ["wet", "layout"],
       ["cold", "size"],
     ],
+  );
+  const batch = await json(join("runs", basename(String(set["runDir"])), "pick.json"));
+  assert.deepEqual(
+    batch.map((b: { run: string }) => b.run),
+    report.results.slice(0, 2).map((r: { runDir: string }) => r.runDir),
   );
   await cli("pick", "--batch", String(set["pickFile"]));
   const dim = decodeImage(await readFile(file("assets/scene-dim.png")));
