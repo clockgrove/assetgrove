@@ -59,6 +59,7 @@ for (const command of commands.filter(isPaid)) {
       "card describe": [asset, ...target],
       "look-dev": ["--model", join(dir, "fern.glb"), "--provenance", spec, ...sprite],
       import: ["--sheet", asset, "--profile", profile, "--asset", "fern", "--tool", "hand"],
+      "generate-pieces": [...target, ...sprite],
       "fill-facings": [...target, ...sprite],
       turnaround: ["--subject", "fern", ...inputs],
       "identity-eval": ["--cases", spec, "--bible", bible],

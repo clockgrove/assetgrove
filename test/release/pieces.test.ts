@@ -1,0 +1,316 @@
+import { approve, useAttended, writeSettings } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join, basename } from "node:path";
+import { test } from "node:test";
+import { generatePiecesCommand } from "../../src/commands/generate-pieces.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { loadSettings } from "../../src/settings.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { imageForecastUsd } from "../../src/image-model.ts";
+import { lookupPiece } from "../../src/extension/api.ts";
+import { gitTarget } from "../fixtures/git.ts";
+import {
+  createRaster,
+  decodePng,
+  encodePng,
+  getPixel,
+  opaqueBox,
+  setPixel,
+} from "../../src/image/raster.ts";
+import { readRun } from "../../src/loop.ts";
+import { gridFor } from "../../src/sheet/pieces.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { sampleProfile } from "../../src/testing/samples.ts";
+import { syntheticWorld, syntheticBibleMd } from "../fixtures/synthetic.ts";
+import { useSigning } from "../fixtures/signing.ts";
+
+function sheet(heights: number[], size = 128) {
+  const r = createRaster(size, size);
+  r.data.fill(255);
+  for (const [i, h] of heights.entries())
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < 16; x++)
+        setPixel(r, (i % 2) * 64 + 16 + x, Math.floor(i / 2) * 64 + 50 - y, [40, 80, 120, 255]);
+  return Buffer.from(encodePng(r)).toString("base64");
+}
+
+async function setup(repair = true, split = false, answers?: unknown[][], repairSize = 128) {
+  await useSigning(
+    split
+      ? {
+          routes: {
+            sheet: {
+              provider: "scripted",
+              model: "test-grid",
+              size: "64x32",
+              estimatedCostUsd: 0.1,
+            },
+          },
+        }
+      : {},
+  );
+  const world = await syntheticWorld();
+  const { dir, targetDir, runsDir } = world;
+  const spec = join(dir, "set.json"),
+    profile = join(targetDir, "profile.json"),
+    script = join(dir, "pieces.mjs");
+  gitTarget(targetDir);
+  await writeFile(
+    profile,
+    JSON.stringify(
+      sampleProfile({
+        frames: { width: 32, height: 32 },
+        handoff: [{ preset: "manifest" }, { preset: "atlas-pack" }],
+      }),
+    ),
+  );
+  await writeFile(
+    spec,
+    JSON.stringify({
+      subjects: [
+        { name: "bean", states: ["young", "grown"] },
+        { name: "soil", states: ["dry", "wet"] },
+      ],
+    }),
+  );
+  await writeFile(
+    script,
+    `export default {paid:true,
+ image:({references},i)=>{
+ if(references.length!==Math.min(i,1)) throw Error("unexpected reference count");
+ return {images:[{mediaType:"image/png",bytes:Buffer.from(${split}?"${sheet([16, 32])}":i?"${sheet(repair ? [24, 24] : [24], repairSize)}":"${sheet([16, 32, 32, 24])}","base64")}]};},
+ vision:(_,i)=>({text:JSON.stringify(${JSON.stringify(answers)}?.[i]) ?? (${split}?(i?'[3,4]':'[1,2]'):i?'[3,4,null,null]':'[1,2,2,"stone"]')})
+ }`,
+  );
+  approve(script);
+  const bible = await syntheticBibleMd(world);
+  const args = [
+    "generate-pieces",
+    "--spec",
+    spec,
+    "--bible",
+    bible,
+    "--profile",
+    profile,
+    "--target",
+    targetDir,
+    "--runs",
+    runsDir,
+    "--provider-script",
+    script,
+    "--json",
+  ];
+  return {
+    args,
+    targetDir,
+    world,
+    input: { spec, bible, profile, target: targetDir, runs: runsDir, providerScript: script },
+  };
+}
+
+test("profile frame capacity fits exactly and spills at the next piece", () => {
+  const frame = { width: 64, height: 48 };
+  for (const n of [5, 6, 7]) assert.equal(gridFor("192x96", frame, n).capacity, Math.min(n, 6));
+  assert.throws(() => gridFor("63x48", frame, 1));
+});
+
+test("plan forecasts both passes and refuses an insufficient cap before drawing", async () => {
+  const { args } = await setup();
+  const dry = await cli([...args, "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout + dry.stderr);
+  const plan = JSON.parse(dry.stdout);
+  assert.equal(plan.plan.sheets, 1);
+  assert.deepEqual(
+    plan.jobs
+      .filter((j: { operation: string }) => ["sheet", "vision"].includes(j.operation))
+      .map((j: { count: number }) => j.count),
+    [1, 1, 2],
+  );
+  assert.ok(plan.forecastUsd > 0);
+  const low = await cli([...args, "--cap", "0.001"]);
+  assert.notEqual(low.code, 0);
+  assert.equal(JSON.parse(low.stdout).error.code, "cap_refused");
+});
+
+test("recognition repairs only gaps and one batch picks registered stills into a searchable atlas", async () => {
+  const { args, targetDir } = await setup();
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const { complete, reports, paths, batch } = JSON.parse(result.stdout);
+  assert.equal(complete, true);
+  assert.deepEqual(reports[0].missing, ["soil--dry", "soil--wet"]);
+  assert.deepEqual(reports[0].duplicates, ["bean--grown"]);
+  assert.equal(reports[0].unrecognised[0].observed, "stone");
+  assert.deepEqual(
+    paths.map((p: string) => basename(p)),
+    ["bean--young.png", "bean--grown.png", "soil--dry.png", "soil--wet.png"],
+  );
+  const entries = JSON.parse(await readFile(batch, "utf8"));
+  const staged = await Promise.all(entries.map(({ run }: { run: string }) => readRun(run)));
+  const repair = staged[2]!.candidates[0]!.provenance;
+  assert.ok(repair.prompt.includes("soil") && !repair.prompt.includes("bean"));
+  assert.equal(repair.referenceHashes.length > 0, true);
+  for (const [index, height] of [8, 16].entries()) {
+    const image = decodePng(await readFile(paths[index]));
+    assert.equal(getPixel(image, 0, 0)[3], 0);
+    assert.deepEqual(opaqueBox(image, undefined, 128), { x: 12, y: 32 - height, width: 8, height });
+  }
+  const picked = await cli(["pick", "--batch", batch, "--json"]);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const atlas = JSON.parse(await readFile(join(targetDir, "atlas/sprites.json"), "utf8"));
+  for (const run of staged) {
+    const piece = lookupPiece(atlas, run.spec.subject!, String(run.spec.fields?.["state"]));
+    assert.equal(piece?.image, "sprites-0.png");
+    assert.equal((piece!.frame as { w: number }).w, 32);
+  }
+  assert.equal(lookupPiece(atlas, "soil", "frozen"), undefined);
+});
+
+test("a labelled empty cell stays missing after the final attempt", async () => {
+  const { args } = await setup(false);
+  const result = await cli(args);
+  assert.equal(result.code, 5, result.stdout + result.stderr);
+  const { complete, reports, batch } = JSON.parse(result.stdout);
+  assert.equal(complete, false);
+  assert.deepEqual(reports[1].missing, ["soil--wet"]);
+  assert.equal(batch, undefined);
+});
+
+test("a two-cell route draws four pieces on exactly two sheets with a shared reference", async () => {
+  const { args } = await setup(true, true);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const { reports, batch } = JSON.parse(result.stdout);
+  assert.equal(reports.length, 1);
+  const runs = await Promise.all(
+    JSON.parse(await readFile(batch, "utf8")).map(({ run }: { run: string }) => readRun(run)),
+  );
+  assert.deepEqual(
+    runs.map((r) => r.candidates[0]!.provenance.requestIds[0]),
+    ["scripted-image-0", "scripted-image-0", "scripted-image-1", "scripted-image-1"],
+  );
+});
+
+test("the daily ledger refuses a set below the run cap", async () => {
+  const { args } = await setup();
+  writeSettings({ caps: { dailyUsd: 0.001 } });
+  const result = await cli(args);
+  assert.equal(result.code, 3, result.stdout + result.stderr);
+  assert.equal(JSON.parse(result.stdout).error.code, "cap_refused");
+  assert.equal(JSON.parse(result.stdout).error.limit.name, "daily");
+});
+
+test("tier capacity uses guaranteed profile dimensions at the default 3:2 ratio", async () => {
+  const { args, input } = await setup();
+  await writeFile(
+    input.profile,
+    JSON.stringify(sampleProfile({ frames: { width: 256, height: 256 } })),
+  );
+  for (const count of [40, 41]) {
+    await writeFile(
+      input.spec,
+      JSON.stringify({
+        subjects: [{ name: "bean", states: Array.from({ length: count }, (_, i) => "stage" + i) }],
+      }),
+    );
+    const dry = await cli([...args, "--dry-run"]);
+    assert.equal(dry.code, 0, dry.stdout);
+    assert.equal(JSON.parse(dry.stdout).plan.sheets, count === 40 ? 1 : 2);
+  }
+});
+
+test("repair drift replaces an already recovered name on the next sheet", async () => {
+  const { args } = await setup(true, true, [
+    [null, null],
+    [null, null],
+    [1, 3],
+    [2, 4],
+  ]);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  const batch = JSON.parse(await readFile(JSON.parse(result.stdout).batch, "utf8"));
+  const { prompt } = (await readRun(batch[1].run)).candidates[0]!.provenance;
+  assert.ok(prompt.includes("bean in state grown") && prompt.includes("soil in state wet"));
+  assert.ok(!prompt.includes("soil in state dry"));
+});
+
+test("malformed cell preserves neighbouring IDs and duplicates", async () => {
+  const { args } = await setup(true, false, [
+    [1, 1, 2, { unknown: "stone" }],
+    [3, 4, null, null],
+  ]);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  const [first] = JSON.parse(result.stdout).reports;
+  assert.deepEqual(first.missing, ["soil--dry", "soil--wet"]);
+  assert.deepEqual(first.duplicates, ["bean--young"]);
+  assert.equal(first.unrecognised[0].cell, 4);
+});
+
+test("registration keeps equal pixel widths across different repair dimensions", async () => {
+  const { args } = await setup(
+    true,
+    false,
+    [
+      [1, 3, 4, null],
+      [2, null, null, null],
+    ],
+    160,
+  );
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout);
+  const { paths } = JSON.parse(result.stdout);
+  for (const path of paths.slice(0, 2)) {
+    const box = opaqueBox(decodePng(await readFile(path)), undefined, 128)!;
+    assert.equal(box.width, 6);
+    assert.equal(box.y + box.height, 32);
+  }
+});
+
+test("long descriptions raise both sheet forecasts before confirmation", async () => {
+  const { args, input, world } = await setup();
+  const subjects = Array.from({ length: 32 }, (_, i) => ({
+    name: "plant" + i,
+    states: ["a", "b", "c", "d"],
+  }));
+  await writeFile(input.spec, JSON.stringify({ subjects }));
+  world.bible.subjects = Object.fromEntries(
+    subjects.map(({ name }) => [name, { description: "x".repeat(256) }]),
+  );
+  await syntheticBibleMd(world);
+  const dry = await cli([...args, "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stdout);
+  const jobs = JSON.parse(dry.stdout).jobs.filter(
+    (j: { operation: string }) => j.operation === "sheet",
+  );
+  for (const references of [0, 1]) {
+    const lower = imageForecastUsd(defaultRoutes.sheet.imageModel!, {
+      promptBytes: 32768,
+      references,
+      imageSize: "2K",
+    });
+    assert.ok(jobs[references].estimatedCostUsd > lower);
+  }
+});
+
+test("changed inventory during spend confirmation refuses the new request", async () => {
+  const { input } = await setup(true, true);
+  useAttended();
+  const outcome = await runCommand(generatePiecesCommand, input, {
+    settings: loadSettings(),
+    log: () => {},
+    prompt: {
+      method: "tty",
+      async confirm(request) {
+        assert.equal(request.kind, "spend");
+        await writeFile(
+          input.spec,
+          JSON.stringify({ subjects: [{ name: "bean", states: ["a", "b", "c", "d", "e"] }] }),
+        );
+        return true;
+      },
+    },
+  });
+  assert.equal(outcome.error?.code, "plan_changed", outcome.error?.message);
+});

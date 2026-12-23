@@ -27,6 +27,7 @@ import { estimateCommand } from "./estimate.ts";
 import { extensionsAddCommand, extensionsCommand, extensionsSetupCommand } from "./extensions.ts";
 import { fixFrameCommand } from "./fix-frame.ts";
 import { fillFacingsCommand } from "./fill-facings.ts";
+import { generatePiecesCommand } from "./generate-pieces.ts";
 import { generateSheetCommand } from "./generate-sheet.ts";
 import { turnaroundCommand } from "./turnaround.ts";
 import { identityCheckCommand } from "./identity-check.ts";
@@ -109,6 +110,7 @@ export const commands: readonly CommandSpec[] = [
   lookSampleCommand,
   lookSegmentCommand,
   importCommand,
+  generatePiecesCommand,
   generateSheetCommand,
   fillFacingsCommand,
   turnaroundCommand,

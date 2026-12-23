@@ -388,8 +388,8 @@ function artifactPaths(
   return { artifacts, artifactNames };
 }
 
-function provenanceOf(
-  generator: Generator,
+export function provenanceOf(
+  generator: Pick<Generator, "kind">,
   calls: CallRecord[],
   prompt: string,
   parameters: Record<string, unknown>,
