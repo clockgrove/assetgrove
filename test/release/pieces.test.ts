@@ -138,7 +138,7 @@ test("recognition repairs only gaps and one batch picks registered stills into a
   for (const run of staged) {
     const piece = lookupPiece(atlas, run.spec.subject!, String(run.spec.fields?.["state"]));
     assert.equal(piece?.image, "sprites-0.png");
-    assert.equal((piece?.frame as { w: number }).w, 32);
+    assert.equal((piece!.frame as { w: number }).w, 32);
   }
   assert.equal(lookupPiece(atlas, "soil", "frozen"), undefined);
 });
