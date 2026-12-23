@@ -277,15 +277,19 @@ test("stage maps clip marks onto rounded master intervals", async () => {
     },
   }));
   const run = await stage({ kind: "speech", assetId: "timed", lines });
-  const output = run["candidates"][0].fields.lines;
+  const [candidate] = run["candidates"];
+  const master = decodeAudio(await readFile(join(run["runDir"], candidate.file)));
+  assert.equal(master.sampleRate, 44100);
+  const boundaries = [0, 22271, 44541, master.channels[0]!.length];
+  const output = candidate.fields.lines;
   assert.equal(output.length, 3);
   for (const [i, { timing }] of output.entries()) {
     assert.equal(timing.source, "provider");
     assert.deepEqual(timing.segments, [
       {
         words: "Timed",
-        start: Math.round(i * 22270.5) / 44100,
-        end: Math.round((i + 1) * 22270.5) / 44100,
+        start: boundaries[i]! / 44100,
+        end: boundaries[i + 1]! / 44100,
       },
     ]);
   }
