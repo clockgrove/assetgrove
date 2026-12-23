@@ -94,3 +94,18 @@ For offline tests pass `context.provider(call, signal)` returning a promise for 
 ## From source
 
 Run `node scripts/build-make.ts` at the repository root after installing root dependencies. Pack from this package directory. The paid pre-release benchmark is `node scripts/boards.ts 1` with a gateway key and a per-call USD cap. It makes 25 image calls and 25 independent reads. Compare against 13/13 without words and 10/12 with words. For offline replay run `pnpm test test/release/boards.test.ts` instead.
+
+## Mix a scene
+
+```js
+import { mixScene } from "@clockgrove/assetgrove-make";
+
+const result = await mixScene(
+  { parts: [{ id: "rain", file: "rain.wav", role: "bed", start: 0, name: "Rain" }] },
+  new Map([["rain.wav", wavBytes]]),
+  { loudness: { target: -23, tolerance: 1, truePeakCeiling: -1, encoderHeadroom: 1 } },
+  { signal }
+);
+```
+
+See the [scene format](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#scenes). Pass the profile's audio block. The promise returns outputs with marked bytes, transcript, missing fields and provenance. It rejects on cancellation or invalid input. No provider, logging or disk writes. Only AAC needs an absolute path to a trusted FFmpeg executable in the caller's options (`ffmpeg`). It pipes WAV to fragmented MP4 for encoding and AAC to WAV for decoding. Use streamable M4A or ADTS input. Missing FFmpeg raises an error with `requires: "ffmpeg"`.

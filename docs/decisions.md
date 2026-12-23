@@ -1437,6 +1437,12 @@ Sprite layouts name `{{spec.animationFamily}}`, which a sound has no use for. Fo
 
 Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.
 
+### Local audio scenes
+
+The CLI and runtime share one stereo mixer. Times resolve in resampled frames so dependencies meet exactly. Equal-power pan and inverse distance set relative levels. Stereo pan moves the opposite channel across so hard pans retain both inputs. Speech intervals control one bed envelope so overlapping lines never double attenuation. Only supplied labels enter the transcript. The gain operation refuses an unsafe target because limiting would change the mix.
+
+Scenes use composite AI disclosure, part hashes and caller-supplied provenance. WAV, Ogg and MP4 reuse the metadata writer. MP3 uses the encoder's ID3 comment with the same DigitalSourceType URI. The external dependency `@audio/encode-mp3` bundles LAME WebAssembly (LGPL-2.0-or-later), keeping FFmpeg optional. `@audio/decode-opus` and `@audio/decode-vorbis` decode Ogg inputs in memory. Lossy outputs must pass the profile again after decoding because codecs change levels. The CLI records approved AAC steps including verification. Its shared provenance maps each output path in `binding` to the marked media digest and the common record digest. The runtime takes its FFmpeg path only from the host program and pipes fragmented MP4 to avoid scratch files.
+
 ### Sounds you already have: Ogg and M4A are decoded by the approved FFmpeg
 
 `stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`).

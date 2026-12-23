@@ -3,7 +3,7 @@
  * `@audio/encode-opus` (MIT): its WebAssembly is libopus (BSD-3-Clause), with no native code
  * (docs/decisions.md). Opus runs at 48 kHz, so a master at another rate is resampled here with the
  * `resample` operation's libsamplerate converter and the package's own resampler passes through.
- * Core never decodes an Opus; the padding is read back from the bytes written.
+ * Padding is read back from the bytes written without decoding the audio.
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

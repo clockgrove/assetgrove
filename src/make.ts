@@ -1,3 +1,5 @@
+import { renderScene } from "./audio/scene.ts";
+import { pipedAac } from "./audio/scene-codecs.ts";
 import { decodeAudio, encodeWav, frameCount } from "./audio/engine.ts";
 import { speechForecastUsd, speechRequest } from "./speech.ts";
 import { createHash } from "node:crypto";
@@ -284,5 +286,69 @@ export async function readPicture<T>(
       const value: unknown = JSON.parse(text ?? "");
       return value === null ? null : decode(value);
     },
+  );
+}
+
+export type SceneFormat = "wav" | "mp3" | "vorbis" | "opus" | "aac";
+export interface ScenePart {
+  id: string;
+  file: string;
+  role: "speech" | "effect" | "bed";
+  start: number | { after: string };
+  levelDb?: number;
+  pan?: number;
+  distanceM?: number;
+  speaker?: string;
+  words?: string;
+  name?: string;
+  provenance?: unknown;
+}
+export interface Scene {
+  parts: ScenePart[];
+  formats?: SceneFormat[];
+}
+export interface SceneProfile {
+  sampleRate?: number;
+  bitDepth?: string;
+  loudness: { target: number; tolerance: number; truePeakCeiling: number; encoderHeadroom: number };
+  delivery?: { formats?: SceneFormat[] };
+}
+export interface SceneResult {
+  outputs: (Media & { format: SceneFormat; sha256: string })[];
+  transcript: {
+    id: string;
+    start: number;
+    end: number;
+    speaker?: string;
+    words?: string;
+    name?: string;
+  }[];
+  missing: { id: string; field: "speaker" | "words" | "name" }[];
+  provenance: {
+    engine: { name: string; version: string };
+    digitalSourceType: string;
+    profile: SceneProfile;
+    parts: (ScenePart & { sha256: string; startFrame: number; endFrame: number })[];
+    gainDb: number;
+    lufs: number;
+    truePeak: number;
+    costUsd: 0;
+  };
+}
+
+/** Mix file keys from the caller's byte map. Only AAC uses the supplied FFmpeg executable. */
+export async function mixScene(
+  scene: Scene,
+  files: ReadonlyMap<string, Uint8Array>,
+  profile: SceneProfile,
+  options: { signal: AbortSignal; ffmpeg?: string },
+): Promise<SceneResult> {
+  const { signal, ffmpeg } = options;
+  return renderScene(
+    scene,
+    (file) => files.get(file),
+    profile,
+    signal,
+    ffmpeg ? pipedAac(ffmpeg, signal) : undefined,
   );
 }

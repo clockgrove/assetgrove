@@ -116,3 +116,48 @@ An `aac` rendition is made by the developer's FFmpeg, named by absolute path as 
 ## Edits and references
 
 A music spec may carry one `edit` of a picked Lyria master, or a `reference`, not both. `edit` is `{ parent, op, ... }`: `extend`/`intro` with `seconds`; `regenerate` with `from`, `to` (`M:SS`); `remove-stem`/`add-stem`/`swap-stem` with `stem` (`with` for a swap). The parent has a card matching its hash; a `regenerate` window ends within it. `audio:duration` judges an edit against the length it makes (`fields.audio.targetDurationS`). A stem edit is fitted to its parent's frames. The card records the parent's hash and the edit. A `reference` needs `referenceInstrumental: true` (Lyria takes no vocals). The parent or reference is sent as library audio; its bytes are in the plan's digest, a `request-change` round's too. `edit-track` stages such a spec from a picked master and one edit flag, given once. A resumed run never pays twice for an edit's journaled call.
+
+## Scenes
+
+Run `assetgrove scene --file scene.json --profile profile.json --out mix` with a new output directory. Each file is relative to the scene. Supply mono or stereo WAV, MP3, Ogg Vorbis, Ogg Opus or AAC (M4A or ADTS). No model runs.
+
+```json
+{
+  "formats": ["wav", "mp3", "vorbis", "opus", "aac"],
+  "parts": [
+    {
+      "id": "street",
+      "role": "bed",
+      "file": "rain.wav",
+      "start": 0,
+      "name": "Rain",
+      "levelDb": -8
+    },
+    {
+      "id": "line",
+      "role": "speech",
+      "file": "line.wav",
+      "start": 1,
+      "speaker": "Lee",
+      "words": "Come in."
+    },
+    {
+      "id": "door",
+      "role": "effect",
+      "file": "door.wav",
+      "start": { "after": "line" },
+      "pan": 0.5,
+      "distanceM": 2,
+      "name": "Door shuts"
+    }
+  ]
+}
+```
+
+Each id is unique. Start in seconds or at another part's end, including a later entry. Play each file once. Level defaults to 0 dB (range −120 to 60), pan to centre (−1 left to 1 right), distance to one metre (minimum one, half amplitude per doubling). Speech lowers beds 12 dB with a 100 ms recovery. Up to 512 parts, 30 million frames total input after resampling and 30 million output.
+
+### Scene delivery
+
+Formats override profile delivery (default WAV). AAC needs approved FFmpeg. Stereo gain uses the overall loudness target and encoder headroom. Silent, sub-400 ms or peak-unsafe mixes can fail mastering. Each lossy output is decoded and checked too. A loudness or true peak violation refuses the whole delivery. AAC output needs both encode and decode approval.
+
+The directory contains `scene` in each requested format, `transcript.json` with start and end seconds and missing fields by id, and `provenance.json` with hashes, timing, settings and each part's optional `provenance` data. The record lists approved commands in order. Its `binding` maps each output filename to the hashes of its marked bytes and the shared record without `binding`. Supply part provenance for upstream generation details. Only mix material suitable for the composite AI mark.

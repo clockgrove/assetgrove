@@ -32,3 +32,11 @@ edit-track --track <master.wav> --bible <BIBLE.md> --profile <profile.json> [--e
 Stages one edit of a picked Lyria master as `stage` does; `pick` its candidates.
 
 MCP tool: `edit_track`, arguments `track`, `bible`, `profile`, `extend`, `intro`, `regenerate`, `removeStem`, `addStem`, `swapStem`, `with`, `candidates`, `cap`, `runs`, `workItem`, `round`.
+
+### `scene`
+
+```text
+scene --file <scene.json> --profile <profile.json> --out <new-directory> [--json]
+```
+
+Mix listed speech, effects and beds locally. See the [scene format](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#scenes). Return the timed transcript and report missing labels to the person.

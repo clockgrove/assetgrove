@@ -1,9 +1,8 @@
 /**
  * Ogg Vorbis renditions (docs/transform.md, the `encode` operation). Encoding is libvorbis through
  * `@audio/encode-ogg` (MIT): its WebAssembly is wasm-media-encoders' Ogg build of libvorbis and
- * libogg (both BSD-3-Clause), with no LGPL code (LAME, wasm-media-encoders' LGPL part, is a
- * separate build this package does not ship) and no native code (docs/decisions.md).
- * Core never decodes an Ogg; the Vorbis comment header, where the AI mark lives, is edited by
+ * libogg (both BSD-3-Clause). LAME is a separate build used only for scene MP3 output.
+ * The Vorbis comment header, where the AI mark lives, is edited by
  * `vorbis-comments.ts`.
  */
 import { readFileSync } from "node:fs";

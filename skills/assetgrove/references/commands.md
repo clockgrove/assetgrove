@@ -21,7 +21,7 @@ Read only the command's section: search its file for the heading, such as "### `
 | [animation.md](animation.md) | `generate-sheet`, `write-families`, `animation-qa`, `fix-frame`, `fill-facings` |
 | [own-files.md](own-files.md) | `import`, `stage-source`, `render-sprite`, `intake` |
 | [models-3d.md](models-3d.md) | `rig`, `lod`, `look-dev` |
-| [sound.md](sound.md) | `edit-track` |
+| [sound.md](sound.md) | `edit-track`, `scene` |
 | [pick-and-review.md](pick-and-review.md) | `pick`, `pick --batch`, `approve`, `review`, `library adopt`, `card edit`, `card describe`, `card accept` |
 | [style-bible.md](style-bible.md) | `bible`, `spec-edit`, `look sample`, `look segment`, `identity-check`, `identity-eval` |
 | [library.md](library.md) | `ls`, `cat`, `library check`, `library rebuild`, `library labels`, `library stats`, `library worklist`, `library relations`, `library diff`, `library drift`, `library judge-stale`, `audit` |
