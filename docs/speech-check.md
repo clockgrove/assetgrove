@@ -30,12 +30,12 @@ To send audio to Gemini 2.5 Flash Lite, replace `vocabulary` with `route: "gatew
 
 Each of four lines has three synthetic performances. Each clip is checked against its words and one altered script. A false pass accepts the altered script. A false alarm rejects the matching script, including an unclear result.
 
-| Style | False passes | False alarms |
-| --- | ---: | ---: |
-| Normal | 0/4 (0%) | 3/4 (75%) |
-| Whisper | 0/4 (0%) | 2/4 (50%) |
-| Simulated shout | 0/4 (0%) | 4/4 (100%) |
-| Overall | 0/12 (0%) | 9/12 (75%) |
+| Style           | False passes | False alarms |
+| --------------- | -----------: | -----------: |
+| Normal          |     0/4 (0%) |    3/4 (75%) |
+| Whisper         |     0/4 (0%) |    2/4 (50%) |
+| Simulated shout |     0/4 (0%) |   4/4 (100%) |
+| Overall         |    0/12 (0%) |   9/12 (75%) |
 
 Local is the provisional default. It let no wrong script through in this small set, but rejected most correct ones. Review failures by ear. The paid relay was unavailable, so these results cannot establish which model is better.
 
