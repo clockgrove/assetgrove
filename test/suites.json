@@ -111,6 +111,7 @@
   { "file": "test/release/model3d-compress.test.ts", "suite": "release" },
   { "file": "test/release/atlas-presets.test.ts", "suite": "release" },
   { "file": "test/release/speech.test.ts", "suite": "release" },
+  { "file": "test/release/words.test.ts", "suite": "release" },
   { "file": "test/release/audio-aac.test.ts", "suite": "release" },
   { "file": "test/release/audio-adopt.test.ts", "suite": "release" },
   { "file": "test/release/audio-calls.test.ts", "suite": "release" },
