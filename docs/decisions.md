@@ -1649,3 +1649,9 @@ Replacing an asset's media changes every scene and resource that refers to it, s
 - The pack's presets implement `usage`. It reads the asset's UID from its `.import`. It then scans the project's `.tscn` and `.tres` files as text for references by path or UID. A UID wins over a path, as in Godot. Unresolved and unreadable files are listed as such.
 - The scan's cache is in `<stateDir>/cache/usage/`, never the target, reused only while a file's size, mtime and ctime hold at the same Git revision.
 - Core calls `usage` only for `pick`'s replacement preview, outside the digest. A `usage` that throws shows as unknown and never stops the pick.
+
+## Scene pieces
+
+A sheet holds as many profile frames as fit its route size. Every pass uses the same grid and later sheets take the first as a style reference. Scaling whole cells and pinning the bottom centre preserves growth. Vision identifies actual cells because drawing order can drift. The first usable copy wins. One budgeted repair pass requests only missing names so a bad sheet cannot start an open-ended retry loop.
+
+A double hyphen between slugs keeps subject and state unambiguous in a single still asset ID. Separate staged runs share sheet provenance and one batch pick so the person can review the whole set before hand-off.
