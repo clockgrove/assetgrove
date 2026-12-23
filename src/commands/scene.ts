@@ -68,7 +68,7 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
         transcriptPath,
         provenancePath,
         ...missing.map((m) => m.id + " missing " + m.field),
-      ],
+      ].join("\n"),
     };
   },
 });

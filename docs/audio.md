@@ -125,9 +125,31 @@ Run `assetgrove scene --file scene.json --profile profile.json --out mix` with a
 {
   "formats": ["wav", "mp3", "vorbis", "opus", "aac"],
   "parts": [
-    {"id":"street","role":"bed","file":"rain.wav","start":0,"name":"Rain","levelDb":-8},
-    {"id":"line","role":"speech","file":"line.wav","start":1,"speaker":"Lee","words":"Come in."},
-    {"id":"door","role":"effect","file":"door.wav","start":{"after":"line"},"pan":0.5,"distanceM":2,"name":"Door shuts"}
+    {
+      "id": "street",
+      "role": "bed",
+      "file": "rain.wav",
+      "start": 0,
+      "name": "Rain",
+      "levelDb": -8
+    },
+    {
+      "id": "line",
+      "role": "speech",
+      "file": "line.wav",
+      "start": 1,
+      "speaker": "Lee",
+      "words": "Come in."
+    },
+    {
+      "id": "door",
+      "role": "effect",
+      "file": "door.wav",
+      "start": { "after": "line" },
+      "pan": 0.5,
+      "distanceM": 2,
+      "name": "Door shuts"
+    }
   ]
 }
 ```
