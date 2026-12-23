@@ -3,22 +3,26 @@ import { join, resolve, posix } from "node:path";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { formatLine } from "../formats.ts";
+import { assignedKeys } from "../guard.ts";
 import type { PreparedTargetWrite } from "../handoff.ts";
 import { BIBLE_PATH } from "../init.ts";
 import { parseCard } from "../library/card.ts";
 import { scanLibrary } from "../library/write.ts";
 import { localAssetMark, localMarkOf } from "../local-use.ts";
 import { targetPaths } from "../machine-identity.ts";
+import { libraryOriginSchema } from "../origin.ts";
 import { relativeRecordPath } from "../paths.ts";
-import { redact } from "../redact.ts";
+import { keyEnvNames, redact } from "../redact.ts";
 import { sha256 } from "../request.ts";
-import { readStorageField } from "../storage.ts";
+import { assetFiles, isRestricted, readStorageField, storageField } from "../storage.ts";
 import type { CallRecord } from "../types.ts";
 
 const token = z.string().regex(/^[\w-][\w.:-]*$/);
 const path = z.string().regex(/^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^/\\:]+(?:\/[^/\\:]+)*$/);
 const reference = z.object({ path, sha256: z.string().regex(/^[a-f0-9]{64}$/) });
+const recorded = reference.extend({ sourceSha256: reference.shape.sha256.optional() });
 const settings = z.object({
+  palette: reference.optional(),
   size: token.optional(),
   aspectRatio: token.optional(),
   imageSize: token.optional(),
@@ -64,16 +68,22 @@ async function imageCall(
   const refs = call.parameters["references"] ?? call.styleReferences;
   const references = [];
   for (const value of Array.isArray(refs) ? refs : []) {
-    const ref = reference.safeParse(targetPaths(value, target, target)).data;
-    if (!ref || !call.referenceHashes.includes(ref.sha256)) continue;
+    const sent = recorded.safeParse(targetPaths(value, target, target)).data;
+    if (!sent || !call.referenceHashes.includes(sent.sha256)) continue;
+    const ref = { path: sent.path, sha256: sent.sourceSha256 ?? sent.sha256 };
     // Anchors are recorded relative to the bible, library references relative to the target.
     const anchor = { ...ref, path: posix.join(posix.dirname(BIBLE_PATH), ref.path) };
     if (await visible(ref)) references.push(ref);
     else if (await visible(anchor)) references.push(anchor);
   }
   const typed = z
-    .object({ size: settings.shape.dimensions, tiling: settings.shape.tiling })
-    .safeParse(call.parameters["callParameters"]);
+    .object({
+      size: settings.shape.dimensions,
+      tiling: settings.shape.tiling,
+      palette: settings.shape.palette.catch(undefined),
+    })
+    .safeParse(targetPaths(call.parameters["callParameters"], target, target)).data;
+  const palette = typed?.palette;
   const requested = call.output?.requested;
   return {
     route: call.route,
@@ -83,8 +93,9 @@ async function imageCall(
       ...requested,
       size: requested?.size ?? call.parameters["size"],
       seed: call.seed,
-      dimensions: typed.data?.size,
-      tiling: typed.data?.tiling,
+      dimensions: typed?.size,
+      tiling: typed?.tiling,
+      palette: palette && (await visible(palette)) ? palette : undefined,
     },
   };
 }
@@ -96,7 +107,7 @@ export async function styleSnapshot(
 ) {
   const first = members[0]!;
   const { name, style } = first.write.profile.styleRecipe!;
-  const { cards, unreadable } = scanLibrary(first.library.config.root);
+  const { cards, unreadable } = scanLibrary(first.library.config.root, undefined, { strict: true });
   if (unreadable.length)
     throw new InputError("cannot establish style recipe privacy with unreadable library records");
   const excluded = new Set<string>();
@@ -105,14 +116,21 @@ export async function styleSnapshot(
   for (const card of cards) {
     const file = join(card.dir, card.id + ".md");
     const { data } = parseCard(await readFile(file, "utf8"), file);
-    const storage = readStorageField(data["storage"]);
-    if (data["storage"] === undefined && !localAssetMark(card.id)) {
+    const field = readStorageField(data["storage"]);
+    if (data["storage"] !== undefined && !field)
+      throw new InputError("cannot establish style recipe privacy with invalid storage");
+    const storage = storageField(
+      libraryOriginSchema.safeParse(data["origin"]).data,
+      localAssetMark(card.id) ? { ...field, level: "local" } : field,
+      () => (card.resource ? assetFiles(file, card.resource, card.sha256 ?? "") : []),
+    );
+    if (!isRestricted(storage.level)) {
       states.set(card.id, data["state"]);
       continue;
     }
     if (card.resource) excluded.add(resolve(card.dir, card.resource).toLowerCase());
     if (card.sha256) hashes.add(card.sha256);
-    for (const item of storage?.files ?? []) {
+    for (const item of storage.files ?? []) {
       excluded.add(resolve(card.dir, item.path).toLowerCase());
       hashes.add(item.sha256);
     }
@@ -149,7 +167,8 @@ export async function styleSnapshot(
   if (
     redact(text) !== text ||
     redact(style) !== style ||
-    /\b(?:api[-_ ]?key|token|password)\s*[:=]/i.test(style)
+    assignedKeys(style, "style.yaml", keyEnvNames()).length > 0 ||
+    /(?:\b|_)(?:api[-_ ]?key|token|password)\s*[:=]/i.test(style)
   )
     throw new InputError("credential in public style recipe fields");
   return text;

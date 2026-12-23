@@ -853,9 +853,7 @@ export function groupStyleSets(
     delete p.styleSet;
     const recipe = p.write.profile.styleRecipe;
     if (!recipe) continue;
-    const rel = `style-recipes/${recipe.name}.json`;
-    checkWrites([rel]);
-    const path = targetPath(p.guard, rel);
+    const path = recipeDestination(p.guard, recipe.name);
     const members = sets.get(path) ?? [];
     const first = members[0];
     if (
@@ -1105,6 +1103,14 @@ function binarySidecar({ mediaType }: { mediaType: string }): boolean {
   );
 }
 
+function recipeDestination(guard: TargetGuard, name: string): string {
+  const rel = `style-recipes/${name}.json`;
+  checkWrites([rel]);
+  const path = targetPath(guard, rel);
+  checkDestination(path);
+  return path;
+}
+
 function checkDestination(path: string): void {
   if (existsSync(path) && !statSync(path).isFile())
     throw new InputError(`the destination ${path} is not a file`);
@@ -1178,6 +1184,7 @@ export async function preflightPick(
     resolveProgram(template[0], targetDir);
     commandIdentity("validator", template, targetDir);
   }
+  const recipe = profile.styleRecipe && recipeDestination(guard, profile.styleRecipe.name);
   let common: string[] | undefined;
   let failure: unknown;
   for (const candidate of candidates) {
@@ -1276,7 +1283,7 @@ export async function preflightPick(
       paths.push(cardPath, reviewPath);
     }
     for (const path of paths) checkDestination(path);
-    sameFile(paths);
+    sameFile(recipe ? [...paths, recipe] : paths);
     if (media === undefined) requireWorkTree(targetDir);
     else requireLfsMedia(binary.map((rel) => targetPath(guard, rel)));
     if (
@@ -1865,7 +1872,7 @@ export async function commitTargetWrite(prepared: PreparedTargetWrite): Promise<
   const lock = acquireLibraryLock(prepared.library.config.root, prepared.gate.settings.stateDir);
   try {
     const result = await commitLocked(prepared);
-    await prepared.write.underLock?.after?.(prepared.library, result);
+    if (!prepared.styleSet) await prepared.write.underLock?.after?.(prepared.library, result);
     return result;
   } finally {
     lock.release();
@@ -2083,13 +2090,6 @@ async function commitWritten(
     libraryVersionInput(prepared),
     journal,
   );
-  if (prepared.styleSet) {
-    const { path, members } = prepared.styleSet;
-    const rel = relativeRecordPath(targetDir, path);
-    const text = await styleSnapshot(members, (file) => targetPath(guard, file));
-    await journal.write(targetPath(guard, rel), text);
-    result.files.push(rel);
-  }
   result.library = {
     ...library,
     files: library.files.map((path) => relativeRecordPath(targetDir, path)),
@@ -2103,6 +2103,14 @@ async function commitWritten(
   if (!beforeLibrary) {
     const validator = await runValidator(prepared);
     if (validator !== undefined) result.validator = validator;
+  }
+  if (prepared.styleSet) {
+    await write.underLock?.after?.(prepared.library, result);
+    const { path, members } = prepared.styleSet;
+    const rel = relativeRecordPath(targetDir, path);
+    const text = await styleSnapshot(members, (file) => targetPath(guard, file));
+    await journal.write(targetPath(guard, rel), text);
+    result.files.push(rel);
   }
   return result;
 }

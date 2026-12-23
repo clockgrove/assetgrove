@@ -67,6 +67,16 @@ import {
 } from "./request.ts";
 import type { LayoutLabel, PromptLayout } from "./request.ts";
 
+/** A crop or mask does not grant access to the entire source picture. */
+function recordedReference({ role, path, sha256, region }: LoadedReference) {
+  return {
+    role,
+    path,
+    sha256,
+    ...(region && !region.selector && !region.mask && { sourceSha256: region.sha256 }),
+  };
+}
+
 /** A reference as a request carries it. */
 const bytesOf = (ref: LoadedReference) => ({ mediaType: ref.mediaType, bytes: ref.bytes });
 
@@ -423,7 +433,7 @@ export class Caller {
       ...(audioInputs?.edit !== undefined && { edit: audioInputs.edit }),
       ...(styleSent !== undefined &&
         styleSent.length > 0 && {
-          styleReferences: styleSent.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
+          styleReferences: styleSent.map(recordedReference),
         }),
       ...(promptLayout !== undefined && { promptLayout }),
       ...(output !== undefined && { output }),
@@ -946,7 +956,7 @@ export class Caller {
       ...(languageImage !== undefined && { languageImage }),
       ...(sendSeed !== undefined && { seed: sendSeed }),
       ...(route.providerOptions !== undefined && { providerOptions: route.providerOptions }),
-      references: references.map((r) => ({ role: r.role, path: r.path, sha256: r.sha256 })),
+      references: references.map(recordedReference),
       ...(mask !== undefined && { mask: { path: mask.path, sha256: mask.sha256 } }),
       ...(output !== undefined && { callParameters: output.keyed }),
     };

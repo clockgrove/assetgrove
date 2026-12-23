@@ -48,6 +48,21 @@
                 "settings": {
                   "type": "object",
                   "properties": {
+                    "palette": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "pattern": "^(?!.*(?:^|\\/)\\.{1,2}(?:\\/|$))[^/\\\\:]+(?:\\/[^/\\\\:]+)*$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
+                        }
+                      },
+                      "required": ["path", "sha256"],
+                      "additionalProperties": false
+                    },
                     "size": {
                       "type": "string",
                       "pattern": "^[\\w-][\\w.:-]*$"

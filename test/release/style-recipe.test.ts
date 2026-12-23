@@ -2,13 +2,17 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
+import { Budget } from "../../src/budget.ts";
+import { Caller } from "../../src/calls.ts";
+import { pickApproval } from "../../src/commands/review.ts";
 import {
   commitTargetWrite,
+  preflightPick,
   prepareTargetWrites,
   writeToTarget,
   type TargetWrite,
@@ -17,8 +21,17 @@ import { styleRecipeSchema } from "../../src/handoff/style-recipe.ts";
 import { encodePng } from "../../src/image/raster.ts";
 import { DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
 import { validateProfile } from "../../src/profile.ts";
+import { loadReference } from "../../src/request.ts";
+import { defaultRoutes } from "../../src/routes.ts";
+import { loadSettings } from "../../src/settings.ts";
 import { gitTarget } from "../fixtures/git.ts";
-import { drawSubject, shelterSpec, syntheticProfile } from "../fixtures/synthetic.ts";
+import {
+  drawSubject,
+  scriptedProvider,
+  shelterSpec,
+  syntheticProfile,
+  withComment,
+} from "../fixtures/synthetic.ts";
 
 const picture = encodePng(drawSubject(48));
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -158,10 +171,19 @@ test("a recipe excludes restricted cards and pictures, unverified paths and opaq
   );
   const path = "assets/source/hidden/shelter.png";
   const sha256 = hash(await readFile(join(dir, path)));
+  await writeToTarget(member(dir, "other"));
+  const other = join(dir, "assets/source/other/other-shelter.md");
+  await writeFile(
+    other,
+    (await readFile(other, "utf8")).replace(/^---\r?\n/, "---\nstorage: { level: private }\n"),
+  );
+  const sidecar = "assets/source/other/shelter.png.preview.png";
+  await writeFile(join(dir, sidecar), picture);
   const writes = await prepareTargetWrites([
     member(dir, "hidden"),
     member(dir, "oak", [
       { path, sha256 },
+      { path: sidecar, sha256: hash(picture) },
       { path: "../outside.png", sha256: hash(picture) },
       { path: "moss.png", sha256: "0".repeat(64) },
     ]),
@@ -191,4 +213,106 @@ test("credential-bearing style text leaves no public snapshot", async () => {
   write.profile.styleRecipe!.style = "Bearer synthetic-token";
   await assert.rejects(writeToTarget(write), { name: "InputError" });
   await assert.rejects(readFile(join(dir, recipePath)), { code: "ENOENT" });
+});
+
+const snapshot = async (dir: string) => JSON.parse(await readFile(join(dir, recipePath), "utf8"));
+
+test("metadata removal keeps a verifiable source picture", async () => {
+  const dir = await target();
+  const path = "anchor.png";
+  const bytes = withComment(picture);
+  await writeFile(join(dir, path), bytes);
+  const ref = await loadReference(path, "style", dir);
+  assert.notEqual(ref.sha256, hash(bytes));
+  const caller = new Caller({
+    provider: scriptedProvider(),
+    providerName: "scripted",
+    routes: defaultRoutes,
+    budget: new Budget(1),
+  });
+  await caller.image("still", "a tree", [ref]);
+  const write = member(dir, "fern");
+  const { parameters, referenceHashes } = caller.records[0]!;
+  Object.assign(write.provenance.calls[0]!, { parameters, referenceHashes });
+  await writeToTarget(write);
+  assert.deepEqual((await snapshot(dir)).files[0].calls[0].references, [
+    { path, sha256: hash(bytes) },
+  ]);
+});
+
+test("typed palette settings require matching target bytes", async () => {
+  const dir = await target();
+  const palette = { path: "colors.gpl", sha256: hash(picture) };
+  await writeFile(join(dir, palette.path), picture);
+  const write = member(dir, "fern");
+  write.provenance.calls[0]!.parameters["callParameters"] = { palette };
+  await writeToTarget(write);
+  assert.deepEqual((await snapshot(dir)).files[0].calls[0].settings.palette, palette);
+  await writeFile(join(dir, palette.path), "changed");
+  await writeToTarget(write);
+  assert.equal((await snapshot(dir)).files[0].calls[0].settings.palette, undefined);
+});
+
+test("pick approval reaches the snapshot through the last batch member", async () => {
+  const dir = await target();
+  const writes = ["fern", "oak"].map((id) => member(dir, id));
+  for (const write of writes)
+    write.underLock = pickApproval(
+      {
+        kind: "pick",
+        method: "elicitation",
+        approved: true,
+        digest: hash(picture),
+        at: "2026-01-01T00:00:00Z",
+        forecastUsd: 0,
+        capUsd: 0,
+        inputs: {},
+        toolMarkedRequiresUser: true,
+      },
+      null,
+    ).underLock;
+  for (const item of await prepareTargetWrites(writes)) await commitTargetWrite(item);
+  assert.deepEqual(
+    (await snapshot(dir)).files.map((f: { state: string }) => f.state),
+    ["approved", "approved"],
+  );
+});
+
+test("unreadable cards prevent publication", {
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async (t) => {
+  const dir = await target();
+  await writeToTarget(member(dir, "hidden"));
+  const card = join(dir, "assets/source/hidden/hidden-shelter.md");
+  const before = await snapshot(dir);
+  await chmod(card, 0);
+  t.after(() => chmod(card, 0o644));
+  await assert.rejects(writeToTarget(member(dir, "oak")), { name: "InputError" });
+  assert.deepEqual(await snapshot(dir), before);
+});
+
+test("multiline key assignments are refused without a configured value", async () => {
+  const write = member(await target(), "fern");
+  write.profile.styleRecipe!.style = style + "\nOPENAI_API_KEY=synthetic123456789";
+  await assert.rejects(writeToTarget(write), { name: "InputError" });
+});
+
+test("a directory at the shared destination fails preflight and preparation", async () => {
+  const dir = await target();
+  await mkdir(join(dir, recipePath), { recursive: true });
+  const write = member(dir, "fern");
+  await assert.rejects(
+    preflightPick(
+      write.profile,
+      { runId: "r1", spec: write.spec, bibleVersion: "one" },
+      dir,
+      loadSettings(),
+      undefined,
+      [],
+      new Set(),
+      dir,
+    ),
+    { name: "InputError" },
+  );
+  await assert.rejects(prepareTargetWrites([write, member(dir, "oak")]), { name: "InputError" });
 });

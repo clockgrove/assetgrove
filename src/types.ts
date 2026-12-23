@@ -437,7 +437,7 @@ export interface CallRecord {
   /** The edit an audio call made of its parent, as given; recorded, not sent. */
   edit?: Record<string, unknown>;
   /** The style references this call sent, in order; absent when none. */
-  styleReferences?: Array<{ role: string; path: string; sha256: string }>;
+  styleReferences?: Array<{ role: string; path: string; sha256: string; sourceSha256?: string }>;
   /**
    * An image call's prompt layout: `labelled` on a Gemini image route given one (the look
    * first, each image with its role, the subject last), else `flat` (all text, then the images).
