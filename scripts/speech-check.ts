@@ -7,13 +7,27 @@ import { VercelGateway } from "../src/gateway/vercel.ts";
 import { checkSpeech } from "../src/speech-check.ts";
 import { SpendLedger } from "../src/spend.ts";
 
-const pairs = [
+const short = [
   ["open the blue door", "close the blue door"],
   ["bring four red flags", "bring red flags"],
   ["take the high road", "take the high road now"],
   ["wait for me here", "wait for me there"],
 ] as const;
-const vocabulary = [...new Set(pairs.flat().join(" ").split(" "))];
+const longer = [
+  [
+    "the harvest festival starts at sunset, so bring your lantern",
+    "the harvest festival starts at sunrise, so bring your lantern",
+  ],
+  ["I counted 27 sheep in the north field", "I counted 26 sheep in the north field"],
+  [
+    "Margaret left the key under the old stone bridge",
+    "Margaret left the key under the stone bridge",
+  ],
+  [
+    "do not trust the ferryman, he lies about the tide",
+    "do trust the ferryman, he lies about the tide",
+  ],
+] as const;
 const styles = {
   normal: ["-v", "en-us"],
   whisper: ["-v", "en-us+whisper"],
@@ -39,21 +53,41 @@ function paidRun() {
   return { budget, gateway };
 }
 const paid = process.argv.includes("--paid") ? paidRun() : undefined;
-for (const [style, args] of Object.entries(styles)) {
-  let falsePass = 0,
-    falseAlarm = 0;
-  for (const [right, wrong] of pairs) {
-    const speech = await speak({
-      arguments: ["-w", "line.wav", ...args, style === "shout" ? right.toUpperCase() : right],
-    });
-    const wav: Uint8Array = speech.FS.readFile("line.wav");
-    const result = paid
-      ? await paidTranscript((await samples(wav))!, paid.gateway, paid.budget)
-      : await checkSpeech({ route: "local", wav, vocabulary, script: right });
-    if (lineComparator(right)(result.transcript).status !== "pass") falseAlarm++;
-    if (lineComparator(wrong)(result.transcript).status === "pass") falsePass++;
-    console.log(style, right, result.transcript, result.costUsd, result.estimated);
+// Keep paid runs to one set so the original twelve-call cap still holds.
+const modelsDir = process.argv
+  .find((arg) => arg.startsWith("--models="))
+  ?.slice("--models=".length);
+const sets = paid
+  ? process.argv.includes("--longer")
+    ? { longer }
+    : { short }
+  : { short, longer };
+for (const [set, pairs] of Object.entries(sets)) {
+  let totalFalsePass = 0,
+    totalFalseAlarm = 0;
+  for (const [style, args] of Object.entries(styles)) {
+    let falsePass = 0,
+      falseAlarm = 0;
+    for (const [right, wrong] of pairs) {
+      const speech = await speak({
+        arguments: ["-w", "line.wav", ...args, style === "shout" ? right.toUpperCase() : right],
+      });
+      const wav: Uint8Array = speech.FS.readFile("line.wav");
+      const result = paid
+        ? await paidTranscript((await samples(wav))!, paid.gateway, paid.budget)
+        : await checkSpeech({ wav, script: right, modelsDir });
+      if (lineComparator(right)(result.transcript).status !== "pass") falseAlarm++;
+      if (lineComparator(wrong)(result.transcript).status === "pass") falsePass++;
+      console.log(style, right, result.transcript, result.costUsd, result.estimated);
+    }
+    totalFalsePass += falsePass;
+    totalFalseAlarm += falseAlarm;
+    console.log(style, { falsePass, falseAlarm });
   }
-  console.log(style, { falsePass, falseAlarm });
+  console.log(set, {
+    clips: pairs.length * Object.keys(styles).length,
+    totalFalsePass,
+    totalFalseAlarm,
+  });
 }
 console.log("USD", paid?.budget.spentUsd ?? 0);
