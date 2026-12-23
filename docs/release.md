@@ -1,10 +1,12 @@
 # Release
 
-Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-godot`, `-icons` and `-tiles`. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions.md#packaging).
+Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-godot`, `-icons` and `-tiles`. The library `@clockgrove/assetgrove-make` is released with them. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions.md#packaging).
 
 ## Packs
 
 A pack is a directory under `packages/` whose `package.json` has an `assetgrove` field. `scripts/packs.ts` lists them. CI, release and the gate read that list, so a new pack needs no edit to any of them.
+
+A library is a directory under `packages/` with `publishConfig` and no `assetgrove` field. It builds from core's source with the root's dependencies, so it has no lockfile and no CI leg. Its `test/package.test.ts` installs the tarball with npm and imports it.
 
 - **CI** (`ci.yml`): one `pack (<directory>, <system>)` leg per pack and system runs the pack's `pnpm check` and `pnpm test` ([which per change](#the-release-suite)). The required `ci` check needs every leg.
 - **Packing**: core ships `dist/`, `skills/`, `policy/` and `rig/`. A pack's `prepack` compiles `src/` to `dist/`, since Node does not strip types under `node_modules`. Its tarball holds only `package.json`, `README.md`, `LICENSE`, `dist/` and `skills/`, with `assetgrove.entry` under `./dist/`. Each package's `prepack` runs `scripts/release-check.ts` after the build, so `pnpm pack` fails on a missing field, a description over 120 characters, a relative README link, a test, fixture or source-map file in the tarball, or a `publint` error.
@@ -17,7 +19,7 @@ A pack is a directory under `packages/` whose `package.json` has an `assetgrove`
 
 | Job             | What                                                                                                                                                                                                                                                                                                               |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `plan`          | `node scripts/packs.ts release`: every pack whose `name@version` is not on the registry, and core unless its version is published while a pack is listed.                                                                                                                                                          |
+| `plan`          | `node scripts/packs.ts release`: every pack and library whose `name@version` is not on the registry, and core unless its version is published while a pack is listed.                                                                                                                                              |
 | `pack`          | Per package: refuse a version on the registry (and, for core, an existing tag `v<version>`). Then `pnpm pack` once (its `prepack` runs `scripts/release-check.ts`, which fails the job on any problem above), record the sha256, `npm publish --dry-run`, attest, and upload the artifact `<directory>-<version>`. |
 | `verify`        | Installs and runs each tarball on Linux, macOS and Windows with `test/package.test.ts`.                                                                                                                                                                                                                            |
 | `release-suite` | Runs [the release suite](#the-release-suite).                                                                                                                                                                                                                                                                      |

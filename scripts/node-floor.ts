@@ -1,10 +1,10 @@
-// The Node floor: installs the release's four tarballs into a fresh project with npm,
+// The Node floor: installs the release's tarballs into a fresh project with npm,
 // as a third-party developer would, and exercises them on the oldest Node the packages' engines allow.
 //
 //   node scripts/node-floor.ts --release <dir>
 //
-// <dir> holds the tarballs the release packs: core's (clockgrove-assetgrove-<v>.tgz) and the three
-// packs'. The run installs them with npm, then runs `assetgrove --version`, `doctor --json` (its
+// <dir> holds the tarballs the release packs: core's (clockgrove-assetgrove-<v>.tgz), the packs'
+// and the libraries'. The run installs them with npm, then runs `assetgrove --version`, `doctor --json` (its
 // node prerequisite must be ok; other prerequisites may be missing and doctor's exit code is not
 // judged) and a scripted dry run of init and plan, then imports each package's entry points from
 // the installed copy. It fails, exit 1 with the command's output, on the first non-zero exit or
@@ -28,10 +28,12 @@ import { parseArgs } from "node:util";
 import { scriptIdentity } from "../src/approvals.ts";
 import { formatLine } from "../src/formats.ts";
 import { keyFreeEnv } from "../src/redact.ts";
+import { listLibraries, listPacks } from "./packs.ts";
 import { tarballName } from "./quick-start.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
-const PACKS = ["godot", "icons", "tiles"].map((name) => `@clockgrove/assetgrove-${name}`);
+const PACKS = listPacks(repo).map((pack) => pack.name);
+const LIBRARIES = listLibraries(repo).map((library) => library.name);
 
 class Failure extends Error {}
 
@@ -46,9 +48,12 @@ function main(): void {
   const tarballs = readdirSync(release)
     .filter((file) => file.endsWith(".tgz"))
     .sort();
-  if (tarballs.length !== PACKS.length + 1 || !tarballs.includes(tarballName(core)))
+  if (
+    tarballs.length !== PACKS.length + LIBRARIES.length + 1 ||
+    !tarballs.includes(tarballName(core))
+  )
     throw new Failure(
-      `${release} holds ${tarballs.join(", ") || "no tarballs"}, not core's ${tarballName(core)} and three packs`,
+      `${release} holds ${tarballs.join(", ") || "no tarballs"}, not core's ${tarballName(core)}, ${PACKS.length} packs and ${LIBRARIES.length} libraries`,
     );
 
   const root = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-node-floor-")));
@@ -181,7 +186,7 @@ function main(): void {
   ]);
 
   const installed = (name: string): string => join(project, "node_modules", ...name.split("/"));
-  const imports = [`${core.name}/extension`, `${core.name}/testing`];
+  const imports = [`${core.name}/extension`, `${core.name}/testing`, ...LIBRARIES];
   for (const name of PACKS) {
     const pkg = JSON.parse(readFileSync(join(installed(name), "package.json"), "utf8")) as {
       assetgrove: { entry: string };

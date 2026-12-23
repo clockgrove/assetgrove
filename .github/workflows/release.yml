@@ -105,7 +105,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Install the pack's locked dependencies
-        if: ${{ !matrix.target.core }}
+        if: ${{ !matrix.target.core && hashFiles(format('{0}/pnpm-lock.yaml', matrix.target.dir)) != '' }}
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Refuse a version or tag that already exists
@@ -197,7 +197,7 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Install the pack's locked dependencies
-        if: ${{ !matrix.target.core }}
+        if: ${{ !matrix.target.core && hashFiles(format('{0}/pnpm-lock.yaml', matrix.target.dir)) != '' }}
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Download the tarball
