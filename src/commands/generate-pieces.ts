@@ -3,12 +3,14 @@ import { z } from "zod";
 import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
+import { imageForecastUsd, languageImageSettings } from "../image-model.ts";
+import { minimumImageSize, imagePricingForecastUsd, requestedOutput } from "../image-output.ts";
 import { loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { checkLayout } from "../paths.ts";
 import { pieceId } from "../piece-lookup.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { frameGrid, styleText } from "../request.ts";
-import { visionForecastUsd } from "../routes.ts";
+import { type Route, visionForecastUsd } from "../routes.ts";
 import {
   buildWorkPlan,
   DRY_RUN_PROPERTY,
@@ -18,7 +20,8 @@ import {
   ROUND_PROPERTY,
   RUNS_PROPERTY,
 } from "../runs/plan.ts";
-import { drawPieces, gridFor, recognitionPrompt } from "../sheet/pieces.ts";
+import { drawPieces, gridFor, pieceLine, recognitionPrompt, sheetPrompt } from "../sheet/pieces.ts";
+import type { AssetSpec, Size, StyleBible } from "../types.ts";
 import { ledgerFor } from "../spend.ts";
 import { dryRunOutcome, refusal, usd } from "./result.ts";
 import { defineCommand, type RunContext } from "./types.ts";
@@ -41,6 +44,57 @@ interface Args {
   runs?: string;
   round?: number;
   dryRun?: boolean;
+}
+
+function planSheets(
+  sheet: Route,
+  frame: Size,
+  pieces: AssetSpec[],
+  style: string,
+  bible: StyleBible,
+) {
+  const sent =
+    sheet.imageModel &&
+    languageImageSettings(sheet.model, sheet.imageModel, sheet.size, sheet.providerOptions);
+  if (sent && "refused" in sent) throw new InputError(sent.refused);
+  const settings = sent?.settings;
+  const size =
+    sheet.imageModel && settings ? minimumImageSize(sheet.imageModel, settings) : sheet.size;
+  const grid = gridFor(size, frame, pieces.length);
+  const sheets = Math.ceil(pieces.length / grid.capacity);
+  const job = (wanted: AssetSpec[], reference: boolean, count: number) => {
+    const result = jobOf("sheet", sheet, count);
+    const { prompt, layout } = sheetPrompt(style, grid, bible, wanted, reference);
+    const references = layout.labels.length;
+    if (sheet.imageModel && settings) {
+      result.estimatedCostUsd = imageForecastUsd(sheet.imageModel, {
+        promptBytes: Buffer.byteLength([...layout.labels, prompt].join("\n")),
+        references,
+        ...(settings.imageSize && { imageSize: settings.imageSize }),
+      });
+    } else if (sheet.imagePricing) {
+      result.estimatedCostUsd = Math.min(
+        sheet.estimatedCostUsd,
+        imagePricingForecastUsd(sheet.imagePricing, {
+          ...requestedOutput(sheet),
+          promptBytes: Buffer.byteLength(prompt),
+          references,
+        }),
+      );
+    }
+    return result;
+  };
+  const jobs = Array.from({ length: sheets }, (_, i) =>
+    job(pieces.slice(i * grid.capacity, (i + 1) * grid.capacity), i > 0, 1),
+  );
+  // Any missing subset can fill a repair sheet, regardless of the initial grouping.
+  const longest = pieces
+    .map((piece) => ({ piece, bytes: Buffer.byteLength(pieceLine(piece, bible)) }))
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, grid.capacity)
+    .map((x) => x.piece);
+  jobs.push(job(longest, true, sheets));
+  return { grid, sheets, jobs };
 }
 
 async function prepare(args: Args, ctx: RunContext) {
@@ -69,12 +123,11 @@ async function prepare(args: Args, ctx: RunContext) {
   const style = styleText(pieces[0]!, bible.value);
   const providers = await providerSet(args.providerScript, ctx);
   const { sheet, vision } = providers.routes;
-  const grid = gridFor(sheet.size, frame, pieces.length);
-  const sheets = Math.ceil(pieces.length / grid.capacity);
+  const { grid, sheets, jobs: sheetJobs } = planSheets(sheet, frame, pieces, style, bible.value);
   const recognition = recognitionPrompt(grid, pieces);
   const maxOutputTokens = 256 + grid.capacity * 16;
   const jobs = [
-    jobOf("sheet", sheet, sheets * 2),
+    ...sheetJobs,
     {
       ...jobOf("vision", vision, sheets * 2),
       estimatedCostUsd:
@@ -147,6 +200,8 @@ export const generatePiecesCommand = defineCommand<Args>({
   async run(args, ctx) {
     const request = await prepare(args, ctx);
     const { work, profile, providers, sheets, grid, estimate } = request;
+    if (ctx.run && ctx.run.plan.digest !== work.digest)
+      return refusal("plan_changed", "The piece request changed after confirmation.", {}, "");
     const ledger = spendLedger(ctx, args.workItem).forProfile(profile.value);
     if (args.dryRun)
       return dryRunOutcome(

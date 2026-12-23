@@ -1652,6 +1652,6 @@ Replacing an asset's media changes every scene and resource that refers to it, s
 
 ## Scene pieces
 
-A sheet holds as many profile frames as fit its route size. Every pass uses the same grid and later sheets take the first as a style reference. Scaling whole cells and pinning the bottom centre preserves growth. Vision identifies actual cells because drawing order can drift. The first usable copy wins. One budgeted repair pass requests only missing names so a bad sheet cannot start an open-ended retry loop.
+A sheet holds as many profile frames as its route guarantees. For tiered images, the minimum area and ratio tolerances bound each dimension. Price the actual prompts and allow the longest cell descriptions on each repair sheet. Every pass uses the same grid and later sheets take the first as a style reference. All states of a subject use the smallest whole-cell scale across its sheets and a bottom-centre anchor to preserve growth. Vision identifies cells independently because drawing order can drift. The first usable copy wins. One budgeted repair pass recomputes missing names before each sheet so a bad sheet cannot start an open-ended retry loop.
 
 A double hyphen between slugs keeps subject and state unambiguous in a single still asset ID. Separate staged runs share sheet provenance and one batch pick so the person can review the whole set before hand-off.

@@ -194,6 +194,18 @@ const RATIO_TOLERANCE = 0.03;
 /** A language-served model's returned area, as a share of its tier's edge squared. */
 const TIER_AREA = { min: 0.75, max: 1.35 } as const;
 
+/** Lower bounds for each side across every image accepted by compareOutput. */
+export function minimumImageSize(model: ImageModel, settings: LanguageImageSettings) {
+  const tier = model.sizeTiers.find((t) => t.tier === settings.imageSize);
+  if (!tier || !settings.aspectRatio) return;
+  const [w, h] = settings.aspectRatio.split(":").map(Number) as [number, number];
+  const area = tier.edgePx ** 2 * TIER_AREA.min;
+  const ratio = w / h;
+  const width = Math.ceil(Math.sqrt(area * ratio * (1 - RATIO_TOLERANCE)));
+  const height = Math.ceil(Math.sqrt(area / (ratio * (1 + RATIO_TOLERANCE))));
+  return `${width}x${height}`;
+}
+
 const pixels = (size: string) => size.split("x").map(Number) as [number, number];
 
 /** Every asked setting the returned image or the provider's report contradicts. */
