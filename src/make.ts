@@ -423,14 +423,18 @@ export async function readPicture<T>(
     {
       operation: "vision",
       kind: "vision",
-      prompt: prompt + "\nReply with JSON only, or null if nothing is there.",
+      prompt:
+        prompt +
+        "\nReply with JSON only. Reply with just null only when the picture shows nothing of what is asked.",
       route: { ...route },
       maxOutputTokens,
     },
     ctx,
     [{ ...picture, role: "piece" }],
     ({ text }) => {
-      const value: unknown = JSON.parse(text ?? "");
+      // Some models put their JSON in a Markdown code block, even when told not to.
+      const json = (text ?? "").trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1");
+      const value: unknown = JSON.parse(json);
       return value === null ? null : decode(value);
     },
   );
