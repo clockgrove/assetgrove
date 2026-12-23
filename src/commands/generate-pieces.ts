@@ -229,7 +229,13 @@ export const generatePiecesCommand = defineCommand<Args>({
       result.complete ? "Complete" : "Incomplete",
       ...result.reports.map((r) => JSON.stringify(r)),
       ...result.paths,
-      ...(result.batch ? [`Review the stills, then pick --batch "${result.batch}"`] : []),
+      ...(result.display
+        ? [
+            `Review at ${result.display.minEdge}px: ${result.display.review}`,
+            ...result.display.grounds.map((ground) => JSON.stringify(ground)),
+          ]
+        : []),
+      ...("batch" in result ? [`Review the stills, then pick --batch "${result.batch}"`] : []),
       `Spent ${usd(budget.spentUsd)}`,
     ].join("\n");
     return result.complete
