@@ -12,10 +12,10 @@ Assetgrove is free (MIT) and has no hosted service. You pay only the AI provider
 
 ## Which package
 
-| You want to | Use |
-| --- | --- |
-| Make a game's art and sound ahead of time, check it, pick the best and keep it in your repository | `@clockgrove/assetgrove`, this package |
-| Make a picture, a spoken line or a sound from your own program while it runs | [`@clockgrove/assetgrove-make`](https://www.npmjs.com/package/@clockgrove/assetgrove-make), a library with no CLI |
+| You want to                                                                                       | Use                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Make a game's art and sound ahead of time, check it, pick the best and keep it in your repository | `@clockgrove/assetgrove`, this package                                                                            |
+| Make a picture, a spoken line or a sound from your own program while it runs                      | [`@clockgrove/assetgrove-make`](https://www.npmjs.com/package/@clockgrove/assetgrove-make), a library with no CLI |
 
 A game that only ships finished assets needs neither at runtime.
 
