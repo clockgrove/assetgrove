@@ -20,14 +20,19 @@ export async function samples(wav: Uint8Array) {
   if (pcm.length >= 1600 && pcm.some((x) => Math.abs(x) > 0.0001)) return pcm;
 }
 
+async function loadRecognizer() {
+  const { default: load } = await import("soundswallower");
+  return load();
+}
+let recognizer: ReturnType<typeof loadRecognizer> | undefined;
+
 export async function localTranscript(pcm: Float64Array, vocabulary: string[]) {
   const words = [...new Set(vocabulary.map((word) => word.toLowerCase()))];
   if (words.length < 2 || words.length > 512 || words.some((w) => !/^[a-z]{1,48}$/.test(w)))
     throw new InputError("Supply 2 to 512 distinct English vocabulary words");
-  const { default: load } = await import("soundswallower");
-  const module = await load();
+  const module = await (recognizer ??= loadRecognizer());
   const hmm = fileURLToPath(new URL("./model/en-us", import.meta.resolve("soundswallower")));
-  const decoder = new module.Decoder({ hmm, loglevel: "ERROR" });
+  const decoder = new module.Decoder({ hmm, samprate: 16000, loglevel: "ERROR" });
   try {
     await decoder.initialize();
     for (const word of words)
