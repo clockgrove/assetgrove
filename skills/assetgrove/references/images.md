@@ -10,7 +10,7 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 - [A character, artist or game someone else owns](#a-character-artist-or-game-someone-else-owns)
 - [Reference views from photos](#reference-views-from-photos)
 - [Steering toward the game's look](#steering-toward-the-games-look)
-- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`vary`](#vary), [`request-change`](#request-change), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
+- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`generate-pieces`](#generate-pieces), [`vary`](#vary), [`request-change`](#request-change), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
 
 ## Which command
 
@@ -115,6 +115,16 @@ Generates candidates within the cap and stages those passing QA, with reasons an
 - Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
 
 MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `cap`, `runs`, `workItem`, `round`.
+
+### `generate-pieces`
+
+```text
+generate-pieces --spec <pieces.json> --bible <BIBLE.md> --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+```
+
+For a set of stills, give each entry in `subjects` a `name` and a list of `states`. Use lowercase slugs with single hyphens. The profile sets frame width and height. Forecast first, including one repair pass. Show the person the cutouts and reports before batch pick. Only a complete set gets a batch file.
+
+MCP tool: `generate_pieces`, arguments `spec`, `bible`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 
 ### `vary`
 

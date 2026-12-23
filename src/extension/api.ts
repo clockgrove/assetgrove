@@ -260,3 +260,4 @@ export type {
 export type { ResolvedStyle } from "../style.ts";
 export type { SpecExpectation } from "../qa.ts";
 export type { FrameGrid } from "../request.ts";
+export { lookupPiece } from "../piece-lookup.ts";

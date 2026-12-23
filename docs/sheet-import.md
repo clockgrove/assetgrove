@@ -269,3 +269,28 @@ Every hand-off into a game is commercial use of a modified copy. Reference use i
 | `question`    | `commercial` or `modification` is not stated: read the wording, record `yes` or `no`, import again. |
 
 A card whose origin does not parse fails `origin-terms`. Provider output grants still apply to every call.
+
+## Draw a set of pieces
+
+Give `pieces.json` distinct subjects and states. Use lowercase letters, digits and single hyphens, up to 48 characters per name and 256 pieces total.
+
+```json
+{
+  "subjects": [
+    { "name": "bean", "states": ["young", "grown"] },
+    { "name": "soil", "states": ["dry", "wet"] }
+  ]
+}
+```
+
+Set the profile's `frames.width` and `frames.height`, use a still layout keyed by `spec.assetId` and include the `atlas-pack` preset.
+
+```sh
+pnpm assetgrove generate-pieces --spec pieces.json --bible BIBLE.md --profile profile.json --target ../game --dry-run
+```
+
+Remove `--dry-run` after checking the forecast. Review the named PNGs and the recognition report for each pass. Vision can misidentify art. Exit 5 means gaps remain after repair. A complete result gives a file for `pnpm assetgrove pick --batch <file>` to confirm all pieces together.
+
+In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Given the parsed atlas index, `lookupPiece(index, "soil", "wet")` returns the page image and frame for `soil--wet`, or undefined.
+
+Before release, generate at least 20 pieces on the default image route and have a person inspect the states, style, transparency and alignment.
