@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { test } from "node:test";
+import { XMLParser } from "fast-xml-parser";
 import { generatePiecesCommand } from "../../src/commands/generate-pieces.ts";
 import { runCommand } from "../../src/commands/runner.ts";
 import { loadSettings } from "../../src/settings.ts";
@@ -313,4 +314,63 @@ test("changed inventory during spend confirmation refuses the new request", asyn
     },
   });
   assert.equal(outcome.error?.code, "plan_changed", outcome.error?.message);
+});
+
+async function displayedSet(minEdge = 16) {
+  const { args, input } = await setup();
+  const profile = JSON.parse(await readFile(input.profile, "utf8"));
+  profile.pieceDisplay = {
+    minEdge,
+    grounds: [
+      { name: "soil", color: "#285078" },
+      { name: "snow", color: "#ffffff" },
+    ],
+  };
+  await writeFile(input.profile, JSON.stringify(profile));
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  return JSON.parse(result.stdout).display;
+}
+
+const ids = ["bean--young", "bean--grown", "soil--dry", "soil--wet"];
+
+test("groundFindings names all pairs and faint pieces across the repair sheet", async () => {
+  const { grounds } = await displayedSet();
+  assert.deepEqual(grounds, [
+    {
+      name: "soil",
+      color: "#285078",
+      pairs: ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other])),
+      faint: ids,
+    },
+    { name: "snow", color: "#ffffff", pairs: [["soil--dry", "soil--wet"]], faint: [] },
+  ]);
+});
+
+test("groundReview shows each registered piece at display size on both grounds", async () => {
+  const { review } = await displayedSet();
+  const { body } = new XMLParser({ ignoreAttributes: false }).parse(
+    await readFile(review, "utf8"),
+  ).html;
+  assert.deepEqual(body.h2, ["soil (#285078)", "snow (#ffffff)"]);
+  for (const [i, row] of body.div.entries()) {
+    assert.equal(row.figure.length, 4);
+    for (const [j, figure] of row.figure.entries()) {
+      const img = figure.div.img;
+      assert.equal(img["@_alt"], ids[j]);
+      const tile = decodePng(Buffer.from(img["@_src"].split(",")[1], "base64"));
+      assert.deepEqual([tile.width, tile.height], [16, 16]);
+      assert.deepEqual(getPixel(tile, 0, 0), i ? [255, 255, 255, 255] : [40, 80, 120, 255]);
+      assert.deepEqual(getPixel(tile, 8, 15), [40, 80, 120, 255]);
+    }
+  }
+});
+
+test("groundFindings compares the reduced pixels when details collapse", async () => {
+  const { grounds } = await displayedSet(1);
+  assert.deepEqual(
+    grounds[1].pairs,
+    ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other])),
+  );
+  assert.deepEqual(grounds[1].faint, ["bean--young", "soil--dry", "soil--wet"]);
 });

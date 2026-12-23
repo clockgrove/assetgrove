@@ -21,6 +21,7 @@ import type {
   StyleBible,
   TargetProfile,
 } from "../types.ts";
+import { reviewPieces } from "./piece-display.ts";
 import { matteFigure } from "./matte.ts";
 import { wholeImageFigure } from "./slice.ts";
 
@@ -225,6 +226,7 @@ export async function drawPieces(request: Request) {
   const staged = new Map<string, Awaited<ReturnType<typeof stage>>>();
   const reports = [];
   const refs: LoadedReference[] = [];
+  let display: Awaited<ReturnType<typeof reviewPieces>> | undefined;
   let pending = pieces;
   for (let pass = 1; pass <= 2 && pending.length; pass++) {
     const duplicates = new Set<string>();
@@ -313,7 +315,7 @@ export async function drawPieces(request: Request) {
       ready.set(id, registered);
     }
     pending = pieces.filter((p) => !found.has(p.assetId));
-    if (pass === 2 || !pending.length)
+    if (pass === 2 || !pending.length) {
       for (const [id, registered] of ready) {
         const { spec, calls, prompt, seed, sheet, cell } = found.get(id)!;
         const { scale, anchor, offset } = registered;
@@ -330,6 +332,14 @@ export async function drawPieces(request: Request) {
         staged.set(id, await stage(request, spec, registered, provenance));
       }
 
+      if (profile.value.pieceDisplay && ready.size) {
+        const frames = pieces.flatMap(({ assetId: id }) => {
+          const registered = ready.get(id);
+          return registered ? [{ id, pixels: registered.pixels }] : [];
+        });
+        display = await reviewPieces(work.runDir, frames, profile.value.pieceDisplay, style.edges);
+      }
+    }
     reports.push({
       pass,
       missing: pending.map((p) => p.assetId),
@@ -340,7 +350,8 @@ export async function drawPieces(request: Request) {
   const paths = pieces.flatMap((p) =>
     staged.has(p.assetId) ? [join(staged.get(p.assetId)!.run, `${p.assetId}.png`)] : [],
   );
-  if (pending.length) return { complete: false, reports, paths };
+  const result = { reports, paths, ...(display && { display }) };
+  if (pending.length) return { complete: false, ...result };
   const batch = join(work.runDir, "pick.json");
   await writeFile(
     batch,
@@ -350,5 +361,5 @@ export async function drawPieces(request: Request) {
       2,
     ),
   );
-  return { complete: true, reports, paths, batch };
+  return { complete: true, ...result, batch };
 }

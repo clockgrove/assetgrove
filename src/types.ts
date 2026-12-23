@@ -328,6 +328,8 @@ export interface TargetProfile {
   /** Free values for the manifest template, for example `{ "creator": "My Studio" }`. */
   values?: Record<string, unknown>;
   frames?: { width: number; height: number; maxEdge?: number; durationMs?: number };
+  /** Smallest displayed long edge of a scene piece and its solid backgrounds. */
+  pieceDisplay?: { minEdge: number; grounds: { name: string; color: string }[] };
   /** The fixed camera `render-sprite` draws a 3D model at; without it that command refuses. */
   camera?: SpriteCamera;
   /**
