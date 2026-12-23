@@ -1,4 +1,4 @@
-import { WORD_CHECK, checkPaintedWords } from "../painted-words.ts";
+import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import {
@@ -123,7 +123,7 @@ const IMAGE_KIND_CHECKS = [
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
-  { name: WORD_CHECK, mode: "exact" as const, source: "deterministic" as const, version: "1" },
+  { name: WORD_CHECK, mode: "exact" as const, source: "vision" as const, version: "1" },
   ...IMAGE_KIND_CHECKS,
   {
     name: LANDMARK_CHECK,
@@ -447,7 +447,6 @@ async function finish(
       palette: bible.palette,
     });
   }
-  if (spec.paintedWords) deterministic.push(await checkPaintedWords(strip, spec.paintedWords));
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
@@ -495,6 +494,7 @@ async function finish(
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let holed: Reason[] = [];
   let verdict!: string;
+  const lettering: Reason[] = [];
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -519,6 +519,10 @@ async function finish(
     async () => {
       verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
     },
+    async () => {
+      if (spec.paintedWords)
+        lettering.push(await checkPaintedWords(ctx.call, strip, spec.paintedWords));
+    },
   ]);
   const summary = parseSummary(verdict);
   return {
@@ -537,7 +541,12 @@ async function finish(
         palette,
       },
     },
-    qa: combineQa(deterministic, parseVisionVerdict(verdict), [cutout, ...holed], checked.reasons),
+    qa: combineQa(
+      [...deterministic, ...lettering],
+      parseVisionVerdict(verdict),
+      [cutout, ...holed],
+      checked.reasons,
+    ),
     prompt,
     parameters: {
       ...recorded,
@@ -610,7 +619,6 @@ async function finishFullFrame(
   if (style?.color.rule === "full")
     deterministic = deterministic.filter((r) => r.check !== "palette");
   deterministic.push(fullFrameReason(strip, why, flattened));
-  if (spec.paintedWords) deterministic.push(await checkPaintedWords(strip, spec.paintedWords));
   const bytes = encodePng(strip);
   const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
   const subject = subjectOf(spec);
@@ -627,6 +635,7 @@ async function finishFullFrame(
     fullFrame: true,
   });
   let verdict!: string;
+  const lettering: Reason[] = [];
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -637,6 +646,10 @@ async function finishFullFrame(
     },
     async () => {
       verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
+    },
+    async () => {
+      if (spec.paintedWords)
+        lettering.push(await checkPaintedWords(ctx.call, strip, spec.paintedWords));
     },
   ]);
   const summary = parseSummary(verdict);
@@ -654,7 +667,7 @@ async function finishFullFrame(
       },
     },
     qa: combineQa(
-      deterministic,
+      [...deterministic, ...lettering],
       parseVisionVerdict(verdict, FULL_FRAME_VISION_CHECKS),
       checked.reasons,
     ),
@@ -755,6 +768,7 @@ export const stillGenerator: Generator = {
   planCandidate: (spec, profile, routes) => {
     // The edge-halo check's limit is the profile's: an invalid one is refused before any spend.
     thresholdsFor(profile);
+    requireSeparateReader(spec, routes, "still");
     const full = fullFrameOf(spec) !== undefined;
     const grid = stillGrid(spec, profile);
     const { artHeight } = grid;
@@ -772,6 +786,8 @@ export const stillGenerator: Generator = {
         : []),
       ...Array.from({ length: landmarks }, () => plannedCall(routes, LANDMARK_OPERATION)),
       plannedCall(routes, "vision"),
+      // The lettering is read by a call of its own, which sees nothing but the picture.
+      ...(spec.paintedWords ? [plannedCall(routes, "vision")] : []),
     ];
   },
   async generate(ctx) {

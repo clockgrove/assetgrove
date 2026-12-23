@@ -881,16 +881,16 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 
 ### Exact lettering on stills
 
-A still with [`paintedWords`](target-profile.md#lettering-on-a-still) uses `stage` so rejected pictures remain available for review. Core checks final pixels over white, including edits. Source staging, sprite rendering and frame repair bypass still QA, so they refuse lettering specs. The pinned Tesseract WebAssembly engine and English weights run locally with a fresh engine per candidate. This fixed check needs no provider route or spend. It compares tokens exactly, aligning unchanged runs with `diff`. A replacement reports both spellings.
+A still with [`paintedWords`](target-profile.md#lettering-on-a-still) uses `stage` so rejected pictures remain available for review. Core checks final pixels over white, including edits. Source staging, sprite rendering and frame repair bypass still QA, so they refuse lettering specs. `library adopt` has no provider, so a person checks the lettering of a hand edit.
 
-No words, an engine error or any word below 0.80 confidence means unreadable and fails. A matching reading needs mean confidence at least 0.96. Below that mean, one 1.5× enlargement (at most four megapixels) can confirm the same reading at the required confidence. Otherwise it fails as unreadable.
+The `vision` route reads the picture in a call of its own. It sees only the picture. The prompt does not give the expected words, says spellings may be deliberate and asks for each word's letters beside the word. An answer whose letters and word differ, that is cut off or that has no words is unreadable and fails. Core then compares tokens exactly, aligning unchanged runs with `diff`. A replacement reports both spellings. A reader that is also the painter is refused before any spend.
 
-`pnpm test test/release/painted-words.test.ts` renders 16 right and 16 wrong signs, 15 pairs in Roboto and one bitmap pair. At 0.80 alone, OCR passed two wrong signs (`SH0P`, `ST0P`) and rejected one right sign. We chose the stricter local rule to avoid false passes without paying for decisions.
+Measured on 23 December 2026 with 14 generated scenes: ten painted signs, three with a misspelt word (`FRSH`, `CRON`, `LANTREN`) and six with hyphens between letters, and four farm stands with a small sign. Each was read twice.
 
-- False passes were **0/16 (0%)** wrong pictures accepted.
-- False alarms were **3/16 (18.75%)** right pictures rejected, including unreadable results (`STOP`, `EXIT` and bitmap `FREE`).
+- `google/gemini-3-flash` read all 25 answers it returned exactly. Three more readings timed out.
+- No misspelt sign was read as the correct word, by it, `openai/gpt-4.1-mini` or `google/gemini-2.5-flash-lite`.
 
-These are calibration results on synthetic signs. They do not predict accuracy on game art. A human still checks the lettering before picking.
+The set is small and does not predict accuracy on other art. A human still checks the lettering before picking.
 
 ### A still can be a whole opaque scene
 

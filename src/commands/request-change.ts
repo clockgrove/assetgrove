@@ -60,6 +60,7 @@ import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
 import { AssetIdError, writeAtomic } from "../library/write.ts";
+import { checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
@@ -395,6 +396,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       ];
       job = "fix-frame";
     } else {
+      requireSeparateReader(source.spec, routes, "edit");
       jobs = [jobOf("edit", route, candidates)];
       job = providers.declares(route, "mask") ? "masked-edit" : "edit";
       const generator = generators.find((g) => g.kind === source.spec.kind);
@@ -408,11 +410,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       const free = declared
         .filter((check) => check.run === undefined && check.mode === "exact")
         .map((check) => check.name)
-        .filter(
-          (name) =>
-            FREE_CHECKS.has(name) ||
-            (name === "painted-words" && source.spec.paintedWords !== undefined),
-        );
+        .filter((name) => FREE_CHECKS.has(name));
       if (generator !== undefined && (checks.length > 0 || free.length > 0)) {
         const plannedCalls = new Map([["edit", 1]]);
         changeQa = { generator, checks, free, plannedCalls };
@@ -445,6 +443,10 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
             });
           palettes = paletteReads(planned);
           jobs = mergeJobs([...jobs, ...jobsOf(planned, routes, candidates)]);
+        } else if (source.spec.paintedWords) {
+          // The kind's own plan, above, already counts the lettering's reading.
+          plannedCalls.set("vision", 1);
+          jobs.push(jobOf("vision", routes["vision"], candidates));
         }
       }
       fit = stillFrameOf(source.spec, source.profile, bytes);
@@ -761,10 +763,10 @@ frame (the spec's frame size, else the profile's, when the version is one such f
 by the still's own matte, fit and style steps first, its reasons and provenance (parameters.fit) naming
 both sizes; with no frame size it is kept as it came back. Exact checks and model checks with qualified stability can
 filter candidates. The run lists their rejections and writes only passing candidates as c<n>.<ext>
-with provenance, contact.png and compare.png. With paintedWords it also keeps filtered edits as
-filtered-c<n>.<ext> for lettering review. The report shows each staged candidate's outsideChange
-(above 0.05 with the advisory reason changed_outside_region). The same request again resumes from the
-run's journal or returns the finished run, paying for nothing twice. Pick a candidate with pick: the
+with provenance, contact.png and compare.png. With paintedWords the vision
+route reads each edit's lettering, and filtered edits are kept as filtered-c<n>.<ext> for review.
+The report shows each staged candidate's outsideChange (above 0.05 with the advisory reason
+changed_outside_region). The same request again resumes from the run's journal or returns the finished run, paying for nothing twice. Pick a candidate with pick: the
 version is appended with answers naming the requests. The run that made the asset is read from
 --runs. --dry-run prints the planned calls and the forecast, and needs no key.`,
   input: {
@@ -1219,10 +1221,11 @@ version is appended with answers naming the requests. The run that made the asse
                       {
                         ...(source.profile.style && { style: source.profile.style }),
                         original: prepared.bytes,
-                        paintedWords: source.spec.paintedWords,
                       },
                     )
               ).filter((reason) => free.has(reason.check));
+              if (source.spec.paintedWords)
+                reasons.push(await checkPaintedWords(caller, decoded, source.spec.paintedWords));
               if (changeQa.checks.length > 0)
                 reasons.push(
                   ...(await runKindChecks(

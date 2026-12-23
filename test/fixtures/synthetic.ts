@@ -10,7 +10,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ArtBible } from "../../src/bible.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
-import type { ImageRequest, ReportedImageSettings } from "../../src/gateway/provider.ts";
+import type {
+  ImageRequest,
+  ReportedImageSettings,
+  VisionRequest,
+} from "../../src/gateway/provider.ts";
 import { createRaster, encodePng, encodeReferencePng, setPixel } from "../../src/image/raster.ts";
 import { encodePngChunk } from "../../src/metadata.ts";
 import { bibleMarkdown } from "../../src/testing/samples.ts";
@@ -196,6 +200,8 @@ export interface ScriptOptions {
   /** The `cutout` decision's probability of a fault per call (zero-based); 0 (no fault) else. */
   cutout?: (index: number) => number;
   cutoutCostUsd?: number;
+  /** Answers a request to transcribe the picture's lettering. */
+  lettering?: (request: VisionRequest) => string;
   /** Checks each image against what its call asked, with this report of its settings. */
   reported?: ReportedImageSettings;
 }
@@ -230,7 +236,9 @@ export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider 
       ...(options.reported !== undefined && { reported: options.reported }),
       ...(request.seed !== undefined && { seed: request.seed }),
     }),
-    vision: (_request, index) => {
+    vision: (request, index) => {
+      if (options.lettering && request.prompt.startsWith("Transcribe"))
+        return { text: options.lettering(request) };
       const identity = !(options.failIdentity ?? []).includes(index);
       return {
         text:
