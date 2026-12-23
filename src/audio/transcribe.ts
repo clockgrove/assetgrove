@@ -1,4 +1,5 @@
-import { fileURLToPath } from "node:url";
+import type { Transcriber } from "@clockgrove/groveconvert/media";
+import { resolve } from "node:path";
 import { z } from "zod";
 import type { Budget } from "../budget.ts";
 import { InputError } from "../errors.ts";
@@ -17,7 +18,6 @@ export async function samples(wav: Uint8Array) {
     item.sampleRate === 16000
       ? channel
       : (await resampleChannels([channel], item.sampleRate, 16000))[0]!;
-  // A closed vocabulary can turn steady noise or a pure tone into a word.
   // Require energy variation among audible 20 ms windows, ignoring silent padding.
   if (pcm.length < 1600) return;
   let low = Infinity,
@@ -32,30 +32,41 @@ export async function samples(wav: Uint8Array) {
   if (high > 2 * low) return pcm;
 }
 
-async function loadRecognizer() {
-  const { default: load } = await import("soundswallower");
-  return load();
-}
-let recognizer: ReturnType<typeof loadRecognizer> | undefined;
+export const localModel = "parakeet-tdt-0.6b-v3";
 
-export async function localTranscript(pcm: Float64Array, vocabulary: string[]) {
-  const words = [...new Set(vocabulary.map((word) => word.toLowerCase()))];
-  if (words.length < 2 || words.length > 512 || words.some((w) => !/^[a-z]{1,48}$/.test(w)))
-    throw new InputError("Supply 2 to 512 distinct English vocabulary words");
-  const module = await (recognizer ??= loadRecognizer());
-  const hmm = fileURLToPath(new URL("./model/en-us", import.meta.resolve("soundswallower")));
-  const decoder = new module.Decoder({ hmm, samprate: 16000, loglevel: "ERROR" });
+async function loadRecognizer(modelsDir: string): Promise<Transcriber> {
+  let grove;
   try {
-    await decoder.initialize();
-    for (const word of words)
-      if (!decoder.lookup_word(word)) throw new InputError("Unknown vocabulary word: " + word);
-    decoder.set_grammar(`#JSGF V1.0; grammar line; public <line> = (${words.join(" | ")})+;`);
-    decoder.start();
-    decoder.process_audio(Float32Array.from(pcm), false, true);
-    decoder.stop();
-    return decoder.get_text() || "";
-  } finally {
-    decoder.delete();
+    import.meta.resolve("sherpa-onnx-node");
+    grove = await import("@clockgrove/groveconvert/media");
+  } catch (cause) {
+    throw new InputError(
+      "For local speech checks install @clockgrove/groveconvert@^1.5.0 and sherpa-onnx-node@^2.0.4",
+      { cause },
+    );
+  }
+  return grove.loadTranscriber({ model: localModel, modelsDir });
+}
+
+// Share the large native model across successive lines, keeping only the latest directory.
+let recognizer: { dir: string; ready: Promise<Transcriber> } | undefined;
+
+export async function localTranscript(pcm: Float64Array, modelsDir = "models") {
+  const dir = resolve(modelsDir);
+  if (recognizer?.dir !== dir) recognizer = { dir, ready: loadRecognizer(dir) };
+  const current = recognizer;
+  try {
+    const reader = await current.ready;
+    const result = await reader.transcribe({ samples: Float32Array.from(pcm), sampleRate: 16000 });
+    return result.warnings.length
+      ? ""
+      : result.segments
+          .map((s) => s.text)
+          .join(" ")
+          .trim();
+  } catch (error) {
+    if (recognizer === current) recognizer = undefined;
+    throw error;
   }
 }
 

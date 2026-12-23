@@ -127,7 +127,6 @@
     "pkijs": "4.0.1",
     "pngjs": "7.0.0",
     "semver": "7.8.6",
-    "soundswallower": "0.6.3",
     "spdx-expression-parse": "5.0.0",
     "tesseract-wasm": "0.11.0",
     "to-words": "7.7.5",
@@ -140,8 +139,10 @@
     "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/lib-storage": "^3.1194.0",
     "@aws-sdk/s3-request-presigner": "^3.1194.0",
+    "@clockgrove/groveconvert": "^1.5.0",
     "@elevenlabs/elevenlabs-js": "2.82.0",
-    "h264-mp4-encoder": "1.0.12"
+    "h264-mp4-encoder": "1.0.12",
+    "sherpa-onnx-node": "^2.0.4"
   },
   "peerDependenciesMeta": {
     "@aws-sdk/client-s3": {
@@ -153,10 +154,16 @@
     "@aws-sdk/s3-request-presigner": {
       "optional": true
     },
+    "@clockgrove/groveconvert": {
+      "optional": true
+    },
     "@elevenlabs/elevenlabs-js": {
       "optional": true
     },
     "h264-mp4-encoder": {
+      "optional": true
+    },
+    "sherpa-onnx-node": {
       "optional": true
     }
   },
@@ -168,6 +175,7 @@
     "@babel/parser": "8.1.7",
     "@babel/types": "8.1.6",
     "@biomejs/biome": "2.6.11",
+    "@clockgrove/groveconvert": "1.5.0",
     "@elevenlabs/elevenlabs-js": "2.82.0",
     "@fontsource/roboto": "5.3.1",
     "@modelcontextprotocol/client": "2.6.0",
@@ -182,6 +190,7 @@
     "opus-decoder": "0.7.12",
     "publint": "0.3.25",
     "pureimage": "0.5.0",
+    "sherpa-onnx-node": "2.0.4",
     "three": "0.187.0",
     "typescript": "7.0.2"
   }

@@ -1,10 +1,12 @@
 import { writeSettings, SCRIPTED_LIMIT, ledgerPath } from "../fixtures/env.ts";
+import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { encodeWav } from "../../src/audio/engine.ts";
 import { BudgetExceededError } from "../../src/budget.ts";
+import { InputError } from "../../src/errors.ts";
 import { checkSpeech } from "../../src/speech-check.ts";
 
 function clip(level: number, steady = false) {
@@ -40,7 +42,6 @@ test("a steady tone cannot verify a local line", async () => {
   const result = await checkSpeech({
     wav: clip(0.1, true),
     script: "yes stop",
-    vocabulary: ["go", "stop", "yes", "no"],
   });
   assert.equal(result.status, "unclear");
 });
@@ -74,5 +75,54 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
       ["reserve", 0.01],
       ["settle", 0.003],
     ],
+  );
+});
+
+test("default check compares scripted Parakeet segments for free and rejects uncertain words", async (t) => {
+  const source = `
+    export async function loadTranscriber({ model, modelsDir }) {
+      if (model !== "parakeet-tdt-0.6b-v3" || !modelsDir.endsWith("scripted")) throw Error();
+      let calls = 0;
+      return {
+        async transcribe({ samples, sampleRate }) {
+          if (!(samples instanceof Float32Array) || sampleRate !== 16000 || !samples.some(Boolean)) throw Error();
+          return {
+            segments: [{ text: "Margaret left" }, { text: "the key" }],
+            warnings: calls++ ? [{ code: "language_unsupported" }] : []
+          };
+        }
+      };
+    }`;
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (name === "@clockgrove/groveconvert/media" || name === "sherpa-onnx-node")
+        return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(source) };
+      return next(name, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const input = { wav: clip(0.1), modelsDir: "scripted", script: "Margaret left the old key" };
+  const result = await checkSpeech(input);
+  assert.equal(result.model, "parakeet-tdt-0.6b-v3");
+  assert.equal(result.costUsd, 0);
+  assert.equal(result.transcript, "Margaret left the key");
+  assert.deepEqual(result.edits, [{ kind: "missing", expected: "old" }]);
+  const uncertain = await checkSpeech({ ...input, script: result.transcript });
+  assert.equal(uncertain.status, "unclear");
+});
+
+test("only audible local checks need the optional speech peers", async (t) => {
+  const missing = new Error("missing peer");
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (name === "sherpa-onnx-node" || name === "@clockgrove/groveconvert/media") throw missing;
+      return next(name, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  assert.equal((await checkSpeech({ wav: clip(0), script: "Go" })).status, "unclear");
+  await assert.rejects(
+    checkSpeech({ wav: clip(0.1), script: "Go" }),
+    (error: unknown) => error instanceof InputError && error.cause === missing,
   );
 });

@@ -1,5 +1,6 @@
 import {
   ceilingUsd,
+  localModel,
   localTranscript,
   paidTranscript,
   samples,
@@ -19,7 +20,7 @@ export type SpeechCheck = {
   script: string;
   aliases?: Record<string, string>;
 } & (
-  | { route?: "local"; vocabulary: string[] }
+  | { route?: "local"; modelsDir?: string }
   | { route: "gateway"; maxCostUsd: number; provider?: string }
 );
 
@@ -30,11 +31,11 @@ export async function checkSpeech(input: SpeechCheck) {
     transcript: "",
     costUsd: 0,
     estimated: false,
-    model: (input.route ?? "local") === "local" ? "soundswallower/en-us" : speechModel,
+    model: (input.route ?? "local") === "local" ? localModel : speechModel,
   };
   if (!pcm) return { ...free, ...compare("") };
   if (input.route === undefined || input.route === "local") {
-    const transcript = await localTranscript(pcm, input.vocabulary);
+    const transcript = await localTranscript(pcm, input.modelsDir);
     return { ...free, transcript, ...compare(transcript) };
   }
   if (input.route !== "gateway") throw new InputError("Unknown speech route");
@@ -47,7 +48,7 @@ export async function checkSpeech(input: SpeechCheck) {
   if (!entry) throw new InputError("Configure the Vercel AI Gateway provider");
   checkEnvironment(
     settings.environment.allow,
-    process.env,
+    undefined,
     envUses(settings, holdsKey(settings)),
     settings.path,
   );
