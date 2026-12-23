@@ -55,6 +55,7 @@ import {
 } from "../sheet/import.ts";
 import { isFacing } from "../animation/facing.ts";
 import { read as readKtx2 } from "ktx-parse";
+import { checkPaintedWords } from "../painted-words.ts";
 import { deterministicChecks } from "../qa.ts";
 import { sha256 as sha256Of, sniffMediaType } from "../request.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
@@ -610,7 +611,7 @@ export async function freeChecks(
   bytes: Uint8Array,
   provenance: Provenance,
   biblePath: string | undefined,
-  asset?: { style?: StyleProfile; original?: Uint8Array },
+  asset?: { style?: StyleProfile; original?: Uint8Array; paintedWords?: string[] },
 ): Promise<Reason[]> {
   const raster = rasterOf(bytes);
   if (raster === undefined) return [];
@@ -648,6 +649,7 @@ export async function freeChecks(
     palette: palette ?? [],
     ...transparencyRule,
   });
+  if (asset?.paintedWords) reasons.push(await checkPaintedWords(raster, asset.paintedWords));
   return palette === undefined ? reasons.filter((r) => r.check !== "palette") : reasons;
 }
 

@@ -101,6 +101,7 @@
   { "file": "test/release/aseprite.test.ts", "suite": "release" },
   { "file": "test/release/atlas-check.test.ts", "suite": "release" },
   { "file": "test/release/atlas-pack.test.ts", "suite": "release" },
+  { "file": "test/release/painted-words.test.ts", "suite": "release" },
   { "file": "test/release/pieces.test.ts", "suite": "release" },
   { "file": "test/release/import-fields.test.ts", "suite": "release" },
   { "file": "test/release/import-target-paths.test.ts", "suite": "release" },

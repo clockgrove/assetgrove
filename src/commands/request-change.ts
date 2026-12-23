@@ -109,7 +109,7 @@ import type { RunContext } from "./types.ts";
 export const DEFAULT_CHANGE_CANDIDATES = 2;
 
 /** Core image QA's deterministic checks (src/qa.ts), which an edit can run on its own bytes. */
-const FREE_CHECKS = new Set(["transparency", "frame-count", "palette"]);
+const FREE_CHECKS = new Set(["transparency", "frame-count", "palette", "painted-words"]);
 /** The roles whose calls make media, which an edit's check never needs (src/routes.ts). */
 const GENERATION_ROLES = new Set(["image", "edit", "model3d", "rig3d", "clips3d"]);
 const MEDIA_FRAGMENTS = "http://www.w3.org/TR/media-frags/";
@@ -1207,6 +1207,7 @@ version is appended with answers naming the requests. The run that made the asse
                       {
                         ...(source.profile.style && { style: source.profile.style }),
                         original: prepared.bytes,
+                        paintedWords: source.spec.paintedWords,
                       },
                     )
               ).filter((reason) => free.has(reason.check));

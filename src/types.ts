@@ -79,6 +79,8 @@ export interface AssetSpec {
    * background removal. Unset: true with a `composition`, else false.
    */
   fullFrame?: boolean;
+  /** Exact lettering on a still, one token per word in reading order. */
+  paintedWords?: string[];
   /** Extra values the target profile's manifest template may read, such as `semantic`. */
   fields?: Record<string, unknown>;
   /** `character-3d`: the animation families to retarget onto the rig; see src/model3d/spec-schema.ts. */
@@ -395,6 +397,15 @@ export interface TargetProfile {
 }
 
 export interface Reason {
+  words?: { read: string[] } & (
+    | { status: "unreadable" }
+    | {
+        status: "match" | "mismatch";
+        missing: string[];
+        extra: string[];
+        misspelt: { expected: string; read: string }[];
+      }
+  );
   check: string;
   passed: boolean;
   reason: string;

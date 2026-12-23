@@ -147,6 +147,17 @@ export function stagedPreviews(
     if (!verified.has(c.id)) return [];
     const name = `${asset} ${c.id}`;
     const out = comparison(runDir, c.id, i + 1, name, "references it was made from");
+    const words = c.reasons.find((r) => r.words);
+    if (words)
+      out.push(
+        preview(
+          c.id,
+          "image",
+          join(runDir, readRecordPath(c.file, "staged file")),
+          c.mediaType,
+          `${name}: ${words.reason}`,
+        ),
+      );
     if (
       c.mediaType.startsWith("audio/") &&
       runFile(runDir, join(runDir, readRecordPath(c.file, "staged file")))
@@ -245,7 +256,7 @@ export function skippedPreviews(
 /** The candidates of a staged run whose staged bytes still match the run's record. */
 export async function verifiedCandidates(
   runDir: string,
-  candidates: readonly StagedCandidate[],
+  candidates: readonly Pick<StagedCandidate, "id" | "file" | "sha256">[],
 ): Promise<Set<string>> {
   const verified = new Set<string>();
   for (const candidate of candidates) {
@@ -285,6 +296,22 @@ export async function runPreviews(
     if (!existsSync(join(runDir, RUN_FILE))) return { previews: [], skipped: [] };
     const run = await readRun(runDir);
     const verified = await verifiedCandidates(runDir, run.candidates);
+    const rejected: PickPreview[] = [];
+    for (const c of run.rejections ?? []) {
+      const words = c.reasons.find((r) => r.words);
+      const { id, file, sha256, mediaType } = c;
+      if (!words || !id || !file || !sha256 || !mediaType) continue;
+      if ((await verifiedCandidates(runDir, [{ id, file, sha256 }])).has(id))
+        rejected.push(
+          preview(
+            id,
+            "image",
+            join(runDir, file),
+            mediaType,
+            `${run.spec.assetId} ${id} (filtered): ${words.reason}`,
+          ),
+        );
+    }
     const views = join(runDir, VIEWS_COMPARISON_FILE);
     const named = run.candidates.map((c) => c.id);
     // The shared picture shows every candidate: when any one's staged bytes no longer match the
@@ -302,6 +329,7 @@ export async function runPreviews(
     return {
       previews: [
         ...side,
+        ...rejected,
         ...stagedPreviews(runDir, run.spec.assetId, run.candidates, verified, run.kind),
       ],
       skipped: skippedPreviews(run.candidates, verified),

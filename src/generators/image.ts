@@ -1,3 +1,4 @@
+import { WORD_CHECK, checkPaintedWords } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
 import {
@@ -122,6 +123,7 @@ const IMAGE_KIND_CHECKS = [
  * model check, and advisory whatever stability says, since each reason it gives is `shadow`.
  */
 const STILL_CHECKS = [
+  { name: WORD_CHECK, mode: "exact" as const, source: "deterministic" as const, version: "1" },
   ...IMAGE_KIND_CHECKS,
   {
     name: LANDMARK_CHECK,
@@ -445,6 +447,7 @@ async function finish(
       palette: bible.palette,
     });
   }
+  if (spec.paintedWords) deterministic.push(await checkPaintedWords(strip, spec.paintedWords));
   const bytes = encodePng(strip);
   // The matte's background per frame goes into the candidate's provenance, and the edge-halo
   // check reads it from there.
@@ -607,6 +610,7 @@ async function finishFullFrame(
   if (style?.color.rule === "full")
     deterministic = deterministic.filter((r) => r.check !== "palette");
   deterministic.push(fullFrameReason(strip, why, flattened));
+  if (spec.paintedWords) deterministic.push(await checkPaintedWords(strip, spec.paintedWords));
   const bytes = encodePng(strip);
   const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
   const subject = subjectOf(spec);
