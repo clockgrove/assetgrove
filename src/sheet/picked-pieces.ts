@@ -1,0 +1,82 @@
+import { join } from "node:path";
+import { InputError } from "../errors.ts";
+import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
+import { checkPixelCount } from "../image/size.ts";
+import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
+import { libraryConfig, scanCards } from "../library/write.ts";
+import { localAssetMark } from "../local-use.ts";
+import { type LibraryOrigin, termsProblems } from "../origin.ts";
+import { loadReference, sha256 } from "../request.ts";
+import type { AssetSpec, LoadedReference, Size, TargetProfile } from "../types.ts";
+
+export async function pickedPieces(
+  pieces: AssetSpec[],
+  profile: TargetProfile,
+  target: string,
+  frame: Size,
+  palettePath?: string,
+) {
+  const cards = scanCards(libraryConfig(profile, target).root);
+  const reads: Record<string, string> = {};
+  const hashes: Record<string, string> = {};
+  const sources = new Map<string, LoadedReference>();
+  for (const { assetId, subject } of pieces) {
+    const matches = cards.filter((c) => c.id === assetId);
+    const card = matches[0];
+    if (!card || matches.length !== 1 || card.kind !== "still" || card.subject !== subject)
+      throw new InputError(`expected one picked still for ${assetId}`);
+    const asset = await loadAsset(locateAsset(join(card.dir, assetId + ".md")));
+    const version = selectVersion(asset.record);
+    const problems = termsProblems(asset.card.data["origin"] as LibraryOrigin | undefined, [
+      "reference",
+    ]);
+    if (problems.length) throw new InputError(`${assetId}: ${problems[0]!.reason}`);
+    const source = await loadReference(asset.mediaPath, "picked piece", ".");
+    if (source.local || localAssetMark(assetId))
+      throw new InputError(`${assetId} is marked for local use only`);
+    if (
+      card.sha256 !== version.sha256 ||
+      (source.region?.sha256 ?? source.sha256) !== version.sha256
+    )
+      throw new InputError(`changed picked piece: ${assetId}`);
+    const size = decodeImage(source.bytes);
+    if (size.width !== frame.width || size.height !== frame.height)
+      throw new InputError(`profile frame does not match picked piece: ${assetId}`);
+    sources.set(assetId, source);
+    reads["picked/" + assetId] = asset.mediaPath;
+    hashes["picked/" + assetId] = version.sha256;
+  }
+  const palette =
+    palettePath === undefined ? undefined : await loadReference(palettePath, "palette only", ".");
+  if (palette) hashes["palette"] = palette.region?.sha256 ?? palette.sha256;
+
+  // Rebuild in request order, including when a repair combines gaps from different sheets.
+  function identity(
+    wanted: AssetSpec[],
+    { columns, rows }: { columns: number; rows: number },
+  ): LoadedReference {
+    const { width, height } = frame;
+    checkPixelCount({ width: columns * width, height: rows * height });
+    const sheet = createRaster(columns * width, rows * height);
+    for (const [i, piece] of wanted.entries()) {
+      const pixels = decodeImage(sources.get(piece.assetId)!.bytes);
+      const left = (i % columns) * width,
+        top = Math.floor(i / columns) * height;
+      for (let y = 0; y < height; y++)
+        sheet.data.set(
+          pixels.data.subarray(y * width * 4, (y + 1) * width * 4),
+          ((top + y) * sheet.width + left) * 4,
+        );
+    }
+    const bytes = encodePng(sheet);
+    return {
+      path: "picked-pieces.png",
+      role: "piece identity only",
+      mediaType: "image/png",
+      bytes,
+      sha256: sha256(bytes),
+    };
+  }
+  return { identity, palette, reads, hashes };
+}
+export type PickedPieces = Awaited<ReturnType<typeof pickedPieces>>;

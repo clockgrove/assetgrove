@@ -21,6 +21,7 @@ import type {
   StyleBible,
   TargetProfile,
 } from "../types.ts";
+import type { PickedPieces } from "./picked-pieces.ts";
 import { reviewPieces } from "./piece-display.ts";
 import { matteFigure } from "./matte.ts";
 import { wholeImageFigure } from "./slice.ts";
@@ -51,9 +52,12 @@ export function gridFor(size: string | undefined, frame: Size, count: number) {
 }
 
 type Grid = ReturnType<typeof gridFor>;
-export function recognitionPrompt(grid: Grid, pieces: AssetSpec[]) {
+export function recognitionPrompt(grid: Grid, pieces: AssetSpec[], restyle = false) {
   return [
     `Inspect this ${grid.columns} column by ${grid.rows} row sheet independently. Identify the actual drawing in each cell, left to right then top to bottom. Repeats are possible. Do not infer from order. Return only a JSON array with one entry per cell: the numeric ID below, null for empty or a short string describing an unrecognised drawing. Multiple drawings in one cell are unrecognised.`,
+    ...(restyle
+      ? ["For any cell with visible words, return the words as a string instead of an ID."]
+      : []),
     ...pieces.map((p, i) => `${i + 1}: ${p.assetId}`),
   ].join("\n");
 }
@@ -68,24 +72,41 @@ export function sheetPrompt(
   bible: StyleBible,
   wanted: AssetSpec[],
   reference: boolean,
+  picked?: PickedPieces,
 ) {
+  const instructions = [
+    ...(picked
+      ? [
+          "Image 1 is the old set in cell order. Use it only for what each piece is and its state. Ignore its style and colours. Paint in the new style described here.",
+        ]
+      : []),
+    ...(picked?.palette ? ["Use image 2 only for the new colour palette."] : []),
+    ...(reference
+      ? [
+          picked
+            ? "Use the last image only for the new style and scale. Draw only the listed pieces."
+            : "Use the first sheet only as a style and scale reference. Draw only the listed pieces.",
+        ]
+      : []),
+  ];
   const prompt = [
     style,
     "Draw game pieces in one style on a solid contrasting flat background. Same camera, lighting and scale across states, including growth. Leave a clear margin on every side. No text, labels, grid lines, shadows or scenery.",
-    ...(reference
-      ? ["Use the first sheet only as a style and scale reference. Draw only the listed pieces."]
-      : []),
+    ...instructions,
     `Use exactly ${grid.columns} equal columns and ${grid.rows} equal rows. One piece per cell in reading order, leave all other cells blank.`,
     ...wanted.map((p, i) => `${i + 1}. ${pieceLine(p, bible)}`),
   ].join("\n");
-  const labels = reference
-    ? ["Reference image (piece sheet): use it as the instructions below describe."]
-    : [];
+  const labels = picked
+    ? instructions
+    : reference
+      ? ["Reference image (piece sheet): use it as the instructions below describe."]
+      : [];
   return { prompt, layout: { style: "", labels, subject: prompt } };
 }
 
 interface Request {
   pieces: AssetSpec[];
+  picked?: PickedPieces;
   profile: { value: TargetProfile; dir: string };
   bible: { value: StyleBible; dir: string };
   style: string;
@@ -225,7 +246,8 @@ export async function drawPieces(request: Request) {
   const scales = new Map<string, number>();
   const staged = new Map<string, Awaited<ReturnType<typeof stage>>>();
   const reports = [];
-  const refs: LoadedReference[] = [];
+  const { picked } = request;
+  let firstSheet: LoadedReference | undefined;
   let display: Awaited<ReturnType<typeof reviewPieces>> | undefined;
   let pending = pieces;
   for (let pass = 1; pass <= 2 && pending.length; pass++) {
@@ -247,10 +269,16 @@ export async function drawPieces(request: Request) {
         grid,
         bible.value,
         wanted,
-        refs.length > 0,
+        !!firstSheet,
+        picked,
       );
       const seed = Number.parseInt(sha256(Buffer.from(prompt)).slice(0, 8), 16);
       const first = caller.records.length;
+      const refs = [
+        ...(picked ? [picked.identity(wanted, grid)] : []),
+        ...(picked?.palette ? [picked.palette] : []),
+        ...(firstSheet ? [firstSheet] : []),
+      ];
       const sent = await caller.imageSent("sheet", prompt, refs, seed, { layout });
       const sheet = decodeImage(sent.image.bytes);
       const sheetId = `pass-${pass}-sheet-${1 + start / capacity}`;
@@ -260,7 +288,7 @@ export async function drawPieces(request: Request) {
         role: "piece sheet",
         sha256: sha256(sent.image.bytes),
       };
-      if (!refs.length) refs.push(reference);
+      firstSheet ??= reference;
       const answer = await caller.vision("vision", request.recognition, [reference], {
         maxOutputTokens: request.maxOutputTokens,
       });

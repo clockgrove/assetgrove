@@ -295,6 +295,16 @@ In a program, import `lookupPiece` from `@clockgrove/assetgrove/extension`. Give
 
 Before release, generate at least 20 pieces on the default image route and have a person inspect the states, style, transparency and alignment.
 
+### Give a picked set a new look
+
+Reuse the original inventory, target and profile. Supply a new style bible and optionally a finished picture for its colours.
+
+```sh
+pnpm assetgrove generate-pieces --restyle --spec pieces.json --bible new/BIBLE.md --profile profile.json --target ../game --palette painting.png --dry-run
+```
+
+Remove `--dry-run` to draw. Each sheet uses the matching current picks for identity. Missing, changed or differently sized picks stop the request. Check the recognition report for gaps and visible words, then inspect the registered frames at play size. Vision can miss text. The old set stays in place until you confirm `pick --batch` with the new batch file.
+
 ### Review at play size
 
 Set [pieceDisplay](target-profile.md#piece-display) before running `generate-pieces`. Open the returned `display.review` file at 100% zoom before picking. Each ground shows the registered frames at their smallest size. Piece names link to the staged run records. Incomplete sets show only recovered pieces. With no recovered pieces there is no review.
