@@ -103,19 +103,39 @@ export async function runGodot(
 ): Promise<{ result: BuildResult; ran: ToolResult }> {
   if (run === undefined)
     throw new GodotInputError(`the preset ${preset} needs core's tool runner to run Godot`);
-  // Godot's own editor settings per run: on Windows, overlapping runs sharing the user's
-  // editor_settings-4.7.tres fail to load it, and a run never reads the user's settings.
-  const ran = await run(TOOL, {
-    args: [...GODOT_ARGS],
-    files,
-    timeoutMs: RUN_TIMEOUT_MS,
-    ownConfig: true,
-  });
-  const problems: Problem[] = errorLines(`${ran.stdout}\n${ran.stderr}`).map((line) => ({
-    preset,
-    problem: `Godot: ${line}`,
-  }));
-  const written = ran.files.find((f) => f.path === RESULT_PATH);
+  const build = async () => {
+    // Godot's own editor settings per run: on Windows, overlapping runs sharing the user's
+    // editor_settings-4.7.tres fail to load it, and a run never reads the user's settings.
+    const ran = await run(TOOL, {
+      args: [...GODOT_ARGS],
+      files,
+      timeoutMs: RUN_TIMEOUT_MS,
+      ownConfig: true,
+    });
+    const problems: Problem[] = errorLines(`${ran.stdout}\n${ran.stderr}`).map((line) => ({
+      preset,
+      problem: `Godot: ${line}`,
+    }));
+    const written = ran.files.find((f) => f.path === RESULT_PATH);
+    return { ran, written, problems };
+  };
+  const first = await build();
+  const retried = first.written === undefined && first.problems.length === 0;
+  const { ran, written, problems } = retried ? await build() : first;
+  function diagnostics(issues: Problem[]): Problem[] {
+    if (!retried) return issues;
+    const tail = (output: string) =>
+      output
+        .split(/\r?\n/)
+        .filter((line) => line.trim())
+        .slice(-5);
+    const problem = [
+      `Godot failed after 2 runs (final exit code ${ran.exitCode})`,
+      ...tail(ran.stdout),
+      ...tail(ran.stderr),
+    ].join("\n");
+    return [...issues, { preset, problem }];
+  }
   let result: BuildResult | undefined;
   try {
     result =
@@ -125,19 +145,22 @@ export async function runGodot(
   }
   if (result?.conflicts !== undefined && result.conflicts.length > 0)
     throw new GodotConflictError(
-      result.conflicts.map((sentence) => ({ preset, problem: `conflict: ${sentence}` })),
+      diagnostics(
+        result.conflicts.map((sentence) => ({ preset, problem: `conflict: ${sentence}` })),
+      ),
     );
   // A crash prints no ERROR line, so the exit code is what names it (139 for SIGSEGV).
   if (result === undefined)
     problems.push({
       preset,
-      problem: `Godot left no result of the build${ran.exitCode !== 0 ? ` (it exited with ${ran.exitCode})` : ""}`,
+      problem: `Godot left no result of the build${!retried && ran.exitCode !== 0 ? ` (it exited with ${ran.exitCode})` : ""}`,
     });
   else if (!result.ok && problems.length === 0)
     for (const error of result.errors ?? []) problems.push({ preset, problem: `Godot: ${error}` });
   if (ran.exitCode !== 0 && problems.length === 0)
     problems.push({ preset, problem: `Godot exited with ${ran.exitCode}` });
-  if (problems.length > 0 || result === undefined || !result.ok) throw new GodotRunError(problems);
+  if (problems.length > 0 || result === undefined || !result.ok)
+    throw new GodotRunError(diagnostics(problems));
   return { result, ran };
 }
 
