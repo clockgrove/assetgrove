@@ -117,11 +117,13 @@ One SpriteFrames per asset, holding every animation family handed off so far. Ha
 1. The preset lays out a scratch Godot project outside the game. It holds the pack's own `project.godot` and its build script as the one editor plugin. It also holds the media, their existing `.import` files and an input file. An existing resource comes along with every file it references.
 2. Core runs `godot --headless --editor -- project.godot addons/assetgrove_godot/plugin.cfg addons/assetgrove_godot/build.gd` there as the `godot:engine` [tool](https://github.com/clockgrove/assetgrove/blob/main/docs/extensions.md#tools). The names after `--` are the files whose bytes the approval hashes. One approval holds for every asset until Godot or the script changes. Headless settings need the run in `commands.approved`; attended, a person approves it once.
 3. Godot imports the media, builds the resource, saves it keeping any earlier UID, and reloads it.
-4. The hand-off exits 6 `handoff_check_failed` and writes nothing when:
+4. If Godot leaves no result file and prints no `ERROR` line, the pack runs the same build once more. A successful retry lets the hand-off continue. If it fails, the error says Godot ran twice and gives the second exit code and the last five nonblank lines from each output stream.
+
+   The hand-off exits 6 `handoff_check_failed` and writes nothing when:
    - Godot prints any `ERROR` line (`ERROR:`, `SCRIPT ERROR:` and the rest);
-   - the resource does not load back;
-   - Godot leaves no result;
-   - Godot exits non-zero.
+   - the result reports a failure, such as a resource that does not load back;
+   - Godot still leaves no result after the retry;
+   - the final run exits non-zero.
 
    A zero exit code does not make it pass.
 5. Core writes the resource, and the `.import` Godot made for each source that had none. An existing `.import` is never touched.

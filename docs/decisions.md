@@ -1621,7 +1621,7 @@ Godot's exit codes do not report import errors, and a hand-written `.tres` with 
 
 - **The editor.** Godot writes a UID into `ext_resource` lines only through its editor's file system. So the pack's script is an editor plugin of a scratch project, run as `godot --headless --editor`. The project and plugin files follow `--`, so their bytes enter the approval hash.
 - **The game only as data.** The scratch project is the pack's own `project.godot`, never the game's, which can name autoloads and plugins. Strips, existing `.import` files and resource UIDs reach it as data.
-- **Errors by output.** Any `ERROR` line, a resource that does not load back, or a missing result fails the hand-off (exit 6 `handoff_check_failed`).
+- **Errors by output.** An `ERROR` line or a failed build result ends the hand-off immediately (exit 6 `handoff_check_failed`). Godot can stop without either and succeed on a second try. Only when both the result file and error lines are absent does the pack repeat the same build once in fresh scratch. If that fails, the error reports both attempts, the second exit code and the end of the second run’s output.
 - An existing `.import` is never returned, so it is never touched.
 - **Libraries.** The setup unpacks Godot's release zip with `fflate`. The Godot text lines the pack reads are parsed with small regular expressions: no maintained JavaScript library reads Godot's text formats.
 
