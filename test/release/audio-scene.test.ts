@@ -121,13 +121,16 @@ test("scene4 repeatable decoded audio without a provider", async () => {
 });
 
 test("scene5 only listed audio and words", async () => {
-  const { transcript, outputs } = await render({ parts: [voice] });
+  const { transcript, outputs, provenance } = await render({ parts: [voice] });
   assert.deepEqual(transcript, [{ id: "v", start: 0.5, end: 1, speaker: "Lee", words: "Go" }]);
   const [left, right] = decodeAudio(outputs[0]!.bytes).channels;
   assert.equal(right!.length, sampleRate);
   assert.ok(left!.every((x) => x === 0));
   assert.ok(right!.subarray(0, sampleRate / 2).every((x) => x === 0));
-  assert.ok(right!.some((x) => x !== 0));
+  const input = decodeAudio(files.get(voice.file)!).channels[0]!;
+  const gain = 10 ** (provenance.gainDb / 20);
+  const expected = input.map((x) => Math.round(x * Math.SQRT2 * gain * 32768) / 32768 || 0);
+  assert.deepEqual(right!.subarray(sampleRate / 2), expected);
 });
 
 test("scene6 CLI matches silent in-memory render and cancellation", async (t) => {

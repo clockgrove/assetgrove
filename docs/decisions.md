@@ -1433,6 +1433,12 @@ Sprite layouts name `{{spec.animationFamily}}`, which a sound has no use for. Fo
 
 Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.
 
+### Local audio scenes
+
+The CLI and runtime share one stereo mixer. Times resolve in resampled frames so dependencies meet exactly. Equal-power pan and inverse distance set relative levels. Speech intervals control one bed envelope so overlapping lines never double attenuation. Only supplied labels enter the transcript. The gain operation refuses an unsafe target because limiting would change the mix.
+
+Scenes use composite AI disclosure, part hashes and caller-supplied provenance. WAV, Ogg and MP4 reuse the metadata writer. MP3 uses the encoder's ID3 comment with the same DigitalSourceType URI. The external dependency `@audio/encode-mp3` bundles LAME WebAssembly (LGPL-2.0-or-later), keeping FFmpeg optional. `@audio/decode-opus` and `@audio/decode-vorbis` decode Ogg inputs in memory. The CLI retains approved AAC decoding and encoding. The runtime takes its FFmpeg path only from the host program and pipes fragmented MP4 to avoid scratch files.
+
 ### Sounds you already have: Ogg and M4A are decoded by the approved FFmpeg
 
 `stage-source` takes a sound as a WAV, Ogg or M4A. Core decodes WAV (`wavefile`).
@@ -1686,9 +1692,3 @@ For each pixel take the largest absolute RGB channel difference. Average over pi
 Each named edit starts from the picked version so a bad edit cannot shift later ones. The author marks lettering because a prompt cannot guarantee spelling. Check layout before restoring those pixels so a bright text patch in a dark scene does not create a false edge. Only equal dimensions and a passing layout score reach pick.
 
 Cosine distance between horizontal and vertical gradients of a 24 by 24 grid of mean premultiplied RGBA values discounts exposure and fine detail. Smaller axes keep their native resolution. On six real scene and sign fixtures, cooling and dimming with rain scored at most 0.01367. Adding a horizontal shift of one sixteenth of the width scored at least 0.33905. The cutoff splits that gap equally (`test/release/weather-layout.test.ts`). This screen can miss small local changes or reject strong shadows. A person still checks the pictures.
-
-### Local audio scenes
-
-The CLI and runtime share one stereo mixer. Times resolve in resampled frames so dependencies meet exactly. Equal-power pan and inverse distance set relative levels. Speech intervals control one bed envelope so overlapping lines never double attenuation. Only supplied labels enter the transcript. The gain operation refuses an unsafe target because limiting would change the mix.
-
-Scenes use composite AI disclosure, part hashes and caller-supplied provenance. WAV, Ogg and MP4 reuse the metadata writer. MP3 uses the encoder's ID3 comment with the same DigitalSourceType URI. The external dependency `@audio/encode-mp3` bundles LAME WebAssembly (LGPL-2.0-or-later), keeping FFmpeg optional. `@audio/decode-opus` and `@audio/decode-vorbis` decode Ogg inputs in memory. The CLI retains approved AAC encoding. The runtime takes its FFmpeg path only from the host program and pipes fragmented MP4 to avoid scratch files.
