@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { hash } from "node:crypto";
 import { test } from "node:test";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
 import { make, readPicture, type Context, type Request } from "../../src/make.ts";
-import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
+import { DIGITAL_SOURCE_TYPES, encodePngChunk, readDigitalSourceType } from "../../src/metadata.ts";
 
 const picture = { bytes: encodePng(createRaster(4, 4)), mediaType: "image/png" };
 const route = { gateway: "vercel" as const, model: "paint", maxCostUsd: 1 };
@@ -137,4 +138,85 @@ test("a caller can add a media kind through its provider", async () => {
   assert.ok(result.ok);
   assert.equal(result.provenance.requestId, "pattern");
   assert.deepEqual(result.value, media);
+});
+
+const privatePicture = {
+  ...picture,
+  bytes: Buffer.concat([
+    picture.bytes.slice(0, 33),
+    encodePngChunk({
+      type: "iTXt",
+      data: Buffer.from(
+        'XML:com.adobe.xmp\0\0\0\0\0<rdf:RDF><rdf:Description dc:description="synthetic subject"/></rdf:RDF>',
+      ),
+    }),
+    picture.bytes.slice(33),
+  ]),
+};
+const reader = {
+  picture: privatePicture,
+  painter: "other",
+  route,
+  prompt: "read",
+  decode: String,
+  maxOutputTokens: 32,
+};
+
+test("generation and read-back strip reference metadata and track sent bytes", async () => {
+  const sent: Uint8Array[] = [];
+  const context: Context = {
+    ...ctx,
+    provider: async (call) => {
+      sent.push(call.references[0]!.bytes);
+      return { requestId: "a", text: "null", media: picture };
+    },
+  };
+  const made = await make(
+    { ...request, references: [{ ...privatePicture, role: "layout" }] },
+    context,
+  );
+  const read = await readPicture(reader, context);
+  for (const result of [made, read]) {
+    assert.ok(result.ok);
+    const ref = result.provenance.references[0]!;
+    assert.equal(ref.sha256, hash("sha256", privatePicture.bytes));
+    assert.equal(ref.sentSha256, hash("sha256", picture.bytes));
+  }
+  assert.deepEqual(
+    sent.map((b) => Buffer.from(b)),
+    [Buffer.from(picture.bytes), Buffer.from(picture.bytes)],
+  );
+});
+
+test("source mark replaces provider prompt XMP", async () => {
+  const result = await make(request, {
+    ...ctx,
+    provider: async () => ({ requestId: "a", media: privatePicture }),
+  });
+  assert.ok(result.ok);
+  assert.equal(
+    readDigitalSourceType(result.value.bytes, picture.mediaType),
+    DIGITAL_SOURCE_TYPES.generated,
+  );
+  assert.equal(Buffer.from(result.value.bytes).includes(request.prompt), false);
+});
+
+test("reader rejects painter aliases before spending", async () => {
+  let calls = 0;
+  const context: Context = {
+    ...ctx,
+    provider: async () => {
+      calls++;
+      return { requestId: "a", text: "null" };
+    },
+  };
+  for (const [painter, model] of [
+    ["google/nano-banana-3", "google/gemini-nano-banana-3"],
+    ["google/gemini-3-flash", "google/gemini-3-flash-preview"],
+    ["gpt-image-2", "openai/gpt-image-2"],
+  ] as const) {
+    const result = await readPicture({ ...reader, painter, route: { ...route, model } }, context);
+    assert.deepEqual(result, { ok: false, error: "invalid", costUsd: 0 });
+  }
+  assert.equal(calls, 0);
 });

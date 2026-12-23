@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, encodePng } from "../../src/image/raster.ts";
-import { make, type Context } from "../../src/make.ts";
+import { make, readPicture, type Context } from "../../src/make.ts";
 
 const bytes = encodePng(createRaster(2, 2));
 const encoded = Buffer.from(bytes).toString("base64");
@@ -102,4 +102,95 @@ test("aborting an in-flight transport propagates to fetch and returns unknown", 
   controller.abort();
   assert.equal(signal.aborted, true);
   assert.deepEqual(await result, { ok: false, error: "aborted", costUsd: "unknown" });
+});
+
+const nano = "google/gemini-nano-banana-3";
+const image = { kind: "image", prompt: "paint" } as const;
+const picture = { bytes, mediaType: "image/png" };
+const read = { picture, painter: model, prompt: "read", maxOutputTokens: 8192, decode: String };
+
+test("known forecasts refuse low bounds before submission", async () => {
+  let sent = 0;
+  const context = {
+    ...ctx,
+    fetch: async () => {
+      sent++;
+      return new Response(null, { status: 502 });
+    },
+  };
+  for (const gateway of ["vercel", "openrouter"] as const) {
+    const route = { gateway, maxCostUsd: 0.0001, model: "openai/gpt-image-2" };
+    const vision = gateway === "vercel" ? "google/gemini-3-flash" : "google/gemini-3-flash-preview";
+    for (const result of [
+      await make({ ...image, route }, context),
+      await readPicture({ ...read, route: { ...route, model: vision } }, context),
+    ])
+      assert.deepEqual(result, { ok: false, error: "cap", costUsd: 0 });
+  }
+  assert.equal(sent, 0);
+});
+
+test("empty image responses retain gateway receipts", async () => {
+  for (const gateway of ["vercel", "openrouter"] as const) {
+    const route = { gateway, model: nano, maxCostUsd: 1 };
+    const answer =
+      gateway === "openrouter"
+        ? { data: [], usage: { cost: 0.02 } }
+        : {
+            content: [{ type: "text", text: "empty" }],
+            warnings: [],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+            providerMetadata: { gateway: { generationId: "gen-id", cost: "0.02" } },
+          };
+    const result = await make(
+      { ...image, route },
+      {
+        ...ctx,
+        fetch: async () => Response.json(answer, { headers: { "x-generation-id": "gen-id" } }),
+      },
+    );
+    assert.deepEqual(result, { ok: false, error: "provider", costUsd: 0.02, requestId: "gen-id" });
+  }
+});
+
+test("missing Cloudflare account costs zero", async () => {
+  const route = { gateway: "cloudflare", model: "google/nano-banana-3", maxCostUsd: 1 } as const;
+  let sent = false;
+  const result = await make(
+    { ...image, route },
+    {
+      ...ctx,
+      accountId: undefined,
+      fetch: async () => {
+        sent = true;
+        return new Response();
+      },
+    },
+  );
+  assert.equal(sent, false);
+  assert.equal(result.ok, false);
+  assert.equal(result.costUsd, 0);
+});
+
+test("OpenRouter image defaults shape and bound Nano Banana requests", async () => {
+  const route = { gateway: "openrouter", model: nano, maxCostUsd: 1 } as const;
+  const request = { ...image, route, size: "1536x1024" };
+  const shapes: unknown[] = [];
+  const context: Context = {
+    ...ctx,
+    fetch: async (_, init) => {
+      const body = JSON.parse(String(init?.body));
+      shapes.push([body.aspect_ratio, body.resolution, body.size]);
+      return Response.json({ data: [{ b64_json: encoded }] });
+    },
+  };
+  assert.ok((await make(request, context)).ok);
+  const references = Array(15).fill({ ...picture, role: "piece" });
+  assert.equal((await make({ ...request, references }, context)).costUsd, 0);
+  assert.equal(
+    (await make({ ...request, route: { ...route, maxCostUsd: 0.001 } }, context)).costUsd,
+    0,
+  );
+  assert.deepEqual(shapes, [["3:2", "2K", undefined]]);
 });

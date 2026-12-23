@@ -330,17 +330,19 @@ export class VercelGateway implements GenerationProvider {
       }),
     );
     const images = result.files.filter((f) => f.mediaType.startsWith("image/"));
+    const gw = gatewayMeta(result.providerMetadata as Metadata);
+    const cost = toNumber(gw["cost"]);
+    const ids = requestId(gw["generationId"], result.response.id);
     if (images.length === 0)
       throw new ProviderError(
         `gateway image: ${req.model} returned no image (finish reason ${result.finishReason})`,
+        { costUsd: cost, ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }) },
       );
-    const gw = gatewayMeta(result.providerMetadata as Metadata);
-    const cost = toNumber(gw["cost"]);
     // The settings the provider reports it used, its thinking level among them.
     const reported = reportedImageSettings(result.providerMetadata);
     return {
       images: images.map((f) => ({ mediaType: f.mediaType, bytes: f.uint8Array })),
-      ...requestId(gw["generationId"], result.response.id),
+      ...ids,
       ...(cost !== undefined && { costUsd: cost }),
       ...reportedTokens(result.usage),
       ...(reported !== undefined && { reported }),

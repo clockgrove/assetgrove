@@ -35,7 +35,7 @@ There are five packages, each packed to its own tarball. They are `@clockgrove/a
 
 `@clockgrove/assetgrove-make` ships separately from the extension packs. The root build tools compile the shared request constructors, dispatch, gateway adapters and marking code from source so CLI users need no second install. The library build checks external imports against its manifest to keep authoring dependencies out.
 
-A runtime caller provides its own keys, clock, cancellation and price bounds. It reserves a single call against its cap in memory. The CLI keeps its settings, ledger, journal and run policy around the shared call. Only the caller can decide whether to spend again, including on vision. Provider receipts stay distinct from estimates because a timeout can leave a charge unsettled. Prompt and reference provenance stays with the caller. A file mark records AI origin without the prompt. Generation conveys no approval.
+A runtime caller provides its own keys, clock, cancellation and price bounds. It reserves a single call against its cap in memory. The CLI keeps its settings, ledger, journal and run policy around the shared call. Only the caller can decide whether to spend again, including on vision. Provider receipts stay distinct from estimates because a timeout can leave a charge unsettled. Prompt and reference provenance stays with the caller. The library strips private metadata before sending pictures and writes a fresh AI source mark so provider XMP cannot carry prompt text into it. Generation conveys no approval.
 
 ### No native builds in core's install
 

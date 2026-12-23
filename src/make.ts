@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { DIGITAL_SOURCE_TYPES, markMedia } from "./metadata.ts";
-import { CapRefused, gatewayCall } from "./make-gateway.ts";
+import { DIGITAL_SOURCE_TYPES, markMedia, readRasterSourceType } from "./metadata.ts";
+import { withoutMetadata } from "./image/file-metadata.ts";
+import { sniffMediaType } from "./request.ts";
+import { canonicalModel, CapRefused, gatewayCall } from "./make-gateway.ts";
 
 export interface Media {
   bytes: Uint8Array;
@@ -71,7 +73,13 @@ export interface Context {
 }
 export type Cost = number | "unknown";
 export interface Provenance extends Omit<PreparedCall, "references"> {
-  references: { role: string; label?: string; mediaType: string; sha256: string }[];
+  references: {
+    role: string;
+    label?: string;
+    mediaType: string;
+    sha256: string;
+    sentSha256?: string;
+  }[];
   time: string;
   requestId: string;
   requestIdSource: "provider" | "local";
@@ -92,12 +100,13 @@ function cost(amount: unknown): Cost {
 }
 
 async function run<T>(
-  call: PreparedCall,
+  request: Omit<PreparedCall, "references">,
   ctx: Context,
   refs: readonly Reference[],
   finish: (answer: Answer) => T,
 ): Promise<Result<T>> {
   const { signal, capUsd, now, provider } = ctx;
+  const call: PreparedCall = { ...request, references: [] };
   const maximum = call.route.maxCostUsd;
   if (signal.aborted) return { ok: false, error: "aborted", costUsd: 0 };
   if (
@@ -110,24 +119,36 @@ async function run<T>(
     return { ok: false, error: "cap", costUsd: 0 };
   if (!call.route.model.trim() || (!provider && !ctx.apiKey?.trim()))
     return { ok: false, error: "invalid", costUsd: 0 };
-  const inputs = refs.map(({ role, label, mediaType, bytes }) => ({
-    role,
-    label,
-    mediaType,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-  }));
+  const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+  const inputs: Provenance["references"] = [];
+  try {
+    call.references = refs.map(({ role, label, mediaType, bytes }) => {
+      const type = sniffMediaType(bytes);
+      const clean = withoutMetadata(bytes, type);
+      const mark = readRasterSourceType(bytes, type);
+      const sent = mark ? markMedia(clean, type, mark) : clean;
+      const sha256 = digest(bytes);
+      const sentSha256 = sent === bytes ? sha256 : digest(sent);
+      inputs.push({ role, label, mediaType, sha256, ...(sentSha256 !== sha256 && { sentSha256 }) });
+      return { mediaType: type, bytes: sent };
+    });
+  } catch {
+    return { ok: false, error: "invalid", costUsd: 0 };
+  }
   const time = now().toISOString();
   if (signal.aborted) return { ok: false, error: "aborted", costUsd: 0 };
   // A replacement provider need not cooperate with cancellation.
+  const submission = { submitted: !!provider };
   const cancelled = Promise.withResolvers<undefined>();
   const stop = () => cancelled.resolve(undefined);
   signal.addEventListener("abort", stop, { once: true });
   try {
     const answer = await Promise.race([
       cancelled.promise,
-      provider ? provider(call, signal) : gatewayCall(call, ctx),
+      provider ? provider(call, signal) : gatewayCall(call, ctx, submission),
     ]);
-    if (!answer) return { ok: false, error: "aborted", costUsd: "unknown" };
+    if (!answer)
+      return { ok: false, error: "aborted", costUsd: submission.submitted ? "unknown" : 0 };
     const costUsd = cost(answer.costUsd);
     const requestId = answer.requestId;
     try {
@@ -155,7 +176,7 @@ async function run<T>(
     return {
       ok: false,
       error: signal.aborted ? "aborted" : "provider",
-      costUsd: cost(failure?.costUsd),
+      costUsd: submission.submitted ? cost(failure?.costUsd) : 0,
       requestId: failure?.requestId,
     };
   } finally {
@@ -189,7 +210,6 @@ export async function make(request: Request, ctx: Context): Promise<Result<Media
       kind: typeof kind === "object" ? kind.name : kind,
       prompt: instructions.join("\n"),
       route: { ...route },
-      references: references.map(({ mediaType, bytes }) => ({ mediaType, bytes })),
       size,
       seed,
       durationS,
@@ -200,7 +220,9 @@ export async function make(request: Request, ctx: Context): Promise<Result<Media
       if (!media) throw new Error("missing media");
       return {
         mediaType: media.mediaType,
-        bytes: markMedia(media.bytes, media.mediaType, DIGITAL_SOURCE_TYPES.generated),
+        bytes: markMedia(media.bytes, media.mediaType, DIGITAL_SOURCE_TYPES.generated, {
+          sourceOnly: true,
+        }),
       };
     },
   );
@@ -214,7 +236,7 @@ export async function readPicture<T>(
   const { picture, painter, prompt, route, maxOutputTokens, decode } = request;
   if (
     !painter.trim() ||
-    route.model.trim() === painter.trim() ||
+    canonicalModel(route.model) === canonicalModel(painter) ||
     !Number.isSafeInteger(maxOutputTokens) ||
     maxOutputTokens < 1
   )
@@ -225,7 +247,6 @@ export async function readPicture<T>(
       kind: "vision",
       prompt: prompt + "\nReply with JSON only, or null if nothing is there.",
       route: { ...route },
-      references: [picture],
       maxOutputTokens,
     },
     ctx,

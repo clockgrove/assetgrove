@@ -28,6 +28,8 @@ const result = await make({
 
 On success, `result.value` has `bytes` and `mediaType`. Its `provenance` is on the result alongside `costUsd`. Pass ordered `references` with bytes, media type, optional label and role. Use `piece` for identity, `style` for rendering and `layout` to preserve positions. The prompt labels them in order.
 
+References and read-back pictures travel as stored, stripped of private metadata with any source declaration restored. Supply images the container cleaner can read. Convert other inputs first. Reference provenance gives the original `sha256` and a `sentSha256` when the bytes changed.
+
 For audio use `sound-effect`, `ambience` or `music` and optional `durationS`. Describe the desired length in the prompt for models that choose their own duration. For a new kind use `kind: { name: "jingle", output: "audio" }`. An output of `"custom"` lets a replacement provider supply another media type.
 
 ## Routes and limits
@@ -36,7 +38,7 @@ For audio use `sound-effect`, `ambience` or `music` and optional `durationS`. De
 - `openrouter` supports images, vision, Seed Audio and Lyria 4.
 - `cloudflare` requires `accountId` alongside the token. Use `google/nano-banana-3`, `openai/gpt-4.1-mini`, `elevenlabs/eleven-text-to-sound-v3` or `google/lyria-4`. Lyria requires the default gateway's zero data retention setting.
 
-Supply a conservative `maxCostUsd` for the entire request at current prices. The numbers here are examples. The call refuses a bound above `capUsd` or below a known adapter forecast. The cap controls admission. A provider can bill above an incorrect bound. Each concurrent call has its own cap. Account for aggregate spend in the caller.
+Supply a conservative `maxCostUsd` for the entire request at current prices. The numbers here are examples. The call refuses a bound above `capUsd` or below a known route or adapter forecast. The cap controls admission. A provider can bill above an incorrect bound. Each concurrent call has its own cap. Account for aggregate spend in the caller.
 
 `costUsd` is the reported charge, zero for preflight refusal, or `"unknown"` without a receipt. Check `result.ok` before using the value. On failure inspect `error` and cost. Cancellation stops waiting and signals the transport. A submitted request may still be billed. There is no automatic retry, model fallback, policy evaluation, QA or read-back.
 

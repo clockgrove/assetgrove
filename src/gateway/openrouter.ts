@@ -377,12 +377,17 @@ export class OpenRouterProvider implements GenerationProvider {
       const mediaType = typeof d["media_type"] === "string" ? d["media_type"] : undefined;
       return [{ mediaType: mediaType ?? sniffMediaType(bytes), bytes }];
     });
+    const ids = requestIdOf(response.headers.get("x-generation-id"), json["id"]);
+    const costs = costOf(json["usage"]);
     if (images.length === 0)
-      throw new ProviderError(`openrouter image: ${req.model} returned no image`);
+      throw new ProviderError(`openrouter image: ${req.model} returned no image`, {
+        ...costs,
+        ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }),
+      });
     return {
       images,
-      ...requestIdOf(response.headers.get("x-generation-id")),
-      ...costOf(json["usage"]),
+      ...ids,
+      ...costs,
       ...tokensOf(json["usage"]),
     };
   }
