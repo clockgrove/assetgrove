@@ -167,7 +167,7 @@ export function planStage(options: {
   validateKindSpec(generator, options.spec);
   requireComposable(options.spec, generator.frames);
   requireFullFrameKind(options.spec, generator.frames);
-  if (options.spec.paintedWords !== undefined && options.spec.kind !== "still")
+  if (options.spec.paintedWords !== undefined && generator.frames !== "single")
     throw new InputError("paintedWords requires a still");
   validateKindProfile(generator, options.profile);
   const perCandidate = generator.planCandidate(options.spec, options.profile, options.routes);
