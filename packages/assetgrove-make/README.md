@@ -1,6 +1,6 @@
 # Assetgrove Make
 
-Use `npm install @clockgrove/assetgrove-make` in a Node 26 or later ESM program. A clean Linux npm installation on Node 26.15.0 measured **21.3 MiB** including runtime dependencies (`du -sb node_modules`, rounded). No Git checkout, CLI, MCP server, PKI or 3D tools are required.
+Use `npm install @clockgrove/assetgrove-make` in a Node 26 or later ESM program. A clean Linux npm installation on Node 26.15.0 measured **21.4 MiB** including runtime dependencies (`du -sb node_modules`, rounded). No Git checkout, CLI, MCP server, PKI or 3D tools are required.
 
 ## Make one asset
 

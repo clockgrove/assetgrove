@@ -109,15 +109,9 @@ const image = { kind: "image", prompt: "paint" } as const;
 const picture = { bytes, mediaType: "image/png" };
 const read = { picture, painter: model, prompt: "read", maxOutputTokens: 8192, decode: String };
 
-test("known forecasts refuse low bounds before submission", async () => {
-  let sent = 0;
-  const context = {
-    ...ctx,
-    fetch: async () => {
-      sent++;
-      return new Response(null, { status: 502 });
-    },
-  };
+test("known forecasts refuse low bounds before submission", async (t) => {
+  const fetch = t.mock.fn(async () => new Response(null, { status: 502 }));
+  const context = { ...ctx, fetch };
   for (const gateway of ["vercel", "openrouter"] as const) {
     const route = { gateway, maxCostUsd: 0.0001, model: "openai/gpt-image-2" };
     const vision = gateway === "vercel" ? "google/gemini-3-flash" : "google/gemini-3-flash-preview";
@@ -127,7 +121,7 @@ test("known forecasts refuse low bounds before submission", async () => {
     ])
       assert.deepEqual(result, { ok: false, error: "cap", costUsd: 0 });
   }
-  assert.equal(sent, 0);
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test("empty image responses retain gateway receipts", async () => {
@@ -154,21 +148,11 @@ test("empty image responses retain gateway receipts", async () => {
   }
 });
 
-test("missing Cloudflare account costs zero", async () => {
+test("missing Cloudflare account costs zero", async (t) => {
   const route = { gateway: "cloudflare", model: "google/nano-banana-3", maxCostUsd: 1 } as const;
-  let sent = false;
-  const result = await make(
-    { ...image, route },
-    {
-      ...ctx,
-      accountId: undefined,
-      fetch: async () => {
-        sent = true;
-        return new Response();
-      },
-    },
-  );
-  assert.equal(sent, false);
+  const fetch = t.mock.fn(async () => new Response());
+  const result = await make({ ...image, route }, { ...ctx, accountId: undefined, fetch });
+  assert.equal(fetch.mock.callCount(), 0);
   assert.equal(result.ok, false);
   assert.equal(result.costUsd, 0);
 });

@@ -201,15 +201,9 @@ test("source mark replaces provider prompt XMP", async () => {
   assert.equal(Buffer.from(result.value.bytes).includes(request.prompt), false);
 });
 
-test("reader rejects painter aliases before spending", async () => {
-  let calls = 0;
-  const context: Context = {
-    ...ctx,
-    provider: async () => {
-      calls++;
-      return { requestId: "a", text: "null" };
-    },
-  };
+test("reader rejects painter aliases before spending", async (t) => {
+  const provider = t.mock.fn(async () => ({ requestId: "a", text: "null" }));
+  const context = { ...ctx, provider };
   for (const [painter, model] of [
     ["google/nano-banana-3", "google/gemini-nano-banana-3"],
     ["google/gemini-3-flash", "google/gemini-3-flash-preview"],
@@ -218,5 +212,5 @@ test("reader rejects painter aliases before spending", async () => {
     const result = await readPicture({ ...reader, painter, route: { ...route, model } }, context);
     assert.deepEqual(result, { ok: false, error: "invalid", costUsd: 0 });
   }
-  assert.equal(calls, 0);
+  assert.equal(provider.mock.callCount(), 0);
 });
