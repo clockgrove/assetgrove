@@ -144,15 +144,16 @@ export const speechGenerator: Generator = {
       const from = boundary();
       frames += frameCount(clips[i]!);
       const to = i + 1 === turns.length ? frameCount(master) : boundary();
-      const timing = alignSpeech(
-        {
-          sampleRate: master.sampleRate,
-          channels: master.channels.map((c) => c.subarray(from, to)),
-        },
-        transcript,
-        from / master.sampleRate,
-        marks[i],
-      );
+      const timing = marks[i]
+        ? alignSpeech(clips[i]!, transcript, 0, marks[i], { from, to, rate: master.sampleRate })
+        : alignSpeech(
+            {
+              sampleRate: master.sampleRate,
+              channels: master.channels.map((c) => c.subarray(from, to)),
+            },
+            transcript,
+            from / master.sampleRate,
+          );
       return {
         cast,
         ...options,

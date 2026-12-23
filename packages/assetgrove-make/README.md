@@ -62,7 +62,7 @@ Set `language` to a language tag for the text you supply. Gemini receives the ta
 
 ### Conversations and timing
 
-Import `speakConversation` from the same package. Supply up to 32 turns. Their route maxima together must fit the cap.
+Import `speakConversation` from the same package. Supply up to 32 turns. Their route maxima together must fit the cap. With the built-in transport, all casts must use the same gateway because the context supplies one API key.
 
 ```js
 const result = await speakConversation([

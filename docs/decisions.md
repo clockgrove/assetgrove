@@ -47,7 +47,7 @@ Only the developer routes speech and declares its grant. A saved cast pins the p
 
 ### Conversation timing
 
-Preflight the complete list and call one pinned voice at a time to preserve speaker identity. Stage joins the clips before mastering. Make returns the individual clips for consecutive playback. Prefer ordered provider marks matching the transcript and audio bounds. Stock routes supply no word marks. Align phrases locally at the audio silence floor to keep recordings private. Split on punctuation or line breaks only when their count agrees with pauses of at least 120 ms, avoiding guessed word lengths.
+Preflight the complete list and call one pinned voice at a time to preserve speaker identity. Make’s built-in transport requires one gateway per conversation to keep its key on one gateway. Stage joins the clips before mastering and maps validated clip marks onto the resampled intervals. Make returns the individual clips for consecutive playback. Prefer ordered provider marks matching the transcript and audio bounds. Stock routes supply no word marks. Align phrases locally at the audio silence floor to keep recordings private. Split on punctuation outside numbers or line breaks only when their count agrees with pauses of at least 120 ms, avoiding guessed word lengths.
 
 ### No native builds in core's install
 

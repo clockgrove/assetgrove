@@ -384,3 +384,72 @@ test("provider word marks take precedence and must fit the recording", async () 
     requestId: "turn",
   });
 });
+
+test("numeric punctuation cannot split a phrase at an unrelated pause", async () => {
+  const audio = new wavefile.WaveFile();
+  audio.fromScratch(1, 8000, "16", [16384, ...Array(1200).fill(0), -16384]);
+  const prompt = "He paid $3.50 today.";
+  const result = await make(
+    { ...line, prompt },
+    {
+      ...ctx,
+      provider: async () => ({
+        ...response,
+        media: { ...response.media, bytes: audio.toBuffer() },
+      }),
+    },
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.timing.segments, [{ words: prompt, start: 0, end: 1202 / 8000 }]);
+});
+
+test("provider marks cannot collapse transcript words", async () => {
+  const speechMarks = {
+    unit: "word" as const,
+    segments: [{ words: "nowhere", start: 0, end: 3 / 24000 }],
+  };
+  const result = await make(
+    { ...line, prompt: "now here" },
+    {
+      ...ctx,
+      provider: async () => ({ ...response, speechMarks }),
+    },
+  );
+  assert.deepEqual(result, { ok: false, error: "output", costUsd: 0.001, requestId: "turn" });
+});
+
+test("built-in conversation transport refuses mixed gateways before dispatch", async () => {
+  const other = {
+    ...turns[1]!,
+    cast: {
+      route: { ...line.route, gateway: "openrouter" as const, model: "deepgram/aura-2" },
+      voice: { id: "aura-2-luna-en", settings: {} },
+      auditionedLanguages: ["en"],
+    },
+  };
+  let calls = 0;
+  const result = await speechLibrary.speakConversation([turns[0]!, other], {
+    ...ctx,
+    capUsd: 0.02,
+    fetch: async () => {
+      calls++;
+      throw new Error("unexpected dispatch");
+    },
+  });
+  assert.equal(calls, 0);
+  assert.deepEqual(result, { ok: false, error: "invalid", costUsd: 0 });
+});
+
+test("conversation accepts three ten-cent maxima at the thirty-cent cap", async () => {
+  const lines = turns.map(({ cast, ...turn }) => ({
+    ...turn,
+    cast: { ...cast, route: { ...cast.route, maxCostUsd: 0.1 } },
+  }));
+  const result = await speechLibrary.speakConversation(lines, {
+    ...ctx,
+    capUsd: 0.3,
+    provider: async () => response,
+  });
+  assert.ok(result.ok);
+  assert.equal(result.value.length, 3);
+});

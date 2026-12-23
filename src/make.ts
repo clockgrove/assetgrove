@@ -318,12 +318,14 @@ export async function speakConversation(
   const plans = [];
   let maximum = 0;
   for (const { speaker, cast, ...options } of parsed.data) {
+    if (!ctx.provider && cast.route.gateway !== parsed.data[0]!.cast.route.gateway) return invalid;
     const plan = prepareSpeech({ kind: "speech", ...cast, ...options });
     if (!plan.ok) return plan;
+    if (plan.line.route.maxCostUsd > ctx.capUsd) return overCap;
     maximum += plan.line.route.maxCostUsd;
     plans.push({ speaker, plan });
   }
-  if (maximum > ctx.capUsd) return overCap;
+  if (maximum > ctx.capUsd + 1e-9) return overCap;
   let costUsd: Cost = 0;
   let offset = 0;
   const value: SpokenLine[] = [];

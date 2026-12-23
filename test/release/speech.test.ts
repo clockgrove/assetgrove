@@ -263,3 +263,30 @@ test("token-priced speech needs a positive reservation", () => {
     { name: "InputError" },
   );
 });
+
+test("stage maps clip marks onto rounded master intervals", async () => {
+  const { stage } = await project();
+  const lines = ["A", "B", "A"].map((speaker) => ({
+    speaker,
+    transcript: "Timed",
+    cast: {
+      voice: voices[speaker === "A" ? 0 : 1],
+      providerId: "scripted",
+      modelId: model,
+      gateway: "vercel",
+    },
+  }));
+  const run = await stage({ kind: "speech", assetId: "timed", lines });
+  const output = run["candidates"][0].fields.lines;
+  assert.equal(output.length, 3);
+  for (const [i, { timing }] of output.entries()) {
+    assert.equal(timing.source, "provider");
+    assert.deepEqual(timing.segments, [
+      {
+        words: "Timed",
+        start: Math.round(i * 22270.5) / 44100,
+        end: Math.round((i + 1) * 22270.5) / 44100,
+      },
+    ]);
+  }
+});

@@ -26,29 +26,40 @@ export function alignSpeech(
   words: string,
   offset = 0,
   marks?: SpeechMarks,
+  masterInterval?: { from: number; to: number; rate: number },
 ): SpeechTiming {
   const { lead, trail, frames } = silentEdges(audio);
   if (lead === frames) throw new Error("silent speech");
   const rate = audio.sampleRate;
   if (marks) {
-    const compact = (s: string) => s.replace(/\s/gu, "");
-    if (
-      !["phrase", "word"].includes(marks.unit) ||
-      compact(marks.segments.map((s) => s.words).join("")) !== compact(words)
-    )
+    const normalize = (text: string) => text.trim().replace(/\s+/gu, " ");
+    const transcript = normalize(words);
+    let cursor = 0;
+    if (!["phrase", "word"].includes(marks.unit) || !marks.segments.length)
       throw new Error("speech marks do not match the transcript");
+    // Provider marks refer to the original clip. Resampling rounds cumulative boundaries.
+    const atMark = (seconds: number) => {
+      if (!masterInterval) return offset + seconds;
+      const { from, to, rate: masterRate } = masterInterval;
+      return (from + (seconds / (frames / rate)) * (to - from)) / masterRate;
+    };
     let prior = 0;
     const segments = marks.segments.map(({ words, start, end }) => {
+      const text = normalize(words);
+      if (transcript[cursor] === " ") cursor++;
+      if (!text || !transcript.startsWith(text, cursor))
+        throw new Error("speech marks do not match the transcript");
+      cursor += text.length;
       if (
-        !words.trim() ||
         !Number.isFinite(start) ||
         !Number.isFinite(end) ||
         !(prior <= start && start < end && end <= frames / rate)
       )
         throw new Error("invalid speech marks");
       prior = end;
-      return { words, start: offset + start, end: offset + end };
+      return { words, start: atMark(start), end: atMark(end) };
     });
+    if (cursor !== transcript.length) throw new Error("speech marks do not match the transcript");
     return {
       source: "provider",
       unit: marks.unit,
@@ -61,7 +72,7 @@ export function alignSpeech(
   const start = at(lead),
     end = at(frames - trail);
   const phrases = words
-    .split(/(?<=[.!?,;:。！？、，])\s*|\r?\n+/u)
+    .split(/(?<=[.!?,;:。！？、，])(?!(?<=\p{Nd}.)\p{Nd})\s*|\r?\n+/u)
     .map((s) => s.trim())
     .filter(Boolean);
   const segments = [];
