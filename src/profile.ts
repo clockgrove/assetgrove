@@ -43,6 +43,28 @@ const profileSchema = z.strictObject({
   style: section.optional(),
   values: section.optional(),
   frames: section.optional(),
+  pieceDisplay: z
+    .strictObject({
+      minEdge: z.number().int().min(1).max(64),
+      grounds: z
+        .array(
+          z.strictObject({
+            name: z
+              .string()
+              .min(1)
+              .max(64)
+              .regex(/^[a-zA-Z0-9]+(?:[ -][a-zA-Z0-9]+)*$/),
+            color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+          }),
+        )
+        .min(1)
+        .max(8)
+        .refine(
+          (grounds) => new Set(grounds.map((g) => g.name)).size === grounds.length,
+          "ground names must be unique",
+        ),
+    })
+    .optional(),
   camera: cameraSchema.optional(),
   layout: section.optional(),
   manifest: z.unknown().optional(),
