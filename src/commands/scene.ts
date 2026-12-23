@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { decodeWithFfmpeg } from "../audio/ffmpeg-decode.ts";
 import { encodeAac } from "../audio/aac.ts";
 import { renderScene } from "../audio/scene.ts";
 import { gateOf } from "../confirm/index.ts";
@@ -28,6 +29,7 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
   async run({ file, profile, out }, ctx) {
     const { dir, value } = await readJson(file);
     const audio = (await loadProfile(profile)).value.audio;
+    const run = { gate: gateOf(ctx), projectDir: dir };
     const result = await renderScene(
       value,
       async (path) => {
@@ -39,7 +41,10 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
       },
       audio,
       new AbortController().signal,
-      async (item) => (await encodeAac(item, { gate: gateOf(ctx), projectDir: dir })).bytes,
+      {
+        encode: async (item) => (await encodeAac(item, run)).bytes,
+        decode: async (bytes, name) => (await decodeWithFfmpeg(bytes, name, run)).item,
+      },
     );
     const { outputs, transcript, missing, provenance } = result;
     const files = outputs.map(({ format, mediaType, sha256 }) => ({

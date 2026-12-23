@@ -180,11 +180,20 @@ test("scene7 portable formats and FFmpeg requirement", async () => {
     else assert.equal(readDigitalSourceType(o.bytes, o.mediaType), DIGITAL_SOURCE_TYPES.composite);
   }
   const aac: Scene = { ...scene, formats: ["aac"] };
-  await assert.rejects(render(aac), { name: "InputError" });
+  await assert.rejects(render(aac), { name: "InputError", requires: "ffmpeg" });
   if (ffmpegExecutable) {
     const {
       outputs: [m4a],
     } = await mixScene(aac, files, profile, { signal, ffmpeg: ffmpegExecutable });
+    const parts = new Map([["bed.wav", m4a!.bytes]]);
+    await assert.rejects(mixScene({ parts: [bed] }, parts, profile, { signal }), {
+      requires: "ffmpeg",
+    });
+    const decoded = await mixScene({ parts: [bed] }, parts, profile, {
+      signal,
+      ffmpeg: ffmpegExecutable,
+    });
+    assert.ok(decodeAudio(decoded.outputs[0]!.bytes).channels[0]!.some((x) => x !== 0));
     assert.equal(readDigitalSourceType(m4a!.bytes, "audio/mp4"), DIGITAL_SOURCE_TYPES.composite);
   }
 });

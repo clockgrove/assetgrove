@@ -320,6 +320,6 @@ export async function mixScene(
     (file) => files.get(file),
     profile,
     signal,
-    ffmpeg ? (item) => pipedAac(item, ffmpeg, signal) : undefined,
+    ffmpeg ? pipedAac(ffmpeg, signal) : undefined,
   );
 }

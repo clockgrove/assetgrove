@@ -4,11 +4,11 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import type { SceneProfile, SceneResult } from "../make.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
-import { AUDIO_ENGINE, decodeAudio, encodeWav, frameCount, type AudioItem } from "./engine.ts";
+import { AUDIO_ENGINE, decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import { integratedLoudness, truePeak } from "./loudness.ts";
 import { AUDIO_IMPLEMENTATIONS, resampleChannels } from "./operations.ts";
 import { AUDIO_DEFAULTS, audioLoudnessSchema, audioProfileSchema } from "./profile.ts";
-import { decodePart, encodeScene } from "./scene-codecs.ts";
+import { decodePart, encodeScene, NeedsFfmpeg, type SceneAac } from "./scene-codecs.ts";
 
 const formats = z
   .array(z.enum(["wav", "vorbis", "opus", "mp3", "aac"]))
@@ -118,7 +118,7 @@ export async function renderScene(
   read: (file: string) => Uint8Array | undefined | Promise<Uint8Array>,
   audio: unknown,
   signal: AbortSignal,
-  aac?: (item: AudioItem) => Promise<Uint8Array>,
+  aac?: SceneAac,
 ): Promise<SceneResult> {
   signal.throwIfAborted();
   const scene = sceneSchema.safeParse(input),
@@ -132,7 +132,7 @@ export async function renderScene(
     delivery,
   } = settings.data;
   const requested = scene.data.formats ?? delivery?.formats ?? ["wav"];
-  if (requested.includes("aac") && !aac) throw new InputError("AAC requires FFmpeg");
+  if (requested.includes("aac") && !aac) throw new NeedsFfmpeg();
   const clips = new Map<string, Clip>();
   let total = 0;
   for (const part of scene.data.parts) {
@@ -141,7 +141,7 @@ export async function renderScene(
     const bytes = await read(part.file);
     if (!bytes) throw new InputError("missing scene file " + part.file);
     const sha256 = hash(bytes);
-    const source = await decodePart(bytes, part.file);
+    const source = await decodePart(bytes, part.file, aac);
     if (source.channels.length < 1 || source.channels.length > 2)
       throw new InputError("scene needs mono or stereo audio");
     total += Math.ceil((frameCount(source) * sampleRate) / source.sampleRate);

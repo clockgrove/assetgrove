@@ -10,7 +10,29 @@ import { encodeOgg, OGG_QUALITY } from "./ogg.ts";
 import { encodeOpus } from "./opus.ts";
 import { oggCodec } from "./vorbis-comments.ts";
 
-export async function decodePart(bytes: Uint8Array, name: string): Promise<AudioItem> {
+export interface SceneAac {
+  encode(item: AudioItem): Promise<Uint8Array>;
+  decode(bytes: Uint8Array, name: string, format: "aac" | "mov"): Promise<AudioItem>;
+}
+
+export class NeedsFfmpeg extends InputError {
+  readonly requires = "ffmpeg";
+  constructor(cause?: unknown) {
+    super("AAC requires FFmpeg", { cause });
+  }
+}
+
+export async function decodePart(
+  bytes: Uint8Array,
+  name: string,
+  aac?: SceneAac,
+): Promise<AudioItem> {
+  const mp4 = Buffer.from(bytes.subarray(4, 8)).toString() === "ftyp";
+  // ADTS shares the MPEG sync word but has zero layer bits.
+  if (mp4 || (bytes[0] === 0xff && (bytes[1]! & 0xf6) === 0xf0)) {
+    if (!aac) throw new NeedsFfmpeg();
+    return aac.decode(bytes, name, mp4 ? "mov" : "aac");
+  }
   if (mp3Signature(bytes)) return decodeMp3(bytes, name);
   if (Buffer.from(bytes.subarray(0, 4)).toString() !== "OggS") return decodeAudio(bytes, name);
   const decoder =
@@ -57,7 +79,7 @@ export async function encodeScene(
   item: AudioItem,
   wav: Uint8Array,
   format: SceneFormat,
-  aac?: (item: AudioItem) => Promise<Uint8Array>,
+  aac?: SceneAac,
 ): Promise<Media> {
   const marked = (bytes: Uint8Array, mediaType: string) => ({
     mediaType,
@@ -73,61 +95,68 @@ export async function encodeScene(
     case "opus":
       return marked((await encodeOpus(item, { serial: 1 })).bytes, "audio/ogg");
     case "aac":
-      if (!aac) throw new InputError("AAC requires FFmpeg");
-      return marked(await aac(item), "audio/mp4");
+      if (!aac) throw new NeedsFfmpeg();
+      return marked(await aac.encode(item), "audio/mp4");
   }
 }
 
 // The library never searches PATH or uses the CLI's temporary tool directory.
 // Fragmented MP4 lets the muxer finish on a non-seekable pipe.
-export async function pipedAac(
-  item: AudioItem,
-  executable: string,
-  signal: AbortSignal,
-): Promise<Uint8Array> {
-  if (!isAbsolute(executable)) throw new InputError("AAC requires an absolute FFmpeg path");
-  const wav = encodeWav(item);
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      executable,
-      [
-        "-nostdin",
-        "-v",
-        "error",
-        "-f",
-        "wav",
-        "-i",
-        "pipe:0",
-        "-map_metadata",
-        "-1",
+export function pipedAac(executable: string, signal: AbortSignal): SceneAac {
+  function pipe(bytes: Uint8Array, format: string, args: string[]): Promise<Uint8Array> {
+    if (!isAbsolute(executable)) throw new NeedsFfmpeg();
+    return new Promise((resolve, reject) => {
+      const child = spawn(
+        executable,
+        [
+          ...[
+            "-nostdin",
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "pipe",
+            "-f",
+            format,
+            "-i",
+            "pipe:0",
+          ],
+          ...["-vn", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact"],
+          ...args,
+          "pipe:1",
+        ],
+        { signal, env: {}, stdio: ["pipe", "pipe", "ignore"] },
+      );
+      const chunks: Buffer[] = [];
+      child.stdout.on("data", (data: Buffer) => chunks.push(data));
+      child.once("error", (cause) =>
+        reject(signal.aborted ? signal.reason : new NeedsFfmpeg(cause)),
+      );
+      child.stdin.on("error", () => child.kill());
+      child.once("close", (code) => {
+        if (code === 0 && chunks.length) resolve(Buffer.concat(chunks));
+        else reject(new InputError("FFmpeg failed to process AAC"));
+      });
+      child.stdin.end(bytes);
+    });
+  }
+
+  return {
+    encode: (item) =>
+      pipe(encodeWav(item), "wav", [
         "-ar",
         "48000",
         "-c:a",
         "aac",
         "-b:a",
         "128k",
-        "-fflags",
-        "+bitexact",
-        "-flags:a",
-        "+bitexact",
         "-movflags",
         "frag_keyframe+empty_moov",
         "-f",
         "mp4",
-        "pipe:1",
-      ],
-      { signal, env: {}, stdio: ["pipe", "pipe", "ignore"] },
-    );
-    const chunks: Buffer[] = [];
-    child.stdout.on("data", (data: Buffer) => chunks.push(data));
-    child.once("error", (cause) =>
-      reject(signal.aborted ? signal.reason : new InputError("AAC requires FFmpeg", { cause })),
-    );
-    child.stdin.on("error", () => child.kill());
-    child.once("close", (code) => {
-      if (code === 0 && chunks.length) resolve(Buffer.concat(chunks));
-      else reject(new InputError("FFmpeg failed to encode AAC"));
-    });
-    child.stdin.end(wav);
-  });
+      ]),
+    async decode(bytes, name, format) {
+      const wav = await pipe(bytes, format, ["-c:a", "pcm_f32le", "-f", "wav"]);
+      return decodeAudio(wav, name);
+    },
+  };
 }

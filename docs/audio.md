@@ -119,7 +119,7 @@ A music spec may carry one `edit` of a picked Lyria master, or a `reference`, no
 
 ## Scenes
 
-Run `assetgrove scene --file scene.json --profile profile.json --out mix` with a new output directory. Each file is relative to the scene. Supply mono or stereo WAV, MP3, Ogg Vorbis or Ogg Opus. No model runs.
+Run `assetgrove scene --file scene.json --profile profile.json --out mix` with a new output directory. Each file is relative to the scene. Supply mono or stereo WAV, MP3, Ogg Vorbis, Ogg Opus or AAC (M4A or ADTS). No model runs.
 
 ```json
 {

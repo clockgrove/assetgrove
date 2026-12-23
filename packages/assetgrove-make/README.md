@@ -86,4 +86,4 @@ const result = await mixScene(
 );
 ```
 
-See the [scene format](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#scenes). Pass the profile's audio block. The promise returns outputs with marked bytes, transcript, missing fields and provenance. It rejects on cancellation or invalid input. No provider, logging or disk writes. Only AAC needs an absolute path to a trusted FFmpeg executable in the caller's options (`ffmpeg`). It reads WAV and writes fragmented MP4 through pipes.
+See the [scene format](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#scenes). Pass the profile's audio block. The promise returns outputs with marked bytes, transcript, missing fields and provenance. It rejects on cancellation or invalid input. No provider, logging or disk writes. Only AAC needs an absolute path to a trusted FFmpeg executable in the caller's options (`ffmpeg`). It pipes WAV to fragmented MP4 for encoding and AAC to WAV for decoding. Use streamable M4A or ADTS input. Missing FFmpeg raises an error with `requires: "ffmpeg"`.
