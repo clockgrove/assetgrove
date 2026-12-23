@@ -1,4 +1,8 @@
-import "../fixtures/env.ts";
+import { approveCommand, writeSettings } from "../fixtures/env.ts";
+import { execFileSync } from "node:child_process";
+import { aacToolIdentity } from "../../src/audio/aac.ts";
+import { decodeToolIdentity } from "../../src/audio/ffmpeg-decode.ts";
+import { recordSha256 } from "../../src/provenance-binding.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -199,4 +203,122 @@ test("scene7 portable formats and FFmpeg requirement", async () => {
     assert.ok(decodeAudio(decoded.outputs[0]!.bytes).channels[0]!.some((x) => x !== 0));
     assert.equal(readDigitalSourceType(m4a!.bytes, "audio/mp4"), DIGITAL_SOURCE_TYPES.composite);
   }
+});
+
+test("stereoPan moves one-sided speech across the stereo field", async () => {
+  const mono = decodeAudio(tone(1));
+  const active = mono.channels[0]!,
+    silent = new Float64Array(sampleRate);
+  for (const pan of [-1, 1]) {
+    const channels = pan === 1 ? [active, silent] : [silent, active];
+    const input = new Map([[voice.file, encodeWav({ ...mono, channels })]]);
+    const result = await mixScene({ parts: [{ ...voice, start: 0, pan }] }, input, profile, {
+      signal,
+    });
+    const output = decodeAudio(result.outputs[0]!.bytes).channels;
+    assert.ok(output[pan === 1 ? 1 : 0]!.some((x) => x !== 0));
+    assert.ok(output[pan === 1 ? 0 : 1]!.every((x) => x === 0));
+  }
+});
+
+test("lossyLimits refuses MP3 outside the requested loudness tolerance", async () => {
+  await assert.rejects(
+    mixScene(
+      { parts: [{ ...voice, start: 0, pan: 0 }], formats: ["mp3"] },
+      new Map([[voice.file, tone(1)]]),
+      { sampleRate, loudness: { ...LOUDNESS, tolerance: 0.25 } },
+      { signal },
+    ),
+    { name: "InputError" },
+  );
+});
+
+test("taggedAdts routes ID3-prefixed AAC to FFmpeg", async () => {
+  const bytes = ffmpegExecutable
+    ? execFileSync(
+        ffmpegExecutable,
+        ["-v", "error", "-f", "wav", "-i", "pipe:0", "-f", "adts", "-write_id3v2", "1", "pipe:1"],
+        { input: tone(1) },
+      )
+    : Buffer.from("49443304000000000000fff1", "hex");
+  assert.equal(bytes.toString("ascii", 0, 3), "ID3");
+  const input = new Map([[voice.file, bytes]]);
+  const s = { parts: [voice] };
+  await assert.rejects(mixScene(s, input, profile, { signal }), { requires: "ffmpeg" });
+  if (ffmpegExecutable)
+    assert.equal(
+      (await mixScene(s, input, profile, { signal, ffmpeg: ffmpegExecutable })).outputs.length,
+      1,
+    );
+});
+
+async function savedScene(dir: string, profilePath: string, input: Scene, bytes: Uint8Array) {
+  const file = join(dir, "scene.json"),
+    out = join(dir, "mix");
+  await writeFile(file, JSON.stringify(input));
+  await writeFile(join(dir, voice.file), bytes);
+  const result = await cli([
+    "scene",
+    "--file",
+    file,
+    "--profile",
+    profilePath,
+    "--out",
+    out,
+    "--json",
+  ]);
+  assert.equal(result.code, 0, result.stdout);
+  return { out, record: JSON.parse(await readFile(join(out, "provenance.json"), "utf8")) };
+}
+
+test("sceneBinding covers each marked file and part provenance", async (t) => {
+  t.after(cleanAudioProjects);
+  const p = await audioProject({ sampleRate });
+  const { out, record } = await savedScene(
+    p.dir,
+    p.profilePath,
+    { parts: [{ ...voice, provenance: { seed: 1 } }], formats: ["wav", "opus"] },
+    tone(1),
+  );
+  const hash = recordSha256(record);
+  for (const path of ["scene.wav", "scene.opus"])
+    assert.deepEqual(record.binding[path], {
+      mediaSha256: digest(await readFile(join(out, path))),
+      recordSha256: hash,
+    });
+  record.parts[0].provenance.seed++;
+  assert.notEqual(recordSha256(record), hash);
+});
+
+test("sceneApprovals retains AAC input, encode and verification steps", {
+  skip: !ffmpegExecutable,
+}, async (t) => {
+  t.after(cleanAudioProjects);
+  const p = await audioProject({ sampleRate });
+  const decode = decodeToolIdentity(ffmpegExecutable!, p.dir),
+    encode = aacToolIdentity(ffmpegExecutable!, p.dir);
+  writeSettings({ audio: { ffmpeg: ffmpegExecutable } });
+  for (const { hash, kind, argv, cwd } of [decode, encode])
+    approveCommand({ hash, kind, argv, cwd });
+  const bytes = execFileSync(
+    ffmpegExecutable!,
+    ["-v", "error", "-f", "wav", "-i", "pipe:0", "-f", "adts", "pipe:1"],
+    { input: tone(1) },
+  );
+  const { record } = await savedScene(
+    p.dir,
+    p.profilePath,
+    { parts: [voice], formats: ["aac"] },
+    bytes,
+  );
+  assert.deepEqual(
+    record.commands.map(
+      ({ kind, hash, method }: { kind: string; hash: string; method: string }) => [
+        kind,
+        hash,
+        method,
+      ],
+    ),
+    [decode, encode, decode].map(({ hash }) => ["tool", hash, "settings"]),
+  );
 });
