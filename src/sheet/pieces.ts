@@ -25,6 +25,8 @@ import { wholeImageFigure } from "./slice.ts";
 
 export function gridFor(size: string | undefined, frame: Size, count: number) {
   const [width, height] = (size ?? "").split("x").map(Number);
+  if (![frame.width, frame.height].every((n) => Number.isSafeInteger(n) && n > 0))
+    throw new InputError("piece frame dimensions must be positive integers");
   if (!width || !height || width < frame.width || height < frame.height)
     throw new InputError("the sheet route needs a size that fits a profile frame");
   const across = Math.floor(width / frame.width),

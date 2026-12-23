@@ -1,4 +1,4 @@
-import { approve } from "../fixtures/env.ts";
+import { approve, declareLimit } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
@@ -30,8 +30,21 @@ function sheet(heights: number[]) {
   return Buffer.from(encodePng(r)).toString("base64");
 }
 
-async function setup(repair = true) {
-  await useSigning();
+async function setup(repair = true, split = false) {
+  await useSigning(
+    split
+      ? {
+          routes: {
+            sheet: {
+              provider: "scripted",
+              model: "test-grid",
+              size: "64x32",
+              estimatedCostUsd: 0.1,
+            },
+          },
+        }
+      : {},
+  );
   const world = await syntheticWorld();
   const { dir, targetDir, runsDir } = world;
   const spec = join(dir, "set.json"),
@@ -61,8 +74,8 @@ async function setup(repair = true) {
     `export default {paid:true,
  image:({references},i)=>{
  if(references.length!==i) throw Error("unexpected reference count");
- return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${sheet(repair ? [24, 24] : [24])}":"${sheet([16, 32, 32, 24])}","base64")}]};},
- vision:(_,i)=>({text:i?'[3,4,null,null]':'[1,2,2,"stone"]'})
+ return {images:[{mediaType:"image/png",bytes:Buffer.from(${split}?"${sheet([16, 32])}":i?"${sheet(repair ? [24, 24] : [24])}":"${sheet([16, 32, 32, 24])}","base64")}]};},
+ vision:(_,i)=>({text:${split}?(i?'[3,4]':'[1,2]'):i?'[3,4,null,null]':'[1,2,2,"stone"]'})
  }`,
   );
   approve(script);
@@ -151,4 +164,27 @@ test("a labelled empty cell stays missing after the final attempt", async () => 
   assert.equal(complete, false);
   assert.deepEqual(reports[1].missing, ["soil--wet"]);
   assert.equal(batch, undefined);
+});
+
+test("a two-cell route draws four pieces on exactly two sheets with a shared reference", async () => {
+  const { args } = await setup(true, true);
+  const result = await cli(args);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const { reports, batch } = JSON.parse(result.stdout);
+  assert.equal(reports.length, 1);
+  const runs = await Promise.all(
+    JSON.parse(await readFile(batch, "utf8")).map(({ run }: { run: string }) => readRun(run)),
+  );
+  assert.deepEqual(
+    runs.map((r) => r.candidates[0]!.provenance.requestIds[0]),
+    ["scripted-image-0", "scripted-image-0", "scripted-image-1", "scripted-image-1"],
+  );
+});
+
+test("the provider ledger refuses a set below the run cap", async () => {
+  const { args } = await setup();
+  declareLimit("scripted", { kind: "prepaid", usd: 0.001 });
+  const result = await cli(args);
+  assert.equal(result.code, 3, result.stdout + result.stderr);
+  assert.equal(JSON.parse(result.stdout).error.code, "cap_refused");
 });

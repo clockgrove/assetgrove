@@ -87,7 +87,11 @@ async function prepare(args: Args, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(generatePiecesCommand, args, {
     inputs: ["spec", "bible", "profile"],
-    promptText: [style, ...pieces.map((p) => p.assetId)],
+    promptText: [
+      style,
+      ...pieces.map((p) => p.assetId),
+      ...subjects.map((s) => bible.value.subjects?.[s.name]?.description ?? ""),
+    ],
     promptAllow: ctx.settings.promptPolicy.allow,
     jobs,
     capUsd,
