@@ -102,6 +102,7 @@ function reportedTokens(usage: {
  */
 export class VercelGateway implements GenerationProvider {
   readonly billing: Billing;
+  readonly #fetch: typeof fetch | undefined;
   readonly #apiKey: string | undefined;
   readonly #keyAttached: boolean;
   readonly #baseURL: string;
@@ -116,12 +117,14 @@ export class VercelGateway implements GenerationProvider {
    */
   constructor(options: {
     apiKey: string | undefined;
+    fetch?: typeof fetch;
     keyAttached?: boolean;
     keyEnv?: string;
     baseURL?: string;
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
   }) {
     const baseURL = options.baseURL ?? GATEWAY_BASE_URL;
+    this.#fetch = options.fetch;
     this.#keyEnv = options.keyEnv ?? "VERCEL_AI_GATEWAY_API_KEY";
     this.#keyAttached = options.keyAttached === true;
     this.#apiKey = this.#keyAttached || options.apiKey === "" ? undefined : options.apiKey;
@@ -159,7 +162,7 @@ export class VercelGateway implements GenerationProvider {
           baseURL: this.#baseURL,
           fetch: withoutAuthorization,
         })
-      : ai.createGateway({ apiKey: this.#apiKey, baseURL: this.#baseURL });
+      : ai.createGateway({ apiKey: this.#apiKey, baseURL: this.#baseURL, fetch: this.#fetch });
     return { gateway: this.#gateway, ai };
   }
 

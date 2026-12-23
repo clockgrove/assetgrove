@@ -1,3 +1,4 @@
+import { callMedia } from "./make-call.ts";
 import { modelDeclarationRecord } from "./model-declarations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
@@ -969,7 +970,7 @@ export class Caller {
         ...(languageImage !== undefined && { languageImage }),
         ...(parts !== undefined && { parts }),
       }),
-      (provider, request) => provider.generateImage(request),
+      (provider, request) => callMedia(provider, "image", request),
       output?.keyed,
       undefined,
       styleSent,
@@ -1090,11 +1091,7 @@ export class Caller {
           inputAudio: inputs.map((i) => ({ mediaType: i.mediaType, bytes: i.bytes })),
         }),
       }),
-      (provider, request) => {
-        const generate = provider.generateAudio?.bind(provider);
-        if (!generate) throw new ProviderError(`the provider cannot make audio (${operation})`);
-        return generate(request);
-      },
+      (provider, request) => callMedia(provider, "audio", request, operation),
       keyed,
       undefined,
       undefined,
@@ -1317,7 +1314,7 @@ export class Caller {
         ...(options?.json && { json: true as const }),
         ...(maxOutputTokens !== undefined && { maxOutputTokens }),
       }),
-      (provider, request) => provider.analyzeImages(request),
+      (provider, request) => callMedia(provider, "vision", request),
       undefined,
       options?.accept && ((answer) => options.accept!(answer.text)),
       undefined,

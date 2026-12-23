@@ -537,6 +537,34 @@ export function embedDigitalSourceType(
 ): Uint8Array {
   if (value === "undeclared") return bytes;
   const models = options.models;
+  if (mediaType === "model/gltf-binary") return markGlb(bytes, value, options);
+  if (mediaType === "model/gltf+json")
+    return Buffer.from(
+      `${JSON.stringify(markGltf(parseMarkableGltf(Buffer.from(bytes).toString("utf8")), value, models, options.callsSha256))}\n`,
+    );
+  if (mediaType === "image/ktx2") {
+    // The container's key-value data holds the XMP packet under `XMP`; ktx-parse is the only
+    // maintained reader and writer (docs/decisions.md).
+    const container = readKtx2(bytes);
+    const previous = ktx2Xmp(container.keyValue[ktx2Key]);
+    const packet = xmp(value, previous, options);
+    if (previous === packet) return bytes;
+    container.keyValue[ktx2Key] = packet;
+    container.keyValue["KTXwriter"] ??= "assetgrove";
+    return writeKtx2Container(container);
+  }
+  return markMedia(bytes, mediaType, value, options);
+}
+
+/** The generation library needs only the image and sound writers. */
+export function markMedia(
+  bytes: Uint8Array,
+  mediaType: string,
+  value: DigitalSourceType,
+  options: MarkOptions = {},
+): Uint8Array {
+  if (value === "undeclared") return bytes;
+  const models = options.models;
   if (mediaType === "image/png") {
     const chunks = pngChunks(bytes);
     const previous = chunks.map(pngXmp).find((s) => s !== undefined);
@@ -570,22 +598,6 @@ export function embedDigitalSourceType(
     header.write("RIFF");
     header.writeUInt32LE(payload.length, 4);
     return Buffer.concat([header, payload]);
-  }
-  if (mediaType === "model/gltf-binary") return markGlb(bytes, value, options);
-  if (mediaType === "model/gltf+json")
-    return Buffer.from(
-      `${JSON.stringify(markGltf(parseMarkableGltf(Buffer.from(bytes).toString("utf8")), value, models, options.callsSha256))}\n`,
-    );
-  if (mediaType === "image/ktx2") {
-    // The container's key-value data holds the XMP packet under `XMP`; ktx-parse is the only
-    // maintained reader and writer (docs/decisions.md).
-    const container = readKtx2(bytes);
-    const previous = ktx2Xmp(container.keyValue[ktx2Key]);
-    const packet = xmp(value, previous, options);
-    if (previous === packet) return bytes;
-    container.keyValue[ktx2Key] = packet;
-    container.keyValue["KTXwriter"] ??= "assetgrove";
-    return writeKtx2Container(container);
   }
   if (mediaType === "audio/wav") {
     // The XMP packet lives in the `_PMX` chunk (Adobe's XMP chunk for WAV).
