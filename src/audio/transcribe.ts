@@ -57,7 +57,11 @@ export async function localTranscript(pcm: Float64Array, modelsDir = "models") {
   const current = recognizer;
   try {
     const reader = await current.ready;
-    const result = await reader.transcribe({ samples: Float32Array.from(pcm), sampleRate: 16000 });
+    // Give the voice detector quiet context so it does not clip words at the boundaries.
+    const padding = 4800; // 300 ms at 16 kHz
+    const samples = new Float32Array(pcm.length + 2 * padding);
+    samples.set(pcm, padding);
+    const result = await reader.transcribe({ samples, sampleRate: 16000 });
     return result.warnings.length
       ? ""
       : result.segments
