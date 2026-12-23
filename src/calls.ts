@@ -1,4 +1,5 @@
-import { speechForecastUsd, voiceSchema } from "./speech.ts";
+import { speechPrice } from "./audio/speech-price.ts";
+import { voiceSchema } from "./speech.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { modelDeclarationRecord } from "./model-declarations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1006,10 +1007,8 @@ export class Caller {
 
   async speech(prompt: string, requested: import("./make.ts").Voice): Promise<ImageInput> {
     const route = this.route("speech");
-    const gateway = route.speechGateway;
     const voice = voiceSchema.parse(requested);
-    const forecast = gateway && speechForecastUsd({ gateway, model: route.model }, prompt, voice);
-    if (forecast === undefined) throw new InputError("invalid stock speech request");
+    const forecast = speechPrice(route, prompt, voice);
     const request = { model: route.model, prompt, voice };
     const { result } = await this.record(
       "audio",

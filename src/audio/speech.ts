@@ -3,7 +3,8 @@ import { InputError } from "../errors.ts";
 import type { Generator } from "../generators/generator.ts";
 import { CORE_PROFILE_SCHEMA } from "../generators/spec-schema.ts";
 import type { Route } from "../routes.ts";
-import { speechForecastUsd, voiceSchema } from "../speech.ts";
+import { speechPrice } from "./speech-price.ts";
+import { voiceSchema } from "../speech.ts";
 import type { AssetSpec } from "../types.ts";
 import { AUDIO_CHECKS } from "./checks.ts";
 import { decodeAudio } from "./engine.ts";
@@ -45,9 +46,7 @@ function audition(spec: AssetSpec, route: Route | undefined) {
   if (new Set(voices.map((v) => v.id)).size !== voices.length)
     throw new InputError("each stock voice may audition once");
   return voices.map((voice) => {
-    const estimatedCostUsd = speechForecastUsd({ gateway, model: modelId }, transcript, voice);
-    if (estimatedCostUsd === undefined)
-      throw new InputError("unsupported stock voice, settings or transcript length");
+    const estimatedCostUsd = speechPrice(route, transcript, voice);
     return { cast: { providerId, gateway, modelId, voice }, transcript, estimatedCostUsd };
   });
 }

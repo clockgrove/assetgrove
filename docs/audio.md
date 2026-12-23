@@ -1,6 +1,32 @@
 # Audio hand-off
 
-`pick` of an `sfx`, `ambience` or `music` candidate, and `library adopt` of a hand-edited WAV master, write the fields below into the hand-off's `output`. Profile templates read them (`{{output.loop}}`, `{{output.renditions}}`). The profile's renditions are written beside the master, and the Godot pack's `godot:audio` preset writes the Godot files from it ([handoff.md](handoff.md#godot)). The kinds' specs and checks are in [target-profile.md](target-profile.md#audio).
+`pick` of an `sfx`, `ambience`, `music` or `speech` candidate, and `library adopt` of a hand-edited WAV master, write the fields below into the hand-off's `output`. Profile templates read them (`{{output.loop}}`, `{{output.renditions}}`). The profile's renditions are written beside the master, and the Godot pack's `godot:audio` preset writes the Godot files from it ([handoff.md](handoff.md#godot)). The kinds' specs and checks are in [target-profile.md](target-profile.md#audio).
+
+## Cast a voice
+
+Set `routes.speech` in developer settings with your provider ID, model, `estimatedCostUsd` ceiling, provider terms and output grant. Use the [Make stock voices and prices](../packages/assetgrove-make/README.md) for that gateway. For example, use `openai/tts-1` on the Vercel AI Gateway with a $0.07 ceiling. The profile needs `audio.loudness`. Speech defaults to mono and uses integrated loudness, with optional `audio.loudness.speech` overrides.
+
+Save this audition as `voices.json`.
+
+```json
+{
+  "kind": "speech",
+  "assetId": "guide",
+  "transcript": "Look up.\nCan you see the moon?",
+  "voices": [
+    { "id": "echo", "settings": { "speed": 1.1 } },
+    { "id": "nova", "settings": {} }
+  ]
+}
+```
+
+Run `assetgrove stage --spec voices.json --bible BIBLE.md --profile profile.json --dry-run` to see the total, including policy checks. Omit `--dry-run` to stage one WAV per voice in list order. Listen to the staged files. To select the second, run `assetgrove pick --run <runDir> --candidate c2 --target <project>`.
+
+### Keep the pick
+
+In the speech profile’s manifest template, include `"cast": "{{output.cast}}"` and `"transcript": "{{output.transcript}}"`. The cast carries the settings provider ID, gateway, model ID and voice with its resolved speed. Keep it with the character.
+
+Stage a new asset ID and transcript with `"cast"` copied from the manifest in place of `"voices"`. A changed route is refused. In Make, pass `kind: "speech"`, the transcript as `prompt`, `voice: cast.voice` and `route: { gateway: cast.gateway, model: cast.modelId, maxCostUsd }`. No sample, cloning option or direction is accepted.
 
 ## Contract
 
