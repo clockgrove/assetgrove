@@ -194,3 +194,36 @@ test("Cloudflare speaks with the selected speaker, logging off and no invented r
     },
   });
 });
+
+test("an unusable speech WAV keeps the charge and request ID without returning provider bytes", async () => {
+  const result = await make(line, {
+    ...ctx,
+    provider: async () => ({
+      requestId: "bad",
+      costUsd: 0.001,
+      media: { mediaType: "audio/wav", bytes: new Uint8Array() },
+    }),
+  });
+  assert.deepEqual(result, { ok: false, error: "output", requestId: "bad", costUsd: 0.001 });
+});
+
+test("Aura refuses a voice from another gateway or a speed it cannot reproduce", async () => {
+  const route = { ...line.route, gateway: "cloudflare", model: "@cf/deepgram/aura-2-en" } as const;
+  for (const voice of [
+    { id: "aura-2-luna-en", settings: {} },
+    { id: "luna", settings: { speed: 1.25 } },
+  ]) {
+    assert.deepEqual(
+      await make(
+        { ...line, route, voice },
+        {
+          ...ctx,
+          fetch: async () => {
+            throw new Error();
+          },
+        },
+      ),
+      { ok: false, error: "invalid", costUsd: 0 },
+    );
+  }
+});

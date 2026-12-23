@@ -185,7 +185,7 @@ export class VercelGateway implements GenerationProvider {
 
   async generateSpeech({ model, prompt, voice }: SpeechRequest): Promise<AudioResult> {
     // Call the SDK model directly. The higher-level helper logs provider warnings globally.
-    const result = await this.#guard("speech", (gateway) =>
+    const result = await this.#guard("speech", async (gateway) =>
       gateway.speechModel(model).doGenerate({
         text: prompt,
         voice: voice.id,
