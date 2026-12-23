@@ -205,6 +205,7 @@ export interface AudioInputFile {
 }
 
 export interface AudioResult extends ProviderResult {
+  speechMarks?: import("../make.ts").SpeechMarks;
   /** The audio file, which core accepts only as a WAV or an MP3. */
   audio: ImageInput;
 }

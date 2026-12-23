@@ -1,3 +1,4 @@
+import type { SpeechMarks, SpeechTiming } from "../make.ts";
 import type { AudioItem } from "./engine.ts";
 /** The floor, dBFS, below which a sample is silence: the `trim-silence` default. */
 const SILENCE_FLOOR_DB = -60;
@@ -24,10 +25,33 @@ export function alignSpeech(
   audio: Pick<AudioItem, "sampleRate" | "channels">,
   words: string,
   offset = 0,
-) {
+  marks?: SpeechMarks,
+): SpeechTiming {
   const { lead, trail, frames } = silentEdges(audio);
   if (lead === frames) throw new Error("silent speech");
   const rate = audio.sampleRate;
+  if (marks) {
+    const compact = (s: string) => s.replace(/\s/gu, "");
+    if (
+      !["phrase", "word"].includes(marks.unit) ||
+      compact(marks.segments.map((s) => s.words).join("")) !== compact(words)
+    )
+      throw new Error("speech marks do not match the transcript");
+    let prior = 0;
+    const segments = marks.segments.map(({ words, start, end }) => {
+      if (!words.trim() || !(prior <= start && start < end && end <= frames / rate))
+        throw new Error("invalid speech marks");
+      prior = end;
+      return { words, start: offset + start, end: offset + end };
+    });
+    return {
+      source: "provider",
+      unit: marks.unit,
+      start: segments[0]!.start,
+      end: segments.at(-1)!.end,
+      segments,
+    };
+  }
   const at = (frame: number) => offset + frame / rate;
   const start = at(lead),
     end = at(frames - trail);

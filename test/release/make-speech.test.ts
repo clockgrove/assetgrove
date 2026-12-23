@@ -249,9 +249,9 @@ const response = { requestId: "turn", media: { bytes, mediaType: "audio/wav" }, 
 
 test("delivery reaches the speech SDK separately and unsupported routes refuse before spending", async () => {
   const posts: Request[] = [];
-  const context = {
+  const context: Context = {
     ...ctx,
-    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+    fetch: async (input, init) => {
       posts.push(new Request(input, init));
       return Response.json({ audio: Buffer.from(bytes).toString("base64") });
     },
@@ -363,4 +363,28 @@ test("conversation preflights every turn and stops on cancellation with unknown 
     costUsd: "unknown",
   });
   assert.equal(calls, 1);
+});
+
+test("provider word marks take precedence and must fit the recording", async () => {
+  const segments = [
+    { words: "Stop.", start: 0, end: 1 / 24000 },
+    { words: "Wait.", start: 2 / 24000, end: 3 / 24000 },
+  ];
+  const speechMarks = { unit: "word" as const, segments };
+  const context = { ...ctx, provider: async () => ({ ...response, speechMarks }) };
+  const result = await make(line, context);
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.timing, {
+    ...speechMarks,
+    source: "provider",
+    start: 0,
+    end: 3 / 24000,
+  });
+  segments[1]!.end = 1;
+  assert.deepEqual(await make(line, context), {
+    ok: false,
+    error: "output",
+    costUsd: 0.001,
+    requestId: "turn",
+  });
 });

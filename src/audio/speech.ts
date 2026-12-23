@@ -128,9 +128,11 @@ export const speechGenerator: Generator = {
   },
   async generate({ spec, profile, index, call }) {
     const turns = candidates(spec, call.route("speech"))[index]!;
-    const clips = [];
+    const clips: AudioItem[] = [];
+    const marks: (import("../make.ts").SpeechMarks | undefined)[] = [];
     for (const turn of turns) {
       const wav = await call.speech(turn.transcript, turn.cast.voice, turn.options);
+      marks.push(wav.speechMarks);
       clips.push(decodeAudio(wav.bytes, spec.assetId));
     }
     const source = joinTurns(clips);
@@ -149,6 +151,7 @@ export const speechGenerator: Generator = {
         },
         transcript,
         from / master.sampleRate,
+        marks[i],
       );
       return {
         cast,

@@ -71,7 +71,7 @@ const result = await speakConversation([
 ], context);
 ```
 
-Play the returned clips in order. Each includes speaker, words, provenance, offset and timing. Single speech results also include timing. Times are seconds from playback start, with exclusive ends. Stock routes have no word marks. Local alignment (`source: "aligned"`, `unit: "phrase"`) measures audible edges and splits segments when pauses match punctuation or line breaks.
+Play the returned clips in order. Each includes speaker, words, provenance, offset and timing. Single speech results also include timing. Times are seconds from playback start, with exclusive ends. Replacement providers can return `speechMarks` with `unit` (word or phrase) and ordered `segments` containing words, start and end. These give `source: "provider"`. Stock routes have no word marks. Local alignment (`source: "aligned"`, `unit: "phrase"`) measures audible edges and splits segments when pauses match punctuation or line breaks.
 
 ## Routes and limits
 

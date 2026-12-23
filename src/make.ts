@@ -81,6 +81,7 @@ export interface PreparedCall {
   maxOutputTokens?: number;
 }
 export interface Answer {
+  speechMarks?: SpeechMarks;
   requestId: string;
   requestIdSource?: "provider" | "local";
   costUsd?: number;
@@ -224,12 +225,14 @@ export interface SpeechCast {
   voice: Voice;
   auditionedLanguages: string[];
 }
-export interface SpeechTiming {
-  source: "aligned" | "provider";
+export interface SpeechMarks {
   unit: "word" | "phrase";
+  segments: { words: string; start: number; end: number }[];
+}
+export interface SpeechTiming extends SpeechMarks {
+  source: "aligned" | "provider";
   start: number;
   end: number;
-  segments: { words: string; start: number; end: number }[];
 }
 export interface SpeechMedia extends Media {
   cast: SpeechCast;
@@ -253,7 +256,7 @@ function prepareSpeech(request: Request) {
   if (!parsed.success) return invalid;
   const { auditionedLanguages, ...line } = parsed.data;
   const feature = unsupported(line.route, line);
-  if (feature) return { ...invalid, unsupported: feature };
+  if (feature) return { ...invalid, unsupported: feature } satisfies Failure;
   const forecast = speechForecastUsd(line.route, line.prompt, line.voice, line.route.maxCostUsd);
   if (forecast === undefined) return invalid;
   if (line.route.maxCostUsd <= 0 || forecast > line.route.maxCostUsd) return overCap;
@@ -271,13 +274,13 @@ function speak(
   offset = 0,
 ): Promise<Result<SpeechMedia>> {
   const { line, cast } = prepared;
-  return run({ ...line, operation: "audio" }, ctx, [], ({ media }) => {
+  return run({ ...line, operation: "audio" }, ctx, [], ({ media, speechMarks }) => {
     if (media?.mediaType !== "audio/wav") throw new Error("expected speech WAV");
     const samples = decodeAudio(media.bytes);
     return {
       cast,
       ...languageWarning(line.language, cast.auditionedLanguages),
-      timing: alignSpeech(samples, line.prompt, offset),
+      timing: alignSpeech(samples, line.prompt, offset, speechMarks),
       durationS: frameCount(samples) / samples.sampleRate,
       mediaType: media.mediaType,
       bytes: markMedia(encodeWav(samples), media.mediaType, DIGITAL_SOURCE_TYPES.generated, {

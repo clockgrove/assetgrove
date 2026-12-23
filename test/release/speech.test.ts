@@ -236,3 +236,18 @@ test("stage directs cast lines under one cap and times the mastered conversation
   assert.ok(a.timing.end <= b.timing.start && b.timing.start >= 0.3);
   assert.equal(candidate.fields.audio.frames, 13230 + 66150);
 });
+
+test("stage refuses a later unsupported delivery before any spend", async () => {
+  const { args } = await project();
+  const lines = voices.map((voice, i) => ({
+    speaker: String(i),
+    transcript,
+    cast: { voice, providerId: "scripted", modelId: model, gateway: "vercel" },
+    ...(i && { delivery: "afraid" }),
+  }));
+  const before = await readFile(ledgerPath, "utf8").catch(() => "");
+  const result = await cli(await args({ kind: "speech", assetId: "dialogue", lines }));
+  assert.equal(result.code, 2, result.stdout + result.stderr);
+  assert.equal(doc(result)["error"].code, "invalid_input");
+  assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
+});
