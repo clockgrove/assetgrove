@@ -137,13 +137,13 @@ export async function makeWeather(
       results.push({ name, failed: "size", width, height });
       continue;
     }
-    restoreWords(before, edited, words);
     const drift = layoutDrift(before, edited);
     if (drift > MAX_LAYOUT_DRIFT) {
       errors.push(name + ": layout drift " + drift);
       results.push({ name, failed: "layout", drift });
       continue;
     }
+    restoreWords(before, edited, words);
     const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
     const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
     const calls = caller.records;
