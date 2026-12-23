@@ -234,3 +234,27 @@ The encoder is [ktx2-encoder](decisions.md#ktx2-textures-basis-universal-through
 ## Writer
 
 The atlas writers are hand-written ([decisions.md](decisions.md#atlas-writers-are-hand-written)).
+
+## Portable style recipes
+
+Add this top-level field to the [target profile](target-profile.md) before picking. Use public words that describe the look used for the set. Omit the field to skip this export.
+
+```json
+{
+  "styleRecipe": { "name": "woods", "style": "Muted greens, dry brush on paper" }
+}
+```
+
+A pick writes `style-recipes/woods.json` under the target. A batch groups entries by target and name, with one style and library root per group. Use lowercase letters, digits and interior or trailing hyphens in the name. The last member writes the snapshot. A later hand-off with the same name replaces it. Submit the whole set together.
+
+### Reading version 1
+
+Parse JSON and require `format` equal to `assetgrove-style-recipe/1`. The [JSON Schema](style-recipe.schema.json) defines the fields. Their names, types, meanings, path base and hash algorithm stay stable within version 1. Ignore unfamiliar optional fields. Breaking changes get a new version.
+
+- `name` identifies the set. Each entry in `files` gives the library ID in `name`, the media `path`, the review `state` after any pick-time approval and the recorded image `calls` in order. Review or storage changes do not update old exports. Regenerate before sharing.
+- Choose a call. Use its `route` and `model` with your own provider credentials. Append a new subject to `style` for the prompt. Apply the recorded `settings` when present, including seed, requested output options, per-call pixel dimensions and tiling axes. If present, load `settings.palette` by path and verify its hash like a reference.
+- Read `references` in order. Resolve every `path` from the target root using slash separators. Verify each source file against its lowercase hexadecimal `sha256` before stripping metadata or sending pictures. A call can have no pictures. An imported file can have no calls.
+
+### Public data
+
+The export omits private and local cards, raw prompts, arbitrary provider options and pictures or palettes that cannot be verified in the target. The writer tries recorded paths from the target root and then from the standard bible directory (`.assetgrove/art-direction`). Keep style words free of secrets and paths. Slashes and backslashes are refused. Review the snapshot and picture rights before sharing.

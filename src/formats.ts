@@ -10,6 +10,7 @@ export const FORMAT_VERSIONS = {
   "style-bible": 1,
   "style-preset": 1,
   recipe: 1,
+  "style-recipe": 1,
   settings: 2,
   blocklist: 1,
   delivery: 1,

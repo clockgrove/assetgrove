@@ -5,7 +5,13 @@ import { digestOf, gateOf, requireConfirmation } from "../confirm/index.ts";
 import type { KindRequest } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { checkTrackedKeys } from "../guard.ts";
-import { checkBatchWrites, checkBatchPaths, preparePick, realOf } from "../handoff.ts";
+import {
+  groupStyleSets,
+  checkBatchWrites,
+  checkBatchPaths,
+  preparePick,
+  realOf,
+} from "../handoff.ts";
 import { ProfileChangedError, readCurrentProfile } from "../handoff/current-profile.ts";
 import type { BatchCollision, PickResult, PreparedPick } from "../handoff.ts";
 import {
@@ -477,6 +483,7 @@ async function finishBatch(
   const preparedWrites = prepared.map((p) => (p.turnaround ? undefined : p.pick.prepared));
   const writer = shareAtlasPages(preparedWrites, targets);
   shareLayerFiles(preparedWrites, targets);
+  groupStyleSets(preparedWrites, writer);
   const collision = checkBatchWrites(
     prepared.flatMap((p, index) => (p.turnaround ? [] : [{ index, write: p.pick.prepared }])),
   );

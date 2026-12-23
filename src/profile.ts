@@ -41,6 +41,16 @@ const profileSchema = z.strictObject({
   license: z.string().optional(),
   acceptedLicenses: z.array(z.string()).optional(),
   style: section.optional(),
+  styleRecipe: z
+    .strictObject({
+      name: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+      style: z
+        .string()
+        .trim()
+        .min(1)
+        .regex(/^[^/\\]+$/),
+    })
+    .optional(),
   values: section.optional(),
   frames: section.optional(),
   pieceDisplay: z

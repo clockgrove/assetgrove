@@ -80,7 +80,13 @@ import {
 import { sha256 } from "./request.ts";
 import { isInside } from "./settings.ts";
 import { renderString, setPath, TemplateValueError } from "./template.ts";
-import { SharedPages, shareAtlasPages, shareLayerFiles } from "./handoff/shared-pages.ts";
+import { styleSnapshot } from "./handoff/style-recipe.ts";
+import {
+  writeOrder,
+  SharedPages,
+  shareAtlasPages,
+  shareLayerFiles,
+} from "./handoff/shared-pages.ts";
 import { pickProfile } from "./handoff/current-profile.ts";
 import type { CurrentProfile } from "./handoff/current-profile.ts";
 import { acquireLibraryLock, waitForLock, LOCK_FILE } from "./runs/lock.ts";
@@ -374,6 +380,7 @@ export function checkPreparedWrites(prepared: readonly PreparedTargetWrite[]): v
   sameFile(
     prepared.flatMap((p) => [
       ...p.writes.map(([path]) => path),
+      ...(p.styleSet ? [p.styleSet.path] : []),
       ...p.obsoleteCredentials.keys(),
       ...libraryFiles(p.library),
     ]),
@@ -399,7 +406,11 @@ export function checkBatchWrites(
   return checkBatchPaths(
     prepared.map(({ index, write }) => ({
       index,
-      paths: [...write.writes.map(([p]) => p), ...libraryFiles(write.library)],
+      paths: [
+        ...write.writes.map(([p]) => p),
+        ...(write.styleSet ? [write.styleSet.path] : []),
+        ...libraryFiles(write.library),
+      ],
     })),
   );
 }
@@ -631,6 +642,7 @@ export interface PreparedTargetWrite {
   manifestPath: string;
   provenancePath?: string;
   writes: Array<[string, Uint8Array | string]>;
+  styleSet?: { path: string; members: PreparedTargetWrite[] };
   validatorStep?: CommandStep;
   /** The library write, checked. */
   library: LibraryPlan;
@@ -817,6 +829,7 @@ export async function prepareSharedWrites(
   const targets = prepared.map((p) => resolve(p.targetDir));
   const writer = shareAtlasPages(prepared, targets);
   shareLayerFiles(prepared, targets);
+  groupStyleSets(prepared, writer);
   if (prepared.length > 1) checkPreparedWrites(prepared);
   for (const item of prepared)
     item.ruleFindings = await checkLibraryRules(
@@ -825,6 +838,43 @@ export async function prepareSharedWrites(
       item.write.profile.rules,
     );
   return { prepared, writer };
+}
+
+/** Only the last commit in a set can read every member's written card. */
+export function groupStyleSets(
+  entries: readonly (PreparedTargetWrite | undefined)[],
+  writer: readonly number[],
+) {
+  if (!entries.some((p) => p?.write.profile.styleRecipe)) return;
+  const sets = new Map<string, PreparedTargetWrite[]>();
+  for (const i of writeOrder(writer)) {
+    const p = entries[i];
+    if (!p) continue;
+    delete p.styleSet;
+    const recipe = p.write.profile.styleRecipe;
+    if (!recipe) continue;
+    const path = recipeDestination(p.guard, recipe.name);
+    const members = sets.get(path) ?? [];
+    const first = members[0];
+    if (
+      first &&
+      (first.write.profile.styleRecipe?.style !== recipe.style ||
+        first.library.config.root !== p.library.config.root)
+    )
+      throw new InputError("a style set needs one style and library root");
+    members.push(p);
+    sets.set(path, members);
+  }
+  for (const [path, members] of sets) {
+    const last = members.at(-1)!;
+    sameFile([
+      path,
+      ...last.writes.map(([file]) => file),
+      ...last.obsoleteCredentials.keys(),
+      ...libraryFiles(last.library),
+    ]);
+    last.styleSet = { path, members };
+  }
 }
 
 /** The hand-offs of each asset, by target and spec `assetId`, in order. */
@@ -1053,6 +1103,14 @@ function binarySidecar({ mediaType }: { mediaType: string }): boolean {
   );
 }
 
+function recipeDestination(guard: TargetGuard, name: string): string {
+  const rel = `style-recipes/${name}.json`;
+  checkWrites([rel]);
+  const path = targetPath(guard, rel);
+  checkDestination(path);
+  return path;
+}
+
 function checkDestination(path: string): void {
   if (existsSync(path) && !statSync(path).isFile())
     throw new InputError(`the destination ${path} is not a file`);
@@ -1126,6 +1184,7 @@ export async function preflightPick(
     resolveProgram(template[0], targetDir);
     commandIdentity("validator", template, targetDir);
   }
+  const recipe = profile.styleRecipe && recipeDestination(guard, profile.styleRecipe.name);
   let common: string[] | undefined;
   let failure: unknown;
   for (const candidate of candidates) {
@@ -1224,7 +1283,7 @@ export async function preflightPick(
       paths.push(cardPath, reviewPath);
     }
     for (const path of paths) checkDestination(path);
-    sameFile(paths);
+    sameFile(recipe ? [...paths, recipe] : paths);
     if (media === undefined) requireWorkTree(targetDir);
     else requireLfsMedia(binary.map((rel) => targetPath(guard, rel)));
     if (
@@ -1812,9 +1871,7 @@ function credentialSigner(
 export async function commitTargetWrite(prepared: PreparedTargetWrite): Promise<TargetWriteResult> {
   const lock = acquireLibraryLock(prepared.library.config.root, prepared.gate.settings.stateDir);
   try {
-    const result = await commitLocked(prepared);
-    await prepared.write.underLock?.after?.(prepared.library, result);
-    return result;
+    return await commitLocked(prepared);
   } finally {
     lock.release();
   }
@@ -1885,6 +1942,23 @@ async function commitLocked(prepared: PreparedTargetWrite): Promise<TargetWriteR
   if (adopting && result.validator?.accepted === false) {
     const failed = await journal.restore();
     if (failed.length > 0) result.notRestored = failed;
+  }
+  // A pick-time approval changes the card the last member is about to publish.
+  await prepared.write.underLock?.after?.(prepared.library, result);
+  if (prepared.styleSet && result.library) {
+    const {
+      targetDir,
+      guard,
+      styleSet: { path, members },
+    } = prepared;
+    try {
+      const rel = relativeRecordPath(targetDir, path);
+      const text = await styleSnapshot(members, (file) => targetPath(guard, file));
+      await journal.write(targetPath(guard, rel), text);
+      result.files.push(rel);
+    } catch (error) {
+      throw await undone(journal, error);
+    }
   }
   return result;
 }

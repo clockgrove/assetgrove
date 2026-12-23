@@ -227,6 +227,7 @@ export interface UnreadableRecord {
 export function scanLibrary(
   root: string,
   onReview?: (id: string, dir: string) => void,
+  { strict = false } = {},
 ): { cards: FoundCard[]; unreadable: UnreadableRecord[] } {
   const found: FoundCard[] = [];
   const unreadable: UnreadableRecord[] = [];
@@ -234,7 +235,8 @@ export function scanLibrary(
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
+    } catch (cause) {
+      if (strict) throw new InputError(`cannot scan library at ${dir}`, { cause });
       return;
     }
     for (const entry of entries) {
@@ -251,7 +253,8 @@ export function scanLibrary(
       let text: string;
       try {
         text = readFileSync(path, "utf8");
-      } catch {
+      } catch (cause) {
+        if (strict) throw new InputError(`cannot scan library at ${path}`, { cause });
         continue;
       }
       const id = entry.name.slice(0, -".md".length);

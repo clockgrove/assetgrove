@@ -310,7 +310,7 @@ An undefined manifest or layout value exits 2 `invalid_input`, named in `error.t
 `pick` and `pick --batch` compare the target's current profile (`--profile`, else `<target>/.assetgrove/profile.json`) with the run's snapshot:
 
 - No difference, or no current profile: the snapshot is used.
-- Only `manifest`, `layout`, `kinds.<kind>.layout` or `validator` differ: the current profile is used, and provenance records `currentProfile: { path?, sha256, fields }`. The QA verdict stays the staged one.
+- Only `manifest`, `layout`, `kinds.<kind>.layout`, `styleRecipe` or `validator` differ: the current profile is used, and provenance records `currentProfile: { path?, sha256, fields }`. The QA verdict stays the staged one.
 - Anything else differs: exit 2 `plan_changed` before any write, naming each field. Stage again or restore them.
 
 ### Hand-off shape
