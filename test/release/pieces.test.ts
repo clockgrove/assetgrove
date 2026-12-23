@@ -20,6 +20,7 @@ import {
   setPixel,
 } from "../../src/image/raster.ts";
 import { readRun } from "../../src/loop.ts";
+import { newCard, writeCard } from "../../src/library/card.ts";
 import { gridFor } from "../../src/sheet/pieces.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
@@ -472,4 +473,39 @@ test("restyling refuses changed picks and incompatible frames before drawing", a
   await writeFile(input.profile, JSON.stringify(profile));
   await writeFile(join(targetDir, "assets", ids[0] + ".png"), encodePng(createRaster(32, 32)));
   assert.equal((await plan()).code, 2);
+});
+
+test("restylePalette checks the library painting's reference permission before drawing", async () => {
+  const { args, targetDir } = await setup();
+  const original = await cli(args);
+  assert.equal(original.code, 0, original.stderr + original.stdout);
+  const pick = await cli(["pick", "--batch", JSON.parse(original.stdout).batch, "--json"]);
+  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+  const dir = join(targetDir, "assets");
+  const resource = "painting.png";
+  const palette = join(dir, resource);
+  await writeFile(palette, Buffer.from(sheet([30]), "base64"));
+  for (const reference of ["yes", "no", "not-stated"]) {
+    const card = newCard(
+      { title: "Sky", body: "" },
+      {
+        type: "Game Asset",
+        format: "assetgrove-card/1",
+        resource,
+        origin: {
+          kind: "third-party",
+          terms: {
+            commercial: "yes",
+            modification: "yes",
+            redistribution: "no",
+            reference,
+            wording: "Synthetic terms",
+          },
+        },
+      },
+    );
+    await writeFile(join(dir, "sky.md"), writeCard(card));
+    const plan = await cli([...args, "--restyle", "--palette", palette, "--dry-run"]);
+    assert.equal(plan.code, reference === "yes" ? 0 : 2, plan.stdout + plan.stderr);
+  }
 });
