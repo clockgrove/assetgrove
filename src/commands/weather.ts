@@ -107,7 +107,16 @@ export async function makeWeather(
   ctx: RunContext,
 ) {
   const { source, versions, before, references, words } = set;
-  const results = [];
+  const results: {
+    name: string;
+    asset?: string;
+    drift?: number;
+    runDir?: string;
+    failed?: string;
+    review?: string;
+    width?: number;
+    height?: number;
+  }[] = [];
   const batch = [];
   const errors: string[] = [];
   for (const [index, { name, asset, description }] of set.selected.entries()) {
@@ -144,11 +153,8 @@ export async function makeWeather(
       continue;
     }
     const drift = layoutDrift(before, edited);
-    if (drift > MAX_LAYOUT_DRIFT) {
-      errors.push(name + ": layout drift " + drift);
-      results.push({ name, failed: "layout", drift });
-      continue;
-    }
+    // Snow or hard shadows can score like a moved scene, so a person decides from the picture.
+    const moved = drift > MAX_LAYOUT_DRIFT;
     restoreWords(before, edited, words);
     const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
     const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
@@ -213,13 +219,19 @@ export async function makeWeather(
           fields: { ...candidate.fields, weatherSet: provenance.weatherSet },
           provenance,
           reasons: [
-            { check: "layout", source: "deterministic", passed: true, reason: "drift " + drift },
+            {
+              check: "layout",
+              source: "deterministic",
+              passed: !moved,
+              reason: "drift " + drift,
+              ...(moved && { shadow: true }),
+            },
           ],
         },
       ],
     });
-    batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
-    results.push({ name, asset, drift, runDir });
+    if (!moved) batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
+    results.push({ name, asset, drift, runDir, ...(moved && { review: "layout" }) });
   }
   const fields = {
     runDir: dir,
@@ -234,16 +246,22 @@ export async function makeWeather(
   const pickFile = join(dir, "pick.json");
   if (batch.length) await writeFile(pickFile, JSON.stringify(batch, null, 2) + "\n");
   const human = [
-    ...results.flatMap((r) => (r.runDir ? [r.name + ": " + r.runDir] : [])),
+    ...results.flatMap((r) =>
+      r.runDir
+        ? [
+            `${r.name}: ${r.runDir}${r.review ? " (the layout may have moved: look, then pick it on its own)" : ""}`,
+          ]
+        : [],
+    ),
     ...errors,
     ...(batch.length ? ["Pick batch: " + pickFile] : []),
   ].join("\n");
-  if (!batch.length)
+  if (!results.some((r) => r.runDir))
     return refusal(
       results.every((r) => r.failed === "edit") ? "provider_error" : "qa_found_nothing",
       errors.join("\n"),
       fields,
       human,
     );
-  return { exitCode: 0, fields: { ...fields, pickFile }, human };
+  return { exitCode: 0, fields: { ...fields, ...(batch.length && { pickFile }) }, human };
 }
