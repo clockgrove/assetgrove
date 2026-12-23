@@ -20,27 +20,9 @@ export function checkStripSize(frame: Size, count: number): void {
 
 /** Width and height from a PNG, JPEG, WebP or KTX2 header, without decoding the pixels. */
 export function imageSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+  const raster = rasterSize(bytes);
+  if (raster) return raster;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length >= 24 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-    return { width: view.getUint32(16), height: view.getUint32(20) };
-  }
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    let at = 2;
-    while (at + 8 < bytes.length) {
-      // JPEG permits fill bytes before a marker.
-      if (bytes[at] === 0xff && bytes[at + 1] === 0xff) {
-        at++;
-        continue;
-      }
-      if (bytes[at] !== 0xff) return undefined;
-      const marker = bytes[at + 1]!;
-      const length = view.getUint16(at + 2);
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-        return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
-      }
-      at += 2 + length;
-    }
-  }
   if (bytes.length >= 25 && Buffer.from(bytes.subarray(8, 12)).toString("latin1") === "WEBP") {
     const chunk = Buffer.from(bytes.subarray(12, 16)).toString("latin1");
     if (chunk === "VP8X" && bytes.length >= 30) {
@@ -66,6 +48,32 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
       return { width: ktx.pixelWidth, height: ktx.pixelHeight };
     } catch {
       return undefined;
+    }
+  }
+  return undefined;
+}
+
+/** Only the two raster formats decoded by raster.ts. */
+export function rasterSize(bytes: Uint8Array): Size | undefined {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length >= 24 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let at = 2;
+    while (at + 8 < bytes.length) {
+      // JPEG permits fill bytes before a marker.
+      if (bytes[at] === 0xff && bytes[at + 1] === 0xff) {
+        at++;
+        continue;
+      }
+      if (bytes[at] !== 0xff) return undefined;
+      const marker = bytes[at + 1]!;
+      const length = view.getUint16(at + 2);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
+      }
+      at += 2 + length;
     }
   }
   return undefined;

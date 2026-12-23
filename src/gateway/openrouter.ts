@@ -155,6 +155,7 @@ class OpenRouterHttpError extends Error {
 export class OpenRouterProvider implements GenerationProvider {
   readonly billing: Billing;
   readonly audioParameters = ["durationS"] as const;
+  readonly #quiet: boolean;
   readonly #apiKey: string | undefined;
   /** The entry's `keyAttached`: no key is held or sent; the platform's proxy attaches it. */
   readonly #keyAttached: boolean;
@@ -165,6 +166,7 @@ export class OpenRouterProvider implements GenerationProvider {
 
   constructor(options: {
     apiKey: string | undefined;
+    quiet?: boolean;
     keyAttached?: boolean;
     keyEnv?: string;
     billing?: Omit<Billing, "hosts" | "readLimit" | "callCost">;
@@ -175,6 +177,7 @@ export class OpenRouterProvider implements GenerationProvider {
     this.#streamDeadlineMs = options.streamDeadlineMs ?? STREAM_DEADLINE_MS;
     this.#keyAttached = options.keyAttached === true;
     this.#apiKey = this.#keyAttached ? undefined : options.apiKey || undefined;
+    this.#quiet = options.quiet === true;
     this.#keyEnv = options.keyEnv ?? "OPENROUTER_API_KEY";
     this.#fetch = options.fetch ?? fetch;
     this.billing = {
@@ -374,12 +377,17 @@ export class OpenRouterProvider implements GenerationProvider {
       const mediaType = typeof d["media_type"] === "string" ? d["media_type"] : undefined;
       return [{ mediaType: mediaType ?? sniffMediaType(bytes), bytes }];
     });
+    const ids = requestIdOf(response.headers.get("x-generation-id"), json["id"]);
+    const costs = costOf(json["usage"]);
     if (images.length === 0)
-      throw new ProviderError(`openrouter image: ${req.model} returned no image`);
+      throw new ProviderError(`openrouter image: ${req.model} returned no image`, {
+        ...costs,
+        ...(ids.requestIdSource === "provider" && { requestId: ids.requestId }),
+      });
     return {
       images,
-      ...requestIdOf(response.headers.get("x-generation-id")),
-      ...costOf(json["usage"]),
+      ...ids,
+      ...costs,
       ...tokensOf(json["usage"]),
     };
   }
@@ -403,6 +411,7 @@ export class OpenRouterProvider implements GenerationProvider {
     );
     const result = await this.#guard("vision", () =>
       ai.generateText({
+        ...(this.#quiet && { onWarning: () => {} }),
         model: chat.chatModel(req.model),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,

@@ -1,4 +1,4 @@
-import { checkPixelCount, imageSize, MAX_IMAGE_PIXELS } from "./size.ts";
+import { checkPixelCount, rasterSize, MAX_IMAGE_PIXELS } from "./size.ts";
 import jpeg from "jpeg-js";
 import { constants } from "node:zlib";
 import { PNG } from "pngjs";
@@ -40,7 +40,7 @@ export function setPixel(
  */
 export function decodeImage(bytes: Uint8Array): Raster {
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    checkPixelCount(imageSize(bytes));
+    checkPixelCount(rasterSize(bytes));
     const img = jpeg.decode(Buffer.from(bytes), {
       maxResolutionInMP: MAX_IMAGE_PIXELS / 1e6,
       useTArray: true,
@@ -58,7 +58,7 @@ export function decodePng(bytes: Uint8Array): Raster {
 
 /** As decodePng, with whether the file carries an alpha channel (PNG colour type 4 or 6), as pngjs reads it. */
 export function decodePngWithAlpha(bytes: Uint8Array): { raster: Raster; alpha: boolean } {
-  checkPixelCount(imageSize(bytes));
+  checkPixelCount(rasterSize(bytes));
   const png = PNG.sync.read(Buffer.from(bytes));
   return {
     raster: { width: png.width, height: png.height, data: new Uint8Array(png.data) },

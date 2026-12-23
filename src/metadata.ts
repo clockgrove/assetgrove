@@ -109,6 +109,8 @@ const iptcPrefixes = (xml: string): string[] =>
 /** The IPTC AI-system property carries the model names; the prompt never goes in the mark. */
 const modelProperty = "AISystemUsed";
 export interface MarkOptions {
+  /** Start a fresh source mark for untrusted provider output. */
+  sourceOnly?: boolean;
   /** Model names for IPTC's AISystemUsed. Never a prompt. */
   models?: readonly string[];
   /**
@@ -202,6 +204,7 @@ function replaceProperty(xml: string, name: string, text: string): string | unde
 }
 
 function xmp(value: DigitalSourceType, previous?: string, options: MarkOptions = {}): string {
+  if (options.sourceOnly) return iptcXmp(value);
   return withCallsSha256(iptcXmp(value, previous, options.models), options.callsSha256);
 }
 
@@ -537,6 +540,34 @@ export function embedDigitalSourceType(
 ): Uint8Array {
   if (value === "undeclared") return bytes;
   const models = options.models;
+  if (mediaType === "model/gltf-binary") return markGlb(bytes, value, options);
+  if (mediaType === "model/gltf+json")
+    return Buffer.from(
+      `${JSON.stringify(markGltf(parseMarkableGltf(Buffer.from(bytes).toString("utf8")), value, models, options.callsSha256))}\n`,
+    );
+  if (mediaType === "image/ktx2") {
+    // The container's key-value data holds the XMP packet under `XMP`; ktx-parse is the only
+    // maintained reader and writer (docs/decisions.md).
+    const container = readKtx2(bytes);
+    const previous = ktx2Xmp(container.keyValue[ktx2Key]);
+    const packet = xmp(value, previous, options);
+    if (previous === packet) return bytes;
+    container.keyValue[ktx2Key] = packet;
+    container.keyValue["KTXwriter"] ??= "assetgrove";
+    return writeKtx2Container(container);
+  }
+  return markMedia(bytes, mediaType, value, options);
+}
+
+/** The generation library needs only the image and sound writers. */
+export function markMedia(
+  bytes: Uint8Array,
+  mediaType: string,
+  value: DigitalSourceType,
+  options: MarkOptions = {},
+): Uint8Array {
+  if (value === "undeclared") return bytes;
+  const models = options.models;
   if (mediaType === "image/png") {
     const chunks = pngChunks(bytes);
     const previous = chunks.map(pngXmp).find((s) => s !== undefined);
@@ -571,22 +602,6 @@ export function embedDigitalSourceType(
     header.writeUInt32LE(payload.length, 4);
     return Buffer.concat([header, payload]);
   }
-  if (mediaType === "model/gltf-binary") return markGlb(bytes, value, options);
-  if (mediaType === "model/gltf+json")
-    return Buffer.from(
-      `${JSON.stringify(markGltf(parseMarkableGltf(Buffer.from(bytes).toString("utf8")), value, models, options.callsSha256))}\n`,
-    );
-  if (mediaType === "image/ktx2") {
-    // The container's key-value data holds the XMP packet under `XMP`; ktx-parse is the only
-    // maintained reader and writer (docs/decisions.md).
-    const container = readKtx2(bytes);
-    const previous = ktx2Xmp(container.keyValue[ktx2Key]);
-    const packet = xmp(value, previous, options);
-    if (previous === packet) return bytes;
-    container.keyValue[ktx2Key] = packet;
-    container.keyValue["KTXwriter"] ??= "assetgrove";
-    return writeKtx2Container(container);
-  }
   if (mediaType === "audio/wav") {
     // The XMP packet lives in the `_PMX` chunk (Adobe's XMP chunk for WAV).
     const wav = new WaveFile(bytes);
@@ -605,7 +620,10 @@ export function embedDigitalSourceType(
     const packet = xmp(value, previous, options);
     if (previous === packet) return bytes;
     const out = Buffer.from(bytes);
-    if (found !== undefined) out.write("free", found.start + 4, "latin1");
+    if (found !== undefined) {
+      out.write("free", found.start + 4, "latin1");
+      if (options.sourceOnly) out.fill(0, found.data, found.end);
+    }
     const data = Buffer.from(packet);
     const header = Buffer.alloc(8);
     header.writeUInt32BE(8 + mp4XmpUuid.length + data.length, 0);
@@ -618,7 +636,9 @@ export function embedDigitalSourceType(
     const modelsText = modelText(models);
     const marked = setVorbisComments(bytes, {
       [VORBIS_MARK_FIELDS.digitalSourceType]: value,
-      ...(modelsText !== undefined && { [VORBIS_MARK_FIELDS.models]: modelsText }),
+      ...(options.sourceOnly
+        ? { [VORBIS_MARK_FIELDS.models]: undefined }
+        : modelsText !== undefined && { [VORBIS_MARK_FIELDS.models]: modelsText }),
       [VORBIS_MARK_FIELDS.callsSha256]: options.callsSha256,
     });
     return Buffer.compare(Buffer.from(marked), Buffer.from(bytes)) === 0 ? bytes : marked;
@@ -766,7 +786,7 @@ function gltfDocument(bytes: Uint8Array, mediaType: string): Gltf {
     : (JSON.parse(Buffer.from(bytes).toString("utf8")) as Gltf);
 }
 
-export function readDigitalSourceType(
+export function readRasterSourceType(
   bytes: Uint8Array,
   mediaType: string,
 ): DigitalSourceType | undefined {
@@ -784,7 +804,15 @@ export function readDigitalSourceType(
       .find((c) => c.type === "XMP ")
       ?.data.toString("utf8");
     if (xml !== undefined) return readXmp(xml);
-  } else if (mediaType === "model/gltf+json" || mediaType === "model/gltf-binary") {
+  }
+  return undefined;
+}
+
+export function readDigitalSourceType(
+  bytes: Uint8Array,
+  mediaType: string,
+): DigitalSourceType | undefined {
+  if (mediaType === "model/gltf+json" || mediaType === "model/gltf-binary") {
     return sourceType(
       gltfPacket(gltfDocument(bytes, mediaType))?.["Iptc4xmpExt:DigitalSourceType"],
     );
@@ -800,7 +828,7 @@ export function readDigitalSourceType(
   } else if (mediaType === "audio/ogg") {
     return sourceType(oggMark(bytes)?.["Iptc4xmpExt:DigitalSourceType"]);
   }
-  return undefined;
+  return readRasterSourceType(bytes, mediaType);
 }
 
 /** The mark's XMP packet, or the glTF document's JSON-LD packet; undefined when there is none. */
