@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { test } from "node:test";
 import { lookupPiece } from "../../src/extension/api.ts";
-import { BLOCK } from "../../src/gitlfs.ts";
+import { gitTarget } from "../fixtures/git.ts";
 import {
   createRaster,
   decodePng,
@@ -37,7 +37,7 @@ async function setup(repair = true) {
   const spec = join(dir, "set.json"),
     profile = join(targetDir, "profile.json"),
     script = join(dir, "pieces.mjs");
-  await writeFile(join(targetDir, ".gitattributes"), BLOCK);
+  gitTarget(targetDir);
   await writeFile(
     profile,
     JSON.stringify(
@@ -58,7 +58,7 @@ async function setup(repair = true) {
   );
   await writeFile(
     script,
-    `export default {
+    `export default {paid:true,
  image:({references},i)=>{
  if(references.length!==i) throw Error("unexpected reference count");
  return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${sheet(repair ? [24, 24] : [24])}":"${sheet([16, 32, 32, 24])}","base64")}]};},
@@ -106,7 +106,7 @@ test("plan forecasts both passes and refuses an insufficient cap before drawing"
   assert.ok(plan.forecastUsd > 0);
   const low = await cli([...args, "--cap", "0.001"]);
   assert.notEqual(low.code, 0);
-  assert.equal(JSON.parse(low.stdout).error.code, "budget_exceeded");
+  assert.equal(JSON.parse(low.stdout).error.code, "cap_refused");
 });
 
 test("recognition repairs only gaps and one batch picks registered stills into a searchable atlas", async () => {

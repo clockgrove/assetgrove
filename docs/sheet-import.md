@@ -275,7 +275,12 @@ A card whose origin does not parse fails `origin-terms`. Provider output grants 
 Give `pieces.json` distinct subjects and states. Use lowercase letters, digits and single hyphens, up to 48 characters per name and 256 pieces total.
 
 ```json
-{"subjects":[{"name":"bean","states":["young","grown"]},{"name":"soil","states":["dry","wet"]}]}
+{
+  "subjects": [
+    { "name": "bean", "states": ["young", "grown"] },
+    { "name": "soil", "states": ["dry", "wet"] }
+  ]
+}
 ```
 
 Set the profile's `frames.width` and `frames.height`, use a still layout keyed by `spec.assetId` and include the `atlas-pack` preset.
