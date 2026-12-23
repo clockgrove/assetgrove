@@ -10,6 +10,10 @@ export const WORD_CHECK = "painted-words";
 
 type Box = { text: string; confidence: number };
 
+function matches(words: Box[], expected: string[]): boolean {
+  return words.length === expected.length && words.every((b, i) => b.text.trim() === expected[i]);
+}
+
 function confident(boxes: Box[]): boolean {
   return boxes.length > 0 && boxes.every((b) => b.text.trim() && b.confidence >= 0.8);
 }
@@ -34,17 +38,15 @@ async function readWords(image: Raster, expected: string[]) {
     const { frame } = flatten(image);
     engine.loadImage(frame);
     const boxes = engine.getTextBoxes("word");
-    const matches = (words: Box[]) =>
-      words.length === expected.length && words.every((b, i) => b.text.trim() === expected[i]);
     // A moderate score can diagnose a mismatch, but never clear a candidate.
     // Recheck a borderline match once at larger type, within a 4 MP working image.
-    if (confident(boxes) && matches(boxes) && !clearMatch(boxes)) {
+    if (confident(boxes) && matches(boxes, expected) && !clearMatch(boxes)) {
       const width = Math.ceil(frame.width * 1.5);
       const height = Math.ceil(frame.height * 1.5);
       if (width * height <= 4_000_000) {
         engine.loadImage(sizedTo(frame, { width, height }));
         const second = engine.getTextBoxes("word");
-        if (matches(second) && clearMatch(second)) return second;
+        if (matches(second, expected) && clearMatch(second)) return second;
       }
     }
     return boxes;
@@ -57,7 +59,7 @@ export async function checkPaintedWords(image: Raster, expected: string[]): Prom
   const base = { check: WORD_CHECK, source: "deterministic" as const };
   const boxes = await readWords(image, expected).catch(() => []);
   const read = boxes.map((b) => b.text.trim());
-  const exact = read.length === expected.length && read.every((word, i) => word === expected[i]);
+  const exact = matches(boxes, expected);
   if (!confident(boxes) || (exact && !clearMatch(boxes))) {
     return {
       ...base,
@@ -73,28 +75,30 @@ export async function checkPaintedWords(image: Raster, expected: string[]): Prom
   const misspelt: { expected: string; read: string }[] = [];
   for (const [i, change] of changes.entries()) {
     if (change.added) {
-      extra.push(...change.value);
+      const prev = changes[i - 1];
+      extra.push(...change.value.slice(prev?.removed ? prev.value.length : 0));
     } else if (change.removed) {
       const next = changes[i + 1];
-      for (const word of change.value) {
-        const replacement = next?.added ? next.value.shift() : undefined;
+      for (const [j, word] of change.value.entries()) {
+        const replacement = next?.added ? next.value[j] : undefined;
         if (replacement === undefined) missing.push(word);
         else misspelt.push({ expected: word, read: replacement });
       }
     }
   }
-  const passed = exact;
   const details = { missing, misspelt, extra };
   const reason = [
     `Read ${JSON.stringify(read)}`,
-    ...Object.entries(details)
-      .filter(([, values]) => values.length)
-      .map(([key, values]) => `${key} ${JSON.stringify(values)}`),
+    ...missing.map((word) => `missing ${JSON.stringify(word)}`),
+    ...misspelt.map(
+      (pair) => `misspelt ${JSON.stringify(pair.expected)} as ${JSON.stringify(pair.read)}`,
+    ),
+    ...extra.map((word) => `extra ${JSON.stringify(word)}`),
   ].join(", ");
   return {
     ...base,
-    passed,
+    passed: exact,
     reason,
-    words: { status: passed ? "match" : "mismatch", read, ...details },
+    words: { status: exact ? "match" : "mismatch", read, ...details },
   };
 }

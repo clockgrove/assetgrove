@@ -479,10 +479,10 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   });
   enforceProjectRules(ruleFindings);
   checkLayout(profile, spec);
-  // Plan and apply cut every still out: a full-frame still, asked or defaulted by a
-  // composition reference, is staged instead.
   if (spec.paintedWords !== undefined)
     throw new InputError("Use stage to check paintedWords on delivered stills");
+  // Plan and apply cut every still out: a full-frame still, asked or defaulted by a
+  // composition reference, is staged instead.
   if (fullFrameOf(spec) !== undefined)
     throw new InputError(
       "plan cuts every still out; a full-frame still (fullFrame, or a composition reference without fullFrame: false) is staged instead",

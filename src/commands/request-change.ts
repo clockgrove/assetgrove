@@ -109,7 +109,7 @@ import type { RunContext } from "./types.ts";
 export const DEFAULT_CHANGE_CANDIDATES = 2;
 
 /** Core image QA's deterministic checks (src/qa.ts), which an edit can run on its own bytes. */
-const FREE_CHECKS = new Set(["transparency", "frame-count", "palette", "painted-words"]);
+const FREE_CHECKS = new Set(["transparency", "frame-count", "palette"]);
 /** The roles whose calls make media, which an edit's check never needs (src/routes.ts). */
 const GENERATION_ROLES = new Set(["image", "edit", "model3d", "rig3d", "clips3d"]);
 const MEDIA_FRAGMENTS = "http://www.w3.org/TR/media-frags/";
@@ -402,7 +402,11 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
       const free = declared
         .filter((check) => check.run === undefined && check.mode === "exact")
         .map((check) => check.name)
-        .filter((name) => FREE_CHECKS.has(name));
+        .filter(
+          (name) =>
+            FREE_CHECKS.has(name) ||
+            (name === "painted-words" && source.spec.paintedWords !== undefined),
+        );
       if (generator !== undefined && (checks.length > 0 || free.length > 0)) {
         const plannedCalls = new Map([["edit", 1]]);
         changeQa = { generator, checks, free, plannedCalls };
@@ -751,7 +755,8 @@ frame (the spec's frame size, else the profile's, when the version is one such f
 by the still's own matte, fit and style steps first, its reasons and provenance (parameters.fit) naming
 both sizes; with no frame size it is kept as it came back. Exact checks and model checks with qualified stability can
 filter candidates. The run lists their rejections and writes only passing candidates as c<n>.<ext>
-with provenance, contact.png and compare.png. The report shows each staged candidate's outsideChange
+with provenance, contact.png and compare.png. With paintedWords it also keeps filtered edits as
+filtered-c<n>.<ext> for lettering review. The report shows each staged candidate's outsideChange
 (above 0.05 with the advisory reason changed_outside_region). The same request again resumes from the
 run's journal or returns the finished run, paying for nothing twice. Pick a candidate with pick: the
 version is appended with answers naming the requests. The run that made the asset is read from
@@ -1125,6 +1130,7 @@ version is appended with answers naming the requests. The run that made the asse
           if ("error" in done) throw done.error;
           let made: Made;
           let checkReasons: Reason[] = [];
+          let filtered = false;
           if ("made" in done) made = done.made;
           else {
             let { image, decoded } = done;
@@ -1240,7 +1246,8 @@ version is appended with answers naming the requests. The run that made the asse
               });
               filtering = mergeFiltering(filtering, qa.filtering);
               checkReasons = [...fitReasons, ...qa.reasons];
-              if (checkReasons.some((reason) => !reason.passed && !reason.shadow)) {
+              filtered = checkReasons.some((reason) => !reason.passed && !reason.shadow);
+              if (filtered && !source.spec.paintedWords) {
                 rejections.push({
                   candidate: index + 1,
                   reasons: checkReasons,
@@ -1291,13 +1298,29 @@ version is appended with answers naming the requests. The run that made the asse
           }
           const id = `c${index + 1}`;
           const extension = extensionOf(made.mediaType);
-          const file = `${id}.${extension}`;
+          const stem = filtered ? `filtered-${id}` : id;
+          const file = `${stem}.${extension}`;
           const bytes = embedDigitalSourceType(made.bytes, made.mediaType, sourceType);
           await writeFile(join(dir, file), bytes);
           await writeFile(
-            join(dir, `${id}.provenance.json`),
+            join(dir, `${stem}.provenance.json`),
             `${JSON.stringify(bindProvenance(made.provenance, bytes), null, 2)}\n`,
           );
+          if (filtered) {
+            rejections.push({
+              candidate: index + 1,
+              id,
+              file,
+              extension,
+              mediaType: made.mediaType,
+              sha256: sha256(bytes),
+              provenance: made.provenance,
+              reasons: checkReasons,
+              costUsd: made.provenance.costUsd,
+            });
+            ctx.log(`candidate ${index + 1}/${candidates}: filtered by QA`);
+            continue;
+          }
           const numbers = made.comparison ? comparisonFields(made.comparison) : undefined;
           staged.push({
             id,

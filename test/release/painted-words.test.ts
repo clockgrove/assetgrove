@@ -4,6 +4,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import type { Raster } from "../../src/image/raster.ts";
+import { requestChangeCommand } from "../../src/commands/request-change.ts";
+import { runCommand } from "../../src/commands/runner.ts";
+import { context, inProject, project, script } from "../fixtures/request-change.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { CORE_SPEC_SCHEMA } from "../../src/generators/spec-schema.ts";
 import { drawText, textWidth } from "../../src/image/digits.ts";
@@ -141,4 +144,30 @@ test("labelled signs reproduce the published false passes and false alarms", asy
     { falsePasses, falseAlarms },
     { falsePasses: [], falseAlarms: ["STOP", "EXIT", "FREE"] },
   );
+});
+
+test("an all-filtered edit returns the unreadable picture for review", async () => {
+  const p = await project({ kind: "still", assetId: "lamp", paintedWords: ["OPEN"] });
+  const provider = await script(p.dir);
+  await inProject(p.dir, async () => {
+    const outcome = await runCommand(
+      requestChangeCommand,
+      {
+        address: p.card,
+        region: ["0,0,10,10 : make the corner red"],
+        runs: p.runs,
+        providerScript: provider.path,
+        candidates: 1,
+      },
+      context(),
+    );
+    assert.equal(outcome.error?.code, "qa_found_nothing");
+    const rejected = outcome.fields["rejections"] as {
+      reasons: { words?: { status: string }; reason: string }[];
+    }[];
+    const reason = rejected[0]?.reasons.find((r) => r.words);
+    assert.equal(reason?.words?.status, "unreadable");
+    const previews = outcome.fields["previews"] as { candidate: string; caption: string }[];
+    assert.ok(previews.some((p) => p.candidate === "c1" && p.caption.includes(reason!.reason)));
+  });
 });

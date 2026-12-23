@@ -159,13 +159,16 @@ function refused(
 
 // A lettering failure still has a retained picture and a reading to review.
 function listPreviews(outcome: Outcome): boolean {
-  const spec = outcome.fields["spec"];
+  const rejected = outcome.fields["rejections"];
   return (
     outcome.exitCode === 0 ||
-    (Array.isArray(outcome.fields["rejections"]) &&
-      !!spec &&
-      typeof spec === "object" &&
-      "paintedWords" in spec)
+    (Array.isArray(rejected) &&
+      rejected.some(
+        (c) =>
+          c?.file &&
+          Array.isArray(c.reasons) &&
+          c.reasons.some((r: { words?: unknown }) => r?.words),
+      ))
   );
 }
 
