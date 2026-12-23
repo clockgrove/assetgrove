@@ -119,12 +119,14 @@ MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `
 ### `generate-pieces`
 
 ```text
-generate-pieces --spec <pieces.json> --bible <BIBLE.md> --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
+generate-pieces --spec <pieces.json> [--restyle [--palette <image>]] --bible <BIBLE.md> --profile <profile.json> --target <dir> [--cap <usd>] [--work-item <label>] [--provider-script <module>] [--runs .assetgrove/runs] [--round 1] [--dry-run] [--json]
 ```
 
 For a set of stills, give each entry in `subjects` a `name` and a list of `states`. Use lowercase slugs with single hyphens. The profile sets frame width and height. Forecast first, including one repair pass. Show the person the cutouts and reports before batch pick. Only a complete set gets a batch file.
 
-MCP tool: `generate_pieces`, arguments `spec`, `bible`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
+To redraw current picks, use `--restyle` with the same inventory, profile and target and a new style bible. The old pieces guide identity only. Optionally give `--palette` a finished picture for colours. The library keeps the old set until the person picks the replacement batch.
+
+MCP tool: `generate_pieces`, arguments `spec`, `restyle`, `palette`, `bible`, `profile`, `target`, `cap`, `workItem`, `runs`, `round`.
 
 ### `vary`
 

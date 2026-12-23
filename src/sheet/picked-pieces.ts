@@ -20,10 +20,10 @@ export async function pickedPieces(
   const reads: Record<string, string> = {};
   const hashes: Record<string, string> = {};
   const sources = new Map<string, LoadedReference>();
-  for (const { assetId, subject } of pieces) {
+  for (const { assetId, kind, subject } of pieces) {
     const matches = cards.filter((c) => c.id === assetId);
     const card = matches[0];
-    if (!card || matches.length !== 1 || card.kind !== "still" || card.subject !== subject)
+    if (!card || matches.length !== 1 || card.kind !== kind || card.subject !== subject)
       throw new InputError(`expected one picked still for ${assetId}`);
     const asset = await loadAsset(locateAsset(join(card.dir, assetId + ".md")));
     const version = selectVersion(asset.record);
