@@ -79,6 +79,7 @@ function member(
         {
           ...common,
           operation: "still",
+          outputGrant: { license: "MIT", plan: "fixture", commercial: true, relabel: true },
           model: "vendor/ink",
           seed: 17,
           costSource: "estimate",
