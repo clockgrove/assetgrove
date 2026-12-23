@@ -131,6 +131,11 @@ export async function gatewayCall(
       return { ...result, media: result.images[0] };
     }
     case "audio": {
+      if (call.voice) {
+        if (!provider.generateSpeech) throw new Error("speech unavailable");
+        const result = await provider.generateSpeech({ model, prompt, voice: call.voice });
+        return { ...result, media: result.audio };
+      }
       const request = audioRequest({ ...common, seed, durationS });
       const price = route.gateway === "openrouter" ? OPENROUTER_AUDIO_MODELS[model] : undefined;
       if (price)

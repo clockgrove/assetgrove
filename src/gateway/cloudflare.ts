@@ -14,6 +14,8 @@ import {
 import { providerFailure } from "./failure.ts";
 import type {
   AudioRequest,
+  SpeechRequest,
+  AudioResult,
   Billing,
   CallKind,
   CallTypes,
@@ -210,6 +212,16 @@ export class CloudflareProvider implements GenerationProvider {
     }).catch(() => {
       throw new ProviderError("cloudflare: catalog request failed");
     });
+    if (
+      model === "@cf/deepgram/aura-2-en" &&
+      response.ok &&
+      !response.headers.get("content-type")?.includes("json")
+    ) {
+      return {
+        result: new Uint8Array(await response.arrayBuffer()),
+        metadata: requestIdOf(response.headers.get("cf-aig-log-id")),
+      };
+    }
     const json: unknown = await response.json().catch(() => undefined);
     const body = record(json);
     const result = Object.hasOwn(body, "result") ? body.result : json;
@@ -263,6 +275,18 @@ export class CloudflareProvider implements GenerationProvider {
 
   generateImage(req: ImageRequest) {
     return generateImage(req, this.#run, this.#fetch);
+  }
+  async generateSpeech({ model, prompt, voice }: SpeechRequest): Promise<AudioResult> {
+    const { result, metadata } = await this.#run(model, {
+      text: prompt,
+      speaker: voice.id,
+      encoding: "linear16",
+      container: "wav",
+      sample_rate: 24000,
+    });
+    if (!(result instanceof Uint8Array))
+      throw new ProviderError("cloudflare: missing speech WAV", metadata);
+    return { ...metadata, audio: { mediaType: "audio/wav", bytes: result } };
   }
   generateAudio(req: AudioRequest) {
     return generateAudio(req, this.#run, this.#fetch);
