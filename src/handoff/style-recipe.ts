@@ -1,12 +1,14 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, posix } from "node:path";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { formatLine } from "../formats.ts";
 import type { PreparedTargetWrite } from "../handoff.ts";
+import { BIBLE_PATH } from "../init.ts";
 import { parseCard } from "../library/card.ts";
 import { scanLibrary } from "../library/write.ts";
 import { localAssetMark, localMarkOf } from "../local-use.ts";
+import { targetPaths } from "../machine-identity.ts";
 import { relativeRecordPath } from "../paths.ts";
 import { redact } from "../redact.ts";
 import { sha256 } from "../request.ts";
@@ -54,13 +56,20 @@ export const styleRecipeSchema = z.toJSONSchema(recipe);
 
 type Picture = z.infer<typeof reference>;
 
-async function imageCall(call: CallRecord, visible: (picture: Picture) => Promise<boolean>) {
+async function imageCall(
+  call: CallRecord,
+  target: string,
+  visible: (picture: Picture) => Promise<boolean>,
+) {
   const refs = call.parameters["references"] ?? call.styleReferences;
   const references = [];
   for (const value of Array.isArray(refs) ? refs : []) {
-    const ref = reference.safeParse(value).data;
-    if (!ref) continue;
-    if (call.referenceHashes.includes(ref.sha256) && (await visible(ref))) references.push(ref);
+    const ref = reference.safeParse(targetPaths(value, target, target)).data;
+    if (!ref || !call.referenceHashes.includes(ref.sha256)) continue;
+    // Anchors are recorded relative to the bible, library references relative to the target.
+    const anchor = { ...ref, path: posix.join(posix.dirname(BIBLE_PATH), ref.path) };
+    if (await visible(ref)) references.push(ref);
+    else if (await visible(anchor)) references.push(anchor);
   }
   const typed = z
     .object({ size: settings.shape.dimensions, tiling: settings.shape.tiling })
@@ -125,7 +134,7 @@ export async function styleSnapshot(
     const calls = [];
     for (const call of p.write.provenance.calls) {
       if (call.output || call.styleReferences || Array.isArray(call.parameters["references"]))
-        calls.push(await imageCall(call, visible));
+        calls.push(await imageCall(call, p.targetDir, visible));
     }
     files.push({
       name: id,
@@ -137,6 +146,11 @@ export async function styleSnapshot(
   const result = recipe.safeParse({ format: formatLine("style-recipe"), name, style, files });
   if (!result.success) throw new InputError("invalid public style recipe fields");
   const text = JSON.stringify(result.data, null, 2) + "\n";
-  if (redact(text) !== text) throw new InputError("credential in public style recipe fields");
+  if (
+    redact(text) !== text ||
+    redact(style) !== style ||
+    /\b(?:api[-_ ]?key|token|password)\s*[:=]/i.test(style)
+  )
+    throw new InputError("credential in public style recipe fields");
   return text;
 }

@@ -257,4 +257,4 @@ Parse JSON and require `format` equal to `assetgrove-style-recipe/1`. The [JSON 
 
 ### Public data
 
-The export omits private and local cards, raw prompts, arbitrary provider options and references that cannot be verified at their recorded target-relative paths. Keep style words free of secrets and paths. Slashes and backslashes are refused. Review the snapshot and picture rights before sharing.
+The export omits private and local cards, raw prompts, arbitrary provider options and references that cannot be verified in the target. The writer tries recorded paths from the target root and then from the standard bible directory (`.assetgrove/art-direction`). Keep style words free of secrets and paths. Slashes and backslashes are refused. Review the snapshot and picture rights before sharing.

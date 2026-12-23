@@ -845,6 +845,7 @@ export function groupStyleSets(
   entries: readonly (PreparedTargetWrite | undefined)[],
   writer: readonly number[],
 ) {
+  if (!entries.some((p) => p?.write.profile.styleRecipe)) return;
   const sets = new Map<string, PreparedTargetWrite[]>();
   for (const i of writeOrder(writer)) {
     const p = entries[i];
@@ -856,12 +857,11 @@ export function groupStyleSets(
     checkWrites([rel]);
     const path = targetPath(p.guard, rel);
     const members = sets.get(path) ?? [];
+    const first = members[0];
     if (
-      members.some(
-        (m) =>
-          m.write.profile.styleRecipe?.style !== recipe.style ||
-          m.library.config.root !== p.library.config.root,
-      )
+      first &&
+      (first.write.profile.styleRecipe?.style !== recipe.style ||
+        first.library.config.root !== p.library.config.root)
     )
       throw new InputError("a style set needs one style and library root");
     members.push(p);

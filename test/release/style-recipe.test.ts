@@ -2,7 +2,7 @@ import "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -26,7 +26,8 @@ const style = "Muted greens, dry brush on paper";
 const recipePath = "style-recipes/woods.json";
 async function target() {
   const dir = gitTarget(realpathSync(await mkdtemp(join(tmpdir(), "recipe-"))));
-  await writeFile(join(dir, "moss.png"), picture);
+  await mkdir(join(dir, ".assetgrove/art-direction"), { recursive: true });
+  await writeFile(join(dir, ".assetgrove/art-direction/moss.png"), picture);
   return dir;
 }
 function member(
@@ -93,7 +94,12 @@ function member(
 
 test("one set snapshot validates and supplies a standalone image request", async () => {
   const dir = await target();
-  const writes = await prepareTargetWrites([member(dir, "fern"), member(dir, "oak")]);
+  const writes = await prepareTargetWrites([
+    member(dir, "fern"),
+    member(dir, "oak", [
+      { path: join(dir, ".assetgrove/art-direction/moss.png"), sha256: hash(picture) },
+    ]),
+  ]);
   const files = [];
   for (const write of writes) files.push(...(await commitTargetWrite(write)).files);
   assert.deepEqual(
@@ -119,6 +125,7 @@ test("one set snapshot validates and supplies a standalone image request", async
     const [{ route, model, settings, references }] = calls;
     const images = [];
     for (const ref of references) {
+      assert.equal(ref.path, ".assetgrove/art-direction/moss.png");
       const bytes = await readFile(join(dir, ref.path));
       assert.equal(hash(bytes), ref.sha256);
       images.push(bytes);
@@ -176,4 +183,12 @@ test("a recipe excludes restricted cards and pictures, unverified paths and opaq
       ],
     },
   ]);
+});
+
+test("credential-bearing style text leaves no public snapshot", async () => {
+  const dir = await target();
+  const write = member(dir, "fern");
+  write.profile.styleRecipe!.style = "Bearer synthetic-token";
+  await assert.rejects(writeToTarget(write), { name: "InputError" });
+  await assert.rejects(readFile(join(dir, recipePath)), { code: "ENOENT" });
 });
