@@ -8,7 +8,16 @@ Make game assets (stills, sprite strips, 3D models, sounds) with your own model 
 
 Nugget, from a 21-second phone video. `turnaround --video` picked a sharp frame for each view and drew the turnaround in the game's style. `stage` built a rigged 3D model from it, and `look-dev` repainted the model's coat to match. A person picked each step's result. Provider fees for the whole run: $2.19.
 
-Assetgrove is free (MIT) and has no hosted service. You pay only the AI providers you use, and they bill you directly. Games can use exported assets independently or call the [image and sound library](https://github.com/clockgrove/assetgrove/blob/main/packages/assetgrove-make/README.md) at runtime without installing the authoring tools.
+Assetgrove is free (MIT) and has no hosted service. You pay only the AI providers you use, and they bill you directly.
+
+## Which package
+
+| You want to                                                                                       | Use                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Make a game's art and sound ahead of time, check it, pick the best and keep it in your repository | `@clockgrove/assetgrove`, this package                                                                            |
+| Make a picture, a spoken line or a sound from your own program while it runs                      | [`@clockgrove/assetgrove-make`](https://www.npmjs.com/package/@clockgrove/assetgrove-make), a library with no CLI |
+
+A game that only ships finished assets needs neither at runtime.
 
 ## Requirements
 
