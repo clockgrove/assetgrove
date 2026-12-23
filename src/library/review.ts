@@ -495,16 +495,12 @@ export function appendVersion(record: ReviewRecord, version: VersionInput): Revi
   return build(record, [...record.versions, parsed], record.annotations, record.id);
 }
 
-/**
- * A new record whose version `sha256` derives from `lineage`: each new file entry replaces that
- * file's earlier entry on the version, other entries are kept. Used when a source edit renders the
- * same media again, so the version records the source bytes it now derives from.
- */
 export type VersionLineage = Array<
   | { relation: "derived-from"; file: string; sha256: string }
   | { relation: "variant-of"; asset: string; sha256: string }
 >;
 
+/** Replace links to the same files or variant parents when a pick produces identical media. */
 export function updateVersionLineage(
   record: ReviewRecord,
   sha256: string,

@@ -341,7 +341,7 @@ export interface LibraryPlan {
   /** The cards in the library before this write. */
   cards: FoundCard[];
   /**
-   * The `lineage` the version records, from the editable source; absent without one. A pick whose
+   * The `lineage` the version records, from an editable source or a weather set. A pick whose
    * media is already the current version records it there in place of that file's earlier entry.
    */
   lineage?: import("./review.ts").VersionLineage;
@@ -473,8 +473,8 @@ export async function prepareLibraryWrite(input: {
    * The files the version is derived from (an editable source): each must lie inside the library
    * root, else exit 2 before anything is written.
    */
-  variantOf?: { asset: string; sha256: string };
   sources?: Array<{ relation: "derived-from"; path: string; sha256: string }>;
+  variantOf?: { asset: string; sha256: string };
 }): Promise<LibraryPlan> {
   const { config, assetId, dir, cardPath, reviewPath } = libraryDestinations(input);
   const cards = cardsForWrite(config.root, assetId);
@@ -522,7 +522,7 @@ export async function prepareLibraryWrite(input: {
     reviewPath,
     ...(source !== undefined && { provenanceSource: resolve(source) }),
     cards,
-    ...(lineage?.length && { lineage }),
+    ...(lineage.length && { lineage }),
     expects,
   };
 }

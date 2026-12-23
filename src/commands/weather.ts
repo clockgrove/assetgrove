@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type Budget, BudgetExceededError } from "../budget.ts";
@@ -18,7 +18,7 @@ import { bindProvenance } from "../provenance-binding.ts";
 import { loadReference, sha256 } from "../request.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import type { Provenance } from "../types.ts";
-import { refusal } from "./result.ts";
+import { classify, refusal } from "./result.ts";
 import type { RunContext } from "./types.ts";
 
 const request = z.strictObject({
@@ -59,15 +59,20 @@ export async function prepareWeather(
     run.picked?.candidateId !== candidate.id ||
     asset.assetId !== assetIdOf(run.spec) ||
     current.run !== run.runId ||
-    sha256(await readFile(asset.mediaPath)) !== current.sha256
+    current.candidate !== candidate.id
   )
     throw new InputError("source must be the unchanged current pick of this candidate");
   const reference = await loadReference(asset.mediaPath, "current picture", ".");
+  if ((reference.region?.sha256 ?? reference.sha256) !== current.sha256)
+    throw new InputError("the source media has changed since pick");
   const before = decodeImage(reference.bytes);
   for (const box of words)
     if (box.x + box.width > before.width || box.y + box.height > before.height)
       throw new InputError("lettering box outside source");
-  const roster = versions.map((v) => ({ ...v, asset: asset.assetId + "-" + v.name }));
+  const roster = versions.map((v) => ({
+    ...v,
+    asset: assetIdOf({ ...run.spec, assetId: run.spec.assetId + "-" + v.name }),
+  }));
   const selected = roster.filter((v) => only === undefined || v.name === only);
   if (!selected.length) throw new InputError("unknown version: " + only);
   const references = [reference];
@@ -127,7 +132,7 @@ export async function makeWeather(
       edited = decodeImage(image.bytes);
     } catch (error) {
       if (error instanceof BudgetExceededError) throw error;
-      errors.push(name + ": " + (error instanceof Error ? error.message : String(error)));
+      errors.push(name + ": " + classify(error).message);
       results.push({ name, failed: "edit" });
       continue;
     }
@@ -181,7 +186,11 @@ export async function makeWeather(
       runId,
       runDir,
       createdAt: provenance.startedAt,
-      spec: { ...run.spec, assetId: asset },
+      spec: {
+        ...run.spec,
+        assetId: run.spec.assetId + "-" + name,
+        subject: run.spec.subject ?? run.spec.assetId,
+      },
       specDir: run.specDir,
       profile: run.profile,
       ...(run.profileDir && { profileDir: run.profileDir }),

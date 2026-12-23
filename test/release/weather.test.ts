@@ -48,7 +48,7 @@ image:({prompt,references})=>{
  const palette=references[1] && decodeImage(references[1].bytes);
  appendFileSync("edits",JSON.stringify([prompt,palette?.data[0]])+"\\n");
  const out=prompt.includes("snow")?createRaster(7,8):createRaster(8,8);
- for(let i=0;i<out.data.length;i++) out.data[i]=i%4===3?255:source.data[prompt.includes("rain")&&!palette?i^16:i]/(palette?4:2);
+ for(let i=0;i<out.data.length;i++) out.data[i]=i%4===3?255:source.data[prompt.includes("rain")&&!palette?i^16:i]/(palette?4:prompt.includes("moonlight")?5:2);
  return {images:[{bytes:encodePng(out),mediaType:"image/png"}]};
 }};`,
     );
@@ -71,6 +71,7 @@ image:({prompt,references})=>{
     await cli("pick", ...pick, "--target", project.dir);
     const versions = [
       { name: "dim", description: "dim twilight" },
+      { name: "dark", description: "moonlight" },
       { name: "wet", description: "rain" },
       { name: "cold", description: "snow" },
     ];
@@ -86,6 +87,7 @@ image:({prompt,references})=>{
       report.results.map((r: { name: string; failed?: string }) => [r.name, r.failed]),
       [
         ["dim", undefined],
+        ["dark", undefined],
         ["wet", "layout"],
         ["cold", "size"],
       ],
@@ -100,6 +102,9 @@ image:({prompt,references})=>{
       provenance.weatherSet.versions,
       versions.map((v) => ({ ...v, asset: "scene-" + v.name })),
     );
+    const dark = await json("assets/scene-dark.png.provenance.json");
+    assert.deepEqual(dark.weatherSet.versions, provenance.weatherSet.versions);
+    assert.equal(dark.weatherSet.name, "dark");
     const original = (await json("assets/scene.review.json"))["ag:versions"][0];
     const link = { relation: "variant-of", asset: "scene", sha256: original.sha256 };
     assert.deepEqual((await json("assets/scene-dim.review.json"))["ag:versions"][0].lineage, [
@@ -110,6 +115,9 @@ image:({prompt,references})=>{
     assert.deepEqual((await json("assets/scene-wet.review.json"))["ag:versions"][0].lineage, [
       link,
     ]);
+    const wet = decodeImage(await readFile(file("assets/scene-wet.png")));
+    assert.deepEqual(getPixel(wet, 1, 1), getPixel(source, 1, 1));
+    assert.deepEqual(getPixel(wet, 3, 1), [50, 50, 50, 255]);
     const edits = (await readFile(file("edits"), "utf8"))
       .trim()
       .split(/\r?\n/)
@@ -118,6 +126,7 @@ image:({prompt,references})=>{
       edits.map(([prompt, pixel]) => [prompt.split("\n").at(-1), pixel]),
       [
         ["dim twilight", null],
+        ["moonlight", null],
         ["rain", null],
         ["snow", null],
         ["rain", 100],

@@ -33,9 +33,9 @@ import { dryRunOutcome, formatWork, refusal } from "./result.ts";
 import { defineCommand } from "./types.ts";
 import type { RunContext } from "./types.ts";
 
-export const DEFAULT_VARIATIONS = 4;
-
 import { prepareWeather, makeWeather } from "./weather.ts";
+
+export const DEFAULT_VARIATIONS = 4;
 
 interface VaryArgs {
   versions?: string;
@@ -188,6 +188,13 @@ with an optional --palette <image>. Each passing version has its own run for pic
     );
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) return dryRunOutcome(work, formatWork("vary", work), ledger);
+    if (weather && ctx.run && ctx.run.plan.digest !== work.digest)
+      return refusal(
+        "plan_changed",
+        "the versions or their inputs changed after confirmation",
+        {},
+        "",
+      );
     const dir = ctx.run?.dir ?? work.runDir;
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(run)));
     if (weather) return makeWeather(weather, run, candidate, dir, providers, budget, work, ctx);
