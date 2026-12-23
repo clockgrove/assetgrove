@@ -21,7 +21,7 @@ export async function gatewayCall(call: PreparedCall, ctx: Context): Promise<Ans
       signal: existing ? AbortSignal.any([signal, existing]) : signal,
     });
   };
-  const options = { apiKey, fetch: transport };
+  const options = { apiKey, fetch: transport, quiet: true };
   let provider: GenerationProvider;
   switch (route.gateway) {
     case "vercel":

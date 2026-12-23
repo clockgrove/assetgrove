@@ -44,6 +44,13 @@ const result = await build({
     {
       name: "shared-sources",
       setup(builder) {
+        // ktx-parse declares sideEffects: false. External imports otherwise survive
+        // even when no texture reader or writer is reachable.
+        builder.onResolve({ filter: /^ktx-parse$/ }, ({ path }) => ({
+          path,
+          external: true,
+          sideEffects: false,
+        }));
         // Shared modules also export authoring functions. No setup imports are needed for generation.
         builder.onResolve({ filter: /^\.\.?\/.*\.ts$/ }, ({ path, resolveDir }) => ({
           path: resolve(resolveDir, path),

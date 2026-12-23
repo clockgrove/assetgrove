@@ -29,18 +29,19 @@ export function callMedia(
 ): Promise<VisionResult>;
 export function callMedia(
   provider: GenerationProvider,
-  kind: "image" | "audio" | "vision",
-  request: ImageRequest | AudioRequest | VisionRequest,
-  operation?: string,
+  ...[kind, request, operation]:
+    | ["image", ImageRequest]
+    | ["audio", AudioRequest, string]
+    | ["vision", VisionRequest]
 ) {
   switch (kind) {
     case "image":
-      return provider.generateImage(request as ImageRequest);
+      return provider.generateImage(request);
     case "vision":
-      return provider.analyzeImages(request as VisionRequest);
+      return provider.analyzeImages(request);
     case "audio":
       if (!provider.generateAudio)
         throw new ProviderError(`the provider cannot make audio (${operation})`);
-      return provider.generateAudio(request as AudioRequest);
+      return provider.generateAudio(request);
   }
 }

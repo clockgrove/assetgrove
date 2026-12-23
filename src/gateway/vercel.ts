@@ -103,6 +103,7 @@ function reportedTokens(usage: {
 export class VercelGateway implements GenerationProvider {
   readonly billing: Billing;
   readonly #fetch: typeof fetch | undefined;
+  readonly #quiet: boolean;
   readonly #apiKey: string | undefined;
   readonly #keyAttached: boolean;
   readonly #baseURL: string;
@@ -117,6 +118,7 @@ export class VercelGateway implements GenerationProvider {
    */
   constructor(options: {
     apiKey: string | undefined;
+    quiet?: boolean;
     fetch?: typeof fetch;
     keyAttached?: boolean;
     keyEnv?: string;
@@ -125,6 +127,7 @@ export class VercelGateway implements GenerationProvider {
   }) {
     const baseURL = options.baseURL ?? GATEWAY_BASE_URL;
     this.#fetch = options.fetch;
+    this.#quiet = options.quiet === true;
     this.#keyEnv = options.keyEnv ?? "VERCEL_AI_GATEWAY_API_KEY";
     this.#keyAttached = options.keyAttached === true;
     this.#apiKey = this.#keyAttached || options.apiKey === "" ? undefined : options.apiKey;
@@ -211,7 +214,16 @@ export class VercelGateway implements GenerationProvider {
     if (req.languageImage !== undefined) return this.#languageImage(req, req.languageImage);
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateImage({
-        model: gateway.imageModel(req.model),
+        // Image generation logs provider warnings globally. Strip them at the
+        // SDK boundary for in-memory callers without changing process settings.
+        model: this.#quiet
+          ? ai.wrapImageModel({
+              model: gateway.imageModel(req.model),
+              middleware: {
+                wrapGenerate: async ({ doGenerate }) => ({ ...(await doGenerate()), warnings: [] }),
+              },
+            })
+          : gateway.imageModel(req.model),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,
         prompt:
@@ -283,6 +295,7 @@ export class VercelGateway implements GenerationProvider {
         : undefined;
     const result = await this.#guard("image", (gateway, ai) =>
       ai.generateText({
+        ...(this.#quiet && { onWarning: () => {} }),
         model: gateway.languageModel(req.model),
         // One request per reservation: an SDK retry would resend a paid call.
         maxRetries: 0,
@@ -448,6 +461,7 @@ export class VercelGateway implements GenerationProvider {
   async analyzeImages(req: VisionRequest): Promise<VisionResult> {
     const result = await this.#guard("vision", (gateway, ai) =>
       ai.generateText({
+        ...(this.#quiet && { onWarning: () => {} }),
         model: gateway.languageModel(req.model),
         maxRetries: 0,
         ...(req.json && { output: jsonText(ai.Output) }),

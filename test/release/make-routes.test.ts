@@ -13,7 +13,8 @@ const ctx: Context = {
   signal: new AbortController().signal,
   now: () => new Date(0),
 };
-test("one sunburst SDK request carries the layout and settles from the gateway receipt", async () => {
+test("one sunburst SDK request carries the layout and settles from the gateway receipt", async (t) => {
+  const warnings = t.mock.method(console, "warn", () => {});
   const seen: Request[] = [];
   const result = await make(
     {
@@ -28,11 +29,13 @@ test("one sunburst SDK request carries the layout and settles from the gateway r
         seen.push(new Request(input, init));
         return Response.json({
           images: [encoded],
+          warnings: [{ type: "other", message: "synthetic subject" }],
           providerMetadata: { gateway: { generationId: "g", cost: "0.12" } },
         });
       },
     },
   );
+  assert.equal(warnings.mock.callCount(), 0);
   assert.equal(seen.length, 1);
   assert.equal(seen[0]?.headers.get("ai-model-id"), model);
   assert.equal((await seen[0]!.json()).files.length, 1);
