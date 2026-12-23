@@ -20,6 +20,7 @@ import {
   setPixel,
 } from "../../src/image/raster.ts";
 import { readRun } from "../../src/loop.ts";
+import { newCard, writeCard } from "../../src/library/card.ts";
 import { gridFor } from "../../src/sheet/pieces.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { sampleProfile } from "../../src/testing/samples.ts";
@@ -373,4 +374,138 @@ test("groundFindings compares the reduced pixels when details collapse", async (
     ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other])),
   );
   assert.deepEqual(grounds[1].faint, ["bean--young", "soil--dry", "soil--wet"]);
+});
+
+test("restylePicked keeps the inventory and registration through repair until batch replacement", async () => {
+  const { args, input, world, targetDir } = await setup();
+  const profile = JSON.parse(await readFile(input.profile, "utf8"));
+  profile.pieceDisplay = { minEdge: 16, grounds: [{ name: "snow", color: "#ffffff" }] };
+  await writeFile(input.profile, JSON.stringify(profile));
+  const original = await cli(args);
+  assert.equal(original.code, 0, original.stderr + original.stdout);
+  const pick = (batch: string) => cli(["pick", "--batch", batch, "--json"]);
+  const old = JSON.parse(original.stdout);
+  const picked = await pick(old.batch);
+  assert.equal(picked.code, 0, picked.stdout + picked.stderr);
+  const media = ids.map((id) => join(targetDir, "assets", id + ".png"));
+  const before = await Promise.all(media.map((path) => readFile(path)));
+  await syntheticBibleMd(world, (b) => {
+    b.version = "synthetic-2";
+    b.axes.texture = "cut paper";
+  });
+  const palette = join(world.dir, "painting.png");
+  await writeFile(palette, Buffer.from(sheet([30]), "base64"));
+  const script = join(world.dir, "redraw.mjs");
+  await writeFile(
+    script,
+    `import {writeFileSync} from "node:fs";
+  export default {paid:true,image:({references,prompt},i)=>{
+    writeFileSync(new URL("./sent"+i+".json",import.meta.url),JSON.stringify({prompt,images:references.map(r=>Buffer.from(r.bytes).toString("base64"))}));
+    return {images:[{mediaType:"image/png",bytes:Buffer.from(i?"${sheet([14])}":"${sheet([20, 28, 32, 16])}","base64")}]};
+  },vision:(_,i)=>({text:i?'[2,null,null,null]':'[1,"SALE",3,4]'})}`,
+  );
+  approve(script);
+  const redraw = args
+    .map((a) => (a === input.providerScript ? script : a))
+    .concat("--restyle", "--palette", palette);
+  const result = await cli(redraw);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const next = JSON.parse(result.stdout);
+  assert.deepEqual(next.reports[0].missing, [ids[1]]);
+  assert.equal(next.reports[0].unrecognised[0].observed, "SALE");
+  assert.equal(next.display.minEdge, 16);
+  assert.equal(next.complete, true);
+  for (const i of [0, 1]) {
+    const { prompt, images } = JSON.parse(
+      await readFile(join(world.dir, "sent" + i + ".json"), "utf8"),
+    );
+    assert.equal(images.length, 2 + i);
+    assert.ok(prompt.includes("cut paper"));
+    assert.deepEqual(
+      decodePng(Buffer.from(images[1], "base64")),
+      decodePng(await readFile(palette)),
+    );
+    const grid = decodePng(Buffer.from(images[0], "base64"));
+    assert.deepEqual([grid.width, grid.height], [64, 64]);
+    for (let cell = 0; cell < 4; cell++) {
+      const source = i && cell ? createRaster(32, 32) : decodePng(before[i ? 1 : cell]!);
+      for (let y = 0; y < 32; y++) {
+        const start = ((Math.floor(cell / 2) * 32 + y) * 64 + (cell % 2) * 32) * 4;
+        assert.deepEqual(
+          grid.data.slice(start, start + 128),
+          source.data.slice(y * 128, y * 128 + 128),
+        );
+      }
+    }
+  }
+  for (const [i, id] of ids.entries()) {
+    const run = await readRun(join(next.runDir, "pieces", id));
+    const previous = await readRun(join(old.runDir, "pieces", id));
+    assert.deepEqual(run.spec, previous.spec);
+    const draw = run.candidates[0]!.provenance.calls.find((c) => c.operation === "sheet")!;
+    const refs = draw.parameters["references"] as { role: string }[];
+    assert.deepEqual(
+      refs.map((r) => r.role),
+      ["piece identity only", "palette only", ...(i === 1 ? ["piece sheet"] : [])],
+    );
+
+    assert.deepEqual(run.candidates[0]!.fields?.["anchor"], { x: 16, y: 31 });
+    assert.deepEqual(run.candidates[0]!.fields?.["frames"], { width: 32, height: 32, count: 1 });
+    assert.deepEqual(await readFile(media[i]!), before[i]);
+  }
+  const replaced = await pick(next.batch);
+  assert.equal(replaced.code, 0, replaced.stdout + replaced.stderr);
+  for (const [i, path] of media.entries()) assert.notDeepEqual(await readFile(path), before[i]);
+});
+
+test("restyling refuses changed picks and incompatible frames before drawing", async () => {
+  const { args, input, targetDir } = await setup();
+  const original = await cli(args);
+  assert.equal(original.code, 0, original.stderr + original.stdout);
+  const { batch } = JSON.parse(original.stdout);
+  const pick = await cli(["pick", "--batch", batch, "--json"]);
+  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+  const plan = () => cli([...args, "--restyle", "--dry-run"]);
+  assert.equal((await plan()).code, 0);
+  const profile = JSON.parse(await readFile(input.profile, "utf8"));
+  await writeFile(input.profile, JSON.stringify({ ...profile, frames: { width: 33, height: 32 } }));
+  assert.equal((await plan()).code, 2);
+  await writeFile(input.profile, JSON.stringify(profile));
+  await writeFile(join(targetDir, "assets", ids[0] + ".png"), encodePng(createRaster(32, 32)));
+  assert.equal((await plan()).code, 2);
+});
+
+test("restylePalette checks the library painting's reference permission before drawing", async () => {
+  const { args, targetDir } = await setup();
+  const original = await cli(args);
+  assert.equal(original.code, 0, original.stderr + original.stdout);
+  const pick = await cli(["pick", "--batch", JSON.parse(original.stdout).batch, "--json"]);
+  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+  const dir = join(targetDir, "assets");
+  const resource = "painting.png";
+  const palette = join(dir, resource);
+  await writeFile(palette, Buffer.from(sheet([30]), "base64"));
+  for (const reference of ["yes", "no", "not-stated"]) {
+    const card = newCard(
+      { title: "Sky", body: "" },
+      {
+        type: "Game Asset",
+        format: "assetgrove-card/1",
+        resource,
+        origin: {
+          kind: "third-party",
+          terms: {
+            commercial: "yes",
+            modification: "yes",
+            redistribution: "no",
+            reference,
+            wording: "Synthetic terms",
+          },
+        },
+      },
+    );
+    await writeFile(join(dir, "sky.md"), writeCard(card));
+    const plan = await cli([...args, "--restyle", "--palette", palette, "--dry-run"]);
+    assert.equal(plan.code, reference === "yes" ? 0 : 2, plan.stdout + plan.stderr);
+  }
 });

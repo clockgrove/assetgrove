@@ -1691,6 +1691,10 @@ When the profile gives a minimum display size, check the registered frames toget
 
 For each pixel take the largest absolute RGB channel difference. Average over pixels with nonzero resampled alpha in either frame so shared empty space cannot hide a difference. Compare against the ground alone for visibility. Flag means at or below 24 (about a tenth of the channel range) to tolerate small tint and edge changes. Empty silhouettes also flag. A small distinctive detail can fall below that threshold, so the findings guide a human pick and never reject or approve a piece.
 
+### Restyling picked pieces
+
+The inventory selects current library stills by subject and state. Verify each version hash and frame size before planning. Rebuild a grid from the corresponding picks in request order for every sheet, including repairs. This keeps identity separate from the new bible, optional palette painting and first newly drawn sheet. Price and record the references with the draw. A redraw stages candidates under the same IDs so replacement still needs a batch pick.
+
 ## Light and weather sets
 
 Each named edit starts from the picked version so a bad edit cannot shift later ones. The author marks lettering because a prompt cannot guarantee spelling. Check layout before restoring those pixels so a bright text patch in a dark scene does not create a false edge. Only equal dimensions and a passing layout score reach pick.

@@ -20,6 +20,7 @@ import {
   ROUND_PROPERTY,
   RUNS_PROPERTY,
 } from "../runs/plan.ts";
+import { pickedPieces, type PickedPieces } from "../sheet/picked-pieces.ts";
 import { drawPieces, gridFor, pieceLine, recognitionPrompt, sheetPrompt } from "../sheet/pieces.ts";
 import type { AssetSpec, Size, StyleBible } from "../types.ts";
 import { ledgerFor } from "../spend.ts";
@@ -35,6 +36,8 @@ const inventory = z.strictObject({
 });
 interface Args {
   spec: string;
+  restyle?: boolean;
+  palette?: string;
   bible: string;
   profile: string;
   target: string;
@@ -52,6 +55,7 @@ function planSheets(
   pieces: AssetSpec[],
   style: string,
   bible: StyleBible,
+  picked?: PickedPieces,
 ) {
   const sent =
     sheet.imageModel &&
@@ -64,7 +68,7 @@ function planSheets(
   const sheets = Math.ceil(pieces.length / grid.capacity);
   const job = (wanted: AssetSpec[], reference: boolean, count: number) => {
     const result = jobOf("sheet", sheet, count);
-    const { prompt, layout } = sheetPrompt(style, grid, bible, wanted, reference);
+    const { prompt, layout } = sheetPrompt(style, grid, bible, wanted, reference, picked);
     const references = layout.labels.length;
     if (sheet.imageModel && settings) {
       result.estimatedCostUsd = imageForecastUsd(sheet.imageModel, {
@@ -121,10 +125,19 @@ async function prepare(args: Args, ctx: RunContext) {
   const { frame } = frameGrid(pieces[0]!, profile.value, 1);
   const bible = await loadStyleBible(args.bible);
   const style = styleText(pieces[0]!, bible.value);
+  if (args.palette !== undefined && !args.restyle)
+    throw new InputError("--palette requires --restyle");
+  const picked = args.restyle
+    ? await pickedPieces(pieces, profile.value, args.target, frame, args.palette)
+    : undefined;
   const providers = await providerSet(args.providerScript, ctx);
   const { sheet, vision } = providers.routes;
-  const { grid, sheets, jobs: sheetJobs } = planSheets(sheet, frame, pieces, style, bible.value);
-  const recognition = recognitionPrompt(grid, pieces);
+  const {
+    grid,
+    sheets,
+    jobs: sheetJobs,
+  } = planSheets(sheet, frame, pieces, style, bible.value, picked);
+  const recognition = recognitionPrompt(grid, pieces, !!picked);
   const maxOutputTokens = 256 + grid.capacity * 16;
   const jobs = [
     ...sheetJobs,
@@ -140,7 +153,8 @@ async function prepare(args: Args, ctx: RunContext) {
   ];
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const work = await buildWorkPlan(generatePiecesCommand, args, {
-    inputs: ["spec", "bible", "profile"],
+    inputs: ["spec", "bible", "profile", "palette"],
+    ...(picked && { reads: picked.reads, hashes: picked.hashes }),
     promptText: [
       style,
       ...pieces.map((p) => p.assetId),
@@ -156,6 +170,7 @@ async function prepare(args: Args, ctx: RunContext) {
   });
   return {
     pieces,
+    ...(picked && { picked }),
     profile,
     bible,
     style,
@@ -181,6 +196,15 @@ export const generatePiecesCommand = defineCommand<Args>({
     type: "object",
     properties: {
       spec: { type: "string", description: "JSON subjects with name and states" },
+      restyle: {
+        type: "boolean",
+        description:
+          "redraw this inventory from its current target picks using the supplied style bible",
+      },
+      palette: {
+        type: "string",
+        description: "finished image to use only for colours when restyling",
+      },
       bible: { type: "string", description: "style bible (BIBLE.md)" },
       profile: { type: "string", description: "target profile with frame dimensions" },
       target: { type: "string", description: "destination for a later batch pick" },
