@@ -37,7 +37,7 @@ function sheet(heights: number[], size = 128) {
   return Buffer.from(encodePng(r)).toString("base64");
 }
 
-async function setup(repair = true, split = false, answers?: unknown[][], repairSize = 128) {
+async function setup(repair = true, split = false, answers?: unknown[], repairSize = 128) {
   await useSigning(
     split
       ? {
@@ -133,6 +133,16 @@ test("plan forecasts both passes and refuses an insufficient cap before drawing"
   const low = await cli([...args, "--cap", "0.001"]);
   assert.notEqual(low.code, 0);
   assert.equal(JSON.parse(low.stdout).error.code, "cap_refused");
+});
+
+test("a recognition answer that was cut off stops before another sheet is drawn", async () => {
+  const { args } = await setup(true, false, ["[1, 2, "]);
+  const result = await cli(args);
+  assert.equal(result.code, 4, result.stdout + result.stderr);
+  const { error, spentUsd } = JSON.parse(result.stdout);
+  assert.equal(error.code, "provider_error");
+  const forecast = JSON.parse((await cli([...args, "--dry-run"])).stdout);
+  assert.ok(spentUsd === undefined || spentUsd < forecast.forecastUsd);
 });
 
 test("recognition repairs only gaps and one batch picks registered stills into a searchable atlas", async () => {

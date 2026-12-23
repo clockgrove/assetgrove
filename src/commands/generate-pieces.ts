@@ -138,7 +138,8 @@ async function prepare(args: Args, ctx: RunContext) {
     jobs: sheetJobs,
   } = planSheets(sheet, frame, pieces, style, bible.value, picked);
   const recognition = recognitionPrompt(grid, pieces, !!picked);
-  const maxOutputTokens = 256 + grid.capacity * 16;
+  // Reasoning counts against the limit, and it took 611 tokens for 24 cells.
+  const maxOutputTokens = 4096 + grid.capacity * 16;
   const jobs = [
     ...sheetJobs,
     {

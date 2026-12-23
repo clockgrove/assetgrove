@@ -86,15 +86,19 @@ test("a separate reader decodes caller data, absence and malformed output distin
   let calls = 0;
   const context = {
     ...ctx,
-    provider: async () => ({ requestId: "r", costUsd: 0.1, text: ["4", "null", "!"][calls++] }),
+    provider: async () => ({
+      requestId: "r",
+      costUsd: 0.1,
+      text: ["4", "null", "!", "```json\n6\n```"][calls++],
+    }),
   };
   assert.equal((await readPicture({ ...input, painter: "paint" }, context)).ok, false);
-  for (const expected of [5, null, "output"]) {
+  for (const expected of [5, null, "output", 7]) {
     const result = await readPicture(input, context);
     assert.equal(result.ok ? result.value : result.error, expected);
     assert.equal(result.costUsd, 0.1);
   }
-  assert.equal(calls, 3);
+  assert.equal(calls, 4);
 });
 
 test("refusal and pre-abort spend zero, a provider failure is never retried", async () => {

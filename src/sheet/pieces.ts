@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { Caller } from "../calls.ts";
-import { InputError } from "../errors.ts";
+import { InputError, ProviderError } from "../errors.ts";
 import { decodePng, decodeImage, encodePng, opaqueBox, type Raster } from "../image/raster.ts";
 import { crop } from "../image/region.ts";
 import { resampleTo } from "../image/resample.ts";
@@ -227,14 +227,19 @@ async function stage(
 const label = z.union([z.number().int(), z.string().max(160), z.null()]);
 function identify(text: string) {
   try {
-    const cells: unknown = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
-    if (!Array.isArray(cells)) return [];
+    const cells = z
+      .array(z.unknown())
+      .parse(JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)));
     return cells.map((cell: unknown) => {
       const parsed = label.safeParse(cell);
       return parsed.success ? parsed.data : JSON.stringify(cell).slice(0, 160);
     });
-  } catch {
-    return [];
+  } catch (cause) {
+    // Drawing again cannot repair an answer that was cut off.
+    throw new ProviderError(
+      "the recognition answer is not a complete JSON array; pass another --round to draw again",
+      { cause },
+    );
   }
 }
 
