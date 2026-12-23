@@ -13,10 +13,7 @@ Save this audition as `voices.json`.
   "kind": "speech",
   "assetId": "guide",
   "transcript": "Look up.\nCan you see the moon?",
-  "voices": [
-    { "id": "echo", "settings": { "speed": 1.1 } },
-    { "id": "nova", "settings": {} }
-  ]
+  "voices": [{ "id": "echo", "settings": { "speed": 1.1 } }, { "id": "nova", "settings": {} }]
 }
 ```
 
