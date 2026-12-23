@@ -1,5 +1,11 @@
 # Assetgrove Make
 
+Make pictures, speech and sound from your own Node program while it runs, with a spend cap. Results come back in memory; your program checks, stores and shows them.
+
+**Use this** when a server or tool needs a picture or a spoken line on demand. **Use [`@clockgrove/assetgrove`](https://github.com/clockgrove/assetgrove#readme) instead** to make a game's art ahead of time: it adds sprites, animation, 3D models, checks against your game's spec, picking by a person, and files in your repository. You don't need both; `assetgrove` already includes this code.
+
+## Install
+
 Use `npm install @clockgrove/assetgrove-make` in a Node 26 or later ESM program. A clean Linux npm installation on Node 26.15.0 measured **21.4 MiB** including runtime dependencies (`du -sb node_modules`, rounded). No Git checkout, CLI, MCP server, PKI or 3D tools are required.
 
 ## Make one asset

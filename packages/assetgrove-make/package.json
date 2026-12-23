@@ -1,7 +1,7 @@
 {
   "name": "@clockgrove/assetgrove-make",
   "version": "1.3.0",
-  "description": "In-memory image and sound generation and picture read-back",
+  "description": "Make pictures, speech and sound from your own Node program while it runs, with a spend cap.",
   "keywords": [
     "assetgrove",
     "image-generation",
