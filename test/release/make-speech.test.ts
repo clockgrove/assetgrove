@@ -2,12 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import wavefile from "wavefile";
 import { decodeAudio } from "../../src/audio/engine.ts";
-import {
-  make,
-  speakConversation,
-  type Context,
-  type Request as MakeRequest,
-} from "../../src/make.ts";
+import { make, type Context, type Request as MakeRequest } from "../../src/make.ts";
+import * as speechLibrary from "../../src/make.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
 
 const line = {
@@ -314,7 +310,7 @@ const turns = ["nova", "echo", "nova"].map((id, i) => ({
 
 test("conversation preserves speakers and cumulative times across alternating casts", async () => {
   const voices: string[] = [];
-  const result = await speakConversation(turns, {
+  const result = await speechLibrary.speakConversation(turns, {
     ...ctx,
     capUsd: 0.03,
     provider: async (call) => {
@@ -344,20 +340,20 @@ test("conversation preflights every turn and stops on cancellation with unknown 
       return response;
     },
   };
-  assert.deepEqual(await speakConversation(turns, { ...context, capUsd: 0.029 }), {
+  assert.deepEqual(await speechLibrary.speakConversation(turns, { ...context, capUsd: 0.029 }), {
     ok: false,
     error: "cap",
     costUsd: 0,
   });
   const last = { ...turns[2]!, delivery: "tired" };
-  assert.deepEqual(await speakConversation([...turns, last], context), {
+  assert.deepEqual(await speechLibrary.speakConversation([...turns, last], context), {
     ok: false,
     error: "invalid",
     unsupported: "delivery",
     costUsd: 0,
   });
   assert.equal(calls, 0);
-  assert.deepEqual(await speakConversation(turns, context), {
+  assert.deepEqual(await speechLibrary.speakConversation(turns, context), {
     ok: false,
     error: "aborted",
     costUsd: "unknown",

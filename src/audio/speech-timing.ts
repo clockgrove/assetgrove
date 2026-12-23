@@ -39,7 +39,12 @@ export function alignSpeech(
       throw new Error("speech marks do not match the transcript");
     let prior = 0;
     const segments = marks.segments.map(({ words, start, end }) => {
-      if (!words.trim() || !(prior <= start && start < end && end <= frames / rate))
+      if (
+        !words.trim() ||
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        !(prior <= start && start < end && end <= frames / rate)
+      )
         throw new Error("invalid speech marks");
       prior = end;
       return { words, start: offset + start, end: offset + end };

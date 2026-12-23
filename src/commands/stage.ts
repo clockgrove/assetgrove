@@ -376,7 +376,17 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
     sharedTexts(bible),
   );
   const fields = { ...masked, sharedText: [...masked.sharedText, ...summaries] };
-  const human = [formatRun(run, runDir), ...formatUnusableSpend(unusable)].join("\n");
+  const warnings: string[] = [];
+  if (run.spec.kind === "speech") {
+    for (const { id, fields } of candidates) {
+      const lines = Array.isArray(fields["lines"]) ? fields["lines"] : [fields];
+      for (const [index, line] of lines.entries()) {
+        if (line.warning === "not-auditioned-in-language")
+          warnings.push(`${id} line ${index + 1} voice was not auditioned in ${line.language}`);
+      }
+    }
+  }
+  const human = [formatRun(run, runDir), ...warnings, ...formatUnusableSpend(unusable)].join("\n");
   if (run.candidates.length > 0) return { exitCode: 0, fields, human };
   if (run.stopped) return refusal("cap_refused", run.stopped, fields, human);
   if (run.errors.length > 0 && run.errors.length === run.filtered) {

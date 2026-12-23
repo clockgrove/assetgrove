@@ -17,7 +17,7 @@ export function speechPrice(
   const price =
     gateway &&
     speechForecastUsd({ gateway, model: route.model }, transcript, voice, route.estimatedCostUsd);
-  if (price === undefined)
+  if (price === undefined || price <= 0)
     throw new InputError("unsupported stock voice, settings or transcript length");
   if (price > route.estimatedCostUsd + 1e-9)
     throw new EstimateAboveCeilingError(

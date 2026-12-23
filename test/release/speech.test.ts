@@ -251,3 +251,15 @@ test("stage refuses a later unsupported delivery before any spend", async () => 
   assert.equal(doc(result)["error"].code, "invalid_input");
   assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
 });
+
+test("token-priced speech needs a positive reservation", () => {
+  assert.throws(
+    () =>
+      speechPrice(
+        { model: "google/gemini-3.8-flash-tts", speechGateway: "vercel", estimatedCostUsd: 0 },
+        transcript,
+        { id: "Kore", settings: {} },
+      ),
+    { name: "InputError" },
+  );
+});
