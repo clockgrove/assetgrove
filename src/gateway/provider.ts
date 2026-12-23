@@ -170,6 +170,8 @@ export type CallKind =
   "image" | "vision" | "decide" | "model" | "rig" | "animate" | "audio" | "video";
 
 export interface SpeechRequest {
+  delivery?: string;
+  language?: string;
   model: string;
   prompt: string;
   voice: import("../make.ts").Voice;

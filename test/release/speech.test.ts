@@ -31,12 +31,12 @@ const voices = [
 const transcript = "Look!\nIt’s raining.";
 const spec = { kind: "speech", assetId: "narrator", transcript, voices };
 const model = "openai/tts-1";
-async function project() {
+async function project(modelId = model) {
   writeSettings({
     routes: {
       speech: {
         provider: "scripted",
-        model,
+        model: modelId,
         estimatedCostUsd: 0.07,
         providerTerms: "Synthetic",
         outputGrant: {
@@ -198,4 +198,41 @@ test("terminal audition forecast counts prompt policy and both voices", async ()
   assert.ok(dry.stdout.includes(`$${total.toFixed(4)}`), dry.stdout);
   assert.ok(dry.stdout.includes("prompt-policy"));
   assert.equal(dry.stdout.split(",")[1]?.trim().split(" ")[0], "3");
+});
+
+test("stage directs cast lines under one cap and times the mastered conversation", async () => {
+  const { stage, args } = await project("google/gemini-3.8-flash-tts");
+  const audition = await stage({
+    ...spec,
+    language: "en",
+    voices: ["Kore", "Puck"].map((id) => ({ id, settings: {} })),
+  });
+  const lines = audition["candidates"].map(
+    (candidate: { fields: { cast: unknown } }, i: number) => ({
+      speaker: ["A", "B"][i],
+      transcript: ["Go!", "Oui."][i],
+      delivery: ["shouted", "tired"][i],
+      language: i ? "fr" : "en",
+      cast: candidate.fields.cast,
+    }),
+  );
+  const conversation = { kind: "speech", assetId: "exchange", lines };
+  const command = await args(conversation);
+  const before = await readFile(ledgerPath, "utf8");
+  const low = await cli([...command, "--cap", "0.13"]);
+  assert.equal(low.code, 3, low.stdout + low.stderr);
+  assert.equal(await readFile(ledgerPath, "utf8"), before);
+  const run = await stage(conversation);
+  const candidate = run["candidates"][0];
+  const [a, b] = candidate.fields.lines;
+  assert.equal(a.speaker, "A");
+  assert.equal(b.words, "Oui.");
+  assert.deepEqual(a.cast.auditionedLanguages, ["en"]);
+  assert.equal(a.warning, undefined);
+  assert.equal(b.warning, "not-auditioned-in-language");
+  assert.equal(b.cast.voice.id, "Puck");
+  assert.equal(b.delivery, "tired");
+  assert.equal(a.timing.source, "aligned");
+  assert.ok(a.timing.end <= b.timing.start && b.timing.start >= 0.3);
+  assert.equal(candidate.fields.audio.frames, 13230 + 66150);
 });

@@ -1,3 +1,4 @@
+import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
 import { withSettingsLoudness } from "../audio/profile.ts";
@@ -174,9 +175,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     // plan step checks it, free, before the spend is confirmed.
     promptText: [
       subjectOf(spec.value),
-      ...(spec.value.kind === "speech" && "transcript" in spec.value
-        ? [String(spec.value.transcript)]
-        : []),
+      ...(spec.value.kind === "speech" ? speechTexts(spec.value) : []),
       ...(built?.promptText ?? []),
       ...(args.note !== undefined ? [args.note] : []),
     ],
@@ -217,7 +216,7 @@ export const stageCommand = defineCommand<StageArgs>({
   details: `Generates candidates through the routed provider (its key from the environment)
 within the cost cap in USD, and stages only the ones that pass QA.
 --note adds the author's note to each candidate's prompt (policy-checked, part of the request's digest);
-with --round it asks for another round. 3D and speech kinds do not take it. Speech stages one candidate per voice.
+with --round it asks for another round. 3D and speech kinds do not take it. Speech stages one candidate per auditioned voice or one conversation from lines with speaker, cast, transcript and optional language and delivery.
 --dry-run prints the planned calls, the cost forecast and the spend left under the daily and
 work-item limits, writes nothing and needs no key.
 --provider-script answers every model call from a module whose default export is

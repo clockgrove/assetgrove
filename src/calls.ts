@@ -1015,24 +1015,29 @@ export class Caller {
     return image;
   }
 
-  async speech(prompt: string, requested: import("./make.ts").Voice): Promise<ImageInput> {
+  async speech(
+    prompt: string,
+    requested: import("./make.ts").Voice,
+    options: { delivery?: string; language?: string } = {},
+  ): Promise<ImageInput> {
     const route = this.route("speech");
     const voice = voiceSchema.parse(requested);
-    const forecast = speechPrice(route, prompt, voice);
-    const request = { model: route.model, prompt, voice };
+    const forecast = speechPrice(route, prompt, voice, options);
+    const parameters = { voice, ...options };
+    const request = { model: route.model, prompt, ...parameters };
     const { result } = await this.record(
       "audio",
       "speech",
       prompt,
       [],
-      { voice },
+      parameters,
       undefined,
       () => request,
       async (provider) => {
         if (!provider.generateSpeech) throw new ProviderError("speech unavailable");
         return provider.generateSpeech(request);
       },
-      { voice },
+      parameters,
       undefined,
       undefined,
       forecast,
