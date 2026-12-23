@@ -23,12 +23,16 @@ function tokens(text: string, aliases: Record<string, string>) {
       .normalize("NFKC")
       .replaceAll("’", "'")
       .replaceAll("−", "-")
-      .match(/(?:(?<![\p{L}\d])-)?\d+(?:,\d{3})*(?:\.\d+)?|\p{L}+(?:'\p{L}+)*/gu) ?? [];
+      .match(/(?:(?<![\p{L}\d])-)?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)|\p{L}+(?:'\p{L}+)*/gu) ?? [];
   const expanded = words.flatMap((word) => {
-    if (!/^-?\d/.test(word)) return [word];
+    if (!/^-?[.\d]/.test(word)) return [word];
     const digits = word.replaceAll(",", "");
     if (digits.length > 12) throw new InputError("Number exceeds 12 characters");
-    return english.convert(digits).split(/[ -]+/);
+    const [whole, fraction] = digits.replace(/^-/, "").split(".");
+    const spoken = digits.startsWith("-") ? ["Minus"] : [];
+    if (whole) spoken.push(...english.convert(whole).split(/[ -]+/));
+    if (fraction) spoken.push("Point", ...Array.from(fraction, (digit) => english.convert(digit)));
+    return spoken;
   });
   if (expanded.length > 256) throw new InputError("Line exceeds 256 spoken words");
   return expanded.map((word) => {

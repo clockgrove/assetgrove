@@ -31,3 +31,21 @@ test("negative quantities require a spoken minus", () => {
   assert.equal(check("at minus twenty seven degrees").status, "pass");
   assert.deepEqual(check("at 27 degrees").edits, [{ kind: "missing", expected: "Minus" }]);
 });
+
+test("a leading decimal point must be spoken", () => {
+  const check = lineComparator("Wait .5 seconds");
+  assert.deepEqual(check("Wait five seconds"), {
+    status: "mismatch",
+    edits: [{ kind: "missing", expected: "Point" }],
+  });
+  assert.equal(check("Wait point five seconds").status, "pass");
+});
+
+test("fractional digits are spoken individually", () => {
+  assert.equal(
+    lineComparator("Wait 3.14 seconds")("Wait three point one four seconds").status,
+    "pass",
+  );
+  assert.equal(lineComparator("minus point zero five")("−.05").status, "pass");
+  assert.equal(lineComparator("−0.50")("minus zero point five zero").status, "pass");
+});
