@@ -40,7 +40,8 @@ test("ground thresholds include 24 levels and account for alpha", () => {
     const light = mark("light");
     const dim = mark("dim", 255 - n);
     const ghost = mark("ghost");
-    for (let i = 3; i < ghost.pixels.data.length; i += 4) ghost.pixels.data[i] = n;
+    for (let i = 3; i < ghost.pixels.data.length; i += 4)
+      if (ghost.pixels.data[i]) ghost.pixels.data[i] = n;
     const { report } = checkGround([light, dim, ghost], ground);
     assert.deepEqual(report.pairs, n <= 24 ? [["light", "dim"]] : []);
     assert.deepEqual(report.faint, n <= 24 ? ["ghost"] : []);

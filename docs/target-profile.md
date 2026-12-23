@@ -125,10 +125,7 @@ Add this optional field to [review a set](sheet-import.md#review-at-play-size) a
 {
   "pieceDisplay": {
     "minEdge": 16,
-    "grounds": [
-      { "name": "wet soil", "color": "#302820" },
-      { "name": "sand", "color": "#ffe099" }
-    ]
+    "grounds": [{ "name": "wet soil", "color": "#302820" }, { "name": "sand", "color": "#ffe099" }]
   }
 }
 ```
