@@ -157,8 +157,6 @@ function refused(
   return { exitCode, fields, human: "", error: { code, message } } satisfies Outcome;
 }
 
-/** The fields every executed run adds to its command's result. */
-/** A result's fields that `previewFields` writes, listed afresh when a finished run is reused. */
 // A lettering failure still has a retained picture and a reading to review.
 function listPreviews(outcome: Outcome): boolean {
   const spec = outcome.fields["spec"];
@@ -171,6 +169,8 @@ function listPreviews(outcome: Outcome): boolean {
   );
 }
 
+/** The fields every executed run adds to its command's result. */
+/** A result's fields that `previewFields` writes, listed afresh when a finished run is reused. */
 const PREVIEW_FIELDS = new Set(["previews", "previewsSkipped", "previewsError"]);
 
 function runFields(plan: WorkPlan, reused: boolean): Record<string, unknown> {

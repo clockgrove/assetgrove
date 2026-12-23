@@ -2,7 +2,8 @@ import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { make, registerFont } from "pureimage";
+import { createRequire } from "node:module";
+import type { Raster } from "../../src/image/raster.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { CORE_SPEC_SCHEMA } from "../../src/generators/spec-schema.ts";
 import { drawText, textWidth } from "../../src/image/digits.ts";
@@ -12,12 +13,14 @@ import { runPreviews } from "../../src/previews.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { scriptedProvider, syntheticWorld } from "../fixtures/synthetic.ts";
 
+// The font loader’s browser declarations would add DOM globals to the Node project.
+const { make, registerFont } = createRequire(import.meta.url)("pureimage");
 registerFont(
   fileURLToPath(import.meta.resolve("@fontsource/roboto/files/roboto-latin-400-normal.woff")),
   "Roboto",
 ).loadSync();
 
-function sign(label: string, pixel = false) {
+function sign(label: string, pixel = false): Raster {
   const image = make(pixel ? textWidth(label, 8) + 80 : 480, 120);
   const ctx = image.getContext("2d");
   ctx.fillStyle = "white";
@@ -49,6 +52,7 @@ test("stage shows exact differences beside verified pictures and only stages the
     spec: {
       kind: "still",
       assetId: "fern",
+      animationFamily: "idle",
       fullFrame: true,
       paintedWords: ["OPEN", "NOW"],
       frames: { width: 480, height: 120 },
