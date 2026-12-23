@@ -8,3 +8,5 @@
 *.ogg filter=lfs diff=lfs merge=lfs -text
 # CI fetches no LFS files, and test/release/rig-dense.test.ts reads this one.
 test/fixtures/dense-quadruped/model.glb -filter -diff -merge -text
+# test/release/weather-layout.test.ts reads these.
+test/fixtures/weather-layout/*.png -filter -diff -merge -text

@@ -53,5 +53,6 @@ export function restoreWords(source: Raster, edited: Raster, boxes: Box[]) {
   }
 }
 
-// Midpoint between the worst unchanged scene and the closest shifted scene in weather-layout.test.ts.
+// Midpoint between the worst unchanged scene and the closest shifted scene, measured as in
+// weather-layout.test.ts on the full-size scenes of test/fixtures/turnaround-subject.
 export const MAX_LAYOUT_DRIFT = (0.013665659993057355 + 0.33905894596017183) / 2;

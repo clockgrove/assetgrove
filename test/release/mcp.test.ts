@@ -26,6 +26,7 @@ import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { createRaster, decodeImage, encodePng, setPixel } from "../../src/image/raster.ts";
 import type { TargetProfile } from "../../src/types.ts";
 import { fernAseprite } from "../../src/testing/index.ts";
+import { sampleProfile } from "../../src/testing/samples.ts";
 import {
   AUDIO_SCRIPT,
   audioProject,
@@ -986,6 +987,48 @@ export default {
         bible: join(dir, "bible", "BIBLE.md"),
         profile: join(dir, "profile.json"),
         imports: join(dir, "imports"),
+      };
+    },
+  },
+  {
+    tool: "generate_pieces",
+    // One 2x2 sheet with a figure per cell, each recognised as the piece asked for there.
+    script: () => {
+      const sheet = createRaster(128, 128);
+      sheet.data.fill(255);
+      for (let i = 0; i < 4; i++)
+        for (let y = 0; y < 24; y++)
+          for (let x = 0; x < 16; x++)
+            setPixel(sheet, (i % 2) * 64 + 16 + x, (i >> 1) * 64 + 50 - y, [40, 80, 120, 255]);
+      return moduleScript(
+        "pieces-provider.mjs",
+        `const png = ${JSON.stringify(Buffer.from(encodePng(sheet)).toString("base64"))};
+export default {
+  image: () => ({ images: [{ mediaType: "image/png", bytes: Uint8Array.from(Buffer.from(png, "base64")) }], costUsd: 0.2 }),
+  vision: () => ({ text: "[1,2,3,4]", costUsd: 0.01 }),
+};`,
+      );
+    },
+    prepare: async () => {
+      const dir = paths.world();
+      await writeFile(
+        join(dir, "pieces-profile.json"),
+        JSON.stringify(sampleProfile({ frames: { width: 32, height: 32 } })),
+      );
+      await writeFile(
+        join(dir, "pieces.json"),
+        JSON.stringify({
+          subjects: [
+            { name: "bean", states: ["young", "grown"] },
+            { name: "soil", states: ["dry", "wet"] },
+          ],
+        }),
+      );
+      return {
+        spec: join(dir, "pieces.json"),
+        bible: join(dir, "bible", "BIBLE.md"),
+        profile: join(dir, "pieces-profile.json"),
+        target: join(dir, "pieces-target"),
       };
     },
   },
