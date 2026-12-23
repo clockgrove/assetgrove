@@ -14,6 +14,14 @@ export function mp3Signature(bytes: Uint8Array): boolean {
   return bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0;
 }
 
+export function audioFrameOffset(bytes: Uint8Array): number {
+  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33 && bytes.length >= 10) {
+    const size = (bytes[6]! << 21) | (bytes[7]! << 14) | (bytes[8]! << 7) | bytes[9]!;
+    return 10 + size + ((bytes[5]! & 0x10) !== 0 ? 10 : 0);
+  }
+  return 0;
+}
+
 /** Bit rates in kbit/s by index 1 to 14: MPEG-1 layers I, II, III, then MPEG-2/2.5 I, then II and III. */
 const KBPS = [
   [32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
@@ -52,11 +60,7 @@ function frameAt(
  * holds bytes that are no frame is refused, never labelled by one frame of it.
  */
 export function mp3Format(bytes: Uint8Array, name = "audio"): { rate: number; channels: number } {
-  let at = 0;
-  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33 && bytes.length >= 10) {
-    const size = (bytes[6]! << 21) | (bytes[7]! << 14) | (bytes[8]! << 7) | bytes[9]!;
-    at = 10 + size + ((bytes[5]! & 0x10) !== 0 ? 10 : 0);
-  }
+  let at = audioFrameOffset(bytes);
   const tag = (text: string) =>
     Buffer.from(bytes.subarray(at, at + text.length)).toString("latin1") === text;
   let format: { rate: number; channels: number } | undefined;

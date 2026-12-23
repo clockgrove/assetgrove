@@ -45,8 +45,8 @@ export class ProvenanceError extends InputError {
 }
 
 /** The sha256 of a record's canonical JSON without its `binding`. */
-export function recordSha256(record: Provenance): string {
-  const { binding: _binding, ...rest } = record;
+export function recordSha256(record: object): string {
+  const { binding: _binding, ...rest } = record as { binding?: unknown };
   void _binding;
   // Through JSON first, so the digest is of what the file holds.
   return sha256Hex(canonicalJson(JSON.parse(JSON.stringify(rest))));

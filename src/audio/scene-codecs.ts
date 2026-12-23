@@ -5,7 +5,7 @@ import { InputError } from "../errors.ts";
 import type { Media, SceneFormat } from "../make.ts";
 import { DIGITAL_SOURCE_TYPES, markMedia } from "../metadata.ts";
 import { type AudioItem, decodeAudio, encodeWav, frameCount } from "./engine.ts";
-import { decodeMp3, mp3Signature } from "./mp3.ts";
+import { audioFrameOffset, decodeMp3, mp3Signature } from "./mp3.ts";
 import { encodeOgg, OGG_QUALITY } from "./ogg.ts";
 import { encodeOpus } from "./opus.ts";
 import { oggCodec } from "./vorbis-comments.ts";
@@ -28,8 +28,9 @@ export async function decodePart(
   aac?: SceneAac,
 ): Promise<AudioItem> {
   const mp4 = Buffer.from(bytes.subarray(4, 8)).toString() === "ftyp";
+  const at = audioFrameOffset(bytes);
   // ADTS shares the MPEG sync word but has zero layer bits.
-  if (mp4 || (bytes[0] === 0xff && (bytes[1]! & 0xf6) === 0xf0)) {
+  if (mp4 || (bytes[at] === 0xff && (bytes[at + 1]! & 0xf6) === 0xf0)) {
     if (!aac) throw new NeedsFfmpeg();
     return aac.decode(bytes, name, mp4 ? "mov" : "aac");
   }

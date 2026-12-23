@@ -6,6 +6,8 @@ import { renderScene } from "../audio/scene.ts";
 import { gateOf } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
 import { loadProfile, readJson } from "../inputs.ts";
+import type { ToolStep } from "../extension/tools.ts";
+import { recordSha256 } from "../provenance-binding.ts";
 import { defineCommand } from "./types.ts";
 
 const extension = { wav: "wav", mp3: "mp3", vorbis: "ogg", opus: "opus", aac: "m4a" };
@@ -30,6 +32,7 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
     const { dir, value } = await readJson(file);
     const audio = (await loadProfile(profile)).value.audio;
     const run = { gate: gateOf(ctx), projectDir: dir };
+    const commands: ToolStep[] = [];
     const result = await renderScene(
       value,
       async (path) => {
@@ -42,8 +45,16 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
       audio,
       new AbortController().signal,
       {
-        encode: async (item) => (await encodeAac(item, run)).bytes,
-        decode: async (bytes, name) => (await decodeWithFfmpeg(bytes, name, run)).item,
+        async encode(item) {
+          const encoded = await encodeAac(item, run);
+          commands.push(encoded.tool);
+          return encoded.bytes;
+        },
+        async decode(bytes, name) {
+          const decoded = await decodeWithFfmpeg(bytes, name, run);
+          commands.push(decoded.tool);
+          return decoded.item;
+        },
       },
     );
     const { outputs, transcript, missing, provenance } = result;
@@ -53,6 +64,11 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
       sha256,
       path: "scene." + extension[format],
     }));
+    const record = { ...provenance, commands, outputs: files };
+    const digest = recordSha256(record);
+    const binding = Object.fromEntries(
+      files.map(({ path, sha256 }) => [path, { mediaSha256: sha256, recordSha256: digest }]),
+    );
     try {
       await mkdir(out);
     } catch (cause) {
@@ -63,10 +79,7 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
     const transcriptPath = join(out, "transcript.json"),
       provenancePath = join(out, "provenance.json");
     await writeFile(transcriptPath, JSON.stringify({ transcript, missing }, null, 2) + "\n");
-    await writeFile(
-      provenancePath,
-      JSON.stringify({ ...provenance, outputs: files }, null, 2) + "\n",
-    );
+    await writeFile(provenancePath, JSON.stringify({ ...record, binding }, null, 2) + "\n");
     return {
       exitCode: 0,
       fields: { outputs: files, transcriptPath, provenancePath, missing },

@@ -158,6 +158,6 @@ Each id is unique. Start in seconds or at another part's end, including a later 
 
 ### Scene delivery
 
-Formats override profile delivery (default WAV). AAC needs approved FFmpeg. Stereo gain uses the overall loudness target and encoder headroom. Silent, sub-400 ms or peak-unsafe mixes can fail mastering.
+Formats override profile delivery (default WAV). AAC needs approved FFmpeg. Stereo gain uses the overall loudness target and encoder headroom. Silent, sub-400 ms or peak-unsafe mixes can fail mastering. Each lossy output is decoded and checked too. A loudness or true peak violation refuses the whole delivery. AAC output needs both encode and decode approval.
 
-The directory contains `scene` in each requested format, `transcript.json` with start and end seconds and missing fields by id, and `provenance.json` with hashes, timing, settings and each part's optional `provenance` data. Supply that data for upstream generation details. Only mix material suitable for the composite AI mark.
+The directory contains `scene` in each requested format, `transcript.json` with start and end seconds and missing fields by id, and `provenance.json` with hashes, timing, settings and each part's optional `provenance` data. The record lists approved commands in order. Its `binding` maps each output filename to the hashes of its marked bytes and the shared record without `binding`. Supply part provenance for upstream generation details. Only mix material suitable for the composite AI mark.

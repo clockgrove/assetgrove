@@ -4,7 +4,7 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import type { SceneProfile, SceneResult } from "../make.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
-import { AUDIO_ENGINE, decodeAudio, encodeWav, frameCount } from "./engine.ts";
+import { type AudioItem, AUDIO_ENGINE, decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import { integratedLoudness, truePeak } from "./loudness.ts";
 import { AUDIO_IMPLEMENTATIONS, resampleChannels } from "./operations.ts";
 import { AUDIO_DEFAULTS, audioLoudnessSchema, audioProfileSchema } from "./profile.ts";
@@ -98,16 +98,21 @@ async function mix(clips: Clip[], frames: number, rate: number, signal: AbortSig
   for (let i = 1; i < frames; i++) if (!duck[i]) duck[i] = Math.max(0, duck[i - 1]! - 1 / release);
   for (const { part, channels, start } of clips) {
     const level = 10 ** (part.levelDb / 20) / part.distanceM;
-    const l = level * Math.sqrt(1 - part.pan),
-      r = level * Math.sqrt(1 + part.pan);
     const a = channels[0]!,
       b = channels[1] ?? a;
+    // In stereo, pan the far channel toward the near one, keeping centre unchanged.
+    const stereo = channels.length === 2;
+    const pan = part.pan;
+    const l = Math.sqrt(1 - (stereo ? Math.max(0, pan) : pan));
+    const r = Math.sqrt(1 + (stereo ? Math.min(0, pan) : pan));
+    const toLeft = stereo ? Math.sqrt(Math.max(0, -pan)) : 0;
+    const toRight = stereo ? Math.sqrt(Math.max(0, pan)) : 0;
     for (let i = 0; i < a.length; i++) {
       if (i % 262144 === 0) await setImmediate(undefined, { signal });
       const t = start + i;
       const gain = part.role === "bed" ? 1 - duck[t]! * (1 - 10 ** (-12 / 20)) : 1;
-      left[t] = left[t]! + a[i]! * l * gain;
-      right[t] = right[t]! + b[i]! * r * gain;
+      left[t] = left[t]! + (a[i]! * l + b[i]! * toLeft) * level * gain;
+      right[t] = right[t]! + (b[i]! * r + a[i]! * toRight) * level * gain;
     }
   }
   return [left, right];
@@ -170,18 +175,27 @@ export async function renderScene(
   );
   const wav = encodeWav(gained.items[0]!);
   const master = decodeAudio(wav);
-  const lufs = integratedLoudness(master.channels, sampleRate),
-    peak = truePeak(master.channels, sampleRate);
-  if (
-    lufs === null ||
-    Math.abs(lufs - loudness.target) > loudness.tolerance ||
-    peak > loudness.truePeakCeiling
-  )
-    throw new InputError("scene master outside profile loudness or true peak");
+  function checkLevels({ channels, sampleRate }: AudioItem, name: string) {
+    const lufs = integratedLoudness(channels, sampleRate),
+      peak = truePeak(channels, sampleRate);
+    if (
+      lufs === null ||
+      !(Math.abs(lufs - loudness.target) <= loudness.tolerance && peak <= loudness.truePeakCeiling)
+    )
+      throw new InputError(
+        `scene ${name} outside profile loudness or true peak (${lufs} LUFS, ${peak} dBTP)`,
+      );
+    return { lufs, peak };
+  }
+  const { lufs, peak } = checkLevels(master, "master");
   const outputs: SceneResult["outputs"] = [];
   for (const format of requested) {
     await setImmediate(undefined, { signal });
     const media = await encodeScene(master, wav, format, aac);
+    if (format !== "wav") {
+      signal.throwIfAborted();
+      checkLevels(await decodePart(media.bytes, format, aac), format);
+    }
     outputs.push({ ...media, format, sha256: hash(media.bytes) });
   }
   await setImmediate(undefined, { signal });
