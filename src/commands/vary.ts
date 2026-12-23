@@ -35,7 +35,12 @@ import type { RunContext } from "./types.ts";
 
 export const DEFAULT_VARIATIONS = 4;
 
+import { prepareWeather, makeWeather } from "./weather.ts";
+
 interface VaryArgs {
+  versions?: string;
+  only?: string;
+  palette?: string;
   run: string;
   candidate: string;
   count?: number;
@@ -87,24 +92,31 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
   const count = args.count ?? DEFAULT_VARIATIONS;
   if (!Number.isInteger(count) || count < 1) throw new InputError(`invalid count: ${count}`);
   const { run, candidate } = await source(args, ctx);
+  if (!args.versions && (args.only !== undefined || args.palette !== undefined))
+    throw new InputError("--only and --palette require --versions");
+  const weather =
+    args.versions !== undefined
+      ? await prepareWeather(args.versions, run, candidate, args.only, args.palette)
+      : undefined;
   const providers = await providerSet(args.providerScript, ctx);
   const route = providers.routes["edit"];
   if (!route) throw new InputError('no model route for operation "edit"');
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
-  const jobs = [jobOf("edit", route, count)];
+  const jobs = [jobOf("edit", route, weather?.selected.length ?? count)];
   const file = join(resolve(args.run), candidate.file);
   const work = await buildWorkPlan(varyCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
-    inputs: [],
-    reads: { candidate: file },
+    inputs: weather ? ["versions"] : [],
+    reads: weather ? weather.reads : { candidate: file },
+    ...(weather && { promptInputs: [], promptText: weather.selected.map((v) => v.description) }),
     jobs,
     capUsd,
     capSource,
     paid: paidBy(providers, jobs),
     providers,
-    candidates: count,
+    candidates: weather?.selected.length ?? count,
   });
-  return { count, run, candidate, file, providers, capUsd, jobs, work };
+  return { weather, count, run, candidate, file, providers, capUsd, jobs, work };
 }
 
 export const varyCommand = defineCommand<VaryArgs>({
@@ -117,12 +129,26 @@ v<n>.<ext> and its provenance, contact.png and compare.png (each variation again
 numbers only) to the run directory, and reports each variation's outsideChange. The request
 asks for spend once; the same request again returns the finished run (reused true) with no
 provider call. Variations are not QA-filtered and are never marked approved.
+With --versions <json>, edit the picked still once per named light and weather description
+instead of using --count. Mark lettering boxes in the file (docs/library.md). Redo --only <name>
+with an optional --palette <image>. Each passing version has its own run for pick.
 --dry-run prints the planned calls and the forecast, and needs no key.`,
   input: {
     type: "object",
     properties: {
       run: { type: "string", description: "the staged run directory", placeholder: "<run>" },
       candidate: { type: "string", description: "the candidate id to vary", placeholder: "<id>" },
+      versions: {
+        type: "string",
+        description: "JSON request with source card, words and named versions",
+        placeholder: "<json>",
+      },
+      only: { type: "string", description: "redo one requested version", placeholder: "<name>" },
+      palette: {
+        type: "string",
+        description: "finished picture for the colour palette",
+        placeholder: "<image>",
+      },
       count: {
         type: "integer",
         minimum: 1,
@@ -156,13 +182,17 @@ provider call. Variations are not QA-filtered and are never marked approved.
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
-    const { count, run, candidate, file, providers, capUsd, work } = await prepare(args, ctx);
+    const { weather, count, run, candidate, file, providers, capUsd, work } = await prepare(
+      args,
+      ctx,
+    );
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun) return dryRunOutcome(work, formatWork("vary", work), ledger);
     const dir = ctx.run?.dir ?? work.runDir;
+    const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(run)));
+    if (weather) return makeWeather(weather, run, candidate, dir, providers, budget, work, ctx);
     const reference = await loadReference(file, `candidate ${candidate.id}`, ".");
     const before = decodeImage(reference.bytes);
-    const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(run)));
     const prompt = [
       "Reference image 1 is the approved candidate.",
       "Draw a variation of it: keep the subject, identity, design, palette, style, framing and scale; change only incidental detail.",

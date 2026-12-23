@@ -500,21 +500,32 @@ export function appendVersion(record: ReviewRecord, version: VersionInput): Revi
  * file's earlier entry on the version, other entries are kept. Used when a source edit renders the
  * same media again, so the version records the source bytes it now derives from.
  */
+export type VersionLineage = Array<
+  | { relation: "derived-from"; file: string; sha256: string }
+  | { relation: "variant-of"; asset: string; sha256: string }
+>;
+
 export function updateVersionLineage(
   record: ReviewRecord,
   sha256: string,
-  lineage: Array<{ relation: "derived-from"; file: string; sha256: string }>,
+  lineage: VersionLineage,
 ): ReviewRecord {
   const versions = record.versions.map((version) => {
     if (version.sha256 !== sha256) return version;
-    const files = new Set(lineage.map((entry) => entry.file));
+    const files = new Set(lineage.flatMap((entry) => ("file" in entry ? [entry.file] : [])));
+    const assets = new Set(lineage.flatMap((entry) => ("asset" in entry ? [entry.asset] : [])));
     const earlier = Array.isArray(version["lineage"]) ? (version["lineage"] as unknown[]) : [];
     const kept = earlier.filter(
       (entry) =>
         !(
           typeof entry === "object" &&
           entry !== null &&
-          files.has((entry as { file?: unknown }).file as string)
+          (("file" in entry && typeof entry.file === "string" && files.has(entry.file)) ||
+            ("relation" in entry &&
+              entry.relation === "variant-of" &&
+              "asset" in entry &&
+              typeof entry.asset === "string" &&
+              assets.has(entry.asset)))
         ),
     );
     return { ...version, lineage: [...kept, ...lineage] };

@@ -1649,3 +1649,9 @@ Replacing an asset's media changes every scene and resource that refers to it, s
 - The pack's presets implement `usage`. It reads the asset's UID from its `.import`. It then scans the project's `.tscn` and `.tres` files as text for references by path or UID. A UID wins over a path, as in Godot. Unresolved and unreadable files are listed as such.
 - The scan's cache is in `<stateDir>/cache/usage/`, never the target, reused only while a file's size, mtime and ctime hold at the same Git revision.
 - Core calls `usage` only for `pick`'s replacement preview, outside the digest. A `usage` that throws shows as unknown and never stops the pick.
+
+## Light and weather sets
+
+Each named edit starts from the picked version so a bad edit cannot shift later ones. The author marks lettering because a prompt cannot guarantee spelling. Restore those pixels before checking the delivered layout. Only equal dimensions and a passing layout score reach pick.
+
+Cosine distance between horizontal and vertical gradients of a 24 by 24 grid of mean premultiplied RGBA values discounts exposure and fine detail. Smaller axes keep their native resolution. On six real scene and sign fixtures, cooling and dimming with rain scored at most 0.01367. Adding a horizontal shift of one sixteenth of the width scored at least 0.33905. The cutoff splits that gap equally (`test/release/weather-layout.test.ts`). This screen can miss small local changes or reject strong shadows. A person still checks the pictures.

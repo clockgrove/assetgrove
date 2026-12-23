@@ -1,0 +1,238 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import { z } from "zod";
+import { type Budget, BudgetExceededError } from "../budget.ts";
+import { Caller } from "../calls.ts";
+import { InputError } from "../errors.ts";
+import { decodeImage, encodePng } from "../image/raster.ts";
+import { layoutDrift, MAX_LAYOUT_DRIFT, restoreWords } from "../image/weather.ts";
+import { parseJsonFile } from "../json.ts";
+import { loadAsset, locateAsset } from "../library/actions.ts";
+import { assetIdOf } from "../library/write.ts";
+import { licenseFields } from "../license.ts";
+import { type RunRecord, type StagedCandidate, writeRun } from "../loop.ts";
+import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
+import type { ProviderSet } from "../providers/index.ts";
+import { bindProvenance } from "../provenance-binding.ts";
+import { loadReference, sha256 } from "../request.ts";
+import type { WorkPlan } from "../runs/plan.ts";
+import type { Provenance } from "../types.ts";
+import { refusal } from "./result.ts";
+import type { RunContext } from "./types.ts";
+
+const request = z.strictObject({
+  source: z.string().min(1),
+  words: z.array(
+    z.strictObject({
+      x: z.int().nonnegative(),
+      y: z.int().nonnegative(),
+      width: z.int().positive(),
+      height: z.int().positive(),
+    }),
+  ),
+  versions: z
+    .array(
+      z.strictObject({
+        name: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/),
+        description: z.string().trim().min(1),
+      }),
+    )
+    .min(1),
+});
+
+export async function prepareWeather(
+  path: string,
+  run: RunRecord,
+  candidate: StagedCandidate,
+  only?: string,
+  palette?: string,
+) {
+  const parsed = request.safeParse(await parseJsonFile(path, "weather versions"));
+  if (!parsed.success) throw new InputError(parsed.error.message);
+  const { source, words, versions } = parsed.data;
+  if (new Set(versions.map((v) => v.name)).size !== versions.length)
+    throw new InputError("version names must be unique");
+  const asset = await loadAsset(locateAsset(resolve(dirname(path), source)));
+  const current = asset.record.versions.at(-1)!;
+  if (
+    run.picked?.candidateId !== candidate.id ||
+    asset.assetId !== assetIdOf(run.spec) ||
+    current.run !== run.runId ||
+    sha256(await readFile(asset.mediaPath)) !== current.sha256
+  )
+    throw new InputError("source must be the unchanged current pick of this candidate");
+  const reference = await loadReference(asset.mediaPath, "current picture", ".");
+  const before = decodeImage(reference.bytes);
+  for (const box of words)
+    if (box.x + box.width > before.width || box.y + box.height > before.height)
+      throw new InputError("lettering box outside source");
+  const roster = versions.map((v) => ({ ...v, asset: asset.assetId + "-" + v.name }));
+  const selected = roster.filter((v) => only === undefined || v.name === only);
+  if (!selected.length) throw new InputError("unknown version: " + only);
+  const references = [reference];
+  const reads: Record<string, string> = { source: asset.mediaPath };
+  if (palette !== undefined) {
+    if (only === undefined) throw new InputError("--palette requires --only");
+    references.push(await loadReference(palette, "palette only", "."));
+    reads["palette"] = resolve(palette);
+  }
+  return {
+    source: { asset: asset.assetId, sha256: current.sha256 },
+    words,
+    versions: roster,
+    selected,
+    before,
+    references,
+    reads,
+  };
+}
+
+type Weather = Awaited<ReturnType<typeof prepareWeather>>;
+
+export async function makeWeather(
+  set: Weather,
+  run: RunRecord,
+  candidate: StagedCandidate,
+  dir: string,
+  providers: ProviderSet,
+  budget: Budget,
+  work: WorkPlan,
+  ctx: RunContext,
+) {
+  const { source, versions, before, references, words } = set;
+  const results = [];
+  const batch = [];
+  const errors: string[] = [];
+  for (const [index, { name, asset, description }] of set.selected.entries()) {
+    const prompt = [
+      "Reference image 1 is the current version. Change only lighting and weather. Keep canvas dimensions, camera, shapes, positions, style and all painted words exactly. Add no text.",
+      ...(references.length > 1 ? ["Use reference image 2 only for its palette."] : []),
+      description,
+    ].join("\n");
+    const seed = createHash("sha256")
+      .update(work.digest + ":" + name)
+      .digest()
+      .readUInt32BE();
+    const caller = new Caller({
+      provider: providers,
+      budget,
+      routes: providers.routes,
+      index,
+      log: ctx.log,
+    });
+    let edited;
+    try {
+      const image = await caller.image("edit", prompt, references, seed);
+      edited = decodeImage(image.bytes);
+    } catch (error) {
+      if (error instanceof BudgetExceededError) throw error;
+      errors.push(name + ": " + (error instanceof Error ? error.message : String(error)));
+      results.push({ name, failed: "edit" });
+      continue;
+    }
+    const { width, height } = edited;
+    if (width !== before.width || height !== before.height) {
+      errors.push(name + ": wrong size " + width + "x" + height);
+      results.push({ name, failed: "size", width, height });
+      continue;
+    }
+    restoreWords(before, edited, words);
+    const drift = layoutDrift(before, edited);
+    if (drift > MAX_LAYOUT_DRIFT) {
+      errors.push(name + ": layout drift " + drift);
+      results.push({ name, failed: "layout", drift });
+      continue;
+    }
+    const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
+    const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
+    const calls = caller.records;
+    const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
+    const provenance: Provenance = bindProvenance(
+      {
+        weatherSet: { source, name, versions },
+        generator: run.spec.kind,
+        digitalSourceType,
+        ...(promptPolicy && { promptPolicy }),
+        prompt,
+        seed,
+        parameters: { words, drift, threshold: MAX_LAYOUT_DRIFT },
+        models: [...new Set(calls.map((c) => c.model))],
+        route: calls.map((c) => c.route).join(" + "),
+        requestIds: calls.map((c) => c.requestId),
+        referenceHashes: references.map((r) => r.sha256),
+        bibleVersion: run.bibleVersion,
+        ...licenseFields(run.profile, calls),
+        providerTerms: [
+          ...new Set(calls.flatMap((c) => (c.providerTerms ? [c.providerTerms] : []))),
+        ],
+        startedAt: calls[0]!.startedAt,
+        finishedAt: calls.at(-1)!.finishedAt,
+        costUsd: calls.reduce((total, c) => total + c.costUsd, 0),
+        calls,
+      },
+      bytes,
+    );
+    const runId = basename(dir) + "-" + name;
+    const runDir = join(dir, runId);
+    await mkdir(runDir, { recursive: true });
+    await writeFile(join(runDir, "c1.png"), bytes);
+    await writeRun(runDir, {
+      runId,
+      runDir,
+      createdAt: provenance.startedAt,
+      spec: { ...run.spec, assetId: asset },
+      specDir: run.specDir,
+      profile: run.profile,
+      ...(run.profileDir && { profileDir: run.profileDir }),
+      bibleVersion: run.bibleVersion,
+      capUsd: work.capUsd,
+      estimateUsd: providers.routes["edit"]!.estimatedCostUsd,
+      spentUsd: provenance.costUsd,
+      requested: 1,
+      filtered: 0,
+      errors: [],
+      candidates: [
+        {
+          id: "c1",
+          file: "c1.png",
+          mediaType: "image/png",
+          extension: "png",
+          sha256: sha256(bytes),
+          fields: { ...candidate.fields, weatherSet: provenance.weatherSet },
+          provenance,
+          reasons: [
+            { check: "layout", source: "deterministic", passed: true, reason: "drift " + drift },
+          ],
+        },
+      ],
+    });
+    batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
+    results.push({ name, asset, drift, runDir });
+  }
+  const fields = {
+    runDir: dir,
+    source,
+    versions,
+    results,
+    errors,
+    threshold: MAX_LAYOUT_DRIFT,
+    spentUsd: budget.spentUsd,
+  };
+  await writeFile(join(dir, "versions.json"), JSON.stringify(fields, null, 2) + "\n");
+  const pickFile = join(dir, "pick.json");
+  if (batch.length) await writeFile(pickFile, JSON.stringify(batch, null, 2) + "\n");
+  const human = [
+    ...results.flatMap((r) => (r.runDir ? [r.name + ": " + r.runDir] : [])),
+    ...errors,
+    ...(batch.length ? ["Pick batch: " + pickFile] : []),
+  ].join("\n");
+  if (!batch.length)
+    return refusal(
+      results.every((r) => r.failed === "edit") ? "provider_error" : "qa_found_nothing",
+      errors.join("\n"),
+      fields,
+      human,
+    );
+  return { exitCode: 0, fields: { ...fields, pickFile }, human };
+}

@@ -344,7 +344,7 @@ export interface LibraryPlan {
    * The `lineage` the version records, from the editable source; absent without one. A pick whose
    * media is already the current version records it there in place of that file's earlier entry.
    */
-  lineage?: Array<{ relation: "derived-from"; file: string; sha256: string }>;
+  lineage?: import("./review.ts").VersionLineage;
   /** What the write was checked against, checked again under the lock (`recheckLibraryWrite`). */
   expects: VersionExpectations;
 }
@@ -473,6 +473,7 @@ export async function prepareLibraryWrite(input: {
    * The files the version is derived from (an editable source): each must lie inside the library
    * root, else exit 2 before anything is written.
    */
+  variantOf?: { asset: string; sha256: string };
   sources?: Array<{ relation: "derived-from"; path: string; sha256: string }>;
 }): Promise<LibraryPlan> {
   const { config, assetId, dir, cardPath, reviewPath } = libraryDestinations(input);
@@ -495,11 +496,12 @@ export async function prepareLibraryWrite(input: {
   if (!existingCard && input.spec.fields?.["tags"] !== undefined)
     editLabels(input.spec.fields["tags"], [], vocabulary);
   const review = await readOwnReview(reviewPath, config.root, dir, undefined);
-  const lineage = input.sources?.map((source) => ({
+  const lineage: import("./review.ts").VersionLineage = (input.sources ?? []).map((source) => ({
     relation: source.relation,
     file: libraryRelative(config.root, source.path),
     sha256: source.sha256,
   }));
+  if (input.variantOf) lineage.push({ relation: "variant-of", ...input.variantOf });
   const sha256 = input.mediaBytes && sha256Hex(input.mediaBytes);
   const expects: VersionExpectations = {
     ...(sha256 !== undefined && { sha256 }),

@@ -588,6 +588,12 @@ export interface EditableSource {
 }
 
 export interface Provenance {
+  /** Requested light/weather siblings, including names still awaiting a successful pick. */
+  weatherSet?: {
+    source: { asset: string; sha256: string };
+    name: string;
+    versions: Array<{ name: string; asset: string; description: string }>;
+  };
   /** Judgement of the finished media, separate from the generation calls hashed into it. */
   validatorDecision?: {
     question: string;

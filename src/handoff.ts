@@ -1664,6 +1664,7 @@ async function prepareOne(write: TargetWrite): Promise<PreparedTargetWrite> {
     ...(contentSha256 !== undefined && { contentSha256 }),
     ...(write.replaces !== undefined && { replaces: write.replaces }),
     ...(write.answers && { answers: write.answers }),
+    ...(provenance.weatherSet && { variantOf: provenance.weatherSet.source }),
     ...(provenance.editableSource !== undefined &&
       sourcePath !== undefined && {
         sources: [
