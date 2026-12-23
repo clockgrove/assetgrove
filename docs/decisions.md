@@ -861,6 +861,19 @@ A `still` spec's `composition` names a layout image and `landmarks` (`name`, `x`
 - **Measured** live on the seed layout `bench/composition/layout.png` (blocks, a path, a tower, a pond), 5 candidates per route: every landmark kept on 4 of 5 `openai/gpt-image-2` (`high`, $1.16; one tower 64 px off) and 5 of 5 `google/gemini-nano-banana-3` ($0.41, within 23 px). Negative control: each route's first candidate turned 180° puts both landmarks out, 329 to 350 px away ([table](../bench/composition/table.md), `control.json`).
 - **Full frame.** A still with a composition is full-frame by default ([below](#a-still-can-be-a-whole-opaque-scene)).
 
+### Exact lettering on stills
+
+A still with [`paintedWords`](target-profile.md#lettering-on-a-still) uses `stage` so rejected pictures remain available for review. Core checks final pixels over white, including edits. Source staging, sprite rendering and frame repair bypass still QA, so they refuse lettering specs. The pinned Tesseract WebAssembly engine and English weights run locally with a fresh engine per candidate. This fixed check needs no provider route or spend. It compares tokens exactly, aligning unchanged runs with `diff`. A replacement reports both spellings.
+
+No words, an engine error or any word below 0.80 confidence means unreadable and fails. A matching reading needs mean confidence at least 0.96. Below that mean, one 1.5× enlargement (at most four megapixels) can confirm the same reading at the required confidence. Otherwise it fails as unreadable.
+
+`pnpm test test/release/painted-words.test.ts` renders 16 right and 16 wrong signs, 15 pairs in Roboto and one bitmap pair. At 0.80 alone, OCR passed two wrong signs (`SH0P`, `ST0P`) and rejected one right sign. We chose the stricter local rule to avoid false passes without paying for decisions.
+
+- False passes were **0/16 (0%)** wrong pictures accepted.
+- False alarms were **3/16 (18.75%)** right pictures rejected, including unreadable results (`STOP`, `EXIT` and bitmap `FREE`).
+
+These are calibration results on synthetic signs. They do not predict accuracy on game art. A human still checks the lettering before picking.
+
 ### A still can be a whole opaque scene
 
 A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. A half-given frame size is refused. The profile's style (`apply-style`) applies, or the bible palette when it has none. Bounds are the whole frame.

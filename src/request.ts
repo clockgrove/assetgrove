@@ -295,6 +295,14 @@ function subjectLine(spec: AssetSpec, bible: StyleBible): string {
   return description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`;
 }
 
+function lettering(spec: AssetSpec): string[] {
+  return spec.paintedWords
+    ? [
+        `Paint exactly these words in order, preserving case and punctuation, with no other text: ${JSON.stringify(spec.paintedWords)}`,
+      ]
+    : [];
+}
+
 /** The key pose (or a still): a text-and-reference generation. */
 export function buildStillPrompt(
   spec: AssetSpec,
@@ -313,6 +321,7 @@ export function buildStillPrompt(
     `Game sprite for the style bible version ${bible.version}.`,
     subjectLine(spec, bible),
     pose,
+    ...lettering(spec),
     ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
     ...(grid.unsized === true
       ? []
@@ -459,6 +468,7 @@ export function stillLayout(
       [
         subjectLine(spec, bible),
         pose,
+        ...lettering(spec),
         ...(refs.composition !== undefined
           ? [COMPOSITION_FRAME_LINE]
           : refs.fullFrame === true

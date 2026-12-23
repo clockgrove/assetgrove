@@ -29,6 +29,12 @@ Assetgrove reads three files the game owns: the asset spec and the target profil
 
 A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-profile-schemas)) has each spec checked against it before any spend; an invalid spec exits 2 naming the field.
 
+### Lettering on a still
+
+Add `"paintedWords": ["OPEN", "NOW!"]` to a `still` spec and use `stage`. List every word once per occurrence in reading order, attaching punctuation. Case matters. Spaces and line breaks separate words. Use regions without frame numbers in `request-change`. Neither `stage-source` nor `render-sprite` accepts this field.
+
+The `painted-words` check reads the delivered picture locally with English OCR. Review the image captions for missing, misspelt or extra words. An unreadable result also keeps the picture out of `pick`. Inspect even a passing picture, especially stylised signs and digits that resemble letters. See [measured errors](decisions.md#exact-lettering-on-stills).
+
 ## Format lines
 
 The shared files carry a `format` line as their first field: `assetgrove-target-profile/2`, `assetgrove-style-bible/1` (in `BIBLE.md`'s front matter), `assetgrove-style-preset/1` and `assetgrove-recipe/1`. A missing, newer, older or unknown line exits 2 `format_unsupported` with `error.reason` `missing`, `too_new`, `too_old` or `unknown`. Specs, briefs and other request inputs carry no format line.

@@ -694,7 +694,11 @@ one path segment, a missing run or a run without the version's candidate exits 2
         edited.bytes,
         await currentProvenance(before, source, targetDir),
         args.bible,
-        { style: source.profile.style, original: original.bytes },
+        {
+          style: source.profile.style,
+          original: original.bytes,
+          paintedWords: source.spec.paintedWords,
+        },
       ));
     const failed = qa.filter((r) => !r.passed);
     if (failed.length > 0) {

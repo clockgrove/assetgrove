@@ -205,3 +205,21 @@ test("batch6 stage_source accepts the same entries through MCP", async (t) => {
   for (const e of list) assert.ok(existsSync(join(e.run, "run.json")));
   assert.deepEqual(list, await ready());
 });
+
+test("stage-source refuses unchecked painted words before staging", async (t) => {
+  const { project, entries, shared, runs, save } = setup(t);
+  const { source, spec } = entries[0]!;
+  const file = save("spec.json", { ...spec, paintedWords: ["OPEN"] });
+  const r = await project.cli([
+    "stage-source",
+    "--source",
+    source,
+    "--spec",
+    file,
+    ...shared,
+    "--digital-source-type",
+    "digitalCreation",
+  ]);
+  assert.equal((r.json?.["error"] as { code: string } | undefined)?.code, "invalid_input");
+  assert.equal(existsSync(runs), false);
+});

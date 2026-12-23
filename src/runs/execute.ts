@@ -157,6 +157,21 @@ function refused(
   return { exitCode, fields, human: "", error: { code, message } } satisfies Outcome;
 }
 
+// A lettering failure still has a retained picture and a reading to review.
+function listPreviews(outcome: Outcome): boolean {
+  const rejected = outcome.fields["rejections"];
+  return (
+    outcome.exitCode === 0 ||
+    (Array.isArray(rejected) &&
+      rejected.some(
+        (c) =>
+          c?.file &&
+          Array.isArray(c.reasons) &&
+          c.reasons.some((r: { words?: unknown }) => r?.words),
+      ))
+  );
+}
+
 /** The fields every executed run adds to its command's result. */
 /** A result's fields that `previewFields` writes, listed afresh when a finished run is reused. */
 const PREVIEW_FIELDS = new Set(["previews", "previewsSkipped", "previewsError"]);
@@ -486,7 +501,7 @@ export async function executeRun(options: {
       ctx.progress?.({ progress: 1, total: 1, message: `run ${runId} reused` });
       // The previews are listed again from the run's files as they are now: a candidate whose
       // staged bytes changed since, and the shared picture that shows it, are left out.
-      const listed = stored.exitCode === 0;
+      const listed = listPreviews(stored);
       const kept = Object.fromEntries(
         Object.entries(stored.fields).filter(([key]) => !listed || !PREVIEW_FIELDS.has(key)),
       );
@@ -572,7 +587,7 @@ export async function executeRun(options: {
     }
     progress.finish();
     // What the agent sends the person before the run's pick, as the pick's form lists it.
-    const previews = outcome.exitCode === 0 ? previewFields(await runPreviews(plan.runDir)) : {};
+    const previews = listPreviews(outcome) ? previewFields(await runPreviews(plan.runDir)) : {};
     outcome = {
       ...outcome,
       fields: { ...outcome.fields, ...runFields(plan, false), ...previews },
