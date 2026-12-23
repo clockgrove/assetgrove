@@ -390,6 +390,7 @@
   { "file": "test/release/storage-prune.test.ts", "suite": "release" },
   { "file": "test/release/storage-s3.test.ts", "suite": "release" },
   { "file": "test/release/storage-share.test.ts", "suite": "release" },
+  { "file": "test/release/style-recipe.test.ts", "suite": "release" },
   { "file": "test/release/style-references.test.ts", "suite": "release" },
   { "file": "test/release/test-lint.test.ts", "suite": "release" },
   { "file": "test/release/testing-kit.test.ts", "suite": "release" },

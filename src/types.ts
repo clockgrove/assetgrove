@@ -319,6 +319,8 @@ export interface TargetProfile {
   name: string;
   /** The world's style profile; post-processing of imported sheets follows it. */
   style?: StyleProfile;
+  /** Public style words and the name of the hand-off snapshot. */
+  styleRecipe?: { name: string; style: string };
   /** The license value the target accepts for generated output (for example `MIT`). */
   license: string;
   /**

@@ -80,7 +80,13 @@ import {
 import { sha256 } from "./request.ts";
 import { isInside } from "./settings.ts";
 import { renderString, setPath, TemplateValueError } from "./template.ts";
-import { SharedPages, shareAtlasPages, shareLayerFiles } from "./handoff/shared-pages.ts";
+import { styleSnapshot } from "./handoff/style-recipe.ts";
+import {
+  writeOrder,
+  SharedPages,
+  shareAtlasPages,
+  shareLayerFiles,
+} from "./handoff/shared-pages.ts";
 import { pickProfile } from "./handoff/current-profile.ts";
 import type { CurrentProfile } from "./handoff/current-profile.ts";
 import { acquireLibraryLock, waitForLock, LOCK_FILE } from "./runs/lock.ts";
@@ -374,6 +380,7 @@ export function checkPreparedWrites(prepared: readonly PreparedTargetWrite[]): v
   sameFile(
     prepared.flatMap((p) => [
       ...p.writes.map(([path]) => path),
+      ...(p.styleSet ? [p.styleSet.path] : []),
       ...p.obsoleteCredentials.keys(),
       ...libraryFiles(p.library),
     ]),
@@ -399,7 +406,11 @@ export function checkBatchWrites(
   return checkBatchPaths(
     prepared.map(({ index, write }) => ({
       index,
-      paths: [...write.writes.map(([p]) => p), ...libraryFiles(write.library)],
+      paths: [
+        ...write.writes.map(([p]) => p),
+        ...(write.styleSet ? [write.styleSet.path] : []),
+        ...libraryFiles(write.library),
+      ],
     })),
   );
 }
@@ -631,6 +642,7 @@ export interface PreparedTargetWrite {
   manifestPath: string;
   provenancePath?: string;
   writes: Array<[string, Uint8Array | string]>;
+  styleSet?: { path: string; members: PreparedTargetWrite[] };
   validatorStep?: CommandStep;
   /** The library write, checked. */
   library: LibraryPlan;
@@ -817,6 +829,7 @@ export async function prepareSharedWrites(
   const targets = prepared.map((p) => resolve(p.targetDir));
   const writer = shareAtlasPages(prepared, targets);
   shareLayerFiles(prepared, targets);
+  groupStyleSets(prepared, writer);
   if (prepared.length > 1) checkPreparedWrites(prepared);
   for (const item of prepared)
     item.ruleFindings = await checkLibraryRules(
@@ -825,6 +838,45 @@ export async function prepareSharedWrites(
       item.write.profile.rules,
     );
   return { prepared, writer };
+}
+
+/** Only the last commit in a set can read every member's written card. */
+export function groupStyleSets(
+  entries: readonly (PreparedTargetWrite | undefined)[],
+  writer: readonly number[],
+) {
+  const sets = new Map<string, PreparedTargetWrite[]>();
+  for (const i of writeOrder(writer)) {
+    const p = entries[i];
+    if (!p) continue;
+    delete p.styleSet;
+    const recipe = p.write.profile.styleRecipe;
+    if (!recipe) continue;
+    const rel = `style-recipes/${recipe.name}.json`;
+    checkWrites([rel]);
+    const path = targetPath(p.guard, rel);
+    const members = sets.get(path) ?? [];
+    if (
+      members.some(
+        (m) =>
+          m.write.profile.styleRecipe?.style !== recipe.style ||
+          m.library.config.root !== p.library.config.root,
+      )
+    )
+      throw new InputError("a style set needs one style and library root");
+    members.push(p);
+    sets.set(path, members);
+  }
+  for (const [path, members] of sets) {
+    const last = members.at(-1)!;
+    sameFile([
+      path,
+      ...last.writes.map(([file]) => file),
+      ...last.obsoleteCredentials.keys(),
+      ...libraryFiles(last.library),
+    ]);
+    last.styleSet = { path, members };
+  }
 }
 
 /** The hand-offs of each asset, by target and spec `assetId`, in order. */
@@ -2031,6 +2083,13 @@ async function commitWritten(
     libraryVersionInput(prepared),
     journal,
   );
+  if (prepared.styleSet) {
+    const { path, members } = prepared.styleSet;
+    const rel = relativeRecordPath(targetDir, path);
+    const text = await styleSnapshot(members, (file) => targetPath(guard, file));
+    await journal.write(targetPath(guard, rel), text);
+    result.files.push(rel);
+  }
   result.library = {
     ...library,
     files: library.files.map((path) => relativeRecordPath(targetDir, path)),

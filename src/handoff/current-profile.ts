@@ -89,7 +89,8 @@ export async function readCurrentProfile(
 /** The hand-off field a dotted path belongs to, or undefined when it is not one. */
 function handoffField(path: string): string | undefined {
   const [head, kind, field] = path.split(".");
-  if (head === "manifest" || head === "layout" || head === "validator") return head;
+  if (head === "manifest" || head === "layout" || head === "validator" || head === "styleRecipe")
+    return head;
   if (head === "kinds" && kind !== undefined && field === "layout") return `kinds.${kind}.layout`;
   return undefined;
 }

@@ -1690,3 +1690,7 @@ For each pixel take the largest absolute RGB channel difference. Average over pi
 Each named edit starts from the picked version so a bad edit cannot shift later ones. The author marks lettering because a prompt cannot guarantee spelling. Check layout before restoring those pixels so a bright text patch in a dark scene does not create a false edge. Only equal dimensions and a passing layout score reach pick.
 
 Cosine distance between horizontal and vertical gradients of a 24 by 24 grid of mean premultiplied RGBA values discounts exposure and fine detail. Smaller axes keep their native resolution. On six real scene and sign fixtures, cooling and dimming with rain scored at most 0.01367. Adding a horizontal shift of one sixteenth of the width scored at least 0.33905. The cutoff splits that gap equally (`test/release/weather-layout.test.ts`). This screen can miss small local changes or reject strong shadows. A person still checks the pictures.
+
+### Style recipes are opt-in hand-off snapshots
+
+A [style recipe](handoff.md#portable-style-recipes) serves an external art tool. The profile supplies public style words because a prompt may include private subject details. Only structured image settings and verified target references travel. The last writer reads the library under its lock so the snapshot uses recorded review states and excludes restricted media. The hand-off journal covers the snapshot too. Built-in JSON and Zod produce the versioned document and its published schema.
