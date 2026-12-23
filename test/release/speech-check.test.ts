@@ -1,4 +1,6 @@
 import { writeSettings, SCRIPTED_LIMIT, ledgerPath } from "../fixtures/env.ts";
+import { paidRun } from "../../scripts/speech-check.ts";
+import { SpendLimitError } from "../../src/spend.ts";
 import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { VercelGateway } from "../../src/gateway/vercel.ts";
@@ -126,5 +128,22 @@ test("only audible local checks need the optional speech peers", async (t) => {
   await assert.rejects(
     checkSpeech({ wav: clip(0.1), script: "Go" }),
     (error: unknown) => error instanceof InputError && error.cause === missing,
+  );
+});
+
+test("paid benchmark respects the developer daily limit", () => {
+  const relay = "https://relay.example";
+  writeSettings({
+    providers: {
+      "vercel-ai-gateway": { baseURL: relay + "/v4/ai", keyAttached: true, limit: SCRIPTED_LIMIT },
+    },
+    caps: { dailyUsd: 0.005 },
+  });
+  const { budget } = paidRun(relay);
+  assert.equal(budget.capUsd, 0.12);
+  assert.throws(
+    () => budget.reserve(0.01, "speech check", "vercel-ai-gateway:transcribe:test"),
+    (error: unknown) =>
+      error instanceof SpendLimitError && error.limit === "daily" && error.limitUsd === 0.005,
   );
 });

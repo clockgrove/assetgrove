@@ -1,9 +1,13 @@
 import type { Transcriber } from "@clockgrove/groveconvert/media";
 import { resolve } from "node:path";
 import { z } from "zod";
-import type { Budget } from "../budget.ts";
+import { Budget, resolveRunCap } from "../budget.ts";
+import { checkEnvironment, envUses } from "../env.ts";
+import { VercelGateway } from "../gateway/vercel.ts";
+import { createProvider, holdsKey } from "../providers/adapter.ts";
+import type { Settings } from "../settings.ts";
+import { assertNoOpenHold, ledgerFor, SpendLedger } from "../spend.ts";
 import { InputError } from "../errors.ts";
-import type { VercelGateway } from "../gateway/vercel.ts";
 import { decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import { mono, resampleChannels } from "./operations.ts";
 
@@ -76,6 +80,30 @@ export async function localTranscript(pcm: Float64Array, modelsDir = "models") {
 
 export const speechModel = "google/gemini-2.5-flash-lite";
 export const ceilingUsd = 0.01;
+
+export function paidSpeechRun(
+  settings: Settings,
+  cap: { flag: number } | { commandDefault: number },
+  id = "vercel-ai-gateway",
+) {
+  const { usd } = resolveRunCap({ settings, ...cap });
+  new Budget(usd).check(ceilingUsd, "speech check");
+  const entry = settings.providers[id];
+  if (!entry) throw new InputError("Configure the Vercel AI Gateway provider");
+  checkEnvironment(
+    settings.environment.allow,
+    undefined,
+    envUses(settings, holdsKey(settings)),
+    settings.path,
+  );
+  assertNoOpenHold(settings);
+  const { provider, keyPresent } = createProvider(id, entry);
+  if (!(provider instanceof VercelGateway) || !keyPresent || !provider.billing.paid)
+    throw new InputError("Speech checks require a configured paid Vercel AI Gateway key");
+  const ledger = ledgerFor(SpendLedger.fromSettings(settings), provider);
+  return { gateway: provider, budget: new Budget(usd, ledger) };
+}
+
 const answer = z.strictObject({ clear: z.boolean(), transcript: z.string().max(4096) });
 export async function paidTranscript(pcm: Float64Array, gateway: VercelGateway, budget: Budget) {
   const provider = gateway.billing.providerId;

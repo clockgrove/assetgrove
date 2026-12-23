@@ -1,5 +1,5 @@
 import {
-  ceilingUsd,
+  paidSpeechRun,
   localModel,
   localTranscript,
   paidTranscript,
@@ -7,13 +7,8 @@ import {
   speechModel,
 } from "./audio/transcribe.ts";
 import { lineComparator } from "./audio/words.ts";
-import { Budget, resolveRunCap } from "./budget.ts";
-import { checkEnvironment, envUses } from "./env.ts";
 import { InputError } from "./errors.ts";
-import { VercelGateway } from "./gateway/vercel.ts";
-import { createProvider, holdsKey } from "./providers/adapter.ts";
 import { loadSettings } from "./settings.ts";
-import { assertNoOpenHold, ledgerFor, SpendLedger } from "./spend.ts";
 
 export type SpeechCheck = {
   wav: Uint8Array;
@@ -40,23 +35,11 @@ export async function checkSpeech(input: SpeechCheck) {
   }
   if (input.route !== "gateway") throw new InputError("Unknown speech route");
   if (!Number.isFinite(input.maxCostUsd)) throw new InputError("Supply a speech check cap");
-  const settings = loadSettings();
-  const { usd } = resolveRunCap({ settings, flag: input.maxCostUsd });
-  new Budget(usd).check(ceilingUsd, "speech check");
-  const id = input.provider ?? "vercel-ai-gateway";
-  const entry = settings.providers[id];
-  if (!entry) throw new InputError("Configure the Vercel AI Gateway provider");
-  checkEnvironment(
-    settings.environment.allow,
-    undefined,
-    envUses(settings, holdsKey(settings)),
-    settings.path,
+  const { gateway, budget } = paidSpeechRun(
+    loadSettings(),
+    { flag: input.maxCostUsd },
+    input.provider,
   );
-  assertNoOpenHold(settings);
-  const { provider, keyPresent } = createProvider(id, entry);
-  if (!(provider instanceof VercelGateway) || !keyPresent || !provider.billing.paid)
-    throw new InputError("Speech checks require a configured paid Vercel AI Gateway key");
-  const ledger = ledgerFor(SpendLedger.fromSettings(settings), provider);
-  const result = await paidTranscript(pcm, provider, new Budget(usd, ledger));
+  const result = await paidTranscript(pcm, gateway, budget);
   return { ...result, ...compare(result.transcript) };
 }

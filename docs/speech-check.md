@@ -68,4 +68,4 @@ export ESPEAK_MODULE="$TMPDIR/voice/node_modules/espeak-ng/dist/espeak-ng.js"
 node scripts/speech-check.ts
 ```
 
-Use `--models=PATH` for another model folder. The script reports each style and totals each set separately. With a Pendulum relay, state directory and Gateway key, `--paid` runs the short set and `--paid --longer` runs the longer one. Each paid run has a $0.12 cap.
+Use `--models=PATH` for another model folder. The script reports each style and totals each set separately. For a paid run, set the configured `vercel-ai-gateway` provider’s `baseURL` to the Pendulum relay URL (`PENDULUM_GATEWAY_URL`) plus `/v4/ai`. Then `--paid` runs the short set and `--paid --longer` runs the longer one. Developer limits and open holds apply, with an additional $0.12 cap per run.
