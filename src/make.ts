@@ -1,5 +1,7 @@
 import { renderScene } from "./audio/scene.ts";
 import { pipedAac } from "./audio/scene-codecs.ts";
+import { decodeAudio, encodeWav, frameCount } from "./audio/engine.ts";
+import { speechForecastUsd, speechRequest } from "./speech.ts";
 import { createHash } from "node:crypto";
 import { DIGITAL_SOURCE_TYPES, markMedia, readRasterSourceType } from "./metadata.ts";
 import { withoutMetadata } from "./image/file-metadata.ts";
@@ -20,12 +22,18 @@ export interface Route {
   /** Conservative upper bound for this request, including references and output. */
   maxCostUsd: number;
 }
+export interface Voice {
+  id: string;
+  settings: { speed?: number };
+}
 export interface Request {
+  voice?: Voice;
   kind:
     | "image"
     | "sound-effect"
     | "ambience"
     | "music"
+    | "speech"
     | { name: string; output: "image" | "audio" | "custom" };
   prompt: string;
   style?: string;
@@ -44,6 +52,7 @@ export interface ReadRequest<T> {
   decode: (value: unknown) => T;
 }
 export interface PreparedCall {
+  voice?: Voice;
   operation: "image" | "audio" | "vision" | "custom";
   kind: string;
   prompt: string;
@@ -194,6 +203,26 @@ const roles = {
 
 export async function make(request: Request, ctx: Context): Promise<Result<Media>> {
   const { kind, style, prompt, route, size, seed, durationS, references = [] } = request;
+  if (kind === "speech") {
+    const parsed = speechRequest.safeParse(request);
+    if (!parsed.success) return { ok: false, error: "invalid", costUsd: 0 };
+    const line = parsed.data;
+    const forecast = speechForecastUsd(line.route, line.prompt, line.voice);
+    if (forecast === undefined) return { ok: false, error: "invalid", costUsd: 0 };
+    if (forecast > line.route.maxCostUsd) return { ok: false, error: "cap", costUsd: 0 };
+    return run({ ...line, operation: "audio" }, ctx, [], ({ media }) => {
+      if (media?.mediaType !== "audio/wav") throw new Error("expected speech WAV");
+      const samples = decodeAudio(media.bytes);
+      if (!frameCount(samples)) throw new Error("empty speech");
+      return {
+        mediaType: media.mediaType,
+        bytes: markMedia(encodeWav(samples), media.mediaType, DIGITAL_SOURCE_TYPES.generated, {
+          sourceOnly: true,
+        }),
+      };
+    });
+  }
+  if (request.voice !== undefined) return { ok: false, error: "invalid", costUsd: 0 };
   const operation = typeof kind === "object" ? kind.output : kind === "image" ? "image" : "audio";
   if (
     (operation === "custom" && !ctx.provider) ||

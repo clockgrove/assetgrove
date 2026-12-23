@@ -37,6 +37,10 @@ There are five packages, each packed to its own tarball. They are `@clockgrove/a
 
 A runtime caller provides its own keys, clock, cancellation and price bounds. It reserves a single call against its cap in memory. The CLI keeps its settings, ledger, journal and run policy around the shared call. Only the caller can decide whether to spend again, including on vision. Provider receipts stay distinct from estimates because a timeout can leave a charge unsettled. Prompt and reference provenance stays with the caller. The library strips private metadata before sending pictures and writes a fresh AI source mark so provider XMP cannot carry prompt text into it. Generation conveys no approval.
 
+### Stock speech in Make
+
+A speech request binds a stock voice ID to a gateway and model. The only setting is speed. The transcript goes to the speech endpoint as text, with no style instructions, samples, cloning or provider overrides. Use the AI SDK Gateway speech model directly to avoid global warning logs. OpenRouter and Cloudflare use the guarded requests described below. Charge admission uses the catalog character price times UTF-8 bytes, a conservative bound across counting conventions. Rebuilding the WAV from decoded samples removes provider metadata before applying the AI source mark.
+
 ### No native builds in core's install
 
 pnpm 11 and later exit 1 on a build script no one approved, and a consumer's pnpm never reads core's own `allowBuilds`. So no package in core's production dependency tree may have a `preinstall`, `install` or `postinstall` script, or a `binding.gyp`. A dependency that needs a native build, even an optional one, is a dependency core does not take. `test/package.test.ts` installs the packed tarball with pnpm into a fresh project with an empty lockfile. It expects exit 0, no ignored-build notice and no build script in the installed tree. Packs' own native builds are theirs to declare (`allowBuilds` in the pack's `assetgrove` manifest field).

@@ -32,6 +32,28 @@ References and read-back pictures travel as stored, stripped of private metadata
 
 For audio use `sound-effect`, `ambience` or `music` and optional `durationS`. Describe the desired length in the prompt for models that choose their own duration. For a new kind use `kind: { name: "jingle", output: "audio" }`. An output of `"custom"` lets a replacement provider supply another media type.
 
+## Speak a line
+
+Keep the route and voice from the cast together. Change only the prompt for the next line.
+
+```js
+const cast = {
+  route: { gateway: "vercel", model: "openai/tts-1", maxCostUsd: 0.05 },
+  voice: { id: "nova", settings: { speed: 1.1 } },
+};
+const line = await make({ kind: "speech", prompt: "All aboard!", ...cast }, context);
+```
+
+The result is a WAV. The transcript is in `provenance.prompt`, with the route and voice alongside. Only stock IDs work. Omit style, references and extra options. Pass `settings: {}` for normal speed.
+
+| Gateway | Model | Voice IDs | Speed | Maximum UTF-8 bytes | USD per million characters |
+| --- | --- | --- | --- | ---: | ---: |
+| vercel | [openai/tts-1](https://vercel.com/ai-gateway/models/openai/tts-1) | alloy, echo, fable, onyx, nova, shimmer | 0.25–4 | 4096 | 15 |
+| openrouter | [deepgram/aura-2](https://openrouter.ai/deepgram/aura-2) | aura-2-luna-en, aura-2-thalia-en, aura-2-orion-en, aura-2-apollo-en | 1 | 2000 | 30 |
+| cloudflare | [@cf/deepgram/aura-2-en](https://developers.cloudflare.com/workers-ai/models/aura-2-en/) | luna, thalia, orion, apollo | 1 | 2000 | 30 |
+
+Make checks the UTF-8 byte count times the per-character price against the route bound before submitting. Budget for that upper bound even if the provider counts fewer characters.
+
 ## Routes and limits
 
 - `vercel` uses AI Gateway image and language models. Pass `baseURL` for a relay.
