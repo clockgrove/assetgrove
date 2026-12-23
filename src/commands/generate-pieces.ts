@@ -235,7 +235,7 @@ export const generatePiecesCommand = defineCommand<Args>({
             ...result.display.grounds.map((ground) => JSON.stringify(ground)),
           ]
         : []),
-      ...(result.batch ? [`Review the stills, then pick --batch "${result.batch}"`] : []),
+      ...("batch" in result ? [`Review the stills, then pick --batch "${result.batch}"`] : []),
       `Spent ${usd(budget.spentUsd)}`,
     ].join("\n");
     return result.complete

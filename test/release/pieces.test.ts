@@ -316,11 +316,11 @@ test("changed inventory during spend confirmation refuses the new request", asyn
   assert.equal(outcome.error?.code, "plan_changed", outcome.error?.message);
 });
 
-async function displayedSet() {
+async function displayedSet(minEdge = 16) {
   const { args, input } = await setup();
   const profile = JSON.parse(await readFile(input.profile, "utf8"));
   profile.pieceDisplay = {
-    minEdge: 16,
+    minEdge,
     grounds: [
       { name: "soil", color: "#285078" },
       { name: "snow", color: "#ffffff" },
@@ -364,4 +364,13 @@ test("groundReview shows each registered piece at display size on both grounds",
       assert.deepEqual(getPixel(tile, 8, 15), [40, 80, 120, 255]);
     }
   }
+});
+
+test("groundFindings compares the reduced pixels when details collapse", async () => {
+  const { grounds } = await displayedSet(1);
+  assert.deepEqual(
+    grounds[1].pairs,
+    ids.flatMap((id, i) => ids.slice(i + 1).map((other) => [id, other])),
+  );
+  assert.deepEqual(grounds[1].faint, ["bean--young", "soil--dry", "soil--wet"]);
 });
