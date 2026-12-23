@@ -123,6 +123,21 @@ Other fields: `identity` ([generation-knobs.md](generation-knobs.md#identity-loc
 - **Review.** By default Assetgrove sets `review.path` to `review.pending`. The profiles from `init` set `review.write` to `false` to leave review state in the library.
 - **Media.** Each output declares its media type and extension; the target's `.gitattributes` decides what Git LFS stores.
 
+### Piece display
+
+Add this optional field to [review a set](sheet-import.md#review-at-play-size) at its smallest displayed size.
+
+```json
+{
+  "pieceDisplay": {
+    "minEdge": 16,
+    "grounds": [{ "name": "wet soil", "color": "#302820" }, { "name": "sand", "color": "#ffe099" }]
+  }
+}
+```
+
+`minEdge` gives the longer side of the whole frame in pixels (integer 1–64). Give one to eight solid grounds with six-digit RGB colours and distinct names (up to 64 ASCII letters or digits with single spaces or hyphens between words). This leaves export dimensions alone.
+
 ### Validator decisions
 
 On a generated image pick, including a batch pick, the approved `validator.command` can ask one Boolean question about the image. Opt in by adding `"{{decide}}"` as a separate argument, for example `["node", "check.mjs", "{{media}}", "{{decide}}"]`. Assetgrove passes `--assetgrove-decide` in its place. Approve the changed command before use. Write an `ASSETGROVE_DECIDE` line to stdout and read the probability or refusal from stdin before choosing the exit status. See [the validator exchange](handoff.md#validator-exchange) for the exact lines.
