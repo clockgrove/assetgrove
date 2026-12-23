@@ -12,7 +12,7 @@ import {
   INTERACTIONS_IMAGE_MODELS,
   languageImageSettings,
 } from "./image-model.ts";
-import { stock } from "./speech.ts";
+import { directedModel, stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
 import type { ImageModel } from "./image-model.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
@@ -1700,7 +1700,7 @@ export function resolveRoute(
   }
   if (role === "speech") {
     const gateway = (["vercel", "openrouter", "cloudflare"] as const).find(
-      (g) => stock[g].model === route.model,
+      (g) => stock[g].model === route.model || (g === "vercel" && route.model === directedModel),
     );
     if (
       !gateway ||

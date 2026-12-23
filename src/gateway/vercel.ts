@@ -1,3 +1,4 @@
+import { directedModel } from "../speech.ts";
 import type * as Ai from "ai";
 import { withoutAuthorization } from "./proxy.ts";
 import type { createGateway } from "ai";
@@ -183,18 +184,31 @@ export class VercelGateway implements GenerationProvider {
     }
   }
 
-  async generateSpeech({ model, prompt, voice }: SpeechRequest): Promise<AudioResult> {
+  async generateSpeech({
+    model,
+    prompt,
+    voice,
+    delivery,
+    language,
+  }: SpeechRequest): Promise<AudioResult> {
     // Call the SDK model directly. The higher-level helper logs provider warnings globally.
     const result = await this.#guard("speech", async (gateway) =>
       gateway.speechModel(model).doGenerate({
         text: prompt,
         voice: voice.id,
-        speed: voice.settings.speed,
+        ...(model === directedModel
+          ? { instructions: delivery, language }
+          : { speed: voice.settings.speed }),
         outputFormat: "wav",
       }),
     );
     const meta = gatewayMeta(result.providerMetadata as Metadata);
     const cost = toNumber(meta["cost"]);
+    if (delivery && result.warnings?.length)
+      throw new ProviderError("speech direction was not confirmed", {
+        costUsd: cost,
+        ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
+      });
     return {
       audio: {
         mediaType: "audio/wav",

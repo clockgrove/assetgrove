@@ -31,12 +31,12 @@ const voices = [
 const transcript = "Look!\nIt’s raining.";
 const spec = { kind: "speech", assetId: "narrator", transcript, voices };
 const model = "openai/tts-1";
-async function project() {
+async function project(modelId = model) {
   writeSettings({
     routes: {
       speech: {
         provider: "scripted",
-        model,
+        model: modelId,
         estimatedCostUsd: 0.07,
         providerTerms: "Synthetic",
         outputGrant: {
@@ -198,4 +198,99 @@ test("terminal audition forecast counts prompt policy and both voices", async ()
   assert.ok(dry.stdout.includes(`$${total.toFixed(4)}`), dry.stdout);
   assert.ok(dry.stdout.includes("prompt-policy"));
   assert.equal(dry.stdout.split(",")[1]?.trim().split(" ")[0], "3");
+});
+
+test("stage directs cast lines under one cap and times the mastered conversation", async () => {
+  const { stage, args } = await project("google/gemini-3.8-flash-tts");
+  const audition = await stage({
+    ...spec,
+    language: "en",
+    voices: ["Kore", "Puck"].map((id) => ({ id, settings: {} })),
+  });
+  const lines = audition["candidates"].map(
+    (candidate: { fields: { cast: unknown } }, i: number) => ({
+      speaker: ["A", "B"][i],
+      transcript: ["Go!", "Oui."][i],
+      delivery: ["shouted", "tired"][i],
+      language: i ? "fr" : "en",
+      cast: candidate.fields.cast,
+    }),
+  );
+  const conversation = { kind: "speech", assetId: "exchange", lines };
+  const command = await args(conversation);
+  const before = await readFile(ledgerPath, "utf8");
+  const low = await cli([...command, "--cap", "0.13"]);
+  assert.equal(low.code, 3, low.stdout + low.stderr);
+  assert.equal(await readFile(ledgerPath, "utf8"), before);
+  const run = await stage(conversation);
+  const candidate = run["candidates"][0];
+  const [a, b] = candidate.fields.lines;
+  assert.equal(a.speaker, "A");
+  assert.equal(b.words, "Oui.");
+  assert.deepEqual(a.cast.auditionedLanguages, ["en"]);
+  assert.equal(a.warning, undefined);
+  assert.equal(b.warning, "not-auditioned-in-language");
+  assert.equal(b.cast.voice.id, "Puck");
+  assert.equal(b.delivery, "tired");
+  assert.equal(a.timing.source, "aligned");
+  assert.ok(a.timing.end <= b.timing.start && b.timing.start >= 0.3);
+  assert.equal(candidate.fields.audio.frames, 13230 + 66150);
+});
+
+test("stage refuses a later unsupported delivery before any spend", async () => {
+  const { args } = await project();
+  const lines = voices.map((voice, i) => ({
+    speaker: String(i),
+    transcript,
+    cast: { voice, providerId: "scripted", modelId: model, gateway: "vercel" },
+    ...(i && { delivery: "afraid" }),
+  }));
+  const before = await readFile(ledgerPath, "utf8").catch(() => "");
+  const result = await cli(await args({ kind: "speech", assetId: "dialogue", lines }));
+  assert.equal(result.code, 2, result.stdout + result.stderr);
+  assert.equal(doc(result)["error"].code, "invalid_input");
+  assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
+});
+
+test("token-priced speech needs a positive reservation", () => {
+  assert.throws(
+    () =>
+      speechPrice(
+        { model: "google/gemini-3.8-flash-tts", speechGateway: "vercel", estimatedCostUsd: 0 },
+        transcript,
+        { id: "Kore", settings: {} },
+      ),
+    { name: "InputError" },
+  );
+});
+
+test("stage maps clip marks onto rounded master intervals", async () => {
+  const { stage } = await project();
+  const lines = ["A", "B", "A"].map((speaker) => ({
+    speaker,
+    transcript: "Timed",
+    cast: {
+      voice: voices[speaker === "A" ? 0 : 1],
+      providerId: "scripted",
+      modelId: model,
+      gateway: "vercel",
+    },
+  }));
+  const run = await stage({ kind: "speech", assetId: "timed", lines });
+  const [candidate] = run["candidates"];
+  const master = decodeAudio(await readFile(join(run["runDir"], candidate.file)));
+  assert.equal(master.sampleRate, 44100);
+  const boundaries = [0, 22271, 44541, master.channels[0]!.length];
+  const output = candidate.fields.lines;
+  assert.equal(output.length, 3);
+  for (const [i, { timing }] of output.entries()) {
+    assert.equal(timing.source, "provider");
+    assert.deepEqual(timing.segments, [
+      {
+        words: "Timed",
+        start: boundaries[i]! / 44100,
+        end: boundaries[i + 1]! / 44100,
+      },
+    ]);
+  }
 });

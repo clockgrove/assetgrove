@@ -39,11 +39,15 @@ A runtime caller provides its own keys, clock, cancellation and price bounds. It
 
 ### Stock speech in Make
 
-A speech request binds a stock voice ID to a gateway and model. The only setting is speed. The transcript goes to the speech endpoint as text, with no style instructions, samples, cloning or provider overrides. Use the AI SDK Gateway speech model directly to avoid global warning logs. OpenRouter and Cloudflare use the guarded requests described below. Charge admission uses the catalog character price times UTF-8 bytes, a conservative bound across counting conventions. Rebuilding the WAV from decoded samples removes provider metadata before applying the AI source mark.
+A speech request binds a stock voice ID to a gateway and model. Keep delivery separate from the transcript. Only Gemini Flash TTS takes instructions. Refuse unsupported delivery before dispatch and exclude samples, cloning and provider overrides. Use the AI SDK Gateway speech model directly to avoid global warning logs. OpenRouter and Cloudflare use the guarded requests described below. Reserve the declared ceiling for token-priced Gemini because audio length varies. Character-priced models use the catalog price times UTF-8 bytes. Rebuilding the WAV from decoded samples removes provider metadata before applying the AI source mark.
 
 ### Casting speech
 
-Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights every stock voice against Make’s catalog, then reserves once per candidate at the byte forecast under the route ceiling. Voice and speed enter the call journal key. The exact transcript goes through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. After resampling, shorter lines get trailing silence to complete the 400 ms block needed for integrated gain. Staging a new transcript with the selected cast keeps direction notes and imported recordings out of speech calls.
+Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights every stock voice against Make’s catalog, then reserves once per turn. Voice, speed, language and delivery enter the call journal key. The exact transcript and delivery go through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. After resampling, shorter lines get trailing silence to complete the 400 ms block needed for integrated gain. Keep audition languages on the cast so reuse can warn about untested languages.
+
+### Conversation timing
+
+Preflight the complete list and call one pinned voice at a time to preserve speaker identity. Make’s built-in transport requires one gateway per conversation to keep its key on one gateway. Stage joins the clips before mastering and maps validated clip marks onto the resampled intervals. Make returns the individual clips for consecutive playback. Prefer ordered provider marks matching the transcript and audio bounds. Stock routes supply no word marks. Align phrases locally at the audio silence floor to keep recordings private. Split on punctuation outside numbers or line breaks only when their count agrees with pauses of at least 120 ms, avoiding guessed word lengths.
 
 ### No native builds in core's install
 

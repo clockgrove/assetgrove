@@ -1,7 +1,19 @@
 import { renderScene } from "./audio/scene.ts";
 import { pipedAac } from "./audio/scene-codecs.ts";
 import { decodeAudio, encodeWav, frameCount } from "./audio/engine.ts";
-import { speechForecastUsd, speechRequest } from "./speech.ts";
+import { z } from "zod";
+import { alignSpeech } from "./audio/speech-timing.ts";
+import {
+  speechForecastUsd,
+  speechRequest,
+  consistentCast,
+  makeCastSchema,
+  speakerSchema,
+  maxLines,
+  direction,
+  unsupported,
+  languageWarning,
+} from "./speech.ts";
 import { createHash } from "node:crypto";
 import { DIGITAL_SOURCE_TYPES, markMedia, readRasterSourceType } from "./metadata.ts";
 import { withoutMetadata } from "./image/file-metadata.ts";
@@ -27,6 +39,9 @@ export interface Voice {
   settings: { speed?: number };
 }
 export interface Request {
+  auditionedLanguages?: readonly string[];
+  language?: string;
+  delivery?: string;
   voice?: Voice;
   kind:
     | "image"
@@ -52,6 +67,8 @@ export interface ReadRequest<T> {
   decode: (value: unknown) => T;
 }
 export interface PreparedCall {
+  language?: string;
+  delivery?: string;
   voice?: Voice;
   operation: "image" | "audio" | "vision" | "custom";
   kind: string;
@@ -64,6 +81,7 @@ export interface PreparedCall {
   maxOutputTokens?: number;
 }
 export interface Answer {
+  speechMarks?: SpeechMarks;
   requestId: string;
   requestIdSource?: "provider" | "local";
   costUsd?: number;
@@ -101,6 +119,7 @@ export type Result<T> =
   | { ok: true; value: T; provenance: Provenance; costUsd: Cost }
   | {
       ok: false;
+      unsupported?: "language" | "delivery";
       error: "invalid" | "cap" | "aborted" | "provider" | "output";
       costUsd: Cost;
       requestId?: string;
@@ -201,28 +220,156 @@ const roles = {
   layout: "Exact layout. Paint this, move nothing. Keep every piece in its position.",
 };
 
+export interface SpeechCast {
+  route: Route;
+  voice: Voice;
+  auditionedLanguages: string[];
+}
+export interface SpeechMarks {
+  unit: "word" | "phrase";
+  segments: { words: string; start: number; end: number }[];
+}
+export interface SpeechTiming extends SpeechMarks {
+  source: "aligned" | "provider";
+  start: number;
+  end: number;
+}
+export interface SpeechMedia extends Media {
+  cast: SpeechCast;
+  timing: SpeechTiming;
+  durationS: number;
+  warning?: "not-auditioned-in-language";
+}
+export interface ConversationLine {
+  speaker: string;
+  prompt: string;
+  cast: SpeechCast;
+  language?: string;
+  delivery?: string;
+}
+type Failure = Extract<Result<never>, { ok: false }>;
+const invalid: Failure = { ok: false, error: "invalid", costUsd: 0 };
+const overCap: Failure = { ok: false, error: "cap", costUsd: 0 };
+
+function prepareSpeech(request: Request) {
+  const parsed = speechRequest.safeParse(request);
+  if (!parsed.success) return invalid;
+  const { auditionedLanguages, ...line } = parsed.data;
+  const feature = unsupported(line.route, line);
+  if (feature) return { ...invalid, unsupported: feature } satisfies Failure;
+  const forecast = speechForecastUsd(line.route, line.prompt, line.voice, line.route.maxCostUsd);
+  if (forecast === undefined) return invalid;
+  if (line.route.maxCostUsd <= 0 || forecast > line.route.maxCostUsd) return overCap;
+  const cast = {
+    route: line.route,
+    voice: line.voice,
+    auditionedLanguages: auditionedLanguages ?? (line.language ? [line.language] : []),
+  };
+  return { ok: true as const, line, cast };
+}
+
+function speak(
+  prepared: Extract<ReturnType<typeof prepareSpeech>, { ok: true }>,
+  ctx: Context,
+  offset = 0,
+): Promise<Result<SpeechMedia>> {
+  const { line, cast } = prepared;
+  return run({ ...line, operation: "audio" }, ctx, [], ({ media, speechMarks }) => {
+    if (media?.mediaType !== "audio/wav") throw new Error("expected speech WAV");
+    const samples = decodeAudio(media.bytes);
+    return {
+      cast,
+      ...languageWarning(line.language, cast.auditionedLanguages),
+      timing: alignSpeech(samples, line.prompt, offset, speechMarks),
+      durationS: frameCount(samples) / samples.sampleRate,
+      mediaType: media.mediaType,
+      bytes: markMedia(encodeWav(samples), media.mediaType, DIGITAL_SOURCE_TYPES.generated, {
+        sourceOnly: true,
+      }),
+    };
+  });
+}
+
+export interface SpokenLine extends SpeechMedia {
+  speaker: string;
+  words: string;
+  offset: number;
+  provenance: Provenance;
+}
+
+/** Each clip retains its own receipt. Times are relative to gapless playback in list order. */
+export async function speakConversation(
+  lines: readonly ConversationLine[],
+  ctx: Context,
+): Promise<Failure | { ok: true; value: SpokenLine[]; costUsd: Cost }> {
+  const parsed = z
+    .array(
+      z.strictObject({
+        speaker: speakerSchema,
+        prompt: z.string(),
+        cast: makeCastSchema.required({ auditionedLanguages: true }),
+        ...direction,
+      }),
+    )
+    .min(1)
+    .max(maxLines)
+    .safeParse(lines);
+  if (!parsed.success || !consistentCast(parsed.data)) return invalid;
+  const plans = [];
+  let maximum = 0;
+  for (const { speaker, cast, ...options } of parsed.data) {
+    if (!ctx.provider && cast.route.gateway !== parsed.data[0]!.cast.route.gateway) return invalid;
+    const plan = prepareSpeech({ kind: "speech", ...cast, ...options });
+    if (!plan.ok) return plan;
+    if (plan.line.route.maxCostUsd > ctx.capUsd) return overCap;
+    maximum += plan.line.route.maxCostUsd;
+    plans.push({ speaker, plan });
+  }
+  if (maximum > ctx.capUsd + 1e-9) return overCap;
+  let costUsd: Cost = 0;
+  let offset = 0;
+  const value: SpokenLine[] = [];
+  for (const { speaker, plan } of plans) {
+    const result = await speak(plan, ctx, offset);
+    costUsd =
+      costUsd === "unknown" || result.costUsd === "unknown" ? "unknown" : costUsd + result.costUsd;
+    if (!result.ok) return { ...result, costUsd };
+    value.push({
+      ...result.value,
+      speaker,
+      words: plan.line.prompt,
+      offset,
+      provenance: result.provenance,
+    });
+    offset += result.value.durationS;
+    if (
+      typeof result.costUsd === "number" &&
+      result.costUsd > plan.line.route.maxCostUsd &&
+      value.length < plans.length
+    )
+      return { ...overCap, costUsd };
+  }
+  return { ok: true, value, costUsd };
+}
+
+export function make(
+  request: Request & { kind: "speech" },
+  ctx: Context,
+): Promise<Result<SpeechMedia>>;
+export function make(request: Request, ctx: Context): Promise<Result<Media>>;
 export async function make(request: Request, ctx: Context): Promise<Result<Media>> {
   const { kind, style, prompt, route, size, seed, durationS, references = [] } = request;
   if (kind === "speech") {
-    const parsed = speechRequest.safeParse(request);
-    if (!parsed.success) return { ok: false, error: "invalid", costUsd: 0 };
-    const line = parsed.data;
-    const forecast = speechForecastUsd(line.route, line.prompt, line.voice);
-    if (forecast === undefined) return { ok: false, error: "invalid", costUsd: 0 };
-    if (forecast > line.route.maxCostUsd) return { ok: false, error: "cap", costUsd: 0 };
-    return run({ ...line, operation: "audio" }, ctx, [], ({ media }) => {
-      if (media?.mediaType !== "audio/wav") throw new Error("expected speech WAV");
-      const samples = decodeAudio(media.bytes);
-      if (!frameCount(samples)) throw new Error("empty speech");
-      return {
-        mediaType: media.mediaType,
-        bytes: markMedia(encodeWav(samples), media.mediaType, DIGITAL_SOURCE_TYPES.generated, {
-          sourceOnly: true,
-        }),
-      };
-    });
+    const plan = prepareSpeech(request);
+    return plan.ok ? speak(plan, ctx) : plan;
   }
-  if (request.voice !== undefined) return { ok: false, error: "invalid", costUsd: 0 };
+  if (
+    request.voice !== undefined ||
+    request.language !== undefined ||
+    request.delivery !== undefined ||
+    request.auditionedLanguages !== undefined
+  )
+    return invalid;
   const operation = typeof kind === "object" ? kind.output : kind === "image" ? "image" : "audio";
   if (
     (operation === "custom" && !ctx.provider) ||

@@ -54,6 +54,25 @@ The result is a WAV. The transcript is in `provenance.prompt`, with the route an
 
 Make checks the UTF-8 byte count times the per-character price against the route bound before submitting. Budget for that upper bound even if the provider counts fewer characters.
 
+### Delivery and language
+
+For plain-language `delivery` such as "afraid", use Vercel [Gemini Flash TTS](https://vercel.com/ai-gateway/models/google/gemini-3.8-flash-tts) (`google/gemini-3.8-flash-tts`) with Kore, Puck, Zephyr or Charon, normal speed and up to 4096 transcript bytes. It reserves the declared maximum for token billing. Other routes return `unsupported: "delivery"` before submission.
+
+Set `language` to a language tag for the text you supply. Gemini receives the tag, TTS-1 detects language from text and the listed Aura voices take English. Save `result.value.cast` from an audition and spread it into the next speech request. Its `auditionedLanguages` stay fixed. A new language sets `value.warning` to `not-auditioned-in-language`.
+
+### Conversations and timing
+
+Import `speakConversation` from the same package. Supply up to 32 turns. Their route maxima together must fit the cap. With the built-in transport, all casts must use the same gateway because the context supplies one API key.
+
+```js
+const result = await speakConversation([
+  { speaker: "Guide", cast: guide, prompt: "All aboard!", language: "en" },
+  { speaker: "Guest", cast: guest, prompt: "Wait!", delivery: "shouted" },
+], context);
+```
+
+Play the returned clips in order. Each includes speaker, words, provenance, offset and timing. Single speech results also include timing. Times are seconds from playback start, with exclusive ends. Replacement providers can return `speechMarks` with `unit` (word or phrase) and ordered `segments` containing words, start and end. These give `source: "provider"`. Stock routes have no word marks. Local alignment (`source: "aligned"`, `unit: "phrase"`) measures audible edges and splits segments when pauses match punctuation or line breaks.
+
 ## Routes and limits
 
 - `vercel` uses AI Gateway image and language models. Pass `baseURL` for a relay.

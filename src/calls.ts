@@ -1,5 +1,5 @@
 import { speechPrice } from "./audio/speech-price.ts";
-import { voiceSchema } from "./speech.ts";
+import { voiceSchema, direction } from "./speech.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { modelDeclarationRecord } from "./model-declarations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1015,30 +1015,42 @@ export class Caller {
     return image;
   }
 
-  async speech(prompt: string, requested: import("./make.ts").Voice): Promise<ImageInput> {
+  async speech(
+    prompt: string,
+    requested: import("./make.ts").Voice,
+    options: { delivery?: string; language?: string } = {},
+  ): Promise<ImageInput & { speechMarks?: import("./make.ts").SpeechMarks }> {
     const route = this.route("speech");
     const voice = voiceSchema.parse(requested);
-    const forecast = speechPrice(route, prompt, voice);
-    const request = { model: route.model, prompt, voice };
+    const { delivery, language } = options;
+    if (delivery && this.provider instanceof ProviderSet)
+      this.provider.checkPrompt(delivery, "speech");
+    const parameters = {
+      voice,
+      ...(delivery !== undefined && { delivery: direction.delivery.parse(delivery) }),
+      ...(language !== undefined && { language: direction.language.parse(language) }),
+    };
+    const forecast = speechPrice(route, prompt, voice, parameters);
+    const request = { model: route.model, prompt, ...parameters };
     const { result } = await this.record(
       "audio",
       "speech",
       prompt,
       [],
-      { voice },
+      parameters,
       undefined,
       () => request,
       async (provider) => {
         if (!provider.generateSpeech) throw new ProviderError("speech unavailable");
         return provider.generateSpeech(request);
       },
-      { voice },
+      parameters,
       undefined,
       undefined,
       forecast,
     );
     if (!result.audio || !isWav(result.audio)) throw new ProviderError("speech requires a WAV");
-    return result.audio;
+    return { ...result.audio, speechMarks: result.speechMarks };
   }
 
   /**

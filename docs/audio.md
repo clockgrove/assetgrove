@@ -23,7 +23,15 @@ Run `assetgrove stage --spec voices.json --bible BIBLE.md --profile profile.json
 
 In the speech profile’s manifest template, include `"cast": "{{output.cast}}"` and `"transcript": "{{output.transcript}}"`. The cast carries the settings provider ID, gateway, model ID and voice with its resolved speed. Keep it with the character.
 
-Stage a new asset ID and transcript with `"cast"` copied from the manifest in place of `"voices"`. A changed route is refused. In Make, pass `kind: "speech"`, the transcript as `prompt`, `voice: cast.voice` and `route: { gateway: cast.gateway, model: cast.modelId, maxCostUsd }`. No sample, cloning option or direction is accepted.
+Stage a new asset ID and transcript with `"cast"` copied from the manifest in place of `"voices"`. A changed route is refused. In Make, pass `kind: "speech"`, the transcript as `prompt`, `voice: cast.voice` and `route: { gateway: cast.gateway, model: cast.modelId, maxCostUsd }`. Carry over `auditionedLanguages: cast.auditionedLanguages ?? []` too.
+
+### Direct a conversation
+
+Add `"language": "en"` to the audition to record the spoken language in `cast.auditionedLanguages`. A saved cast keeps its history. Using another language sets `warning` to `not-auditioned-in-language`. An older cast has no known languages.
+
+For delivery, configure Vercel’s `google/gemini-3.8-flash-tts`, audition Kore and Puck at normal speed and add e.g. `"delivery": "whispered"`. Other routes refuse delivery before spending.
+
+Use the same stage command with a speech spec containing `assetId` and `lines` in place of a single transcript and voices. Each list item takes a speaker name, its saved cast, transcript and optional language and delivery. Keep each speaker’s voice fixed. Up to 32 turns share one mastered WAV. Use `{{output.lines}}` in the conversation manifest for each speaker, cast, words and timing. Single lines expose `{{output.timing}}`. See [Make](../packages/assetgrove-make/README.md) for timing units.
 
 ## Contract
 

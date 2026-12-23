@@ -11,6 +11,16 @@ export default {
     throw new Error("unexpected vision");
   },
   audio(request: SpeechRequest) {
+    if (request.prompt === "Timed") {
+      return {
+        audio: { mediaType: "audio/wav", bytes: toneWav({ sampleRate: 24000, length: 12120 }) },
+        speechMarks: {
+          unit: "word" as const,
+          segments: [{ words: request.prompt, start: 0, end: 0.505 }],
+        },
+        costUsd: 0.001,
+      };
+    }
     const length = request.prompt === "Go!" ? 13230 : request.voice.id === "nova" ? 44100 : 66150;
     return {
       audio: { mediaType: "audio/wav", bytes: toneWav({ length }) },

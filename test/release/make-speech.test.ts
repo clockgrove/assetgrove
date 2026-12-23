@@ -3,6 +3,7 @@ import { test } from "node:test";
 import wavefile from "wavefile";
 import { decodeAudio } from "../../src/audio/engine.ts";
 import { make, type Context, type Request as MakeRequest } from "../../src/make.ts";
+import * as speechLibrary from "../../src/make.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
 
 const line = {
@@ -231,4 +232,224 @@ test("Aura refuses a voice from another gateway or a speed it cannot reproduce",
       { ok: false, error: "invalid", costUsd: 0 },
     );
   }
+});
+
+const directed = {
+  ...line,
+  voice: { id: "Kore", settings: {} },
+  route: { ...line.route, model: "google/gemini-3.8-flash-tts" },
+  language: "en",
+  delivery: "whispered",
+};
+const response = { requestId: "turn", media: { bytes, mediaType: "audio/wav" }, costUsd: 0.001 };
+
+test("delivery reaches the speech SDK separately and unsupported routes refuse before spending", async () => {
+  const posts: Request[] = [];
+  const context: Context = {
+    ...ctx,
+    fetch: async (input, init) => {
+      posts.push(new Request(input, init));
+      return Response.json({ audio: Buffer.from(bytes).toString("base64") });
+    },
+  };
+  assert.deepEqual(await make({ ...line, delivery: "afraid" }, context), {
+    ok: false,
+    error: "invalid",
+    unsupported: "delivery",
+    costUsd: 0,
+  });
+  const result = await make(directed, context);
+  assert.ok(result.ok);
+  assert.equal(posts.length, 1);
+  assert.deepEqual(await posts[0]!.json(), {
+    text: line.prompt,
+    voice: "Kore",
+    language: "en",
+    instructions: "whispered",
+    outputFormat: "wav",
+  });
+  assert.ok(!Buffer.from(result.value.bytes).includes("whispered"));
+});
+
+test("language history survives reuse and flags an unauditioned language", async () => {
+  const context = { ...ctx, provider: async () => response };
+  const audition = await make({ ...directed, language: "en-us" }, context);
+  assert.ok(audition.ok);
+  assert.deepEqual(audition.value.cast.auditionedLanguages, ["en-US"]);
+  const reuse = await make({ ...directed, ...audition.value.cast, language: "fr" }, context);
+  assert.ok(reuse.ok);
+  assert.deepEqual(reuse.value.cast, audition.value.cast);
+  assert.equal(reuse.value.warning, "not-auditioned-in-language");
+});
+
+test("phrase alignment measures audible boundaries and intervening silence", async () => {
+  const audio = new wavefile.WaveFile();
+  audio.fromScratch(1, 8000, "16", [0, 16384, ...Array(1200).fill(0), -16384, 0]);
+  const result = await make(line, {
+    ...ctx,
+    provider: async () => ({ ...response, media: { ...response.media, bytes: audio.toBuffer() } }),
+  });
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.timing, {
+    source: "aligned",
+    unit: "phrase",
+    start: 1 / 8000,
+    end: 1203 / 8000,
+    segments: [
+      { words: "Stop.", start: 1 / 8000, end: 2 / 8000 },
+      { words: "Wait.", start: 1202 / 8000, end: 1203 / 8000 },
+    ],
+  });
+});
+
+const turns = ["nova", "echo", "nova"].map((id, i) => ({
+  speaker: id === "nova" ? "A" : "B",
+  prompt: String(i),
+  cast: { route: line.route, voice: { id, settings: {} }, auditionedLanguages: ["en"] },
+}));
+
+test("conversation preserves speakers and cumulative times across alternating casts", async () => {
+  const voices: string[] = [];
+  const result = await speechLibrary.speakConversation(turns, {
+    ...ctx,
+    capUsd: 0.03,
+    provider: async (call) => {
+      voices.push(call.voice!.id);
+      return response;
+    },
+  });
+  assert.ok(result.ok);
+  assert.equal(result.costUsd, 0.003);
+  assert.deepEqual(voices, ["nova", "echo", "nova"]);
+  assert.deepEqual(
+    result.value.map((l) => [l.speaker, l.words, l.timing.start, l.timing.end]),
+    turns.map((t, i) => [t.speaker, t.prompt, (i * 3) / 24000 + 1 / 24000, ((i + 1) * 3) / 24000]),
+  );
+});
+
+test("conversation preflights every turn and stops on cancellation with unknown spend", async () => {
+  let calls = 0;
+  const controller = new AbortController();
+  const context = {
+    ...ctx,
+    signal: controller.signal,
+    capUsd: 0.03,
+    provider: async () => {
+      calls++;
+      controller.abort();
+      return response;
+    },
+  };
+  assert.deepEqual(await speechLibrary.speakConversation(turns, { ...context, capUsd: 0.029 }), {
+    ok: false,
+    error: "cap",
+    costUsd: 0,
+  });
+  const last = { ...turns[2]!, delivery: "tired" };
+  assert.deepEqual(await speechLibrary.speakConversation([...turns, last], context), {
+    ok: false,
+    error: "invalid",
+    unsupported: "delivery",
+    costUsd: 0,
+  });
+  assert.equal(calls, 0);
+  assert.deepEqual(await speechLibrary.speakConversation(turns, context), {
+    ok: false,
+    error: "aborted",
+    costUsd: "unknown",
+  });
+  assert.equal(calls, 1);
+});
+
+test("provider word marks take precedence and must fit the recording", async () => {
+  const segments = [
+    { words: "Stop.", start: 0, end: 1 / 24000 },
+    { words: "Wait.", start: 2 / 24000, end: 3 / 24000 },
+  ];
+  const speechMarks = { unit: "word" as const, segments };
+  const context = { ...ctx, provider: async () => ({ ...response, speechMarks }) };
+  const result = await make(line, context);
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.timing, {
+    ...speechMarks,
+    source: "provider",
+    start: 0,
+    end: 3 / 24000,
+  });
+  segments[1]!.end = 1;
+  assert.deepEqual(await make(line, context), {
+    ok: false,
+    error: "output",
+    costUsd: 0.001,
+    requestId: "turn",
+  });
+});
+
+test("numeric punctuation cannot split a phrase at an unrelated pause", async () => {
+  const audio = new wavefile.WaveFile();
+  audio.fromScratch(1, 8000, "16", [16384, ...Array(1200).fill(0), -16384]);
+  const prompt = "He paid $3.50 today.";
+  const result = await make(
+    { ...line, prompt },
+    {
+      ...ctx,
+      provider: async () => ({
+        ...response,
+        media: { ...response.media, bytes: audio.toBuffer() },
+      }),
+    },
+  );
+  assert.ok(result.ok);
+  assert.deepEqual(result.value.timing.segments, [{ words: prompt, start: 0, end: 1202 / 8000 }]);
+});
+
+test("provider marks cannot collapse transcript words", async () => {
+  const speechMarks = {
+    unit: "word" as const,
+    segments: [{ words: "nowhere", start: 0, end: 3 / 24000 }],
+  };
+  const result = await make(
+    { ...line, prompt: "now here" },
+    {
+      ...ctx,
+      provider: async () => ({ ...response, speechMarks }),
+    },
+  );
+  assert.deepEqual(result, { ok: false, error: "output", costUsd: 0.001, requestId: "turn" });
+});
+
+test("built-in conversation transport refuses mixed gateways before dispatch", async () => {
+  const other = {
+    ...turns[1]!,
+    cast: {
+      route: { ...line.route, gateway: "openrouter" as const, model: "deepgram/aura-2" },
+      voice: { id: "aura-2-luna-en", settings: {} },
+      auditionedLanguages: ["en"],
+    },
+  };
+  let calls = 0;
+  const result = await speechLibrary.speakConversation([turns[0]!, other], {
+    ...ctx,
+    capUsd: 0.02,
+    fetch: async () => {
+      calls++;
+      throw new Error("unexpected dispatch");
+    },
+  });
+  assert.equal(calls, 0);
+  assert.deepEqual(result, { ok: false, error: "invalid", costUsd: 0 });
+});
+
+test("conversation accepts three ten-cent maxima at the thirty-cent cap", async () => {
+  const lines = turns.map(({ cast, ...turn }) => ({
+    ...turn,
+    cast: { ...cast, route: { ...cast.route, maxCostUsd: 0.1 } },
+  }));
+  const result = await speechLibrary.speakConversation(lines, {
+    ...ctx,
+    capUsd: 0.3,
+    provider: async () => response,
+  });
+  assert.ok(result.ok);
+  assert.equal(result.value.length, 3);
 });

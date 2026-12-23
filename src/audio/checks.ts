@@ -1,3 +1,4 @@
+import { silentEdges } from "./speech-timing.ts";
 /**
  * The exact checks of the audio kinds (docs/target-profile.md, "Audio"): deterministic, free, and
  * every one reads the decoded master, the spec and the profile's `audio` block. Each check returns
@@ -16,9 +17,6 @@ import type { Reason } from "../types.ts";
 
 /** The reason name of the variant-set loudness check `audit` runs. */
 export const SET_LOUDNESS_CHECK = "audio:set-loudness";
-
-/** The floor, dBFS, below which a sample is silence: the `trim-silence` default. */
-const SILENCE_FLOOR_DB = -60;
 
 /** A loop's length in frames and the fraction of a frame dropped. */
 export interface LoopFrames {
@@ -171,18 +169,6 @@ function check(name: string, run: Run): KindCheck {
 
 function layoutCount(layout: string): number {
   return layout === "stereo" ? 2 : 1;
-}
-
-function silentEdges(audio: AudioContext): { lead: number; trail: number; frames: number } {
-  const limit = 10 ** (SILENCE_FLOOR_DB / 20);
-  const frames = audio.channels[0]?.length ?? 0;
-  const loud = (i: number) => audio.channels.some((c) => Math.abs(c[i]!) >= limit);
-  let lead = 0;
-  while (lead < frames && !loud(lead)) lead++;
-  if (lead === frames) return { lead, trail: frames, frames };
-  let trail = 0;
-  while (!loud(frames - 1 - trail)) trail++;
-  return { lead, trail, frames };
 }
 
 const FORMAT = check("audio:format", ({ audio, kind, settings }) => {
