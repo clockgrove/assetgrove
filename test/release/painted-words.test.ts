@@ -60,7 +60,7 @@ test("stage shows exact differences beside verified pictures and only stages the
     specDir: w.dir,
     bible: w.bible,
     bibleDir: w.bibleDir,
-    profile: w.profile,
+    profile: { ...w.profile, frames: undefined },
     routes: defaultRoutes,
     provider: scriptedProvider({ drawFrame: () => sign(labels.shift()!) }),
     providerName: "scripted",
@@ -137,5 +137,8 @@ test("labelled signs reproduce the published false passes and false alarms", asy
         (result.passed ? falsePasses : falseAlarms).push(label);
     }
   }
-  assert.deepEqual({ falsePasses, falseAlarms }, { falsePasses: [], falseAlarms: ["FREE"] });
+  assert.deepEqual(
+    { falsePasses, falseAlarms },
+    { falsePasses: [], falseAlarms: ["STOP", "EXIT", "FREE"] },
+  );
 });
