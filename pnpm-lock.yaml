@@ -229,9 +229,6 @@ importers:
       '@octokit/plugin-paginate-rest':
         specifier: 16.0.0
         version: 16.0.0(@octokit/core@7.0.8)
-      '@tesseract.js-data/eng':
-        specifier: 1.0.0
-        version: 1.0.0
       '@xprite/pixelate':
         specifier: 0.2.3
         version: 0.2.3
@@ -322,9 +319,6 @@ importers:
       spdx-expression-parse:
         specifier: 5.0.0
         version: 5.0.0
-      tesseract-wasm:
-        specifier: 0.11.0
-        version: 0.11.0
       to-words:
         specifier: 7.7.5
         version: 7.7.5
@@ -1503,9 +1497,6 @@ packages:
   colorjs.io@0.7.1:
     resolution: {integrity: sha512-LY7OHnJZxHwT5UlzNa9bbhHHDbzB6yE5+3MIPwJEQKRvSCt/T4G7epsj+9j2BExUIIfXFIJGsIXUKdfrK9Q5tA==}
 
-  comlink@4.4.2:
-    resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
-
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
 
@@ -2146,9 +2137,6 @@ packages:
   strtok3@10.9.0:
     resolution: {integrity: sha512-zj46JvEMz1lvN5R2YMPYTNg9nJLoJ47W/v6D22kv3Uvp8J54jWdU9oo8r18Dwy1C8FyFM99/PXX1HLs89HHGdw==}
     engines: {node: '>=18'}
-
-  tesseract-wasm@0.11.0:
-    resolution: {integrity: sha512-a6TTRXTRKL6/zVa7lijMWEglLipqY10n7kG9QWr7rckknHkox+5PAzLbSluk+MfpbLgeXm6uoDI9ytezmJJr7Q==}
 
   three@0.187.0:
     resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
@@ -3262,8 +3250,6 @@ snapshots:
 
   colorjs.io@0.7.1: {}
 
-  comlink@4.4.2: {}
-
   comma-separated-tokens@2.0.3: {}
 
   commander@12.1.0: {}
@@ -4148,10 +4134,6 @@ snapshots:
   strtok3@10.9.0:
     dependencies:
       '@tokenizer/token': 0.3.0
-
-  tesseract-wasm@0.11.0:
-    dependencies:
-      comlink: 4.4.2
 
   three@0.187.0: {}
 

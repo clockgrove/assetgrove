@@ -33,7 +33,7 @@ A kind that declares a `specSchema` ([extensions.md](extensions.md#spec-and-prof
 
 Add `"paintedWords": ["OPEN", "NOW!"]` to a `still` spec and use `stage`. List every word once per occurrence in reading order, attaching punctuation. Case matters. Spaces and line breaks separate words. Use regions without frame numbers in `request-change`. Neither `stage-source` nor `render-sprite` accepts this field.
 
-The `painted-words` check reads the delivered picture locally with English OCR. Review the image captions for missing, misspelt or extra words. An unreadable result also keeps the picture out of `pick`. Inspect even a passing picture, especially stylised signs and digits that resemble letters. See [measured errors](decisions.md#exact-lettering-on-stills).
+The `painted-words` check shows the delivered picture to the `vision` route and asks for every word letter by letter, without saying which words were asked for. Each candidate costs one more `vision` call, which the forecast includes. The model that reads must differ from the one that paints. Review the image captions for missing, misspelt or extra words. An unreadable result also keeps the picture out of `pick`. Inspect even a passing picture. `library adopt` does not read lettering, so check a hand edit's words yourself. See [measured errors](decisions.md#exact-lettering-on-stills).
 
 ## Format lines
 
