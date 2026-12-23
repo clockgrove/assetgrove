@@ -36,7 +36,7 @@ To send audio to Gemini 2.5 Flash Lite, add `route: "gateway", maxCostUsd: 0.01`
 
 ## Local measurement
 
-Each set has four lines, each performed normally, whispered and with a simulated shout. A false pass accepts the altered script. A false alarm rejects the matching script, including an unclear result. Each clip contributes one comparison to each rate.
+The 23 December reference measurement in [issue #1377](https://github.com/clockgrove/assetgrove/issues/1377) used two sets. Each has four lines, each performed normally, whispered and with a simulated shout. A false pass accepts the altered script. A false alarm rejects the matching script, including an unclear result. Each clip contributes one comparison to each rate.
 
 | Parakeet v3, 23 December 2026 | False passes | False alarms |
 | ----------------------------- | -----------: | -----------: |
@@ -45,6 +45,18 @@ Each set has four lines, each performed normally, whispered and with a simulated
 | Combined                      |    0/24 (0%) |  2/24 (8.3%) |
 
 Both false alarms came from hearing “ferryman” as another word. The longer set changes sunset to sunrise, changes 27 to 26, drops “old” from Margaret’s line and drops “not” from the warning. These small synthetic sets cannot establish accuracy for human voices. Paid error rates are unmeasured.
+
+### Run with the benchmark below
+
+Using GroveConvert 1.5.0, sherpa-onnx-node 2.0.4 and eSpeak NG 1.0.2, the local check rejected more correct lines than in the reference measurement. It adds 300 ms of silence at each end to help the voice detector find the first word. Some opening words were still lost. Review rejected clips by ear.
+
+| Set          | False passes | False alarms |
+| ------------ | -----------: | -----------: |
+| Short lines  |    0/12 (0%) | 5/12 (41.7%) |
+| Longer lines |    0/12 (0%) | 4/12 (33.3%) |
+| Combined     |    0/24 (0%) | 9/24 (37.5%) |
+
+Across both sets, false alarms affected 2/8 normal readings, 6/8 whispers and 1/8 simulated shouts.
 
 ## Reproduce
 

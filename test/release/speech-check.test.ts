@@ -85,9 +85,9 @@ test("default check compares scripted Parakeet segments for free and rejects unc
       let calls = 0;
       return {
         async transcribe({ samples, sampleRate }) {
-          if (!(samples instanceof Float32Array) || sampleRate !== 16000 ) throw Error();
-          if (samples.length !== 25600 || !samples.subarray(4800,20800).some(Boolean) ||
-            samples.subarray(0,4800).some(Boolean) || samples.subarray(20800).some(Boolean)) throw Error();
+          if (!(samples instanceof Float32Array) || sampleRate !== 16000) throw Error();
+          if (samples.length !== 25600 || !samples.subarray(4800, 20800).some(Boolean) ||
+            samples.subarray(0, 4800).some(Boolean) || samples.subarray(20800).some(Boolean)) throw Error();
           return {
             segments: [{ text: "Margaret left" }, { text: "the key" }],
             warnings: calls++ ? [{ code: "language_unsupported" }] : []
