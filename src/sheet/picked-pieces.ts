@@ -1,13 +1,20 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { InputError } from "../errors.ts";
+import { sameFilePath } from "../handoff.ts";
 import { createRaster, decodeImage, encodePng } from "../image/raster.ts";
 import { checkPixelCount, imageSize } from "../image/size.ts";
 import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
-import { libraryConfig, scanCards } from "../library/write.ts";
+import type { Card } from "../library/card.ts";
+import { libraryConfig, readOwnCard, scanCards } from "../library/write.ts";
 import { localAssetMark } from "../local-use.ts";
 import { type LibraryOrigin, termsProblems } from "../origin.ts";
 import { loadReference, sha256 } from "../request.ts";
 import type { AssetSpec, LoadedReference, Size, TargetProfile } from "../types.ts";
+
+function checkReference(assetId: string, card: Card) {
+  const problems = termsProblems(card.data["origin"] as LibraryOrigin | undefined, ["reference"]);
+  if (problems.length) throw new InputError(`${assetId}: ${problems[0]!.reason}`);
+}
 
 export async function pickedPieces(
   pieces: AssetSpec[],
@@ -16,7 +23,8 @@ export async function pickedPieces(
   frame: Size,
   palettePath?: string,
 ) {
-  const cards = scanCards(libraryConfig(profile, target).root);
+  const { root } = libraryConfig(profile, target);
+  const cards = scanCards(root);
   const reads: Record<string, string> = {};
   const hashes: Record<string, string> = {};
   const sources = new Map<string, LoadedReference>();
@@ -27,10 +35,7 @@ export async function pickedPieces(
       throw new InputError(`expected one picked still for ${assetId}`);
     const asset = await loadAsset(locateAsset(join(card.dir, assetId + ".md")));
     const version = selectVersion(asset.record);
-    const problems = termsProblems(asset.card.data["origin"] as LibraryOrigin | undefined, [
-      "reference",
-    ]);
-    if (problems.length) throw new InputError(`${assetId}: ${problems[0]!.reason}`);
+    checkReference(assetId, asset.card);
     const source = await loadReference(asset.mediaPath, "picked piece", ".");
     if (source.local || localAssetMark(assetId))
       throw new InputError(`${assetId} is marked for local use only`);
@@ -46,9 +51,17 @@ export async function pickedPieces(
     reads["picked/" + assetId] = asset.mediaPath;
     hashes["picked/" + assetId] = version.sha256;
   }
-  const palette =
-    palettePath === undefined ? undefined : await loadReference(palettePath, "palette only", ".");
-  if (palette) hashes["palette"] = palette.region?.sha256 ?? palette.sha256;
+  let palette: LoadedReference | undefined;
+  if (palettePath !== undefined) {
+    for (const { dir, id, resource } of cards) {
+      if (resource === undefined || !sameFilePath(resolve(dir, resource), palettePath)) continue;
+      const card = await readOwnCard(join(dir, id + ".md"), root, dir);
+      if (!card) throw new InputError(`missing palette card: ${id}`);
+      checkReference(id, card);
+    }
+    palette = await loadReference(palettePath, "palette only", ".");
+    hashes["palette"] = palette.region?.sha256 ?? palette.sha256;
+  }
 
   // Rebuild in request order, including when a repair combines gaps from different sheets.
   function identity(
