@@ -26,6 +26,11 @@
   },
   "type": "module",
   "exports": {
+    "./speech-check": {
+      "assetgrove-source": "./src/speech-check.ts",
+      "types": "./dist/speech-check.d.ts",
+      "default": "./dist/speech-check.js"
+    },
     "./extension": {
       "assetgrove-source": "./src/extension/api.ts",
       "types": "./dist/extension/api.d.ts",

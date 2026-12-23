@@ -329,7 +329,7 @@ function gain(item: AudioItem, params: Record<string, unknown>): AudioOperationR
   };
 }
 
-function mono(item: AudioItem): AudioOperationResult {
+export function mono(item: AudioItem): AudioOperationResult {
   if (item.channels.length === 1)
     return { items: [item], report: { alreadyMono: true, channelsIn: 1 } };
   const count = item.channels.length;
