@@ -38,7 +38,7 @@ test("one sunburst SDK request carries the layout and settles from the gateway r
   assert.equal(warnings.mock.callCount(), 0);
   assert.equal(seen.length, 1);
   assert.equal(seen[0]?.headers.get("ai-model-id"), model);
-  assert.equal((await seen[0]!.json()).files.length, 1);
+  assert.equal(((await seen[0]!.json()) as { files: unknown[] }).files.length, 1);
   assert.ok(result.ok);
   assert.equal(result.costUsd, 0.12);
 });
@@ -82,4 +82,24 @@ test("Cloudflare sound checks its price before sending and preserves actual cost
     assert.equal(result.ok ? result.costUsd : result.error, maxCostUsd === 0.001 ? "cap" : 0.0019);
   }
   assert.deepEqual(sent, [1]);
+});
+
+test("aborting an in-flight transport propagates to fetch and returns unknown", async () => {
+  const controller = new AbortController();
+  const started = Promise.withResolvers<AbortSignal>();
+  const result = make(
+    { kind: "image", prompt: "paint", route: { gateway: "openrouter", model, maxCostUsd: 1 } },
+    {
+      ...ctx,
+      signal: controller.signal,
+      fetch: (_, init) => {
+        started.resolve(init!.signal!);
+        return new Promise(() => {});
+      },
+    },
+  );
+  const signal = await started.promise;
+  controller.abort();
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(await result, { ok: false, error: "aborted", costUsd: "unknown" });
 });

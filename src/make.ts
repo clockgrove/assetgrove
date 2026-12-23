@@ -22,7 +22,7 @@ export interface Request {
     | "sound-effect"
     | "ambience"
     | "music"
-    | { name: string; output: "image" | "audio" };
+    | { name: string; output: "image" | "audio" | "custom" };
   prompt: string;
   style?: string;
   references?: readonly Reference[];
@@ -40,7 +40,7 @@ export interface ReadRequest<T> {
   decode: (value: unknown) => T;
 }
 export interface PreparedCall {
-  operation: "image" | "audio" | "vision";
+  operation: "image" | "audio" | "vision" | "custom";
   kind: string;
   prompt: string;
   route: Route;
@@ -173,6 +173,7 @@ export async function make(request: Request, ctx: Context): Promise<Result<Media
   const { kind, style, prompt, route, size, seed, durationS, references = [] } = request;
   const operation = typeof kind === "object" ? kind.output : kind === "image" ? "image" : "audio";
   if (
+    (operation === "custom" && !ctx.provider) ||
     references.some((r) => !Object.hasOwn(roles, r.role)) ||
     (operation === "audio" && references.length > 0)
   )
@@ -211,7 +212,12 @@ export async function readPicture<T>(
   ctx: Context,
 ): Promise<Result<T | null>> {
   const { picture, painter, prompt, route, maxOutputTokens, decode } = request;
-  if (route.model === painter || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1)
+  if (
+    !painter.trim() ||
+    route.model.trim() === painter.trim() ||
+    !Number.isSafeInteger(maxOutputTokens) ||
+    maxOutputTokens < 1
+  )
     return { ok: false, error: "invalid", costUsd: 0 };
   return run(
     {

@@ -9,6 +9,71 @@ import type {
   VisionResult,
 } from "./gateway/provider.ts";
 
+// Keep the wire field order and omit absent options, including on CLI replays.
+export function imageRequest({
+  model,
+  prompt,
+  references,
+  mask,
+  size,
+  seed,
+  providerOptions,
+  output,
+  languageImage,
+  parts,
+}: ImageRequest): ImageRequest {
+  return {
+    model,
+    prompt,
+    references,
+    ...(mask !== undefined && { mask }),
+    ...(size !== undefined && { size }),
+    ...(seed !== undefined && { seed }),
+    ...(providerOptions !== undefined && { providerOptions }),
+    ...(output !== undefined && { output }),
+    ...(languageImage !== undefined && { languageImage }),
+    ...(parts !== undefined && { parts }),
+  };
+}
+
+export function audioRequest({
+  model,
+  prompt,
+  durationS,
+  seed,
+  promptInfluence,
+  providerOptions,
+  inputAudio,
+}: AudioRequest): AudioRequest {
+  return {
+    model,
+    prompt,
+    ...(durationS !== undefined && { durationS }),
+    ...(seed !== undefined && { seed }),
+    ...(promptInfluence !== undefined && { promptInfluence }),
+    ...(providerOptions !== undefined && { providerOptions }),
+    ...(inputAudio?.length && { inputAudio }),
+  };
+}
+
+export function visionRequest({
+  model,
+  prompt,
+  images,
+  providerOptions,
+  json,
+  maxOutputTokens,
+}: VisionRequest): VisionRequest {
+  return {
+    model,
+    prompt,
+    images,
+    ...(providerOptions !== undefined && { providerOptions }),
+    ...(json && { json }),
+    ...(maxOutputTokens !== undefined && { maxOutputTokens }),
+  };
+}
+
 // Both the authoring Caller and the in-memory library arrive here after reservation.
 // Keep the exact prepared request (including optional fields) for the adapter.
 export function callMedia(

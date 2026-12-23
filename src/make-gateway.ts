@@ -2,7 +2,7 @@ import { CloudflareProvider } from "./gateway/cloudflare.ts";
 import { OPENROUTER_AUDIO_MODELS, OpenRouterProvider } from "./gateway/openrouter.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
 import { VercelGateway } from "./gateway/vercel.ts";
-import { callMedia } from "./make-call.ts";
+import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
 import { GATEWAY_MODEL_ROUTES, OPENROUTER_MODEL_ROUTES } from "./routes.ts";
 import type { Answer, Context, PreparedCall } from "./make.ts";
@@ -13,11 +13,19 @@ export async function gatewayCall(call: PreparedCall, ctx: Context): Promise<Ans
   const { route, operation, prompt, seed, size, durationS, maxOutputTokens } = call;
   const { apiKey, accountId, baseURL, signal } = ctx;
   const send = ctx.fetch ?? fetch;
+  // A redirect or an SDK retry must never turn one reservation into two POSTs.
+  let submitted = false;
   const transport: typeof fetch = (input, init) => {
     signal.throwIfAborted();
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    if (method.toUpperCase() === "POST") {
+      if (submitted) throw new Error("second submission refused");
+      submitted = true;
+    }
     const existing = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     return send(input, {
       ...init,
+      redirect: "error",
       signal: existing ? AbortSignal.any([signal, existing]) : signal,
     });
   };
@@ -50,6 +58,8 @@ export async function gatewayCall(call: PreparedCall, ctx: Context): Promise<Ans
     signal.throwIfAborted();
   }
   switch (operation) {
+    case "custom":
+      throw new Error("custom output requires a provider");
     case "image": {
       const imageModel = (
         route.gateway === "vercel"
@@ -72,13 +82,13 @@ export async function gatewayCall(call: PreparedCall, ctx: Context): Promise<Ans
           }),
         );
       }
-      const request = { ...common, references, seed, size, languageImage };
+      const request = imageRequest({ ...common, references, seed, size, languageImage });
       reserve((await provider.estimate?.(request, operation)) ?? route.maxCostUsd);
       const result = await callMedia(provider, operation, request);
       return { ...result, media: result.images[0] };
     }
     case "audio": {
-      const request = { ...common, seed, durationS };
+      const request = audioRequest({ ...common, seed, durationS });
       const price = route.gateway === "openrouter" ? OPENROUTER_AUDIO_MODELS[model] : undefined;
       reserve(
         price
@@ -91,7 +101,7 @@ export async function gatewayCall(call: PreparedCall, ctx: Context): Promise<Ans
       return { ...result, media: result.audio };
     }
     case "vision": {
-      const request = { ...common, images: references, maxOutputTokens };
+      const request = visionRequest({ ...common, images: references, maxOutputTokens });
       reserve((await provider.estimate?.(request, operation)) ?? route.maxCostUsd);
       return callMedia(provider, operation, request);
     }

@@ -127,3 +127,14 @@ test("cancellation stops waiting even when the provider ignores the signal", asy
   controller.abort(new DOMException("", "TimeoutError"));
   assert.deepEqual(await pending, { ok: false, error: "aborted", costUsd: "unknown" });
 });
+
+test("a caller can add a media kind through its provider", async () => {
+  const media = { mediaType: "application/x-synthetic", bytes: Uint8Array.of(42) };
+  const result = await make(
+    { ...request, kind: { name: "pattern", output: "custom" } },
+    { ...ctx, provider: async ({ kind }) => ({ requestId: kind, media }) },
+  );
+  assert.ok(result.ok);
+  assert.equal(result.provenance.requestId, "pattern");
+  assert.deepEqual(result.value, media);
+});

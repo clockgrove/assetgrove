@@ -1,4 +1,4 @@
-import { callMedia } from "./make-call.ts";
+import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { modelDeclarationRecord } from "./model-declarations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
@@ -958,18 +958,19 @@ export class Caller {
       mask === undefined ? references : [...references, mask],
       parameters,
       sendSeed,
-      (r, sent) => ({
-        model: r.model,
-        prompt: sentPrompt,
-        references: sent.slice(0, references.length).map(bytesOf),
-        ...(mask !== undefined && { mask: bytesOf(sent[references.length]!) }),
-        ...(r.size !== undefined && { size: r.size }),
-        ...(sendSeed !== undefined && { seed: sendSeed }),
-        ...(sentOptions(r) !== undefined && { providerOptions: sentOptions(r) }),
-        ...(output !== undefined && { output: output.sent }),
-        ...(languageImage !== undefined && { languageImage }),
-        ...(parts !== undefined && { parts }),
-      }),
+      (r, sent) =>
+        imageRequest({
+          model: r.model,
+          prompt: sentPrompt,
+          references: sent.slice(0, references.length).map(bytesOf),
+          mask: mask === undefined ? undefined : bytesOf(sent[references.length]!),
+          size: r.size,
+          seed: sendSeed,
+          providerOptions: sentOptions(r),
+          output: output?.sent,
+          languageImage,
+          parts,
+        }),
       (provider, request) => callMedia(provider, "image", request),
       output?.keyed,
       undefined,
@@ -1080,17 +1081,16 @@ export class Caller {
       [],
       parameters,
       sendSeed,
-      (r) => ({
-        model: r.model,
-        prompt,
-        ...(sent.durationS !== undefined && { durationS: sent.durationS }),
-        ...(sendSeed !== undefined && { seed: sendSeed }),
-        ...(sent.promptInfluence !== undefined && { promptInfluence: sent.promptInfluence }),
-        ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
-        ...(inputs.length > 0 && {
+      (r) =>
+        audioRequest({
+          model: r.model,
+          prompt,
+          durationS: sent.durationS,
+          seed: sendSeed,
+          promptInfluence: sent.promptInfluence,
+          providerOptions: r.providerOptions,
           inputAudio: inputs.map((i) => ({ mediaType: i.mediaType, bytes: i.bytes })),
         }),
-      }),
       (provider, request) => callMedia(provider, "audio", request, operation),
       keyed,
       undefined,
@@ -1306,14 +1306,15 @@ export class Caller {
       images,
       parameters,
       undefined,
-      (r, sent) => ({
-        model: r.model,
-        prompt,
-        images: sent.map(bytesOf),
-        ...(r.providerOptions !== undefined && { providerOptions: r.providerOptions }),
-        ...(options?.json && { json: true as const }),
-        ...(maxOutputTokens !== undefined && { maxOutputTokens }),
-      }),
+      (r, sent) =>
+        visionRequest({
+          model: r.model,
+          prompt,
+          images: sent.map(bytesOf),
+          providerOptions: r.providerOptions,
+          json: options?.json ? true : undefined,
+          maxOutputTokens,
+        }),
       (provider, request) => callMedia(provider, "vision", request),
       undefined,
       options?.accept && ((answer) => options.accept!(answer.text)),

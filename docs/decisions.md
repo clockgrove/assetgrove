@@ -24,12 +24,18 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 
 ### Packaging
 
-There are four packages, each packed to its own tarball: `@clockgrove/assetgrove` (core) and three packs, `-godot`, `-icons` and `-tiles`. All ship compiled JavaScript, because Node refuses to strip types inside `node_modules`.
+There are five packages, each packed to its own tarball. They are `@clockgrove/assetgrove` (core), the standalone `-make` library and three packs, `-godot`, `-icons` and `-tiles`. All ship compiled JavaScript, because Node refuses to strip types inside `node_modules`.
 
 - `tsc -p tsconfig.build.json` builds `dist/`, and `rewriteRelativeImportExtensions` turns `.ts` imports into `.js`.
 - Core ships `package.json`, the README, the LICENSE, `dist/`, `skills/`, `policy/` (the prompt-policy data) and `rig/` (the shared rig templates and gaits). `test/package.test.ts` checks the `npm pack --dry-run --json` listing.
 - `test/package.test.ts` installs the tarball (this checkout packed, or the one `ASSETGROVE_TEST_TARBALL` names) and runs `assetgrove --help --json`, `--version`, the extension API, a dry-run `stage` and a `rig` on a shipped template.
 - Core and every pack carry the same version and move together. The release workflow is in [release.md](release.md).
+
+### In-memory generation
+
+`@clockgrove/assetgrove-make` ships separately from the extension packs. The root build tools compile the shared request constructors, dispatch, gateway adapters and marking code from source so CLI users need no second install. The library build checks external imports against its manifest to keep authoring dependencies out.
+
+A runtime caller provides its own keys, clock, cancellation and price bounds. It reserves a single call against its cap in memory. The CLI keeps its settings, ledger, journal and run policy around the shared call. Only the caller can decide whether to spend again, including on vision. Provider receipts stay distinct from estimates because a timeout can leave a charge unsettled. Prompt and reference provenance stays with the caller. A file mark records AI origin without the prompt. Generation conveys no approval.
 
 ### No native builds in core's install
 
