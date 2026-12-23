@@ -19,8 +19,8 @@ export type SpeechCheck = {
   script: string;
   aliases?: Record<string, string>;
 } & (
-  | { route: "local"; vocabulary: string[] }
-  | { route?: "gateway"; maxCostUsd: number; provider?: string }
+  | { route?: "local"; vocabulary: string[] }
+  | { route: "gateway"; maxCostUsd: number; provider?: string }
 );
 
 export async function checkSpeech(input: SpeechCheck) {
@@ -30,15 +30,14 @@ export async function checkSpeech(input: SpeechCheck) {
     transcript: "",
     costUsd: 0,
     estimated: false,
-    model: input.route === "local" ? "soundswallower/en-us" : speechModel,
+    model: (input.route ?? "local") === "local" ? "soundswallower/en-us" : speechModel,
   };
   if (!pcm) return { ...free, ...compare("") };
-  if (input.route === "local") {
+  if (input.route === undefined || input.route === "local") {
     const transcript = await localTranscript(pcm, input.vocabulary);
     return { ...free, transcript, ...compare(transcript) };
   }
-  if (input.route !== undefined && input.route !== "gateway")
-    throw new InputError("Unknown speech route");
+  if (input.route !== "gateway") throw new InputError("Unknown speech route");
   if (!Number.isFinite(input.maxCostUsd)) throw new InputError("Supply a speech check cap");
   const settings = loadSettings();
   const { usd } = resolveRunCap({ settings, flag: input.maxCostUsd });

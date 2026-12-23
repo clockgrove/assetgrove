@@ -17,7 +17,19 @@ export async function samples(wav: Uint8Array) {
     item.sampleRate === 16000
       ? channel
       : (await resampleChannels([channel], item.sampleRate, 16000))[0]!;
-  if (pcm.length >= 1600 && pcm.some((x) => Math.abs(x) > 0.0001)) return pcm;
+  // A closed vocabulary can turn steady noise or a pure tone into a word.
+  // Require energy variation among audible 20 ms windows, ignoring silent padding.
+  if (pcm.length < 1600) return;
+  let low = Infinity,
+    high = 0;
+  for (let start = 0; start + 320 <= pcm.length; start += 320) {
+    let energy = 0;
+    for (let i = start; i < start + 320; i++) energy += pcm[i]! ** 2;
+    if (energy < 320 * 1e-8) continue;
+    low = Math.min(low, energy);
+    high = Math.max(high, energy);
+  }
+  if (high > 2 * low) return pcm;
 }
 
 async function loadRecognizer() {
