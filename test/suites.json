@@ -124,6 +124,7 @@
   { "file": "test/release/audio-loudness.test.ts", "suite": "release" },
   { "file": "test/release/audio-mcp.test.ts", "suite": "release" },
   { "file": "test/release/audio-ogg.test.ts", "suite": "release" },
+  { "file": "test/release/audio-scene.test.ts", "suite": "release" },
   { "file": "test/release/audio-operations.test.ts", "suite": "release" },
   { "file": "test/release/audio-opus.test.ts", "suite": "release" },
   { "file": "test/release/audio-profile.test.ts", "suite": "release" },

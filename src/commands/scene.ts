@@ -1,0 +1,74 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { encodeAac } from "../audio/aac.ts";
+import { renderScene } from "../audio/scene.ts";
+import { gateOf } from "../confirm/index.ts";
+import { InputError } from "../errors.ts";
+import { loadProfile, readJson } from "../inputs.ts";
+import { defineCommand } from "./types.ts";
+
+const extension = { wav: "wav", mp3: "mp3", vorbis: "ogg", opus: "opus", aac: "m4a" };
+export const sceneCommand = defineCommand<{ file: string; out: string; profile: string }>({
+  name: "scene",
+  tool: null,
+  summary: "mix speech, effects and beds into a marked stereo clip and timed transcript",
+  input: {
+    type: "object",
+    properties: {
+      file: { type: "string", description: "scene JSON with paths relative to this file" },
+      profile: { type: "string", description: "target profile with audio loudness" },
+      out: { type: "string", description: "new output directory" },
+    },
+    required: ["file", "profile", "out"],
+    additionalProperties: false,
+  },
+  effect: { readOnly: false, spends: "never", writes: "out" },
+  async run({ file, profile, out }, ctx) {
+    const { dir, value } = await readJson(file);
+    const audio = (await loadProfile(profile)).value.audio;
+    const result = await renderScene(
+      value,
+      async (path) => {
+        try {
+          return await readFile(resolve(dir, path));
+        } catch (cause) {
+          throw new InputError("cannot read scene file " + path, { cause });
+        }
+      },
+      audio,
+      new AbortController().signal,
+      async (item) => (await encodeAac(item, { gate: gateOf(ctx), projectDir: dir })).bytes,
+    );
+    const { outputs, transcript, missing, provenance } = result;
+    const files = outputs.map(({ format, mediaType, sha256 }) => ({
+      format,
+      mediaType,
+      sha256,
+      path: "scene." + extension[format],
+    }));
+    try {
+      await mkdir(out);
+    } catch (cause) {
+      throw new InputError("scene needs a new output directory " + out, { cause });
+    }
+    for (const [i, output] of outputs.entries())
+      await writeFile(join(out, files[i]!.path), output.bytes);
+    const transcriptPath = join(out, "transcript.json"),
+      provenancePath = join(out, "provenance.json");
+    await writeFile(transcriptPath, JSON.stringify({ transcript, missing }, null, 2) + "\n");
+    await writeFile(
+      provenancePath,
+      JSON.stringify({ ...provenance, outputs: files }, null, 2) + "\n",
+    );
+    return {
+      exitCode: 0,
+      fields: { outputs: files, transcriptPath, provenancePath, missing },
+      human: [
+        ...files.map((f) => join(out, f.path)),
+        transcriptPath,
+        provenancePath,
+        ...missing.map((m) => m.id + " missing " + m.field),
+      ],
+    };
+  },
+});

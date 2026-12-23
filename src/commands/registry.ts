@@ -60,6 +60,7 @@ import { pickBatchCommand } from "./pick-batch.ts";
 import { planCommand } from "./plan.ts";
 import { deliverCommand } from "./deliver.ts";
 import { renditionCommand } from "./rendition.ts";
+import { sceneCommand } from "./scene.ts";
 import { recipeCommand } from "./recipe.ts";
 import { rigCommand } from "./rig.ts";
 import {
@@ -128,6 +129,7 @@ export const commands: readonly CommandSpec[] = [
   opCommand,
   recipeCommand,
   renditionCommand,
+  sceneCommand,
   deliverCommand,
   opsCommand,
   libraryCheckCommand,
