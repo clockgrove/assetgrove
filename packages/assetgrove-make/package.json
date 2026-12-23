@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-make",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "In-memory image and sound generation and picture read-back",
   "keywords": [
     "assetgrove",
