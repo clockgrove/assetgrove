@@ -21,6 +21,9 @@ import { audioGenerators, masterOf } from "../audio/kinds.ts";
 import type { StyleBible } from "../types.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
 
+import type { prepareGroup } from "./group.ts";
+import { callsSha256 } from "../provenance-binding.ts";
+
 /** Checks read no style bible here, as `import --spec`'s do not. */
 const NO_BIBLE: StyleBible = { version: "none", palette: [], references: [] };
 
@@ -41,6 +44,7 @@ export function isSoundKind(kind: unknown): boolean {
 export async function stageSound(
   input: SourceInput,
   run: { gate: ApprovalGate; projectDir: string } | undefined,
+  group?: Awaited<ReturnType<typeof prepareGroup>>,
 ): Promise<StagedMedia> {
   const { bytes, spec, profile } = input;
   const generator = audioGenerators.find((g) => g.kind === spec.kind)!;
@@ -50,7 +54,8 @@ export async function stageSound(
   if (mediaType === undefined)
     throw new InputError(`${name} is not a sound Assetgrove reads (WAV, Ogg or M4A)`);
   let decoded;
-  if (mediaType === "audio/wav") decoded = { item: decodeAudio(bytes, name) };
+  if (group) decoded = { item: group.item };
+  else if (mediaType === "audio/wav") decoded = { item: decodeAudio(bytes, name) };
   else if (run === undefined)
     throw new InputError(`${name} is decoded by FFmpeg, which needs the approval gate`);
   else decoded = await decodeWithFfmpeg(bytes, name, run);
@@ -70,25 +75,39 @@ export async function stageSound(
       `${name} fails the ${spec.kind} checks: ${failed.map((r) => `${r.check}: ${r.reason}`).join("; ")}`,
     );
   return {
-    bytes: embedDigitalSourceType(output.bytes, "audio/wav", input.digitalSourceType),
+    bytes: embedDigitalSourceType(
+      output.bytes,
+      "audio/wav",
+      input.digitalSourceType,
+      group ? { models: group.models, callsSha256: callsSha256(group) } : {},
+    ),
     mediaType: "audio/wav",
     extension: "wav",
     reasons: [
       {
         check: "source-audio",
         passed: true,
-        reason: `the sound is read from ${name} as recorded (${mediaType}) and made the ${spec.kind} master by its default recipe`,
+        reason: group
+          ? `mixed ${group.voices.length} voices from ${group.takes.length} picked masters`
+          : `the sound is read from ${name} as recorded (${mediaType}) and made the ${spec.kind} master by its default recipe`,
         source: "deterministic",
       },
       ...checks,
     ],
-    fields: output.fields,
+    fields: { ...output.fields, ...(group && { takes: group.takes }) },
     provenance: {
       generator: "file",
       route: "source:file",
-      prompt: `Taken from ${name} as recorded; no model call.`,
+      prompt: group
+        ? "Local voice group from picked masters."
+        : `Taken from ${name} as recorded; no model call.`,
       parameters: {
         ...parameters,
+        ...(group && {
+          takes: group.takes,
+          voices: group.voices,
+          pitchEngine: "@soundtouchjs/core 2.1.1",
+        }),
         ...("decodedBy" in decoded && { decodedBy: decoded.decodedBy, tool: decoded.tool }),
       },
       sourceFile: {

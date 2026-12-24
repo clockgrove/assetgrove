@@ -1,0 +1,190 @@
+import { useAttended } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
+import { after, test } from "node:test";
+import { decodeAudio, frameCount } from "../../src/audio/engine.ts";
+import { voiceGroupSchema, voicePlan, shiftPitch } from "../../src/audio/group.ts";
+import { measureLoudness } from "../../src/audio/loudness.ts";
+import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
+import {
+  audioProject,
+  cleanAudioProjects,
+  cli,
+  doc,
+  LOUDNESS,
+  pickAudio,
+  pickedAudio,
+} from "../fixtures/audio-project.ts";
+
+import { toneWav } from "../fixtures/wav.ts";
+
+after(cleanAudioProjects);
+
+test("voiceGroup cycles all takes before reuse and separates every voice", () => {
+  const plan = voicePlan(voiceGroupSchema.parse({ voices: 10, takes: ["b", "c"] }), 44100, 44100);
+  assert.deepEqual(
+    plan.map((v) => v.take),
+    [0, 1, 2, 0, 1, 2, 0, 1, 2, 0],
+  );
+  assert.deepEqual(plan[0], { take: 0, pitch: 1, delayFrames: 0, pan: 0, gain: 1 });
+  assert.ok(plan.slice(1).every((v) => v.gain < 1));
+  assert.equal(new Set(plan.map((v) => [v.pitch, v.delayFrames, v.pan].join())).size, 10);
+  assert.throws(() =>
+    voicePlan(
+      voiceGroupSchema.parse({ voices: 3, width: 0, delayMs: 0, minSize: 1, maxSize: 1 }),
+      44100,
+      44100,
+    ),
+  );
+});
+
+test("voiceGroup shifts pitch in either direction without moving the second burst", () => {
+  const rate = 44100;
+  const input = Float64Array.from({ length: rate * 2 }, (_, i) =>
+    i % rate < rate / 2 ? Math.sin((2 * Math.PI * i * 440) / rate) : 0,
+  );
+  for (const pitch of [0.75, 1.5]) {
+    const out = shiftPitch(input, rate, pitch);
+    assert.equal(out.length, input.length);
+    for (const start of [0, rate]) {
+      const burst = out.slice(start + rate / 10, start + rate * 0.4);
+      const cycles = burst.filter((v, i) => v > 0 && burst[i - 1]! <= 0).length;
+      assert.ok(Math.abs(cycles - 0.3 * 440 * pitch) < 3, String(cycles));
+      assert.ok(out.slice(start + 0.7 * rate, start + 0.9 * rate).every((v) => Math.abs(v) < 0.01));
+    }
+  }
+});
+
+test("voiceGroup stages a repeatable zero-spend master and hands off checked audio with take rights", async () => {
+  useAttended();
+  const p = await audioProject({ channels: { sfx: "stereo" } });
+  const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
+  profile.manifest.output = "{{output}}";
+  await writeFile(p.profilePath, JSON.stringify(profile));
+  const spec = { kind: "sfx", brief: "a chirp", maxDurationS: 1 };
+  const source = join(p.target, "assets/chirp.wav");
+  await pickedAudio(p, { ...spec, assetId: "chirp" });
+  const path = await p.spec({
+    ...spec,
+    assetId: "swarm",
+    voiceGroup: { voices: 10, lead: false, width: 0.8, delayMs: 90 },
+  });
+  const args = [
+    "stage-source",
+    "--source",
+    source,
+    "--spec",
+    path,
+    "--profile",
+    p.profilePath,
+    "--runs",
+    p.runs,
+    "--json",
+  ];
+  async function stage() {
+    const result = await cli(args, p.target);
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    const dir = doc(result)["runDir"] as string;
+    return {
+      dir,
+      bytes: await readFile(join(dir, "c1.wav")),
+      run: JSON.parse(await readFile(join(dir, "run.json"), "utf8")),
+    };
+  }
+  const { dir, bytes, run } = await stage();
+  assert.deepEqual((await stage()).bytes, bytes);
+  assert.equal(run.spentUsd, 0);
+  assert.equal(run.capUsd, 0);
+  const candidate = run.candidates[0];
+  assert.equal(candidate.provenance.costUsd, 0);
+  const item = decodeAudio(bytes);
+  assert.equal(frameCount(item), frameCount(decodeAudio(await readFile(source))));
+  assert.notDeepEqual(item.channels[0], item.channels[1]);
+  const levels = measureLoudness(item.channels, item.sampleRate);
+  assert.ok(levels.truePeak <= LOUDNESS.truePeakCeiling);
+  assert.ok(Math.abs(levels.momentaryMax! - LOUDNESS.target) <= LOUDNESS.tolerance);
+  await pickAudio(p, dir);
+  const manifest = JSON.parse(await readFile(join(p.target, "manifests/swarm.json"), "utf8"));
+  const original = JSON.parse(await readFile(source + ".provenance.json", "utf8"));
+  assert.equal(manifest.output.takes[0].assetId, "chirp");
+  assert.deepEqual(manifest.output.takes[0].outputGrant, original.outputGrant);
+  const master = join(p.target, "assets/swarm.wav");
+  assert.equal(
+    readDigitalSourceType(await readFile(master), "audio/wav"),
+    DIGITAL_SOURCE_TYPES.generated,
+  );
+  const record = JSON.parse(await readFile(master + ".provenance.json", "utf8"));
+  assert.deepEqual(record.outputGrant, original.outputGrant);
+  assert.deepEqual(record.calls, original.calls);
+});
+
+async function mixedGroup(mark: string) {
+  useAttended();
+  const p = await audioProject();
+  const spec = { kind: "sfx", brief: "a call", maxDurationS: 1 };
+  const wav = join(p.dir, "call.wav");
+  await writeFile(wav, toneWav({ length: 32000 }));
+  const stage = (file: string, path: string, ...extra: string[]) =>
+    cli(
+      [
+        "stage-source",
+        "--source",
+        file,
+        "--spec",
+        path,
+        "--profile",
+        p.profilePath,
+        "--runs",
+        p.runs,
+        "--json",
+        ...extra,
+      ],
+      p.target,
+    );
+  const external = await stage(
+    wav,
+    await p.spec({ ...spec, assetId: "call" }),
+    "--digital-source-type",
+    mark,
+  );
+  assert.equal(external.code, 0, external.stdout + external.stderr);
+  await pickAudio(p, doc(external)["runDir"]);
+  await pickedAudio(p, { ...spec, assetId: "shout" });
+  const first = join(p.target, "assets/call.wav");
+  const second = join(p.target, "assets/shout.wav");
+  const path = await p.spec({
+    ...spec,
+    assetId: "crowd",
+    voiceGroup: { voices: 5, width: 0, takes: [relative(p.dir, second)] },
+  });
+  const result = await stage(first, path);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  await pickAudio(p, doc(result)["runDir"]);
+  return { p, first, second, stage, path };
+}
+
+test("voiceGroup preserves an unchecked external grant alongside provider calls", async () => {
+  const { p } = await mixedGroup("trainedAlgorithmicMedia");
+  const record = JSON.parse(
+    await readFile(join(p.target, "assets/crowd.wav.provenance.json"), "utf8"),
+  );
+  assert.ok(record.calls.length > 0);
+  assert.deepEqual(record.modelMadeOutsideAssetgrove, {
+    digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+    licenceGrantChecked: false,
+  });
+});
+
+test("voiceGroup names both picked takes, combines AI and human marks and rejects stale audio", async () => {
+  const { p, first, second, stage, path } = await mixedGroup("digitalCreation");
+  const manifest = JSON.parse(await readFile(join(p.target, "manifests/crowd.json"), "utf8"));
+  assert.deepEqual(
+    manifest.takes.map((t: { assetId: string }) => t.assetId),
+    ["call", "shout"],
+  );
+  const bytes = await readFile(join(p.target, "assets/crowd.wav"));
+  assert.equal(readDigitalSourceType(bytes, "audio/wav"), DIGITAL_SOURCE_TYPES.composite);
+  await writeFile(second, await readFile(first));
+  assert.equal((await stage(first, path)).code, 2);
+});

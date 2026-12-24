@@ -45,6 +45,53 @@ Describe its body and the noises it makes in `delivery`. Try “A tiny lizard wi
 
 Use `delivery` for directions and `transcript` for the exact words. Optionally set a spec `seed` and a per-line `durationS` in tenths of a second. Stage estimates omitted durations from word and character counts. Keep the whole line or scene within 30 seconds for recognition. Below 15 seconds Sound repeats the line in 30 seconds. If there is no quiet break after the first copy, allow more time. Use the [spoken-line check](speech-check.md) on the master.
 
+## Swarms and crowds
+
+Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"stereo"` and use the manifest preset. It writes source IDs, hashes and rights under `takes` unless the template already includes them under `output.takes`. Run `assetgrove stage-source --source assets/chirp.wav --spec swarm.json --profile profile.json` and pick the resulting candidate as usual.
+
+For a swarm, save this as `swarm.json`.
+
+```json
+{
+  "kind": "sfx",
+  "assetId": "swarm",
+  "brief": "wing calls",
+  "maxDurationS": 5,
+  "voiceGroup": {
+    "voices": 10,
+    "minSize": 0.82,
+    "maxSize": 1.5,
+    "delayMs": 280,
+    "width": 1,
+    "lead": true
+  }
+}
+```
+
+For a crowd, use `assets/shout.wav` as the source and this spec beside the assets folder.
+
+```json
+{
+  "kind": "sfx",
+  "assetId": "crowd",
+  "brief": "market shouts",
+  "maxDurationS": 8,
+  "voiceGroup": {
+    "voices": 16,
+    "takes": ["assets/call.wav"],
+    "minSize": 0.9,
+    "maxSize": 1.2,
+    "delayMs": 160,
+    "width": 0.7,
+    "lead": false
+  }
+}
+```
+
+### Group controls
+
+The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance, must share any supplier agreement and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Delay ranges from 0 to 1000 ms, capped at half the clip. Width runs from centre (0, required for mono) to full stereo (1). Leave enough variation for distinct voices. The first take sets the duration, so delayed tails can be cut. The mix runs locally at zero cost.
+
 ## Contract
 
 Targets read the field names below. Fields may be added, never renamed.

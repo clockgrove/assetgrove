@@ -50,6 +50,7 @@ import type {
   TargetProfile,
 } from "../types.ts";
 import { readAseprite } from "./aseprite.ts";
+import { prepareGroup } from "./group.ts";
 import { stageModel } from "./model.ts";
 import { isSoundKind, soundType, stageSound } from "./sound.ts";
 import { inspectStill, inspectStrip } from "./inspect.ts";
@@ -176,7 +177,13 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
   const mediaType = sniffMediaType(whole);
   const grid = frames === "strip" && (mediaType === "image/png" || mediaType === "image/webp");
   // An image, sound or model that carries its own source type keeps it; an .aseprite file embeds none.
+  const group =
+    spec.value.kind === "sfx" && "voiceGroup" in spec.value
+      ? await prepareGroup(spec.value.voiceGroup, path, bytes, spec.dir, profile)
+      : undefined;
+  const origin = group ? group.origin : options.origin;
   const digitalSourceType =
+    group?.digitalSourceType ??
     (frames === "single" || grid || sound || model
       ? embeddedSourceType(whole, path, model ? GLB_MEDIA_TYPE : undefined)
       : undefined) ??
@@ -184,9 +191,9 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     DIGITAL_SOURCE_TYPES.undeclared;
   requireDeclared(digitalSourceType);
   const sourceProvenance = {
-    ...(options.origin !== undefined && { origin: options.origin }),
+    ...(origin !== undefined && { origin }),
     digitalSourceType,
-    ...(declaration && { sourceDeclaration: declaration }),
+    ...(!group && declaration && { sourceDeclaration: declaration }),
   };
   if (originOf(sourceProvenance).kind === "unknown")
     throw new InputError("the source has no known origin: supply --origin");
@@ -203,7 +210,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
   const media =
     stagedModel ??
     (sound
-      ? await stageSound(input, options.run)
+      ? await stageSound(input, options.run, group)
       : grid
         ? await stageGrid(input, mediaType)
         : frames === "strip"
@@ -214,10 +221,11 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     .update(
       canonicalJson({
         source: sha256(bytes),
+        ...(group && { takes: group.takes }),
         spec: spec.value,
         profile,
         digitalSourceType,
-        ...(options.origin !== undefined && { origin: options.origin }),
+        ...(origin !== undefined && { origin }),
       }),
     )
     .digest("hex")
@@ -229,18 +237,21 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     ...sourceProvenance,
     generator,
     route,
-    models: [],
+    models: group?.models ?? [],
     prompt,
     parameters,
-    requestIds: [],
-    referenceHashes: [],
+    requestIds: group?.requestIds ?? [],
+    referenceHashes: group?.takes.map((t) => t.sha256) ?? [],
     bibleVersion: "none",
-    ...licenseFields(profile, []),
-    providerTerms: [],
+    ...licenseFields(profile, group?.calls ?? []),
+    providerTerms: group?.providerTerms ?? [],
     startedAt: at,
     finishedAt: at,
     costUsd: 0,
-    calls: [],
+    calls: group?.calls ?? [],
+    ...(group?.modelMadeOutsideAssetgrove && {
+      modelMadeOutsideAssetgrove: group.modelMadeOutsideAssetgrove,
+    }),
     ...recorded,
     ...(steps !== undefined && { steps }),
   };

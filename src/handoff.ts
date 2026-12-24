@@ -1081,6 +1081,12 @@ function handoffPresets(profile: TargetProfile, spec: AssetSpec, registry?: Pres
   const kinds = registry?.kinds ?? CORE_REGISTRY.kinds;
   const resolved = resolveHandoff(profile, registry);
   const presets = presetsFor(resolved, spec.kind, { kinds });
+  if (
+    spec.kind === "sfx" &&
+    "voiceGroup" in spec &&
+    !presets.some(({ preset }) => preset === manifestPreset)
+  )
+    throw new InputError("voiceGroup requires the manifest preset to record the picked takes");
   if (presets.length === 0) {
     throw new InputError(
       `no preset of the profile's handoff applies to the kind "${spec.kind}": name it in an entry's kinds`,

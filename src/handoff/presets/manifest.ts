@@ -2,6 +2,7 @@
  * The `manifest` preset: the JSON manifest rendered from the profile's `manifest` template at
  * `layout.manifest`, optionally setting the review field to the profile's pending value.
  */
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { frameLayoutOf } from "../../frames.ts";
 import { InputError } from "../../errors.ts";
@@ -15,6 +16,15 @@ function renderManifest(profile: PresetContext["profile"], context: PresetContex
   }
   if (profile.review.write !== false)
     setPath(manifest as Record<string, unknown>, profile.review.path, profile.review.pending);
+  if (lookup(context, "spec.kind") === "sfx" && lookup(context, "spec.voiceGroup") !== undefined) {
+    const takes = lookup(context, "output.takes");
+    if (!Array.isArray(takes) || !takes.length) throw new InputError("Missing voiceGroup takes");
+    if (!isDeepStrictEqual(lookup(manifest, "output.takes"), takes)) {
+      if ("takes" in manifest && !isDeepStrictEqual(manifest.takes, takes))
+        throw new InputError("Use {{output.takes}} for the voiceGroup manifest takes field");
+      setPath(manifest as Record<string, unknown>, "takes", takes);
+    }
+  }
   return manifest;
 }
 
