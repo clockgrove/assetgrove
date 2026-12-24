@@ -90,7 +90,7 @@ For a crowd, use `assets/shout.wav` as the source and this spec beside the asset
 
 ### Group controls
 
-The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance, must share any supplier agreement and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Delay ranges from 0 to 1000 ms. Width runs from centre (0, required for mono) to full stereo (1). Leave enough variation for distinct voices. For speech and creature calls, leave out `events`. Each voice plays its whole take in order. Starts vary within a tenth of the longest take and copies speed up slightly to fit its duration. The mix runs locally at zero cost.
+The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance, must share any supplier agreement and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Use up to 1000 ms of delay. Allow enough frames for distinct positive gaps (at least 1 + 2 + 3 frames for four voices). Width runs from centre (0, required for mono) to full stereo (1). For speech and creature calls, leave out `events`. Each voice plays its whole take in order. Starts vary within a tenth of the longest take and copies speed up slightly to fit its duration. The mix runs locally at zero cost.
 
 ### Walking footsteps
 

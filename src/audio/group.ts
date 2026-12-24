@@ -27,6 +27,10 @@ type Group = z.infer<typeof voiceGroupSchema>;
 // their ranks, then distribute the spare frames in proportion to each rank.
 function starts(count: number, delay: number, random: () => number) {
   const total = (count * (count + 1)) / 2;
+  if (delay < total)
+    throw new InputError(
+      "Increase delayMs, use a longer clip or reduce voices to allow distinct starts",
+    );
   const ranks = Array.from({ length: count }, (_, i) => i + 1);
   for (let i = count - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -47,7 +51,6 @@ export function voicePlan(group: Group, rate: number, frames: number, seed = 0) 
     Math.round((rate * delayMs) / 1000),
   );
   const offsets = starts(last, delay, randomStream(seed));
-  const seen = new Set<string>();
   return Array.from({ length: voices }, (_, i) => {
     const front = lead && i === 0;
     const copy = i - Number(lead);
@@ -59,12 +62,6 @@ export function voicePlan(group: Group, rate: number, frames: number, seed = 0) 
     const pitch = 1 / size;
     const delayFrames = offsets[i]!;
     const pace = frames / (frames - delayFrames) + (0.015 * i) / last;
-    const key = JSON.stringify([pitch, delayFrames, pan]);
-    if (seen.has(key))
-      throw new InputError(
-        "Increase the voice group's size range, delay or width to separate voices",
-      );
-    seen.add(key);
     const gain = front ? 1 : (1 - 0.35 * Math.abs(pan)) / (lead ? 2 * Math.sqrt(last) : 1);
     return {
       take: i % (group.takes.length + 1),
@@ -115,12 +112,14 @@ function addVoice(
 
 export async function mixGroup(
   group: Group,
-  items: AudioItem[],
+  items: (AudioItem & { kind?: string })[],
   rate: number,
   stereo: boolean,
   seed = 0,
   maxDurationS?: number,
 ) {
+  if (group.events && items.some((item) => item.kind === "speech"))
+    throw new InputError("Use a whole-take group for speech. Omit voiceGroup.events.");
   if (!stereo && group.width)
     throw new InputError("Set audio.channels.sfx to stereo or voiceGroup.width to 0");
   const first = items[0]!;

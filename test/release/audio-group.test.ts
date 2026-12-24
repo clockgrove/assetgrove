@@ -34,6 +34,27 @@ test("voiceGroup gives 14 voices uneven starts and distinct paces", () => {
   assert.notDeepEqual(plan, voicePlan(group, 44100, 44100 * 3, 42));
 });
 
+test("voiceGroup needs six frames for three distinct gaps", () => {
+  const plan = (delayMs: number) =>
+    voicePlan(voiceGroupSchema.parse({ voices: 4, delayMs }), 1000, 1000);
+  assert.throws(() => plan(5), InputError);
+  for (const delay of [6, 7]) {
+    const starts = plan(delay).map((v) => v.delayFrames);
+    assert.equal(starts.at(-1), delay);
+    assert.equal(new Set(starts.slice(1).map((start, i) => start - starts[i]!)).size, 3);
+  }
+});
+
+test("voiceGroup rejects event mode even when speech has long pauses", async () => {
+  const line = decodeAudio(toneWav({ length: 44100 }));
+  line.channels[0]!.fill(0, 11025, 33075);
+  const group = voiceGroupSchema.parse({ voices: 2, takes: ["line"], events });
+  await assert.rejects(
+    mixGroup(group, [line, { ...line, kind: "speech" }], 44100, true, 0, 1),
+    InputError,
+  );
+});
+
 test("voiceGroup keeps a longer call intact through its final burst", async () => {
   const first = decodeAudio(toneWav());
   const call = decodeAudio(toneWav({ length: 44100 }));

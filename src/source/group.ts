@@ -113,8 +113,6 @@ export async function prepareGroup(
     picked.push(take);
   }
   const takes = picked.map((t) => t.info);
-  if (group.events && takes.some((take) => take.kind === "speech"))
-    throw new InputError("Use a whole-take group for speech. Omit voiceGroup.events.");
   const records = picked.map((t) => t.provenance);
   const origins = records.flatMap((p) => (p.origin ? [p.origin] : []));
   const suppliers = origins.filter((o) => o.kind === "third-party");
@@ -130,7 +128,7 @@ export async function prepareGroup(
   };
   const { item, voices } = await mixGroup(
     group,
-    picked.map((t) => t.item),
+    picked.map((t) => ({ ...t.item, kind: t.info.kind })),
     settings.sampleRate,
     settings.channels.sfx === "stereo",
     seed,
