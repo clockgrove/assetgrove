@@ -291,9 +291,7 @@ test("Sound stand-in resumes a failed download without another take", async (t) 
   const { stage, requests } = await setup(t);
   let downloads = 0;
   t.mock.method(globalThis, "fetch", async () =>
-    ++downloads === 1
-      ? new Response(null, { status: 503 })
-      : new Response(Buffer.from(speechWav ?? wav)),
+    ++downloads === 1 ? new Response(null, { status: 503 }) : new Response(Buffer.from(wav)),
   );
   const spec = { kind: "sfx", maxDurationS: 1.1 };
   assert.notEqual((await stage(spec)).code, 0);
@@ -346,6 +344,7 @@ test("Sound speech replays catalogue and single-voice logs through pick, scene a
   }
   const { p, stage, requests } = await setup(t, encodeWav(audio));
   const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
+  profile.audio.sampleRate = rate;
   profile.manifest.cast = "{{output.cast}}";
   await writeFile(p.profilePath, JSON.stringify(profile));
   const transcript = "Open  door.\nNow!";
@@ -389,6 +388,18 @@ test("Sound speech replays catalogue and single-voice logs through pick, scene a
   assert.equal(scene.code, 0, scene.stdout + scene.stderr);
   const mixed = JSON.parse(scene.stdout);
   const [candidate] = mixed.candidates;
+  assert.deepEqual(
+    candidate.provenance.calls.map((c: Doc) => [
+      c["route"],
+      c["sound"].voiceId,
+      c["costSource"],
+      c["seed"],
+    ]),
+    [
+      ["studio:speech:sound", "v1", "plan", 42],
+      ["studio:speech:sound", "v2", "plan", 42],
+    ],
+  );
   assert.deepEqual(
     candidate.fields.lines.map((l: Doc) => [l["speaker"], l["words"], l["cast"].voice.id]),
     [
@@ -435,5 +446,36 @@ test("Sound speech replays catalogue and single-voice logs through pick, scene a
     (await checkSpeech({ route: "gateway", script: transcript, wav: master, maxCostUsd: 0.01 }))
       .status,
     "pass",
+  );
+});
+
+test("Sound speech changes from timed copies to a single line at 15 seconds", async () => {
+  const { speechArguments } = await import("../../src/gateway/sound-speech.ts");
+  for (const durationS of [14.9, 15, 15.1]) {
+    const args = speechArguments(
+      { model: "sound", prompt: "Wait.", durationS, voice: { id: "v1", settings: {} } },
+      "v1",
+    );
+    assert.equal(args.seconds, durationS < 15 ? 30 : durationS);
+    assert.equal(args.transcript.length, durationS < 15 ? 2 : 1);
+    assert.equal(args.transcript[0]!.end, durationS);
+  }
+});
+
+test("Sound speech refuses a continuous signal between copies", async () => {
+  const { firstCopy } = await import("../../src/gateway/sound-speech.ts");
+  assert.throws(() => firstCopy(wav, 0.5, 1), { providerCode: "sound_trim" });
+});
+
+test("Sound speech never falls back to a namesake for a missing cast ID", async () => {
+  const { catalogueVoice } = await import("../../src/gateway/sound-speech.ts");
+  const voices = [{ id: "v2", name: "v1" }];
+  const request = { model: "sound", prompt: "Wait.", voice: { id: "v1", settings: {} } };
+  assert.throws(() => catalogueVoice([], { voices }, { ...request, pinned: true }), {
+    providerCode: "sound_voice",
+  });
+  assert.throws(
+    () => catalogueVoice([], { voices: [...voices, { id: "v3", name: "v1" }] }, request),
+    { providerCode: "sound_voice" },
   );
 });

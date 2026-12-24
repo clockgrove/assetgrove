@@ -34,7 +34,8 @@ export function catalogueVoice(content: unknown[], structured: unknown, request:
 }
 
 export function speechArguments(request: SpeechRequest, voiceId: string) {
-  const duration = request.durationS!;
+  const duration = request.durationS;
+  if (!duration) throw new Error("missing Sound speech duration");
   const seconds = duration < 15 ? 30 : duration;
   const transcript = [];
   // Space copies evenly so even a late final syllable has room to finish.
@@ -49,7 +50,7 @@ export function speechArguments(request: SpeechRequest, voiceId: string) {
   return {
     voice_id: voiceId,
     seconds,
-    seed: request.seed,
+    ...(request.seed !== undefined && { seed: request.seed }),
     transcript,
     ...(description && { caption: { description } }),
   };
@@ -60,22 +61,22 @@ export function firstCopy(bytes: Uint8Array, end: number, next: number) {
   const rate = item.sampleRate;
   const from = Math.round(end * rate),
     to = Math.round(next * rate);
-  if (frameCount(item) <= to) throw new Error("incomplete repeated speech");
-  // Only split inside the scheduled gap, with silence on both sides of the cut.
+  // A pause between words can cross the requested end. Keep speech that
+  // spills past it and require a quiet tail before the next scheduled copy.
   const pad = Math.round(rate * 0.04);
-  let quiet = 0;
-  for (let i = from; i < to; i++) {
-    quiet = item.channels.every((c) => Math.abs(c[i]!) < 0.001) ? quiet + 1 : 0;
-    if (quiet < 2 * pad) continue;
-    const channels = item.channels.map((c) => c.slice(0, i + 1 - pad));
+  if (frameCount(item) > to && to - from >= 2 * pad) {
+    const channels = item.channels.map((c) => c.subarray(0, to));
     const { lead, trail, frames } = silentEdges({ channels });
-    if (lead + trail >= frames) break;
-    return encodeWav(
-      deriveAudio(
-        item,
-        channels.map((c) => c.slice(0, frames - Math.max(0, trail - pad))),
-      ),
-    );
+    if (lead + trail < frames && trail >= 2 * pad)
+      return encodeWav(
+        deriveAudio(
+          item,
+          channels.map((c) => c.subarray(0, frames - trail + pad)),
+        ),
+      );
   }
-  throw new Error("no safe break between speech copies");
+  throw new ProviderError("No safe break between Sound copies. Allow more time for the line.", {
+    status: 400,
+    providerCode: "sound_trim",
+  });
 }

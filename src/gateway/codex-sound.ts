@@ -423,7 +423,8 @@ export function soundProvider(
                 bytes: trim ? firstCopy(bytes, trim.end, trim.next) : bytes,
               },
             };
-          } catch {
+          } catch (error) {
+            if (error instanceof ProviderError && error.providerCode === "sound_trim") throw error;
             throw failure("download");
           }
         },
