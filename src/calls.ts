@@ -447,8 +447,13 @@ export class Caller {
       requestIdSource: result.requestIdSource ?? "provider",
       startedAt,
       finishedAt: this.now().toISOString(),
-      costUsd: route.codexSound ? null : costUsd,
-      costSource: route.codexSound ? "plan" : reported === undefined ? "estimate" : "provider",
+      costUsd: !billing.paid && route.codexSound ? null : costUsd,
+      costSource:
+        !billing.paid && route.codexSound
+          ? "plan"
+          : reported === undefined
+            ? "estimate"
+            : "provider",
       ...(result.sound && { sound: result.sound }),
       ...(result.credits !== undefined && { credits: result.credits }),
       ...(result.tokens !== undefined && { tokens: result.tokens }),

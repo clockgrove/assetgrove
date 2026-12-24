@@ -70,7 +70,7 @@ export interface JobEntry {
   provider: string;
   /** 1 for the first submission; a failed job is retried with the next. */
   attempt: number;
-  /** `jobKey(runId, callKey, attempt)`: what the provider is given to tell attempts apart. */
+  /** A jobKey using the run id (a fresh nonce for a private receipt), call key and attempt. */
   key: string;
   /** The ledger id of the attempt's open reservation; absent when the budget has no ledger. */
   reservationId?: string;

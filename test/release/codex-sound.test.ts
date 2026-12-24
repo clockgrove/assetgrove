@@ -35,6 +35,7 @@ async function setup(t: TestContext) {
  const mode=fs.readFileSync(${JSON.stringify(mode)},'utf8');
  const [cmd,...args]=process.argv.slice(2);
  if(cmd==='--version')console.log("codex-cli 0.177.3");
+ else if(cmd==='login')console.log("Logged in using ChatGPT");
  else if(cmd==='plugin')console.log(JSON.stringify(mode==='plugin'?[]:[{name:"audiogen",version:"1.0.24"}]));
  else if(cmd==='exec'){
  const [instruction,data]=fs.readFileSync(0,"utf8").trim().split("\\n");
@@ -44,7 +45,13 @@ async function setup(t: TestContext) {
  {type:"resource_link",name:"take.wav",size:${wav.length},_meta:{download_url:${JSON.stringify(url)},task_id:"${secret}"}}]}};
  const emit=v=>process.stdout.write(JSON.stringify(v)+"\\r\\n");
  emit({type:"item.completed",item:{type:"agent_message",text:"${secret}"}});
- if(mode==="success")emit({type:"item.completed",item});
+ if(mode==="wrong-server")item.server="unrelated";
+ if(mode==="wrong-arguments")item.arguments.seconds=17;
+ if(mode==="interrupted") {
+ emit({type:"item.started",item:{...item,status:"in_progress",result:null}});
+ emit({type:"turn.failed",error:{message:"usage limit"}});
+ }
+ else if(["success","wrong-arguments","wrong-server"].includes(mode))emit({type:"item.completed",item});
  else emit({type:"turn.failed",error:{message:mode+" ${secret}"}});
  }`,
   );
@@ -192,6 +199,21 @@ test("Sound stand-in classifies refusals and keeps diagnostics private", async (
     );
   }
 });
+test("Sound ignores agent text and rejects mismatched tool results", async (t) => {
+  const { mode, fetched } = await setup(t);
+  const jobs = soundProvider("studio", stateDir, fetch).jobs!.audio!;
+  for (const mismatch of ["wrong-server", "wrong-arguments"]) {
+    await writeFile(mode, mismatch);
+    await assert.rejects(
+      jobs.submit(
+        { model: "sound", prompt: brief, durationS: 1 },
+        { key: jobKey("run", mismatch, 1) },
+      ),
+      { providerCode: "sound_unknown" },
+    );
+  }
+  assert.deepEqual(fetched, []);
+});
 test("missing Codex is distinct", async (t) => {
   const { p } = await setup(t);
   t.mock.restoreAll();
@@ -225,7 +247,7 @@ test("Sound stand-in resumes a failed download without another take", async (t) 
 });
 test("Sound stand-in never resubmits an unknown take", async (t) => {
   const { stage, requests, mode } = await setup(t);
-  await writeFile(mode, "unknown");
+  await writeFile(mode, "interrupted");
   for (let i = 0; i < 2; i++) {
     const r = await stage({ kind: "sfx", maxDurationS: 1.1 });
     assert.notEqual(r.code, 0);

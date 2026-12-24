@@ -76,20 +76,39 @@ const event = z.object({
 function parseLog(log: string, args: unknown) {
   const answers = [];
   let errors = "";
+  let started = false;
   for (const line of log.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const value = JSON.parse(line);
+    if (
+      value.type === "item.started" &&
+      value.item?.type === "mcp_tool_call" &&
+      value.item.tool === "sound.generate_audio"
+    ) {
+      if (
+        started ||
+        value.item.server !== "codex_apps" ||
+        !isDeepStrictEqual(value.item.arguments, args)
+      )
+        throw failure("unknown");
+      started = true;
+    }
     if (value.type === "error" || value.type === "turn.failed") errors += line;
     if (value.type !== "item.completed" || value.item?.type !== "mcp_tool_call") continue;
+    if (value.item.tool !== "sound.generate_audio" || value.item.server !== "codex_apps") continue;
+    if (value.item.status === "failed" || value.item.result?.isError === true) started = false;
     const parsed = event.safeParse(value);
     if (!parsed.success) {
-      if (value.item.server === "codex_apps" && value.item.tool === "sound.generate_audio")
-        errors += JSON.stringify(value.item.error ?? value.item.result);
+      if (value.item.status !== "failed" && value.item.result?.isError !== true)
+        throw failure("unknown");
+      errors += JSON.stringify(value.item.error ?? value.item.result);
       continue;
     }
     answers.push(parsed.data.item);
   }
   if (answers.length === 0) {
+    // Once a tool has started, even a later CLI error may follow a completed take.
+    if (started) throw failure("unknown");
     if (/usage.limit|quota|rate.limit|plan.limit/i.test(errors)) throw failure("limit");
     if (/log.?in|sign.?in|unauthenticated|unauthorized|401/i.test(errors)) throw failure("login");
     if (/plugin|unknown tool|tool.*not found/i.test(errors)) throw failure("plugin");
@@ -127,7 +146,7 @@ async function generate(cwd: string, request: AudioRequest) {
     throw failure("blocked");
   const codexVersion = version.parse((await cli(cwd, ["--version"])).trim().split(/\s+/).at(-1));
   const login = await cli(cwd, ["login", "status"]);
-  if (/api key|not logged in/i.test(login)) throw failure("login");
+  if (!/chatgpt/i.test(login) || /api key|not logged in/i.test(login)) throw failure("login");
   const plugins = await cli(cwd, ["plugin", "list", "--json"]);
   let list;
   try {
