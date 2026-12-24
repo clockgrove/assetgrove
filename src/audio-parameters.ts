@@ -1,7 +1,7 @@
 /**
  * The typed parameters of an audio call (docs/extensions.md, "Audio calls"): a closed set. A kind
- * passes only the parameters in AUDIO_PARAMETERS. Any other
- * key is refused by name before anything is looked up, reserved or sent.
+ * passes only the parameters in AUDIO_PARAMETERS. Any other key is refused by name before
+ * anything is looked up, reserved or sent.
  */
 import { z } from "zod";
 import { InputError } from "./errors.ts";

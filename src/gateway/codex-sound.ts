@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { AUDIO_GUIDANCE } from "../audio-parameters.ts";
 import { soundEnvironment } from "../env.ts";
 import { ProviderError } from "../errors.ts";
 import { MAX_SPEECH_SECONDS } from "../audio/speech-line.ts";
@@ -258,6 +259,8 @@ async function folders(path: string) {
 async function generate(cwd: string, request: AudioRequest | SpeechRequest) {
   const seconds = request.durationS;
   if (
+    (request.audioGuidance !== undefined &&
+      !AUDIO_GUIDANCE.safeParse(request.audioGuidance).success) ||
     !seconds ||
     seconds < 0.1 ||
     seconds > ("voice" in request ? MAX_SPEECH_SECONDS : 180) ||

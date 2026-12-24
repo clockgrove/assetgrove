@@ -565,10 +565,20 @@ test("Sound guidance keys distinguish zero from omission and record the value", 
     assert.equal(r.code, 0, r.stdout + r.stderr);
     const run = JSON.parse(r.stdout);
     assert.equal(run.candidates[0].provenance.calls[0].parameters.audioGuidance, audioGuidance);
-    const files = await readdir(join(run.runDir, "calls"));
-    const key = files.find((name) => /^[a-f0-9]{64}\.json$/.test(name));
-    assert.ok(key);
-    keys.add(key);
+    const dir = join(run.runDir, "calls");
+    const files = await readdir(dir);
+    const records = await Promise.all(
+      files
+        .filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
+        .map(async (name) => JSON.parse(await readFile(join(dir, name), "utf8"))),
+    );
+    const entry = records.find(
+      (e) =>
+        e.record.route === "studio:audio:sound" &&
+        e.record.parameters.audioGuidance === audioGuidance,
+    );
+    assert.ok(entry);
+    keys.add(entry.callKey);
   }
   assert.equal(keys.size, 3);
 });
