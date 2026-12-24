@@ -736,8 +736,8 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           generated.parameters,
           bible,
           profile,
-          call.records.find((r) => r.operation === AUDIO_OPERATION)?.seed ??
-            (call.records.some((r) => r.seed !== undefined) ? seed : undefined),
+          call.records.find((r) => r.operation === AUDIO_OPERATION || r.operation === "speech")
+            ?.seed ?? (call.records.some((r) => r.seed !== undefined) ? seed : undefined),
           options.bibleDir,
         );
         provenance.digitalSourceType = digitalSourceType;

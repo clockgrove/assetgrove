@@ -513,7 +513,7 @@ Timed sections share prompt checks and call keys. To send the exact loop duratio
 
 ### Codex Sound speech
 
-Restrict lookup to `list_voices` with source `voicecaster`. Resolve unique names on audition and require IDs on reuse so a rename cannot recast a character. Only `extend_audio` is enabled for synthesis. Each turn sends one voice with exact timed text and separate caption directions. For lines under 15 seconds, schedule copies across 30 seconds and cut only in silence in the first gap. The private receipt carries the ID and trim window so collection needs no new lookup or take. Mix turns in order before speech mastering to apply loudness once.
+Restrict lookup to `list_voices` with source `voicecaster`. Resolve unique names on audition and require IDs on reuse so a rename cannot recast a character. Only `extend_audio` is enabled for synthesis. Each turn sends one voice with exact timed text and separate caption directions. For lines under 15 seconds, schedule copies across 30 seconds and keep the requested duration through any quiet tail, extending into the first gap for late speech. Cut only in silence. Limit planned and mastered speech to 30 seconds so recognition can check the result. Record the actual synthesis seed on the master. The private receipt carries the ID and trim window so collection needs no new lookup or take. Mix turns in order before speech mastering to apply loudness once.
 
 ### Billing separates where cost comes from and whether it can be looked up; core decides what is paid
 

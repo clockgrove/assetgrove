@@ -3,10 +3,13 @@ import { InputError } from "../errors.ts";
 import { decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import { mono, resampleChannels } from "./operations.ts";
 
+export const MAX_SPEECH_SECONDS = 30;
+
 export async function samples(wav: Uint8Array) {
   if (wav.length > 32 * 1024 * 1024) throw new InputError("Clip exceeds 32 MiB");
   const item = decodeAudio(wav);
-  if (frameCount(item) > 30 * item.sampleRate) throw new InputError("Clip exceeds 30 seconds");
+  if (frameCount(item) > MAX_SPEECH_SECONDS * item.sampleRate)
+    throw new InputError(`Clip exceeds ${MAX_SPEECH_SECONDS} seconds`);
   if (!frameCount(item)) return;
   const channel = mono(item).items[0]!.channels[0]!;
   if (!channel.every(Number.isFinite)) throw new InputError("Invalid audio samples");

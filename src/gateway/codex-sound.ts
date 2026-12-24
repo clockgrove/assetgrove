@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { soundEnvironment } from "../env.ts";
 import { ProviderError } from "../errors.ts";
+import { MAX_SPEECH_SECONDS } from "../audio/speech-line.ts";
 import { catalogueVoice, speechArguments, firstCopy } from "./sound-speech.ts";
 import type { AudioRequest, GenerationProvider, SpeechRequest } from "./provider.ts";
 
@@ -248,7 +249,7 @@ async function generate(cwd: string, request: AudioRequest | SpeechRequest) {
   if (
     !seconds ||
     seconds < 0.1 ||
-    seconds > 180 ||
+    seconds > ("voice" in request ? MAX_SPEECH_SECONDS : 180) ||
     !Number.isInteger(seconds * 10) ||
     ("inputAudio" in request && request.inputAudio?.length)
   )

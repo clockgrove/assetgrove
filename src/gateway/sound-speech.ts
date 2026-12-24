@@ -71,7 +71,7 @@ export function firstCopy(bytes: Uint8Array, end: number, next: number) {
       return encodeWav(
         deriveAudio(
           item,
-          channels.map((c) => c.subarray(0, frames - trail + pad)),
+          channels.map((c) => c.subarray(0, Math.max(from, frames - trail + pad))),
         ),
       );
   }

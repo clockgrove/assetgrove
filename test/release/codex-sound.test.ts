@@ -357,6 +357,7 @@ test("Sound speech replays catalogue and single-voice logs through pick, scene a
   });
   assert.equal(audition.code, 0, audition.stdout + audition.stderr);
   const run = JSON.parse(audition.stdout);
+  assert.equal(run.candidates[0].provenance.seed, 42);
   const pick = await cli(
     ["pick", "--run", run.runDir, "--candidate", "c1", "--target", p.target, "--json"],
     { cwd: p.target },
@@ -447,6 +448,41 @@ test("Sound speech replays catalogue and single-voice logs through pick, scene a
       .status,
     "pass",
   );
+});
+
+test("Sound speech preserves the requested quiet tail before the next copy", async () => {
+  const { firstCopy } = await import("../../src/gateway/sound-speech.ts");
+  const rate = 16000;
+  const audio = decodeAudio(toneWav({ sampleRate: rate, length: 6 * rate }));
+  for (const channel of audio.channels) channel.fill(0, 3 * rate, 5 * rate);
+  const clip = decodeAudio(firstCopy(encodeWav(audio), 4, 5));
+  assert.equal(clip.channels[0]!.length, 4 * rate);
+});
+
+test("Sound speech limits planned masters to the recognition window", async (t) => {
+  const { stage, fetched } = await setup(t, toneWav({ sampleRate: 48000, length: 30 * 48000 }));
+  const cast = {
+    providerId: "studio",
+    gateway: "codex-sound",
+    modelId: "sound",
+    voice: { id: "v1", settings: {} },
+  };
+  const line = { cast, transcript: "Hello." };
+  for (const spec of [
+    { ...line, durationS: 30.1 },
+    { ...line, transcript: "hello ".repeat(70) },
+    {
+      lines: [
+        { ...line, speaker: "A", durationS: 15 },
+        { ...line, speaker: "B", durationS: 15.1 },
+      ],
+    },
+  ]) {
+    assert.equal((await stage({ kind: "speech", ...spec })).code, 2);
+  }
+  assert.equal(fetched.length, 0);
+  const atLimit = await stage({ kind: "speech", ...line, durationS: 30 });
+  assert.equal(atLimit.code, 0, atLimit.stdout + atLimit.stderr);
 });
 
 test("Sound speech changes from timed copies to a single line at 15 seconds", async () => {
