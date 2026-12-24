@@ -23,12 +23,14 @@ const PACK_PREFIX = "@clockgrove/assetgrove-";
 const EXTENSION_NAME = /^[a-z][a-z0-9-]*$/;
 
 /** Only core packs can be installed by short name. */
-export function missingPackHint(pkg: string): string {
+export function corePackName(pkg: string): string | undefined {
   const short = pkg.slice(PACK_PREFIX.length);
-  const command =
-    pkg.startsWith(PACK_PREFIX) && EXTENSION_NAME.test(short)
-      ? `assetgrove extensions add ${short}`
-      : `npm install -D ${pkg}`;
+  return pkg.startsWith(PACK_PREFIX) && EXTENSION_NAME.test(short) ? short : undefined;
+}
+
+export function missingPackHint(pkg: string): string {
+  const short = corePackName(pkg);
+  const command = short ? `assetgrove extensions add ${short}` : `npm install -D ${pkg}`;
   return `Missing extension package ${pkg}. Run ${command}`;
 }
 

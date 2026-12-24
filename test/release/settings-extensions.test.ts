@@ -5,7 +5,7 @@
  * the pack then loads and its setup runs.
  */
 import "../fixtures/env.ts";
-import { settingsPath, useAttended, useHeadless } from "../fixtures/env.ts";
+import { settingsPath, useAttended, useHeadless, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -221,4 +221,12 @@ test("with no settings file, a confirmed change creates it with the format line 
   assert.equal(doc["format"], "assetgrove-settings/2");
   assert.deepEqual(doc["extensions"], [PACK]);
   await rm(homes, { recursive: true, force: true });
+});
+
+test("a confirmed addition keeps an unrelated absent package listed", async () => {
+  writeSettings({ extensions: ["absent-pack"] });
+  useAttended();
+  const result = await run(["settings", "change", "--extension", PACK], tty);
+  assert.equal(result.exitCode, 0, JSON.stringify(result.error));
+  assert.deepEqual(readDoc()["extensions"], ["absent-pack", PACK]);
 });

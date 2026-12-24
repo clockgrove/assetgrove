@@ -9,6 +9,7 @@ import { EXIT } from "../errors.ts";
 import {
   NPM_REGISTRY,
   chooseVersion,
+  corePackName,
   InstallError,
   installCommand,
   installPack,
@@ -18,7 +19,7 @@ import {
   runPackageManager,
 } from "../extensions/add.ts";
 import type { CommandRunner } from "../extensions/add.ts";
-import { loadExtensions, packDownloads } from "../extensions/registry.ts";
+import { ExtensionError, loadExtensions, packDownloads } from "../extensions/registry.ts";
 import { coreVersion } from "../extensions/version.ts";
 import { downloadsOn } from "../extension/setup.ts";
 import { checkChange, resolvePacks } from "../settings-write.ts";
@@ -54,6 +55,8 @@ export async function runPackSetup(
 ): Promise<SetupRun> {
   const loaded = registry.extensions;
   const found = loaded.get(name);
+  if (found === undefined && registry.unloaded.some((p) => corePackName(p.package) === name))
+    throw new ExtensionError("extension_unavailable", `Extension "${name}" is not installed`);
   if (found === undefined)
     throw new InputError(
       `no loaded extension is named "${name}"; loaded: ${[...loaded.keys()].join(", ")}`,

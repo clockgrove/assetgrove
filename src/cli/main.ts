@@ -139,15 +139,21 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
       packLog: (m) => line(io.stderr, m),
-      ...(spec.reportsPacks ? { tolerantPacks: true } : { allowMissingPacks: true }),
+      ...(spec.reportsPacks ? { tolerantPacks: true } : { allowMissingPacks: spec.name !== "mcp" }),
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args, spec.name),
     });
-    if (!spec.reportsPacks)
-      for (const pack of ctx.extensions?.unloaded ?? []) ctx.log(missingPackHint(pack.package));
     // With --json stdout holds one document, so progress events are JSON lines on stderr.
     if (json) ctx.events = (event) => line(io.stderr, JSON.stringify(event));
-    return emit(io, json, name, await runCommand(spec, args, ctx));
+    const outcome = await runCommand(spec, args, ctx);
+    if (!spec.reportsPacks) {
+      const hints = (ctx.extensions?.unloaded ?? []).map((pack) => missingPackHint(pack.package));
+      // emit prints errors to stderr too. Include the remedy there once and in the JSON error.
+      if (outcome.error?.code === "extension_unavailable" && hints.length > 0)
+        outcome.error.message = [outcome.error.message, ...hints].join("\n");
+      else for (const hint of hints) ctx.log(hint);
+    }
+    return emit(io, json, name, outcome);
   } catch (error) {
     return emit(io, json, name, errorOutcome(error));
   }

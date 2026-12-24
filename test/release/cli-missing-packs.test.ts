@@ -57,7 +57,7 @@ async function run(args: string[], status = 0, preload: string[] = []) {
 test("look sample extracts a palette with a missing pack", async () => {
   await writeFile(join(cwd, "ref.png"), encodePng(drawSubject(96)));
   const doc = await run(["look", "sample", "--image", "ref.png", "--segment", "none"]);
-  assert.ok(doc.look.tokens.palette.length > 0);
+  assert.ok(Object.keys(doc.look.tokens.palette).length > 0);
 });
 
 test("bible preview renders the supplied look with a missing pack", async () => {
@@ -76,7 +76,9 @@ test("bible preview renders the supplied look with a missing pack", async () => 
 
 test("extensions setup fails and identifies the missing pack and remedy", async () => {
   const doc = await run(["extensions", "setup", "switch"], 2);
-  assert.equal(doc.error.code, "invalid_input");
+  assert.equal(doc.error.code, "extension_unavailable");
+  assert.ok(doc.error.message.includes(pkg));
+  assert.ok(doc.error.message.includes("assetgrove extensions add switch"));
 });
 
 test("extensions add installs a listed missing pack while another is absent", async (t) => {
