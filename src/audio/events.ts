@@ -26,7 +26,7 @@ function power(samples: Float64Array) {
   return sum / samples.length;
 }
 
-// A single pebble can dominate a block. Take the median of five before
+// A single pebble can dominate a block. Take the median of seven before
 // smoothing so neither a click nor a momentary dip defines an impact.
 function envelope(samples: Float64Array, block: number) {
   const levels = Array.from({ length: Math.ceil(samples.length / block) }, (_, i) =>
@@ -34,9 +34,15 @@ function envelope(samples: Float64Array, block: number) {
   );
   const robust = levels.map(
     (x, i) =>
-      [levels[i - 2] ?? 0, levels[i - 1] ?? 0, x, levels[i + 1] ?? 0, levels[i + 2] ?? 0].sort(
-        (a, b) => a - b,
-      )[2]!,
+      [
+        levels[i - 3] ?? 0,
+        levels[i - 2] ?? 0,
+        levels[i - 1] ?? 0,
+        x,
+        levels[i + 1] ?? 0,
+        levels[i + 2] ?? 0,
+        levels[i + 3] ?? 0,
+      ].sort((a, b) => a - b)[3]!,
   );
   return robust.map((x, i) => (robust[i - 1] ?? x) + 2 * x + (robust[i + 1] ?? x));
 }
@@ -55,7 +61,7 @@ export function splitEvents(samples: Float64Array, rate: number) {
     const peak = peaks.at(-1);
     if (
       peak === undefined ||
-      (i - peak >= 15 && levels[valley]! * 5 < Math.min(levels[peak]!, level))
+      (i - peak >= 15 && levels[valley]! * 10 < Math.min(levels[peak]!, level))
     ) {
       peaks.push(i);
     } else if (level >= levels[peak]!) peaks[peaks.length - 1] = i;
@@ -133,37 +139,87 @@ export function* eventPlan(
 
 type Impact = { start: number; length: number; pace: number };
 
-// Merge the timelines in order. When everyone's resting, bring one pending
-// step forward only as far as both its neighbouring intervals allow.
+// Moving a hit changes two gaps. Constrain the incoming gap now, then
+// constrain the following one when it becomes pending in the merge.
+function windowFor(hits: Impact[], index: number, variation: number) {
+  const previous = hits[index - 1]!;
+  const before = hits[index - 2];
+  const { min, max } = gapBounds(previous.pace, variation);
+  const least = previous.start + min;
+  const most = previous.start + max;
+  const repeat = before ? 2 * previous.start - before.start : -1;
+  return (target: number) => {
+    const start = Math.max(least, Math.min(most, target));
+    if (start !== repeat || least === most) return start;
+    return start === most ? start - 1 : start + 1;
+  };
+}
+
+// If the final rest extends beyond the output, delay the last step or
+// advance the look-ahead step. Keep the attack inside the requested clip.
+function finish(parts: Impact[][], variation: number, frames: number) {
+  for (const hits of parts) {
+    const outside = hits.findIndex((h) => h.start >= frames);
+    const last = (outside < 0 ? hits.length : outside) - 1;
+    for (const i of [last, last + 1]) {
+      const hit = hits[i];
+      if (!hit || i < 1) continue;
+      const start = windowFor(hits, i, variation)(frames - Math.ceil(hit.length * 0.75));
+      if (start < frames && start + hit.length >= frames) {
+        hit.start = start;
+        return;
+      }
+    }
+  }
+}
+
 export function coverPauses(parts: Impact[][], variation: number, frames: number) {
-  const pending = parts.map((hits) => ({ hits, index: 0 }));
+  // Sparse groups have intentional rests. Preserve their independent timing
+  // instead of repeatedly driving a walker down to its minimum interval.
+  const density = parts.reduce((sum, hits) => sum + hits[0]!.length / hits[0]!.pace, 0);
+  const pending = parts.map((hits) => ({ hits, index: 0, redundant: false }));
   let covered = 0;
-  while (pending.length && covered < frames) {
+  while (pending.length) {
     let first = pending[0]!;
     for (const part of pending) {
       if (part.hits[part.index]!.start < first.hits[first.index]!.start) first = part;
     }
-    if (first.hits[first.index]!.start > covered) {
+    if (density >= 1 && first.hits[first.index]!.start > covered) {
       for (const part of pending) {
         const { hits, index } = part;
+        if (!index) continue;
         const hit = hits[index]!;
-        const previous = hits[index - 1];
-        const next = hits[index + 1];
-        if (!previous) continue;
-        const { min, max } = gapBounds(hit.pace, variation);
-        const start = Math.max(
-          covered - Math.floor(hit.length / 5),
-          previous.start + min,
-          next && next.start < frames ? next.start - max : 0,
-        );
+        const start = windowFor(hits, index, variation)(covered - Math.floor(hit.length / 5));
         if (start > covered) continue;
         hit.start = start;
         first = part;
         break;
       }
+      // A step entirely inside the covered interval can move later without
+      // opening another hole. Requeue it if every walker just stepped.
+      if (first.hits[first.index]!.start > covered) {
+        for (const part of pending) {
+          if (!part.redundant) continue;
+          const i = part.index - 1;
+          const hit = part.hits[i]!;
+          const start = windowFor(part.hits, i, variation)(covered - Math.floor(hit.length / 5));
+          if (start > covered || start + hit.length <= covered) continue;
+          hit.start = start;
+          part.index = i;
+          first = part;
+          break;
+        }
+      }
     }
-    const hit = first.hits[first.index++]!;
+    const { hits, index } = first;
+    const hit = hits[index]!;
+    if (hit.start >= frames) break;
+    first.redundant = index > 0 && hit.start + hit.length <= covered;
     covered = Math.max(covered, hit.start + hit.length);
-    if (first.index === first.hits.length) pending.splice(pending.indexOf(first), 1);
+    first.index++;
+    const next = hits[first.index];
+    if (!next) pending.splice(pending.indexOf(first), 1);
+    else next.start = windowFor(hits, first.index, variation)(next.start);
   }
+  if (covered < frames) finish(parts, variation, frames);
 }

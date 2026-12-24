@@ -61,7 +61,7 @@ export function voicePlan(group: Group, rate: number, frames: number, seed = 0) 
     const size = front ? 1 : minSize + (maxSize - minSize) * (span ? copy / span : 1);
     const pitch = 1 / size;
     const delayFrames = offsets[i]!;
-    const pace = frames / (frames - delayFrames) + (0.015 * i) / last;
+    const pace = frames / (frames - delayFrames);
     const gain = front ? 1 : (1 - 0.35 * Math.abs(pan)) / (lead ? 2 * Math.sqrt(last) : 1);
     return {
       take: i % (group.takes.length + 1),
@@ -112,13 +112,13 @@ function addVoice(
 
 export async function mixGroup(
   group: Group,
-  items: (AudioItem & { kind?: string })[],
+  items: (AudioItem & { kind?: string; containsSpeech?: boolean })[],
   rate: number,
   stereo: boolean,
   seed = 0,
   maxDurationS?: number,
 ) {
-  if (group.events && items.some((item) => item.kind === "speech"))
+  if (group.events && items.some((item) => item.kind === "speech" || item.containsSpeech))
     throw new InputError("Use a whole-take group for speech. Omit voiceGroup.events.");
   if (!stereo && group.width)
     throw new InputError("Set audio.channels.sfx to stereo or voiceGroup.width to 0");

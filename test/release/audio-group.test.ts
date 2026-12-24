@@ -434,3 +434,84 @@ test("voiceGroup names both picked takes, combines AI and human marks and reject
   await writeFile(second, await readFile(first));
   assert.equal((await stage(first, path)).code, 2);
 });
+
+test("voiceGroup excludes a straddling click between steps", async () => {
+  const { splitEvents } = await import("../../src/audio/events.ts");
+  const samples = new Float64Array(rate);
+  samples.set(gravel().subarray(0, 2400));
+  samples.set(gravel().subarray(2400, 5600), 6500);
+  samples.fill(0.8, 4490, 4610);
+  assert.equal(splitEvents(samples, rate).length, 2);
+});
+
+test("voiceGroup refuses a modulated drone", async () => {
+  const { splitEvents } = await import("../../src/audio/events.ts");
+  const tone = Float64Array.from({ length: 3 * rate }, (_, i) => {
+    const t = (2 * Math.PI * i) / rate;
+    return Math.sin(440 * t) * (0.71 + 0.29 * Math.cos(2 * t));
+  });
+  assert.throws(() => splitEvents(tone, rate), InputError);
+});
+
+test("voiceGroup protects inherited speech through repeated picks", async () => {
+  const { speechAncestry } = await import("../../src/source/group.ts");
+  const parent = { kind: "sfx", ...speechAncestry({ takes: [{ kind: "speech" }] }) };
+  const line = decodeAudio(toneWav({ length: 44100 }));
+  line.channels[0]!.fill(0, 11025, 33075);
+  const derived = { ...line, kind: "sfx", ...speechAncestry({ takes: [parent] }) };
+  const group = voiceGroupSchema.parse({ voices: 2, events });
+  await assert.rejects(mixGroup(group, [derived], 44100, true, 0, 1), InputError);
+});
+
+test("voiceGroup finishes a delayed longest take at the boundary", async () => {
+  const group = voiceGroupSchema.parse({ voices: 2, takes: ["long"] });
+  const long = decodeAudio(toneWav({ length: 441000 }));
+  const { item } = await mixGroup(group, [decodeAudio(toneWav()), long], 44100, true);
+  assert.ok(rms(item.channels[1]!.slice(-2205)) > 0.001);
+});
+
+function walkers(voices: number) {
+  return voiceGroupSchema.parse({ voices, lead: false, delayMs: 600, events: walking });
+}
+
+test("voiceGroup staggers overlapping walkers across a shared pause", async () => {
+  const hz = 44100;
+  const samples = new Float64Array(hz);
+  for (const start of [0, 13230, 26460])
+    for (let i = 0; i < 7938; i++)
+      samples[start + i] = Math.sin(i * i) * Math.sin((Math.PI * i) / 7938) ** 2;
+  const source = { ...decodeAudio(toneWav()), channels: [samples] };
+  const { item } = await mixGroup(walkers(14), [source], hz, true, 2, 8);
+  for (let i = hz; i < 8 * hz; i += 2205)
+    assert.ok(
+      item.channels.some((c) => rms(c.subarray(i, i + 2205)) > 0.001),
+      String(i),
+    );
+});
+
+test("voiceGroup keeps irregular intervals after coordination", async () => {
+  const { splitEvents, eventPlan, randomStream, coverPauses } = await import(
+    "../../src/audio/events.ts"
+  );
+  const random = randomStream(1448);
+  const bank = splitEvents(gravel().slice(0, 5600), rate);
+  const frames = 5 * rate;
+  const parts = voicePlan(walkers(2), rate, frames, 1448).map((v) =>
+    [...eventPlan(walking, 2, rate, frames, v.delayFrames, random, true)].map((h) => ({
+      ...h,
+      length: Math.ceil(bank[h.index]!.length / (v.pitch * h.pitch)),
+    })),
+  );
+  coverPauses(parts, 1, frames);
+  for (const hits of parts)
+    for (let i = 2; i < hits.length && hits[i]!.start < frames; i++)
+      assert.notEqual(2 * hits[i - 1]!.start, hits[i]!.start + hits[i - 2]!.start);
+});
+
+test("voiceGroup ends a sparse walk audibly", async () => {
+  const samples = new Float64Array(900);
+  for (const i of [0, 300, 600]) samples.fill(1, i, i + 100);
+  const source = { ...decodeAudio(toneWav()), sampleRate: 1000, channels: [samples] };
+  const { item } = await mixGroup(walkers(2), [source], 1000, true, 42, 8);
+  assert.ok(item.channels.some((c) => rms(c.slice(-50)) > 0.001));
+});

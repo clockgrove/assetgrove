@@ -23,6 +23,16 @@ import { checkProvenance } from "../provenance-binding.ts";
 import { sha256 } from "../request.ts";
 import type { TargetProfile } from "../types.ts";
 
+// A picked whole group is itself SFX. Keep the restriction on subsequent
+// generations without relabelling the master or reopening its ancestors.
+export function speechAncestry(parameters: Record<string, unknown>) {
+  const takes = parameters["takes"];
+  return Array.isArray(takes) &&
+    takes.some((take) => take?.kind === "speech" || take?.containsSpeech === true)
+    ? { containsSpeech: true }
+    : {};
+}
+
 async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfile) {
   const asset = await loadAsset(locateAsset(path));
   const { assetId, card, record } = asset;
@@ -74,6 +84,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
       assetId,
       sha256: digest,
       kind,
+      ...speechAncestry(provenance.parameters),
       digitalSourceType,
       license: provenance.license,
       origin: originOf(provenance),
@@ -128,7 +139,7 @@ export async function prepareGroup(
   };
   const { item, voices } = await mixGroup(
     group,
-    picked.map((t) => ({ ...t.item, kind: t.info.kind })),
+    picked.map((t) => ({ ...t.item, kind: t.info.kind, containsSpeech: t.info.containsSpeech })),
     settings.sampleRate,
     settings.channels.sfx === "stereo",
     seed,
