@@ -481,11 +481,10 @@ test("voiceGroup staggers overlapping walkers across a shared pause", async () =
 });
 
 function assertCoverage(channels: Float64Array[], hz: number, seed: number) {
-  const block = hz / 20;
-  for (let i = hz; i < 8 * hz; i += block)
+  for (let i = hz; i < 8 * hz; i += hz / 20)
     assert.ok(
-      channels.some((c) => rms(c.subarray(i, i + block)) > 0.001),
-      `seed ${seed} at ${i}`,
+      channels.some((c) => rms(c.subarray(i, i + hz / 20)) > 0.001),
+      `${seed} at ${i}`,
     );
 }
 

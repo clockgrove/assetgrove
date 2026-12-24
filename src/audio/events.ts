@@ -165,10 +165,12 @@ function windowFor(hits: Impact[], index: number, variation: number) {
 // If the final rest extends beyond the output, delay the last step or
 // advance the look-ahead step. Keep the attack inside the requested clip.
 function finish(parts: Impact[][], variation: number, frames: number) {
-  for (const hits of parts) {
-    const outside = hits.findIndex((h) => h.start >= frames);
-    const last = (outside < 0 ? hits.length : outside) - 1;
-    for (const i of [last, last + 1]) {
+  // Prefer adding the next step over moving one that already contributes
+  // to coverage. Each timeline has at most one unplayed step.
+  for (const advance of [true, false]) {
+    for (const hits of parts) {
+      const outside = hits.findIndex((h) => h.start >= frames);
+      const i = advance ? outside : (outside < 0 ? hits.length : outside) - 1;
       const hit = hits[i];
       if (!hit || i < 1) continue;
       const start = windowFor(hits, i, variation)(frames - Math.ceil(hit.length * 0.75));
