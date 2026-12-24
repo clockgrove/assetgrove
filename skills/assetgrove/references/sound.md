@@ -19,9 +19,27 @@ Add `animationFamily` when the profile's file layout names it, as the sprite pre
 
 Then `stage`: dry-run, tell them the cost, run, send each `previews` sound so they can play it, `pick`. Each candidate is a WAV master checked for loudness, true peak and, where the spec declares a loop, its loop points.
 
-For a crowd or a busy place, brief the whole scene in stereo: where the listener stands, who is near and far on each side, how each one differs, what must not be heard ([example](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#describe-a-scene)). Do this first: it sounds more natural than a mix. Only when the crowd must come from one recording or voice, use a [group](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#swarms-and-crowds). If Sound blocks a request, stop. Never reword it to get past the block.
-
 `stage-source` makes a sound they already have into a master, free ([own-files.md](own-files.md)). `audit <folder> --checks loudness` checks that the takes of one effect match, free ([library.md](library.md)). The formats the game receives (`wav`, `vorbis`, `opus`, `aac`) are the profile's `audio.delivery`. See [audio](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md).
+
+## What Codex Sound can do
+
+It follows long, detailed directions. Write a brief as you would direct a performer or a sound recordist. These show the range and aren't templates:
+
+| To get | Say, for example |
+| --- | --- |
+| One clean effect | "a heavy iron latch drops into place, one dull clunk, close and dry" |
+| A sequence | "a match scrapes, flares, then a wick catches and settles", with each part in `timedSections` |
+| A place that loops | `ambience`: "a harbour before dawn, ropes creaking, one gull far off, no music or voices" |
+| Many sources at once | "a market heard from a doorway: a knife on a board close on the right, crates stacked further off, a cart passing behind" |
+| Movement | "a cart starts hard in the left channel and rolls across to the right, fading behind" |
+| A creature that speaks | in `delivery`: "a tiny lizard with a puffed throat, chirps between words, a dry hiss at the end" ([speech](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#direct-a-creature)) |
+| Music | "a slow waltz on a worn-out music box, two notes missing" |
+
+- Describe each source by its material, weight, distance and pace. Name what must not be heard.
+- For width or movement, set the kind's channels to `"stereo"` and name the left and right channels.
+- `audioGuidance` runs from 0 to 5. Raise it when a take ignores the directions. Takes vary, so compare two.
+- If Sound blocks a request, stop. Never reword it to get past the block.
+- To turn one recording or voice into a group, or make many variations free, use a [voice group](https://github.com/clockgrove/assetgrove/blob/main/docs/audio.md#swarms-and-crowds).
 
 ## Commands
 
