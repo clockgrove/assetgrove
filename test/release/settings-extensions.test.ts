@@ -236,13 +236,9 @@ test("a confirmed addition keeps an unrelated absent package listed", async () =
 });
 
 test("a missing pack keeps its configured provider key redacted", async () => {
-  const keyEnv = "TEST_ABSENT_PACK_TOKEN";
+  const paint = { adapter: "absent:paint", keyEnv: "TEST_ABSENT_TOKEN" };
+  writeSettings({ extensions: ["absent-pack"], providers: { paint } });
+  await createRunContext({ log: () => {}, allowMissingPacks: true });
   const value = "synthetic-absent-pack-value";
-  const env = { ...process.env, [keyEnv]: value };
-  writeSettings({
-    extensions: ["assetgrove-absent-pack"],
-    providers: { paint: { adapter: "absent:paint", keyEnv } },
-  });
-  await createRunContext({ cwd: project, env, log: () => {}, allowMissingPacks: true });
-  assert.equal(redact(value, env), `[redacted:${keyEnv}]`);
+  assert.equal(redact(value, { TEST_ABSENT_TOKEN: value }), "[redacted:TEST_ABSENT_TOKEN]");
 });
