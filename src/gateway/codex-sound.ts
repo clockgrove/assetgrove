@@ -24,7 +24,8 @@ const messages = {
   login: "Sign in with codex login using your ChatGPT account.",
   plugin: "Install and enable the Sound plugin (audiogen) in Codex.",
   limit: "ChatGPT plan limit reached. Wait for the plan limit to reset.",
-  blocked: "Sound blocked the request. Revise the description before trying again.",
+  blocked:
+    "Sound blocked the request. Do not reword it to get past the block. Ask for something else.",
   unavailable: "Codex did not call the Sound tool. Nothing was made. Try again.",
   unknown: "Sound outcome unknown. Check your Codex activity before starting another run.",
   download: "Could not collect the Sound WAV. Resume this run to retry the download.",
