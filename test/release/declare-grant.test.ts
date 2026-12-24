@@ -1,10 +1,11 @@
 import { approveProfile, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { link, readFile, writeFile } from "node:fs/promises";
+import { join, parse } from "node:path";
 import { test } from "node:test";
 import { imageGenerators } from "../../src/generators/image.ts";
-import { readRun, stage } from "../../src/loop.ts";
+import { bindProvenance, checkProvenance } from "../../src/provenance-binding.ts";
+import { readRun, stage, writeRun } from "../../src/loop.ts";
 import { ProviderSet } from "../../src/providers/set.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { cli } from "../../src/testing/cli.ts";
@@ -151,4 +152,47 @@ test("a late grant stays fixed when the settings change again", async () => {
   writeSettings({ routes: { edit: image } });
   assert.equal((await declare()).code, 2);
   assert.deepEqual(await readFile(join(runDir, "run.json")), before);
+});
+
+test("staged-sidecars agree with the declared run for apply and request-change", async () => {
+  const { runDir, candidate, declare } = await staged();
+  const file = join(runDir, candidate.file);
+  const bytes = await readFile(file);
+  const media = { path: file, bytes, mediaType: candidate.mediaType };
+  const apply = file + ".provenance.json";
+  const change = join(runDir, parse(candidate.file).name + ".provenance.json");
+  await writeFile(apply, JSON.stringify(candidate.provenance));
+  await writeFile(change, JSON.stringify(bindProvenance(candidate.provenance, bytes)));
+  assert.equal((await declare()).code, 0);
+  const record = (await readRun(runDir)).candidates[0]!.provenance;
+  for (const path of [apply, change]) {
+    const text = await readFile(path, "utf8");
+    const value = JSON.parse(text);
+    assert.deepEqual(value, path === apply ? record : bindProvenance(record, bytes));
+    await checkProvenance({ media, provenance: { path, bytes: text, value } });
+  }
+  assert.deepEqual(await readFile(file), bytes);
+});
+
+test("bound-record preserves the media digest and authenticates the declared provenance", async () => {
+  const { runDir, candidate, declare } = await staged();
+  const run = await readRun(runDir);
+  const bytes = await readFile(join(runDir, candidate.file));
+  run.candidates[0]!.provenance = bindProvenance(candidate.provenance, bytes);
+  await writeRun(runDir, run);
+  assert.equal((await declare()).code, 0);
+  const record = (await readRun(runDir)).candidates[0]!.provenance;
+  assert.deepEqual(record, bindProvenance(record, bytes));
+  assert.equal(record.binding?.mediaSha256, candidate.sha256);
+});
+
+test("atomic-declaration leaves the previous run file intact for existing readers", async () => {
+  const { runDir, declare } = await staged();
+  const path = join(runDir, "run.json");
+  const original = join(runDir, "previous.json");
+  await link(path, original);
+  const before = await readFile(path);
+  assert.equal((await declare()).code, 0);
+  assert.deepEqual(await readFile(original), before);
+  assert.notDeepEqual(await readFile(path), before);
 });

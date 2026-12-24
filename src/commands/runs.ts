@@ -5,7 +5,7 @@
  * (src/runs/tasks.ts).
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, parse, resolve } from "node:path";
 import { ConfirmationError } from "../approvals.ts";
 import { gateOf, requireConfirmation } from "../confirm/index.ts";
 import { inventory } from "../runs/inventory.ts";
@@ -21,7 +21,11 @@ import { STATE_FILE, readRunState } from "../runs/execute.ts";
 import type { RunState } from "../runs/execute.ts";
 import { CALLS_DIR, journalCount } from "../runs/journal.ts";
 import { licenseFields, LicenseError, requireGrant } from "../license.ts";
-import { readRun, writeRun } from "../loop.ts";
+import { WriteJournal } from "../library/undo.ts";
+import { readText } from "../library/write.ts";
+import { readRun, type StagedCandidate } from "../loop.ts";
+import { recordSha256 } from "../provenance-binding.ts";
+import type { Provenance } from "../types.ts";
 import { roleOf, routeOverride } from "../routes.ts";
 import { LOCK_FILE, runLockLive, waitForLock } from "../runs/lock.ts";
 import { DEFAULT_RUNS } from "../runs/plan.ts";
@@ -181,13 +185,34 @@ Spends nothing and writes nothing.`,
   },
 });
 
+// apply keeps the media extension in the sidecar name. request-change drops it and
+// binds the sidecar independently of the candidate in run.json.
+async function stagedCopies(runDir: string, { file, provenance }: StagedCandidate) {
+  if (basename(file) !== file || !file)
+    throw new InputError("expected a staged candidate filename");
+  const copies = new Map<string, Provenance>();
+  const digest = recordSha256(provenance);
+  if (provenance.binding && provenance.binding.recordSha256 !== digest)
+    throw new InputError(`changed provenance for ${file}`);
+  for (const stem of new Set([file, parse(file).name])) {
+    const path = join(runDir, `${stem}.provenance.json`);
+    const text = await readText(path);
+    if (text === undefined) continue;
+    const copy: Provenance = JSON.parse(text);
+    if (recordSha256(copy) !== digest || (copy.binding && copy.binding.recordSha256 !== digest))
+      throw new InputError(`staged provenance differs from run.json at ${path}`);
+    copies.set(path, copy);
+  }
+  return copies;
+}
+
 export const runsDeclareGrantCommand = defineCommand<{ run: string; route: string; by: string }>({
   name: "runs declare-grant",
   tool: null,
   summary: "record a missing output grant for one route in a staged run",
   details: `Use the route printed by pick and the name of the person declaring the grant.
 Set outputGrant for that provider and model in developer settings first. This fills only
-missing grants in run.json. It leaves the call journal and staged media unchanged.`,
+missing grants in run.json and staged provenance files. It leaves the call journal and staged media unchanged.`,
   input: {
     type: "object",
     properties: {
@@ -217,11 +242,14 @@ missing grants in run.json. It leaves the call journal and staged media unchange
         throw new InputError("expected a staged run with candidates");
       const at = new Date().toISOString();
       let updated = 0;
-      for (const { provenance } of run.candidates) {
+      const writes = new Map<string, unknown>();
+      for (const candidate of run.candidates) {
+        const { provenance } = candidate;
         const missing = provenance.calls.filter(
           (c) => c.route === args.route && c.outputGrant === undefined,
         );
         if (!missing.length) continue;
+        const copies = await stagedCopies(runDir, candidate);
         for (const call of missing) {
           const { operation, model } = call;
           const role = roleOf(operation, ctx.extensions?.operations);
@@ -239,11 +267,27 @@ missing grants in run.json. It leaves the call journal and staged media unchange
           call.outputGrantDeclaration = { afterCall: true, by, at, source };
           updated++;
         }
-        Object.assign(provenance, licenseFields(run.profile, provenance.calls));
+        const fields = licenseFields(run.profile, provenance.calls);
+        for (const record of [provenance, ...copies.values()]) {
+          Object.assign(record, fields, { calls: provenance.calls });
+          if (record.binding) record.binding.recordSha256 = recordSha256(record);
+        }
+        for (const [path, copy] of copies) writes.set(path, copy);
       }
       if (!updated)
         throw new InputError(`no missing output grant for route ${args.route} in run ${run.runId}`);
-      await writeRun(runDir, run);
+      // Commit the authoritative record last. Each journal write replaces one file atomically.
+      writes.set(join(runDir, RUN_RECORD_FILE), run);
+      const journal = new WriteJournal("replace");
+      try {
+        for (const [path, record] of writes)
+          await journal.write(path, `${JSON.stringify(record, null, 2)}\n`);
+      } catch (error) {
+        const failed = await journal.restore();
+        if (failed.length)
+          throw new Error(`could not restore ${failed.join(", ")}`, { cause: error });
+        throw error;
+      }
       return {
         exitCode: 0,
         fields: { runId: run.runId, route: args.route, by, at, updated },
