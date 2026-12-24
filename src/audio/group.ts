@@ -2,7 +2,7 @@ import { SoundTouch } from "@soundtouchjs/core";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { type AudioItem, frameCount } from "./engine.ts";
-import { eventPlan, eventSchema, randomStream, splitEvents } from "./events.ts";
+import { eventPlan, eventSchema, gapBounds, randomStream, splitEvents } from "./events.ts";
 import { mono, resampleChannels } from "./operations.ts";
 
 export const voiceGroupSchema = z
@@ -157,11 +157,8 @@ export async function mixGroup(
       if (!coveredEnd && previous) {
         const gap = frames - length - previous.start;
         const before = hits.at(-3);
-        if (
-          gap >= group.events.minGapS * rate &&
-          gap <= group.events.maxGapS * rate &&
-          (!before || gap !== previous.start - before.start)
-        )
+        const { min, max } = gapBounds(last.pace, group.events.variation);
+        if (gap >= min && gap <= max && (!before || gap !== previous.start - before.start))
           last.start = frames - length;
       }
       coveredEnd ||= last.start + length >= frames;

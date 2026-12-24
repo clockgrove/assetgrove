@@ -107,12 +107,12 @@ For footsteps, claps or knocks, stage a picked SFX recording with at least two h
     "voices": 14,
     "lead": false,
     "delayMs": 600,
-    "events": { "minGapS": 0.75, "maxGapS": 1.05 }
+    "events": { "minGapS": 0.95, "maxGapS": 1.6 }
   }
 }
 ```
 
-Each walker chooses a different hit from the previous one, varying pitch and level. Gaps run from one onset to the next for that walker (0.05–30 seconds, minimum below maximum). Starts spread over at most half the mix. The mix lasts `maxDurationS` even if the recording is shorter. Change `seed` to vary the pattern. It defaults to zero.
+Each walker gets a pace between `minGapS` and `maxGapS` (seconds between starts, 0.05–30, minimum below maximum). Individual gaps range from half to nearly twice that pace, with occasional pauses. Lower `events.variation` from 1 toward 0.01 for steadier steps. Hits are balanced before small pitch and level changes. No walker repeats a hit immediately. Starts spread over at most half the mix. The mix lasts `maxDurationS` even if the recording is shorter. Change `seed` to vary the pattern. It defaults to zero.
 
 ## Contract
 

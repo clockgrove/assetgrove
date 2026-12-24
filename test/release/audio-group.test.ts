@@ -79,7 +79,16 @@ test("voiceGroup reorders quiet-separated events with individual timing, pitch a
     [105, 110, 110],
   );
   const random = randomStream(42);
-  const member = () => [...eventPlan(events, bank.length, 1000, 12000, 0, random)];
+  const member = () => [
+    ...eventPlan(
+      { minGapS: 0.88, maxGapS: 0.92, variation: 0.08 },
+      bank.length,
+      1000,
+      12000,
+      0,
+      random,
+    ),
+  ];
   const hits = member();
   assert.notDeepEqual(
     hits.map((h) => h.index),
@@ -90,6 +99,99 @@ test("voiceGroup reorders quiet-separated events with individual timing, pitch a
   assert.ok(hits.every((h, i) => h.index !== hits[i - 1]?.index && h.index < bank.length));
   assert.equal(new Set(hits.map((h) => h.pitch)).size, hits.length);
   assert.equal(new Set(hits.map((h) => h.gain)).size, hits.length);
+});
+
+const walking = { minGapS: 0.95, maxGapS: 1.6 };
+const rate = 10000;
+function gravel() {
+  const samples = new Float64Array(30000);
+  let pos = 0;
+  for (const [length, level] of [
+    [2400, 0.02],
+    [3200, 0.7],
+    [2600, 0.08],
+    [3800, 0.3],
+    [3000, 0.1],
+    [2400, 0.5],
+    [3000, 0.06],
+    [2200, 0.4],
+    [2800, 0.1],
+    [2000, 0.2],
+    [2600, 0.05],
+  ] as const) {
+    for (let i = 0; i < length; i++) {
+      const noise = Math.sin(i * i + pos);
+      samples[pos + i] = noise * (0.001 + level * Math.sin((Math.PI * i) / length) ** 2);
+      if (i % 673 === 10) samples[pos + i]! += 0.12;
+    }
+    pos += length;
+  }
+  return samples;
+}
+
+test("voiceGroup keeps soft attacks and tails on gravel despite uneven levels", async () => {
+  const { splitEvents } = await import("../../src/audio/events.ts");
+  const bank = splitEvents(gravel(), rate);
+  assert.equal(bank.length, 11);
+  let end = 0;
+  for (const [i, hit] of bank.entries()) {
+    end += hit.length;
+    assert.ok(
+      Math.abs(
+        end - [2400, 5600, 8200, 12000, 15000, 17400, 20400, 22600, 25400, 27400, 30000][i]!,
+      ) <= 300,
+      String(end),
+    );
+    assert.equal(Math.abs(hit[0]!), 0);
+    assert.equal(Math.abs(hit.at(-1)!), 0);
+  }
+});
+
+function rms(samples: Float64Array) {
+  return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length);
+}
+
+test("voiceGroup balances steps and maintains coverage after the first second", async () => {
+  const { splitEvents } = await import("../../src/audio/events.ts");
+  for (const hit of splitEvents(gravel(), rate)) assert.ok(Math.abs(rms(hit) - 0.1) < 1e-8);
+  const group = voiceGroupSchema.parse({ voices: 14, lead: false, delayMs: 600, events: walking });
+  const source = { ...decodeAudio(toneWav()), sampleRate: rate, channels: [gravel()] };
+  const { item } = await mixGroup(group, [source], rate, true, 42, 8);
+  for (let i = rate; i < 8 * rate; i += 500)
+    assert.ok(
+      item.channels.some((c) => rms(c.subarray(i, i + 500)) > 0.001),
+      String(i),
+    );
+});
+
+test("voiceGroup varies gaps around each personal pace", async () => {
+  const { eventPlan, randomStream } = await import("../../src/audio/events.ts");
+  const random = randomStream(10);
+  const paces = new Set();
+  for (let i = 0; i < 14; i++) {
+    const hits = [...eventPlan(walking, 11, 1000, 30000, 0, random)];
+    const pace = hits[0]!.pace;
+    assert.ok(pace >= 950 && pace <= 1600);
+    paces.add(pace);
+    const gaps = hits.slice(1).map((h, j) => h.start - hits[j]!.start);
+    assert.ok(Math.min(...gaps) < pace && Math.max(...gaps) > pace);
+    assert.ok(hits.every((h) => h.pace === pace));
+  }
+  assert.equal(paces.size, 14);
+});
+
+test("voiceGroup controls gap spread and occasionally pauses", async () => {
+  const { eventPlan, randomStream } = await import("../../src/audio/events.ts");
+  function ratios(variation?: number) {
+    const hits = [...eventPlan({ ...walking, variation }, 11, 1000, 300000, 0, randomStream(42))];
+    return hits.slice(1).map((h, i) => (h.start - hits[i]!.start) / h.pace);
+  }
+  const gaps = ratios();
+  assert.ok(Math.min(...gaps) > 0.49 && Math.min(...gaps) < 0.52);
+  assert.ok(gaps.some((g) => g > 1.8 && g < 1.91));
+  const pauses = gaps.filter((g) => g > 2);
+  assert.ok(pauses.length > 0 && pauses.length < gaps.length / 10);
+  assert.ok(ratios(0.1).every((g) => g >= 0.949 && g <= 1.151));
 });
 
 test("voiceGroup refuses continuous recordings", async () => {
