@@ -120,7 +120,7 @@ export const VIDEO_OPERATION = "video";
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
   /** Resolved from the adapter and stock model, never supplied by a spec. */
-  speechGateway?: import("./make.ts").Route["gateway"];
+  speechGateway?: import("./make.ts").Route["gateway"] | "codex-sound";
   /** The settings id of the provider that serves it; set on every resolved route. */
   provider?: string;
   model: string;
@@ -1686,7 +1686,7 @@ export function resolveRoute(
       `route unavailable: ${what} names provider "${route.provider}", which is not in the developer settings' providers`,
     );
   }
-  if (role === "audio") {
+  if (role === "audio" || role === "speech") {
     if (
       provider.adapter.id === "codex-sound" &&
       (!route.codexSound ||
@@ -1698,6 +1698,8 @@ export function resolveRoute(
         operation,
         "Choose the sound model without provider options, cost or seed overrides",
       );
+  }
+  if (role === "audio") {
     const refused = REFUSED_AUDIO_ROUTES.find((r) => r.matches(route, provider.adapter.id));
     if (refused !== undefined)
       throw new RouteUnavailableError(
@@ -1711,7 +1713,9 @@ export function resolveRoute(
       `route unavailable: ${what} names provider "${provider.id}", whose ${provider.adapter.id} adapter has no ${capability} capability; set ${fields} in the developer settings to a provider that has it`,
     );
   }
-  if (role === "speech") {
+  if (role === "speech" && provider.adapter.id === "codex-sound")
+    route.speechGateway = "codex-sound";
+  else if (role === "speech") {
     const gateway = (["vercel", "openrouter", "cloudflare"] as const).find(
       (g) => stock[g].model === route.model || (g === "vercel" && route.model === directedModel),
     );

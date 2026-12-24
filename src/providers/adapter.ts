@@ -549,7 +549,7 @@ export const scriptedAdapter: ProviderAdapter = {
 
 const soundAdapter: ProviderAdapter = {
   id: "codex-sound",
-  capabilities: ["audio"],
+  capabilities: ["audio", "speech"],
   fixedHosts: SOUND_HOSTS,
   endpointFromSettings: false,
   audioParameters: ["durationS", "seed", "sections"],

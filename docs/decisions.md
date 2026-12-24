@@ -53,7 +53,7 @@ The official Vercel AI Gateway SDK reads deployment variables and can attach an 
 
 ### Casting speech
 
-Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights every stock voice against Make’s catalog, then reserves once per turn. Voice, speed, language and delivery enter the call journal key. The exact transcript and delivery go through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. After resampling, shorter lines get trailing silence to complete the 400 ms block needed for integrated gain. Keep audition languages on the cast so reuse can warn about untested languages.
+Only the developer routes speech and declares its grant. A saved cast pins the provider, gateway and model so changing settings cannot silently recast a character. Stage preflights Make voices against its catalog and resolves Codex Sound voices at submission, then reserves once per turn. Voice, speed, language and delivery enter the call journal key. The exact transcript and delivery go through prompt policy and stays with the cast in provenance and hand-off fields. Speech uses integrated loudness and the audio master checks. After resampling, shorter lines get trailing silence to complete the 400 ms block needed for integrated gain. Keep audition languages on the cast so reuse can warn about untested languages.
 
 ### Conversation timing
 
@@ -503,13 +503,17 @@ A record's versions and annotations are ordered by their stamps (`at`, `created`
 - A parent pointer per version would add a field, need a second rule for assessments, and still need a tie-break for two branches' siblings. Stamps keep the format and order rule (stamp, then sha256 or id), so records merged by union still read in one order.
 - The cost: a stamp can read later than the writer's clock.
 
-### Codex Sound uses one journaled take per candidate
+### Codex Sound uses one journaled take per audio candidate or speech turn
 
-Sound is available through the installed CLI. The OpenAI API has no Sound endpoint. The Codex TypeScript SDK wraps the CLI but does not expose plugin inventory and login status together with generation. Using the installed CLI keeps these checks on the same installation. Node runs the CLI directly and Zod checks the JSON events and resource metadata. Only the matching Sound result supplies a WAV. The child runs read-only in an empty directory with fixed instructions and JSON data. It ignores user configuration and rules. Only the installed Sound connector and its generation tool are enabled in the app policy.
+Sound is available through the installed CLI. The OpenAI API has no Sound endpoint. The Codex TypeScript SDK wraps the CLI but does not expose plugin inventory and login status together with generation. Using the installed CLI keeps these checks on the same installation. Node runs the CLI directly and Zod checks the JSON events and resource metadata. Only the matching Sound result supplies a WAV. The child runs read-only in an empty directory with fixed instructions and JSON data. It ignores user configuration and rules. Each invocation enables only its required tool on the installed Sound connector.
 
 An intent precedes submission. A private receipt under stateDir holds the signed WAV link until the call journal holds the bytes. An unreadable job record or an uncertain submission without a receipt stops recovery because the CLI cannot deduplicate. Core records plan coverage with a null dollar cost. Only dollar charges count toward dollar budgets.
 
 Timed sections share prompt checks and call keys. To send the exact loop duration, Sound mastering reflects at most one loop of samples. Other routes keep their forward overhang.
+
+### Codex Sound speech
+
+Restrict lookup to `list_voices` with source `voicecaster`. Resolve unique names on audition and require IDs on reuse so a rename cannot recast a character. Only `extend_audio` is enabled for synthesis. Each turn sends one voice with exact timed text and separate caption directions. For lines under 15 seconds, schedule copies across 30 seconds and cut only in silence in the first gap. The private receipt carries the ID and trim window so collection needs no new lookup or take. Mix turns in order before speech mastering to apply loudness once.
 
 ### Billing separates where cost comes from and whether it can be looked up; core decides what is paid
 

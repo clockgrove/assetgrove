@@ -42,7 +42,13 @@ const profileSchema = audioProfileSchema.extend({
   delivery: z.object({ formats: formats.optional() }).optional(),
 });
 type Part = z.infer<typeof sceneSchema>["parts"][number];
-type Clip = { part: Part; channels: Float64Array[]; sha256: string; start: number; end: number };
+type MixClip = {
+  part: Pick<Part, "role" | "levelDb" | "pan" | "distanceM">;
+  channels: Float64Array[];
+  start: number;
+  end: number;
+};
+type Clip = MixClip & { part: Part; sha256: string };
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const maxFrames = 30_000_000;
 
@@ -88,7 +94,27 @@ function captions(clips: Clip[], rate: number) {
   return { transcript, missing };
 }
 
-async function mix(clips: Clip[], frames: number, rate: number, signal: AbortSignal) {
+/** Mix consecutive turns at unity before the speech master applies loudness once. */
+export async function mixSpeechTurns(turns: AudioItem[]) {
+  const first = turns[0]!;
+  let frames = 0;
+  const clips = turns.map((turn): MixClip => {
+    if (turn.sampleRate !== first.sampleRate || turn.channels.length > 2)
+      throw new InputError("inconsistent Sound speech format");
+    const start = frames;
+    frames += frameCount(turn);
+    if (frames > maxFrames) throw new InputError("scene exceeds frame limit");
+    return {
+      part: { role: "speech", levelDb: 0, pan: 0, distanceM: 1 },
+      channels: turn.channels,
+      start,
+      end: frames,
+    };
+  });
+  return { ...first, channels: await mix(clips, frames, first.sampleRate) };
+}
+
+async function mix(clips: MixClip[], frames: number, rate: number, signal?: AbortSignal) {
   const left = new Float64Array(frames),
     right = new Float64Array(frames);
   // One envelope for all beds. Overlapping voices never compound attenuation.
