@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import type { Readable, Writable } from "node:stream";
 import { EXIT, EXIT_MEANING } from "../errors.ts";
 import { InputError } from "../errors.ts";
+import { missingPackHint } from "../extensions/add.ts";
 import { commands } from "../commands/registry.ts";
 import { createRunContext, settingsScope } from "../commands/context.ts";
 import { commandUsage, errorOutcome, parseCommandLine, runCommand } from "../commands/runner.ts";
@@ -138,10 +139,12 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
       packLog: (m) => line(io.stderr, m),
-      ...(spec.reportsPacks && { tolerantPacks: true }),
+      ...(spec.reportsPacks ? { tolerantPacks: true } : { allowMissingPacks: true }),
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args, spec.name),
     });
+    if (!spec.reportsPacks)
+      for (const pack of ctx.extensions?.unloaded ?? []) ctx.log(missingPackHint(pack.package));
     // With --json stdout holds one document, so progress events are JSON lines on stderr.
     if (json) ctx.events = (event) => line(io.stderr, JSON.stringify(event));
     return emit(io, json, name, await runCommand(spec, args, ctx));

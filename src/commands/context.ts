@@ -44,6 +44,8 @@ export interface ContextOptions {
    * command's `reportsPacks`: doctor).
    */
   tolerantPacks?: boolean;
+  /** Let the CLI report unresolved packages and run with the remaining packs. */
+  allowMissingPacks?: boolean;
 }
 
 /**
@@ -134,13 +136,10 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...(options.target !== undefined && { target: options.target }),
     ...(options.inputs && { inputs: options.inputs }),
   });
-  // Extensions first: a listed package that cannot load refuses (exit 2) before anything else.
-  const extensions = await loadExtensions(
-    settings,
-    options.cwd ?? process.cwd(),
-    options.packLog,
-    options.tolerantPacks ? { tolerant: true } : {},
-  );
+  const extensions = await loadExtensions(settings, options.cwd ?? process.cwd(), options.packLog, {
+    ...(options.tolerantPacks && { tolerant: true }),
+    ...(options.allowMissingPacks && { allowMissing: new Set(settings.extensions) }),
+  });
   // Requests go through the proxy the environment names when nothing refuses it: this
   // process holds no key, or the settings allow the proxy. A command that sends a held key refuses
   // a proxy they do not allow before sending anything.
@@ -149,7 +148,7 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
   // Each provider is made by its adapter now, so an adapter-aware refusal (an unknown adapter, a
   // baseURL the adapter does not take) exits 2 settings_invalid before any command runs. When a
   // tolerant load left a pack out, a provider whose adapter that pack may supply is left out too,
-  // so doctor reports the pack rather than refusing.
+  // so the missing pack can be reported before a command asks for that adapter.
   const configured = createProviders(settings, {
     ...(options.env && { env: options.env }),
     adapters: extensions.adapters,

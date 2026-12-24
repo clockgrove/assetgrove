@@ -22,6 +22,16 @@ export const NPM_REGISTRY = "https://registry.npmjs.org";
 const PACK_PREFIX = "@clockgrove/assetgrove-";
 const EXTENSION_NAME = /^[a-z][a-z0-9-]*$/;
 
+/** Only core packs can be installed by short name. */
+export function missingPackHint(pkg: string): string {
+  const short = pkg.slice(PACK_PREFIX.length);
+  const command =
+    pkg.startsWith(PACK_PREFIX) && EXTENSION_NAME.test(short)
+      ? `assetgrove extensions add ${short}`
+      : `npm install -D ${pkg}`;
+  return `Missing extension package ${pkg}. Run ${command}`;
+}
+
 /**
  * The package an `extensions add` name means: `godot` or `@clockgrove/assetgrove-godot` is
  * `@clockgrove/assetgrove-godot`. Any other package name exits 2 before the registry is read,

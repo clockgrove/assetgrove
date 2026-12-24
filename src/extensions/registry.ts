@@ -81,7 +81,7 @@ interface RegistryEntry {
 }
 
 /**
- * A listed pack a tolerant load (`doctor`) left out: `missing` when it does not resolve or core
+ * A listed pack the loader left out: `missing` when it does not resolve or core
  * refuses it, `platform` when its entry says it cannot run on this OS and CPU.
  */
 export interface UnloadedPack {
@@ -114,7 +114,7 @@ export class ExtensionRegistry {
     string,
     { extension: Extension; package: string; settings: Readonly<Record<string, unknown>> }
   >;
-  /** The listed packs a tolerant load left out (`loadExtensions` with `tolerant`); else empty. */
+  /** The listed packs left out under allowMissing or doctor’s tolerant load. */
   unloaded: readonly UnloadedPack[] = [];
 
   constructor(extensions: ReadonlyArray<RegistryEntry>, settingsPath?: string) {
@@ -333,6 +333,8 @@ interface Manifest {
   assetgrove?: { api?: unknown; entry?: unknown; downloads?: unknown };
 }
 
+class MissingPackageError extends ExtensionError {}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -357,7 +359,7 @@ function readPack(
   }
   const dir = resolvePackage(name, cwd);
   if (dir === undefined) {
-    throw new ExtensionError(
+    throw new MissingPackageError(
       "extension_unavailable",
       `${line} does not resolve from the project ${cwd}: install the package there, or remove it from the list`,
     );
@@ -719,7 +721,12 @@ export async function loadExtensions(
     Partial<Pick<Settings, "routes" | "roles" | "providers" | "extensionSettings">>,
   cwd: string = process.cwd(),
   log?: (line: string) => void,
-  options: { tolerant?: boolean } = {},
+  options: {
+    /** Doctor also reports installed packs that core refuses. */
+    tolerant?: boolean;
+    /** Only these names may be absent from node_modules. */
+    allowMissing?: ReadonlySet<string>;
+  } = {},
 ): Promise<ExtensionRegistry> {
   const listed = settings.extensions;
   const seen = new Set<string>();
@@ -739,9 +746,9 @@ export async function loadExtensions(
         await loadOne(name, i, cwd, settings.path, settings.extensionSettings?.[name], log),
       );
     } catch (error) {
-      // A tolerant load (doctor) records a pack it cannot load and goes on without it.
+      const absent = error instanceof MissingPackageError && options.allowMissing?.has(name);
       if (
-        !options.tolerant ||
+        (!options.tolerant && !absent) ||
         !(error instanceof ExtensionError) ||
         error.code === "extension_conflict"
       )
@@ -756,8 +763,8 @@ export async function loadExtensions(
   }
   const registry = new ExtensionRegistry([CORE_ENTRY, ...loaded], settings.path);
   registry.unloaded = unloaded;
-  // Without every listed pack, a route to a left-out pack's adapter cannot be checked.
-  if (unloaded.length > 0) return registry;
+  // Only doctor skips validation. The route checks below apply to loaded packs.
+  if (options.tolerant && unloaded.length > 0) return registry;
   if (settings.routes !== undefined)
     registry.checkRoutes({ routes: settings.routes, path: settings.path });
   if (settings.providers !== undefined)

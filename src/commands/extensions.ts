@@ -332,7 +332,9 @@ export async function addExtension(
   try {
     // The pack loads only as every pack does: from the developer settings, read again now.
     const fresh = loadSettings({ ...(ctx.env && { env: ctx.env }) });
-    const registry = await loadExtensions(fresh, cwd, ctx.log);
+    const registry = await loadExtensions(fresh, cwd, ctx.log, {
+      allowMissing: new Set(fresh.extensions.filter((name) => name !== pkg)),
+    });
     const loaded = registry.loaded.find((e) => e.package === pkg);
     if (loaded === undefined || loaded.setup !== true) {
       steps.push({
