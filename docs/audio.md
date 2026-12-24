@@ -52,15 +52,40 @@ Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"
 For a swarm, save this as `swarm.json`.
 
 ```json
-{"kind":"sfx","assetId":"swarm","brief":"wing calls","maxDurationS":5,
- "voiceGroup":{"voices":10,"minSize":0.82,"maxSize":1.5,"delayMs":280,"width":1,"lead":true}}
+{
+  "kind": "sfx",
+  "assetId": "swarm",
+  "brief": "wing calls",
+  "maxDurationS": 5,
+  "voiceGroup": {
+    "voices": 10,
+    "minSize": 0.82,
+    "maxSize": 1.5,
+    "delayMs": 280,
+    "width": 1,
+    "lead": true
+  }
+}
 ```
 
 For a crowd, use `assets/shout.wav` as the source and this spec beside the assets folder.
 
 ```json
-{"kind":"sfx","assetId":"crowd","brief":"market shouts","maxDurationS":8,
- "voiceGroup":{"voices":16,"takes":["assets/call.wav"],"minSize":0.9,"maxSize":1.2,"delayMs":160,"width":0.7,"lead":false}}
+{
+  "kind": "sfx",
+  "assetId": "crowd",
+  "brief": "market shouts",
+  "maxDurationS": 8,
+  "voiceGroup": {
+    "voices": 16,
+    "takes": ["assets/call.wav"],
+    "minSize": 0.9,
+    "maxSize": 1.2,
+    "delayMs": 160,
+    "width": 0.7,
+    "lead": false
+  }
+}
 ```
 
 ### Group controls
