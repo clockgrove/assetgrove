@@ -460,6 +460,12 @@ export async function readNamedProvenance(
   const record = checked.calls.length === 0 ? withoutCalls(checked, basename(media.path)) : checked;
   const digitalSourceType = declaredSourceType(record, media);
   const cost: unknown = record.costUsd;
+  if (
+    cost === null &&
+    record.calls.length &&
+    record.calls.every((c) => c.costSource === "plan" && c.costUsd === null)
+  )
+    return { ...record, digitalSourceType };
   if (typeof cost === "number" && Number.isFinite(cost)) return { ...record, digitalSourceType };
   throw new InputError(
     `the provenance file ${provenancePath} is not an Assetgrove provenance record: its costUsd is not a number`,

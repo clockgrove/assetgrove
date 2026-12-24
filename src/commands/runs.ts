@@ -33,6 +33,7 @@ const RUN_ID = /^r-[0-9a-f]{16}$/;
  * an estimate from list prices when they are one.
  */
 function journalCost(c: { costUsd: unknown; costSource: unknown; credits?: unknown }): string {
+  if (c.costSource === "plan") return "covered by plan";
   if (typeof c.costUsd !== "number") return String(c.costUsd);
   const credits = c.credits;
   if (credits !== null && typeof credits !== "number") return String(c.costUsd);

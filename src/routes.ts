@@ -198,6 +198,7 @@ export interface Route {
    * both before any reservation. The model takes no seed, so a route setting `supportsSeed` is
    * refused. Kept by an override of the same provider and model, dropped by one that changes either.
    */
+  codexSound?: true;
   audioModel?: {
     kinds: readonly AudioKind[];
     minDurationS: number;
@@ -1685,6 +1686,17 @@ export function resolveRoute(
     );
   }
   if (role === "audio") {
+    if (
+      provider.adapter.id === "codex-sound" &&
+      (!route.codexSound ||
+        !route.supportsSeed ||
+        route.estimatedCostUsd !== 0 ||
+        route.providerOptions !== undefined)
+    )
+      throw new RouteUnavailableError(
+        operation,
+        "Choose the sound model without provider options, cost or seed overrides",
+      );
     const refused = REFUSED_AUDIO_ROUTES.find((r) => r.matches(route, provider.adapter.id));
     if (refused !== undefined)
       throw new RouteUnavailableError(

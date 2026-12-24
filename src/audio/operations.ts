@@ -166,6 +166,10 @@ export const AUDIO_OPERATIONS: OperationSpec[] = [
           exclusiveMinimum: 0,
           description: "the loop length, s, instead of bars, beatsPerBar and bpm",
         },
+        reflectTail: {
+          type: "boolean",
+          description: "Mirror the last samples for a loop delivered at exact length",
+        },
         crossfadeMs: { type: "number", minimum: 0, description: "crossfade length, ms" },
         curve: {
           type: "string",
@@ -414,7 +418,8 @@ function loop(item: AudioItem, params: Record<string, unknown>): AudioOperationR
     throw new InputError(
       `loop: the ${frames} frames are shorter than the ${length}-frame loop; generate the loop length plus an overhang`,
     );
-  if (overhang < crossfade)
+  const reflect = params["reflectTail"] === true && length >= crossfade;
+  if (!reflect && overhang < crossfade)
     throw new InputError(
       `loop: the ${frames} frames hold ${overhang} frames (${fixed(ms(overhang, rate), 1)} ms) ` +
         `of overhang past the ${length}-frame loop, shorter than the ${crossfade}-frame (${params["crossfadeMs"]} ms) crossfade`,
@@ -426,7 +431,7 @@ function loop(item: AudioItem, params: Record<string, unknown>): AudioOperationR
       const t = i / crossfade;
       const fadeIn = curve === "equal-power" ? Math.sin((t * Math.PI) / 2) : t;
       const fadeOut = curve === "equal-power" ? Math.cos((t * Math.PI) / 2) : 1 - t;
-      out[i] = c[i]! * fadeIn + c[length + i]! * fadeOut;
+      out[i] = c[i]! * fadeIn + c[reflect ? length - 1 - i : length + i]! * fadeOut;
     }
     return out;
   });

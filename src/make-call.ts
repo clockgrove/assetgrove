@@ -39,6 +39,7 @@ export function imageRequest({
 export function audioRequest({
   model,
   prompt,
+  sections,
   durationS,
   seed,
   promptInfluence,
@@ -48,6 +49,7 @@ export function audioRequest({
   return {
     model,
     prompt,
+    ...(sections && { sections }),
     ...(durationS !== undefined && { durationS }),
     ...(seed !== undefined && { seed }),
     ...(promptInfluence !== undefined && { promptInfluence }),

@@ -454,8 +454,9 @@ export interface CallRecord {
   requestIdSource: "provider" | "local";
   startedAt: string;
   finishedAt: string;
-  costUsd: number;
-  costSource: "provider" | "estimate";
+  costUsd: number | null;
+  costSource: "provider" | "estimate" | "plan";
+  sound?: import("./gateway/provider.ts").SoundProvenance;
   /**
    * The credits the call consumed in the provider's own unit, for a provider whose adapter meters in credits; null when the provider
    * meters in credits but reported no count for the call.
@@ -641,7 +642,7 @@ export interface Provenance {
   providerTerms: string[];
   startedAt: string;
   finishedAt: string;
-  costUsd: number;
+  costUsd: number | null;
   calls: CallRecord[];
   /** For strips imported from a contact sheet: the sheet, and each frame's cell and transforms. */
   sheet?: SheetSource;

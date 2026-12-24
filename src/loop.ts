@@ -298,7 +298,7 @@ export interface RunRecord {
     candidate: number;
     reasons: Reason[];
     /** What the candidate cost (staged runs). */
-    costUsd?: number;
+    costUsd?: number | null;
     /** The credits its calls consumed, and whether any call's cost is a list-price estimate. */
     credits?: number;
     costEstimated?: boolean;
@@ -428,7 +428,10 @@ export function provenanceOf(
     ),
     startedAt: calls[0]?.startedAt ?? "",
     finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
-    costUsd: calls.reduce((sum, c) => sum + c.costUsd, 0),
+    costUsd:
+      calls.length && calls.every((c) => c.costSource === "plan")
+        ? null
+        : calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
     calls,
   };
 }
@@ -733,7 +736,8 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           generated.parameters,
           bible,
           profile,
-          call.records.some((r) => r.seed !== undefined) ? seed : undefined,
+          call.records.find((r) => r.sound)?.seed ??
+            (call.records.some((r) => r.seed !== undefined) ? seed : undefined),
           options.bibleDir,
         );
         provenance.digitalSourceType = digitalSourceType;
@@ -757,7 +761,10 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         (run.rejections ??= []).push({
           candidate: index + 1,
           reasons: qa.reasons,
-          costUsd: call.records.reduce((sum, r) => sum + r.costUsd, 0),
+          costUsd:
+            call.records.length && call.records.every((c) => c.costSource === "plan")
+              ? null
+              : call.records.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
           ...candidateCredits(call.records),
           artifacts,
           ...(artifactNames.length > 0 && { artifactNames }),

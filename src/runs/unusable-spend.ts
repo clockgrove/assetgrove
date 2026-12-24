@@ -127,7 +127,7 @@ export function unusableSpend(run: RunRecord): UnusableSpend {
     }
   }
   const missingClips = [...families.values()];
-  const stagedCandidatesUsd = total(run.candidates.map((c) => c.provenance.costUsd));
+  const stagedCandidatesUsd = total(run.candidates.map((c) => c.provenance.costUsd ?? 0));
   const rejectedCandidatesUsd = total(rejectedCandidates.map((r) => r.costUsd));
   return {
     usd: total([
