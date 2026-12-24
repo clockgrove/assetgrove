@@ -505,10 +505,18 @@ test("voiceGroup keeps irregular intervals after coordination", async () => {
       assert.notEqual(2 * hits[i - 1]!.start, hits[i]!.start + hits[i - 2]!.start);
 });
 
-test("voiceGroup ends a sparse walk audibly", async () => {
+function shortSteps() {
   const samples = new Float64Array(900);
   for (const i of [0, 300, 600]) samples.fill(1, i, i + 100);
-  const source = { ...decodeAudio(toneWav()), sampleRate: 1000, channels: [samples] };
-  const { item } = await mixGroup(walkers(2), [source], 1000, true, 42, 8);
+  return { ...decodeAudio(toneWav()), sampleRate: 1000, channels: [samples] };
+}
+
+test("voiceGroup ends a sparse walk audibly", async () => {
+  const { item } = await mixGroup(walkers(2), [shortSteps()], 1000, true, 42, 8);
   assert.ok(item.channels.some((c) => rms(c.slice(-50)) > 0.001));
+});
+
+test("voiceGroup replenishes short steps through the end of a dense walk", async () => {
+  const { item } = await mixGroup(walkers(14), [shortSteps()], 1000, true, 24, 8);
+  assertCoverage(item.channels, 1000, 24);
 });

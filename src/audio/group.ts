@@ -147,18 +147,30 @@ export async function mixGroup(
     const settings = group.events;
     const parts = voices.map((voice) => {
       const bank = banks[voice.take]!;
-      const hits = [
-        ...eventPlan(settings, bank.length, rate, frames, voice.delayFrames, random, true),
-      ].map((hit) => ({
-        ...hit,
-        length: Math.ceil(bank[hit.index]!.length / (voice.pitch * hit.pitch)),
-      }));
-      return { voice, bank, hits };
+      // Keep the seeded sequence available if advancing steps consumes the
+      // look-ahead. Pull at most one more hit per scheduled onset.
+      const sequence = eventPlan(settings, bank.length, rate, Infinity, voice.delayFrames, random);
+      function draw() {
+        const hit = sequence.next().value;
+        if (!hit) throw new InputError("Event sequence ended early");
+        return {
+          ...hit,
+          length: Math.ceil(bank[hit.index]!.length / (voice.pitch * hit.pitch)),
+        };
+      }
+      const hits = [draw()];
+      while (hits.at(-1)!.start < frames) hits.push(draw());
+      return { voice, bank, hits, draw };
     });
     coverPauses(
       parts.map((part) => part.hits),
       settings.variation,
       frames,
+      rate,
+      (index) => {
+        const part = parts[index]!;
+        part.hits.push(part.draw());
+      },
     );
     for (const { voice, bank, hits } of parts) {
       for (const hit of hits) {

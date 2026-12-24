@@ -182,12 +182,19 @@ function finish(parts: Impact[][], variation: number, frames: number) {
   }
 }
 
-export function coverPauses(parts: Impact[][], variation: number, frames: number) {
+export function coverPauses(
+  parts: Impact[][],
+  variation: number,
+  frames: number,
+  rate = 0,
+  replenish?: (member: number) => void,
+) {
   // Sparse groups have intentional rests. Preserve their independent timing
   // instead of repeatedly driving a walker down to its minimum interval.
   const density = parts.reduce((sum, hits) => sum + hits[0]!.length / hits[0]!.pace, 0);
-  const pending = parts.map((hits) => ({ hits, index: 0, redundant: false }));
-  let covered = 0;
+  const pending = parts.map((hits, member) => ({ hits, member, index: 0, redundant: false }));
+  // Leave the opening second for the crowd to build up.
+  let covered = density >= 1 ? Math.min(rate, frames - 1) : 0;
   while (pending.length) {
     let first = pending[0]!;
     for (const part of pending) {
@@ -226,6 +233,7 @@ export function coverPauses(parts: Impact[][], variation: number, frames: number
     first.redundant = index > 0 && hit.start + hit.length <= covered;
     covered = Math.max(covered, hit.start + hit.length);
     first.index++;
+    if (first.index === hits.length && covered < frames) replenish?.(first.member);
     const next = hits[first.index];
     if (!next) pending.splice(pending.indexOf(first), 1);
     else next.start = windowFor(hits, first.index, variation)(next.start);
