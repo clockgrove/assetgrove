@@ -154,10 +154,9 @@ function rms(samples: Float64Array) {
 test("voiceGroup balances steps and maintains coverage after the first second", async () => {
   const { splitEvents } = await import("../../src/audio/events.ts");
   for (const hit of splitEvents(gravel(), rate)) assert.ok(Math.abs(rms(hit) - 0.1) < 1e-8);
-  const group = walkers(14);
   const source = { ...decodeAudio(toneWav()), sampleRate: rate, channels: [gravel()] };
   for (const seed of [0, 12, 27, 42]) {
-    const { item } = await mixGroup(group, [source], rate, true, seed, 8);
+    const { item } = await mixGroup(walkers(14), [source], rate, true, seed, 8);
     assertCoverage(item.channels, rate, seed);
   }
 });
@@ -486,7 +485,7 @@ function assertCoverage(channels: Float64Array[], hz: number, seed: number) {
   for (let i = hz; i < 8 * hz; i += block)
     assert.ok(
       channels.some((c) => rms(c.subarray(i, i + block)) > 0.001),
-      JSON.stringify({ seed, i }),
+      `seed ${seed} at ${i}`,
     );
 }
 
