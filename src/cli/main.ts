@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import type { Readable, Writable } from "node:stream";
 import { EXIT, EXIT_MEANING } from "../errors.ts";
 import { InputError } from "../errors.ts";
-import { missingPackHint } from "../extensions/add.ts";
 import { commands } from "../commands/registry.ts";
 import { createRunContext, settingsScope } from "../commands/context.ts";
 import { commandUsage, errorOutcome, parseCommandLine, runCommand } from "../commands/runner.ts";
@@ -136,18 +135,22 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       isTTY(io.stdin) && isTTY(io.stderr)
         ? ttyPort(io.stdin as NodeJS.ReadStream, io.stderr as NodeJS.WriteStream)
         : undefined;
+    // Listing the configured extensions and serving MCP both require the complete registry.
+    const allowMissingPacks =
+      !spec.reportsPacks && spec.name !== "extensions" && spec.name !== "mcp";
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
       packLog: (m) => line(io.stderr, m),
-      ...(spec.reportsPacks ? { tolerantPacks: true } : { allowMissingPacks: spec.name !== "mcp" }),
+      ...(spec.reportsPacks && { tolerantPacks: true }),
+      allowMissingPacks,
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args, spec.name),
     });
     // With --json stdout holds one document, so progress events are JSON lines on stderr.
     if (json) ctx.events = (event) => line(io.stderr, JSON.stringify(event));
     const outcome = await runCommand(spec, args, ctx);
-    if (!spec.reportsPacks) {
-      const hints = (ctx.extensions?.unloaded ?? []).map((pack) => missingPackHint(pack.package));
+    if (allowMissingPacks) {
+      const hints = (ctx.extensions?.unloaded ?? []).map((pack) => pack.message);
       // emit prints errors to stderr too. Include the remedy there once and in the JSON error.
       if (outcome.error?.code === "extension_unavailable" && hints.length > 0)
         outcome.error.message = [outcome.error.message, ...hints].join("\n");

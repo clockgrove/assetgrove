@@ -9,15 +9,14 @@ import { EXIT } from "../errors.ts";
 import {
   NPM_REGISTRY,
   chooseVersion,
-  corePackName,
   InstallError,
   installCommand,
   installPack,
   installedVersion,
   packageManagerOf,
-  packageOf,
   runPackageManager,
 } from "../extensions/add.ts";
+import { corePackName, packageOf } from "../extensions/names.ts";
 import type { CommandRunner } from "../extensions/add.ts";
 import { ExtensionError, loadExtensions, packDownloads } from "../extensions/registry.ts";
 import { coreVersion } from "../extensions/version.ts";

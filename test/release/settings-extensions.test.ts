@@ -226,7 +226,9 @@ test("with no settings file, a confirmed change creates it with the format line 
 test("a confirmed addition keeps an unrelated absent package listed", async () => {
   writeSettings({ extensions: ["absent-pack"] });
   useAttended();
-  const result = await run(["settings", "change", "--extension", PACK], tty);
+  const asked = await run(["settings", "change", "--extension", PACK]);
+  assert.equal(asked.exitCode, 8);
+  const result = await run(["confirm", asked.error!.confirmation!.id], tty);
   assert.equal(result.exitCode, 0, JSON.stringify(result.error));
   assert.deepEqual(readDoc()["extensions"], ["absent-pack", PACK]);
 });

@@ -331,7 +331,7 @@ Each loads once, when the CLI or MCP server starts; a dependency or shared file 
 | 2         | `extension_refused`     | Its package.json, api, peer range, entry or exported extension is invalid. The entry leaves the package or a Git work tree tracks it. Importing it or calling its factory fails. |
 | 2         | `extension_conflict`    | Two extensions share a name, a package is listed twice, an extension is named `core`, or an id repeats.                                                                          |
 
-If a listed package is absent, the CLI prints its install command once on stderr and continues with the installed packs. Commands that need the missing pack still fail. Run `assetgrove extensions add godot` to install a listed but absent Godot pack. Doctor reports missing packs in its prerequisites.
+If a listed package is absent, the CLI prints its install command once on stderr and continues with the installed packs. Commands that need the missing pack still fail, including `extensions` for the complete list. Run `assetgrove extensions add godot` to install a listed but absent Godot pack. Doctor reports missing packs in its prerequisites.
 
 Why settings alone load code: [decisions](decisions.md#extensions-load-only-from-developer-settings).
 

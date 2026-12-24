@@ -32,6 +32,7 @@ import type { Route } from "../routes.ts";
 import type { Settings } from "../settings.ts";
 import { CORE_EXTENSION_NAME, coreExtension } from "./core.ts";
 import { compatibilityProblem, CORE_PACKAGE, coreVersion } from "./version.ts";
+import { packInstallCommand } from "./names.ts";
 import { ExtensionError, extensionOf, unavailableId } from "./errors.ts";
 
 export { ExtensionError, unavailableId } from "./errors.ts";
@@ -114,7 +115,7 @@ export class ExtensionRegistry {
     string,
     { extension: Extension; package: string; settings: Readonly<Record<string, unknown>> }
   >;
-  /** The listed packs left out under allowMissing or doctor’s tolerant load. */
+  /** The listed packs left out under allowMissing or doctor's tolerant load. */
   unloaded: readonly UnloadedPack[] = [];
 
   constructor(extensions: ReadonlyArray<RegistryEntry>, settingsPath?: string) {
@@ -361,7 +362,7 @@ function readPack(
   if (dir === undefined) {
     throw new MissingPackageError(
       "extension_unavailable",
-      `${line} does not resolve from the project ${cwd}: install the package there, or remove it from the list`,
+      `${line} does not resolve from the project ${cwd}: run ${packInstallCommand(name)} there, or remove it from the list`,
     );
   }
   let parsed: unknown;
