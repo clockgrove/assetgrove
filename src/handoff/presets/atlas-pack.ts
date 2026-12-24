@@ -4,7 +4,7 @@
  * one index in TexturePacker's JSON multi-pack format (what Phaser's `multiatlas` loader reads).
  * Frames are named `<id>_<nnn>`, a still `<id>`; the packing is maxrects-packer's, the pixels are
  * copied unchanged (no trim, rotation or resampling) and the JSON writer is hand-written
- * (docs/decisions.md, atlas writers). A hand-off recovers the earlier sprites from the index and
+ * (docs/decisions/handoff.md#atlas-writers-are-hand-written, atlas writers). A hand-off recovers the earlier sprites from the index and
  * pages already in the target, each frame verified against the pixel hash the index keeps,
  * replaces its own, and repacks them all. A page holding other hand-offs' sprites carries their
  * source types combined and their models (`PresetFile.mark`), from the index's `meta.sources`.

@@ -68,7 +68,7 @@ function stableStyle(model: string = defaultRoutes[STYLE_VERDICT_OPERATION]!.mod
 
 /**
  * Names come from the package blocklist, never from this file: names are kept in policy/ only
- * (docs/decisions.md, "The prompt policy's names live in policy/").
+ * (docs/decisions/prompt-policy.md#the-prompt-policys-names-live-in-policy).
  */
 const named = (kind: string) =>
   packageBlocklist().terms.find((t) => t.kind === kind && t.ambiguous !== true)!.term;

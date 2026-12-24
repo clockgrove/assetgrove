@@ -197,7 +197,7 @@ bible. Each sheet is cut on its exact grid and each view is matted; a candidate 
 its reasons kept, when a cell is empty, a figure touches its cell's edge, or a matte leaves a
 background edge (--max-halo, default 0.005). One decision per view asks whether it shows the
 subject alone (turnaround:not-subject); the check is measured, so it rejects a candidate on the
-model it was measured on and stays advisory on any other (docs/decisions.md).
+model it was measured on and stays advisory on any other (docs/decisions/turnaround.md#turnarounds-subject-check-asks-per-view-wide-cells-keep-a-margin-flat-subjects-get-three-views).
 Writes each candidate's sheet and views, turnaround.json and contact.png in the run directory;
 exits 5 qa_found_nothing when no candidate passes.
 The photos are read where they are and go only to the turnaround route's provider (the

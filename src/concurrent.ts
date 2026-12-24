@@ -5,7 +5,7 @@ import { ConcurrentStopError, InputError, JobStoppedError } from "./errors.ts";
 export interface ConcurrentOptions {
   /**
    * The most tasks running at once: a positive integer. Unset, every task starts at once: no
-   * provider rate limit has been measured, so no pool cap is set (docs/decisions.md).
+   * provider rate limit has been measured, so no pool cap is set (docs/decisions/billing.md#concurrent-provider-calls-no-pool-cap-without-a-measured-rate).
    */
   limit?: number;
 }

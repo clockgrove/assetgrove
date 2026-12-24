@@ -709,7 +709,7 @@ export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = GEMINI_IMAG
  */
 export const defaultRoutes: Routes = {
   // Nano Banana 3 passes at least as often as gpt-image-2 and Flux Kontext Pro in every
-  // bench test, at about a third of the cost per pass (docs/decisions.md).
+  // bench test, at about a third of the cost per pass (docs/decisions/image-models.md#nano-banana-3-is-the-default-for-still-sheet-and-edit).
   still: { ...nanoBanana3("1024x1024"), styleReferences: 4 },
   // No size: an edit asks the ratio nearest the image it edits (`Route.inputShaped`).
   edit: nanoBanana3(undefined),

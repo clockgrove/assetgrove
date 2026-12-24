@@ -32,7 +32,7 @@ export const DEFAULT_BOUNDS_TOLERANCE = 0.01;
 /**
  * The shape floor of a `bounds` box: a model fitted into it fails when any extent is under this
  * share of its bound, so a box-shaped model fitted to a panel's depth is not passed for fitting
- * one side. Measured: docs/decisions.md.
+ * one side. Measured: docs/decisions/props-3d.md#a-props-fitted-extents-must-each-reach-a-fifth-of-their-bound.
  */
 export const MIN_BOUNDS_SHARE = 0.2;
 

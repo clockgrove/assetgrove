@@ -547,7 +547,7 @@ export function embedDigitalSourceType(
     );
   if (mediaType === "image/ktx2") {
     // The container's key-value data holds the XMP packet under `XMP`; ktx-parse is the only
-    // maintained reader and writer (docs/decisions.md).
+    // maintained reader and writer (docs/decisions/media.md#which-reader-checks-each-format-and-why).
     const container = readKtx2(bytes);
     const previous = ktx2Xmp(container.keyValue[ktx2Key]);
     const packet = xmp(value, previous, options);
@@ -738,7 +738,7 @@ export function hasC2paChunk(bytes: Uint8Array): boolean {
 
 /**
  * wavefile keeps only the chunks it knows and drops a vendor's `C2PA` chunk, so the input's are
- * appended again after its write and the RIFF size fixed (docs/decisions.md).
+ * appended again after its write and the RIFF size fixed (docs/decisions/audio.md#wav-is-read-and-written-by-wavefile-plus-a-short-scan-for-c2pa-chunks).
  */
 function keepC2paChunks(input: Uint8Array, written: Uint8Array): Uint8Array {
   const kept = riffChunks(input)
@@ -753,7 +753,7 @@ function keepC2paChunks(input: Uint8Array, written: Uint8Array): Uint8Array {
 const ktx2Key = "XMP";
 /**
  * Writes with ktx-parse, then sets each key-value entry's length from its bytes, so an entry of 256
- * bytes or more reads back whole whatever length the writer stored (docs/decisions.md).
+ * bytes or more reads back whole whatever length the writer stored (docs/decisions/media.md#which-reader-checks-each-format-and-why).
  */
 function writeKtx2Container(container: ReturnType<typeof readKtx2>): Uint8Array {
   const bytes = writeKtx2(container, { keepWriter: true });

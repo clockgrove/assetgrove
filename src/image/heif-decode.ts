@@ -1,6 +1,6 @@
 /**
  * Decodes a HEIC or HEIF still (a phone's default photo format) into 8-bit RGBA with libheif and
- * libde265, through `libheif-js`'s WebAssembly build (docs/decisions.md). The package is imported
+ * libde265, through `libheif-js`'s WebAssembly build (docs/decisions/staging.md#heic-and-heif-images-are-decoded-by-libheif-through-libheif-js). The package is imported
  * only when such a file is read. libheif applies the file's rotation, mirror and crop (`irot`,
  * `imir`, `clap`), so the pixels are the image as displayed. Its colour profile is not carried
  * over: a Display P3 photo is read as sRGB.

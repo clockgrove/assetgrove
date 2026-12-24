@@ -163,7 +163,7 @@ What each asset carries:
 
 Neither record is legal advice.
 
-- **A model's output grant.** Each route in the developer settings declares the grant its provider's terms give (`outputGrant`). Every call records it. Hand-off exits 7 `license_refused` when the target's `license` and `acceptedLicenses` do not cover the grant, or the route declares none ([decisions.md](decisions.md#provider-output-grants)).
+- **A model's output grant.** Each route in the developer settings declares the grant its provider's terms give (`outputGrant`). Every call records it. Hand-off exits 7 `license_refused` when the target's `license` and `acceptedLicenses` do not cover the grant, or the route declares none ([design decision](decisions/licences.md#provider-output-grants)).
 - **A supplier's licence.** The origin record's `license` (`CC-BY-4.0` for `beetle`) is kept verbatim in the import, provenance and card. It is the supplier's claim, not proof, and is not checked against `acceptedLicenses`. Meeting its terms is yours: `credits.report.md` and `credits.report.json` at the library's root collect every credit line to ship ([library.md](library.md#credits-report)).
 
 The style bible's `referenceLicense` records the terms of its reference images ([target-profile.md](target-profile.md#style-bible)).

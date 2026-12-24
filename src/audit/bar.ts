@@ -2,11 +2,11 @@
  * The set-consistency bar of the set-level audit (design section 8) and the statistics it judges.
  *
  * The bar is the `dataBars.setConsistency` block under "The data-dependent bars" of
- * docs/decisions.md. docs/ is not shipped, so core carries the bar as `SET_CONSISTENCY_BAR`, which
+ * docs/decisions/model-checks.md#the-data-dependent-bars. docs/ is not shipped, so core carries the bar as `SET_CONSISTENCY_BAR`, which
  * a test holds equal to that block. Without a bar the audit judges nothing.
  */
 
-/** The heading in docs/decisions.md whose fenced JSON block holds the data-dependent bars. */
+/** The heading in docs/decisions/model-checks.md#the-data-dependent-bars whose fenced JSON block holds the data-dependent bars. */
 export const DATA_BARS_HEADING = "## The data-dependent bars";
 
 export interface SetConsistencyBar {
@@ -18,7 +18,7 @@ export interface SetConsistencyBar {
   minSetSize: number;
 }
 
-/** The bar docs/decisions.md records; a test holds it equal to the document. */
+/** The bar docs/decisions/model-checks.md#the-data-dependent-bars records; a test holds it equal to the document. */
 export const SET_CONSISTENCY_BAR: SetConsistencyBar | undefined = {
   maxStdDev: 0.1,
   maxBelowMedian: 0.2,
@@ -26,7 +26,7 @@ export const SET_CONSISTENCY_BAR: SetConsistencyBar | undefined = {
 };
 
 /**
- * The `dataBars.setConsistency` block of docs/decisions.md, or undefined when the document records
+ * The `dataBars.setConsistency` block of docs/decisions/model-checks.md#the-data-dependent-bars, or undefined when the document records
  * none (no section, no block, or no `setConsistency` entry). A malformed bar throws.
  */
 export function parseSetConsistencyBar(decisionsMarkdown: string): SetConsistencyBar | undefined {
@@ -117,7 +117,8 @@ export function judgeScores(
     return {
       judged: false,
       beyond: [],
-      reason: "docs/decisions.md records no set-consistency bar",
+      reason:
+        "docs/decisions/model-checks.md#the-data-dependent-bars records no set-consistency bar",
     };
   if (setSize < bar.minSetSize)
     return {

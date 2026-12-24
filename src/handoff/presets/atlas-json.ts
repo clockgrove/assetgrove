@@ -3,7 +3,7 @@
  * geometry, without repacking. Frames are named `<assetId>_<nnn>`; `meta` holds app, version,
  * image, format, size and scale; `animations` maps the animation to its frame names. `shape` is
  * `hash` (frames keyed by name) or `array`. The check reads the JSON and the PNG back. The writer
- * is hand-written (docs/decisions.md: no library writes these).
+ * is hand-written (docs/decisions/handoff.md#atlas-writers-are-hand-written: no library writes these).
  */
 import { posix } from "node:path";
 import { z } from "zod";

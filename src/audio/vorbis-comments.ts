@@ -5,7 +5,7 @@
  * comments share the Vorbis layout without the framing bit, RFC 7845 §5.2) and renumbers the audio
  * pages after them, leaving the audio untouched.
  * `@audio/encode-ogg/meta` writes a fixed set of tags and drops every other field, and
- * music-metadata only reads, so this rewrite is a recorded exception (docs/decisions.md).
+ * music-metadata only reads, so this rewrite is a recorded exception (docs/decisions/audio.md#ogg-vorbis-renditions-libvorbis-through-audioencode-ogg-the-mark-in-vorbis-comments-a-c2pa-sidecar).
  */
 import { InputError } from "../errors.ts";
 

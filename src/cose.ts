@@ -1,8 +1,7 @@
 /**
  * COSE_Sign1 (RFC 9052 section 4.2) with a detached payload, the one COSE structure C2PA's signer
  * callback needs. Built here over `cbor2` and `node:crypto` because the COSE libraries pull in a
- * native build a consumer's pnpm must approve (docs/decisions.md, "No native builds in core's
- * install").
+ * native build a consumer's pnpm must approve (docs/decisions/tooling.md#no-native-builds-in-cores-install).
  */
 import { constants, sign } from "node:crypto";
 import type { KeyObject } from "node:crypto";

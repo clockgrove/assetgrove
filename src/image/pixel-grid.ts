@@ -2,7 +2,7 @@
  * Recovers the art-pixel grid of generated pixel art. Image models draw "pixel art" at high
  * resolution with uneven pixel sizes, so each art pixel spans a varying block of image pixels.
  *
- * Detection and sampling are `@xprite/pixelate`'s (MIT; docs/decisions.md): its Auto detector
+ * Detection and sampling are `@xprite/pixelate`'s (MIT; docs/decisions/stills.md#pixel-art-is-put-back-on-its-grid-by-xpritepixelate): its Auto detector
  * proposes grids from several published methods (proper-pixel-art's edge mesh, pixel-art-fixer's
  * autocorrelation and run-length vote, among others), puts each cut on a colour edge so cells of
  * uneven width are followed, and says whether the grid it chose is reliable; `RecoverGrid` then

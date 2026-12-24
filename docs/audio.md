@@ -204,13 +204,13 @@ A decoder that applies the Opus pre-skip and end trim or the MP4 edit list, as W
 
 ## The master
 
-The library keeps the master, a lossless PCM WAV. A loop's points are also in its RIFF `smpl` chunk: `dwStart` is the start and `dwEnd` the loop length, as Godot reads it ([decisions.md](decisions.md#a-loop-masters-smpl-end-is-the-loop-length-as-godot-reads-it)).
+The library keeps the master, a lossless PCM WAV. A loop's points are also in its RIFF `smpl` chunk: `dwStart` is the start and `dwEnd` the loop length, as Godot reads it ([design decision](decisions/audio.md#a-loop-masters-smpl-end-is-the-loop-length-as-godot-reads-it)).
 
 Renditions are made from the master at pick, naming it by `masterSha256`. The same master and recipe give the same bytes. Ogg carries the [AI mark](disclosure.md#the-marks) in its comment header and `.m4a` in an XMP `uuid` box. With `contentCredentials` configured, Ogg gets a C2PA sidecar and `.m4a` an embedded manifest.
 
 ## AAC through FFmpeg
 
-An `aac` rendition is made by the developer's FFmpeg, named by absolute path as `audio.ffmpeg` in the [developer settings](settings.md), else the `ffmpeg` on PATH. No AAC encoder in JavaScript or WebAssembly has a licence this repository takes ([decisions.md](decisions.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool)).
+An `aac` rendition is made by the developer's FFmpeg, named by absolute path as `audio.ffmpeg` in the [developer settings](settings.md), else the `ffmpeg` on PATH. No AAC encoder in JavaScript or WebAssembly has a licence this repository takes ([design decision](decisions/audio.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool)).
 
 - Core runs it as the tool `audio:ffmpeg` ([extensions.md](extensions.md#tools)) once approved, in scratch outside the project, with the key-free environment.
 - The approval covers the executable's sha256 and the fixed argv, and lapses when the binary changes.

@@ -35,12 +35,12 @@ Docs are held to a word limit per `##` or `###` section (`test/doc-budgets.test.
 
 ## Design reference
 
-[docs/decisions.md](docs/decisions.md) is Assetgrove's current design: each rule with the reason it holds now, and no history. A change that changes a rule, or adds one, edits the design reference in the same pull request as the code. A replaced rule is rewritten or removed, never kept as history.
+Add or update a rule on its subject page in [docs/decisions/](docs/decisions/) in the same pull request as the code, creating a page for a new subject. Keep only the current rule and its reason, replacing or removing superseded rules.
 
 ## Dependencies
 
 - Use an existing SDK or library before writing your own. For a protocol, file format, codec or provider API, look first for the official SDK, then for a maintained library with a compatible licence.
-- Write it yourself only when nothing fits. That means no library exists or its licence doesn't fit, or it needs an install script or a native binary. It also covers output that must be byte-for-byte deterministic when no library guarantees that. Record the exception in the design reference, [docs/decisions.md](docs/decisions.md): what you looked at, and why it didn't fit.
+- Write it yourself only when nothing fits. That means no library exists or its licence doesn't fit, or it needs an install script or a native binary. It also covers output that must be byte-for-byte deterministic when no library guarantees that. Record the exception in the design reference, [docs/decisions/](docs/decisions/): what you looked at, and why it didn't fit.
 - Say in the pull request which library you chose, or which recorded exception applies. Reviewers treat new hand-written protocol, format or codec code without a recorded exception as a finding.
 
 ## Tests

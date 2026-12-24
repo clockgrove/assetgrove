@@ -566,8 +566,7 @@ export function parseAdvisory(value: unknown): string[] {
 }
 
 /**
- * The model-backed checks advisory at 0.1, shipped in src/qa/advisory.json (docs/decisions.md,
- * "Model-backed checks advisory at 0.1").
+ * The model-backed checks advisory at 0.1, shipped in src/qa/advisory.json (docs/decisions/model-checks.md#model-backed-checks-advisory-at-01).
  */
 export const ADVISORY_CHECKS: readonly string[] = parseAdvisory(advisory);
 

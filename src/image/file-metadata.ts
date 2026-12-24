@@ -8,7 +8,7 @@
  * - `withoutMetadata` rewrites the container with only what draws the image. The coded pixels are
  *   copied as they are: nothing is decoded or compressed again.
  *
- * The containers are walked here and in src/metadata.ts, by hand (docs/decisions.md).
+ * The containers are walked here and in src/metadata.ts, by hand (docs/decisions/metadata.md#metadata-is-removed-at-the-container-exif-reader-reads-the-orientation).
  */
 import exif from "exif-reader";
 import {

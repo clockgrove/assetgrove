@@ -595,7 +595,7 @@ test("fix-frame refuses the provenance 0.1.0 wrote beside a strip, naming the on
 
   // Its calls emptied: the mark's digital source type alone cannot tell it from another tool's
   // model-made strip, so it goes through, its record stating no licence grant was checked for it
-  // (docs/decisions.md, "What no check can catch").
+  // (docs/decisions/provenance.md#the-exact-provenance-checks-and-what-no-check-can-catch).
   await writeFile(provenance, JSON.stringify(importedStripRecord([])));
   const emptied = await cli([
     ...["fix-frame", "--strip", stripPath, "--family", "walk-right"],

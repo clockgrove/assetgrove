@@ -1,0 +1,53 @@
+# Turnaround
+
+## Turnaround draws the subject alone, and checks it
+
+Turnarounds from scene photos on the `edit` route keep the photo's look and scenery, and matte-only checks pass the wrong subject. So:
+
+- `turnaround` has its own operation (role `edit`), whose default route is `google/gemini-nano-banana-3` at low thinking ([image model choice](image-models.md#nano-banana-3-at-low-thinking-is-the-default-for-lookdev-and-turnaround)).
+- The prompt asks for the named subject alone on the plain background.
+- A subject's `kind` (`subjects.<subject>.kind` or `identities.<subject>.kind`: `character` by default, `prop` or `structure`) decides whether the bible's character notes are sent. It is on `subjects` too, because a new subject has no approved lock.
+- A subject's `bounds` (`widthM`, `heightM`, `depthM`) choose the sheet's layout ([turnaround.md](../turnaround.md#proportions-and-the-sheets-layout)).
+
+## Turnaround's subject check asks per view; wide cells keep a margin; flat subjects get three views
+
+A matte-only check cannot tell a subject from scenery, and one question per sheet rejected about half of real candidates on `turnaround:not-subject` although the flagged views showed the subject alone. So:
+
+- **Per view.** One `turnaround-subject` choice decision runs per view, shown that view with its name and the subject's description. Named parts count as the subject, and a back view or edge-on profile is still the subject. The answer is `alone`, or an animal, a person, scenery or another object.
+- **Margin.** The prompt asks for a clear margin of 10% of the cell's width each side and 10% of its height above and below (`CELL_MARGIN`). A figure the cell's edge cuts off still fails.
+- **Flat subjects** get a three-view sheet (front, three-quarter, back), and their lock takes those three. [Flat](#a-turnaround-cell-is-empty-only-when-it-holds-no-figure-flat-is-a-depth-under-a-tenth-of-the-width) is defined below.
+
+**Measured** on `test/fixtures/turnaround-subject/` (`set.json` lists each source, prompt, sha256 and label), which holds back views, edge-on profiles, flat sheets and named parts: on `perplexity/pplx-decider-v1.2`, 3 repeats, 50 cases, no errors, agreement 1.0. The entry is in `src/qa/stability.json`.
+
+## Very wide subjects use the 2 x 2 sheet of 3:2 cells
+
+A subject whose larger horizontal bound (width or depth) is at least 1.25 times its height gets the 2 x 2 sheet at 1536x1024, so its cells are 3:2. A tall one (at most 0.8) gets 1024x1536 with 2:3 cells; any other subject, or none with bounds, gets 1024x1024 or the route's size. The prompt says the cell's shape, then "fit the whole subject to that shape".
+
+Measured with a 2.0 × 0.8 × 0.8 m bench in 3 runs of 3 candidates: that sentence passed every check on 7 of 9. Wordings that stated the subject's width:height or its size in pixels passed 4 of 9 or fewer. A one-column layout of four 8:3 cells passed 0 of 3.
+
+## A turnaround cell is empty only when it holds no figure; flat is a depth under a tenth of the width
+
+Two bounds answer two different questions, so they are separate:
+
+- **The cut's speck bound.** Turnaround's exact-grid cut judges each cell alone (`cellAlone` in the slice options). A cell is empty when its largest matte figure covers less than 0.5% of the cell's area (`SPECK_FRACTION`, `src/sheet/slice.ts`). On a 512x1024 cell that is about 2,600 px: above matte noise and below any real figure. Every other sheet kind keeps the slicer's size drop between neighbouring figures.
+- **The flat rule.** A subject is flat when its depth is under 10% of its width (`FLAT_DEPTH_RATIO`, `src/turnaround.ts`). Its side view is then an edge-on line that shows no shape the other views don't. A panel 2.4 m wide and 0.1 m deep is flat; a counter 2.4 m wide and 0.65 m deep gets four views.
+- **A flat subject's sheet** is one column of three cells (1024x1536) when it is at least as wide as tall, else three columns (1536x1024).
+
+## A turnaround's photo check reports and never refuses
+
+`turnaround --check-photos` says which of the sheet's views a subject's photos cover ([turnaround.md](../turnaround.md#which-photos)), so an agent can ask for a missing one before any sheet is paid for.
+
+- **One decision per photo, on the `reference-view` route.** It asks the question that route already answers for a 3D reference, which view an image shows, with the same options, so it adds no route, price or setting. A profile of either side covers `side`; `sheet` and `detail` cover no view.
+- **Its own run.** The flag plans, confirms and spends only those decisions, and makes no sheet. A sheet run does not repeat it: that would add calls to every turnaround's forecast and pay again for photos already checked.
+- **It never refuses.** The judgement is not measured against labels ([bars](model-checks.md#model-backed-checks-advisory-at-01)), and a turnaround draws a view no photo shows from the others. The result names each view as covered or missing and leaves the choice to the person.
+- **No cache.** A repeated request returns its finished run; a changed set of photos is judged again, at the route's estimate per photo.
+
+## Turnaround frames from a walk-around video
+
+`turnaround --video` takes frames from a walk-around video, for animals that will not hold four poses.
+
+- **Decode: the developer's FFmpeg, as the core tool `video:ffmpeg`.** Nothing in JavaScript decodes HEVC or H.264 without a native binary or WebCodecs, and `@ffmpeg/core` is GPL. A fixed argv (`VIDEO_SAMPLE_ARGS`, `src/turnaround-video.ts`) samples 6 frames a second as displayed (the recorded rotation applied), at most 1536 px long, as JPEGs. It is approved before any spend; `--dry-run` runs it too. Unset: PATH's `ffmpeg`, else `invalid_input`.
+- **Views are judged, not assumed from time.** A walk-around need not start at the front, and an animal turns while filmed. So the sharpest frame of each of 16 equal stretches is a candidate, and one `reference-view` decision per candidate says its view: 16 forecast calls per video. Each view takes its sharpest candidate showing it, both profiles when filmed.
+- **A whole subject.** A sharp side frame can cut off the head. The judge's `detail` option covers a subject cut off by the frame, so such a frame is never chosen.
+- **Sharpness** is the variance of the Laplacian of luma, compared within one video.
+- **A frame is a photo**: cropped, sent and recorded as one, labelled `video 1 at 4.67 s`, with the video's sha256 and media type and `timeS`. `turnaround.json`'s `frames` keeps each candidate's view. `--dry-run` lists candidate times but asks no model; `--check-photos` reports the views.

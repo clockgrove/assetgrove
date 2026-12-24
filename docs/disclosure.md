@@ -4,7 +4,7 @@ Assetgrove marks every file it hands off, and `disclosure` summarises the librar
 
 ## The marks
 
-Each handed-off file carries the IPTC digital source type and, where IPTC defines it, the models in `AISystemUsed`. It also carries `assetgrove:callsSha256`, the sha256 of the provenance record's calls, which ties the record to the file ([decisions](decisions.md#provenance-is-bound-to-its-media)). No prompt is ever written into a file.
+Each handed-off file carries the IPTC digital source type and, where IPTC defines it, the models in `AISystemUsed`. It also carries `assetgrove:callsSha256`, the sha256 of the provenance record's calls, which ties the record to the file ([decisions](decisions/provenance.md#provenance-is-bound-to-its-media)). No prompt is ever written into a file.
 
 | Format             | Where the mark lives                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -35,7 +35,7 @@ Hand-off embeds the signed manifest in PNG, JPEG, WebP, WAV and `.m4a` files. Ch
 
 In an `.m4a` ([audio.md](audio.md#aac-through-ffmpeg)) the XMP mark goes at the end of the file, so marking moves no audio box.
 
-The manifests are built and read by the Content Authenticity Initiative's SDK ([decisions.md](decisions.md#c2pa-content-credentials-on-the-cais-webassembly-sdk)).
+The manifests are built and read by the Content Authenticity Initiative's SDK ([design decision](decisions/credentials.md#c2pa-content-credentials-on-the-cais-webassembly-sdk)).
 
 ## The check
 

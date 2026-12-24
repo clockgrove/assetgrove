@@ -253,7 +253,7 @@ test("each call reserves before it is made, so spend reported above the estimate
   assert.match(run.stopped ?? "", /refused/);
   assert.ok(provider.calls.length < 32);
   // Every call made fitted its estimate in the cap; only the overruns above the estimate of the
-  // calls in flight together can show (docs/decisions.md, "Concurrent provider calls: no pool cap without a measured rate").
+  // calls in flight together can show (docs/decisions/billing.md#concurrent-provider-calls-no-pool-cap-without-a-measured-rate).
   assert.ok(run.spentUsd <= run.capUsd + 0.3 * seen.peak, `spent ${run.spentUsd}`);
   // Each overrun is a forecast defect, shown in the run's output and in its call record.
   const call = new Caller({ provider, budget: new Budget(5), routes: defaultRoutes });

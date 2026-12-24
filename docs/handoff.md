@@ -65,7 +65,7 @@ A strip's `output.bounds` (`x`, `y`, `width`, `height`) is the smallest box, fro
 
 ## Three.js
 
-Three.js loads a hand-off with `GLTFLoader` (meshopt and KTX2 included), `KTX2Loader`, `ImageBitmapLoader` and `AudioLoader`. `node scripts/three-load.ts <dir>` loads every item of a hand-off directory with them and names each failure ([decisions.md](decisions.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser)).
+Three.js loads a hand-off with `GLTFLoader` (meshopt and KTX2 included), `KTX2Loader`, `ImageBitmapLoader` and `AudioLoader`. `node scripts/three-load.ts <dir>` loads every item of a hand-off directory with them and names each failure ([design decision](decisions/reporting.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser)).
 
 [threejs.md](threejs.md) takes a picked 3D character into a scene: where its files are, loading it, playing a clip by its family and reading each clip's loop flag.
 
@@ -229,11 +229,11 @@ The `textures` block applies to 2D outputs (PNG and JPEG). The texture is writte
 - The AI mark is in the KTX2's XMP entry; KTX2 gets no C2PA credentials.
 - `.ktx2` files must go to Git LFS; `init`'s rules send them there.
 
-The encoder is [ktx2-encoder](decisions.md#ktx2-textures-basis-universal-through-ktx2-encoders-webassembly-build)'s Basis Universal WebAssembly build.
+The encoder is [ktx2-encoder](decisions/handoff.md#ktx2-textures-basis-universal-through-ktx2-encoders-webassembly-build)'s Basis Universal WebAssembly build.
 
 ## Writer
 
-The atlas writers are hand-written ([decisions.md](decisions.md#atlas-writers-are-hand-written)).
+The atlas writers are hand-written ([design decision](decisions/handoff.md#atlas-writers-are-hand-written)).
 
 ## Portable style recipes
 

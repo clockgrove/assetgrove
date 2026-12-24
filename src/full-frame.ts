@@ -2,7 +2,7 @@
  * A still that is a whole scene: asked of the route opaque and edge to edge, and delivered
  * with no background removal, every pixel opaque, at the frame size the spec or profile gives, else
  * the model's own. A spec asks for one with `fullFrame: true`; a still with a composition reference
- * is one unless its spec says `fullFrame: false` (docs/decisions.md).
+ * is one unless its spec says `fullFrame: false` (docs/decisions/stills.md#a-still-can-be-a-whole-opaque-scene).
  */
 import { InputError } from "./errors.ts";
 import type { FramesTrait } from "./frames.ts";

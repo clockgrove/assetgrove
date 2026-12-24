@@ -11,4 +11,4 @@ Run on 2026-12-11 through Pendulum's relay: 8 calls, $0.340576.
 
 - **The gateway forwards the mask.** Every `mask` call counted 1,152 input tokens more than its `control`, one more image's worth, and was answered.
 - **The edit stays inside the mask.** All four masked edits changed at most 0.13% of the figure outside the box (limit 5%) and changed the box as much as the control did (27% to 43% of its pixels).
-- The control stayed inside too on these opaque stills (at most 0.41%). The model's redraw outside the region is small here but not zero, so the product still takes only the masked pixels from the result ([decisions.md](../../docs/decisions.md)).
+- The control stayed inside too on these opaque stills (at most 0.41%). The model's redraw outside the region is small here but not zero, so the product still takes only the masked pixels from the result ([design decision](../../docs/decisions/stills.md#an-edit-changes-only-the-pixels-inside-its-region)).

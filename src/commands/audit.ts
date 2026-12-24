@@ -2,7 +2,7 @@
  * `audit <set address> [--checks style,identity]` (design section 8): the set-level audit. A set is
  * any tree folder. Each member is scored for style against the bible's look and the set's other
  * members, and for identity where its subject has a lock; the audit reports each score's spread
- * and, against the set-consistency bar docs/decisions.md records, the members beyond it. Model-backed
+ * and, against the set-consistency bar docs/decisions/model-checks.md#the-data-dependent-bars records, the members beyond it. Model-backed
  * scores stay advisory until measured stable. The audit and a score-ordered sheet go in the run folder, outside
  * the project. The audit informs a person: it never rejects or approves.
  */
@@ -344,7 +344,7 @@ export async function scoreStyle(
 /**
  * The most images one style call of the set sends: the member, the anchors and its peers. Refuses
  * a route whose decision model takes fewer, exit 2 `route_unavailable`, before any reservation;
- * peers are never cut to fit (docs/decisions.md).
+ * peers are never cut to fit (docs/decisions/model-checks.md#the-data-dependent-bars).
  */
 export function checkStyleImages(
   route: Route,
@@ -578,7 +578,7 @@ with a local image for style (one vision call: the member against the bible's po
 up to ${STYLE_PEERS} other members; on a vision route to a gateway decision model, one Score
 decision whose level probabilities audit.json keeps) and, where its subject has an identity lock, for identity (one
 identity decision, never filtering). Reports each score's spread (standard deviation and range) and,
-against the set-consistency bar docs/decisions.md records, the members beyond it; under the bar's set
+against the set-consistency bar docs/decisions/model-checks.md#the-data-dependent-bars records, the members beyond it; under the bar's set
 size, or with no bar, it judges nothing. Each score is advisory until its check has a qualifying
 entry in the stability file.
 Sound effects (sfx members with a WAV) are grouped by subject, each group one variant set, and

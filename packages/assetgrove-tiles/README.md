@@ -105,7 +105,7 @@ The profile needs `{ "kinds": { "tiles:objects": { "tileSize": 16 } } }`. Anothe
 - Pixels within RGB distance 64 of the border's median colour become transparent. The image is fitted to `3 * tileSize` square, and the profile's alpha and colour rule are applied.
 - The sheet is 3 × 3 cells, layout `none`. `output.fields` are `{ layout, grid, objects }`.
 
-This shape is qualified to hold its grid on `openai/gpt-image-2` and `bfl/flux-2-pro` ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not)). On another model it runs, and the exact checks filter sheets that miss the grid.
+This shape is qualified to hold its grid on `openai/gpt-image-2` and `bfl/flux-2-pro` ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions/tiles.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not)). On another model it runs, and the exact checks filter sheets that miss the grid.
 
 ## The `tiles:sheet` kind: a bought or hand-drawn sheet
 
@@ -190,7 +190,7 @@ In `corner-16`, tile `i` sits at column `i % 4`, row `floor(i / 4)`. Its corner 
 
 ## Generation
 
-No model draws a terrain sheet whole; none keeps a corner-16 sheet in table order ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions.md#a-corner-16-sheet-is-held-to-its-table)). The model paints textures and the pack composes the tiles ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions.md#terrain-sets-are-composed-from-two-generated-textures)):
+No model draws a terrain sheet whole; none keeps a corner-16 sheet in table order ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions/tiles.md#a-corner-16-sheet-is-held-to-its-table)). The model paints textures and the pack composes the tiles ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions/tiles.md#terrain-sets-are-composed-from-two-generated-textures)):
 
 1. Two `tiles:texture` calls (role `image`) paint a seamless texture of each terrain, scaled to cover `tileSize` square.
 2. `composeSheet` blends the two textures in each cell through a mask built from the cell's autotile entry, shaped by the transition.

@@ -1,6 +1,5 @@
 /**
- * Whether a provenance file is the record of the media it is named with (docs/decisions.md,
- * "Provenance is bound to its media"). The file cannot vouch for itself, so the evidence outside it
+ * Whether a provenance file is the record of the media it is named with (docs/decisions/provenance.md#provenance-is-bound-to-its-media). The file cannot vouch for itself, so the evidence outside it
  * is read first: the sha256 of the record's calls in the media's own mark, the library review record
  * beside the media and the run record beside it. Each that speaks must agree, and one that names
  * this exact record accepts it. The record's own `binding` (the sha256 of the exact bytes it
@@ -243,7 +242,7 @@ export async function checkProvenance(
 /**
  * The record of media made outside Assetgrove, saying so; when the media's mark or content
  * credentials say a model made it (another tool's digital source type), also that no licence grant
- * was checked for it (docs/decisions.md). Derived from the media each time, not from the file.
+ * was checked for it (docs/decisions/provenance.md#provenance-is-bound-to-its-media). Derived from the media each time, not from the file.
  */
 function madeOutside(
   record: Provenance,
@@ -287,7 +286,7 @@ const MODEL_MADE = new Set<string>([
 
 /**
  * The one command that hands the media of an unbound record off again, so its record is written
- * and bound (docs/decisions.md, "Provenance is bound to its media").
+ * and bound (docs/decisions/provenance.md#provenance-is-bound-to-its-media).
  */
 export function upToDateCommand(record: Pick<Provenance, "generator">): string {
   if (record.generator === "sheet-import") {

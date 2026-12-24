@@ -1,7 +1,7 @@
 /**
  * KTX2 textures (Basis Universal) for GPU-compressed delivery of 2D art (docs/handoff.md). The
  * encoder and the transcoder that checks its output are the Basis Universal WebAssembly build
- * `ktx2-encoder` ships (docs/decisions.md), so no native toolchain is needed. The same pixels and
+ * `ktx2-encoder` ships (docs/decisions/handoff.md#ktx2-textures-basis-universal-through-ktx2-encoders-webassembly-build), so no native toolchain is needed. The same pixels and
  * settings give the same bytes: the build is pinned with the package's exact version.
  */
 import { z } from "zod";

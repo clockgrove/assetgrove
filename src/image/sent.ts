@@ -36,7 +36,7 @@ const JPEG_QUALITY = 92;
 /**
  * The file decoded pixels go on as when a model is sent them or a bible keeps them: a JPEG at
  * `JPEG_QUALITY`, or a lossless PNG when a pixel is not opaque, which a JPEG cannot hold. A
- * 12-megapixel photo is about 2 MB as that JPEG and 30 MB as a PNG (docs/decisions.md). Neither
+ * 12-megapixel photo is about 2 MB as that JPEG and 30 MB as a PNG (docs/decisions/staging.md#a-heic-or-heif-reference-goes-on-as-a-jpeg-its-region-as-a-png). Neither
  * encoder writes metadata.
  */
 export function encodeDisplayed(image: Raster): { bytes: Uint8Array; mediaType: string } {

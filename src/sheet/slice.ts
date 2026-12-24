@@ -30,7 +30,7 @@ export const LABEL_FRACTION = 0.04;
 
 /**
  * The share of a cell's area under which, judged alone, its largest part is a speck: 0.5%, about
- * 2,600 px of a 512x1024 cell, well above matte noise and well below any real figure (docs/decisions.md).
+ * 2,600 px of a 512x1024 cell, well above matte noise and well below any real figure (docs/decisions/turnaround.md#a-turnaround-cell-is-empty-only-when-it-holds-no-figure-flat-is-a-depth-under-a-tenth-of-the-width).
  */
 export const SPECK_FRACTION = 0.005;
 

@@ -2,7 +2,7 @@
 
 Style references are images of the game's own approved art that steer new generations toward its look. The bible lists them in `styleReferences`. Assetgrove sends a few with each new-image call and tells the model to match their style, not their subjects. They need no training; for a model trained on the developer's own art, see [local-style.md](local-style.md).
 
-The style check's pass rate with and without them was measured ([decisions.md](decisions.md#style-references-the-games-own-art-steers-new-images)).
+The style check's pass rate with and without them was measured ([design decision](decisions/stills.md#style-references-the-games-own-art-steers-new-images)).
 
 ## Adding them
 

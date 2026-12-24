@@ -42,7 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * results kept 24 h). Stability publishes no official JavaScript SDK for its REST API (its only
  * SDK, the Python `stability-sdk`, targets the retired gRPC API), so this adapter speaks the
  * documented REST API directly over the injected `fetch`; the exception is recorded in
- * docs/decisions.md. A successful call costs 8 credits × `usdPerCredit` (default the published
+ * docs/decisions/audio.md#audio-adapters-elevenlabs-through-its-sdk-stability-over-rest. A successful call costs 8 credits × `usdPerCredit` (default the published
  * $0.01). Stability takes no idempotency key and cannot look a job up by one, so the jobs declare
  * neither `dedupesByKey` nor `find`.
  */

@@ -1,0 +1,33 @@
+# Provenance and source declarations
+
+## Provenance is bound to its media
+
+`lod`, `rig` and `look-dev` (`--model` with `--provenance`) and `fix-frame` read the record whose calls carry the licence grant hand-off checks. So it must be the record of the media it is named with (`src/provenance-binding.ts`). The file cannot vouch for itself, so the check reads evidence outside it first:
+
+- **The media's mark.** Hand-off and `fix-frame` write `assetgrove:callsSha256`, the sha256 of the record's `calls` as canonical JSON, into the mark (XMP namespace `https://assetgrove.dev/ns/xmp/1.0/`; for glTF, the `KHR_xmp_json_ld` packet). When the mark carries it, the record's calls must hash to it.
+- **The library review record** (`<assetId>.review.json`). A version listing the media's sha256 with a `provenanceSha256` must list this file's sha256.
+- **The run record** (`run.json`). A candidate staging the media's sha256 must have this record as its provenance.
+
+Every record Assetgrove writes beside media also carries `binding`: `mediaSha256` (the exact bytes) and `recordSha256` (the record without `binding`). Hand-off binds last, after the mark and any content credentials rewrite the file. A binding is a pair of digests, not a signature.
+
+**Acceptance.** Outside evidence naming this exact record accepts it. A record nothing outside names needs its binding to hold. Every model in the mark's IPTC `AISystemUsed` must also be a call's model, or an imported strip's sheet tool. Anything else exits 2 `provenance_mismatch` before any spend, naming the media and the file. When the record has no binding, the message names the command that hands the media off again (`pick`, `write-families --import` or `fix-frame`).
+
+## Source declarations for 3D models
+
+The mark and the provenance must agree when a pick reads the model back. So `lod`, `rig` and `look-dev` accept an IPTC short code such as `digitalCreation` or its full URI in `digitalSourceType` and record the URI. An unknown value exits 2 at input.
+
+## The exact provenance checks, and what no check can catch
+
+A record with no calls is refused, bound or not, when the mark records calls, or when the mark or content credentials (`softwareAgent`) name a model the record does not account for. `fix-frame` with no record refuses a strip whose mark records calls, because a new record would drop them and their grant.
+
+**What no check can catch.** A record whose binding is recomputed after its calls are edited, on unmarked media with no library or run record beside it. Nor can a check tell outside media from Assetgrove media whose mark is stripped and whose calls are emptied with the binding. Records are editable files, and a person confirms every hand-off.
+
+## Media made outside Assetgrove hands off, with any unchecked licence stated
+
+A record with no calls, on media whose mark names no calls and no model, hands off marked `madeOutsideAssetgrove: true`. `fix-frame` drops the mark when it adds a call.
+
+**Such a record may be as short as `{ "calls": [] }`.** `rig`, `lod` and `look-dev` state what it leaves unsaid as `stage-source` states it of a file: route `source:file`, bible `none`, no model, cost 0, and the time it is read. So the run they stage hands off and its card is whole. They state no licence: hand-off declares the target's. A `costUsd` that is not a number exits 2.
+
+**Nothing guesses a source type.** When neither the record's `digitalSourceType` nor the model's own mark declares one, `rig`, `lod` and `look-dev` exit 2 before any call or run, naming the field with an example. `pick` would refuse the run, and a guess would put on the card a source nobody stated. Assetgrove's own candidates and hand-offs carry both.
+
+**Media another tool marked as model-made hands off, with the unchecked licence stated.** When the digital source type is `trainedAlgorithmicMedia` or `compositeWithTrainedAlgorithmicMedia`, the record gets `modelMadeOutsideAssetgrove: { digitalSourceType, licenceGrantChecked: false }`. It is derived from the media on every check, never read from the file. `pick`'s confirmation warns of it and lists the candidates as `licenceGrantUnchecked`. Refusing such media would block another tool's model in `lod`, `rig` or `look-dev`; the person confirming decides.

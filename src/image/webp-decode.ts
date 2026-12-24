@@ -1,6 +1,6 @@
 /**
  * Decodes a WebP (lossy or lossless, with or without alpha) into 8-bit RGBA with libwebp, through
- * `@jsquash/webp`'s WebAssembly build (docs/decisions.md). Core's own WebP code only encodes.
+ * `@jsquash/webp`'s WebAssembly build (docs/decisions/staging.md#webp-stills-are-decoded-by-libwebp-through-jsquashwebp). Core's own WebP code only encodes.
  */
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

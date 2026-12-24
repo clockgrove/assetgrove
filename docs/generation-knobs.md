@@ -43,7 +43,7 @@ It reads `presets/<preset>.md` beside the bible, replacing look, tone and their 
 
 - `adjustments` may request only fields in the bible's `adjustable` bounds. A number outside its bounds is clamped.
 - A mood outside the bible's moods, or an enumerated adjustment outside its values, is mapped to the closest allowed value by one `brief-clamp` decision. The clamp is recorded with the requested and applied values.
-- Whether the free text asks to depart from the bible is a model's judgement ([decisions.md](decisions.md#a-briefs-departure-from-the-bible-is-a-models-judgement)). `plan` makes one `brief-policy` decision per protected field: palette, identity, audience, proportions and content limits. A departure exits 2 naming the field. The compiler's own text gets the same check; text it fails is replaced by the template prompt, with the reason in `fallbackReason`.
+- Whether the free text asks to depart from the bible is a model's judgement ([design decision](decisions/prompt-policy.md#a-briefs-departure-from-the-bible-is-a-models-judgement)). `plan` makes one `brief-policy` decision per protected field: palette, identity, audience, proportions and content limits. A departure exits 2 naming the field. The compiler's own text gets the same check; text it fails is replaced by the template prompt, with the reason in `fallbackReason`.
 - Named-style imitation is the [prompt policy](prompt-policy.md)'s: `policy/blocklist.json` phrases in the spec, brief, bible, template or compiler output exit 9 `prompt_refused`.
 - A project `DESIGN.md`'s `colors` join the prompt for an interface asset. The brief's `ui` boolean says whether it is one; without it, one `ui-asset` decision asks.
 
@@ -62,7 +62,7 @@ It reads `presets/<preset>.md` beside the bible, replacing look, tone and their 
 
 Routes come from the developer settings' [roles and routes](settings.md#roles-and-routes) ([route options](settings.md#route-options)): `still` (or `edit` for a strip), `compiler` and `style-verdict`.
 
-**The style verdict** is one `style-verdict` decision per candidate in `apply`: does it violate the constitution or spec? 0.5 or more is a violation. It filters only once the route's model has a qualifying stability entry; until then the reason is advisory ([decisions.md](decisions.md#model-backed-checks-advisory-at-01)).
+**The style verdict** is one `style-verdict` decision per candidate in `apply`: does it violate the constitution or spec? 0.5 or more is a violation. It filters only once the route's model has a qualifying stability entry; until then the reason is advisory ([design decision](decisions/model-checks.md#model-backed-checks-advisory-at-01)).
 
 ## Plan, inspect and apply
 
@@ -140,7 +140,7 @@ The target profile sets the mode:
 
 The threshold is the profile's `threshold`, else the recorded one. In shadow mode with neither, it is 0.68 for `score` and `boolean` and 0.5 for `cast`; these only label scores. The plan hashes the record file, so re-recording makes a plan stale.
 
-A 3D character (`character-3d` and `look-dev`) is never filtered on identity: under `enforce` it is scored in shadow mode, with `shadowReason` saying why ([decisions.md](decisions.md#3d-identity-results-are-provisional)).
+A 3D character (`character-3d` and `look-dev`) is never filtered on identity: under `enforce` it is scored in shadow mode, with `shadowReason` saying why ([design decision](decisions/identity.md#3d-identity-results-are-provisional)).
 
 `plan --identity-mode <off|shadow|enforce>` overrides the profile for one plan; the forecast counts one identity call per candidate. `import` and `generate-sheet` take `--lock-bible <BIBLE.md>` and `--identity-mode`; in enforce mode below the threshold, `write-families` refuses the sheet. Characters without a lock are never scored.
 
@@ -168,7 +168,7 @@ assetgrove identity-eval --bible BIBLE.md --cases cases.json --profile profile.j
 - `medium`: `2d` (default) or `3d`.
 - `bible`: the bible holding its records, relative to the cases file; then `--bible` is optional.
 
-It logs one JSON line per case to `--log` and reports ROC AUC and error rates per kind, cast and medium. Only 2D cases count toward the recommended threshold. Among thresholds within the bar's false-accept rate for every kind and cast, it picks the one with the fewest false rejects. 3D results are reported apart and marked provisional. The report checks the enforce bar (`IDENTITY_ENFORCE_BAR`, [decisions.md](decisions.md#identity-lock-bar)) and lists what falls short; a group with no cases to measure fails it.
+It logs one JSON line per case to `--log` and reports ROC AUC and error rates per kind, cast and medium. Only 2D cases count toward the recommended threshold. Among thresholds within the bar's false-accept rate for every kind and cast, it picks the one with the fewest false rejects. 3D results are reported apart and marked provisional. The report checks the enforce bar (`IDENTITY_ENFORCE_BAR`, [design decision](decisions/identity.md#identity-lock-bar)) and lists what falls short; a group with no cases to measure fails it.
 
 `--record` writes the recommendation to `identity-thresholds.json` beside the bible, one entry per question and model. It records nothing when no threshold is recommended or the bar is not met. Keep the cases and the log out of the repository; they may hold a game's private art.
 
@@ -180,7 +180,7 @@ It logs one JSON line per case to `--log` and reports ROC AUC and error rates pe
 assetgrove mcp --provider-script scripted-provider.mjs
 ```
 
-The server speaks MCP over stdio ([decisions.md](decisions.md#mcp-server-on-the-official-sdk)). Every command except `mcp`, `confirm` and `keys` is a tool named in snake case (`look-dev` is `look_dev`); [commands.md](../skills/assetgrove/references/commands.md) names the file that lists each tool's arguments. `--read-only` serves only tools that never spend or write ([library.md](library.md#read-only-mcp-mounting)).
+The server speaks MCP over stdio ([design decision](decisions/commands.md#mcp-server-on-the-official-sdk)). Every command except `mcp`, `confirm` and `keys` is a tool named in snake case (`look-dev` is `look_dev`); [commands.md](../skills/assetgrove/references/commands.md) names the file that lists each tool's arguments. `--read-only` serves only tools that never spend or write ([library.md](library.md#read-only-mcp-mounting)).
 
 - Arguments outside a tool's schema return `invalid_input`; an unknown tool is JSON-RPC error `-32602`.
 - A tool that needs a confirmation asks through a form when the client supports form elicitation. Decline exits 8 `confirmation_declined`; a request that changed while the form was open exits 2 `plan_changed`; a client without forms gets exit 8 `confirmation_required`. No argument can supply a confirmation.

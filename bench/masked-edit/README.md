@@ -1,6 +1,6 @@
 # The masked edit (#1014)
 
-Nano Banana 3 (the default `edit` route) takes the region as a binary mask, and the delivered image takes only the masked pixels from the result ([decisions.md](../../docs/decisions.md#an-edit-changes-only-the-pixels-inside-its-region)). The probe that showed the gateway forwards the mask is [`../nb3-mask/`](../nb3-mask/).
+Nano Banana 3 (the default `edit` route) takes the region as a binary mask, and the delivered image takes only the masked pixels from the result ([design decision](../../docs/decisions/stills.md#an-edit-changes-only-the-pixels-inside-its-region)). The probe that showed the gateway forwards the mask is [`../nb3-mask/`](../nb3-mask/).
 
 ## Live run (`live/`)
 

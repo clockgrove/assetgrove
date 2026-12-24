@@ -1,8 +1,7 @@
 /**
  * The tracked-key guard (design section 4). It runs at MCP server start, at each paid command's
  * start and on the pick and write-families target, and refuses (exit 2 `key_tracked`, naming the
- * file and never the value) when a file Git tracks holds a key. Hand-written: see docs/decisions.md,
- * "The tracked-key scan is hand-written".
+ * file and never the value) when a file Git tracks holds a key. Hand-written: see docs/decisions/repository.md#the-tracked-key-scan-is-hand-written.
  */
 import { isGitMarker } from "./git-marker.ts";
 import { spawnSync } from "node:child_process";

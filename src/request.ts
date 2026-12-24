@@ -235,7 +235,7 @@ export interface FrameGrid {
 
 /**
  * The still prompt asks pixel art this many times the asked art height, so a model's size miss is
- * finer than asked and can be resampled onto the asked grid (docs/decisions.md).
+ * finer than asked and can be resampled onto the asked grid (docs/decisions/stills.md#pixel-art-comes-out-at-the-asked-art-height).
  */
 export const PIXEL_ASK_FACTOR = 2;
 

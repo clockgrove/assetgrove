@@ -111,7 +111,7 @@ export interface TurnaroundRecord {
   /** The sheet's grid: the subject's declared proportions shape its cells. */
   layout: TurnaroundLayout;
   candidates: TurnaroundCandidate[];
-  /** How each model-backed check took part: `advisory` until measured (docs/decisions.md). */
+  /** How each model-backed check took part: `advisory` until measured (docs/decisions/model-checks.md#model-backed-checks-advisory-at-01). */
   filtering: FilteringState[];
   contactSheet?: string;
   spentUsd: number;
