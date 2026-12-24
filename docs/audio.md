@@ -45,28 +45,6 @@ Describe its body and the noises it makes in `delivery`. Try “A tiny lizard wi
 
 Use `delivery` for directions and `transcript` for the exact words. Optionally set a spec `seed` and a per-line `durationS` in tenths of a second. Stage estimates omitted durations from word and character counts. Keep the whole line or scene within 30 seconds for recognition. Below 15 seconds Sound repeats the line in 30 seconds. If there is no quiet break after the first copy, allow more time. Use the [spoken-line check](speech-check.md) on the master.
 
-## Describe a scene
-
-For a crowd, a market or a busy room, describe the whole scene to [Codex Sound](settings.md#codex-sound) and let it place everyone. Set the kind's channels to `"stereo"` and `"audioGuidance": 3`. Say
-
-- where the listener stands,
-- who is close, who is further off and who is far away, and on which side,
-- how each differs in weight, material and pace, and that nobody is in step,
-- who moves, and which way,
-- what must not be heard.
-
-```json
-{
-  "kind": "sfx",
-  "assetId": "crowd-pebbles",
-  "maxDurationS": 10,
-  "audioGuidance": 3,
-  "brief": "Wide stereo field recording of about fourteen people walking over loose beach pebbles, heard by someone standing still in the middle of them. Two pass close on the left with heavy, crisp crunches. One drags a foot close on the right. Several walk a few metres off on both sides, softer. The rest are far behind, a faint, dull shuffle of stones. Everyone has their own weight, shoes and pace, nobody in step, some pausing and starting again. A slow, tired crowd. Open air, dry, no echo. Only footsteps on pebbles: no voices, music, wind or water."
-}
-```
-
-Start here for any crowd: a described scene sounds more natural than a mix. Make two takes and listen on headphones. Use a [group](#swarms-and-crowds) only when the crowd must come from one recording or voice, or you need many variations at no cost.
-
 ## Swarms and crowds
 
 Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"stereo"` and use the manifest preset. It writes source IDs, hashes and rights under `takes` unless the template already includes them under `output.takes`. Run `assetgrove stage-source --source assets/chirp.wav --spec swarm.json --profile profile.json` and pick the resulting candidate as usual.
