@@ -242,7 +242,7 @@ export async function checkProvenance(
 /**
  * The record of media made outside Assetgrove, saying so; when the media's mark or content
  * credentials say a model made it (another tool's digital source type), also that no licence grant
- * was checked for it (docs/decisions/provenance.md#provenance-is-bound-to-its-media). Derived from the media each time, not from the file.
+ * was checked for it (docs/decisions/provenance.md#media-made-outside-assetgrove-hands-off-with-any-unchecked-licence-stated). Derived from the media each time, not from the file.
  */
 function madeOutside(
   record: Provenance,

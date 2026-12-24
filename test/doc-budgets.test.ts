@@ -260,3 +260,13 @@ test("decision pages have titles and unique rule headings", () => {
 test("design links resolve to their page and heading", () => {
   assert.deepEqual(brokenDesignLinks(), []);
 });
+
+test("design links reject a second hash after a valid heading", () => {
+  const page = "docs/decisions/tooling.md";
+  const link = page + "#language-and-tooling#packaging";
+  const text = `[rule](${link})\r\n${link}`;
+  assert.deepEqual(brokenDesignLinks(new Map([["example.md", text]])), [
+    `example.md:1 ${link}`,
+    `example.md:2 ${link}`,
+  ]);
+});

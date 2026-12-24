@@ -65,7 +65,7 @@ A strip's `output.bounds` (`x`, `y`, `width`, `height`) is the smallest box, fro
 
 ## Three.js
 
-Three.js loads a hand-off with `GLTFLoader` (meshopt and KTX2 included), `KTX2Loader`, `ImageBitmapLoader` and `AudioLoader`. `node scripts/three-load.ts <dir>` loads every item of a hand-off directory with them and names each failure ([design decision](decisions/reporting.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser)).
+Three.js loads a hand-off with `GLTFLoader` (meshopt and KTX2 included), `KTX2Loader`, `ImageBitmapLoader` and `AudioLoader`. `node scripts/three-load.ts <dir>` loads every item of a hand-off directory with them and names each failure ([design decision](decisions/threejs.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser)).
 
 [threejs.md](threejs.md) takes a picked 3D character into a scene: where its files are, loading it, playing a clip by its family and reading each clip's loop flag.
 

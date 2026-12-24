@@ -762,7 +762,7 @@ const SIDECAR_DATA_HASH = /^assertion\.dataHash\./;
  * holds none. c2pa-wasm reads a manifest store only on its own, so it checks the data hash over
  * the store itself, not the asset; that result is set aside. The store binds the asset through
  * Assetgrove's signed input assertion instead, whose sha256 must be the asset's
- * (docs/decisions/credentials.md#c2pa-content-credentials-on-the-cais-webassembly-sdk).
+ * (docs/decisions/audio.md#ogg-vorbis-renditions-libvorbis-through-audioencode-ogg-the-mark-in-vorbis-comments-a-c2pa-sidecar).
  */
 export async function readSidecarCredentials(
   manifest: Uint8Array,

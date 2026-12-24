@@ -57,26 +57,33 @@ function slugs(titles: string[]): Set<string> {
 // Markdown destinations are relative to the citing file. Plain citations in code,
 // messages and policy data use repository paths, including in published GitHub URLs.
 const GITHUB = "https://github.com/clockgrove/assetgrove/blob/main/";
-const LINK = /\]\(<?([^\s)>`]+)|(?:docs\/)?decisions(?:\.md|\/[\w.-]+\.md)(?:#[\p{L}\p{N}_-]*)?/gu;
+const LINK = /\]\(<?([^\s)>`]+)|(?:docs\/)?decisions(?:\.md|\/[\w.-]+\.md)(?:#[\p{L}\p{N}_#-]*)?/gu;
 
-export function brokenDesignLinks() {
-  const pages = decisionPages();
-  const index = new Map(
-    pages.map(({ file, headings }) => [file, slugs(headings.map((h) => h.title))]),
-  );
+function* designSources(pages: Iterable<string>): Generator<[string, string]> {
   const files = new Set(
     git(ROOT, ["ls-files", "-z"])
       .split("\0")
       .filter((f) => /\.(md|[cm]?[jt]s|jsonc?|gd|ya?ml|toml|sh)$/.test(f)),
   );
+  for (const file of new Set([...files, ...pages])) {
+    yield [file, readFileSync(join(ROOT, file), "utf8")];
+  }
+}
+
+export function brokenDesignLinks(sources?: ReadonlyMap<string, string>) {
+  const pages = decisionPages();
+  const index = new Map(
+    pages.map(({ file, headings }) => [file, slugs(headings.map((h) => h.title))]),
+  );
   const broken: string[] = [];
-  for (const file of new Set([...files, ...index.keys()])) {
-    const text = readFileSync(join(ROOT, file), "utf8");
+  for (const [file, text] of sources ?? designSources(index.keys())) {
     if (!index.has(file) && !text.includes("decisions")) continue;
     text.split(/\r?\n/).forEach((line, i) => {
       for (const match of line.matchAll(LINK)) {
         const link = match[1] ?? match[0];
-        const [path = "", anchor] = link.split("#");
+        const hash = link.indexOf("#");
+        const path = hash < 0 ? link : link.slice(0, hash);
+        const anchor = hash < 0 ? undefined : link.slice(hash + 1);
         let target = path;
         if (path.startsWith(GITHUB)) target = path.slice(GITHUB.length);
         else if (match[1]) {

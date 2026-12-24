@@ -64,6 +64,10 @@ Review records (`<assetId>.review.json`, [library.md](../library.md#review-recor
 
 Git LFS pointers are parsed by hand: three lines of text, and the `git-lfs` binary touches the work tree and the network.
 
+## Recording design decisions
+
+This is Assetgrove's current design: each rule with the reason it holds now, grouped by subject. A change that changes a rule changes it here, in the same pull request as the code. A dependency exception (hand-written format, protocol or codec code) is recorded here with the libraries looked at and why none fits.
+
 ## Docs are held per section
 
 Each `##` or `###` section of a doc has its own word limit in `test/doc-budgets.test.ts`: 300 words by default, and a larger section has its own, higher limit. A doc has no total. In `docs/decisions/` each `##` or `###` entry is held to 250 words.

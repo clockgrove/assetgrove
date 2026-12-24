@@ -344,7 +344,7 @@ export async function scoreStyle(
 /**
  * The most images one style call of the set sends: the member, the anchors and its peers. Refuses
  * a route whose decision model takes fewer, exit 2 `route_unavailable`, before any reservation;
- * peers are never cut to fit (docs/decisions/model-checks.md#the-data-dependent-bars).
+ * peers are never cut to fit (docs/decisions/stills.md#the-style-check-can-run-on-a-decision-model).
  */
 export function checkStyleImages(
   route: Route,
