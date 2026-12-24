@@ -1039,7 +1039,6 @@ export class Caller {
       language?: string;
       durationS?: number;
       seed?: number;
-      pinned?: boolean;
     } = {},
   ): Promise<ImageInput & { voiceId?: string; speechMarks?: import("./make.ts").SpeechMarks }> {
     const route = this.route("speech");
@@ -1052,7 +1051,6 @@ export class Caller {
       ...(route.codexSound && {
         durationS: options.durationS,
         seed: options.seed,
-        pinned: options.pinned,
       }),
       ...(delivery !== undefined && { delivery: direction.delivery.parse(delivery) }),
       ...(language !== undefined && { language: direction.language.parse(language) }),

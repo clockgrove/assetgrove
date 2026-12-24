@@ -69,7 +69,9 @@ export function guardedFetch(options: {
   const check = (url: URL, hop: number): void => {
     if (url.protocol !== "http:" && url.protocol !== "https:")
       throw new HostRefusedError(options.adapter, url.href, hosts, hop);
-    if (!hosts.includes(url.host.toLowerCase()))
+    const host = url.host.toLowerCase();
+    // `*.example.com` admits any subdomain on the default port, never the bare domain.
+    if (!hosts.some((h) => (h.startsWith("*.") ? host.endsWith(h.slice(1)) : host === h)))
       throw new HostRefusedError(options.adapter, url.host, hosts, hop);
   };
   const guarded = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {

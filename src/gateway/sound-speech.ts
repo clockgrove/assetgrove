@@ -1,36 +1,20 @@
-import { z } from "zod";
 import { decodeAudio, deriveAudio, encodeWav, frameCount } from "../audio/engine.ts";
 import { silentEdges } from "../audio/speech-timing.ts";
 import { ProviderError } from "../errors.ts";
 import type { SpeechRequest } from "./provider.ts";
 
-const id = z.string().min(1).max(256);
-const catalogue = z.object({
-  voices: z.array(
-    z.object({
-      id: id.optional(),
-      voice_id: id.optional(),
-      name: z.string(),
-      source: z.literal("voicecaster").optional(),
-    }),
-  ),
-});
-
-export function catalogueVoice(content: unknown[], structured: unknown, request: SpeechRequest) {
-  const text = z.object({ type: z.literal("text"), text: z.string() });
-  const data = structured ?? JSON.parse(text.parse(content[0]).text);
-  const { voices } = catalogue.parse(Array.isArray(data) ? { voices: data } : data);
-  const wanted = request.voice.id;
-  const exact = voices.filter((v) => (v.voice_id ?? v.id) === wanted);
-  const matches = exact.length || request.pinned ? exact : voices.filter((v) => v.name === wanted);
-  const voice = matches[0];
-  const selected = voice?.voice_id ?? voice?.id;
-  if (matches.length !== 1 || !selected)
-    throw new ProviderError("Choose a unique Sound catalogue voice name or ID.", {
-      status: 400,
-      providerCode: "sound_voice",
-    });
-  return selected;
+/** The voice's ID, as Sound lists it. Its catalogue gives descriptions but no names. */
+export function voiceIdOf(request: SpeechRequest) {
+  const { id } = request.voice;
+  if (!/^voice_\w{1,200}$/.test(id))
+    throw new ProviderError(
+      "Use a Sound voice ID, such as voice_vc_1a2b. Ask Codex to list them.",
+      {
+        status: 400,
+        providerCode: "sound_voice",
+      },
+    );
+  return id;
 }
 
 export function speechArguments(request: SpeechRequest, voiceId: string) {

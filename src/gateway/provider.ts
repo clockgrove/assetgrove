@@ -179,7 +179,6 @@ export type CallKind =
 export interface SpeechRequest {
   durationS?: number;
   seed?: number;
-  pinned?: boolean;
   delivery?: string;
   language?: string;
   model: string;

@@ -104,7 +104,6 @@ function candidates(spec: AssetSpec, route: Route | undefined) {
       speaker,
       estimatedCostUsd,
       seed: parsed.seed,
-      pinned: !("voices" in parsed),
     };
   }
   if ("lines" in parsed) {
@@ -176,7 +175,7 @@ export const speechGenerator: Generator = {
     for (const turn of turns) {
       const wav = await call.speech(turn.transcript, turn.cast.voice, {
         ...turn.options,
-        ...(route.codexSound && { seed: turn.seed ?? seed, pinned: turn.pinned }),
+        ...(route.codexSound && { seed: turn.seed ?? seed }),
       });
       if (wav.voiceId) turn.cast.voice.id = wav.voiceId;
       marks.push(wav.speechMarks);

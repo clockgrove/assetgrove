@@ -211,3 +211,19 @@ test("a redirect drops the body's headers with the body, and credentials when th
       assert.equal(sent[1]!.headers.has(name), kept, `${path}: ${name}`);
   }
 });
+
+test("a leading *. admits subdomains, not the bare domain, a look-alike or another port", async () => {
+  const get = guardedFetch({
+    adapter: "files",
+    hosts: ["*.files.test"],
+    base: () => async () => new Response("ok"),
+  });
+  assert.equal((await get("https://east.files.test/a")).status, 200);
+  for (const host of [
+    "files.test",
+    "evilfiles.test",
+    "east.files.test.evil.test",
+    "a.files.test:8443",
+  ])
+    await assert.rejects(get(`https://${host}/a`), HostRefusedError);
+});
