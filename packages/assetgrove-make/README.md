@@ -6,7 +6,7 @@ Make pictures, speech and sound from your own Node program while it runs, with a
 
 ## Install
 
-Use `npm install @clockgrove/assetgrove-make` in a Node 26 or later ESM program. A clean Linux npm installation on Node 26.15.0 measured **21.4 MiB** including runtime dependencies (`du -sb node_modules`, rounded). No Git checkout, CLI, MCP server, PKI or 3D tools are required.
+Use `npm install @clockgrove/assetgrove-make` in a Node 26 or later ESM program. No Git checkout, CLI, MCP server, PKI or 3D tools are required.
 
 ## Make one asset
 
@@ -65,6 +65,23 @@ Make checks the UTF-8 byte count times the per-character price against the route
 For plain-language `delivery` such as "afraid", use Vercel [Gemini Flash TTS](https://vercel.com/ai-gateway/models/google/gemini-3.8-flash-tts) (`google/gemini-3.8-flash-tts`) with Kore, Puck, Zephyr or Charon, normal speed and up to 4096 transcript bytes. It reserves the declared maximum for token billing. Other routes return `unsupported: "delivery"` before submission.
 
 Set `language` to a language tag for the text you supply. Gemini receives the tag, TTS-1 detects language from text and the listed Aura voices take English. Save `result.value.cast` from an audition and spread it into the next speech request. Its `auditionedLanguages` stay fixed. A new language sets `value.warning` to `not-auditioned-in-language`.
+
+### Check a spoken line
+
+Use the same Vercel context for an English WAV up to 30 seconds and 32 MiB.
+
+```js
+import { checkSpeech } from "@clockgrove/assetgrove-make";
+
+if (line.ok) {
+  const check = await checkSpeech({ wav: line.value.bytes, script: line.provenance.prompt }, context);
+  if (check.ok) console.log(check.value.status, check.value.transcript, check.value.edits, check.costUsd);
+}
+```
+
+Only `pass` confirms a match. A `mismatch` lists missing, changed and added words. Silence returns `unclear` without a charge or provenance. For an offline check supply `context.provider`. It receives one mono WAV reference and no script. Return a request ID and JSON `text` with boolean `clear` and string `transcript`. Missing costs are `"unknown"`.
+
+Gemini 2.5 Flash Lite reserves $0.000256 for prompt and output plus $0.0000096 per started second, rounded up to a microdollar. The [calculation](https://github.com/clockgrove/assetgrove/blob/main/docs/speech-check.md#reservation) also sets the replacement provider’s maximum.
 
 ### Conversations and timing
 

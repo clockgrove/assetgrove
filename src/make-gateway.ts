@@ -164,7 +164,12 @@ export async function gatewayCall(
           }) ?? vision.estimatedCostUsd,
         );
       }
-      const request = visionRequest({ ...common, images: references, maxOutputTokens });
+      const request = visionRequest({
+        ...common,
+        images: references,
+        json: call.kind === "transcribe",
+        maxOutputTokens,
+      });
       await checkEstimate(request, operation);
       return callMedia(provider, operation, request);
     }

@@ -28,8 +28,8 @@ function clip(level: number, steady = false) {
 
 test("speech cap refuses before provider access", async () => {
   await assert.rejects(
-    checkSpeech({ route: "gateway", wav: clip(0.1), script: "Go", maxCostUsd: 0.009 }),
-    (error: unknown) => error instanceof BudgetExceededError && error.requestedUsd === 0.01,
+    checkSpeech({ route: "gateway", wav: clip(0.1), script: "Go", maxCostUsd: 0.000265 }),
+    (error: unknown) => error instanceof BudgetExceededError && error.requestedUsd === 0.000266,
   );
 });
 
@@ -54,7 +54,7 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
   });
   const call = t.mock.method(VercelGateway.prototype, "analyzeImages", async () => ({
     requestId: "synthetic",
-    costUsd: 0.003,
+    costUsd: 0.0002,
     text: JSON.stringify({ clear: true, transcript: "open door" }),
   }));
   const result = await checkSpeech({
@@ -64,7 +64,7 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
     maxCostUsd: 0.01,
   });
   assert.equal(call.mock.callCount(), 1);
-  assert.equal(result.costUsd, 0.003);
+  assert.equal(result.costUsd, 0.0002);
   assert.equal(result.status, "mismatch");
   assert.deepEqual(result.edits, [{ kind: "changed", expected: "close", heard: "open" }]);
   const entries = readFileSync(ledgerPath, "utf8")
@@ -74,8 +74,8 @@ test("a scripted Gateway response settles the separate speech reservation", asyn
   assert.deepEqual(
     entries.slice(-2).map((e) => [e.op, e.amountUsd ?? e.costUsd]),
     [
-      ["reserve", 0.01],
-      ["settle", 0.003],
+      ["reserve", 0.000266],
+      ["settle", 0.0002],
     ],
   );
 });

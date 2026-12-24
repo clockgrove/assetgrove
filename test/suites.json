@@ -279,6 +279,7 @@
   { "file": "test/release/prop-3d-facing.test.ts", "suite": "release" },
   { "file": "test/release/boards.test.ts", "suite": "release" },
   { "file": "test/release/make.test.ts", "suite": "release" },
+  { "file": "test/release/make-check-speech.test.ts", "suite": "release" },
   { "file": "test/release/make-routes.test.ts", "suite": "release" },
   { "file": "test/release/make-speech.test.ts", "suite": "release" },
   { "file": "test/release/prompt-layout.test.ts", "suite": "release" },
