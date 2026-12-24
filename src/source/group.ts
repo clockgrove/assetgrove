@@ -82,13 +82,13 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
 }
 
 export async function prepareGroup(
-  value: unknown,
+  spec: Record<string, unknown>,
   path: string,
   bytes: Uint8Array,
   dir: string,
   profile: TargetProfile,
 ) {
-  const parsed = voiceGroupSchema.safeParse(value);
+  const parsed = voiceGroupSchema.safeParse(spec["voiceGroup"]);
   if (!parsed.success) throw new InputError(`Invalid voiceGroup: ${parsed.error.message}`);
   const group = parsed.data;
   const settings = audioSettings(profile);
@@ -106,6 +106,8 @@ export async function prepareGroup(
     picked.push(take);
   }
   const takes = picked.map((t) => t.info);
+  if (group.events && takes.some((take) => take.kind === "speech"))
+    throw new InputError("Use a whole-take group for speech. Omit voiceGroup.events.");
   const records = picked.map((t) => t.provenance);
   const origins = records.flatMap((p) => (p.origin ? [p.origin] : []));
   const suppliers = origins.filter((o) => o.kind === "third-party");
@@ -119,16 +121,21 @@ export async function prepareGroup(
     }),
     ...(credits.length && { attribution: credits.join("; ") }),
   };
+  const seed = typeof spec["seed"] === "number" ? spec["seed"] : 0;
   const { item, voices } = await mixGroup(
     group,
     picked.map((t) => t.item),
     settings.sampleRate,
     settings.channels.sfx === "stereo",
+    seed,
+    typeof spec["maxDurationS"] === "number" ? spec["maxDurationS"] : undefined,
   );
   return {
     item,
     takes,
     voices,
+    seed,
+    events: group.events,
     origin:
       origins.length ||
       records.some((p) => p.sourceDeclaration?.value === DIGITAL_SOURCE_TYPES.human)

@@ -90,7 +90,29 @@ For a crowd, use `assets/shout.wav` as the source and this spec beside the asset
 
 ### Group controls
 
-The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance, must share any supplier agreement and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Delay ranges from 0 to 1000 ms, capped at half the clip. Width runs from centre (0, required for mono) to full stereo (1). Leave enough variation for distinct voices. The first take sets the duration, so delayed tails can be cut. The mix runs locally at zero cost.
+The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance, must share any supplier agreement and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Delay ranges from 0 to 1000 ms. Width runs from centre (0, required for mono) to full stereo (1). Leave enough variation for distinct voices. For speech and creature calls, leave out `events`. Each voice plays its whole take in order. Starts vary within a tenth of the longest take and copies speed up slightly to fit its duration. The mix runs locally at zero cost.
+
+### Walking footsteps
+
+For footsteps, claps or knocks, stage a picked SFX recording with at least two hits separated by quiet gaps. Try this slow walk with a stereo profile.
+
+```json
+{
+  "kind": "sfx",
+  "assetId": "walk",
+  "brief": "a crowd walking",
+  "maxDurationS": 8,
+  "seed": 42,
+  "voiceGroup": {
+    "voices": 14,
+    "lead": false,
+    "delayMs": 600,
+    "events": { "minGapS": 0.75, "maxGapS": 1.05 }
+  }
+}
+```
+
+Each walker chooses a different hit from the previous one, varying pitch and level. Gaps run from one onset to the next for that walker (0.05–30 seconds, minimum below maximum). Starts spread over at most half the mix. The mix lasts `maxDurationS` even if the recording is shorter. Change `seed` to vary the pattern. It defaults to zero.
 
 ## Contract
 

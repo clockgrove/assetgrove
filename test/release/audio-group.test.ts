@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
-import { decodeAudio, frameCount } from "../../src/audio/engine.ts";
-import { voiceGroupSchema, voicePlan, shiftPitch } from "../../src/audio/group.ts";
+import { InputError } from "../../src/errors.ts";
+import { decodeAudio, encodeWav, frameCount } from "../../src/audio/engine.ts";
+import { mixGroup, voiceGroupSchema, voicePlan, shiftPitch } from "../../src/audio/group.ts";
 import { measureLoudness } from "../../src/audio/loudness.ts";
 import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
 import {
@@ -20,6 +21,119 @@ import {
 import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
+
+const events = { minGapS: 0.75, maxGapS: 1.05 };
+
+test("voiceGroup gives 14 voices uneven starts and distinct paces", () => {
+  const group = voiceGroupSchema.parse({ voices: 14, delayMs: 600 });
+  const plan = voicePlan(group, 44100, 44100 * 3);
+  const gaps = plan.slice(1).map((v, i) => v.delayFrames - plan[i]!.delayFrames);
+  assert.ok(gaps.every((g) => g > 0));
+  assert.equal(new Set(gaps).size, 13);
+  assert.equal(new Set(plan.map((v) => v.pace ?? 1)).size, 14);
+  assert.notDeepEqual(plan, voicePlan(group, 44100, 44100 * 3, 42));
+});
+
+test("voiceGroup keeps a longer call intact through its final burst", async () => {
+  const first = decodeAudio(toneWav());
+  const call = decodeAudio(toneWav({ length: 44100 }));
+  call.channels[0]!.fill(0, 4410, 39690);
+  const group = voiceGroupSchema.parse({ voices: 2, takes: ["call"], minSize: 1, maxSize: 1 });
+  const { item } = await mixGroup(group, [first, call], 44100, true);
+  assert.equal(frameCount(item), 44100);
+  const right = item.channels[1]!;
+  assert.ok(right.slice(5000, 7500).some((x) => Math.abs(x) > 0.01));
+  assert.ok(right.slice(16000, 30000).every((x) => x === 0));
+  assert.ok(right.slice(42000).some((x) => Math.abs(x) > 0.01));
+});
+
+test("voiceGroup reorders quiet-separated events with individual timing, pitch and level", async () => {
+  const { eventPlan, randomStream, splitEvents } = await import("../../src/audio/events.ts");
+  const samples = new Float64Array(900);
+  for (const start of [0, 300, 600]) samples.fill(1, start, start + 100);
+  samples.fill(0, 20, 50);
+  const bank = splitEvents(samples, 1000);
+  assert.deepEqual(
+    bank.map((b) => b.length),
+    [105, 110, 110],
+  );
+  const random = randomStream(42);
+  const member = () => [...eventPlan(events, bank.length, 1000, 12000, 0, random)];
+  const hits = member();
+  assert.notDeepEqual(
+    hits.map((h) => h.index),
+    member().map((h) => h.index),
+  );
+  const gaps = hits.slice(1).map((h, i) => h.start - hits[i]!.start);
+  assert.ok(gaps.every((g, i) => g >= 750 && g <= 1050 && g !== gaps[i - 1]));
+  assert.ok(hits.every((h, i) => h.index !== hits[i - 1]?.index && h.index < bank.length));
+  assert.equal(new Set(hits.map((h) => h.pitch)).size, hits.length);
+  assert.equal(new Set(hits.map((h) => h.gain)).size, hits.length);
+});
+
+test("voiceGroup refuses continuous recordings", async () => {
+  const group = voiceGroupSchema.parse({ voices: 2, events });
+  await assert.rejects(mixGroup(group, [decodeAudio(toneWav())], 44100, true, 0, 1), InputError);
+});
+
+test("voiceGroup extends a picked walk repeatably at zero cost", async () => {
+  useAttended();
+  const p = await audioProject();
+  const item = decodeAudio(toneWav({ length: 44100 }));
+  for (const start of [8820, 26460]) item.channels[0]!.fill(0, start, start + 8820);
+  const wav = join(p.dir, "steps.wav");
+  await writeFile(wav, encodeWav(item));
+  const spec = { kind: "sfx", brief: "footsteps", maxDurationS: 1 };
+  async function stage(source: string, path: string, ...extra: string[]) {
+    const result = await cli(
+      [
+        "stage-source",
+        "--source",
+        source,
+        "--spec",
+        path,
+        "--profile",
+        p.profilePath,
+        "--runs",
+        p.runs,
+        "--json",
+        ...extra,
+      ],
+      p.target,
+    );
+    assert.equal(result.code, 0, result.stdout + result.stderr);
+    return doc(result)["runDir"] as string;
+  }
+  await pickAudio(
+    p,
+    await stage(
+      wav,
+      await p.spec({ ...spec, assetId: "steps" }),
+      "--digital-source-type",
+      "trainedAlgorithmicMedia",
+    ),
+  );
+  const walk = async (seed: number) => {
+    const path = await p.spec({
+      ...spec,
+      assetId: "walk",
+      maxDurationS: 4,
+      seed,
+      voiceGroup: { voices: 6, width: 0, events },
+    });
+    const dir = await stage(join(p.target, "assets/steps.wav"), path);
+    const run = JSON.parse(await readFile(join(dir, "run.json"), "utf8"));
+    assert.equal(run.spentUsd, 0);
+    assert.equal(run.candidates[0].provenance.parameters.seed, seed);
+    return readFile(join(dir, "c1.wav"));
+  };
+  const bytes = await walk(42);
+  const audio = decodeAudio(bytes);
+  assert.equal(frameCount(audio), 4 * audio.sampleRate);
+  assert.ok(audio.channels[0]!.slice(3 * audio.sampleRate).some((x) => x !== 0));
+  assert.deepEqual(await walk(42), bytes);
+  assert.notDeepEqual(await walk(43), bytes);
+});
 
 test("voiceGroup cycles all takes before reuse and separates every voice", () => {
   const plan = voicePlan(voiceGroupSchema.parse({ voices: 10, takes: ["b", "c"] }), 44100, 44100);

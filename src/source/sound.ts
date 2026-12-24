@@ -106,7 +106,10 @@ export async function stageSound(
         ...(group && {
           takes: group.takes,
           voices: group.voices,
-          pitchEngine: "@soundtouchjs/core 2.1.1",
+          seed: group.seed,
+          ...(group.events
+            ? { events: group.events, pitchEngine: "linear interpolation" }
+            : { pitchEngine: "@soundtouchjs/core 2.1.1" }),
         }),
         ...("decodedBy" in decoded && { decodedBy: decoded.decodedBy, tool: decoded.tool }),
       },

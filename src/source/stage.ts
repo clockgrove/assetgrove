@@ -179,7 +179,7 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
   // An image, sound or model that carries its own source type keeps it; an .aseprite file embeds none.
   const group =
     spec.value.kind === "sfx" && "voiceGroup" in spec.value
-      ? await prepareGroup(spec.value.voiceGroup, path, bytes, spec.dir, profile)
+      ? await prepareGroup(spec.value, path, bytes, spec.dir, profile)
       : undefined;
   const origin = group ? group.origin : options.origin;
   const digitalSourceType =
