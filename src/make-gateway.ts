@@ -1,7 +1,7 @@
 import { CloudflareProvider } from "./gateway/cloudflare.ts";
 import { OPENROUTER_AUDIO_MODELS, OpenRouterProvider } from "./gateway/openrouter.ts";
 import type { GenerationProvider } from "./gateway/provider.ts";
-import { VercelGateway } from "./gateway/vercel.ts";
+import { checkLineViaVercel, VercelGateway } from "./gateway/vercel.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
@@ -167,10 +167,13 @@ export async function gatewayCall(
       const request = visionRequest({
         ...common,
         images: references,
-        json: call.kind === "transcribe" ? true : undefined,
         maxOutputTokens,
       });
       await checkEstimate(request, operation);
+      if (call.kind === "transcribe") {
+        if (!apiKey || route.gateway !== "vercel") throw new Error("invalid speech route");
+        return checkLineViaVercel(request, transport, apiKey, baseURL);
+      }
       return callMedia(provider, operation, request);
     }
   }

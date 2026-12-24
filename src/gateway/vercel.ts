@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { directedModel } from "../speech.ts";
 import type * as Ai from "ai";
 import { withoutAuthorization } from "./proxy.ts";
@@ -56,6 +57,68 @@ function requestId(...candidates: unknown[]): {
   return {
     requestId: `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     requestIdSource: "local",
+  };
+}
+
+// The SDK reads deployment metadata even with an explicit key. Make's line check
+// sends only this non-streaming v4 request through its single-submission guard.
+export async function checkLineViaVercel(
+  req: VisionRequest,
+  send: typeof fetch,
+  apiKey: string,
+  baseURL = GATEWAY_BASE_URL,
+): Promise<VisionResult> {
+  const response = await send(`${baseURL.replace(/\/$/u, "")}/language-model`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "content-type": "application/json",
+      "ai-gateway-auth-method": "api-key",
+      "ai-gateway-protocol-version": "0.0.1",
+      "ai-language-model-id": req.model,
+      "ai-language-model-specification-version": "4",
+      "ai-language-model-streaming": "false",
+    },
+    body: JSON.stringify({
+      maxOutputTokens: req.maxOutputTokens,
+      toolChoice: { type: "auto" },
+      responseFormat: { type: "json" },
+      prompt: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: req.prompt },
+            ...req.images.map(({ mediaType, bytes }) => ({
+              type: "file",
+              mediaType,
+              data: { type: "data", data: Buffer.from(bytes).toString("base64") },
+            })),
+          ],
+        },
+      ],
+    }),
+  });
+  if (!response.ok) throw new ProviderError(`gateway speech check: HTTP ${response.status}`);
+  const result = z
+    .object({
+      content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+      providerMetadata: z
+        .object({
+          gateway: z.object({ generationId: z.unknown(), cost: z.unknown() }).optional(),
+        })
+        .optional(),
+      response: z.object({ id: z.unknown() }).optional(),
+    })
+    .parse(await response.json());
+  const gw = result.providerMetadata?.gateway;
+  const cost = toNumber(gw?.cost);
+  return {
+    text: result.content
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join(""),
+    ...requestId(gw?.generationId, result.response?.id, response.headers.get("x-generation-id")),
+    ...(cost !== undefined && { costUsd: cost }),
   };
 }
 

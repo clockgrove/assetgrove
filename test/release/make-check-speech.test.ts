@@ -18,8 +18,20 @@ const ctx = { capUsd: 0.001, now: () => new Date(0), signal: new AbortController
 
 test("Make speech context supplies the key and sends only audio and instructions", async () => {
   const input = line(24000, 24000);
+  const reads = new Set<string>();
   const fetch: typeof globalThis.fetch = async (_, init) => {
-    assert.equal(new Headers(init?.headers).get("authorization"), "Bearer synthetic");
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("authorization"), "Bearer synthetic");
+    assert.deepEqual(
+      [...headers.keys()].filter((k) => k.startsWith("ai-o11y-") || k === "x-vercel-oidc-token"),
+      [],
+    );
+    assert.equal(headers.get("ai-language-model-id"), "google/gemini-2.5-flash-lite");
+    assert.equal(init?.redirect, "error");
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.maxOutputTokens, 512);
+    assert.equal(body.responseFormat.type, "json");
+    assert.equal(body.prompt[0].content[1].data.type, "data");
     assert.equal(String(init?.body).includes(input.script), false);
     assert.ok(String(init?.body).includes("audio/wav"));
     return Response.json(
@@ -40,7 +52,23 @@ test("Make speech context supplies the key and sends only audio and instructions
     error: "invalid",
     costUsd: 0,
   });
-  const result = await checkSpeech(input, { ...ctx, apiKey: "synthetic", fetch });
+  const original = process.env;
+  process.env = new Proxy(
+    { VERCEL_ENV: "preview", VERCEL_OIDC_TOKEN: "synthetic" },
+    {
+      get(target, key, receiver) {
+        if (typeof key === "string" && key.startsWith("VERCEL_")) reads.add(key);
+        return Reflect.get(target, key, receiver);
+      },
+    },
+  );
+  let result;
+  try {
+    result = await checkSpeech(input, { ...ctx, apiKey: "synthetic", fetch });
+  } finally {
+    process.env = original;
+  }
+  assert.deepEqual([...reads], []);
   assert.ok(result.ok);
   const ref = result.provenance?.references[0];
   assert.equal(ref?.sha256, hash("sha256", input.wav));
