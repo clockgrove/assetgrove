@@ -297,11 +297,6 @@ test("a gain that would pass the true-peak ceiling stops the recipe and the exac
 });
 
 test("quiet-tail effect passes the master checks after attenuation to −30 LUFS", async () => {
-  const spec = SPECS["sfx"] as unknown as AssetSpec;
-  const silenceLimitMs = 3;
-  const profile = syntheticProfile({
-    audio: { loudness: { ...LOUDNESS, target: -30 }, silenceLimitMs },
-  } as never);
   const hit = decodeAudio(toneWav({ length: 88200 }));
   const samples = hit.channels[0]!;
   // A loud onset after 100 ms of silence, then a 30 dB per second decay.
@@ -310,6 +305,25 @@ test("quiet-tail effect passes the master checks after attenuation to −30 LUFS
     samples[i]! *= t < 0 ? 0 : 10 ** (-1.5 * t);
   }
 
+  await checkEffectMaster(hit, 3);
+});
+
+test("double-knock effect keeps its target when trimming shifts the loudness windows", async () => {
+  const hit = decodeAudio(toneWav({ length: 44100 }));
+  const samples = hit.channels[0]!;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / hit.sampleRate;
+    // The quiet lead-in clears the floor until gain turns it down.
+    samples[i]! *= t < 0.06 ? 0.004 : 10 ** (-8 * (t - (t < 0.41 ? 0.06 : 0.41)));
+  }
+  await checkEffectMaster(hit, 50);
+});
+
+async function checkEffectMaster(hit: ReturnType<typeof decodeAudio>, silenceLimitMs: number) {
+  const spec = SPECS["sfx"] as unknown as AssetSpec;
+  const profile = syntheticProfile({
+    audio: { loudness: { ...LOUDNESS, target: -30 }, silenceLimitMs },
+  } as never);
   const { output } = await masterOf(spec, profile, hit);
   const master = decodeAudio(output.bytes);
   const { lead, trail, frames } = silentEdges(master);
@@ -326,7 +340,7 @@ test("quiet-tail effect passes the master checks after attenuation to −30 LUFS
       [[check.name, true]],
     );
   }
-});
+}
 
 test("an sfx under the 400 ms momentary window skips gain and passes on true peak", async () => {
   const { run } = await stageOf(SPECS["sfx"]!, [], () => 0.2);
