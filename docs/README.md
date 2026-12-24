@@ -56,7 +56,7 @@ Start with the [README](../README.md): it tries the sample library, forecasts wi
 
 ## The project
 
-- [decisions.md](decisions.md): decisions and their reasons.
+- [Design decisions by subject](decisions/) and their reasons.
 - [release.md](release.md): how versions ship.
 - [CONTRIBUTING.md](../CONTRIBUTING.md): issues, questions, development.
 - [SECURITY.md](../SECURITY.md): reporting vulnerabilities.

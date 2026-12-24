@@ -299,7 +299,7 @@ export async function planPick(
     ? `the working file of ${current.assetId} differs from its card's lock.sha256: replacing it discards an outside change`
     : undefined;
   // Media another tool marked as model-made, brought in with a record of no calls: the person sees
-  // that no licence grant was checked for it before confirming (docs/decisions.md).
+  // that no licence grant was checked for it before confirming (docs/decisions/provenance.md#media-made-outside-assetgrove-hands-off-with-any-unchecked-licence-stated).
   const unchecked = run.candidates
     .filter((c) => args.candidate === undefined || c.id === args.candidate)
     .filter((c) => c.provenance?.modelMadeOutsideAssetgrove !== undefined)

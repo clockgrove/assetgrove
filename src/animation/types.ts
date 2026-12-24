@@ -102,7 +102,7 @@ export interface AnimationThresholds {
    * Where the matte's background colour is known from the provenance: the share of a frame's edge
    * pixels whose colour is closer to that background than to the figure's interior near them,
    * above which the frame keeps a fringe of the background. It replaces `edgeHaloShare` on such a
-   * frame. Default 0.08 (docs/decisions.md, "Edge fringe against the matte's background").
+   * frame. Default 0.08 (docs/decisions/staging.md#edge-fringe-against-the-mattes-background).
    */
   edgeFringeShare: number;
   /**

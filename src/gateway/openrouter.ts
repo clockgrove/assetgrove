@@ -148,7 +148,7 @@ class OpenRouterHttpError extends Error {
  * OpenAI-compatible provider. Images (`POST /images`, references as `input_references`), typed
  * decisions (`POST /decisions`), audio (`POST /audio/speech`) and the free key and generation
  * lookups are plain JSON requests, because no SDK without an install script covers them
- * (docs/decisions.md). Every request goes through the guarded `fetch`, once (no retries), and sets
+ * (docs/decisions/billing.md#openrouter-requests-are-written-here-vision-runs-on-the-ai-sdk). Every request goes through the guarded `fetch`, once (no retries), and sets
  * `provider.data_collection` to `deny`. A call settles at the cost its response reports; one that
  * reports none (speech) at the generation's recorded cost (`GET /generation`), else its listed
  * price. The key's own spending limit is read from `GET /key`.

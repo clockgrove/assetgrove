@@ -2,7 +2,7 @@
  * The package blocklist of the prompt policy (design section 16): `policy/blocklist.json`, format
  * `assetgrove-blocklist/1`, the terms the policy looks for. An unambiguous name refuses for free; a
  * phrase or a name marked `ambiguous` is a hit the model check decides. Names in it are exempt from
- * the names rule (docs/decisions.md).
+ * the names rule (docs/decisions/prompt-policy.md#the-prompt-policys-names-live-in-policy).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

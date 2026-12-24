@@ -140,7 +140,7 @@ assetgrove pick --run .assetgrove/runs/<run> --candidate c1 --target ../my-game
 - a staged candidate's `provenance` in `run.json` or `stage --json`;
 - a record with no calls, for a model made outside Assetgrove (state its `digitalSourceType`).
 
-Any other file exits 2 `provenance_mismatch` ([decisions](decisions.md#provenance-is-bound-to-its-media)). `lod` and `look-dev` check it alike.
+Any other file exits 2 `provenance_mismatch` ([decisions](decisions/provenance.md#provenance-is-bound-to-its-media)). `lod` and `look-dev` check it alike.
 
 `rig` also takes a rejected candidate (`c<n>.glb`, with its record from `rejections`) whose every failed check is a rig or clip check: `rig-template`, `skeleton`, `budget-bones`, or one starting `clip-`, `loop-`, `ends-`, `contact-`, `joint-limits-`, `skinning-`, `stretch-`, `compare-` or `reference-`. Otherwise it exits 2, naming the checks. `lod` and `look-dev` take staged candidates only.
 
@@ -227,13 +227,13 @@ assetgrove rig --model .assetgrove/runs/<run>/c2.glb --provenance c2-provenance.
 ### What the rig does
 
 1. **Fit.** Bake the normalised model at rest without skins or clips. Scale the template by body length, place feet at ground contacts and re-centre joints. Move outside joints into enclosed mesh without a travel cap. `parameters.rig.fit.movedBodyLengths` records each joint's displacement.
-2. **Skin.** [Bone heat](decisions.md#bone-heat-follows-the-mesh) spreads weights along the welded surface for 80 rounds. Disconnected pieces diffuse separately. Subtract the fifth weight from the top four and normalise. A plantigrade foot's bone extends 0.6 of its length behind the ankle to carry the heel.
+2. **Skin.** [Bone heat](decisions/characters-3d.md#bone-heat-follows-the-mesh) spreads weights along the welded surface for 80 rounds. Disconnected pieces diffuse separately. Subtract the fifth weight from the top four and normalise. A plantigrade foot's bone extends 0.6 of its length behind the ankle to carry the heel.
 3. **Generate.** Each clip is deterministic and in place, keyed at 30 fps, its last key equal to its first. Legs are solved by two-bone inverse kinematics. In stance the skinned sole stays on y = 0 and moves back at the clip's speed; a plantigrade foot stays flat.
 4. **QA**, per clip, on the written file's deformed mesh, 24 or more samples per cycle:
    - `contact-<clip>`: each stance sole stays within `contactBodyLengths` of the ground, slides at most `slideBodyLengths`, and a plantigrade heel stays within `heelBodyLengths` of its toe. A foot with under two stance samples fails.
    - `joint-limits-<clip>`: every joint within `limits`, and a weight-bearing ankle or wrist within `stanceLimits`.
    - `skinning-<clip>`: girth at each knee, elbow, ankle and wrist stays at least `minGirthRatio` of rest.
-   - `stretch-<clip>`: skin stretch anywhere stays within `maxAreaStretch` ([measure](decisions.md#rig-qa-measures-skin-stretch-anywhere)).
+   - `stretch-<clip>`: skin stretch anywhere stays within `maxAreaStretch` ([measure](decisions/characters-3d.md#rig-qa-measures-skin-stretch-anywhere)).
    - `clip-<clip>`, `loop-<clip>` and `turntable` as above, plus `<clip>-side.png`. Gait `reference` frames are shown under the clip's in `<clip>-vs-reference.png`; unreadable ones fail `reference-<clip>`.
    - `compare-<clip>`, in shadow: foot contact of the source's own clip of the family, if any, beside the generated one.
 5. **Provenance.** `parameters.rig` records the kind, the template and each gait with their sha256, the source model's sha256, the QA tolerances and the fit. A `rig` run keeps the source's calls, cost and output grant, and adds `parameters.rerig` (`sourceModel`, `sourceModelSha256`) and a `rig-generated-gait` step.

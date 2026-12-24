@@ -408,7 +408,7 @@ export class Caller {
       this.log(
         `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
       );
-    // Settled above its reservation: the route's forecast is wrong (docs/decisions.md).
+    // Settled above its reservation: the route's forecast is wrong (docs/decisions/billing.md#billing-separates-where-cost-comes-from-and-whether-it-can-be-looked-up-core-decides-what-is-paid).
     const overrun =
       costUsd > reservation.amountUsd + 1e-9
         ? { model: route.model, reservedUsd: reservation.amountUsd, settledUsd: costUsd }

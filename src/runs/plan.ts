@@ -88,7 +88,7 @@ const NOT_OPTIONS: ReadonlySet<string> = new Set(["providerScript", "dryRun", "w
 
 /**
  * JSON with every object's keys sorted and undefined values left out, so equal values always give
- * the same text. Hand-written (docs/decisions.md): the digest must be byte-for-byte deterministic.
+ * the same text. Hand-written (docs/decisions/runs.md#every-paid-command-has-a-free-plan-step-its-request-digest-names-the-run): the digest must be byte-for-byte deterministic.
  */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";

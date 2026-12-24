@@ -13,7 +13,7 @@
  * - Any other media file (`MEDIA`: WebP, GIF, video, other model formats) is an item no loader here
  *   loads, so it fails, named.
  *
- * Node has no browser, so what Three.js asks of one is supplied here (docs/decisions.md): a Web `Worker`
+ * Node has no browser, so what Three.js asks of one is supplied here (docs/decisions/threejs.md#the-threejs-load-test-runs-threejss-loaders-in-node-with-no-browser): a Web `Worker`
  * on `worker_threads` for the Basis transcoder, `createImageBitmap` from core's image decoder (pngjs,
  * jpeg-js) and Web Audio's `decodeAudioData` from `@audio/decode`. Files reach the loaders as `blob:`
  * URLs through the loading manager; any other URL is refused, so the run makes no network call.

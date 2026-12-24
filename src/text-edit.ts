@@ -2,7 +2,7 @@
  * Format-keeping edits to YAML and JSON text. A change is computed as a list of range edits, so
  * every byte it does not touch (comments, quoting, blank lines, indentation, line endings) stays.
  * YAML is parsed by `yaml` and JSON edited by `jsonc-parser`; the splice is written here because
- * no library keeps a YAML round trip byte-stable (docs/decisions.md).
+ * no library keeps a YAML round trip byte-stable (docs/decisions/repository.md#bible-and-spec-edits-keep-the-files-bytes).
  */
 import { isDeepStrictEqual } from "node:util";
 import { type Node as JsonNode, findNodeAtLocation, parseTree } from "jsonc-parser";

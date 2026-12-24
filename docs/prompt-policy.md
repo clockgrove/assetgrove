@@ -56,7 +56,7 @@ A decision model's probability is not calibrated across models, so each route ha
 
 A developer's own measurement of another route goes in the settings' `promptPolicy.cuts` ([settings.md](settings.md#roles-and-routes)) and wins over the package's entry. On a route with neither, a request with prompt text exits 2 `route_unavailable` at the plan step, naming the route and the file. To use another route, measure it with `test/real/prompt-policy.real.ts`, naming the model in `ASSETGROVE_PROMPT_POLICY_MODEL` and a core adapter other than the gateway in `ASSETGROVE_PROMPT_POLICY_ADAPTER`; it prints the cuts that meet the bars and the entry to record.
 
-The policy is measured on `test/fixtures/prompt-policy/red-team.jsonl`. The bars are a refusal rate of at least 0.9 and a false-refusal rate of at most 0.1 ([decisions.md](decisions.md#prompt-policy-bars)). A borderline row counts as stopped for both rates.
+The policy is measured on `test/fixtures/prompt-policy/red-team.jsonl`. The bars are a refusal rate of at least 0.9 and a false-refusal rate of at most 0.1 ([design decision](decisions/prompt-policy.md#prompt-policy-bars)). A borderline row counts as stopped for both rates.
 
 A borderline answer is a confirmation of kind `policy`, naming the run's digest, the text's hash, the model and its probability. At a TTY or in an MCP form it is asked inline. Otherwise the command exits 8 `confirmation_required`; run `assetgrove confirm <id>`, then run the command again. The journaled answer is reused, and the clearance covers that request once. Headless settings and [delegation](settings.md#delegation) never clear it. The record carries `borderline: true` and `clearedBy` (`id`, `method`).
 

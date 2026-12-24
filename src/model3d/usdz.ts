@@ -2,7 +2,7 @@
  * A 3D candidate as a USDZ for a phone: the `.glb` at rest, at the subject's real size in
  * metres, Y up, its front towards the viewer, with UsdPreviewSurface materials. An iPhone opens
  * the file in its own viewer, and from the Files app in AR. The scene is written as one USDA
- * layer and packed with `fflate`, loaded only when a preview is written (docs/decisions.md).
+ * layer and packed with `fflate`, loaded only when a preview is written (docs/decisions/handoff.md#a-3d-candidates-phone-preview-is-written-as-usda-packed-by-fflate).
  */
 import { encodePng } from "../image/raster.ts";
 import { sniffMediaType, subjectOf } from "../request.ts";

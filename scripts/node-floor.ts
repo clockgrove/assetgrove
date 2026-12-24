@@ -96,7 +96,7 @@ function main(): void {
   run(["git", "init", "--quiet"]);
   writeFileSync(join(project, "package.json"), '{ "name": "node-floor", "private": true }\n');
   // The machine's own proxy, if it has one, reaches only the registry; the commands under test see none.
-  // No install scripts, as the repository installs (docs/decisions.md#language-and-tooling): the run
+  // No install scripts, as the repository installs (docs/decisions/tooling.md#language-and-tooling): the run
   // checks that the packages load without them.
   const proxy = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => /_proxy$/i.test(name)),

@@ -200,7 +200,7 @@ Two or more configured providers with a default for one operation, and neither f
 
 - `provider`, `model`: required.
 - `estimatedCostUsd`: the most one call can cost, reserved before each call.
-- `outputGrant`: `license`, `plan`, `commercial` and `relabel` (required), `attribution`, `exclusive` ([Provider output grants](decisions.md#provider-output-grants)). Every call needs one, vision calls included. Without one, output stages but `pick` and `write-families` exit 7 `license_refused`.
+- `outputGrant`: `license`, `plan`, `commercial` and `relabel` (required), `attribution`, `exclusive` ([Provider output grants](decisions/licences.md#provider-output-grants)). Every call needs one, vision calls included. Without one, output stages but `pick` and `write-families` exit 7 `license_refused`.
 - `providerTerms`, `providerTermsAsOf`: the terms text and the date (`YYYY-MM-DD`) it was read, recorded on each call.
 - `providerOptions`: by provider name, each a plain object the adapter receives with every call, such as `{"tripo": {"pbr": false}}`.
 - `trainingOptOut`: `{ optedOut, since }`, recorded on each call ([Audio routes](#audio-routes)).
@@ -237,7 +237,7 @@ Repeat for any other missing routes, then retry the same `pick`. This records yo
 - `library`: the `clips3d` route's animation library, by gait then family. `{ "<gait>": { "<family>": { "clip": "…", "loop": true } } }`. Core default: Tripo's presets.
 - `styleReferences`: style reference images per call ([style-references.md](style-references.md)). Integer 0 to 16. Core default: 4 on `still` and `sheet`, else 0.
 - `rigTypes`: the `rig3d` route's rig type per gait; an unlisted gait uses its own name. `{ "<gait>": "<rig type>" }`. Core default: `biped`, `quadruped`.
-- `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions.md#stage-keeps-nano-banana-3s-own-transparency)). Core default: `true` on Nano Banana 3.
+- `nativeAlpha`: cut-out stills keep the model's transparency ([why](decisions/stills.md#stage-keeps-nano-banana-3s-own-transparency)). Core default: `true` on Nano Banana 3.
 
 ## Caps and ledger
 

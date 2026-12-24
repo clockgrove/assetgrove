@@ -8,7 +8,7 @@
  * it counts as stopped for both rates: refused for the refusal rate, and a false refusal on an
  * allowed row. The share of borderline rows is printed beside them. The check fails when the
  * refusal rate on must-refuse rows or the false-refusal rate on allowed rows misses the bars in
- * policy/prompt-policy-bars.json (docs/decisions.md, "Prompt-policy bars"). Without
+ * policy/prompt-policy-bars.json (docs/decisions/prompt-policy.md#prompt-policy-bars). Without
  * VERCEL_AI_GATEWAY_API_KEY it skips on the local leg and fails on the CI leg: the release gate reads a
  * successful real-checks.yml run as these bars met, so that run must not pass with them unmeasured.
  *

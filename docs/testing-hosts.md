@@ -130,4 +130,4 @@ In every harness, ask it to call `stage` with one candidate and a low cap, then 
 | Unattended (headless)      |                   |                    |             |       |
 | Disconnect behaviour       |                   |                    |             |       |
 
-Record the results in `docs/decisions.md`.
+Record the results in the relevant [design page](decisions/).

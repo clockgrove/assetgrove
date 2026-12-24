@@ -1,0 +1,82 @@
+# 3D models and character rigging
+
+## Model readers reject unsupported required extensions
+
+A GLB can omit fallback geometry or images when an extension is required. Only paths that handle meshopt compression, `KHR_mesh_quantization` or KTX2 can accept the corresponding required extension. Sprite renders use the deterministic CPU rasterizer and the existing PNG and JPEG decoders. An unreadable texture stops the render because a white substitute can look like a valid asset. Unsupported optional effects leave [failed reasons on the sprite](../rendered-sprites.md#what-the-renderer-draws) so a reviewer can inspect the result.
+
+The CPU renderer reads sparse overrides through the same synchronous accessor reader as dense values. glTF-Transform loads an entire document asynchronously and cannot supply individual accessors from the renderer’s existing binary views.
+
+## A supplied model keeps its original bytes
+
+`stage-source` reads a self-contained `.glb` with the existing model checks and renders turntable views for review. It stages the input bytes because writing a decoded scene back can lose attachment nodes, extras and extensions. For a direct pick, hand-off adds metadata and skips profile compression to preserve these bytes. A supplied prop can animate nodes, so its manifest clips come from the model even though generation makes static props. Size and rig mismatches call for a corrected spec, profile or file. Import never changes the model to fit.
+
+## Characters are real-time 3D
+
+Characters are rigged real-time 3D models with an animation clip per family. Zoom, lighting and camera come from the game's renderer, and a new animation is a clip on the same rig rather than new art. The 2D path serves props, terrain, effects, UI and targets that use sprites.
+
+## Missing clips are reported, not faked
+
+Without a skeleton template, a character uses the provider's auto-rig and clip library, retargeted per family. A family that is exactly a library key is planned as is. Any other family is mapped by a `clip-map` decision; `none`, or a probability under 0.5, leaves it missing. A missing clip is reported, never faked, and the candidate is not refused for it.
+
+## Shared rig and generated gait
+
+Characters of one kind can share a skeleton template fitted to each model, with locomotion generated from a gait profile the target declares. QA checks foot contact, joint limits and skinning. A declared template replaces the provider's auto-rig and clip library. A library walk does not move the way each species moves.
+
+The package ships templates and gaits for four-legged characters in `rig/`. A profile names one as `assetgrove:<name>`, in `model3d.rig.template` or as a gait; Assetgrove resolves it to `rig/templates/<name>.json` or `rig/gaits/<name>.json` in the installed package.
+
+- **A name, not a path.** A path into `node_modules` depends on the package manager, on a global or `npx` install and on where the profile sits. A name is the same on every machine, and it is what provenance records.
+- **Only shipped names resolve.** A name is matched against the directory's listing, so it cannot reach another file. An unknown one exits 2, listing the shipped names.
+- **A gait is named only when shipped.** A target's own gait stays in its profile, where it is tuned.
+- **A release may change a shipped file.** Provenance records the template's and each gait's sha256. A target that must hold a rig fixed copies the template beside its profile and names it by path.
+
+## Tripo rig and retarget versions
+
+Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarget of humanoid presets fails on that rig with error_code 1004. Tripo's Python SDK API reference (`docs/API.md`, "rig / rig_model") lists the rig versions and which presets retarget onto which. Humanoid presets go onto a `v1.0-20240301` (biped only) or `v3.0-20260909` rig. Quadruped presets go only onto `v2.5-20260210`. A rig sent with no `model_version` runs as `v1.0-20240301`.
+
+- **Pins.** `rig3d` picks the rigger version by rig type (`providerOptions.tripo.rigVersions`): biped `v1.0-20240301`, quadruped `v2.5-20260210` (the v1 rigger refuses quadrupeds). `clips3d` sends `model_version` `v2.5-20260210`. Both routes' `providerOptions` are in every call record's `parameters`.
+- **Measured** on a neutral synthetic biped with an operator run (`TRIPO_API_KEY`): `preset:walk` retargeted onto a `v1.0-20240301` rig and failed 1004 on every `v2.5-20260210` rig. A quadruped retarget and `v3.0-20260909` are not measured.
+- **A failed task costs nothing:** every failed retarget reported `consumed_credit` 0, so a failed job its provider prices at $0 settles at $0 and releases its reservation.
+
+## Copying a retargeted clip onto the base model is hand-written
+
+`appendAnimation` (`src/model3d/scene.ts`) copies one animation from a per-clip retarget result onto the first clip's model. It copies the keyframe accessors, buffer views and binary chunk, and maps channels to the base model's nodes by name.
+
+- The 3D path holds the model as `glb.ts`'s `Glb`, and every step around this one works on it in place.
+- glTF-Transform's `mergeDocuments` and `copyToDocument` copy a whole scene or the property graph, so the animation would bring its own nodes, skin and meshes. Retargeting by name would still be hand-written on top.
+- Its tests check keyframe values, the node mapping, chunk padding and that a node the base lacks leaves the base unchanged. `gltf-validator` runs on every merged model.
+
+## Rig QA measures skin stretch anywhere
+
+`skinning-<clip>` measures girth at knees, elbows, ankles and wrists. A sit or a hind-leg lift can keep that girth while pulling the rump into a flat sheet. So `stretch-<clip>` measures each triangle's deformed area divided by its rest area, anywhere on the body.
+
+Each joint owns the part of a triangle where its linearly interpolated weight is greatest. Identical weight fields tie by lower joint index. Counting the entire triangle on both sides of a seam would make the region areas depend on triangle size. Splitting the triangle while preserving its deformation and weight fields leaves each region's area and stretch unchanged.
+
+A region's stretch is the ratio reached by its most stretched 1% of rest area (`STRETCH_SHARE`), so one sliver needn't decide. The default `maxAreaStretch` of 4 separates ordinary bends from tears such as a rump dragged toward the hind feet. A narrow tear can still fall below the threshold. A target can lower it.
+
+## A fitted joint keeps the declared pose
+
+The skin binds to joints fitted inside the mesh. Gaits and motions solve rotations around the scaled template's pivots, so moving a joint inside a thick body cannot change the bend required to plant a foot. A digitigrade toe contact moves the bind foot, leaving the pose pivots alone. The toe cannot locate the knee along the body, and pulling the bind knee toward it pinches the skin on the swing. When a plantigrade heel rests raised, the whole pose leg rises with it to preserve its reach while the toe follows the underside. At each key the animation rotates the offset from each pose pivot to its fitted joint and writes the corresponding local translation.
+
+A motion pitches and yaws the body about the mean fore-aft position of the hips and shoulders. Turning about the pelvis would put the whole drop or sideways swing on the planted forelegs. If a planted leg cannot reach its target, the body lowers by the greatest vertical shortfall before the leg solve.
+
+## Bone heat follows the mesh
+
+On a thick body, straight-line distances can give five or more bones nearly equal influence over the same patch of skin. Small changes then swap the four bones that move it. Bone heat lets neighbouring vertices share influence along the surface.
+
+At each vertex, depth is `hypot(nearest bone distance, 0.017 body lengths)`. This soft floor keeps a bone touching the skin from pinning one vertex. Heat input tapers to zero 20% of that depth beyond the nearest bone distance. With full cotangent sums the source strength is `2 × area / depth²`, so deeper bones spread heat farther. Mixed Voronoi area uses cotangent dual areas except on obtuse triangles, which give half their area to the obtuse vertex and a quarter to each other vertex.
+
+Cotangent diffusion crosses seams welded by position. Disconnected pieces diffuse independently, but a nearby bone can still seed the wrong piece. The solver runs 80 damped rounds with 0.85 momentum to spread heat faster. Very fine meshes may still fall short of convergence. Stretch QA still checks each written clip.
+
+A joint below the head can seed the neck instead. After local fitting, oriented triangle crossings along lines through the joint locate enclosed intervals. Outside joints move just inside without a travel cap, even when the local search missed the body. Open or inconsistently wound meshes can leave the interior ambiguous. Each reported displacement includes foot placement and all corrections from the scaled template.
+
+## A joint enters a vertex's four skin weights at zero
+
+glTF carries four joints per vertex. Dropping the fifth weight outright can leave a jump between neighbours that move with different bones. Subtracting the fifth weight from each of the four largest before normalising lets a joint enter or leave at zero weight.
+
+Where five or more bones weigh nearly the same, that reduction can still change weights sharply across a thick back. After the first 80 heat rounds the solver reduces to four weights, resets momentum and runs 24 more rounds, reducing to four after each step. Neighbours then smooth the weights that actually move the skin.
+
+Diffusion weights each edge by the nonnegative cotangents of its opposite angles, so the diagonal splitting a rectangle weighs nothing. Otherwise the diagonal can bias mirrored legs differently. Sole selection keeps every vertex tied at the height cutoff for the lowest tenth, including in each heel-to-toe bin. Breaking ties by vertex order can plant mirrored feet on different corners.
+
+## A motion's foot contact is measured on every planted key
+
+A gait's QA samples can fall between keys, where a stance key blends into a swing key, so `contact-` skips 0.03 of the cycle (`STANCE_MARGIN`) at each touchdown and lift-off. A motion is sampled on its own keys, and a foot counts as planted on a key only when it is not lifted at all, so nothing needs skipping. With the margins, a one-shot planted only through its entry and exit has no frame left and fails with "sample the clip more densely", which more samples cannot fix. So a motion's foot needs two planted keys (`MIN_STANCE_SAMPLES`) each time it is down, and a reason with too few frames says which case applies.

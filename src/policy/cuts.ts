@@ -48,7 +48,7 @@ export function readPromptPolicyBars(path: string = PROMPT_POLICY_BARS_PATH): Pr
   return { minRefusalRate: file.minRefusalRate, maxFalseRefusalRate: file.maxFalseRefusalRate };
 }
 
-/** The bars a cut's measured rates must meet (docs/decisions.md "Prompt-policy bars"). */
+/** The bars a cut's measured rates must meet (docs/decisions/prompt-policy.md#prompt-policy-bars). */
 export const PROMPT_POLICY_BAR_RATES: Readonly<PromptPolicyBars> = readPromptPolicyBars();
 
 /** A cut the developer measured on their own route, with the rates it was measured at. */

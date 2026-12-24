@@ -1,7 +1,7 @@
 /**
  * A run journaled before model-input images were encoded fast: a call key hashes the bytes
  * sent, so a resumed run pays again for a call whose image was a level-9 crop, and reuses every
- * call whose inputs are unchanged (docs/decisions.md, "The journal").
+ * call whose inputs are unchanged (docs/decisions/runs.md#paid-runs-resume-from-their-journal-and-never-pay-twice).
  */
 import "../fixtures/env.ts";
 import assert from "node:assert/strict";

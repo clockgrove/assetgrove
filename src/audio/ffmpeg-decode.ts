@@ -1,7 +1,7 @@
 /**
  * Decoding a compressed sound the developer already has (an Ogg or an `.m4a`) for `stage-source`.
  * The Vorbis decoders on npm depend on LGPL `codec-parser` and the AAC decoders are GPL
- * (docs/decisions.md), so the decode is the developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH), run as the core
+ * (docs/decisions/audio.md#sounds-you-already-have-ogg-and-m4a-are-decoded-by-the-approved-ffmpeg), so the decode is the developer's FFmpeg (`audio.ffmpeg`, else `ffmpeg` on PATH), run as the core
  * tool `audio:ffmpeg` with a fixed argv under approval, as an AAC rendition's encode is
  * (src/audio/aac.ts). The file is written into scratch as `in` and named as `file:in`: a seekable
  * input, since an M4A's `moov` box often comes after its audio and cannot be read from a pipe, and

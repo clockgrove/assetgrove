@@ -17,7 +17,7 @@ interface PathCase {
 }
 
 /**
- * The held-out cut of one run, as decisions.md reports it: the positives and drift that run added
+ * The held-out cut of one run, as docs/decisions/identity.md#identity-lock-bar reports it: the positives and drift that run added
  * (`heldOut` equal to `run`), with every generic and look-alike negative. Other cases are left out.
  */
 export function heldOutCut<T extends { kind?: unknown; heldOut?: unknown }>(

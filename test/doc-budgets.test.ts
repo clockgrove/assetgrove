@@ -2,12 +2,13 @@
 // `##` or `###` section (the text before the first one is "(intro)"), never per file: a new section
 // gets SECTION_DEFAULT, a doc's total is not capped, and a PR edits only the sections its issue
 // concerns and never trims another to fit. Raise a limit in OVERRIDES only with the owner's decision.
-// docs/decisions.md holds every `##` and `###` section to DECISION_ENTRY_BUDGET with no override, so
+// docs/decisions/ holds every `##` and `###` section to DECISION_ENTRY_BUDGET with no override, so
 // each rule stays short enough to read and cite on its own.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { brokenDesignLinks, decisionPages, docLines } from "./fixtures/design.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const DECISION_ENTRY_BUDGET = 250;
@@ -160,22 +161,9 @@ const OVERRIDES: Record<string, number> = {
  */
 function sections(text: string, file: string, overrides = OVERRIDES, fallback = SECTION_DEFAULT) {
   const parts = [{ key: "(intro)", text: "" }];
-  let fence: { char: string; length: number } | null = null;
   let parent = "";
-  for (const line of text.split(/\r?\n/)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    let inFence = fence !== null;
-    if (marker) {
-      const [run, rest] = [marker[1]!, marker[2]!];
-      if (!fence && !(run[0] === "`" && rest.includes("`"))) {
-        fence = { char: run[0]!, length: run.length };
-        inFence = true;
-      } else if (fence && run[0] === fence.char && run.length >= fence.length && !rest.trim()) {
-        fence = null;
-      }
-    }
-    const heading = inFence ? null : /^(#{2,3})\s+(.*)$/.exec(line);
-    if (heading) {
+  for (const { line, heading } of docLines(text)) {
+    if (heading && (heading[1] === "##" || heading[1] === "###")) {
       const title = heading[2]!.trim();
       if (heading[1] === "##") parent = title;
       const key =
@@ -242,16 +230,43 @@ test("a fence closes only on a run of its own character at least as long as its 
   );
 });
 
-test("each docs/decisions.md section stays within its word budget", () => {
-  const found = sections(
-    readFileSync(join(ROOT, "docs/decisions.md"), "utf8"),
-    "docs/decisions.md",
-    {},
-    DECISION_ENTRY_BUDGET,
-  ).filter((s) => s.key !== "(intro)");
-  assert.ok(found.length > 0, "docs/decisions.md has sections");
-  const over = found
-    .filter((s) => s.count > s.limit)
-    .map((s) => `docs/decisions.md ${s.key}: ${s.count} words, budget ${s.limit}`);
+test("each decision section stays within its word budget", () => {
+  const pages = decisionPages();
+  assert.ok(pages.length > 0);
+  const over = pages.flatMap(({ file, text }) => {
+    const found = sections(text, file, {}, DECISION_ENTRY_BUDGET).filter(
+      (s) => s.key !== "(intro)",
+    );
+    assert.ok(found.length > 0, file);
+    return found
+      .filter((s) => s.count > s.limit)
+      .map((s) => `${file} ${s.key}: ${s.count} words, budget ${s.limit}`);
+  });
   assert.deepEqual(over, []);
+});
+
+test("decision pages have titles and unique rule headings", () => {
+  const owners = new Map<string, string>();
+  for (const { file, headings } of decisionPages()) {
+    assert.ok(headings[0]?.level === 1 && headings[0].title, file);
+    for (const { level, title } of headings) {
+      if (level !== 2 && level !== 3) continue;
+      assert.ok(!owners.has(title), `${title} in ${file} and ${owners.get(title)}`);
+      owners.set(title, file);
+    }
+  }
+});
+
+test("design links resolve to their page and heading", () => {
+  assert.deepEqual(brokenDesignLinks(), []);
+});
+
+test("design links reject a second hash after a valid heading", () => {
+  const page = "docs/decisions/tooling.md";
+  const link = page + "#language-and-tooling#packaging";
+  const text = `[rule](${link})\r\n${link}`;
+  assert.deepEqual(brokenDesignLinks(new Map([["example.md", text]])), [
+    `example.md:1 ${link}`,
+    `example.md:2 ${link}`,
+  ]);
 });

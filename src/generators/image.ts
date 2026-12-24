@@ -689,7 +689,7 @@ async function finishFullFrame(
  * Under pixel rendering with an asked art height: how many times a still whose art came out
  * coarser than asked is redrawn finer. Image models keep their own pixel size whatever the prompt
  * asks, and coarse art cannot be enlarged without breaking its grid, so the model is shown its own
- * art and asked for it again with smaller, more pixels (docs/decisions.md).
+ * art and asked for it again with smaller, more pixels (docs/decisions/stills.md#pixel-art-comes-out-at-the-asked-art-height).
  */
 export const PIXEL_REFINE_ROUNDS = 2;
 

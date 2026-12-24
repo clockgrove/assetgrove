@@ -202,7 +202,7 @@ For a still, convert the colours to sRGB before exporting one frame as an 8-bit 
 
 ## The video route
 
-`generate-sheet --technique video` makes the cycle from an image-to-video clip, which holds identity across motion better than a sheet. Use it for a walk or run whose sheets keep drifting or failing `footprint-drift`. For a held motion such as `idle` it tends to add motion. The sheet route is the default: one image call, no FFmpeg, and cheaper ([decisions.md](decisions.md#animation-cycles-from-an-image-to-video-route)).
+`generate-sheet --technique video` makes the cycle from an image-to-video clip, which holds identity across motion better than a sheet. Use it for a walk or run whose sheets keep drifting or failing `footprint-drift`. For a held motion such as `idle` it tends to add motion. The sheet route is the default: one image call, no FFmpeg, and cheaper ([design decision](decisions/animation.md#animation-cycles-from-an-image-to-video-route)).
 
 ```sh
 pnpm assetgrove generate-sheet --technique video --spec pip-walk.json --bible .assetgrove/art-direction/BIBLE.md --profile profile.json
@@ -309,7 +309,7 @@ Remove `--dry-run` to draw. Each sheet uses the matching current picks for ident
 
 Set [pieceDisplay](target-profile.md#piece-display) before running `generate-pieces`. Open the returned `display.review` file at 100% zoom before picking. Each ground shows the registered frames at their smallest size. Piece names link to the staged run records. Incomplete sets show only recovered pieces. With no recovered pieces there is no review.
 
-For each entry in `display.grounds`, inspect `pairs` of similar asset IDs and `faint` IDs that blend into that ground. Check the [pixel comparison](decisions.md#piece-visibility) against the intended meaning yourself. Two different drawings can both read as a moon.
+For each entry in `display.grounds`, inspect `pairs` of similar asset IDs and `faint` IDs that blend into that ground. Check the [pixel comparison](decisions/scene-pieces.md#piece-visibility) against the intended meaning yourself. Two different drawings can both read as a moon.
 
 ### Labelled pair results
 

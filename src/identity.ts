@@ -22,7 +22,7 @@ export const DEFAULT_IDENTITY_MODE: IdentityMode = "shadow";
 /**
  * The threshold of the `score` and `boolean` questions when the profile sets none: there, the
  * default identity model stops passing wrong-character crops on a labelled identity set
- * (docs/decisions.md). Shadow mode, the default, filters nothing.
+ * (docs/decisions/identity.md#identity-lock-scoring). Shadow mode, the default, filters nothing.
  */
 export const DEFAULT_IDENTITY_THRESHOLD = 0.68;
 /**

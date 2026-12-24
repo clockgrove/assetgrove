@@ -1,6 +1,6 @@
 # Release
 
-Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-godot`, `-icons` and `-tiles`. The library `@clockgrove/assetgrove-make` is released with them. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions.md#packaging).
+Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-godot`, `-icons` and `-tiles`. The library `@clockgrove/assetgrove-make` is released with them. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions/tooling.md#packaging).
 
 ## Packs
 

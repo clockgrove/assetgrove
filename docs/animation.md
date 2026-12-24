@@ -21,7 +21,7 @@ pnpm assetgrove fix-frame --strip walk-right.png --profile profile.json --family
 pnpm assetgrove fix-frame ... --frame 5 --key-pose key-pose.png
 ```
 
-Every command follows the [CLI contract](decisions.md#cli-contract). `animation-qa` writes into `--out` (default `.assetgrove/animation`) and exits 5 when any check fails, after writing the report and previews. Its cap defaults to the settings' `caps.runUsd`; `fix-frame`'s to $2.
+Every command follows the [CLI contract](decisions/commands.md#cli-contract). `animation-qa` writes into `--out` (default `.assetgrove/animation`) and exits 5 when any check fails, after writing the report and previews. Its cap defaults to the settings' `caps.runUsd`; `fix-frame`'s to $2.
 
 ## Motion templates
 
@@ -155,9 +155,9 @@ One request fills every facing a character lacks for one action. The spec is a `
 **Handedness.** When the identity lock lists `sidedFeatures` (`{feature, side}`, the character's own left or right), each filled direction is checked:
 
 - A **mirror** fails with no model call: flipping swaps left and right. Its `handedness` reasons name each feature, and the command exits 5. List that facing in `generateFacings`.
-- A **generated or rendered** direction gets one `handedness` decision per feature on its first frame, against the lock's turnaround. A feature on the wrong side is a failing reason. The check is model-backed, so it is advisory (`shadow`) until a stability entry qualifies on the route's model ([decisions.md](decisions.md#handedness-mirrors-fail-by-construction-the-decision-is-measured)). A direction it could not judge keeps its import, with `handedness: {notJudged}`.
+- A **generated or rendered** direction gets one `handedness` decision per feature on its first frame, against the lock's turnaround. A feature on the wrong side is a failing reason. The check is model-backed, so it is advisory (`shadow`) until a stability entry qualifies on the route's model ([design decision](decisions/animation.md#handedness-mirrors-fail-by-construction-the-decision-is-measured)). A direction it could not judge keeps its import, with `handedness: {notJudged}`.
 
-`--dry-run` lists each facing, how it is filled and one sheet per generated direction. A failed direction is reported with its spend; the others still run, and the command exits 5. Nothing is written into the target: each direction is an import to confirm and write with `write-families`. Check each grouping's frame count first. A filled set was measured live ([decisions.md](decisions.md#filling-a-direction-set-measured-live)).
+`--dry-run` lists each facing, how it is filled and one sheet per generated direction. A failed direction is reported with its spend; the others still run, and the command exits 5. Nothing is written into the target: each direction is an import to confirm and write with `write-families`. Check each grouping's frame count first. A filled set was measured live ([design decision](decisions/animation.md#filling-a-direction-set-measured-live)).
 
 #### Consistency across the set
 
@@ -169,7 +169,7 @@ One request fills every facing a character lacks for one action. The spec is a `
 - `direction-flicker` (with vision): a `flicker` decision on neighbouring directions' first frames.
 - `direction-identity` (with vision and `--bible`): each first frame scored against the identity lock.
 
-The last two are [advisory](decisions.md#model-backed-checks-advisory-at-01) and never fail the run. The report goes to `<subject>-<action>.directions.json` in `--out`; a failing deterministic check exits 5 naming the directions.
+The last two are [advisory](decisions/model-checks.md#model-backed-checks-advisory-at-01) and never fail the run. The report goes to `<subject>-<action>.directions.json` in `--out`; a failing deterministic check exits 5 naming the directions.
 
 ## The checks
 
@@ -191,7 +191,7 @@ Fully transparent pixels that keep a colour are not a halo; writing a strip clea
 
 **`edge-halo`** is exact: it reads pixels and the background the frame's provenance records (`matte` steps, or `stage`'s `matteBackgrounds`). `stage` and `apply` run it on each still and strip candidate too. It fails the strip.
 
-**`holes`** and **`identity-flicker`** are typed Boolean decisions ([generation-knobs.md](generation-knobs.md)), so each reports the model's probability for its answer. They are [advisory](decisions.md#model-backed-checks-advisory-at-01) until a stability entry qualifies for the route's model: marked `shadow`, with `filtering` saying why. `--no-vision` skips both, and the report says so; it never counts as a pass. Their routes and defaults are in [models.md](models.md).
+**`holes`** and **`identity-flicker`** are typed Boolean decisions ([generation-knobs.md](generation-knobs.md)), so each reports the model's probability for its answer. They are [advisory](decisions/model-checks.md#model-backed-checks-advisory-at-01) until a stability entry qualifies for the route's model: marked `shadow`, with `filtering` saying why. `--no-vision` skips both, and the report says so; it never counts as a pass. Their routes and defaults are in [models.md](models.md).
 
 - **`holes`.** `animation-qa --import` shows each frame's crop before removal (`frames/fNNN.source.png`) beside the cleaned figure over magenta: one decision per frame. Without the crop, pixels find see-through areas inside the outline, at least `holeMinShare` of the figure's area. Each frame with one gets a decision: hole, or gap between parts? `fix-frame` makes no `holes` call; `stage` makes one before-and-after decision per cut-out still on a `nativeAlpha` route . Decisions are in the report's `holeDecisions`.
 - **`identity-flicker`.** One decision per consecutive pair, and the seam on a loop, shows both frames flattened over the preview backdrop. It asks: "Does the character's identity change between frame A and frame B, setting aside pose and brush texture?" Each decision is appended to `flicker.jsonl` in `--out`. It checks consistency within a strip only; scoring against the identity lock is separate.
@@ -213,7 +213,7 @@ For each family, beside the strip:
 
 `--out` receives the fixed strip, its provenance, its QA report and new previews. The provenance carries the strip's own record forward (`--provenance`, else `<strip>.provenance.json`) and adds the call, a `fixes` entry and an `edit-frame` transform. A model-edited frame makes the strip a composite with trained algorithmic media unless it was fully generated. The fix never writes into a target or sets a review value.
 
-The provenance is checked before the edit call. It accepts a strip's own provenance (from `write-families`, `pick` or an earlier `fix-frame`) or an `op` or `recipe` record with the strip as an output. Any other file exits 2. A provenance that is not bound to the strip exits 2 `provenance_mismatch` ([decisions](decisions.md#provenance-is-bound-to-its-media)). One with no binding names the command that hands the strip off again.
+The provenance is checked before the edit call. It accepts a strip's own provenance (from `write-families`, `pick` or an earlier `fix-frame`) or an `op` or `recipe` record with the strip as an output. Any other file exits 2. A provenance that is not bound to the strip exits 2 `provenance_mismatch` ([decisions](decisions/provenance.md#provenance-is-bound-to-its-media)). One with no binding names the command that hands the strip off again.
 
 ## Proof on real art
 

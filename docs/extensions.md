@@ -61,7 +61,7 @@ An adapter's provider declares its billing: `settle` (`reported` or `declared`) 
 
 `c.fetch` in an adapter's `create(c)`, and `context.http(adapter, c)`, refuse any host outside the adapter's `fixedHosts` and, when `endpointFromSettings`, the host of the entry's `baseURL`. They follow redirects, checking each hop's host first. Credentials are dropped when a hop changes origin. A refused request exits 4 `provider_error` (`host_refused`).
 
-It guards provider-steered URLs, not pack code. A pack's SDK must take the injected `fetch` (`new SomeSdk({ fetch: c.fetch })`). An SDK that cannot is a recorded exception in [decisions.md](decisions.md#a-packs-network-goes-through-the-injected-fetch).
+It guards provider-steered URLs, not pack code. A pack's SDK must take the injected `fetch` (`new SomeSdk({ fetch: c.fetch })`). An SDK that cannot is a recorded exception in [design decision](decisions/extensions.md#a-packs-network-goes-through-the-injected-fetch).
 
 ## Pack and adapter settings
 
@@ -333,7 +333,7 @@ Each loads once, when the CLI or MCP server starts; a dependency or shared file 
 
 If a listed package is absent, the CLI prints its install command once on stderr and continues with the installed packs. Commands that need the missing pack still fail, including `extensions` for the complete list. Run `assetgrove extensions add godot` to install a listed but absent Godot pack. Doctor reports missing packs in its prerequisites.
 
-Why settings alone load code: [decisions](decisions.md#extensions-load-only-from-developer-settings).
+Why settings alone load code: [decisions](decisions/extensions.md#extensions-load-only-from-developer-settings).
 
 `assetgrove extensions [--json]` (MCP tool `extensions`) lists core, then each loaded extension: `{name, package, version, entry, kinds, presets, adapters}`, plus `tools`, `setup: true` and `downloads` when present. `assetgrove init` lists every loaded pack's adapters, accepts them in `--providers`, and includes their hosts and key variables in the key recipes.
 

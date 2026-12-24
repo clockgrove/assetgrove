@@ -18,7 +18,7 @@ export { BRIEF_POLICY_OPERATION };
 
 /**
  * The probability at or above which the check says the text departs from the bible: the same
- * cut as the prompt policy's model check (docs/decisions.md, "Brief policy threshold").
+ * cut as the prompt policy's model check (docs/decisions/prompt-policy.md#brief-policy-threshold).
  */
 export const BRIEF_POLICY_THRESHOLD = 0.5;
 

@@ -1,12 +1,12 @@
 # Nano Banana 3 against the default image routes (#867)
 
-The measurement behind the `docs/decisions.md` entry of the same name. Each sample script of #866 ran live twice on the same subjects and inputs: once on its route's default model as on `main`, and once with `--model google/gemini-nano-banana-3`. Costs are what the gateway reported, apart from the one call noted under `sheet`. Times are wall-clock per call through Pendulum's relay, which passes one call at a time, so they include some queueing.
+The measurement behind [the default image model choice](../../docs/decisions/image-models.md#nano-banana-3-is-the-default-for-still-sheet-and-edit). Each sample script of #866 ran live twice on the same subjects and inputs: once on its route's default model as on `main`, and once with `--model google/gemini-nano-banana-3`. Costs are what the gateway reported, apart from the one call noted under `sheet`. Times are wall-clock per call through Pendulum's relay, which passes one call at a time, so they include some queueing.
 
 Contact sheets, every counted candidate labelled with its arm, subject and verdict: [`still.png`](still.png), [`sheet.png`](sheet.png), [`edit.png`](edit.png).
 
 ## Results
 
-Per check and arm (moved here from `docs/decisions.md`, #877): model, passes, cost per pass, mean call time:
+Per check and arm (moved here from [the design reference](../../docs/decisions/image-models.md#nano-banana-3-is-the-default-for-still-sheet-and-edit), #877): model, passes, cost per pass, mean call time:
 
 - **`still`, `pixel-grid` after `regrid` at 64 px:** default `openai/gpt-image-2` 7 of 10, $0.0109, 19.0 s; `google/gemini-nano-banana-3` 6 of 10, $0.0669, 32.2 s.
 - **`still`, style check ≥ 0.7:** per subject and arm, with and without style references, before and after #886's prompt layout, in [`style-references/`](style-references/README.md). #867's pooled count, which mixed runs with and without references, is dropped.

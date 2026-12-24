@@ -238,8 +238,8 @@ test("a folder that is not a set, or an unknown check, exits 2 before any call",
   assert.deepEqual(parseChecks(undefined), ["style", "identity"]);
 });
 
-test("the shipped bar is the one docs/decisions.md records; a document without one gives none", async () => {
-  const decisions = await readFile(join(root, "docs", "decisions.md"), "utf8");
+test("the shipped bar is the one the design reference records; a document without one gives none", async () => {
+  const decisions = await readFile(join(root, "docs", "decisions", "model-checks.md"), "utf8");
   assert.deepEqual(parseSetConsistencyBar(decisions), SET_CONSISTENCY_BAR);
   assert.deepEqual(SET_CONSISTENCY_BAR, { maxStdDev: 0.1, maxBelowMedian: 0.2, minSetSize: 5 });
   assert.equal(parseSetConsistencyBar("# Decisions\n"), undefined);

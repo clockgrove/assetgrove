@@ -1,7 +1,7 @@
 /**
  * Ogg Opus renditions (docs/audio.md, "Contract"). Encoding is libopus through
  * `@audio/encode-opus` (MIT): its WebAssembly is libopus (BSD-3-Clause), with no native code
- * (docs/decisions.md). Opus runs at 48 kHz, so a master at another rate is resampled here with the
+ * (docs/decisions/audio.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool). Opus runs at 48 kHz, so a master at another rate is resampled here with the
  * `resample` operation's libsamplerate converter and the package's own resampler passes through.
  * Padding is read back from the bytes written without decoding the audio.
  */

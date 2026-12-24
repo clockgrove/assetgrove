@@ -1,6 +1,6 @@
 /**
  * AAC-LC renditions in an MP4 audio container, `.m4a` (docs/audio.md, "AAC through FFmpeg"). No
- * WebAssembly or JavaScript AAC encoder has a licence this repository can take (docs/decisions.md), so the
+ * WebAssembly or JavaScript AAC encoder has a licence this repository can take (docs/decisions/audio.md#audio-hand-off-contract-and-web-renditions-opus-through-audioencode-opus-aac-through-a-pinned-tool), so the
  * encode is a pinned FFmpeg run in scratch under the developer's approval, the mechanism packs use
  * for Godot (src/extension/tools.ts). The master goes in on standard input and the argv names no
  * per-asset file, so one approval holds for every asset. AAC runs at 48 kHz; a master at another

@@ -173,7 +173,7 @@ export type CornerName = (typeof CORNER_NAMES)[number];
 /**
  * The share of a corner patch's counted pixels that must be one terrain for the corner to be read
  * as that terrain; below it on both sides the corner is mixed (`?`). Set from the labelled synthetic
- * set (test/helpers/corner-set.ts, docs/decisions.md): its correct sheets read every expected corner
+ * set (test/helpers/corner-set.ts, docs/decisions/tiles.md#a-corner-16-sheet-is-held-to-its-table): its correct sheets read every expected corner
  * at a share of 0.875 or more, and its swapped or turned cells read each wrong corner's expected
  * terrain at 0.0625 or less. It sits midway between 0.5, below which a corner could read as both
  * terrains, and 0.875.
