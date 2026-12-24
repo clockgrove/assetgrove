@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
+import { hash } from "node:crypto";
 import test from "node:test";
 import { encodeWav } from "../../src/audio/engine.ts";
 import { checkSpeech, type Context } from "../../src/make.ts";
 
-function line(length = 16000) {
+function line(length = 16000, sampleRate = 16000) {
   const wav = encodeWav({
     name: "line",
-    sampleRate: 16000,
+    sampleRate,
     bitDepth: "16",
     meta: {},
     channels: [Float64Array.from({ length }, (_, i) => (Math.sin(i / 10) * i) / length)],
@@ -16,7 +17,7 @@ function line(length = 16000) {
 const ctx = { capUsd: 0.001, now: () => new Date(0), signal: new AbortController().signal };
 
 test("Make speech context supplies the key and sends only audio and instructions", async () => {
-  const input = line();
+  const input = line(24000, 24000);
   const fetch: typeof globalThis.fetch = async (_, init) => {
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer synthetic");
     assert.equal(String(init?.body).includes(input.script), false);
@@ -41,6 +42,9 @@ test("Make speech context supplies the key and sends only audio and instructions
   });
   const result = await checkSpeech(input, { ...ctx, apiKey: "synthetic", fetch });
   assert.ok(result.ok);
+  const ref = result.provenance?.references[0];
+  assert.equal(ref?.sha256, hash("sha256", input.wav));
+  assert.ok(ref?.sentSha256 && ref.sentSha256 !== ref.sha256);
   assert.equal(result.costUsd, 0.0002);
   assert.equal(result.value.status, "pass");
 });

@@ -141,7 +141,7 @@ async function run<T>(
   ctx: Context,
   refs: readonly Reference[],
   finish: (answer: Answer) => T,
-  rebuiltWav?: Media,
+  audio?: { original: Uint8Array; sent: Media },
 ): Promise<Result<T>> {
   const { signal, capUsd, now, provider } = ctx;
   const call: PreparedCall = { ...request, references: [] };
@@ -160,16 +160,17 @@ async function run<T>(
   const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
   const inputs: Provenance["references"] = [];
   try {
-    if (rebuiltWav) {
-      const sha256 = digest(rebuiltWav.bytes);
+    if (audio) {
+      const sha256 = digest(audio.original);
+      const sentSha256 = digest(audio.sent.bytes);
       inputs.push({
         role: "piece",
-        mediaType: rebuiltWav.mediaType,
+        mediaType: audio.sent.mediaType,
         sha256,
-        sentSha256: undefined,
+        ...(sentSha256 !== sha256 && { sentSha256 }),
       });
-      call.references = [rebuiltWav];
-    } else
+      call.references = [audio.sent];
+    } else {
       call.references = refs.map(({ role, label, mediaType, bytes }) => {
         const type = sniffMediaType(bytes);
         const clean = withoutMetadata(bytes, type);
@@ -186,6 +187,7 @@ async function run<T>(
         });
         return { mediaType: type, bytes: sent };
       });
+    }
   } catch {
     return { ok: false, error: "invalid", costUsd: 0 };
   }
@@ -471,7 +473,7 @@ export async function checkSpeech(
         const transcript = readTranscript(text ?? "");
         return { transcript, ...compare(transcript) };
       },
-      images[0]!,
+      { original: input.wav, sent: images[0]! },
     );
   } catch {
     return invalid;

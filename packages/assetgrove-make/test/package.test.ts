@@ -57,8 +57,9 @@ assert.equal(checked.costUsd,"unknown");
 console.log(manifest.version, result.ok, result.costUsd);
 `,
     );
-    const ran = execFileSync(process.execPath, ["--no-experimental-strip-types", "run.js"], {
+    const ran = execFileSync(process.execPath, ["--no-experimental-strip-types", "--permission", "--allow-fs-read=*", "run.js"], {
       cwd: project,
+      env: {},
       encoding: "utf8",
     });
     assert.equal(ran.trim(), `${manifest.version} true 0.1`);
