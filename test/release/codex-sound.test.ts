@@ -460,14 +460,14 @@ test("Sound speech preserves the requested quiet tail before the next copy", asy
 });
 
 test("Sound speech limits planned masters to the recognition window", async (t) => {
-  const { stage, fetched } = await setup(t, toneWav({ sampleRate: 48000, length: 30 * 48000 }));
+  const { stage, fetched } = await setup(t, toneWav({ sampleRate: 16000, length: 30 * 16000 }));
   const cast = {
     providerId: "studio",
     gateway: "codex-sound",
     modelId: "sound",
     voice: { id: "v1", settings: {} },
   };
-  const line = { cast, transcript: "Hello." };
+  const line = { cast, transcript: "At the limit." };
   for (const spec of [
     { ...line, durationS: 30.1 },
     { ...line, transcript: "hello ".repeat(70) },
