@@ -17,6 +17,16 @@ export function voiceIdOf(request: SpeechRequest) {
   return id;
 }
 
+export function soundSampling({
+  seed,
+  audioGuidance,
+}: Pick<SpeechRequest, "seed" | "audioGuidance">) {
+  return {
+    ...(seed !== undefined && { seed }),
+    ...(audioGuidance !== undefined && { sampling: { audio_guidance: audioGuidance } }),
+  };
+}
+
 export function speechArguments(request: SpeechRequest, voiceId: string) {
   const duration = request.durationS;
   if (!duration) throw new Error("missing Sound speech duration");
@@ -34,13 +44,13 @@ export function speechArguments(request: SpeechRequest, voiceId: string) {
   return {
     voice_id: voiceId,
     seconds,
-    ...(request.seed !== undefined && { seed: request.seed }),
+    ...soundSampling(request),
     transcript,
     ...(description && { caption: { description } }),
   };
 }
 
-export function firstCopy(bytes: Uint8Array, end: number, next: number) {
+export function firstCopy(bytes: Uint8Array, end: number, next: number, line?: string) {
   const item = decodeAudio(bytes);
   const rate = item.sampleRate;
   const from = Math.round(end * rate),
@@ -59,8 +69,12 @@ export function firstCopy(bytes: Uint8Array, end: number, next: number) {
         ),
       );
   }
-  throw new ProviderError("No safe break between Sound copies. Allow more time for the line.", {
-    status: 400,
-    providerCode: "sound_trim",
-  });
+  const suggested = Math.min(15, end + 1).toFixed(1);
+  throw new ProviderError(
+    `No safe break between Sound copies for ${JSON.stringify(line ?? "this line")}. Try durationS ${suggested}.`,
+    {
+      status: 400,
+      providerCode: "sound_trim",
+    },
+  );
 }

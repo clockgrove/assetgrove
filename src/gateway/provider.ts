@@ -177,6 +177,7 @@ export type CallKind =
   "image" | "vision" | "decide" | "model" | "rig" | "animate" | "audio" | "video";
 
 export interface SpeechRequest {
+  audioGuidance?: number;
   durationS?: number;
   seed?: number;
   delivery?: string;
@@ -192,6 +193,7 @@ export interface SpeechRequest {
  * asked for WAV, and core refuses any other result at intake.
  */
 export interface AudioRequest {
+  audioGuidance?: number;
   sections?: import("../audio-parameters.ts").AudioParameters["sections"];
   model: string;
   prompt: string;

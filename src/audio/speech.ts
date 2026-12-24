@@ -17,6 +17,7 @@ import {
   consistentCast,
 } from "../speech.ts";
 import type { AssetSpec } from "../types.ts";
+import { AUDIO_GUIDANCE } from "../audio-parameters.ts";
 import { AUDIO_CHECKS } from "./checks.ts";
 import { decodeAudio, deriveAudio, frameCount, type AudioItem } from "./engine.ts";
 import { masterOf } from "./kinds.ts";
@@ -34,6 +35,7 @@ const line = {
   ...direction,
 };
 const castSchema = z.strictObject({
+  audioGuidance: AUDIO_GUIDANCE.optional(),
   providerId: z.string(),
   gateway: z.enum(["vercel", "openrouter", "cloudflare", "codex-sound"]),
   modelId: z.string(),
@@ -41,7 +43,12 @@ const castSchema = z.strictObject({
   ...history,
 });
 const specSchema = z.union([
-  z.strictObject({ ...base, ...line, voices: z.array(voiceSchema).min(1).max(6) }),
+  z.strictObject({
+    ...base,
+    ...line,
+    audioGuidance: AUDIO_GUIDANCE.optional(),
+    voices: z.array(voiceSchema).min(1).max(6),
+  }),
   z.strictObject({ ...base, ...line, cast: castSchema }),
   z.strictObject({
     ...base,
@@ -78,10 +85,13 @@ function candidates(spec: AssetSpec, route: Route | undefined) {
     if (cast.providerId !== providerId || cast.modelId !== modelId || cast.gateway !== gateway)
       throw new InputError("the cast voice requires its original speech route");
     const { transcript, language, delivery, speaker } = input;
+    if (!route?.codexSound && cast.audioGuidance !== undefined)
+      throw new InputError("audioGuidance requires Codex Sound speech");
     if (!route?.codexSound && (input.durationS !== undefined || parsed.seed !== undefined))
       throw new InputError("durationS and seed require Codex Sound speech");
     const options = {
       ...(route?.codexSound && {
+        ...(cast.audioGuidance !== undefined && { audioGuidance: cast.audioGuidance }),
         durationS:
           input.durationS ??
           Math.ceil(
@@ -123,6 +133,7 @@ function candidates(spec: AssetSpec, route: Route | undefined) {
       gateway,
       modelId,
       voice,
+      ...(parsed.audioGuidance !== undefined && { audioGuidance: parsed.audioGuidance }),
       ...(parsed.language && { auditionedLanguages: [parsed.language] }),
     }),
   ]);

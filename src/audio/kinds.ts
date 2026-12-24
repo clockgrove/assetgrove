@@ -8,7 +8,7 @@
  * loudness to gain to, so it skips `gain` and true peak alone judges it, as the design says.
  */
 import { z } from "zod";
-import { TIMED_SECTIONS } from "../audio-parameters.ts";
+import { AUDIO_GUIDANCE, TIMED_SECTIONS } from "../audio-parameters.ts";
 import { InputError } from "../errors.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
@@ -46,6 +46,7 @@ const brief = z.string().min(1);
 const positive = z.number().finite().positive();
 
 const controls = {
+  audioGuidance: AUDIO_GUIDANCE.optional(),
   seed: z.number().int().nonnegative().optional(),
   timedSections: TIMED_SECTIONS.optional(),
 };
@@ -410,7 +411,11 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
           throw new InputError("Sound needs a duration in tenths of a second up to 180 seconds");
         if (sections?.some((s) => s.end > durationS))
           throw new InputError("Timed sections must fit within the Sound duration");
-      } else if (sections || (field(spec, "seed") !== undefined && !route.supportsSeed))
+      } else if (
+        field(spec, "audioGuidance") !== undefined ||
+        sections ||
+        (field(spec, "seed") !== undefined && !route.supportsSeed)
+      )
         throw new InputError("Choose a route that supports the requested audio controls");
       const model = route.audioModel;
       const name = `${route.provider ?? "?"}:${AUDIO_OPERATION}:${route.model}`;
@@ -506,6 +511,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       const made = await call.audio(AUDIO_OPERATION, prompt, {
         parameters: {
           durationS,
+          audioGuidance: field<number>(spec, "audioGuidance"),
           seed: field<number>(spec, "seed") ?? context.seed,
           ...(route.codexSound && { sections: field(spec, "timedSections") }),
         },

@@ -509,6 +509,8 @@ Sound is available through the installed CLI. The OpenAI API has no Sound endpoi
 
 A turn that ends without calling the tool made nothing, so it is asked again, up to three times. An intent precedes submission. A private receipt under stateDir holds the signed WAV link until the call journal holds the bytes. An unreadable job record or an uncertain submission without a receipt stops recovery because the CLI cannot deduplicate. Core records plan coverage with a null dollar cost. Only dollar charges count toward dollar budgets.
 
+Only Sound takes `audioGuidance` (0 to 5). Key and record it when supplied and send it as `sampling.audio_guidance`. Omission leaves the plugin default intact. Save guidance with the auditioned cast to keep each speaker’s performance consistent.
+
 Timed sections share prompt checks and call keys. To send the exact loop duration, Sound mastering reflects at most one loop of samples. Other routes keep their forward overhang.
 
 ### Codex Sound speech

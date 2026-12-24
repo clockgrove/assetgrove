@@ -142,7 +142,7 @@ Merge this into your developer settings. Keep your existing decisions route for 
 
 For [speech](audio.md#cast-with-codex-sound), use the same provider and model under `routes.speech` with its own output grant.
 
-Before picking, add `roles.audio.outputGrant` according to your plan’s terms ([route entry](#a-route-entry)). Stage again after changing the grant. The route serves `sfx` (`maxDurationS`), `ambience` (`loopS`) and `music` (`durationS` or the loop’s musical length). Use tenths of a second up to 180 seconds. The usual kind limits still apply. A spec can add `"seed":42` and `"timedSections":[{"start":0.2,"end":1,"description":"bell"}]`. No audio inputs, singing or named-artist imitation.
+Before picking, add `roles.audio.outputGrant` according to your plan’s terms ([route entry](#a-route-entry)). Stage again after changing the grant. The route serves `sfx` (`maxDurationS`), `ambience` (`loopS`) and `music` (`durationS` or the loop’s musical length). Use tenths of a second up to 180 seconds. The usual kind limits still apply. A spec can set `audioGuidance` from 0 to 5 to control how closely Sound follows directions. Omit it for Sound’s default. A spec can add `"seed":42` and `"timedSections":[{"start":0.2,"end":1,"description":"bell"}]`. No audio inputs, singing or named-artist imitation.
 
 Run the same stage command after an interrupted download. Recovery needs the original machine’s state and an unexpired link. An unknown submission stops. Check your account before starting another round. Sound adds SynthID and handoff writes Assetgrove’s AI mark.
 

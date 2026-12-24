@@ -9,7 +9,7 @@ import { z } from "zod";
 import { soundEnvironment } from "../env.ts";
 import { ProviderError } from "../errors.ts";
 import { MAX_SPEECH_SECONDS } from "../audio/speech-line.ts";
-import { firstCopy, speechArguments, voiceIdOf } from "./sound-speech.ts";
+import { firstCopy, soundSampling, speechArguments, voiceIdOf } from "./sound-speech.ts";
 import type { AudioRequest, GenerationProvider, SpeechRequest } from "./provider.ts";
 
 // Signed links name a regional file host, such as sdmntpreastus2.oaiusercontent.com.
@@ -334,7 +334,7 @@ async function generate(cwd: string, request: AudioRequest | SpeechRequest) {
   }
   const args = {
     seconds,
-    ...(request.seed !== undefined && { seed: request.seed }),
+    ...soundSampling(request),
     caption: { description: request.prompt },
     ...(request.sections && { sections: request.sections }),
   };
@@ -432,7 +432,7 @@ export function soundProvider(
         async status() {
           return "done";
         },
-        async result(key) {
+        async result(key, request) {
           try {
             const { url, size, codexVersion, pluginVersion, voiceId, trim } = await saved(key);
             if (new URL(url).protocol !== "https:") throw failure("download");
@@ -448,7 +448,7 @@ export function soundProvider(
               },
               audio: {
                 mediaType: "audio/wav",
-                bytes: trim ? firstCopy(bytes, trim.end, trim.next) : bytes,
+                bytes: trim ? firstCopy(bytes, trim.end, trim.next, request.prompt) : bytes,
               },
             };
           } catch (error) {

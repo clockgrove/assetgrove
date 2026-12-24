@@ -106,7 +106,10 @@ export const speakerSchema = z.string().trim().min(1).max(128);
 export const maxLines = 32;
 
 export function consistentCast(
-  lines: readonly { speaker: string; cast: { voice: Voice; modelId?: string; route?: Route } }[],
+  lines: readonly {
+    speaker: string;
+    cast: { voice: Voice; audioGuidance?: number; modelId?: string; route?: Route };
+  }[],
 ) {
   const assigned = new Map<string, string>();
   for (const { speaker, cast } of lines) {
@@ -115,6 +118,7 @@ export function consistentCast(
       cast.route?.gateway,
       cast.voice.id,
       cast.voice.settings.speed ?? 1,
+      cast.audioGuidance,
     ]);
     if (assigned.has(speaker) && assigned.get(speaker) !== id) return false;
     assigned.set(speaker, id);
