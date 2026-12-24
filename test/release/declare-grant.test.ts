@@ -106,7 +106,9 @@ test("declaration-record travels with the affected calls into target provenance"
 test("recorded-grant cannot be widened to permit a commercial pick", async () => {
   const { runDir, declare, pick } = await staged({ ...grant, commercial: false, relabel: false });
   const before = await readFile(join(runDir, "run.json"));
-  assert.equal((await declare()).code, 2);
+  const result = await declare();
+  assert.equal(result.code, 2);
+  assert.equal(JSON.parse(result.stdout).command, "runs declare-grant");
   assert.deepEqual(await readFile(join(runDir, "run.json")), before);
   assert.equal((await pick()).code, 7);
 });
@@ -137,4 +139,16 @@ test("a different model or provider on the operation blocks the role grant", asy
     assert.equal(result.code, 7, result.stderr);
     assert.deepEqual(await readFile(join(runDir, "run.json")), before);
   }
+});
+
+test("a late grant stays fixed when the settings change again", async () => {
+  const { runDir, declare } = await staged();
+  writeSettings({
+    routes: { edit: { ...image, outputGrant: { ...grant, commercial: false, relabel: false } } },
+  });
+  assert.equal((await declare()).code, 0);
+  const before = await readFile(join(runDir, "run.json"));
+  writeSettings({ routes: { edit: image } });
+  assert.equal((await declare()).code, 2);
+  assert.deepEqual(await readFile(join(runDir, "run.json")), before);
 });
