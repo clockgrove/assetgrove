@@ -623,7 +623,9 @@ export async function masterOf(
     const { lead, trail, frames } = silentEdges(decoded);
     const rate = decoded.sampleRate;
     if (lead === frames || (Math.max(lead, trail) / rate) * 1000 <= settings.silenceLimitMs) break;
-    const marginFrames = Math.floor((Math.min(10, settings.silenceLimitMs) * rate) / 1000);
+    let marginFrames = Math.floor((Math.min(10, settings.silenceLimitMs) * rate) / 1000);
+    // Fractional limits can round up when the check converts frames back to ms.
+    if ((marginFrames / rate) * 1000 > settings.silenceLimitMs) marginFrames--;
     const trimmed = await runAudioOperation([decoded], {
       op: "trim-silence",
       params: { marginMs: (marginFrames / rate) * 1000 },
