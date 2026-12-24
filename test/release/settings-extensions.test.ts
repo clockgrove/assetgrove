@@ -12,6 +12,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { createRunContext } from "../../src/commands/context.ts";
+import { redact } from "../../src/redact.ts";
 import { commands } from "../../src/commands/registry.ts";
 import {
   flagProperties,
@@ -231,4 +233,16 @@ test("a confirmed addition keeps an unrelated absent package listed", async () =
   const result = await run(["confirm", asked.error!.confirmation!.id], tty);
   assert.equal(result.exitCode, 0, JSON.stringify(result.error));
   assert.deepEqual(readDoc()["extensions"], ["absent-pack", PACK]);
+});
+
+test("a missing pack keeps its configured provider key redacted", async () => {
+  const keyEnv = "TEST_ABSENT_PACK_TOKEN";
+  const value = "synthetic-absent-pack-value";
+  const env = { ...process.env, [keyEnv]: value };
+  writeSettings({
+    extensions: ["assetgrove-absent-pack"],
+    providers: { paint: { adapter: "absent:paint", keyEnv } },
+  });
+  await createRunContext({ cwd: project, env, log: () => {}, allowMissingPacks: true });
+  assert.equal(redact(value, env), `[redacted:${keyEnv}]`);
 });

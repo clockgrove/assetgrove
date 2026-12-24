@@ -16,7 +16,7 @@ import { loadExtensions } from "../extensions/registry.ts";
 import { routeRequests } from "../gateway/proxy.ts";
 import { createProviders, holdsKey } from "../providers/adapter.ts";
 import { registerKeyEnv } from "../redact.ts";
-import { storeSecretEnv } from "../storage.ts";
+import { configuredKeyEnv } from "../guard.ts";
 import { loadSettings } from "../settings.ts";
 import type { CommandSpec, RunContext } from "./types.ts";
 
@@ -136,6 +136,8 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
     ...(options.target !== undefined && { target: options.target }),
     ...(options.inputs && { inputs: options.inputs }),
   });
+  // Missing packs can leave configured providers without adapters, even on free commands.
+  registerKeyEnv([...configuredKeyEnv(settings), ...STORE_SECRET_VARIABLES]);
   const extensions = await loadExtensions(settings, options.cwd ?? process.cwd(), options.packLog, {
     ...(options.tolerantPacks && { tolerant: true }),
     ...(options.allowMissingPacks && { allowMissing: new Set(settings.extensions) }),
@@ -149,21 +151,12 @@ export async function createRunContext(options: ContextOptions): Promise<RunCont
   // baseURL the adapter does not take) exits 2 settings_invalid before any command runs. When a
   // tolerant load left a pack out, a provider whose adapter that pack may supply is left out too,
   // so the missing pack can be reported before a command asks for that adapter.
-  const configured = createProviders(settings, {
+  createProviders(settings, {
     ...(options.env && { env: options.env }),
     adapters: extensions.adapters,
     ...(extensions.unloaded.length > 0 && { skipUnknownAdapters: true }),
   });
-  // Every key variable in play is redacted from here on, whether or not a guard runs: each
-  // provider's and each adapter's default.
-  registerKeyEnv([
-    ...configured.flatMap((c) => (c.keyEnv !== undefined ? [c.keyEnv] : [])),
-    ...configured.flatMap((c) => c.accountIdEnv ?? []),
-    // Each store's secret and session token: redacted, kept from child processes, tracked.
-    ...storeSecretEnv(settings.storage?.stores),
-    ...STORE_SECRET_VARIABLES,
-    ...extensions.adapters.flatMap((a) => (a.defaultKeyEnv !== undefined ? [a.defaultKeyEnv] : [])),
-  ]);
+  registerKeyEnv(extensions.adapters.flatMap((a) => a.defaultKeyEnv ?? []));
   const prompt = options.prompt;
   return {
     settings,
