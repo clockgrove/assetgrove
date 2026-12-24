@@ -597,7 +597,9 @@ export class Caller {
       );
     };
 
-    let entry = journaling ? journal.readJob(callKey) : undefined;
+    let entry = journaling
+      ? journal.readJob(callKey, jobs.releaseReceipt ? call : undefined)
+      : undefined;
     let reservation: Reservation;
     if (entry !== undefined && entry.failed !== true) {
       // An earlier attempt of this run reserved and journaled this job: adopt both.

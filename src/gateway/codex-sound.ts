@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { isDeepStrictEqual } from "node:util";
@@ -130,14 +130,23 @@ function parseLog(log: string, args: unknown) {
     if (value.type === "error" || value.type === "turn.failed") errors += line;
     if (value.type !== "item.completed" || value.item?.type !== "mcp_tool_call") continue;
     if (value.item.tool !== "sound.generate_audio" || value.item.server !== "codex_apps") continue;
-    if (value.item.status === "failed" || value.item.result?.isError === true) started = false;
-    const parsed = event.safeParse(value);
-    if (!parsed.success) {
-      if (value.item.status !== "failed" && value.item.result?.isError !== true)
-        throw failure("unknown");
-      errors += JSON.stringify(value.item.error ?? value.item.result);
-      continue;
+    if (!isDeepStrictEqual(value.item.arguments, args)) throw failure("unknown");
+    if (value.item.status === "failed" || value.item.result?.isError === true) {
+      // A transport diagnostic is not a provider refusal, even if it mentions a plugin.
+      const refusal = value.item.result?.content;
+      if (Array.isArray(refusal)) {
+        for (const part of refusal) {
+          if (part?.type !== "text" || typeof part.text !== "string") continue;
+          if (/^(?:blocked\b|content_policy_violation\b)/i.test(part.text))
+            throw failure("blocked");
+          if (/^(?:usage limit reached|plan limit reached|quota exceeded)\b/i.test(part.text))
+            throw failure("limit");
+        }
+      }
+      throw failure("unknown");
     }
+    const parsed = event.safeParse(value);
+    if (!parsed.success) throw failure("unknown");
     answers.push(parsed.data.item);
   }
   if (answers.length === 0) {
@@ -168,6 +177,51 @@ function parseLog(log: string, args: unknown) {
   return { url: urls[0], size: wave.size };
 }
 
+const pluginEntry = z.object({
+  pluginId: z.string(),
+  name: z.string().regex(/^(audiogen|sound)$/i),
+  marketplaceName: z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/),
+  version,
+  installed: z.literal(true),
+  enabled: z.literal(true),
+});
+
+async function installedSound(inventory: string) {
+  try {
+    const { installed } = z
+      .object({ installed: z.array(z.unknown()) })
+      .parse(JSON.parse(inventory));
+    for (const value of installed) {
+      const parsed = pluginEntry.safeParse(value);
+      if (!parsed.success) continue;
+      const plugin = parsed.data;
+      if (plugin.pluginId !== `${plugin.name}@${plugin.marketplaceName}`) continue;
+      // App permissions are keyed by connector id, not the plugin's display name.
+      const home = soundEnvironment().CODEX_HOME || join(homedir(), ".codex");
+      const path = join(
+        home,
+        "plugins",
+        "cache",
+        plugin.marketplaceName,
+        plugin.name,
+        plugin.version,
+        ".app.json",
+      );
+      const { apps } = z
+        .object({
+          apps: z.record(z.string(), z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/) })),
+        })
+        .parse(JSON.parse(await readFile(path, "utf8")));
+      const app =
+        apps["sound"] ?? (Object.keys(apps).length === 1 ? Object.values(apps)[0] : undefined);
+      if (app && app.id !== "_default") return { ...plugin, app: app.id };
+    }
+  } catch {
+    // Never echo inventory, paths or plugin configuration.
+  }
+  throw failure("plugin");
+}
+
 async function generate(cwd: string, request: AudioRequest) {
   const seconds = request.durationS;
   if (
@@ -182,21 +236,7 @@ async function generate(cwd: string, request: AudioRequest) {
   const login = await cli(cwd, ["login", "status"]);
   if (!/chatgpt/i.test(login) || /api key|not logged in/i.test(login)) throw failure("login");
   const plugins = await cli(cwd, ["plugin", "list", "--json"]);
-  let list;
-  try {
-    list = JSON.parse(plugins);
-  } catch {
-    throw failure("plugin");
-  }
-
-  const plugin = z
-    .array(z.unknown())
-    .parse(list.plugins ?? list)
-    .map((v) =>
-      z.object({ name: z.string(), version, enabled: z.boolean().optional() }).safeParse(v),
-    )
-    .find((p) => p.success && /^(audiogen|sound)$/i.test(p.data.name) && p.data.enabled !== false);
-  if (!plugin?.success) throw failure("plugin");
+  const plugin = await installedSound(plugins);
   const args = {
     seconds,
     ...(request.seed !== undefined && { seed: request.seed }),
@@ -211,6 +251,19 @@ async function generate(cwd: string, request: AudioRequest) {
       "--sandbox",
       "read-only",
       "--ephemeral",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--strict-config",
+      "-c",
+      `plugins={"${plugin.pluginId}"={enabled=true}}`,
+      "-c",
+      `apps={_default={enabled=false},"${plugin.app}"={enabled=true,default_tools_enabled=false,tools={"sound.generate_audio"={enabled=true}}}}`,
+      "-c",
+      "features.image_generation=false",
+      "-c",
+      "features.view_image=false",
+      "-c",
+      "features.unified_exec=false",
       "-c",
       'forced_login_method="chatgpt"',
       "-c",
@@ -229,7 +282,7 @@ async function generate(cwd: string, request: AudioRequest) {
   return receipt.parse({
     ...parseLog(log, args),
     codexVersion,
-    pluginVersion: plugin.data.version,
+    pluginVersion: plugin.version,
   });
 }
 

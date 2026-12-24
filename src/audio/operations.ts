@@ -411,14 +411,15 @@ function loop(item: AudioItem, params: Record<string, unknown>): AudioOperationR
   const exact = Math.abs(raw - nearest) <= 1e-6 ? nearest : raw;
   const length = Math.floor(exact);
   const residual = exact - length;
-  const crossfade = Math.round(((params["crossfadeMs"] as number) / 1000) * rate);
+  const requestedFade = Math.round(((params["crossfadeMs"] as number) / 1000) * rate);
   const frames = frameCount(item);
   const overhang = frames - length;
   if (overhang < 0)
     throw new InputError(
       `loop: the ${frames} frames are shorter than the ${length}-frame loop; generate the loop length plus an overhang`,
     );
-  const reflect = params["reflectTail"] === true && length >= crossfade;
+  const reflect = params["reflectTail"] === true;
+  const crossfade = reflect ? Math.min(requestedFade, length) : requestedFade;
   if (!reflect && overhang < crossfade)
     throw new InputError(
       `loop: the ${frames} frames hold ${overhang} frames (${fixed(ms(overhang, rate), 1)} ms) ` +

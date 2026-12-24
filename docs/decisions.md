@@ -505,11 +505,11 @@ A record's versions and annotations are ordered by their stamps (`at`, `created`
 
 ### Codex Sound uses one journaled take per candidate
 
-Sound is available through the installed CLI. The OpenAI API has no Sound endpoint. The Codex TypeScript SDK wraps the CLI but does not expose plugin inventory and login status together with generation. Using the installed CLI keeps these checks on the same installation. Node runs the CLI directly and Zod checks the JSON events and resource metadata. Only the matching Sound result supplies a WAV. The child runs read-only in an empty directory with fixed instructions and JSON data.
+Sound is available through the installed CLI. The OpenAI API has no Sound endpoint. The Codex TypeScript SDK wraps the CLI but does not expose plugin inventory and login status together with generation. Using the installed CLI keeps these checks on the same installation. Node runs the CLI directly and Zod checks the JSON events and resource metadata. Only the matching Sound result supplies a WAV. The child runs read-only in an empty directory with fixed instructions and JSON data. It ignores user configuration and rules. Only the installed Sound connector and its generation tool are enabled in the app policy.
 
-An intent precedes submission. A private receipt under stateDir holds the signed WAV link until the call journal holds the bytes. Without a receipt an uncertain job stops because the CLI cannot deduplicate. Core records plan coverage with a null dollar cost. Only dollar charges count toward dollar budgets.
+An intent precedes submission. A private receipt under stateDir holds the signed WAV link until the call journal holds the bytes. An unreadable job record or an uncertain submission without a receipt stops recovery because the CLI cannot deduplicate. Core records plan coverage with a null dollar cost. Only dollar charges count toward dollar budgets.
 
-Timed sections share prompt checks and call keys. To send the exact loop duration, mastering reflects the tail for crossfade samples instead of asking Sound for extra time.
+Timed sections share prompt checks and call keys. To send the exact loop duration, Sound mastering reflects at most one loop of samples. Other routes keep their forward overhang.
 
 ### Billing separates where cost comes from and whether it can be looked up; core decides what is paid
 

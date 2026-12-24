@@ -307,6 +307,7 @@ function recipeOf(
   settings: ResolvedAudioProfile,
   cutS?: number,
   fitFrames?: number,
+  reflectTail = false,
 ): RecipeStep[] {
   const kind = spec.kind as AudioKind;
   const steps: RecipeStep[] = [];
@@ -332,7 +333,7 @@ function recipeOf(
           ...(kind === "ambience"
             ? { seconds: field<number>(spec, "loopS") }
             : { bars: loop!.bars, beatsPerBar: loop!.beatsPerBar, bpm: loop!.bpm }),
-          ...(cutS !== undefined && { reflectTail: true }),
+          ...(reflectTail && { reflectTail }),
           crossfadeMs: crossfade.ms,
           curve: crossfade.curve,
         },
@@ -533,7 +534,14 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         channels: source.channels.length,
         durationS: (source.channels[0]?.length ?? 0) / source.sampleRate,
       };
-      const { output, parameters } = await masterOf(spec, profile, source, cutS, fitFrames);
+      const { output, parameters } = await masterOf(
+        spec,
+        profile,
+        source,
+        cutS,
+        fitFrames,
+        route.codexSound,
+      );
       if (mp3 || input !== undefined)
         output.fields = {
           ...output.fields,
@@ -574,6 +582,7 @@ export async function masterOf(
   source: AudioItem,
   cutS?: number,
   fitFrames?: number,
+  reflectTail = false,
 ): Promise<{ output: MediaOutput; parameters: Record<string, unknown> }> {
   const kind = spec.kind as AudioKind;
   const settings = audioSettings(profile);
@@ -581,7 +590,7 @@ export async function masterOf(
   let items = [source];
   const steps: TransformStep[] = [];
   let refused: string | undefined;
-  for (const step of recipeOf(spec, source, settings, cutS, fitFrames)) {
+  for (const step of recipeOf(spec, source, settings, cutS, fitFrames, reflectTail)) {
     if (step.op === "gain" && kind === "sfx" && underLoudnessWindow(items[0]!)) continue;
     try {
       if (step.op === "gain" && kind === "speech" && underLoudnessWindow(items[0]!)) {

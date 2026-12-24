@@ -46,7 +46,7 @@ import type { Generator, PlannedCall } from "./generators/generator.ts";
 import { loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
 import { candidateNumber, writeContact } from "./contact.ts";
 import type { ContactCandidate } from "./contact.ts";
-import type { Routes } from "./routes.ts";
+import { AUDIO_OPERATION, type Routes } from "./routes.ts";
 import type { CandidateSummary } from "./library/summary.ts";
 import type {
   AssetSpec,
@@ -736,7 +736,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           generated.parameters,
           bible,
           profile,
-          call.records.find((r) => r.sound)?.seed ??
+          call.records.find((r) => r.operation === AUDIO_OPERATION)?.seed ??
             (call.records.some((r) => r.seed !== undefined) ? seed : undefined),
           options.bibleDir,
         );
