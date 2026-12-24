@@ -64,7 +64,7 @@ async function setup(t: TestContext) {
     return new Response(Buffer.from(wav));
   });
   writeSettings({
-    providers: { studio: { adapter: "codex-sound" } },
+    providers: { scripted: {}, studio: { adapter: "codex-sound" } },
     roles: {
       audio: {
         provider: "studio",

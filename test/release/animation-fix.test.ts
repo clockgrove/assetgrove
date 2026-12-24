@@ -190,7 +190,7 @@ test("provenance records the call, the fix and the frame transform", async () =>
   assert.ok(record.seed !== undefined);
   assert.deepEqual(p.requestIds, ["a", record.requestId, scaleRecord?.requestId]);
   assert.deepEqual(p.models, ["m", record.model, scaleRecord?.model]);
-  assert.equal(p.costUsd!, 0.3 + record.costUsd! + (scaleRecord?.costUsd! ?? 0));
+  assert.equal(p.costUsd, 0.3 + record.costUsd! + (scaleRecord?.costUsd ?? 0));
   assert.equal(p.fixes?.[0]?.scale?.chosen, "area");
   assert.equal(p.fixes?.[0]?.scale?.decision?.requestId, scaleRecord?.requestId);
   assert.equal(p.digitalSourceType, DIGITAL_SOURCE_TYPES.composite);

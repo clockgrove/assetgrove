@@ -43,7 +43,7 @@ for (const { row, route: plan, imageSize, sent } of geminiRows) {
     assert.equal(record.costSource, "provider");
     // Settled at or under the call's own reservation, so it leaves no spend hold.
     assert.equal(reserved.length, 1);
-    assert.ok(record.costUsd! <= reserved[0]!, `cost ${record.costUsd!} within ${reserved[0]}`);
+    assert.ok(record.costUsd! <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
     if (row.operation === "sheet")
       for (const term of ["input", "output", "reasoning"] as const)
         assert.equal(typeof record.tokens?.[term], "number", `${term} tokens recorded`);
