@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { resolve } from "node:path";
 import { decodeAudio, frameCount } from "../audio/engine.ts";
 import { mixGroup, voiceGroupSchema } from "../audio/group.ts";
@@ -82,15 +83,21 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
 }
 
 export async function prepareGroup(
-  spec: Record<string, unknown>,
+  spec: unknown,
   path: string,
   bytes: Uint8Array,
   dir: string,
   profile: TargetProfile,
 ) {
-  const parsed = voiceGroupSchema.safeParse(spec["voiceGroup"]);
+  const parsed = z
+    .object({
+      voiceGroup: voiceGroupSchema,
+      seed: z.number().int().nonnegative().default(0),
+      maxDurationS: z.number().positive().max(30),
+    })
+    .safeParse(spec);
   if (!parsed.success) throw new InputError(`Invalid voiceGroup: ${parsed.error.message}`);
-  const group = parsed.data;
+  const { voiceGroup: group, seed, maxDurationS } = parsed.data;
   const settings = audioSettings(profile);
   if (settings.sampleRate > 192000)
     throw new InputError("Voice groups support sample rates up to 192 kHz");
@@ -121,14 +128,13 @@ export async function prepareGroup(
     }),
     ...(credits.length && { attribution: credits.join("; ") }),
   };
-  const seed = typeof spec["seed"] === "number" ? spec["seed"] : 0;
   const { item, voices } = await mixGroup(
     group,
     picked.map((t) => t.item),
     settings.sampleRate,
     settings.channels.sfx === "stereo",
     seed,
-    typeof spec["maxDurationS"] === "number" ? spec["maxDurationS"] : undefined,
+    maxDurationS,
   );
   return {
     item,

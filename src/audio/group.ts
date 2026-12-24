@@ -78,19 +78,18 @@ export function voicePlan(group: Group, rate: number, frames: number, seed = 0) 
 }
 
 /** SoundTouch compensates tempo internally. Flush its overlap windows with silence. */
-export function shiftPitch(samples: Float64Array, rate: number, pitch: number, pace = 1) {
-  if (pitch === 1 && pace === 1) return samples;
+export function shiftPitch(samples: Float64Array, rate: number, pitch: number) {
+  if (pitch === 1) return samples;
   const processor = new SoundTouch({ sampleRate: rate });
   processor.pitch = pitch;
-  processor.tempo = pace;
-  const length = Math.ceil(samples.length / pace);
   const stereo = new Float32Array(2 * (samples.length + rate));
   for (let i = 0; i < samples.length; i++) stereo[2 * i] = stereo[2 * i + 1] = samples[i]!;
   processor.inputBuffer.putSamples(stereo);
   processor.process();
-  if (processor.outputBuffer.frameCount < length) throw new InputError("Incomplete pitch shift");
-  processor.outputBuffer.extract(stereo, 0, length);
-  return samples.subarray(0, length).map((_, i) => stereo[2 * i]!);
+  if (processor.outputBuffer.frameCount < samples.length)
+    throw new InputError("Incomplete pitch shift");
+  processor.outputBuffer.extract(stereo, 0, samples.length);
+  return samples.map((_, i) => stereo[2 * i]!);
 }
 
 function addVoice(
@@ -146,16 +145,28 @@ export async function mixGroup(
     const banks = takes.map((take) => splitEvents(take, rate));
     const random = randomStream(seed);
     let work = 0;
+    let coveredEnd = false;
     for (const voice of voices) {
       const bank = banks[voice.take]!;
-      for (const hit of eventPlan(
-        group.events,
-        bank.length,
-        rate,
-        frames,
-        voice.delayFrames,
-        random,
-      )) {
+      const hits = [
+        ...eventPlan(group.events, bank.length, rate, frames, voice.delayFrames, random),
+      ];
+      const last = hits.at(-1)!;
+      const length = Math.ceil(bank[last.index]!.length / (voice.pitch * last.pitch));
+      // Let one final impact ring out at the boundary when its cadence permits it.
+      const previous = hits.at(-2);
+      if (!coveredEnd && previous) {
+        const gap = frames - length - previous.start;
+        const before = hits.at(-3);
+        if (
+          gap >= group.events.minGapS * rate &&
+          gap <= group.events.maxGapS * rate &&
+          (!before || gap !== previous.start - before.start)
+        )
+          last.start = frames - length;
+      }
+      coveredEnd ||= last.start + length >= frames;
+      for (const hit of hits) {
         const samples = bank[hit.index]!;
         const speed = voice.pitch * hit.pitch;
         work += Math.min(frames - hit.start, Math.ceil(samples.length / speed));
@@ -166,8 +177,10 @@ export async function mixGroup(
     }
   } else {
     for (const voice of voices) {
-      const shifted = shiftPitch(takes[voice.take]!, rate, voice.pitch, voice.pace);
-      addVoice(channels, shifted, voice.delayFrames, voice.pan, voice.gain);
+      const pace = voice.pace ?? 1;
+      // Compensate for the pitch increase from playing the whole waveform faster.
+      const shifted = shiftPitch(takes[voice.take]!, rate, voice.pitch / pace);
+      addVoice(channels, shifted, voice.delayFrames, voice.pan, voice.gain, pace);
     }
   }
   // Keep even a sub-400 ms effect (no loudness window) inside PCM range.
