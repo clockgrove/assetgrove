@@ -510,11 +510,15 @@ test("Sound speech takes a voice ID, not a name", async () => {
 });
 
 test("Sound asks again when Codex ends a turn without its tool", async (t) => {
-  const { stage, requests, mode } = await setup(t);
+  const { requests, mode } = await setup(t);
   await writeFile(mode, "no-tool");
-  const r = await stage({ kind: "sfx", maxDurationS: 1.1 });
-  assert.notEqual(r.code, 0);
-  assert.match(r.stdout + r.stderr, /Nothing was made/);
+  await assert.rejects(
+    soundProvider("studio", stateDir, fetch).jobs!.audio!.submit(
+      { model: "sound", prompt: brief, durationS: 1 },
+      { key: jobKey("run", "no-tool", 1) },
+    ),
+    { providerCode: "sound_unavailable" },
+  );
   assert.equal((await requests()).length, 3);
 });
 test("Sound needs the installed plugin", async (t) => {
