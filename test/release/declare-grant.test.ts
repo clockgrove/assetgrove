@@ -38,7 +38,7 @@ async function staged(outputGrant?: OutputGrant) {
   });
   const candidate = run.candidates[0]!;
   assert.ok(candidate.provenance.calls.some((c) => c.route === route));
-  writeSettings({ roles: { image } });
+  writeSettings({ roles: { edit: image } });
   const declare = () =>
     cli(["runs", "declare-grant", runDir, "--route", route, "--by", "Example", "--json"]);
   const pick = () =>
@@ -95,7 +95,7 @@ test("declaration-record travels with the affected calls into target provenance"
               afterCall: true,
               by: "Example",
               at,
-              source: "roles.image.outputGrant",
+              source: "roles.edit.outputGrant",
             },
           }
         : call,
@@ -128,7 +128,11 @@ test("a different model or provider on the operation blocks the role grant", asy
     { ...image, model: "other" },
     { ...image, provider: "other" },
   ]) {
-    writeSettings({ roles: { image }, routes: { edit: override } });
+    writeSettings({
+      providers: { scripted: {}, other: { adapter: "scripted" } },
+      roles: { edit: image },
+      routes: { edit: override },
+    });
     const result = await declare();
     assert.equal(result.code, 7, result.stderr);
     assert.deepEqual(await readFile(join(runDir, "run.json")), before);
