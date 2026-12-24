@@ -2,14 +2,7 @@ import { SoundTouch } from "@soundtouchjs/core";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { type AudioItem, frameCount } from "./engine.ts";
-import {
-  coverPauses,
-  eventPlan,
-  eventSchema,
-  gapBounds,
-  randomStream,
-  splitEvents,
-} from "./events.ts";
+import { coverPauses, eventPlan, eventSchema, randomStream, splitEvents } from "./events.ts";
 import { mono, resampleChannels } from "./operations.ts";
 
 export const voiceGroupSchema = z
@@ -151,36 +144,25 @@ export async function mixGroup(
     const banks = takes.map((take) => splitEvents(take, rate));
     const random = randomStream(seed);
     let work = 0;
-    let coveredEnd = false;
     const settings = group.events;
     const parts = voices.map((voice) => {
       const bank = banks[voice.take]!;
       const hits = [
-        ...eventPlan(settings, bank.length, rate, frames, voice.delayFrames, random),
+        ...eventPlan(settings, bank.length, rate, frames, voice.delayFrames, random, true),
       ].map((hit) => ({
         ...hit,
         length: Math.ceil(bank[hit.index]!.length / (voice.pitch * hit.pitch)),
       }));
-      const last = hits.at(-1)!;
-      const { length } = last;
-      // Let one final impact ring out at the boundary when its cadence permits it.
-      const previous = hits.at(-2);
-      if (!coveredEnd && previous) {
-        const gap = frames - length - previous.start;
-        const before = hits.at(-3);
-        const { min, max } = gapBounds(last.pace, settings.variation);
-        if (gap >= min && gap <= max && (!before || gap !== previous.start - before.start))
-          last.start = frames - length;
-      }
-      coveredEnd ||= last.start + length >= frames;
       return { voice, bank, hits };
     });
     coverPauses(
       parts.map((part) => part.hits),
       settings.variation,
+      frames,
     );
     for (const { voice, bank, hits } of parts) {
       for (const hit of hits) {
+        if (hit.start >= frames) break;
         const samples = bank[hit.index]!;
         const speed = voice.pitch * hit.pitch;
         work += Math.min(frames - hit.start, hit.length);

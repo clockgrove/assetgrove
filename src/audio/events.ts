@@ -26,17 +26,18 @@ function power(samples: Float64Array) {
   return sum / samples.length;
 }
 
-// A single pebble can dominate a block. Take the median of three before
+// A single pebble can dominate a block. Take the median of five before
 // smoothing so neither a click nor a momentary dip defines an impact.
 function envelope(samples: Float64Array, block: number) {
   const levels = Array.from({ length: Math.ceil(samples.length / block) }, (_, i) =>
     power(samples.subarray(i * block, (i + 1) * block)),
   );
-  const robust = levels.map((x, i) => {
-    const a = levels[i - 1] ?? x;
-    const b = levels[i + 1] ?? x;
-    return Math.max(Math.min(a, b), Math.min(x, Math.max(a, b)));
-  });
+  const robust = levels.map(
+    (x, i) =>
+      [levels[i - 2] ?? 0, levels[i - 1] ?? 0, x, levels[i + 1] ?? 0, levels[i + 2] ?? 0].sort(
+        (a, b) => a - b,
+      )[2]!,
+  );
   return robust.map((x, i) => (robust[i - 1] ?? x) + 2 * x + (robust[i + 1] ?? x));
 }
 
@@ -92,7 +93,7 @@ export function splitEvents(samples: Float64Array, rate: number) {
   });
 }
 
-export function gapBounds(pace: number, variation = 1) {
+function gapBounds(pace: number, variation = 1) {
   return {
     min: Math.max(1, Math.round(pace * (1 - 0.5 * variation))),
     max: Math.round(pace * (1 + 1.5 * variation)),
@@ -106,17 +107,20 @@ export function* eventPlan(
   frames: number,
   start: number,
   random: () => number,
+  // Keep one extra candidate to cover a shared pause near the end.
+  lookAhead = false,
 ) {
   const pace = rate * (gaps.minGapS + random() * (gaps.maxGapS - gaps.minGapS));
   const variation = gaps.variation ?? 1;
   const { min, max } = gapBounds(pace, variation);
   let previous = -1;
   let lastGap = -1;
-  while (start < frames) {
+  while (start < frames || lookAhead) {
     // Draw from all indices except the preceding one, without retries.
     let index = Math.floor(random() * (previous < 0 ? count : count - 1));
     if (previous >= 0 && index >= previous) index++;
     yield { start, index, pace, pitch: 0.96 + random() * 0.08, gain: 0.85 + random() * 0.3 };
+    if (start >= frames) return;
     previous = index;
     // Squaring favours shorter gaps, offsetting the longer side and rare pauses.
     const offset = random() < 0.04 ? 1 + random() * 0.5 : 1.4 * random() ** 2 - 0.5;
@@ -131,10 +135,10 @@ type Impact = { start: number; length: number; pace: number };
 
 // Merge the timelines in order. When everyone's resting, bring one pending
 // step forward only as far as both its neighbouring intervals allow.
-export function coverPauses(parts: Impact[][], variation: number) {
+export function coverPauses(parts: Impact[][], variation: number, frames: number) {
   const pending = parts.map((hits) => ({ hits, index: 0 }));
   let covered = 0;
-  while (pending.length) {
+  while (pending.length && covered < frames) {
     let first = pending[0]!;
     for (const part of pending) {
       if (part.hits[part.index]!.start < first.hits[first.index]!.start) first = part;
@@ -145,12 +149,12 @@ export function coverPauses(parts: Impact[][], variation: number) {
         const hit = hits[index]!;
         const previous = hits[index - 1];
         const next = hits[index + 1];
-        if (!previous || !next) continue;
+        if (!previous) continue;
         const { min, max } = gapBounds(hit.pace, variation);
         const start = Math.max(
           covered - Math.floor(hit.length / 5),
           previous.start + min,
-          next.start - max,
+          next && next.start < frames ? next.start - max : 0,
         );
         if (start > covered) continue;
         hit.start = start;

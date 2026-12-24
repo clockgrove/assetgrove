@@ -156,12 +156,14 @@ test("voiceGroup balances steps and maintains coverage after the first second", 
   for (const hit of splitEvents(gravel(), rate)) assert.ok(Math.abs(rms(hit) - 0.1) < 1e-8);
   const group = voiceGroupSchema.parse({ voices: 14, lead: false, delayMs: 600, events: walking });
   const source = { ...decodeAudio(toneWav()), sampleRate: rate, channels: [gravel()] };
-  const { item } = await mixGroup(group, [source], rate, true, 42, 8);
-  for (let i = rate; i < 8 * rate; i += 500)
-    assert.ok(
-      item.channels.some((c) => rms(c.subarray(i, i + 500)) > 0.001),
-      String(i),
-    );
+  for (const seed of [0, 12, 27, 42]) {
+    const { item } = await mixGroup(group, [source], rate, true, seed, 8);
+    for (let i = rate; i < 8 * rate; i += 500)
+      assert.ok(
+        item.channels.some((c) => rms(c.subarray(i, i + 500)) > 0.001),
+        JSON.stringify({ seed, i }),
+      );
+  }
 });
 
 test("voiceGroup varies gaps around each personal pace", async () => {
@@ -192,6 +194,13 @@ test("voiceGroup controls gap spread and occasionally pauses", async () => {
   const pauses = gaps.filter((g) => g > 2);
   assert.ok(pauses.length > 0 && pauses.length < gaps.length / 10);
   assert.ok(ratios(0.1).every((g) => g >= 0.949 && g <= 1.151));
+});
+
+test("voiceGroup ignores isolated grains across analysis blocks", async () => {
+  const { splitEvents } = await import("../../src/audio/events.ts");
+  const samples = new Float64Array(rate).fill(0.001);
+  for (const i of [0, 1990, 4990, 9990]) samples.fill(0.8, i, i + 80);
+  assert.throws(() => splitEvents(samples, rate), InputError);
 });
 
 test("voiceGroup refuses continuous recordings", async () => {

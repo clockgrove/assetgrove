@@ -1484,7 +1484,7 @@ SoundTouchJS core (MPL-2.0) shifts pitch offline, compensating for the playback 
 
 ### Groups of separate events
 
-Only explicitly selected SFX can be sliced. Speech needs word order. Cut at valleys in smoothed short-term power relative to both neighbouring peaks so grit and unequal levels leave steps whole. Fade 5 ms at each edge and match RMS before gain changes. Each walker draws a nominal pace in range. Variation spreads intervals around it with occasional pauses to avoid a beat. Each member skips its previous event and varies playback rate and level until the requested SFX duration. Linear interpolation changes pitch and duration together to preserve short attacks. A 50 ms minimum nominal interval bounds scheduling and overlapping playback counts against the voice frame limit.
+Only explicitly selected SFX can be sliced. Speech needs word order. Cut at valleys in smoothed short-term power relative to both neighbouring peaks so grit and unequal levels leave steps whole. Fade 5 ms at each edge and match RMS before gain changes. Each walker draws a nominal pace in range. Variation spreads intervals around it with occasional pauses to avoid a beat. When everyone pauses, the mixer can advance a step within its timing limits, looking one step past the end. Each member skips its previous event and varies playback rate and level until the requested SFX duration. Linear interpolation changes pitch and duration together to preserve short attacks. A 50 ms minimum nominal interval bounds scheduling and overlapping playback counts against the voice frame limit.
 
 ### Local audio scenes
 
