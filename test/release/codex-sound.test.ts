@@ -633,7 +633,9 @@ test("Sound cast guidance survives pick and directs later lines", async (t) => {
 });
 
 test("Sound trim advice identifies the transcript and a longer duration", async (t) => {
-  const { stage } = await setup(t, toneWav({ sampleRate: 16000, length: 30 * 16000 }));
+  const { firstCopy } = await import("../../src/gateway/sound-speech.ts");
+  const audio = toneWav({ sampleRate: 16000, length: 30 * 16000 });
+  const { stage } = await setup(t, audio);
   const transcript = "Hello.";
   const r = await stage({
     kind: "speech",
@@ -645,5 +647,8 @@ test("Sound trim advice identifies the transcript and a longer duration", async 
   assert.notEqual(r.code, 0);
   const diagnostic = r.stdout + r.stderr;
   assert.ok(diagnostic.includes(transcript), diagnostic);
-  assert.ok(diagnostic.includes("durationS 5.0"), diagnostic);
+  assert.throws(() => firstCopy(audio, 4, 5, transcript), {
+    providerCode: "sound_trim",
+    suggestedDurationS: 5,
+  });
 });

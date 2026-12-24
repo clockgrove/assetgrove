@@ -50,6 +50,19 @@ export function speechArguments(request: SpeechRequest, voiceId: string) {
   };
 }
 
+class SoundTrimError extends ProviderError {
+  readonly suggestedDurationS: number;
+
+  constructor(line: string, end: number) {
+    const suggested = Math.min(15, end + 1).toFixed(1);
+    super(
+      `No safe break between Sound copies for ${JSON.stringify(line)}. Try durationS ${suggested}.`,
+      { status: 400, providerCode: "sound_trim" },
+    );
+    this.suggestedDurationS = Number(suggested);
+  }
+}
+
 export function firstCopy(bytes: Uint8Array, end: number, next: number, line?: string) {
   const item = decodeAudio(bytes);
   const rate = item.sampleRate;
@@ -69,12 +82,5 @@ export function firstCopy(bytes: Uint8Array, end: number, next: number, line?: s
         ),
       );
   }
-  const suggested = Math.min(15, end + 1).toFixed(1);
-  throw new ProviderError(
-    `No safe break between Sound copies for ${JSON.stringify(line ?? "this line")}. Try durationS ${suggested}.`,
-    {
-      status: 400,
-      providerCode: "sound_trim",
-    },
-  );
+  throw new SoundTrimError(line ?? "this line", end);
 }
