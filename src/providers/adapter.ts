@@ -552,7 +552,7 @@ const soundAdapter: ProviderAdapter = {
   capabilities: ["audio", "speech"],
   fixedHosts: SOUND_HOSTS,
   endpointFromSettings: false,
-  audioParameters: ["durationS", "seed", "sections"],
+  audioParameters: ["durationS", "seed", "sections", "audioGuidance"],
   modelRoutes: {
     sound: {
       model: "sound",

@@ -74,6 +74,15 @@ function scripted(
 
 const wav = () => ({ audio: { mediaType: "audio/wav", bytes: WAV } });
 
+test("Sound guidance is refused before calling another audio provider", async () => {
+  const { caller, calls } = scripted(wav);
+  await assert.rejects(
+    () => caller.audio("audio", "a door", { parameters: { audioGuidance: 0 } }),
+    RouteUnavailableError,
+  );
+  assert.deepEqual(calls, []);
+});
+
 test("call.audio takes only durationS, seed and promptInfluence, and refuses any other key by name", async () => {
   const { caller, calls } = scripted(wav);
   for (const key of ["loop", "size", "outputFormat"]) {

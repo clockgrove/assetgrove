@@ -37,6 +37,12 @@ Use the same stage command with a speech spec containing `assetId` and `lines` i
 
 Configure [Codex Sound](settings.md#codex-sound) and set `routes.speech` to `{"provider":"studio","model":"sound"}` with your output grant. This route uses the CLI. Ask Codex to list the Sound voices, then audition by ID with `"voices":[{"id":"voice_vc_…","settings":{}}]`. A voice you saved in your ChatGPT account works the same way. Speed is fixed at 1. Assetgrove never creates or saves a voice in your account.
 
+On an audition, set `"audioGuidance": 3` to steer Sound toward the directions. Values range from 0 to 5. Omit it for Sound’s default. The cast keeps this setting for later lines and scenes.
+
+### Direct a creature
+
+Describe its body and the noises it makes in `delivery`. Try “A tiny lizard with a puffed throat, bright chirps between words and a dry hiss at the end.” Give the words and noises enough room in `durationS`, without stretching a short line over a long pause. Avoid “slow” unless you want slow speech.
+
 Use `delivery` for directions and `transcript` for the exact words. Optionally set a spec `seed` and a per-line `durationS` in tenths of a second. Stage estimates omitted durations from word and character counts. Keep the whole line or scene within 30 seconds for recognition. Below 15 seconds Sound repeats the line in 30 seconds. If there is no quiet break after the first copy, allow more time. Use the [spoken-line check](speech-check.md) on the master.
 
 ## Contract

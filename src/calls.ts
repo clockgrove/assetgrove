@@ -1035,6 +1035,7 @@ export class Caller {
     prompt: string,
     requested: import("./make.ts").Voice,
     options: {
+      audioGuidance?: number;
       delivery?: string;
       language?: string;
       durationS?: number;
@@ -1043,12 +1044,17 @@ export class Caller {
   ): Promise<ImageInput & { voiceId?: string; speechMarks?: import("./make.ts").SpeechMarks }> {
     const route = this.route("speech");
     const voice = voiceSchema.parse(requested);
-    const { delivery, language } = options;
+    const { delivery, language, audioGuidance } = options;
+    if (audioGuidance !== undefined) {
+      checkAudioParameters({ audioGuidance }, "speech");
+      if (!route.codexSound) throw new InputError("audioGuidance requires Codex Sound speech");
+    }
     if (delivery && this.provider instanceof ProviderSet)
       this.provider.checkPrompt(delivery, "speech");
     const parameters = {
       voice,
       ...(route.codexSound && {
+        ...(audioGuidance !== undefined && { audioGuidance }),
         durationS: options.durationS,
         seed: options.seed,
       }),
@@ -1079,8 +1085,7 @@ export class Caller {
   }
 
   /**
-   * One audio generation (docs/extensions.md): the closed parameter set (`durationS`, `seed`,
-   * `promptInfluence`), any other key refused by name; `seed` sent only on a route that has one,
+   * One audio generation (docs/extensions.md): the closed AudioParameters set, any other key refused by name; `seed` sent only on a route that has one,
    * and each other parameter only to an adapter that maps it, refused before any spend otherwise.
    * The prompt policy covers the prompt. A route with an audio model's limits (`Route.audioModel`)
    * refuses a duration outside them before any reservation. The result must be a WAV or an MP3,
@@ -1112,7 +1117,9 @@ export class Caller {
       supported = served.provider.audioParameters;
       adapter = served.provider.billing.adapter;
     }
-    for (const name of ["durationS", "promptInfluence", "sections"] as const)
+    if (given.audioGuidance !== undefined && !route.codexSound)
+      throw new RouteUnavailableError(operation, "audioGuidance requires Codex Sound");
+    for (const name of ["durationS", "promptInfluence", "sections", "audioGuidance"] as const)
       if (given[name] !== undefined && !(supported ?? []).includes(name))
         throw new RouteUnavailableError(
           operation,
@@ -1143,6 +1150,7 @@ export class Caller {
     }
     const sendSeed = route.supportsSeed ? given.seed : undefined;
     const sent: AudioParameters = {
+      ...(given.audioGuidance !== undefined && { audioGuidance: given.audioGuidance }),
       ...(given.sections && { sections: given.sections }),
       ...(given.durationS !== undefined && { durationS: given.durationS }),
       ...(sendSeed !== undefined && { seed: sendSeed }),
@@ -1164,6 +1172,7 @@ export class Caller {
         audioRequest({
           model: r.model,
           prompt,
+          audioGuidance: sent.audioGuidance,
           sections: sent.sections,
           durationS: sent.durationS,
           seed: sendSeed,

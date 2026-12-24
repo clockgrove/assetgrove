@@ -1,7 +1,7 @@
 /**
  * The typed parameters of an audio call (docs/extensions.md, "Audio calls"): a closed set. A kind
- * passes `durationS`, `seed`, `promptInfluence` and `sections`, and nothing else reaches a provider: any other
- * key is refused by name before anything is looked up, reserved or sent.
+ * passes only the parameters in AUDIO_PARAMETERS. Any other key is refused by name before
+ * anything is looked up, reserved or sent.
  */
 import { z } from "zod";
 import { InputError } from "./errors.ts";
@@ -19,7 +19,15 @@ export const TIMED_SECTIONS = z
   )
   .min(1);
 
-export const AUDIO_PARAMETERS = ["durationS", "seed", "promptInfluence", "sections"] as const;
+export const AUDIO_GUIDANCE = z.number().min(0).max(5);
+
+export const AUDIO_PARAMETERS = [
+  "durationS",
+  "seed",
+  "promptInfluence",
+  "sections",
+  "audioGuidance",
+] as const;
 
 export type AudioParameterName = (typeof AUDIO_PARAMETERS)[number];
 
@@ -27,6 +35,7 @@ export type AudioParameterName = (typeof AUDIO_PARAMETERS)[number];
 export interface AudioParameters {
   /** The requested duration in seconds, above 0. */
   durationS?: number;
+  audioGuidance?: number;
   sections?: z.infer<typeof TIMED_SECTIONS>;
   /** A whole number at or above 0; sent only on a route that has a seed. */
   seed?: number;
@@ -57,6 +66,11 @@ export function checkAudioParameters(parameters: unknown, operation: string): Au
       if (typeof value !== "number" || !Number.isFinite(value) || value <= 0)
         throw new InputError(`${what}: durationS must be a number of seconds above 0`);
       checked.durationS = value;
+    } else if (name === "audioGuidance") {
+      const parsed = AUDIO_GUIDANCE.safeParse(value);
+      if (!parsed.success)
+        throw new InputError(`${what}: audioGuidance must be a number from 0 to 5`);
+      checked.audioGuidance = parsed.data;
     } else if (name === "sections") {
       const parsed = TIMED_SECTIONS.safeParse(value);
       if (!parsed.success) throw new InputError("Invalid timed audio sections");

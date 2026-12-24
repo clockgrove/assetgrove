@@ -58,7 +58,10 @@ async function setup(t: TestContext, speechWav?: Uint8Array) {
  if(instruction.includes('sound.extend_audio')){
  const events=fs.readFileSync(${JSON.stringify(join(import.meta.dirname, "../fixtures/codex-speech.jsonl"))},"utf8").trim().split(/\\r?\\n/).map(line=>JSON.parse(line));
  const sent=JSON.parse(data);
- for(const event of events.filter(e=>e.item.arguments.transcript?.[0].text===sent.transcript?.[0].text))console.log(JSON.stringify(event)+"\\r");
+ for(const event of events.filter(e=>e.item.arguments.transcript?.[0].text===sent.transcript?.[0].text)){
+ if(sent.sampling)event.item.arguments.sampling=sent.sampling;
+ console.log(JSON.stringify(event)+"\\r");
+ }
  return;
  }
  const events=fs.readFileSync(${JSON.stringify(join(import.meta.dirname, "../fixtures/codex-sound.jsonl"))},"utf8").trim().split(/\\r?\\n/).map(line=>JSON.parse(line));
@@ -68,6 +71,7 @@ async function setup(t: TestContext, speechWav?: Uint8Array) {
  const calls=events.filter(e=>e.item?.type==="mcp_tool_call");
  const pair=calls.filter(e=>e.item.arguments.caption.description===argsSent.caption.description);
  const [start,end]=mode==="blocked"?calls.slice(-2):pair.length?pair:calls;
+ if(argsSent.sampling)for(const event of [start,end])event.item.arguments.sampling=argsSent.sampling;
  if(mode==="wrong-server")end.item.server="unrelated";
  if(mode==="wrong-arguments")end.item.arguments={...argsSent,seconds:17};
  if(mode==="interrupted"||mode==="timeout"){
@@ -532,4 +536,119 @@ test("Sound needs the installed plugin", async (t) => {
     { providerCode: "sound_plugin" },
   );
   assert.deepEqual(await requests(), []);
+});
+
+test("Sound audio guidance reaches effects, ambience and music", async (t) => {
+  const { stage, requests } = await setup(t);
+  for (const spec of [
+    { kind: "sfx", maxDurationS: 1.1, audioGuidance: 0 },
+    { kind: "ambience", loopS: 1.1, audioGuidance: 2.5 },
+    { kind: "music", form: "track", durationS: 1.1, audioGuidance: 5 },
+  ]) {
+    const r = await stage(spec);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.deepEqual((await requests()).at(-1).data.sampling, {
+      audio_guidance: spec.audioGuidance,
+    });
+  }
+});
+
+test("Sound guidance keys distinguish zero from omission and record the value", async (t) => {
+  const { stage, requests } = await setup(t);
+  const spec = { kind: "sfx", maxDurationS: 1.1 };
+  for (const audioGuidance of [-0.1, 5.1])
+    assert.equal((await stage({ ...spec, audioGuidance })).code, 2);
+  assert.deepEqual(await requests(), []);
+  const keys = new Set<string>();
+  for (const audioGuidance of [undefined, 0, 3]) {
+    const r = await stage({ ...spec, audioGuidance });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    const run = JSON.parse(r.stdout);
+    assert.equal(run.candidates[0].provenance.calls[0].parameters.audioGuidance, audioGuidance);
+    const dir = join(run.runDir, "calls");
+    const files = await readdir(dir);
+    const records = await Promise.all(
+      files
+        .filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
+        .map(async (name) => JSON.parse(await readFile(join(dir, name), "utf8"))),
+    );
+    const entry = records.find(
+      (e) =>
+        e.record.route === "studio:audio:sound" &&
+        e.record.parameters.audioGuidance === audioGuidance,
+    );
+    assert.ok(entry);
+    keys.add(entry.callKey);
+  }
+  assert.equal(keys.size, 3);
+});
+
+test("Sound cast guidance survives pick and directs later lines", async (t) => {
+  const rate = 16000;
+  const audio = decodeAudio(toneWav({ sampleRate: rate, length: 30 * rate }));
+  for (const channel of audio.channels) channel.fill(0, 3 * rate, 5 * rate);
+  const { p, stage, requests } = await setup(t, encodeWav(audio));
+  const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
+  profile.manifest.cast = "{{output.cast}}";
+  await writeFile(p.profilePath, JSON.stringify(profile));
+  const direction = { durationS: 4, delivery: "Quietly" };
+  const audition = await stage({
+    kind: "speech",
+    ...direction,
+    audioGuidance: 3,
+    transcript: "Open  door.\nNow!",
+    voices: [{ id: "voice_vc_1", settings: {} }],
+  });
+  assert.equal(audition.code, 0, audition.stdout + audition.stderr);
+  const run = JSON.parse(audition.stdout);
+  assert.equal(run.candidates[0].provenance.calls[0].parameters.audioGuidance, 3);
+  const pick = await cli(
+    ["pick", "--run", run.runDir, "--candidate", "c1", "--target", p.target, "--json"],
+    { cwd: p.target },
+  );
+  assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+  const { cast } = JSON.parse(await readFile(join(p.target, "manifests", "sample.json"), "utf8"));
+  assert.equal(cast.audioGuidance, 3);
+  const line = { cast, transcript: "Hello.", ...direction };
+  const later = await stage({ kind: "speech", assetId: "later", ...line });
+  assert.equal(later.code, 0, later.stdout + later.stderr);
+  const scene = await stage({
+    kind: "speech",
+    assetId: "scene",
+    lines: [
+      { speaker: "A", ...line },
+      {
+        speaker: "B",
+        ...direction,
+        transcript: "Bye.",
+        cast: { ...cast, audioGuidance: 0, voice: { ...cast.voice, id: "voice_vc_2" } },
+      },
+    ],
+  });
+  assert.equal(scene.code, 0, scene.stdout + scene.stderr);
+  assert.deepEqual(
+    (await requests()).map((c) => c.data.sampling.audio_guidance),
+    [3, 3, 3, 0],
+  );
+});
+
+test("Sound trim advice identifies the transcript and a longer duration", async (t) => {
+  const { firstCopy } = await import("../../src/gateway/sound-speech.ts");
+  const audio = toneWav({ sampleRate: 16000, length: 30 * 16000 });
+  const { stage } = await setup(t, audio);
+  const transcript = "Hello.";
+  const r = await stage({
+    kind: "speech",
+    transcript,
+    durationS: 4,
+    delivery: "Quietly",
+    voices: [{ id: "voice_vc_1", settings: {} }],
+  });
+  assert.notEqual(r.code, 0);
+  const diagnostic = r.stdout + r.stderr;
+  assert.ok(diagnostic.includes(transcript), diagnostic);
+  assert.throws(() => firstCopy(audio, 4, 5, transcript), {
+    providerCode: "sound_trim",
+    suggestedDurationS: 5,
+  });
 });

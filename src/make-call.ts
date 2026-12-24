@@ -40,6 +40,7 @@ export function audioRequest({
   model,
   prompt,
   sections,
+  audioGuidance,
   durationS,
   seed,
   promptInfluence,
@@ -49,6 +50,7 @@ export function audioRequest({
   return {
     model,
     prompt,
+    ...(audioGuidance !== undefined && { audioGuidance }),
     ...(sections && { sections }),
     ...(durationS !== undefined && { durationS }),
     ...(seed !== undefined && { seed }),

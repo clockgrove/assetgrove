@@ -167,6 +167,7 @@ An audio call is `call.audio(op, prompt, { parameters })` on an operation of rol
 | `durationS`       | The requested duration in seconds, above 0.                              |
 | `seed`            | A whole number at or above 0, sent only when the route has a seed.       |
 | `sections`        | Timed descriptions with `start` and `end` in seconds within `durationS`. |
+| `audioGuidance`   | Codex Sound only. Direction strength from 0 to 5, inclusive.             |
 | `promptInfluence` | How closely the output follows the prompt, from 0 to 1.                  |
 
 Any other key exits 2 `invalid_input`. An adapter lists the parameters it maps in `audioParameters`; passing one it does not list exits 2 `route_unavailable`. The result's `audio` must be a WAV or MP3, else the call fails at intake (`provider_error`) once settled. An adapter whose account plan limits its routes implements `checkAccount(route?)`, called at plan and by `doctor`; a reading with `refused` exits 2 `route_unavailable`.
