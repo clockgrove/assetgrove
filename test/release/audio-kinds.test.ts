@@ -314,7 +314,8 @@ test("quiet-tail effect passes the master checks after attenuation to −30 LUFS
   const master = decodeAudio(output.bytes);
   const { lead, trail, frames } = silentEdges(master);
   assert.ok(frames >= 0.4 * master.sampleRate);
-  for (const edge of [lead, trail]) assert.ok((edge / master.sampleRate) * 1000 <= silenceLimitMs);
+  assert.ok((trail / master.sampleRate) * 1000 <= silenceLimitMs);
+  assert.ok((lead / master.sampleRate) * 1000 <= silenceLimitMs);
   for (const check of AUDIO_CHECKS) {
     const reasons = await check.run!(
       { spec, profile, output, bible: {} as never },

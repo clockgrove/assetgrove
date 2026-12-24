@@ -1428,6 +1428,10 @@ The WAV master carries the AI mark as XMP in a `_PMX` chunk. `wavefile` 11.0.0 (
 
 wavefile drops chunks it does not know, notably a vendor's `C2PA` chunk, and no maintained library keeps unknown WAV chunks. So `src/metadata.ts` scans the input's top-level chunks, appends each `C2PA` chunk after wavefile's write and fixes the RIFF size. The same scan tells the credentials path a source WAV carries a vendor manifest, which becomes a `componentOf` ingredient when signing.
 
+### Sound effects meet the silence limit at the delivered level
+
+Trim the take before fading and setting gain so padding stays out of the loudness measurement. Attenuation can put a quiet decay below the silence floor. If either end of the decoded WAV exceeds the profile limit, record a final trim with up to 10 ms of margin within that limit. Measure loudness and true peak on the result.
+
 ### Audio is measured by the `@audio/loudness` family and resampled by libsamplerate
 
 The audio operations ([transform.md](transform.md#audio)) use libraries for every format and measurement, all MIT, pure JavaScript or WebAssembly, with no install script.

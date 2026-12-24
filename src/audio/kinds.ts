@@ -27,6 +27,7 @@ import type { PickedMaster } from "./music-inputs.ts";
 import { audioSettings, loudnessFor } from "./profile.ts";
 import type { AudioKind, ResolvedAudioProfile } from "./profile.ts";
 import { runAudioOperation } from "./run.ts";
+import { silentEdges } from "./speech-timing.ts";
 
 /** What the loop's crossfade needs past the loop length, ms, and its curve, by kind. */
 const AMBIENCE_CROSSFADE = { ms: 500, curve: "equal-power" } as const;
@@ -613,8 +614,23 @@ export async function masterOf(
   const master = items[0]!;
   const loop = loopFrames(spec, master.sampleRate);
   const looped = loop !== undefined && steps.some((s) => s.op === "loop");
-  const bytes = encodeWav(master, looped ? { loop: { start: 0, end: frameCount(master) } } : {});
-  const decoded = decodeAudio(bytes);
+  let bytes = encodeWav(master, looped ? { loop: { start: 0, end: frameCount(master) } } : {});
+  let decoded = decodeAudio(bytes);
+  if (kind === "sfx" && refused === undefined) {
+    // Gain and WAV quantization can move the fade below the silence floor.
+    const { lead, trail, frames } = silentEdges(decoded);
+    const rate = decoded.sampleRate;
+    if (lead < frames && (Math.max(lead, trail) / rate) * 1000 > settings.silenceLimitMs) {
+      const marginFrames = Math.floor((Math.min(10, settings.silenceLimitMs) * rate) / 1000);
+      const trimmed = await runAudioOperation([decoded], {
+        op: "trim-silence",
+        params: { marginMs: (marginFrames / rate) * 1000 },
+      });
+      steps.push(trimmed.step);
+      decoded = trimmed.items[0]!;
+      bytes = encodeWav(decoded);
+    }
+  }
   const measure = measureLoudness(decoded.channels, decoded.sampleRate);
   const frames = decoded.channels[0]?.length ?? 0;
   const form = field<string>(spec, "form");
