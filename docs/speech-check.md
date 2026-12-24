@@ -32,7 +32,11 @@ Pass `modelsDir` to use another installation folder. The default is `models` und
 
 ### Paid checks
 
-To send audio to Gemini 2.5 Flash Lite, add `route: "gateway", maxCostUsd: 0.01`. Configure a paid `vercel-ai-gateway` provider and its limit in [settings](settings.md), or name its settings ID with `provider`. The request sends mono samples without the script or WAV metadata. Each check reserves $0.01 against the run cap and ledger. When no receipt arrives, the full reservation counts. Check `estimated` before treating `costUsd` as a receipt.
+To send audio to Gemini 2.5 Flash Lite, add `route: "gateway", maxCostUsd: 0.01`. Configure a paid `vercel-ai-gateway` provider and its limit in [settings](settings.md), or name its settings ID with `provider`. The request sends mono samples without the script or WAV metadata. Each check reserves the [duration-based ceiling](#reservation) against the run cap and ledger. When no receipt arrives, the full reservation counts. Check `estimated` before treating `costUsd` as a receipt.
+
+### Reservation
+
+Both packages use Gemini 2.5 Flash Lite’s [standard rates](https://ai.google.dev/gemini-api/docs/pricing#gemini-2.5-flash-lite) per million tokens. Allow 512 text tokens at $0.10 for the fixed instruction and framing, [32 audio tokens per second](https://ai.google.dev/gemini-api/docs/audio#technical-details) at $0.30 and all 512 output tokens at $0.40. Round the sent duration up to whole seconds and the sum up to whole microdollars. One second reserves $0.000266 and 30 seconds reserves $0.000544. A replacement provider must respect the same maximum.
 
 ## Local measurement
 

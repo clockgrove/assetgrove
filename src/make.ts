@@ -1,3 +1,10 @@
+import {
+  samples,
+  speechCeiling,
+  speechRequest as transcription,
+  readTranscript,
+} from "./audio/speech-line.ts";
+import { lineComparator } from "./audio/words.ts";
 import { renderScene } from "./audio/scene.ts";
 import { pipedAac } from "./audio/scene-codecs.ts";
 import { decodeAudio, encodeWav, frameCount } from "./audio/engine.ts";
@@ -134,6 +141,7 @@ async function run<T>(
   ctx: Context,
   refs: readonly Reference[],
   finish: (answer: Answer) => T,
+  audio?: { original: Uint8Array; sent: Media },
 ): Promise<Result<T>> {
   const { signal, capUsd, now, provider } = ctx;
   const call: PreparedCall = { ...request, references: [] };
@@ -152,16 +160,34 @@ async function run<T>(
   const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
   const inputs: Provenance["references"] = [];
   try {
-    call.references = refs.map(({ role, label, mediaType, bytes }) => {
-      const type = sniffMediaType(bytes);
-      const clean = withoutMetadata(bytes, type);
-      const mark = readRasterSourceType(bytes, type);
-      const sent = mark ? markMedia(clean, type, mark) : clean;
-      const sha256 = digest(bytes);
-      const sentSha256 = sent === bytes ? sha256 : digest(sent);
-      inputs.push({ role, label, mediaType, sha256, ...(sentSha256 !== sha256 && { sentSha256 }) });
-      return { mediaType: type, bytes: sent };
-    });
+    if (audio) {
+      const sha256 = digest(audio.original);
+      const sentSha256 = digest(audio.sent.bytes);
+      inputs.push({
+        role: "piece",
+        mediaType: audio.sent.mediaType,
+        sha256,
+        ...(sentSha256 !== sha256 && { sentSha256 }),
+      });
+      call.references = [audio.sent];
+    } else {
+      call.references = refs.map(({ role, label, mediaType, bytes }) => {
+        const type = sniffMediaType(bytes);
+        const clean = withoutMetadata(bytes, type);
+        const mark = readRasterSourceType(bytes, type);
+        const sent = mark ? markMedia(clean, type, mark) : clean;
+        const sha256 = digest(bytes);
+        const sentSha256 = sent === bytes ? sha256 : digest(sent);
+        inputs.push({
+          role,
+          label,
+          mediaType,
+          sha256,
+          ...(sentSha256 !== sha256 && { sentSha256 }),
+        });
+        return { mediaType: type, bytes: sent };
+      });
+    }
   } catch {
     return { ok: false, error: "invalid", costUsd: 0 };
   }
@@ -404,6 +430,54 @@ export async function make(request: Request, ctx: Context): Promise<Result<Media
       };
     },
   );
+}
+
+export interface SpeechComparison {
+  transcript: string;
+  status: "pass" | "mismatch" | "unclear";
+  edits: (
+    | { kind: "missing"; expected: string }
+    | { kind: "added"; heard: string }
+    | { kind: "changed"; expected: string; heard: string }
+  )[];
+}
+
+/** Verify a WAV without sending its script or aliases to the recognizer. */
+export async function checkSpeech(
+  input: { wav: Uint8Array; script: string; aliases?: Record<string, string> },
+  ctx: Context,
+): Promise<
+  Result<SpeechComparison> | { ok: true; value: SpeechComparison; costUsd: 0; provenance?: never }
+> {
+  if (ctx.signal.aborted) return { ok: false, error: "aborted", costUsd: 0 };
+  try {
+    const compare = lineComparator(input.script, input.aliases);
+    const pcm = await samples(input.wav);
+    if (ctx.signal.aborted) return { ok: false, error: "aborted", costUsd: 0 };
+    if (!pcm) return { ok: true, value: { transcript: "", ...compare("") }, costUsd: 0 };
+    const { model, prompt, maxOutputTokens, images } = transcription(pcm);
+    const maxCostUsd = speechCeiling(pcm.length);
+    return run<SpeechComparison>(
+      {
+        operation: "vision",
+        kind: "transcribe",
+        prompt,
+        maxOutputTokens,
+        route: { gateway: "vercel", model, maxCostUsd },
+      },
+      ctx,
+      [],
+      ({ text, costUsd }) => {
+        if (cost(costUsd) !== "unknown" && costUsd! > maxCostUsd)
+          throw new Error("Speech check exceeded reservation");
+        const transcript = readTranscript(text ?? "");
+        return { transcript, ...compare(transcript) };
+      },
+      { original: input.wav, sent: images[0]! },
+    );
+  } catch {
+    return invalid;
+  }
 }
 
 /** Ask independently. Only a literal JSON null means nothing was found. */

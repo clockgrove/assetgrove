@@ -1,11 +1,5 @@
-import {
-  paidSpeechRun,
-  localModel,
-  localTranscript,
-  paidTranscript,
-  samples,
-  speechModel,
-} from "./audio/transcribe.ts";
+import { paidSpeechRun, localModel, localTranscript, paidTranscript } from "./audio/transcribe.ts";
+import { samples, speechModel } from "./audio/speech-line.ts";
 import { lineComparator } from "./audio/words.ts";
 import { InputError } from "./errors.ts";
 import { loadSettings } from "./settings.ts";
@@ -39,6 +33,7 @@ export async function checkSpeech(input: SpeechCheck) {
     loadSettings(),
     { flag: input.maxCostUsd },
     input.provider,
+    pcm.length,
   );
   const result = await paidTranscript(pcm, gateway, budget);
   return { ...result, ...compare(result.transcript) };
