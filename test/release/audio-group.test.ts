@@ -154,15 +154,11 @@ function rms(samples: Float64Array) {
 test("voiceGroup balances steps and maintains coverage after the first second", async () => {
   const { splitEvents } = await import("../../src/audio/events.ts");
   for (const hit of splitEvents(gravel(), rate)) assert.ok(Math.abs(rms(hit) - 0.1) < 1e-8);
-  const group = voiceGroupSchema.parse({ voices: 14, lead: false, delayMs: 600, events: walking });
+  const group = walkers(14);
   const source = { ...decodeAudio(toneWav()), sampleRate: rate, channels: [gravel()] };
   for (const seed of [0, 12, 27, 42]) {
     const { item } = await mixGroup(group, [source], rate, true, seed, 8);
-    for (let i = rate; i < 8 * rate; i += 500)
-      assert.ok(
-        item.channels.some((c) => rms(c.subarray(i, i + 500)) > 0.001),
-        JSON.stringify({ seed, i }),
-      );
+    assertCoverage(item.channels, rate, seed);
   }
 });
 
@@ -482,27 +478,30 @@ test("voiceGroup staggers overlapping walkers across a shared pause", async () =
       samples[start + i] = Math.sin(i * i) * Math.sin((Math.PI * i) / 7938) ** 2;
   const source = { ...decodeAudio(toneWav()), channels: [samples] };
   const { item } = await mixGroup(walkers(14), [source], hz, true, 2, 8);
-  for (let i = hz; i < 8 * hz; i += 2205)
-    assert.ok(
-      item.channels.some((c) => rms(c.subarray(i, i + 2205)) > 0.001),
-      String(i),
-    );
+  assertCoverage(item.channels, hz, 2);
 });
 
+function assertCoverage(channels: Float64Array[], hz: number, seed: number) {
+  const block = hz / 20;
+  for (let i = hz; i < 8 * hz; i += block)
+    assert.ok(
+      channels.some((c) => rms(c.subarray(i, i + block)) > 0.001),
+      JSON.stringify({ seed, i }),
+    );
+}
+
 test("voiceGroup keeps irregular intervals after coordination", async () => {
-  const { splitEvents, eventPlan, randomStream, coverPauses } = await import(
-    "../../src/audio/events.ts"
-  );
-  const random = randomStream(1448);
-  const bank = splitEvents(gravel().slice(0, 5600), rate);
+  const plan = await import("../../src/audio/events.ts");
+  const random = plan.randomStream(1448);
+  const bank = plan.splitEvents(gravel().slice(0, 5600), rate);
   const frames = 5 * rate;
   const parts = voicePlan(walkers(2), rate, frames, 1448).map((v) =>
-    [...eventPlan(walking, 2, rate, frames, v.delayFrames, random, true)].map((h) => ({
+    [...plan.eventPlan(walking, 2, rate, frames, v.delayFrames, random, true)].map((h) => ({
       ...h,
       length: Math.ceil(bank[h.index]!.length / (v.pitch * h.pitch)),
     })),
   );
-  coverPauses(parts, 1, frames);
+  plan.coverPauses(parts, 1, frames);
   for (const hits of parts)
     for (let i = 2; i < hits.length && hits[i]!.start < frames; i++)
       assert.notEqual(2 * hits[i - 1]!.start, hits[i]!.start + hits[i - 2]!.start);

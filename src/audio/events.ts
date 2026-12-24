@@ -26,7 +26,7 @@ function power(samples: Float64Array) {
   return sum / samples.length;
 }
 
-// A single pebble can dominate a block. Take the median of seven before
+// A single pebble can dominate a block. Take the median of five before
 // smoothing so neither a click nor a momentary dip defines an impact.
 function envelope(samples: Float64Array, block: number) {
   const levels = Array.from({ length: Math.ceil(samples.length / block) }, (_, i) =>
@@ -34,22 +34,28 @@ function envelope(samples: Float64Array, block: number) {
   );
   const robust = levels.map(
     (x, i) =>
-      [
-        levels[i - 3] ?? 0,
-        levels[i - 2] ?? 0,
-        levels[i - 1] ?? 0,
-        x,
-        levels[i + 1] ?? 0,
-        levels[i + 2] ?? 0,
-        levels[i + 3] ?? 0,
-      ].sort((a, b) => a - b)[3]!,
+      [levels[i - 2] ?? 0, levels[i - 1] ?? 0, x, levels[i + 1] ?? 0, levels[i + 2] ?? 0].sort(
+        (a, b) => a - b,
+      )[2]!,
   );
-  return robust.map((x, i) => (robust[i - 1] ?? x) + 2 * x + (robust[i + 1] ?? x));
+  const smoothed = robust.map((x, i) => ((robust[i - 1] ?? x) + 2 * x + (robust[i + 1] ?? x)) / 4);
+  return { raw: levels, smoothed };
+}
+
+// A short click straddling block boundaries can occupy three blocks and
+// survive the median. Require four energetic blocks near the peak without
+// widening the smoothing window across a quiet step's tail.
+function sustained(raw: number[], peak: number, power: number) {
+  let blocks = 0;
+  for (let i = Math.max(0, peak - 4); i <= Math.min(raw.length - 1, peak + 4); i++) {
+    if (raw[i]! >= power / 10) blocks++;
+  }
+  return blocks >= 4;
 }
 
 export function splitEvents(samples: Float64Array, rate: number) {
   const block = Math.max(1, Math.round(rate * 0.01));
-  const levels = envelope(samples, block);
+  const { raw, smoothed: levels } = envelope(samples, block);
   const peaks: number[] = [];
   // Require a valley well below BOTH adjacent peaks. Compare locally so a
   // quiet footfall survives even when its neighbour is many times louder.
@@ -58,6 +64,7 @@ export function splitEvents(samples: Float64Array, rate: number) {
     const level = levels[i]!;
     if (level < levels[valley]!) valley = i;
     if (!level || level < (levels[i - 1] ?? 0) || level <= (levels[i + 1] ?? 0)) continue;
+    if (!sustained(raw, i, level)) continue;
     const peak = peaks.at(-1);
     if (
       peak === undefined ||
