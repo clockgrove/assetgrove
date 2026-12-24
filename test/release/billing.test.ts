@@ -421,6 +421,7 @@ test("every core adapter declares settle and reconcile", () => {
     tripo: ["reported", "lookup"],
     stability: ["reported", "unavailable"],
     elevenlabs: ["declared", "unavailable"],
+    "codex-sound": ["declared", "unavailable"],
     "openai-compatible": ["declared", "unavailable"],
     scripted: ["reported", "unavailable"],
   };
