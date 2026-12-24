@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { soundEnvironment } from "../env.ts";
@@ -29,22 +30,55 @@ function failure(code: keyof typeof messages) {
 }
 
 // Never propagate a child error (it includes argv and stderr) or its environment.
-async function cli(cwd: string, args: string[], input?: string) {
+async function cli(cwd: string, args: string[], data?: object) {
   const env = soundEnvironment();
   return new Promise<string>((resolve, reject) => {
+    let unexpected = false;
     const child = execFile(
       "codex",
       args,
-      { cwd, env, timeout: input ? 240000 : 15000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
+      { cwd, env, timeout: data ? 240000 : 15000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
       (error, out, err) => {
-        if (error?.code === "ENOENT") reject(failure("missing"));
-        else if (error && !input) reject(failure(args[0] === "plugin" ? "plugin" : "login"));
+        if (unexpected) reject(failure("unknown"));
+        else if (error?.code === "ENOENT") reject(failure("missing"));
+        else if (error && !data) reject(failure(args[0] === "plugin" ? "plugin" : "login"));
         else if (args[0] === "login") resolve(out + err);
         else resolve(out + (error ? "\n" + JSON.stringify({ type: "error", message: err }) : ""));
       },
     );
     child.stdin?.on("error", () => {});
-    child.stdin?.end(input);
+    if (data && child.stdout) {
+      // Stop the turn as soon as the one result arrives. There is no download
+      // step for Codex, and no reason for it to plan another tool call.
+      const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+      let started = false;
+      lines.on("line", (line) => {
+        if (!line.trim()) return;
+        try {
+          const { type, item } = JSON.parse(line);
+          if (type !== "item.started" && type !== "item.completed") return;
+          if (
+            ["command_execution", "file_change", "web_search", "collab_tool_call"].includes(
+              item.type,
+            )
+          )
+            throw failure("unknown");
+          if (item.type !== "mcp_tool_call") return;
+          if (item.server !== "codex_apps" || item.tool !== "sound.generate_audio")
+            throw failure("unknown");
+          if (type === "item.started") {
+            if (started || !isDeepStrictEqual(item.arguments, data)) throw failure("unknown");
+            started = true;
+          } else {
+            child.kill();
+          }
+        } catch {
+          unexpected = true;
+          child.kill();
+        }
+      });
+    }
+    child.stdin?.end(data ? instruction + "\n" + JSON.stringify(data) : undefined);
   });
 }
 
@@ -190,7 +224,7 @@ async function generate(cwd: string, request: AudioRequest) {
       'web_search="disabled"',
       "-",
     ],
-    instruction + "\n" + JSON.stringify(args),
+    args,
   );
   return receipt.parse({
     ...parseLog(log, args),

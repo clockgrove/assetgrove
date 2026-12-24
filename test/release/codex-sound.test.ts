@@ -40,19 +40,20 @@ async function setup(t: TestContext) {
  else if(cmd==='exec'){
  const [instruction,data]=fs.readFileSync(0,"utf8").trim().split("\\n");
  fs.appendFileSync(${JSON.stringify(count)},JSON.stringify({args,instruction,data:JSON.parse(data)})+"\\n");
- const item={type:"mcp_tool_call",server:"codex_apps",tool:"sound.generate_audio",arguments:JSON.parse(data),status:"completed",result:{content:[
- {type:"resource_link",name:"take.dat",size:100,_meta:{download_url:"https://files.oaiusercontent.com/take.dat"}},
- {type:"resource_link",name:"take.wav",size:${wav.length},_meta:{download_url:${JSON.stringify(url)},task_id:"${secret}"}}]}};
+ const events=fs.readFileSync(${JSON.stringify(join(import.meta.dirname, "../fixtures/codex-sound.jsonl"))},"utf8").trim().split(/\\r?\\n/).map(line=>JSON.parse(line));
  const emit=v=>process.stdout.write(JSON.stringify(v)+"\\r\\n");
- emit({type:"item.completed",item:{type:"agent_message",text:"${secret}"}});
+ emit(events[0]);
+ const argsSent=JSON.parse(data);
+ const success=events.find(e=>e.item?.arguments?.caption.description===argsSent.caption.description);
+ const item=(success??events[1]).item;
  if(mode==="wrong-server")item.server="unrelated";
- if(mode==="wrong-arguments")item.arguments.seconds=17;
+ if(mode==="wrong-arguments")item.arguments={...argsSent,seconds:17};
  if(mode==="interrupted") {
- emit({type:"item.started",item:{...item,status:"in_progress",result:null}});
+ emit({type:"item.started",item:{...item,arguments:argsSent,status:"in_progress",result:null}});
  emit({type:"turn.failed",error:{message:"usage limit"}});
  }
  else if(["success","wrong-arguments","wrong-server"].includes(mode))emit({type:"item.completed",item});
- else emit({type:"turn.failed",error:{message:mode+" ${secret}"}});
+ else emit(events.find(e=>e.error?.message.startsWith(mode)));
  }`,
   );
   const exec = childProcess.execFile;
