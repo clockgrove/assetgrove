@@ -16,6 +16,7 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { AUDIO_CHECKS, loopFrames } from "../../src/audio/checks.ts";
+import { silentEdges } from "../../src/audio/speech-timing.ts";
 import { decodeAudio } from "../../src/audio/engine.ts";
 import { unusableSpend, formatUnusableSpend } from "../../src/runs/unusable-spend.ts";
 import { audioGenerators, masterOf } from "../../src/audio/kinds.ts";
@@ -293,6 +294,37 @@ test("a gain that would pass the true-peak ceiling stops the recipe and the exac
   ).filter((r) => !r.passed);
   const loudness = failed.find((r) => r.check === "audio:loudness");
   assert.match(String(loudness?.reason), /recipe stopped before the loudness was set: .*ceiling/);
+});
+
+test("quiet-tail effect passes the master checks after attenuation to −30 LUFS", async () => {
+  const spec = SPECS["sfx"] as unknown as AssetSpec;
+  const silenceLimitMs = 3;
+  const profile = syntheticProfile({
+    audio: { loudness: { ...LOUDNESS, target: -30 }, silenceLimitMs },
+  } as never);
+  const hit = decodeAudio(toneWav({ length: 88200 }));
+  const samples = hit.channels[0]!;
+  // A loud onset after 100 ms of silence, then a 30 dB per second decay.
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / hit.sampleRate - 0.1;
+    samples[i]! *= t < 0 ? 0 : 10 ** (-1.5 * t);
+  }
+
+  const { output } = await masterOf(spec, profile, hit);
+  const master = decodeAudio(output.bytes);
+  const { lead, trail, frames } = silentEdges(master);
+  assert.ok(frames >= 0.4 * master.sampleRate);
+  for (const edge of [lead, trail]) assert.ok((edge / master.sampleRate) * 1000 <= silenceLimitMs);
+  for (const check of AUDIO_CHECKS) {
+    const reasons = await check.run!(
+      { spec, profile, output, bible: {} as never },
+      undefined as never,
+    );
+    assert.deepEqual(
+      reasons.map((r) => [r.check, r.passed]),
+      [[check.name, true]],
+    );
+  }
 });
 
 test("an sfx under the 400 ms momentary window skips gain and passes on true peak", async () => {
