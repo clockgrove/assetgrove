@@ -249,6 +249,9 @@ export async function prepareSource(options: StageSourceOptions): Promise<Prepar
     finishedAt: at,
     costUsd: 0,
     calls: group?.calls ?? [],
+    ...(group?.modelMadeOutsideAssetgrove && {
+      modelMadeOutsideAssetgrove: group.modelMadeOutsideAssetgrove,
+    }),
     ...recorded,
     ...(steps !== undefined && { steps }),
   };

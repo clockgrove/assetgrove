@@ -47,7 +47,7 @@ Use `delivery` for directions and `transcript` for the exact words. Optionally s
 
 ## Swarms and crowds
 
-Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"stereo"` and include `"output": "{{output}}"` in the group manifest template for source IDs, hashes and rights. Run `assetgrove stage-source --source assets/chirp.wav --spec swarm.json --profile profile.json` and pick the resulting candidate as usual.
+Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"stereo"` and use the manifest preset. It writes source IDs, hashes and rights under `takes` unless the template already includes them under `output.takes`. Run `assetgrove stage-source --source assets/chirp.wav --spec swarm.json --profile profile.json` and pick the resulting candidate as usual.
 
 For a swarm, save this as `swarm.json`.
 

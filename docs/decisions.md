@@ -1477,7 +1477,7 @@ Each variant member's pick rewrites `<subject>.variant-set.json` beside the mast
 
 ### Local voice groups
 
-A voice group uses picked speech or SFX masters through `stage-source`. Their review hashes and provenance bind the takes to the mix. Provider records are inherited for the normal grant checks and AI mark. The mix itself spends nothing. A group uses one supplier agreement so the handoff can carry its terms.
+A voice group uses picked speech or SFX masters through `stage-source`. Their review hashes and provenance bind the takes to the mix. Provider records are inherited for the normal grant checks and AI mark. An unchecked external grant stays flagged even alongside provider calls. Group handoff requires the manifest preset so every mix names its takes. The mix itself spends nothing. A group uses one supplier agreement so the handoff can carry its terms.
 
 SoundTouchJS core (MPL-2.0) shifts pitch offline at constant tempo. Fixed positions and delays keep rendering reproducible. The first take sets the timeline, so SFX mastering fades and measures the mix without trimming it. The normal silence check still applies. At most 64 voices and 64 million voice frames bound local work.
 

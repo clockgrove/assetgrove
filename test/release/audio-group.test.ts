@@ -119,12 +119,9 @@ test("voiceGroup stages a repeatable zero-spend master and hands off checked aud
   assert.deepEqual(record.calls, original.calls);
 });
 
-test("voiceGroup names both picked takes, combines AI and human marks and rejects stale audio", async () => {
+async function mixedGroup(mark: string) {
   useAttended();
   const p = await audioProject();
-  const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
-  profile.manifest.output = "{{output}}";
-  await writeFile(p.profilePath, JSON.stringify(profile));
   const spec = { kind: "sfx", brief: "a call", maxDurationS: 1 };
   const wav = join(p.dir, "call.wav");
   await writeFile(wav, toneWav({ length: 32000 }));
@@ -145,14 +142,14 @@ test("voiceGroup names both picked takes, combines AI and human marks and reject
       ],
       p.target,
     );
-  const human = await stage(
+  const external = await stage(
     wav,
     await p.spec({ ...spec, assetId: "call" }),
     "--digital-source-type",
-    "digitalCreation",
+    mark,
   );
-  assert.equal(human.code, 0, human.stdout + human.stderr);
-  await pickAudio(p, doc(human)["runDir"]);
+  assert.equal(external.code, 0, external.stdout + external.stderr);
+  await pickAudio(p, doc(external)["runDir"]);
   await pickedAudio(p, { ...spec, assetId: "shout" });
   const first = join(p.target, "assets/call.wav");
   const second = join(p.target, "assets/shout.wav");
@@ -164,9 +161,26 @@ test("voiceGroup names both picked takes, combines AI and human marks and reject
   const result = await stage(first, path);
   assert.equal(result.code, 0, result.stdout + result.stderr);
   await pickAudio(p, doc(result)["runDir"]);
+  return { p, first, second, stage, path };
+}
+
+test("voiceGroup preserves an unchecked external grant alongside provider calls", async () => {
+  const { p } = await mixedGroup("trainedAlgorithmicMedia");
+  const record = JSON.parse(
+    await readFile(join(p.target, "assets/crowd.wav.provenance.json"), "utf8"),
+  );
+  assert.ok(record.calls.length > 0);
+  assert.deepEqual(record.modelMadeOutsideAssetgrove, {
+    digitalSourceType: DIGITAL_SOURCE_TYPES.generated,
+    licenceGrantChecked: false,
+  });
+});
+
+test("voiceGroup names both picked takes, combines AI and human marks and rejects stale audio", async () => {
+  const { p, first, second, stage, path } = await mixedGroup("digitalCreation");
   const manifest = JSON.parse(await readFile(join(p.target, "manifests/crowd.json"), "utf8"));
   assert.deepEqual(
-    manifest.output.takes.map((t: { assetId: string }) => t.assetId),
+    manifest.takes.map((t: { assetId: string }) => t.assetId),
     ["call", "shout"],
   );
   const bytes = await readFile(join(p.target, "assets/crowd.wav"));

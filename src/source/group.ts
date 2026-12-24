@@ -135,6 +135,8 @@ export async function prepareGroup(
         ? origin
         : undefined,
     digitalSourceType: combineDigitalSourceTypes(takes.map((t) => t.digitalSourceType)),
+    modelMadeOutsideAssetgrove: records.find((p) => p.modelMadeOutsideAssetgrove)
+      ?.modelMadeOutsideAssetgrove,
     calls: records.flatMap((p) => p.calls),
     models: [...new Set(records.flatMap((p) => p.models))],
     providerTerms: [...new Set(records.flatMap((p) => p.providerTerms))],
