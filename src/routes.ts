@@ -191,6 +191,8 @@ export interface Route {
    * model, dropped by one that changes either.
    */
   imageModel?: ImageModel;
+  /** Exact-duration audio covered by the ChatGPT plan. */
+  codexSound?: true;
   /**
    * An audio model's limits, set on an adapter's model route only: the kinds it makes and
    * the durations it takes, in seconds, inclusive. A kind outside them is refused at plan (exit 2
@@ -1685,6 +1687,17 @@ export function resolveRoute(
     );
   }
   if (role === "audio") {
+    if (
+      provider.adapter.id === "codex-sound" &&
+      (!route.codexSound ||
+        !route.supportsSeed ||
+        route.estimatedCostUsd !== 0 ||
+        route.providerOptions !== undefined)
+    )
+      throw new RouteUnavailableError(
+        operation,
+        "Choose the sound model without provider options, cost or seed overrides",
+      );
     const refused = REFUSED_AUDIO_ROUTES.find((r) => r.matches(route, provider.adapter.id));
     if (refused !== undefined)
       throw new RouteUnavailableError(

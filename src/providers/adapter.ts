@@ -3,11 +3,12 @@ import { toolRunner, type ToolRunner, type ToolScope } from "../extension/tools.
  * Provider adapters (design section 11): each makes provider instances from a settings entry and
  * declares how their calls are billed (`billing`: where a cost comes from, whether it can be looked
  * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `openrouter`, `cloudflare`, `anthropic`, `openai`,
- * `openai-compatible`, `tripo`, `stability`, `elevenlabs` and `scripted`. Each lists the operations it serves by default
+ * `openai-compatible`, `tripo`, `stability`, `elevenlabs`, `codex-sound` and `scripted`. Each lists the operations it serves by default
  * (`defaultRoutes`, src/routes.ts).
  * An adapter reads its key from the entry's `keyEnv` or its default variable and passes `apiKey`
  * and `baseURL` to its SDK explicitly, so no `*_BASE_URL` variable ever applies.
  */
+import { soundProvider, SOUND_HOSTS } from "../gateway/codex-sound.ts";
 import { AUDIO_PARAMETERS } from "../audio-parameters.ts";
 import type { AudioParameterName } from "../audio-parameters.ts";
 import { CALL_PARAMETERS } from "../call-parameters.ts";
@@ -72,6 +73,7 @@ export type Capability =
 
 /** What an adapter is given to make one provider instance. */
 export interface AdapterContext {
+  stateDir?: string;
   run?: ToolRunner;
   providerId: string;
   apiKey?: string;
@@ -545,6 +547,24 @@ export const scriptedAdapter: ProviderAdapter = {
     }),
 };
 
+const soundAdapter: ProviderAdapter = {
+  id: "codex-sound",
+  capabilities: ["audio"],
+  fixedHosts: SOUND_HOSTS,
+  endpointFromSettings: false,
+  audioParameters: ["durationS", "seed", "sections"],
+  modelRoutes: {
+    sound: {
+      model: "sound",
+      codexSound: true,
+      supportsSeed: true,
+      estimatedCostUsd: 0,
+      providerTerms: "OpenAI Sound via ChatGPT plan. Provider adds SynthID.",
+    },
+  },
+  create: (c) => soundProvider(c.providerId, c.stateDir, c.fetch),
+};
+
 /** The core adapters, by id. */
 export const CORE_ADAPTERS: readonly ProviderAdapter[] = [
   gatewayAdapter,
@@ -555,6 +575,7 @@ export const CORE_ADAPTERS: readonly ProviderAdapter[] = [
   tripoAdapter,
   stabilityAdapter,
   elevenlabsAdapter,
+  soundAdapter,
   openaiCompatibleAdapter,
   scriptedAdapter,
 ];
@@ -693,6 +714,7 @@ export function createProvider(
     env?: Env;
     script?: Script;
     path?: string;
+    stateDir?: string;
     adapters?: readonly ProviderAdapter[];
     toolScope?: Omit<ToolScope, "pack">;
   } = {},
@@ -730,6 +752,7 @@ export function createProvider(
   const accountId =
     accountIdEnv === undefined ? undefined : keyValue(accountIdEnv, options.env) || undefined;
   const created = adapter.create({
+    ...(adapter === soundAdapter && options.stateDir && { stateDir: options.stateDir }),
     ...(accountId !== undefined && { accountId }),
     ...(options.toolScope && {
       run: toolRunner({ ...options.toolScope, pack: extensionOf(adapter.id) }),
@@ -759,7 +782,10 @@ export function createProvider(
   declared(created.billing);
   for (const part of (created as { parts?: readonly Billing[] }).parts ?? []) declared(part);
   // Paid-ness is core's: only the scripted stand-in, which reaches no host, keeps its script's.
-  const provider = adapter === scriptedAdapter ? created : withCorePaid(created, corePaid(entry));
+  const provider =
+    adapter === scriptedAdapter
+      ? created
+      : withCorePaid(created, adapter !== soundAdapter && corePaid(entry));
   // A kind's own billing is checked when a call asks for it.
   const perKind = provider.billingFor?.bind(provider);
   if (perKind !== undefined)
@@ -790,7 +816,7 @@ export function createProvider(
  * (core's and the loaded extensions', src/extensions/registry.ts).
  */
 export function createProviders(
-  settings: Pick<Settings, "providers" | "path">,
+  settings: Pick<Settings, "providers" | "path"> & { stateDir?: string },
   options: {
     env?: Env;
     script?: Script;
@@ -811,7 +837,13 @@ export function createProviders(
       (id) =>
         !skipUnknownAdapters || adapterOf(id, settings.providers[id]!, adapters) !== undefined,
     )
-    .map((id) => createProvider(id, settings.providers[id]!, { ...rest, path: settings.path }));
+    .map((id) =>
+      createProvider(id, settings.providers[id]!, {
+        ...rest,
+        path: settings.path,
+        ...(settings.stateDir && { stateDir: settings.stateDir }),
+      }),
+    );
 }
 
 /**
@@ -821,7 +853,7 @@ export function createProviders(
  * are never routed through it; routes come from settings (src/providers/set.ts).
  */
 export function providerOfAdapter(
-  settings: Pick<Settings, "providers" | "path">,
+  settings: Pick<Settings, "providers" | "path"> & { stateDir?: string },
   adapterId: string,
   options: { env?: Env; script?: Script } = {},
 ): ConfiguredProvider {

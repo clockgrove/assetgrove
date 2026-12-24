@@ -503,12 +503,20 @@ A record's versions and annotations are ordered by their stamps (`at`, `created`
 - A parent pointer per version would add a field, need a second rule for assessments, and still need a tie-break for two branches' siblings. Stamps keep the format and order rule (stamp, then sha256 or id), so records merged by union still read in one order.
 - The cost: a stamp can read later than the writer's clock.
 
+### Codex Sound uses one journaled take per candidate
+
+Sound is available through the installed CLI. The OpenAI API has no Sound endpoint. The Codex TypeScript SDK wraps the CLI but does not expose plugin inventory and login status together with generation. Using the installed CLI keeps these checks on the same installation. Node runs the CLI directly and Zod checks the JSON events and resource metadata. Only the matching Sound result supplies a WAV. The child runs read-only in an empty directory with fixed instructions and JSON data. It ignores user configuration and rules. Only the installed Sound connector and its generation tool are enabled in the app policy.
+
+An intent precedes submission. A private receipt under stateDir holds the signed WAV link until the call journal holds the bytes. An unreadable job record or an uncertain submission without a receipt stops recovery because the CLI cannot deduplicate. Core records plan coverage with a null dollar cost. Only dollar charges count toward dollar budgets.
+
+Timed sections share prompt checks and call keys. To send the exact loop duration, Sound mastering reflects at most one loop of samples. Other routes keep their forward overhang.
+
 ### Billing separates where cost comes from and whether it can be looked up; core decides what is paid
 
 A provider's billing declares `settle: "reported" | "declared"`, where a call's cost comes from. It also declares `reconcile: "lookup" | "unavailable"`, whether that cost can be looked up later. Every core adapter declares both ([settings.md](settings.md#billing)).
 
 - **`declared` settles at the route's estimate, the ceiling**, or at the adapter's lower estimate. `reported` settles at the reported cost.
-- **`paid` is computed by core.** A provider is paid unless its settings entry says `free` and its `baseURL` passes `isLoopback` (`src/settings.ts`). `createProvider` overwrites every billing's `paid`, so a pack cannot call itself free.
+- **`paid` is computed by core.** Except Codex Sound, providers are paid unless settings say `free` and its `baseURL` passes `isLoopback` (`src/settings.ts`). `createProvider` overwrites every billing's `paid`, so a pack cannot call itself free.
 - **Holds above the ceiling.** A paid settle above its route's estimate appends a hold (`reason: "cap-broken"`) only when settled spend passes a confirmed cap (run, work item or daily); each is checked. After all lookups, reconcile judges the confirmed caps and reports corrections and any hold in `run.json`; within the caps it reports an overrun. Every hold records its reason (`cap-broken`, or `reconcile-gap` for a gap above the margin) and why; a `cap-broken` hold also records the cap it broke. Every later paid run exits 3 `spend_hold`, saying why, until a person acknowledges it.
 - **`estimate` only lowers.** Core reserves the lower of a provider's `estimate(request, kind)` and the ceiling. An estimate above the ceiling exits 3 `cap_refused`, naming `routes.<operation>.estimatedCostUsd`.
 - A billing missing either field, or naming another value, is refused when the provider is made.

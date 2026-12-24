@@ -384,7 +384,7 @@ test("ElevenLabs, made from settings, calls through the guarded fetch, reserves 
   assert.equal(body["prompt_influence"], 0.5);
   assert.equal(body["seed"], undefined, "the route has no seed");
   const [record] = caller.records;
-  assert.ok(Math.abs(record!.costUsd - (0.12 * 10) / 60) < 1e-12);
+  assert.ok(Math.abs(record!.costUsd! - (0.12 * 10) / 60) < 1e-12);
   assert.equal(record!.requestId, "el-req-1");
   assert.equal(record!.outputGrant?.plan, "pro");
   assert.equal(record!.outputGrant?.exclusive, false);

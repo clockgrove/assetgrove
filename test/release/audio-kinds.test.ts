@@ -17,7 +17,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
 import { AUDIO_CHECKS, loopFrames } from "../../src/audio/checks.ts";
 import { decodeAudio } from "../../src/audio/engine.ts";
-import { audioGenerators } from "../../src/audio/kinds.ts";
+import { unusableSpend, formatUnusableSpend } from "../../src/runs/unusable-spend.ts";
+import { audioGenerators, masterOf } from "../../src/audio/kinds.ts";
 import { InputError } from "../../src/errors.ts";
 import { CORE_REGISTRY } from "../../src/extensions/registry.ts";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -455,4 +456,45 @@ test("developer settings carrying audio.loudness stage an audio kind on that pro
   const staged = JSON.parse(run.stdout);
   assert.equal(staged.candidates.length, 1);
   assert.ok(staged.candidates[0].reasons.every((r: { passed: boolean }) => r.passed));
+});
+
+test("Stable Audio provenance keeps the explicit call seed", async () => {
+  const { run } = await stageOf({ ...SPECS["sfx"], seed: 42 });
+  const { provenance } = run.candidates[0]!;
+  assert.equal(provenance.calls[0]?.seed, 42);
+  assert.equal(provenance.seed, 42);
+});
+test("rejected plan takes have no dollar cost", async () => {
+  const { run } = await stageOf(SPECS["sfx"]!);
+  run.rejections = [{ candidate: 2, reasons: [], costUsd: null }];
+  const spend = unusableSpend(run);
+  assert.equal(spend.rejectedCandidates[0]?.costUsd, null);
+  assert.equal(spend.rejectedCandidatesUsd, 0);
+  assert.ok(!formatUnusableSpend(spend).join("\n").includes("c2 $"));
+});
+test("Sound reflects only the available short ambience frames", async () => {
+  const { output } = await masterOf(
+    { ...SPECS["ambience"], loopS: 0.4 } as unknown as AssetSpec,
+    syntheticProfile(AUDIO_PROFILE as never),
+    decodeAudio(tone(0.4)),
+    0.4,
+    undefined,
+    true,
+  );
+  const audio = output.fields!["audio"] as {
+    steps: { report: { crossfadeFrames: number } }[];
+    frames: number;
+  };
+  assert.equal(audio.steps[0]?.report.crossfadeFrames, 17640);
+  assert.equal(audio.frames, 17640);
+});
+test("Lyria music with a cut length still folds the forward overhang", async () => {
+  const { output } = await masterOf(
+    SPECS["musicLoop"] as unknown as AssetSpec,
+    syntheticProfile(AUDIO_PROFILE as never),
+    decodeAudio(tone(2.5)),
+    2.5,
+  );
+  const audio = output.fields!["audio"] as { steps: { params: { reflectTail?: boolean } }[] };
+  assert.equal(audio.steps[0]?.params.reflectTail, undefined);
 });

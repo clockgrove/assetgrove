@@ -8,6 +8,7 @@
  * loudness to gain to, so it skips `gain` and true peak alone judges it, as the design says.
  */
 import { z } from "zod";
+import { TIMED_SECTIONS } from "../audio-parameters.ts";
 import { InputError } from "../errors.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
@@ -44,6 +45,10 @@ export const PROVIDER_SOURCE_ARTIFACT = "provider-source.mp3";
 const brief = z.string().min(1);
 const positive = z.number().finite().positive();
 
+const controls = {
+  seed: z.number().int().nonnegative().optional(),
+  timedSections: TIMED_SECTIONS.optional(),
+};
 const requestedMusic = {
   instrumentation: z.string().optional(),
   sections: z.array(z.string()).optional(),
@@ -58,6 +63,7 @@ const variantId = (subject: string, variant: number): string =>
   `${subject}-${String(variant).padStart(2, "0")}`;
 
 const SFX_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
+  ...controls,
   brief,
   maxDurationS: positive.max(30),
   variant: z.number().int().min(1).max(99).optional(),
@@ -81,6 +87,7 @@ const SFX_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
 });
 
 const AMBIENCE_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
+  ...controls,
   brief,
   loopS: positive,
 });
@@ -130,6 +137,7 @@ function refineEdit(edit: MusicEdit, add: (path: string, message: string) => voi
 }
 
 const MUSIC_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
+  ...controls,
   brief,
   form: z.enum(["track", "cue"]),
   durationS: positive.optional(),
@@ -206,10 +214,20 @@ function crossfadeOf(
  * The duration asked of the provider: the clip's or track's own, or a loop's length plus the
  * crossfade as overhang, rounded up to 0.01 s and a margin.
  */
-function requestedDurationS(spec: AssetSpec, settings: ResolvedAudioProfile): number {
+function requestedDurationS(
+  spec: AssetSpec,
+  settings: ResolvedAudioProfile,
+  sound = false,
+): number {
   const loop = loopFrames(spec, settings.sampleRate);
   const crossfade = crossfadeOf(spec);
   if (loop !== undefined && crossfade !== undefined) {
+    if (sound) {
+      const music = field<{ bars: number; beatsPerBar: number; bpm: number }>(spec, "loop");
+      return music
+        ? (music.bars * music.beatsPerBar * 60) / music.bpm
+        : field<number>(spec, "loopS")!;
+    }
     const seconds = loop.frames / settings.sampleRate + crossfade.ms / 1000;
     return Math.round((Math.ceil(seconds * 100 - 1e-9) / 100 + OVERHANG_MARGIN_S) * 100) / 100;
   }
@@ -289,6 +307,7 @@ function recipeOf(
   settings: ResolvedAudioProfile,
   cutS?: number,
   fitFrames?: number,
+  reflectTail = false,
 ): RecipeStep[] {
   const kind = spec.kind as AudioKind;
   const steps: RecipeStep[] = [];
@@ -314,6 +333,7 @@ function recipeOf(
           ...(kind === "ambience"
             ? { seconds: field<number>(spec, "loopS") }
             : { bars: loop!.bars, beatsPerBar: loop!.beatsPerBar, bpm: loop!.bpm }),
+          ...(reflectTail && { reflectTail }),
           crossfadeMs: crossfade.ms,
           curve: crossfade.curve,
         },
@@ -379,7 +399,19 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
       const durationS =
         editing && field<number>(spec, "durationS") === undefined
           ? undefined
-          : requestedDurationS(spec, settings);
+          : requestedDurationS(spec, settings, route.codexSound);
+      const sections = field<
+        NonNullable<import("../audio-parameters.ts").AudioParameters["sections"]>
+      >(spec, "timedSections");
+      if (route.codexSound) {
+        if (editing || field(spec, "reference") !== undefined)
+          throw new InputError("Sound takes no audio input");
+        if (durationS === undefined || durationS > 180 || !Number.isInteger(durationS * 10))
+          throw new InputError("Sound needs a duration in tenths of a second up to 180 seconds");
+        if (sections?.some((s) => s.end > durationS))
+          throw new InputError("Timed sections must fit within the Sound duration");
+      } else if (sections || (field(spec, "seed") !== undefined && !route.supportsSeed))
+        throw new InputError("Choose a route that supports the requested audio controls");
       const model = route.audioModel;
       const name = `${route.provider ?? "?"}:${AUDIO_OPERATION}:${route.model}`;
       if (model !== undefined && !model.kinds.includes(kind))
@@ -460,7 +492,7 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
           record = { edit: { ...edit, parent: hash } };
           prompt = withNote(editPrompt(edit, field<string>(spec, "brief")!), context.note);
         } else {
-          durationS = requestedDurationS(spec, settings);
+          durationS = requestedDurationS(spec, settings, route.codexSound);
           record = { reference: { sha256: hash } };
           prompt = withNote(
             `${promptOf(spec, durationS)} Use the attached instrumental track as the reference for style, instrumentation and mood.`,
@@ -468,11 +500,15 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
           );
         }
       } else {
-        durationS = requestedDurationS(spec, settings);
+        durationS = requestedDurationS(spec, settings, route.codexSound);
         prompt = withNote(promptOf(spec, durationS), context.note);
       }
       const made = await call.audio(AUDIO_OPERATION, prompt, {
-        parameters: { durationS, seed: context.seed },
+        parameters: {
+          durationS,
+          seed: field<number>(spec, "seed") ?? context.seed,
+          ...(route.codexSound && { sections: field(spec, "timedSections") }),
+        },
         ...(input !== undefined && { inputs: [input.file] }),
         ...(record.edit !== undefined && { edit: record.edit }),
       });
@@ -484,7 +520,8 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         throw new InputError(
           `the parent is ${input!.sampleRate} Hz but the profile masters at ${settings.sampleRate} Hz; layers must share a rate`,
         );
-      const cutS = route.audioModel !== undefined && !fitting ? durationS : undefined;
+      const cutS =
+        (route.codexSound || route.audioModel !== undefined) && !fitting ? durationS : undefined;
       const fitFrames = fitting ? input!.frames : undefined;
       // An MP3 (Lyria 4) is kept as received beside the candidate; its samples make the master.
       const mp3 = mp3Signature(made.bytes);
@@ -497,7 +534,14 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         channels: source.channels.length,
         durationS: (source.channels[0]?.length ?? 0) / source.sampleRate,
       };
-      const { output, parameters } = await masterOf(spec, profile, source, cutS, fitFrames);
+      const { output, parameters } = await masterOf(
+        spec,
+        profile,
+        source,
+        cutS,
+        fitFrames,
+        route.codexSound,
+      );
       if (mp3 || input !== undefined)
         output.fields = {
           ...output.fields,
@@ -538,6 +582,7 @@ export async function masterOf(
   source: AudioItem,
   cutS?: number,
   fitFrames?: number,
+  reflectTail = false,
 ): Promise<{ output: MediaOutput; parameters: Record<string, unknown> }> {
   const kind = spec.kind as AudioKind;
   const settings = audioSettings(profile);
@@ -545,7 +590,7 @@ export async function masterOf(
   let items = [source];
   const steps: TransformStep[] = [];
   let refused: string | undefined;
-  for (const step of recipeOf(spec, source, settings, cutS, fitFrames)) {
+  for (const step of recipeOf(spec, source, settings, cutS, fitFrames, reflectTail)) {
     if (step.op === "gain" && kind === "sfx" && underLoudnessWindow(items[0]!)) continue;
     try {
       if (step.op === "gain" && kind === "speech" && underLoudnessWindow(items[0]!)) {

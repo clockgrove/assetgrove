@@ -127,6 +127,23 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
   - Eleven Music (`music_v1`, `eleven_music…`);
   - Suno and Udio (no public API).
 
+### Codex Sound
+
+Install the Codex CLI on PATH, sign in with `codex login` using your paid ChatGPT account and enable the Sound plugin (`audiogen`). Use it to prepare assets ahead of time, never from a running game. OpenAI’s plan limits apply.
+
+Merge this into your developer settings. Keep your existing decisions route for [prompt policy](prompt-policy.md). Sound needs no API key. A separate paid policy route still costs money. For a keyless setup use a free loopback decisions server with a measured cut.
+
+```json
+{
+  "providers": { "studio": { "adapter": "codex-sound" } },
+  "roles": { "audio": { "provider": "studio", "model": "sound" } }
+}
+```
+
+Before picking, add `roles.audio.outputGrant` according to your plan’s terms ([route entry](#a-route-entry)). Stage again after changing the grant. The route serves `sfx` (`maxDurationS`), `ambience` (`loopS`) and `music` (`durationS` or the loop’s musical length). Use tenths of a second up to 180 seconds. The usual kind limits still apply. A spec can add `"seed":42` and `"timedSections":[{"start":0.2,"end":1,"description":"bell"}]`. No audio inputs, singing or named-artist imitation.
+
+Run the same stage command after an interrupted download. Recovery needs the original machine’s state and an unexpired link. An unknown submission stops. Check your account before starting another round. Sound adds SynthID and handoff writes Assetgrove’s AI mark.
+
 ### Billing
 
 Every adapter's billing declares:
@@ -136,7 +153,7 @@ Every adapter's billing declares:
 
 Among core adapters, `settle` is `reported` for the gateway, OpenRouter, Cloudflare, Tripo, Stability and scripted, else `declared`. `reconcile` is `lookup` for the gateway, OpenRouter and Tripo. `settings check` reports both per provider.
 
-**Core decides what is paid.** A provider is paid unless its entry says `free` and its `baseURL` is loopback. An adapter cannot declare itself free, except scripted, whose script's `paid` decides.
+**Core decides what is paid.** Codex Sound is covered by the ChatGPT plan. Other providers are paid unless the entry says `free` and its `baseURL` is loopback. An adapter cannot declare itself free, except scripted, whose script's `paid` decides.
 
 **The route's estimate is the ceiling.** Each call reserves its route's `estimatedCostUsd` first. An adapter's `estimate(request)` may lower the reservation. An estimate above the ceiling refuses the call (exit 3 `cap_refused`), naming the route and `routes.<operation>.estimatedCostUsd`.
 

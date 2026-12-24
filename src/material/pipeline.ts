@@ -388,7 +388,7 @@ export async function runMaterials(options: {
       reasons,
     };
     const finishedAt = new Date().toISOString();
-    const costUsd = call.records.reduce((sum, c) => sum + c.costUsd, 0);
+    const costUsd = call.records.reduce((sum, c) => sum + (c.costUsd ?? 0), 0);
     // The licence is derived once every call (including material-qa) has been recorded.
     const licensing = licenseFields(profile, call.records);
     for (const [path, record] of sidecars)

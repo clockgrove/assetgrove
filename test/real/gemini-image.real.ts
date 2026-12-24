@@ -43,7 +43,7 @@ for (const { row, route: plan, imageSize, sent } of geminiRows) {
     assert.equal(record.costSource, "provider");
     // Settled at or under the call's own reservation, so it leaves no spend hold.
     assert.equal(reserved.length, 1);
-    assert.ok(record.costUsd <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
+    assert.ok(record.costUsd! <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
     if (row.operation === "sheet")
       for (const term of ["input", "output", "reasoning"] as const)
         assert.equal(typeof record.tokens?.[term], "number", `${term} tokens recorded`);
@@ -51,7 +51,7 @@ for (const { row, route: plan, imageSize, sent } of geminiRows) {
     const transparent =
       raster.data.filter((v, i) => i % 4 === 3 && v < 255).length / (raster.data.length / 4);
     console.log(
-      `${row.model} ${row.operation}: sent ${JSON.stringify(sent.settings)}, got ${image.mediaType} ${raster.width}x${raster.height}, ${(transparent * 100).toFixed(1)}% transparent, $${record.costUsd.toFixed(4)} of $${reserved[0]?.toFixed(4)} reserved, tokens ${JSON.stringify(record.tokens)}`,
+      `${row.model} ${row.operation}: sent ${JSON.stringify(sent.settings)}, got ${image.mediaType} ${raster.width}x${raster.height}, ${(transparent * 100).toFixed(1)}% transparent, $${record.costUsd!.toFixed(4)} of $${reserved[0]?.toFixed(4)} reserved, tokens ${JSON.stringify(record.tokens)}`,
     );
     if (row.size !== undefined) {
       const [w, h] = row.size.split("x").map(Number) as [number, number];

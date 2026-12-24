@@ -330,7 +330,7 @@ export async function checkHoles(options: {
       cutoff: options.cutoff,
       flagged,
       reason: said,
-      costUsd: record.costUsd,
+      costUsd: record.costUsd ?? 0,
       at: now().toISOString(),
     });
     const head =

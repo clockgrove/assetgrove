@@ -259,7 +259,7 @@ async function keepRefusedClip(
     file,
     refused: reason,
     generation,
-    costUsd: generation.calls.reduce((sum, c) => sum + c.costUsd, 0),
+    costUsd: generation.calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
   };
   await writeFile(join(importDir, REFUSED_CLIP_RECORD), `${JSON.stringify(record, null, 2)}\n`);
   const kept = join(importDir, file);

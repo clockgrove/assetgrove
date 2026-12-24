@@ -806,7 +806,8 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
       value = who * (answer.onModel ?? 1);
       label = answer.choice;
       confidence = answer.probabilities[answer.choice];
-      ({ model, requestId, costUsd } = call);
+      ({ model, requestId } = call);
+      costUsd = call.costUsd ?? 0;
       if (answer.choice !== record.subject)
         looksLike =
           (answer.choice === "neither"
@@ -829,7 +830,8 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
       // A Score or Boolean question: its answer always carries a value (only a Choice may not).
       if (d.question === "choice") throw new Error("the identity decision answered a choice");
       ({ value, label, confidence, latencyMs } = d);
-      ({ model, requestId, costUsd } = call);
+      ({ model, requestId } = call);
+      costUsd = call.costUsd ?? 0;
     }
     const passed = value >= settings.threshold;
     return {

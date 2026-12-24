@@ -19,6 +19,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { InputError } from "../errors.ts";
 import type { AudioParameters } from "../audio-parameters.ts";
 import type { KeyedCallParameters } from "../call-parameters.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
@@ -70,7 +71,7 @@ export interface JobEntry {
   provider: string;
   /** 1 for the first submission; a failed job is retried with the next. */
   attempt: number;
-  /** `jobKey(runId, callKey, attempt)`: what the provider is given to tell attempts apart. */
+  /** A jobKey using the run id (a fresh nonce for a private receipt), call key and attempt. */
   key: string;
   /** The ledger id of the attempt's open reservation; absent when the budget has no ledger. */
   reservationId?: string;
@@ -199,14 +200,33 @@ export class Journal {
     );
   }
 
-  /** The job record of a call, or undefined when it has none (or it cannot be read). */
-  readJob(key: string): JobEntry | undefined {
+  /** A private receipt cannot be recovered from a newly generated attempt key. */
+  readJob(key: string, receiptFor?: { provider: string; operation: string }): JobEntry | undefined {
     try {
       const entry = JSON.parse(readFileSync(this.jobPath(key), "utf8")) as JobEntry;
-      return typeof entry.key === "string" && typeof entry.attempt === "number" ? entry : undefined;
-    } catch {
-      return undefined;
+      if (
+        typeof entry.key === "string" &&
+        typeof entry.attempt === "number" &&
+        (!receiptFor ||
+          (entry.callKey === key &&
+            entry.provider === receiptFor.provider &&
+            entry.operation === receiptFor.operation &&
+            /^[a-f0-9]{64}$/.test(entry.key) &&
+            Number.isSafeInteger(entry.attempt) &&
+            entry.attempt > 0 &&
+            typeof entry.reservedUsd === "number" &&
+            (entry.handle === undefined || entry.handle === entry.key) &&
+            (entry.failed === undefined || entry.failed === true)))
+      )
+        return entry;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return undefined;
     }
+    if (receiptFor)
+      throw new InputError(
+        "Cannot read the Sound job record. Restore it before resuming this run.",
+      );
+    return undefined;
   }
 
   /** Writes a call's job record whole. */

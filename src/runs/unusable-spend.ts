@@ -11,7 +11,7 @@ import type { Provenance } from "../types.ts";
 export interface RejectedSpend {
   /** The candidate id, `c<n>`. */
   id: string;
-  costUsd: number;
+  costUsd: number | null;
   /** The checks that filtered it. */
   failedChecks: string[];
   /** Where the result and `run.json` hold the cost. */
@@ -77,7 +77,7 @@ function missingOf(provenance: Provenance | undefined): Listed[] {
 export function unusableSpend(run: RunRecord): UnusableSpend {
   const rejections = run.rejections ?? [];
   const rejectedCandidates = rejections.map((rejection, index): RejectedSpend => {
-    const costUsd = rejection.costUsd ?? rejection.provenance?.costUsd ?? 0;
+    const { costUsd = rejection.provenance ? rejection.provenance.costUsd : 0 } = rejection;
     return {
       id: rejection.id ?? `c${rejection.candidate}`,
       costUsd,
@@ -127,8 +127,8 @@ export function unusableSpend(run: RunRecord): UnusableSpend {
     }
   }
   const missingClips = [...families.values()];
-  const stagedCandidatesUsd = total(run.candidates.map((c) => c.provenance.costUsd));
-  const rejectedCandidatesUsd = total(rejectedCandidates.map((r) => r.costUsd));
+  const stagedCandidatesUsd = total(run.candidates.map((c) => c.provenance.costUsd ?? 0));
+  const rejectedCandidatesUsd = total(rejectedCandidates.map((r) => r.costUsd ?? 0));
   return {
     usd: total([
       rejectedCandidatesUsd,
@@ -150,7 +150,7 @@ export function unusableSpend(run: RunRecord): UnusableSpend {
 /** The total as lines of a run's text; none when nothing was rejected and no family is missing. */
 export function formatUnusableSpend(spend: UnusableSpend): string[] {
   if (spend.rejectedCandidates.length === 0 && spend.missingClips.length === 0) return [];
-  const usd = (n: number) => `$${n.toFixed(6)}`;
+  const usd = (n: number | null) => (n === null ? "covered by plan" : `$${n.toFixed(6)}`);
   return [
     `unusable spend ${usd(spend.usd)} of ${usd(spend.spentUsd)} spent`,
     ...(spend.rejectedCandidates.length > 0

@@ -41,6 +41,7 @@ const COVERAGE: Record<string, string[]> = {
   tripo: ["clips3d", "model3d", "rig3d"],
   stability: ["audio"],
   elevenlabs: ["audio"],
+  "codex-sound": [],
   scripted: [
     "audio",
     "clips3d",

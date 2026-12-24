@@ -98,6 +98,7 @@ test("core registers its kinds, presets and adapters through the extension contr
     [
       "anthropic",
       "cloudflare",
+      "codex-sound",
       "elevenlabs",
       "openai",
       "openai-compatible",

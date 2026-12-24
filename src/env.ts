@@ -750,3 +750,18 @@ export function replaceEnv(next: Env | undefined, env: Env = process.env): () =>
   if (next !== undefined) assign({ ...next });
   return () => assign(saved);
 }
+
+/** Only the CLI search path, user configuration and system directories. */
+export function soundEnvironment(source: Env = process.env): Env {
+  const { HOME, USERPROFILE, SystemRoot, APPDATA, LOCALAPPDATA, XDG_CONFIG_HOME } = source;
+  return {
+    HOME,
+    USERPROFILE,
+    SystemRoot,
+    APPDATA,
+    LOCALAPPDATA,
+    XDG_CONFIG_HOME,
+    PATH: searchPath(source),
+    CODEX_HOME: harnessConfigEnv(source).CODEX_HOME,
+  };
+}

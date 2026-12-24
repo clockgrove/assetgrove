@@ -50,7 +50,13 @@ export interface ImageOutputParameters {
   palette?: { path: string; sha256: string; bytes: Uint8Array };
 }
 
+export interface SoundProvenance {
+  codexVersion: string;
+  pluginVersion: string;
+  watermark: "SynthID";
+}
 export interface ProviderResult {
+  sound?: SoundProvenance;
   requestId: string;
   /**
    * `local` when the provider reported no request ID and the adapter generated one, so a
@@ -183,6 +189,7 @@ export interface SpeechRequest {
  * asked for WAV, and core refuses any other result at intake.
  */
 export interface AudioRequest {
+  sections?: import("../audio-parameters.ts").AudioParameters["sections"];
   model: string;
   prompt: string;
   /** The requested duration in seconds; the provider chooses one when absent. */
@@ -336,6 +343,8 @@ export type JobStatus = "queued" | "running" | "done" | "failed" | "unknown";
  * while the job runs adopts the same job when it resumes instead of paying for another.
  */
 export interface JobProvider<Request, Result> {
+  /** A private receipt is local to one submission, even across identical run directories. */
+  releaseReceipt?(key: string): Promise<void>;
   /**
    * True when submitting a key the provider already has returns that key's job rather than a new
    * one: a resumed run whose journal lost the handle submits again with the same key.
@@ -391,7 +400,7 @@ export interface GenerationProvider {
    * The audio call parameters it maps (src/audio-parameters.ts), read when it is called directly
    * rather than through a provider set (which reads its adapter's). None when absent.
    */
-  readonly audioParameters?: readonly ("durationS" | "seed" | "promptInfluence")[];
+  readonly audioParameters?: readonly import("../audio-parameters.ts").AudioParameterName[];
   /** The kinds of call served as queued jobs; a kind not listed is one direct call. */
   readonly jobs?: ProviderJobs;
   /** The billing of one kind of call, for a provider made of several adapters. */

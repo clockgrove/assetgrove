@@ -268,7 +268,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
           referenceHashes: [reference.sha256],
           startedAt: calls[0]?.startedAt ?? "",
           finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
-          costUsd: calls.reduce((sum, c) => sum + c.costUsd, 0),
+          costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
           calls,
           digitalSourceType: sourceType,
         };

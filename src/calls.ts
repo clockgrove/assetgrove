@@ -165,7 +165,7 @@ export class Caller {
   /** A journaled metered call's credits, counted in the run's credits as its USD is in `addPrior`. */
   private priorCredits(provider: string, record: CallRecord): void {
     if (record.credits === undefined) return;
-    this.budget.addPriorCredits(provider, record.costUsd, {
+    this.budget.addPriorCredits(provider, record.costUsd ?? 0, {
       credits: record.credits,
       estimated: record.costSource === "estimate",
     });
@@ -261,13 +261,16 @@ export class Caller {
     if (journaled !== undefined && accept !== undefined && !accept(journaled.result as Result)) {
       // The ledger's per-key reconciliation subtracts the journal's recorded cost, so the refused
       // answer's spend would otherwise go uncounted in this run.
-      this.budget.addPrior(journaled.record.costUsd, `the refused journaled ${operation} call`);
+      this.budget.addPrior(
+        journaled.record.costUsd ?? 0,
+        `the refused journaled ${operation} call`,
+      );
       this.priorCredits(served.id, journaled.record);
     } else if (journaled !== undefined) {
       // Answered before in this run: nothing is reserved or paid again. A job record a crash left
       // beside the answer has served its purpose.
       journal?.removeJob(callKey!);
-      this.budget.addPrior(journaled.record.costUsd, `the journaled ${operation} call`);
+      this.budget.addPrior(journaled.record.costUsd ?? 0, `the journaled ${operation} call`);
       this.priorCredits(served.id, journaled.record);
       this.keep(journaled.record);
       scope?.onCall?.({ operation, reused: true });
@@ -444,8 +447,14 @@ export class Caller {
       requestIdSource: result.requestIdSource ?? "provider",
       startedAt,
       finishedAt: this.now().toISOString(),
-      costUsd,
-      costSource: reported === undefined ? "estimate" : "provider",
+      costUsd: !billing.paid && route.codexSound ? null : costUsd,
+      costSource:
+        !billing.paid && route.codexSound
+          ? "plan"
+          : reported === undefined
+            ? "estimate"
+            : "provider",
+      ...(result.sound && { sound: result.sound }),
       ...(result.credits !== undefined && { credits: result.credits }),
       ...(result.tokens !== undefined && { tokens: result.tokens }),
       ...(result.upstream !== undefined && { upstream: result.upstream }),
@@ -477,7 +486,11 @@ export class Caller {
         result,
       });
       // The answer is journaled: the job's record has served its purpose.
-      if (jobs !== undefined) journal.removeJob(callKey);
+      if (jobs !== undefined) {
+        const key = jobs.releaseReceipt && journal.readJob(callKey)?.key;
+        journal.removeJob(callKey);
+        if (key) await jobs.releaseReceipt?.(key).catch(() => {});
+      }
       await scope?.checkpoint?.(`calls/${callKey}.json`);
       scope?.onCall?.({ operation, reused: false });
     }
@@ -542,7 +555,8 @@ export class Caller {
     // Reserve, journal the intent, submit, journal the handle.
     const submit = async (attempt: number): Promise<[JobEntry, Reservation]> => {
       const reserved = await call.reserve();
-      const key = jobKey(runId, callKey ?? operation, attempt);
+      // Equal requests in different projects can share a run id and state directory.
+      const key = jobKey(jobs.releaseReceipt ? randomUUID() : runId, callKey ?? operation, attempt);
       const intent = await save({
         callKey: callKey ?? "",
         operation,
@@ -583,7 +597,9 @@ export class Caller {
       );
     };
 
-    let entry = journaling ? journal.readJob(callKey) : undefined;
+    let entry = journaling
+      ? journal.readJob(callKey, jobs.releaseReceipt ? call : undefined)
+      : undefined;
     let reservation: Reservation;
     if (entry !== undefined && entry.failed !== true) {
       // An earlier attempt of this run reserved and journaled this job: adopt both.
@@ -1072,6 +1088,9 @@ export class Caller {
     } = {},
   ): Promise<ImageInput> {
     const given = checkAudioParameters(options.parameters, operation);
+    if (this.provider instanceof ProviderSet)
+      for (const section of given.sections ?? [])
+        this.provider.checkPrompt(section.description, operation);
     const route = this.route(operation);
     const served = this.serve(route, operation);
     let supported: readonly string[] | undefined;
@@ -1084,7 +1103,7 @@ export class Caller {
       supported = served.provider.audioParameters;
       adapter = served.provider.billing.adapter;
     }
-    for (const name of ["durationS", "promptInfluence"] as const)
+    for (const name of ["durationS", "promptInfluence", "sections"] as const)
       if (given[name] !== undefined && !(supported ?? []).includes(name))
         throw new RouteUnavailableError(
           operation,
@@ -1115,6 +1134,7 @@ export class Caller {
     }
     const sendSeed = route.supportsSeed ? given.seed : undefined;
     const sent: AudioParameters = {
+      ...(given.sections && { sections: given.sections }),
       ...(given.durationS !== undefined && { durationS: given.durationS }),
       ...(sendSeed !== undefined && { seed: sendSeed }),
       ...(given.promptInfluence !== undefined && { promptInfluence: given.promptInfluence }),
@@ -1135,6 +1155,7 @@ export class Caller {
         audioRequest({
           model: r.model,
           prompt,
+          sections: sent.sections,
           durationS: sent.durationS,
           seed: sendSeed,
           promptInfluence: sent.promptInfluence,
@@ -1437,7 +1458,7 @@ export class Caller {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.log(
-        `${operation} ${record.model}: failed ($${record.costUsd.toFixed(6)} ${record.costSource}): ${message}`,
+        `${operation} ${record.model}: failed (${record.costUsd === null ? "covered by plan" : "$" + record.costUsd.toFixed(6) + " " + record.costSource}): ${message}`,
       );
       throw error;
     }
@@ -1445,7 +1466,7 @@ export class Caller {
     this.log(
       `${operation} ${record.model}: ${d.label} (value ${d.value !== undefined ? d.value.toFixed(3) : "not reported"}` +
         `${d.confidence !== undefined ? `, confidence ${d.confidence.toFixed(2)}` : ""}` +
-        `, ${d.latencyMs} ms, $${record.costUsd.toFixed(6)} ${record.costSource})`,
+        `, ${d.latencyMs} ms, ${record.costUsd === null ? "covered by plan" : "$" + record.costUsd.toFixed(6) + " " + record.costSource})`,
     );
     return { result, record };
   }

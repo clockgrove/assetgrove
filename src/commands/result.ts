@@ -342,18 +342,25 @@ function spentClause(credits: readonly CreditSpend[] | undefined): string {
 
 /** A call's or candidate's dollars, with its credits and its estimate mark when it is metered. */
 export function costText(
-  costUsd: number,
+  costUsd: number | null,
   c: { credits?: number; costEstimated?: boolean; creditsUncounted?: number },
 ): string {
+  if (costUsd === null) return "covered by plan";
   if (c.credits === undefined) return usd(costUsd);
   return `${creditCount(c.credits, c.creditsUncounted)}, ${usd(costUsd)}${c.costEstimated ? " estimate from list prices" : ""}`;
 }
 
 /** A staged run as text: its candidates with their reasons, rejections and identity agreement. */
 export function formatRun(run: RunRecord, runDir: string): string {
+  const covered =
+    run.spentUsd === 0 &&
+    (run.candidates.some((c) => c.provenance.costUsd === null) ||
+      run.rejections?.some((r) => r.costUsd === null));
   const lines = [
     `run ${run.runId}: ${run.candidates.length} of ${run.requested} candidates passed QA` +
-      ` ($${run.spentUsd.toFixed(4)} spent${spentClause(run.credits)} of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`,
+      (covered
+        ? " (covered by plan)"
+        : ` ($${run.spentUsd.toFixed(4)} spent${spentClause(run.credits)} of a $${run.capUsd.toFixed(2)} cap${capFromClause(run.capSource)})`),
     `staged in ${runDir}`,
     ...(run.credits ?? []).map(creditLine),
   ];
