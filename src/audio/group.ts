@@ -2,7 +2,14 @@ import { SoundTouch } from "@soundtouchjs/core";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { type AudioItem, frameCount } from "./engine.ts";
-import { eventPlan, eventSchema, gapBounds, randomStream, splitEvents } from "./events.ts";
+import {
+  coverPauses,
+  eventPlan,
+  eventSchema,
+  gapBounds,
+  randomStream,
+  splitEvents,
+} from "./events.ts";
 import { mono, resampleChannels } from "./operations.ts";
 
 export const voiceGroupSchema = z
@@ -145,27 +152,38 @@ export async function mixGroup(
     const random = randomStream(seed);
     let work = 0;
     let coveredEnd = false;
-    for (const voice of voices) {
+    const settings = group.events;
+    const parts = voices.map((voice) => {
       const bank = banks[voice.take]!;
       const hits = [
-        ...eventPlan(group.events, bank.length, rate, frames, voice.delayFrames, random),
-      ];
+        ...eventPlan(settings, bank.length, rate, frames, voice.delayFrames, random),
+      ].map((hit) => ({
+        ...hit,
+        length: Math.ceil(bank[hit.index]!.length / (voice.pitch * hit.pitch)),
+      }));
       const last = hits.at(-1)!;
-      const length = Math.ceil(bank[last.index]!.length / (voice.pitch * last.pitch));
+      const { length } = last;
       // Let one final impact ring out at the boundary when its cadence permits it.
       const previous = hits.at(-2);
       if (!coveredEnd && previous) {
         const gap = frames - length - previous.start;
         const before = hits.at(-3);
-        const { min, max } = gapBounds(last.pace, group.events.variation);
+        const { min, max } = gapBounds(last.pace, settings.variation);
         if (gap >= min && gap <= max && (!before || gap !== previous.start - before.start))
           last.start = frames - length;
       }
       coveredEnd ||= last.start + length >= frames;
+      return { voice, bank, hits };
+    });
+    coverPauses(
+      parts.map((part) => part.hits),
+      settings.variation,
+    );
+    for (const { voice, bank, hits } of parts) {
       for (const hit of hits) {
         const samples = bank[hit.index]!;
         const speed = voice.pitch * hit.pitch;
-        work += Math.min(frames - hit.start, Math.ceil(samples.length / speed));
+        work += Math.min(frames - hit.start, hit.length);
         if (work > 64_000_000)
           throw new InputError("Overlapping events exceed 64 million voice frames");
         addVoice(channels, samples, hit.start, voice.pan, voice.gain * hit.gain, speed);

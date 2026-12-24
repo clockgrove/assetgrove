@@ -46,20 +46,25 @@ export function splitEvents(samples: Float64Array, rate: number) {
   const peaks: number[] = [];
   // Require a valley well below BOTH adjacent peaks. Compare locally so a
   // quiet footfall survives even when its neighbour is many times louder.
-  let peak = 0;
   let valley = 0;
-  for (let i = 1; i < levels.length; i++) {
-    if (levels[i]! < levels[valley]!) valley = i;
-    if (levels[valley]! * 5 < Math.min(levels[peak]!, levels[i]!) && i - peak >= 15) {
-      peaks.push(peak);
-      peak = valley = i;
-    } else if (levels[i]! > levels[peak]!) peak = valley = i;
+  for (let i = 0; i < levels.length; i++) {
+    const level = levels[i]!;
+    if (level < levels[valley]!) valley = i;
+    if (!level || level < (levels[i - 1] ?? 0) || level <= (levels[i + 1] ?? 0)) continue;
+    const peak = peaks.at(-1);
+    if (
+      peak === undefined ||
+      (i - peak >= 15 && levels[valley]! * 5 < Math.min(levels[peak]!, level))
+    ) {
+      peaks.push(i);
+    } else if (level >= levels[peak]!) peaks[peaks.length - 1] = i;
+    else continue;
+    valley = i;
   }
-  if (!peaks.length)
+  if (peaks.length < 2)
     throw new InputError(
       "No separate events found. Use the whole-take group by omitting voiceGroup.events.",
     );
-  peaks.push(peak);
   const fade = Math.round(rate * 0.005);
   let start = 0;
   return peaks.map((at, i) => {
@@ -119,5 +124,42 @@ export function* eventPlan(
     if (gap === lastGap) gap += gap < max ? 1 : -1;
     lastGap = Math.max(min, gap);
     start += lastGap;
+  }
+}
+
+type Impact = { start: number; length: number; pace: number };
+
+// Merge the timelines in order. When everyone's resting, bring one pending
+// step forward only as far as both its neighbouring intervals allow.
+export function coverPauses(parts: Impact[][], variation: number) {
+  const pending = parts.map((hits) => ({ hits, index: 0 }));
+  let covered = 0;
+  while (pending.length) {
+    let first = pending[0]!;
+    for (const part of pending) {
+      if (part.hits[part.index]!.start < first.hits[first.index]!.start) first = part;
+    }
+    if (first.hits[first.index]!.start > covered) {
+      for (const part of pending) {
+        const { hits, index } = part;
+        const hit = hits[index]!;
+        const previous = hits[index - 1];
+        const next = hits[index + 1];
+        if (!previous || !next) continue;
+        const { min, max } = gapBounds(hit.pace, variation);
+        const start = Math.max(
+          covered - Math.floor(hit.length / 5),
+          previous.start + min,
+          next.start - max,
+        );
+        if (start > covered) continue;
+        hit.start = start;
+        first = part;
+        break;
+      }
+    }
+    const hit = first.hits[first.index++]!;
+    covered = Math.max(covered, hit.start + hit.length);
+    if (first.index === first.hits.length) pending.splice(pending.indexOf(first), 1);
   }
 }
