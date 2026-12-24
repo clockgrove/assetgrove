@@ -24,6 +24,7 @@ Development uses Node 26.15.0, the version CI runs. Published packages support N
 - Spend is bounded. Every run reserves against a cost cap before calling a provider, and refuses when it would exceed it. Every paid call also reserves against the ledger `<stateDir>/spend.jsonl`, capped by the developer settings (`src/spend.ts`, [docs/settings.md](docs/settings.md#caps-and-ledger)).
 - Approval is human. Assetgrove filters and presents candidates; it never marks an asset approved.
 - Media is format-agnostic: each output declares its media type, and `.gitattributes` decides Git LFS storage. Code never lists allowed formats.
+- A change adds no entry to a file that unrelated changes also add to when the item can carry it itself. A list that must exist is sorted and checked against what it lists.
 
 ## Replacing something
 
