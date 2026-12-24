@@ -1,3 +1,4 @@
+import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.ts";
 import { writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
@@ -122,6 +123,7 @@ for (const spec of [
     assert.ok(!(manifest + r.stdout + r.stderr).includes(secret));
     assert.ok(!manifest.includes("take.dat"));
     const calls = await requests();
+    assert.equal(JSON.parse(manifest).candidates.length, 2);
     assert.equal(calls.length, 2);
     assert.deepEqual(fetched, [url, url]);
     for (const [i, candidate] of JSON.parse(manifest).candidates.entries()) {
@@ -152,6 +154,11 @@ for (const spec of [
       { cwd: p.target },
     );
     assert.equal(pick.code, 0, pick.stdout + pick.stderr);
+    const master = await readFile(join(p.target, "assets", "sample.wav"));
+    assert.equal(readDigitalSourceType(master, "audio/wav"), DIGITAL_SOURCE_TYPES.generated);
+    assert.ok(
+      !(await readFile(join(p.target, "manifests", "sample.json"), "utf8")).includes(secret),
+    );
     const check = await cli(
       ["library", "check", "--target", p.target, "--profile", p.profilePath, "--json"],
       { cwd: p.target },

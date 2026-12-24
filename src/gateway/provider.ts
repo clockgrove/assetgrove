@@ -343,6 +343,8 @@ export type JobStatus = "queued" | "running" | "done" | "failed" | "unknown";
  * while the job runs adopts the same job when it resumes instead of paying for another.
  */
 export interface JobProvider<Request, Result> {
+  /** A private receipt is local to one submission, even across identical run directories. */
+  releaseReceipt?(key: string): Promise<void>;
   /**
    * True when submitting a key the provider already has returns that key's job rather than a new
    * one: a resumed run whose journal lost the handle submits again with the same key.

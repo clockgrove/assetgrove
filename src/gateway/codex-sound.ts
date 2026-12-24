@@ -39,6 +39,7 @@ async function cli(cwd: string, args: string[], input?: string) {
       (error, out, err) => {
         if (error?.code === "ENOENT") reject(failure("missing"));
         else if (error && !input) reject(failure(args[0] === "plugin" ? "plugin" : "login"));
+        else if (args[0] === "login") resolve(out + err);
         else resolve(out + (error ? "\n" + JSON.stringify({ type: "error", message: err }) : ""));
       },
     );
@@ -121,6 +122,8 @@ async function generate(cwd: string, request: AudioRequest) {
   )
     throw failure("blocked");
   const codexVersion = version.parse((await cli(cwd, ["--version"])).trim().split(/\s+/).at(-1));
+  const login = await cli(cwd, ["login", "status"]);
+  if (/api key|not logged in/i.test(login)) throw failure("login");
   const plugins = await cli(cwd, ["plugin", "list", "--json"]);
   const list = JSON.parse(plugins);
   const plugin = z
@@ -145,6 +148,12 @@ async function generate(cwd: string, request: AudioRequest) {
       "--sandbox",
       "read-only",
       "--ephemeral",
+      "-c",
+      'forced_login_method="chatgpt"',
+      "-c",
+      'approval_policy="never"',
+      "-c",
+      "features.multi_agent=false",
       "--skip-git-repo-check",
       "-c",
       "features.shell_tool=false",
@@ -189,6 +198,9 @@ export function soundProvider(
     analyzeImages: unavailable,
     jobs: {
       audio: {
+        async releaseReceipt(key) {
+          await rm(path(key), { force: true });
+        },
         async submit(request, { key }) {
           try {
             const file = path(key);

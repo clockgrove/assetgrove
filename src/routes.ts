@@ -191,6 +191,8 @@ export interface Route {
    * model, dropped by one that changes either.
    */
   imageModel?: ImageModel;
+  /** Exact-duration audio covered by the ChatGPT plan. */
+  codexSound?: true;
   /**
    * An audio model's limits, set on an adapter's model route only: the kinds it makes and
    * the durations it takes, in seconds, inclusive. A kind outside them is refused at plan (exit 2
@@ -198,7 +200,6 @@ export interface Route {
    * both before any reservation. The model takes no seed, so a route setting `supportsSeed` is
    * refused. Kept by an override of the same provider and model, dropped by one that changes either.
    */
-  codexSound?: true;
   audioModel?: {
     kinds: readonly AudioKind[];
     minDurationS: number;

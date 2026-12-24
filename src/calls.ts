@@ -481,7 +481,11 @@ export class Caller {
         result,
       });
       // The answer is journaled: the job's record has served its purpose.
-      if (jobs !== undefined) journal.removeJob(callKey);
+      if (jobs !== undefined) {
+        const key = jobs.releaseReceipt && journal.readJob(callKey)?.key;
+        journal.removeJob(callKey);
+        if (key) await jobs.releaseReceipt?.(key).catch(() => {});
+      }
       await scope?.checkpoint?.(`calls/${callKey}.json`);
       scope?.onCall?.({ operation, reused: false });
     }
@@ -546,7 +550,8 @@ export class Caller {
     // Reserve, journal the intent, submit, journal the handle.
     const submit = async (attempt: number): Promise<[JobEntry, Reservation]> => {
       const reserved = await call.reserve();
-      const key = jobKey(runId, callKey ?? operation, attempt);
+      // Equal requests in different projects can share a run id and state directory.
+      const key = jobKey(jobs.releaseReceipt ? randomUUID() : runId, callKey ?? operation, attempt);
       const intent = await save({
         callKey: callKey ?? "",
         operation,
@@ -1076,6 +1081,9 @@ export class Caller {
     } = {},
   ): Promise<ImageInput> {
     const given = checkAudioParameters(options.parameters, operation);
+    if (this.provider instanceof ProviderSet)
+      for (const section of given.sections ?? [])
+        this.provider.checkPrompt(section.description, operation);
     const route = this.route(operation);
     const served = this.serve(route, operation);
     let supported: readonly string[] | undefined;
