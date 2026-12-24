@@ -1,6 +1,6 @@
 {
   "name": "@clockgrove/assetgrove-tiles",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Builds autotile terrain sets from two generated textures, checks them, and imports bought or drawn tile sheets.",
   "keywords": [
     "assetgrove",
@@ -58,7 +58,7 @@
     "test": "node --conditions=assetgrove-source --test \"test/**/*.test.ts\""
   },
   "peerDependencies": {
-    "@clockgrove/assetgrove": "^1.4.0"
+    "@clockgrove/assetgrove": "^1.5.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
