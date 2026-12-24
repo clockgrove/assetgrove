@@ -1,7 +1,7 @@
 import { useAttended } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { after, test } from "node:test";
 import { decodeAudio, frameCount } from "../../src/audio/engine.ts";
 import { voiceGroupSchema, voicePlan, shiftPitch } from "../../src/audio/group.ts";
@@ -16,6 +16,8 @@ import {
   pickAudio,
   pickedAudio,
 } from "../fixtures/audio-project.ts";
+
+import { toneWav } from "../fixtures/wav.ts";
 
 after(cleanAudioProjects);
 
@@ -115,4 +117,60 @@ test("voiceGroup stages a repeatable zero-spend master and hands off checked aud
   const record = JSON.parse(await readFile(master + ".provenance.json", "utf8"));
   assert.deepEqual(record.outputGrant, original.outputGrant);
   assert.deepEqual(record.calls, original.calls);
+});
+
+test("voiceGroup names both picked takes, combines AI and human marks and rejects stale audio", async () => {
+  useAttended();
+  const p = await audioProject();
+  const profile = JSON.parse(await readFile(p.profilePath, "utf8"));
+  profile.manifest.output = "{{output}}";
+  await writeFile(p.profilePath, JSON.stringify(profile));
+  const spec = { kind: "sfx", brief: "a call", maxDurationS: 1 };
+  const wav = join(p.dir, "call.wav");
+  await writeFile(wav, toneWav({ length: 32000 }));
+  const stage = (file: string, path: string, ...extra: string[]) =>
+    cli(
+      [
+        "stage-source",
+        "--source",
+        file,
+        "--spec",
+        path,
+        "--profile",
+        p.profilePath,
+        "--runs",
+        p.runs,
+        "--json",
+        ...extra,
+      ],
+      p.target,
+    );
+  const human = await stage(
+    wav,
+    await p.spec({ ...spec, assetId: "call" }),
+    "--digital-source-type",
+    "digitalCreation",
+  );
+  assert.equal(human.code, 0, human.stdout + human.stderr);
+  await pickAudio(p, doc(human)["runDir"]);
+  await pickedAudio(p, { ...spec, assetId: "shout" });
+  const first = join(p.target, "assets/call.wav");
+  const second = join(p.target, "assets/shout.wav");
+  const path = await p.spec({
+    ...spec,
+    assetId: "crowd",
+    voiceGroup: { voices: 5, width: 0, takes: [relative(p.dir, second)] },
+  });
+  const result = await stage(first, path);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  await pickAudio(p, doc(result)["runDir"]);
+  const manifest = JSON.parse(await readFile(join(p.target, "manifests/crowd.json"), "utf8"));
+  assert.deepEqual(
+    manifest.output.takes.map((t: { assetId: string }) => t.assetId),
+    ["call", "shout"],
+  );
+  const bytes = await readFile(join(p.target, "assets/crowd.wav"));
+  assert.equal(readDigitalSourceType(bytes, "audio/wav"), DIGITAL_SOURCE_TYPES.composite);
+  await writeFile(second, await readFile(first));
+  assert.equal((await stage(first, path)).code, 2);
 });

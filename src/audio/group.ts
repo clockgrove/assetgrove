@@ -24,7 +24,8 @@ type Group = z.infer<typeof voiceGroupSchema>;
 export function voicePlan(group: Group, rate: number, frames: number) {
   const { voices, minSize, maxSize, delayMs, width, lead } = group;
   const last = voices - 1;
-  const delay = Math.min(frames - 1, Math.round((rate * delayMs) / 1000));
+  // Leave at least half the timeline audible even for a short creature call.
+  const delay = Math.min(Math.floor(frames / 2), Math.round((rate * delayMs) / 1000));
   const seen = new Set<string>();
   return Array.from({ length: voices }, (_, i) => {
     const front = lead && i === 0;

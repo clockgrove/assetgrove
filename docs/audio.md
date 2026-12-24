@@ -47,7 +47,7 @@ Use `delivery` for directions and `transcript` for the exact words. Optionally s
 
 ## Swarms and crowds
 
-Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"stereo"` and include `"takes": "{{output.takes}}"` in the group manifest template for source IDs, hashes and rights. Run `assetgrove stage-source --source assets/chirp.wav --spec swarm.json --profile profile.json` and pick the resulting candidate as usual.
+Use a picked speech or SFX WAV as the first take. Set `audio.channels.sfx` to `"stereo"` and include `"output": "{{output}}"` in the group manifest template for source IDs, hashes and rights. Run `assetgrove stage-source --source assets/chirp.wav --spec swarm.json --profile profile.json` and pick the resulting candidate as usual.
 
 For a swarm, save this as `swarm.json`.
 
@@ -90,7 +90,7 @@ For a crowd, use `assets/shout.wav` as the source and this spec beside the asset
 
 ### Group controls
 
-The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Delay ranges from 0 to 1000 ms. Width runs from centre (0, required for mono) to full stereo (1). Leave enough variation for distinct voices. The first take sets the duration, so delayed tails can be cut. The mix runs locally at zero cost.
+The swarm shows the defaults except for the required voice count (2–64 including the lead). Additional picked takes are relative to the spec. Each plays once before reuse. Takes need library provenance, must share any supplier agreement and can last up to 30 seconds. Size (0.5–2) lowers pitch as it increases. Delay ranges from 0 to 1000 ms, capped at half the clip. Width runs from centre (0, required for mono) to full stereo (1). Leave enough variation for distinct voices. The first take sets the duration, so delayed tails can be cut. The mix runs locally at zero cost.
 
 ## Contract
 

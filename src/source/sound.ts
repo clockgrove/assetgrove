@@ -21,9 +21,10 @@ import { audioGenerators, masterOf } from "../audio/kinds.ts";
 import type { StyleBible } from "../types.ts";
 import type { SourceInput, StagedMedia } from "./stage.ts";
 
-/** Checks read no style bible here, as `import --spec`'s do not. */
 import type { prepareGroup } from "./group.ts";
 import { callsSha256 } from "../provenance-binding.ts";
+
+/** Checks read no style bible here, as `import --spec`'s do not. */
 const NO_BIBLE: StyleBible = { version: "none", palette: [], references: [] };
 
 /** The sound's type from its own signature: RIFF/WAVE, an Ogg page, or an MP4 `ftyp` box. */
@@ -86,7 +87,9 @@ export async function stageSound(
       {
         check: "source-audio",
         passed: true,
-        reason: `the sound is read from ${name} as recorded (${mediaType}) and made the ${spec.kind} master by its default recipe`,
+        reason: group
+          ? `mixed ${group.voices.length} voices from ${group.takes.length} picked masters`
+          : `the sound is read from ${name} as recorded (${mediaType}) and made the ${spec.kind} master by its default recipe`,
         source: "deterministic",
       },
       ...checks,

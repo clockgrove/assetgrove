@@ -7,10 +7,16 @@ import { sameFilePath } from "../handoff.ts";
 import { readBytes } from "../inputs.ts";
 import { loadAsset, locateAsset, selectVersion } from "../library/actions.ts";
 import { findProvenance } from "../library/adopt.ts";
+import { canonicalJson } from "../library/canonical.ts";
 import { libraryPath } from "../library/paths.ts";
 import { requireLicensable } from "../license.ts";
 import { localAssetMark } from "../local-use.ts";
-import { combineDigitalSourceTypes, readDigitalSourceType, requireDeclared } from "../metadata.ts";
+import {
+  DIGITAL_SOURCE_TYPES,
+  combineDigitalSourceTypes,
+  readDigitalSourceType,
+  requireDeclared,
+} from "../metadata.ts";
 import { originOf, type OriginRecord } from "../origin.ts";
 import { checkProvenance } from "../provenance-binding.ts";
 import { sha256 } from "../request.ts";
@@ -36,7 +42,12 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
   if (!named) throw new InputError(`Missing library provenance for ${assetId}`);
   const file = libraryPath(asset.config.root, asset.dir, named, asset.cardPath);
   const raw = await readBytes(file, "take provenance");
-  const value = findProvenance(JSON.parse(Buffer.from(raw).toString("utf8")));
+  let value;
+  try {
+    value = findProvenance(JSON.parse(Buffer.from(raw).toString("utf8")));
+  } catch {
+    throw new InputError(`Unreadable provenance for ${assetId}`);
+  }
   if (!value || (version.provenanceSha256 && sha256(raw) !== version.provenanceSha256))
     throw new InputError(`Invalid provenance for ${assetId}`);
   const provenance = await checkProvenance({
@@ -81,23 +92,31 @@ export async function prepareGroup(
   if (!parsed.success) throw new InputError(`Invalid voiceGroup: ${parsed.error.message}`);
   const group = parsed.data;
   const settings = audioSettings(profile);
+  if (settings.sampleRate > 192000)
+    throw new InputError("Voice groups support sample rates up to 192 kHz");
   const picked = [await pickedTake(path, bytes, profile)];
+  let samples = frameCount(picked[0]!.item) * picked[0]!.item.channels.length;
   for (const name of group.takes) {
     const full = resolve(dir, name);
     const take = await pickedTake(full, await readBytes(full, "group take"), profile);
     if (picked.some((t) => t.info.assetId === take.info.assetId))
       throw new InputError("List each picked take once");
+    samples += frameCount(take.item) * take.item.channels.length;
+    if (samples > 64_000_000) throw new InputError("Group takes exceed 64 million input samples");
     picked.push(take);
   }
   const takes = picked.map((t) => t.info);
   const records = picked.map((t) => t.provenance);
   const origins = records.flatMap((p) => (p.origin ? [p.origin] : []));
   const suppliers = origins.filter((o) => o.kind === "third-party");
-  if (suppliers.some((o) => JSON.stringify(o) !== JSON.stringify(suppliers[0])))
+  if (suppliers.some((o) => canonicalJson(o) !== canonicalJson(suppliers[0])))
     throw new InputError("Group takes must share third-party terms");
   const credits = [...new Set(origins.flatMap((o) => (o.attribution ? [o.attribution] : [])))];
   const origin: OriginRecord = {
-    ...(suppliers[0] ?? { kind: "human-made", evidence: takes.map((t) => t.assetId).join(", ") }),
+    ...(suppliers[0] ?? {
+      kind: "human-made",
+      evidence: takes.map((t) => t.origin.evidence ?? t.assetId).join(", "),
+    }),
     ...(credits.length && { attribution: credits.join("; ") }),
   };
   const { item, voices } = await mixGroup(
@@ -110,7 +129,11 @@ export async function prepareGroup(
     item,
     takes,
     voices,
-    origin: origins.length || records.some((p) => p.sourceDeclaration) ? origin : undefined,
+    origin:
+      origins.length ||
+      records.some((p) => p.sourceDeclaration?.value === DIGITAL_SOURCE_TYPES.human)
+        ? origin
+        : undefined,
     digitalSourceType: combineDigitalSourceTypes(takes.map((t) => t.digitalSourceType)),
     calls: records.flatMap((p) => p.calls),
     models: [...new Set(records.flatMap((p) => p.models))],
