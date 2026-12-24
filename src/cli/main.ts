@@ -135,16 +135,28 @@ async function dispatch(argv: string[], io: CliIo): Promise<number> {
       isTTY(io.stdin) && isTTY(io.stderr)
         ? ttyPort(io.stdin as NodeJS.ReadStream, io.stderr as NodeJS.WriteStream)
         : undefined;
+    // Listing the configured extensions and serving MCP both require the complete registry.
+    const allowMissingPacks =
+      !spec.reportsPacks && spec.name !== "extensions" && spec.name !== "mcp";
     const ctx = await createRunContext({
       log: (m) => line(io.stderr, m),
       packLog: (m) => line(io.stderr, m),
       ...(spec.reportsPacks && { tolerantPacks: true }),
+      allowMissingPacks,
       ...(prompt !== undefined && { prompt }),
       ...settingsScope(args, spec.name),
     });
     // With --json stdout holds one document, so progress events are JSON lines on stderr.
     if (json) ctx.events = (event) => line(io.stderr, JSON.stringify(event));
-    return emit(io, json, name, await runCommand(spec, args, ctx));
+    const outcome = await runCommand(spec, args, ctx);
+    if (allowMissingPacks) {
+      const hints = (ctx.extensions?.unloaded ?? []).map((pack) => pack.message);
+      // emit prints errors to stderr too. Include the remedy there once and in the JSON error.
+      if (outcome.error?.code === "extension_unavailable" && hints.length > 0)
+        outcome.error.message = [outcome.error.message, ...hints].join("\n");
+      else for (const hint of hints) ctx.log(hint);
+    }
+    return emit(io, json, name, outcome);
   } catch (error) {
     return emit(io, json, name, errorOutcome(error));
   }

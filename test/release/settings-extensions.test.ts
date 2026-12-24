@@ -5,13 +5,15 @@
  * the pack then loads and its setup runs.
  */
 import "../fixtures/env.ts";
-import { settingsPath, useAttended, useHeadless } from "../fixtures/env.ts";
+import { settingsPath, useAttended, useHeadless, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { createRunContext } from "../../src/commands/context.ts";
+import { redact } from "../../src/redact.ts";
 import { commands } from "../../src/commands/registry.ts";
 import {
   flagProperties,
@@ -221,4 +223,22 @@ test("with no settings file, a confirmed change creates it with the format line 
   assert.equal(doc["format"], "assetgrove-settings/2");
   assert.deepEqual(doc["extensions"], [PACK]);
   await rm(homes, { recursive: true, force: true });
+});
+
+test("a confirmed addition keeps an unrelated absent package listed", async () => {
+  writeSettings({ extensions: ["absent-pack"] });
+  useAttended();
+  const asked = await run(["settings", "change", "--extension", PACK]);
+  assert.equal(asked.exitCode, 8);
+  const result = await run(["confirm", asked.error!.confirmation!.id], tty);
+  assert.equal(result.exitCode, 0, JSON.stringify(result.error));
+  assert.deepEqual(readDoc()["extensions"], ["absent-pack", PACK]);
+});
+
+test("a missing pack keeps its configured provider key redacted", async () => {
+  const paint = { adapter: "absent:paint", keyEnv: "TEST_ABSENT_TOKEN" };
+  writeSettings({ extensions: ["absent-pack"], providers: { paint } });
+  await createRunContext({ log: () => {}, allowMissingPacks: true });
+  const value = "synthetic-absent-pack-value";
+  assert.equal(redact(value, { TEST_ABSENT_TOKEN: value }), "[redacted:TEST_ABSENT_TOKEN]");
 });

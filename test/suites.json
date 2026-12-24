@@ -153,6 +153,7 @@
   { "file": "test/release/card-summary.test.ts", "suite": "release" },
   { "file": "test/release/cli.test.ts", "suite": "release" },
   { "file": "test/release/cli-bundle.test.ts", "suite": "release" },
+  { "file": "test/release/cli-missing-packs.test.ts", "suite": "release" },
   { "file": "test/release/clip-map.test.ts", "suite": "release" },
   { "file": "test/release/compare.test.ts", "suite": "release" },
   { "file": "test/release/weather-layout.test.ts", "suite": "release" },

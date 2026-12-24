@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import semver from "semver";
-import { InputError, ProviderError } from "../errors.ts";
+import { ProviderError } from "../errors.ts";
 import { redact } from "../redact.ts";
 import { ExtensionError } from "./errors.ts";
 import { resolvePackage } from "./registry.ts";
@@ -17,25 +17,6 @@ import { compatibilityProblem, coreVersion } from "./version.ts";
 
 /** Where published versions are read from. */
 export const NPM_REGISTRY = "https://registry.npmjs.org";
-
-/** The scope core's own packs are published under: `godot` is `@clockgrove/assetgrove-godot`. */
-const PACK_PREFIX = "@clockgrove/assetgrove-";
-const EXTENSION_NAME = /^[a-z][a-z0-9-]*$/;
-
-/**
- * The package an `extensions add` name means: `godot` or `@clockgrove/assetgrove-godot` is
- * `@clockgrove/assetgrove-godot`. Any other package name exits 2 before the registry is read,
- * since the install runs before a person confirms anything: a package outside core's own packs is
- * installed by hand and listed with settings change.
- */
-export function packageOf(name: string): string {
-  const bare = name.startsWith(PACK_PREFIX) ? name.slice(PACK_PREFIX.length) : name;
-  if (!EXTENSION_NAME.test(bare))
-    throw new InputError(
-      `"${name}" is not one of core's packs: extensions add takes an extension name such as godot (${PACK_PREFIX}<name>); install any other package by hand and list it with settings change`,
-    );
-  return `${PACK_PREFIX}${bare}`;
-}
 
 /** The published version `extensions add` installs and the api it declares. */
 export interface ChosenVersion {

@@ -14,11 +14,11 @@ import {
   installPack,
   installedVersion,
   packageManagerOf,
-  packageOf,
   runPackageManager,
 } from "../extensions/add.ts";
+import { corePackName, packageOf } from "../extensions/names.ts";
 import type { CommandRunner } from "../extensions/add.ts";
-import { loadExtensions, packDownloads } from "../extensions/registry.ts";
+import { ExtensionError, loadExtensions, packDownloads } from "../extensions/registry.ts";
 import { coreVersion } from "../extensions/version.ts";
 import { downloadsOn } from "../extension/setup.ts";
 import { checkChange, resolvePacks } from "../settings-write.ts";
@@ -54,6 +54,8 @@ export async function runPackSetup(
 ): Promise<SetupRun> {
   const loaded = registry.extensions;
   const found = loaded.get(name);
+  if (found === undefined && registry.unloaded.some((p) => corePackName(p.package) === name))
+    throw new ExtensionError("extension_unavailable", `Extension "${name}" is not installed`);
   if (found === undefined)
     throw new InputError(
       `no loaded extension is named "${name}"; loaded: ${[...loaded.keys()].join(", ")}`,
@@ -332,7 +334,9 @@ export async function addExtension(
   try {
     // The pack loads only as every pack does: from the developer settings, read again now.
     const fresh = loadSettings({ ...(ctx.env && { env: ctx.env }) });
-    const registry = await loadExtensions(fresh, cwd, ctx.log);
+    const registry = await loadExtensions(fresh, cwd, ctx.log, {
+      allowMissing: new Set(fresh.extensions.filter((name) => name !== pkg)),
+    });
     const loaded = registry.loaded.find((e) => e.package === pkg);
     if (loaded === undefined || loaded.setup !== true) {
       steps.push({

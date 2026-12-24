@@ -1621,6 +1621,7 @@ How extensions load, what contract packs speak and how packs run tools and reach
 
 An extension is code, so the only input that may name one is the developer settings' `extensions` array. Shared files travel between developers and must never steer code.
 
+- The CLI warns once per unresolved package with its install command so unrelated work and installation can proceed. Listing all extensions requires the complete registry. Installed packs still undergo all checks. Doctor reports pack problems in its prerequisites.
 - A `<ext>:<name>` id in a shared file loads nothing; it exits 2 `extension_unavailable` when that extension is not loaded. A package.json dependency alone loads nothing either.
 - A package whose entry file a Git work tree at or above it tracks is refused (`extension_refused`). A project must never make Assetgrove run its code.
 - The manifest (`assetgrove.api`, the peer range on `@clockgrove/assetgrove`, `entry` inside the package) is read from package.json before any import.

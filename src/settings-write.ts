@@ -1214,7 +1214,8 @@ export async function applySettingsChange(
     for (const id of created) createProvider(id, loaded.providers[id]!, { env, path });
     // A pack the person confirmed is loaded as every run context would load it, so a pack whose
     // entry cannot load is refused here rather than written and refused by every later command.
-    if (added.length > 0) await loadExtensions({ ...loaded, path }, cwd);
+    if (added.length > 0)
+      await loadExtensions({ ...loaded, path }, cwd, undefined, { allowMissing: listedPacks });
   } finally {
     await rm(trial, { force: true });
     if (trialReceipt) await rm(trialReceipt.path, { force: true });
