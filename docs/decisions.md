@@ -192,8 +192,9 @@ Which provider and model serve an operation decides what is spent and what the o
 
 ### Provider output grants
 
-Provider terms differ on who owns an output, so each route declares its `outputGrant` (`license`, `plan`, `commercial`, `relabel`, `attribution`). Every call records it, and the provenance carries the most restrictive combination over its calls.
+Provider terms differ on who owns an output, so each route declares its `outputGrant` (`license`, `plan`, `commercial`, `relabel`, `attribution`). Each call records it when available, and the provenance carries the most restrictive combination over its calls.
 
+- To keep a take without regenerating it, a person can use `runs declare-grant` to fill missing grants on staged calls from the exact provider, operation and model in developer settings. Each such call records `outputGrantDeclaration` with the settings field, self-reported name, UTC time and `afterCall: true`. Existing grants and the call journal stay untouched.
 - **No grant, no hand-off.** A provenance with a call that records no grant is refused at `pick` and `write-families` with exit 7 `license_refused`. The message names the call's route and the settings field that declares it (`routes.<operation>.outputGrant` or `roles.<role>.outputGrant`).
 - The provenance's `license` is the target's licence only when the grant allows relabelling. Otherwise it is the granted licence, when that licence is commercial and the target lists it in `acceptedLicenses`. Anything else exits 7 before a file is written.
 - Assetgrove writes the licence the target profile declares, and records the models, route and provider terms in provenance.

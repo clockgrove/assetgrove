@@ -64,6 +64,7 @@ import { sceneCommand } from "./scene.ts";
 import { recipeCommand } from "./recipe.ts";
 import { rigCommand } from "./rig.ts";
 import {
+  runsDeclareGrantCommand,
   runsPushCommand,
   runsRemoveCommand,
   runsFetchCommand,
@@ -165,6 +166,7 @@ export const commands: readonly CommandSpec[] = [
   spendBatchCommand,
   runsListCommand,
   runsShowCommand,
+  runsDeclareGrantCommand,
   runsPushCommand,
   runsRemoveCommand,
   runsFetchCommand,

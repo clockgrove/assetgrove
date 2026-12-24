@@ -9,7 +9,7 @@ Read this for what something costs, caps and holds, confirming several runs at o
 - [Delegation](#delegation)
 - [Find earlier work](#find-earlier-work)
 - [A long call](#a-long-call)
-- [Commands](#commands): [`estimate`](#estimate), [`spend`](#spend), [`spend batch`](#spend-batch), [`spend reconcile`](#spend-reconcile), [`confirm`](#confirm), [`status`](#status), [`runs list`](#runs-list), [`runs show`](#runs-show), [`runs status`](#runs-status), [`runs result`](#runs-result)
+- [Commands](#commands): [`estimate`](#estimate), [`spend`](#spend), [`spend batch`](#spend-batch), [`spend reconcile`](#spend-reconcile), [`confirm`](#confirm), [`status`](#status), [`runs list`](#runs-list), [`runs show`](#runs-show), [`runs declare-grant`](#runs-declare-grant), [`runs status`](#runs-status), [`runs result`](#runs-result)
 
 ## Caps and limits
 
@@ -139,6 +139,14 @@ runs show <r-16hex> [--runs <dir>] [--json]
 Shows one run: its `request`, `state`, `record` and each journaled call's operation, provider, model and cost, with `credits` for a call metered in credits (its dollars then marked an estimate from list prices when `costSource` is `estimate`). Unknown id exits 2. Read-only.
 
 MCP tool: `runs_show`, arguments `run`, `runs`.
+
+### `runs declare-grant`
+
+```text
+runs declare-grant <run directory> --route <provider:operation:model> --by <name> [--json]
+```
+
+Leave this to the person. They set the missing output grant in developer settings, copy the exact route from the pick refusal and declare it under their name. Retry the same pick. Existing grants and media stay unchanged.
 
 ### `runs status`
 

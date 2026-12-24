@@ -167,6 +167,7 @@
   { "file": "test/release/core-boundary-lint.test.ts", "suite": "release" },
   { "file": "test/release/credits.test.ts", "suite": "release" },
   { "file": "test/release/dataflows.test.ts", "suite": "release" },
+  { "file": "test/release/declare-grant.test.ts", "suite": "release" },
   { "file": "test/release/declared-origin.test.ts", "suite": "release" },
   { "file": "test/release/delivery-policy.test.ts", "suite": "release" },
   { "file": "test/release/delivery.test.ts", "suite": "release" },
