@@ -2,6 +2,7 @@ import { SoundTouch } from "@soundtouchjs/core";
 import { z } from "zod";
 import { InputError } from "../errors.ts";
 import { type AudioItem, frameCount } from "./engine.ts";
+import { coverPauses, eventPlan, eventSchema, randomStream, splitEvents } from "./events.ts";
 import { mono, resampleChannels } from "./operations.ts";
 
 export const voiceGroupSchema = z
@@ -12,6 +13,7 @@ export const voiceGroupSchema = z
     maxSize: z.number().min(0.5).max(2).default(1.5),
     delayMs: z.number().min(0).max(1000).default(280),
     width: z.number().min(0).max(1).default(1),
+    events: eventSchema.optional(),
     lead: z.boolean().default(true),
   })
   .refine(
@@ -21,12 +23,34 @@ export const voiceGroupSchema = z
 
 type Group = z.infer<typeof voiceGroupSchema>;
 
-export function voicePlan(group: Group, rate: number, frames: number) {
+// Distinct integer gaps need at least 1 + ... + count frames. Shuffle
+// their ranks, then distribute the spare frames in proportion to each rank.
+function starts(count: number, delay: number, random: () => number) {
+  const total = (count * (count + 1)) / 2;
+  if (delay < total)
+    throw new InputError(
+      "Increase delayMs, use a longer clip or reduce voices to allow distinct starts",
+    );
+  const ranks = Array.from({ length: count }, (_, i) => i + 1);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [ranks[i], ranks[j]] = [ranks[j]!, ranks[i]!];
+  }
+  const gaps = ranks.map((rank) => Math.floor((delay * rank) / total));
+  const spare = delay - gaps.reduce((sum, gap) => sum + gap, 0);
+  let at = 0;
+  return [0, ...gaps.map((gap, i) => (at += gap + Number(ranks[i]! > count - spare)))];
+}
+
+export function voicePlan(group: Group, rate: number, frames: number, seed = 0) {
   const { voices, minSize, maxSize, delayMs, width, lead } = group;
   const last = voices - 1;
-  // Leave at least half the timeline audible even for a short creature call.
-  const delay = Math.min(Math.floor(frames / 2), Math.round((rate * delayMs) / 1000));
-  const seen = new Set<string>();
+  // Whole copies must finish on time without racing through a short call.
+  const delay = Math.min(
+    Math.floor(frames / (group.events ? 2 : 10)),
+    Math.round((rate * delayMs) / 1000),
+  );
+  const offsets = starts(last, delay, randomStream(seed));
   return Array.from({ length: voices }, (_, i) => {
     const front = lead && i === 0;
     const copy = i - Number(lead);
@@ -36,15 +60,17 @@ export function voicePlan(group: Group, rate: number, frames: number) {
     const pan = front ? 0 : width * (span ? (2 * rank) / span - 1 : 1);
     const size = front ? 1 : minSize + (maxSize - minSize) * (span ? copy / span : 1);
     const pitch = 1 / size;
-    const delayFrames = Math.round((delay * i) / last);
-    const key = JSON.stringify([pitch, delayFrames, pan]);
-    if (seen.has(key))
-      throw new InputError(
-        "Increase the voice group's size range, delay or width to separate voices",
-      );
-    seen.add(key);
+    const delayFrames = offsets[i]!;
+    const pace = frames / (frames - delayFrames);
     const gain = front ? 1 : (1 - 0.35 * Math.abs(pan)) / (lead ? 2 * Math.sqrt(last) : 1);
-    return { take: i % (group.takes.length + 1), pitch, delayFrames, pan, gain };
+    return {
+      take: i % (group.takes.length + 1),
+      pitch,
+      delayFrames,
+      pan,
+      gain,
+      ...(front || group.events ? {} : { pace }),
+    };
   });
 }
 
@@ -63,30 +89,106 @@ export function shiftPitch(samples: Float64Array, rate: number, pitch: number) {
   return samples.map((_, i) => stereo[2 * i]!);
 }
 
-export async function mixGroup(group: Group, items: AudioItem[], rate: number, stereo: boolean) {
+function addVoice(
+  channels: Float64Array[],
+  samples: Float64Array,
+  start: number,
+  pan: number,
+  gain: number,
+  speed = 1,
+) {
+  const length = Math.min(channels[0]!.length - start, Math.ceil(samples.length / speed));
+  for (const [c, channel] of channels.entries()) {
+    const level = gain * (channels.length === 2 ? Math.sqrt((1 + (c ? pan : -pan)) / 2) : 1);
+    for (let i = 0; i < length; i++) {
+      const position = i * speed;
+      const left = Math.floor(position);
+      const a = samples[left]!;
+      const b = samples[left + 1] ?? a;
+      channel[start + i]! += (a + (b - a) * (position - left)) * level;
+    }
+  }
+}
+
+export async function mixGroup(
+  group: Group,
+  items: (AudioItem & { kind?: string; containsSpeech?: boolean })[],
+  rate: number,
+  stereo: boolean,
+  seed = 0,
+  maxDurationS?: number,
+) {
+  if (group.events && items.some((item) => item.kind === "speech" || item.containsSpeech))
+    throw new InputError("Use a whole-take group for speech. Omit voiceGroup.events.");
   if (!stereo && group.width)
     throw new InputError("Set audio.channels.sfx to stereo or voiceGroup.width to 0");
   const first = items[0]!;
-  const frames = Math.round((frameCount(first) * rate) / first.sampleRate);
-  if (!frames || frames * group.voices > 64_000_000)
+  const longest = Math.max(
+    ...items.map((item) => Math.round((frameCount(item) * rate) / item.sampleRate)),
+  );
+  const frames = group.events ? Math.floor((maxDurationS ?? 0) * rate) : longest;
+  if (!frames || Math.max(longest, frames) * group.voices > 64_000_000)
     throw new InputError("Voice group needs 1 to 64000000 total voice frames");
-  const voices = voicePlan(group, rate, frames);
-  const takes = [];
+  const voices = voicePlan(group, rate, frames, seed);
+  const takes: Float64Array[] = [];
   for (const item of items) {
     const channels = mono(item).items[0]!.channels;
     takes.push(
       (item.sampleRate === rate
         ? channels
-        : await resampleChannels(channels, item.sampleRate, rate))[0]!.subarray(0, frames),
+        : await resampleChannels(channels, item.sampleRate, rate))[0]!,
     );
   }
   const channels = Array.from({ length: stereo ? 2 : 1 }, () => new Float64Array(frames));
-  for (const { take, pitch, delayFrames, pan, gain } of voices) {
-    const shifted = shiftPitch(takes[take]!, rate, pitch);
-    for (const [c, channel] of channels.entries()) {
-      const level = gain * (stereo ? Math.sqrt((1 + (c ? pan : -pan)) / 2) : 1);
-      for (let i = 0; i < Math.min(frames - delayFrames, shifted.length); i++)
-        channel[i + delayFrames]! += shifted[i]! * level;
+  if (group.events) {
+    const banks = takes.map((take) => splitEvents(take, rate));
+    const random = randomStream(seed);
+    let work = 0;
+    const settings = group.events;
+    const parts = voices.map((voice) => {
+      const bank = banks[voice.take]!;
+      // Keep the seeded sequence available if advancing steps consumes the
+      // look-ahead. Pull at most one more hit per scheduled onset.
+      const sequence = eventPlan(settings, bank.length, rate, Infinity, voice.delayFrames, random);
+      function draw() {
+        const hit = sequence.next().value;
+        if (!hit) throw new InputError("Event sequence ended early");
+        return {
+          ...hit,
+          length: Math.ceil(bank[hit.index]!.length / (voice.pitch * hit.pitch)),
+        };
+      }
+      const hits = [draw()];
+      while (hits.at(-1)!.start < frames) hits.push(draw());
+      return { voice, bank, hits, draw };
+    });
+    coverPauses(
+      parts.map((part) => part.hits),
+      settings.variation,
+      frames,
+      rate,
+      (index) => {
+        const part = parts[index]!;
+        part.hits.push(part.draw());
+      },
+    );
+    for (const { voice, bank, hits } of parts) {
+      for (const hit of hits) {
+        if (hit.start >= frames) break;
+        const samples = bank[hit.index]!;
+        const speed = voice.pitch * hit.pitch;
+        work += Math.min(frames - hit.start, hit.length);
+        if (work > 64_000_000)
+          throw new InputError("Overlapping events exceed 64 million voice frames");
+        addVoice(channels, samples, hit.start, voice.pan, voice.gain * hit.gain, speed);
+      }
+    }
+  } else {
+    for (const voice of voices) {
+      const pace = voice.pace ?? 1;
+      // Compensate for the pitch increase from playing the whole waveform faster.
+      const shifted = shiftPitch(takes[voice.take]!, rate, voice.pitch / pace);
+      addVoice(channels, shifted, voice.delayFrames, voice.pan, voice.gain, pace);
     }
   }
   // Keep even a sub-400 ms effect (no loudness window) inside PCM range.

@@ -1480,7 +1480,11 @@ Each variant member's pick rewrites `<subject>.variant-set.json` beside the mast
 
 A voice group uses picked speech or SFX masters through `stage-source`. Their review hashes and provenance bind the takes to the mix. Provider records are inherited for the normal grant checks and AI mark. An unchecked external grant stays flagged even alongside provider calls. Group handoff requires the manifest preset so every mix names its takes. The mix itself spends nothing. A group uses one supplier agreement so the handoff can carry its terms.
 
-SoundTouchJS core (MPL-2.0) shifts pitch offline at constant tempo. Fixed positions and delays keep rendering reproducible. The first take sets the timeline, so SFX mastering fades and measures the mix without trimming it. The normal silence check still applies. At most 64 voices and 64 million voice frames bound local work.
+SoundTouchJS core (MPL-2.0) shifts pitch offline, compensating for the playback rate of each whole take. Shuffled unequal frame gaps spread starts within a tenth of the longest take so a small pace change fits each complete copy. The SFX seed makes playback repeatable. SFX mastering fades and measures the mix without trimming it. The normal silence check still applies. At most 64 voices and 64 million voice frames bound local work.
+
+### Groups of separate events
+
+Only explicitly selected SFX can be sliced. Picked groups inherit speech restrictions from their takes to preserve word order. Cut at valleys in smoothed short-term power relative to both neighbouring peaks so grit and unequal levels leave steps whole. Fade 5 ms at each edge and match RMS before gain changes. Each walker draws a nominal pace in range. Variation spreads intervals around it with occasional pauses to avoid a beat. Dense groups can advance pending steps and adjust following intervals to cover shared pauses. Sparse groups keep their rests. A final step can move within its timing limits to cover the ending. Each member skips its previous event and varies playback rate and level until the requested SFX duration. Linear interpolation changes pitch and duration together to preserve short attacks. A 50 ms minimum nominal interval bounds scheduling and overlapping playback counts against the voice frame limit.
 
 ### Local audio scenes
 

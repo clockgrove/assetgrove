@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { resolve } from "node:path";
 import { decodeAudio, frameCount } from "../audio/engine.ts";
 import { mixGroup, voiceGroupSchema } from "../audio/group.ts";
@@ -21,6 +22,16 @@ import { originOf, type OriginRecord } from "../origin.ts";
 import { checkProvenance } from "../provenance-binding.ts";
 import { sha256 } from "../request.ts";
 import type { TargetProfile } from "../types.ts";
+
+// A picked whole group is itself SFX. Keep the restriction on subsequent
+// generations without relabelling the master or reopening its ancestors.
+export function speechAncestry(parameters: Record<string, unknown>) {
+  const takes = parameters["takes"];
+  return Array.isArray(takes) &&
+    takes.some((take) => take?.kind === "speech" || take?.containsSpeech === true)
+    ? { containsSpeech: true }
+    : {};
+}
 
 async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfile) {
   const asset = await loadAsset(locateAsset(path));
@@ -73,6 +84,7 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
       assetId,
       sha256: digest,
       kind,
+      ...speechAncestry(provenance.parameters),
       digitalSourceType,
       license: provenance.license,
       origin: originOf(provenance),
@@ -82,15 +94,21 @@ async function pickedTake(path: string, bytes: Uint8Array, profile: TargetProfil
 }
 
 export async function prepareGroup(
-  value: unknown,
+  spec: unknown,
   path: string,
   bytes: Uint8Array,
   dir: string,
   profile: TargetProfile,
 ) {
-  const parsed = voiceGroupSchema.safeParse(value);
+  const parsed = z
+    .object({
+      voiceGroup: voiceGroupSchema,
+      seed: z.number().int().nonnegative().default(0),
+      maxDurationS: z.number().positive().max(30),
+    })
+    .safeParse(spec);
   if (!parsed.success) throw new InputError(`Invalid voiceGroup: ${parsed.error.message}`);
-  const group = parsed.data;
+  const { voiceGroup: group, seed, maxDurationS } = parsed.data;
   const settings = audioSettings(profile);
   if (settings.sampleRate > 192000)
     throw new InputError("Voice groups support sample rates up to 192 kHz");
@@ -121,14 +139,18 @@ export async function prepareGroup(
   };
   const { item, voices } = await mixGroup(
     group,
-    picked.map((t) => t.item),
+    picked.map((t) => ({ ...t.item, kind: t.info.kind, containsSpeech: t.info.containsSpeech })),
     settings.sampleRate,
     settings.channels.sfx === "stereo",
+    seed,
+    maxDurationS,
   );
   return {
     item,
     takes,
     voices,
+    seed,
+    events: group.events,
     origin:
       origins.length ||
       records.some((p) => p.sourceDeclaration?.value === DIGITAL_SOURCE_TYPES.human)
