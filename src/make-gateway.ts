@@ -167,7 +167,7 @@ export async function gatewayCall(
       const request = visionRequest({
         ...common,
         images: references,
-        json: call.kind === "transcribe",
+        json: call.kind === "transcribe" ? true : undefined,
         maxOutputTokens,
       });
       await checkEstimate(request, operation);

@@ -51,7 +51,7 @@ export function speechRequest(pcm: Float64Array) {
   return {
     model: speechModel,
     prompt,
-    json: true,
+    json: true as const,
     maxOutputTokens,
     images: [{ mediaType: "audio/wav", bytes }],
   };
