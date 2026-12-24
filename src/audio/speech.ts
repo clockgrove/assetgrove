@@ -3,6 +3,8 @@ import { InputError } from "../errors.ts";
 import type { Generator } from "../generators/generator.ts";
 import { CORE_PROFILE_SCHEMA } from "../generators/spec-schema.ts";
 import type { Route } from "../routes.ts";
+import { mixSpeechTurns } from "./scene.ts";
+import { MAX_SPEECH_SECONDS } from "./speech-line.ts";
 import { speechPrice } from "./speech-price.ts";
 import { alignSpeech } from "./speech-timing.ts";
 import {
@@ -23,12 +25,17 @@ import { audioSettings } from "./profile.ts";
 const base = {
   kind: z.literal("speech"),
   assetId: z.string().min(1),
+  seed: z.number().int().nonnegative().optional(),
   subject: z.string().optional(),
 };
-const line = { transcript: z.string().min(1), ...direction };
+const line = {
+  durationS: z.number().min(0.1).max(MAX_SPEECH_SECONDS).multipleOf(0.1).optional(),
+  transcript: z.string().min(1),
+  ...direction,
+};
 const castSchema = z.strictObject({
   providerId: z.string(),
-  gateway: z.enum(["vercel", "openrouter", "cloudflare"]),
+  gateway: z.enum(["vercel", "openrouter", "cloudflare", "codex-sound"]),
   modelId: z.string(),
   voice: voiceSchema,
   ...history,
@@ -59,19 +66,54 @@ function candidates(spec: AssetSpec, route: Route | undefined) {
     throw new InputError("configure routes.speech for a stock speech model");
   const { speechGateway: gateway, provider: providerId, model: modelId } = route;
   function turn(
-    input: { transcript: string; delivery?: string; language?: string; speaker?: string },
+    input: {
+      durationS?: number;
+      transcript: string;
+      delivery?: string;
+      language?: string;
+      speaker?: string;
+    },
     cast: z.infer<typeof castSchema>,
   ) {
     if (cast.providerId !== providerId || cast.modelId !== modelId || cast.gateway !== gateway)
       throw new InputError("the cast voice requires its original speech route");
     const { transcript, language, delivery, speaker } = input;
-    const options = { ...(language && { language }), ...(delivery && { delivery }) };
+    if (!route?.codexSound && (input.durationS !== undefined || parsed.seed !== undefined))
+      throw new InputError("durationS and seed require Codex Sound speech");
+    const options = {
+      ...(route?.codexSound && {
+        durationS:
+          input.durationS ??
+          Math.ceil(
+            Math.max(
+              transcript.trim().split(/\s+/u).length / 2.3,
+              Array.from(transcript).length / 13,
+            ),
+          ) + 1,
+      }),
+      ...(language && { language }),
+      ...(delivery && { delivery }),
+    };
+    if (options.durationS && options.durationS > MAX_SPEECH_SECONDS)
+      throw new InputError(`Sound speech exceeds ${MAX_SPEECH_SECONDS} seconds`);
     const estimatedCostUsd = speechPrice(route!, transcript, cast.voice, options);
-    return { cast, transcript, options, speaker, estimatedCostUsd };
+    return {
+      cast,
+      transcript,
+      options,
+      speaker,
+      estimatedCostUsd,
+      seed: parsed.seed,
+      pinned: !("voices" in parsed),
+    };
   }
   if ("lines" in parsed) {
     if (!consistentCast(parsed.lines)) throw new InputError("a speaker must keep the same voice");
-    return [parsed.lines.map((item) => turn(item, item.cast))];
+    const turns = parsed.lines.map((item) => turn(item, item.cast));
+    const tenths = turns.reduce((sum, t) => sum + Math.round((t.options.durationS ?? 0) * 10), 0);
+    if (tenths > MAX_SPEECH_SECONDS * 10)
+      throw new InputError(`Sound scene exceeds ${MAX_SPEECH_SECONDS} seconds`);
+    return [turns];
   }
   if ("cast" in parsed) return [[turn(parsed, parsed.cast)]];
   if (new Set(parsed.voices.map((v) => v.id)).size !== parsed.voices.length)
@@ -126,18 +168,27 @@ export const speechGenerator: Generator = {
       estimatedCostUsd,
     }));
   },
-  async generate({ spec, profile, index, call }) {
-    const turns = candidates(spec, call.route("speech"))[index]!;
+  async generate({ spec, profile, index, call, seed }) {
+    const route = call.route("speech");
+    const turns = candidates(spec, route)[index]!;
     const clips: AudioItem[] = [];
     const marks: (import("../make.ts").SpeechMarks | undefined)[] = [];
     for (const turn of turns) {
-      const wav = await call.speech(turn.transcript, turn.cast.voice, turn.options);
+      const wav = await call.speech(turn.transcript, turn.cast.voice, {
+        ...turn.options,
+        ...(route.codexSound && { seed: turn.seed ?? seed, pinned: turn.pinned }),
+      });
+      if (wav.voiceId) turn.cast.voice.id = wav.voiceId;
       marks.push(wav.speechMarks);
       clips.push(decodeAudio(wav.bytes, spec.assetId));
     }
-    const source = joinTurns(clips);
+    const source =
+      route.codexSound && clips.length > 1 ? await mixSpeechTurns(clips) : joinTurns(clips);
     const { output, parameters } = await masterOf(spec, profile, source);
     const master = decodeAudio(output.bytes);
+    // Keeping a late syllable can extend a turn beyond its scheduled end.
+    if (route.codexSound && frameCount(master) > MAX_SPEECH_SECONDS * master.sampleRate)
+      throw new InputError(`Sound master exceeds ${MAX_SPEECH_SECONDS} seconds`);
     let frames = 0;
     const boundary = () => Math.round((frames * master.sampleRate) / source.sampleRate);
     const lines = turns.map(({ cast, speaker, transcript, options }, i) => {

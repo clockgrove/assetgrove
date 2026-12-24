@@ -1034,8 +1034,14 @@ export class Caller {
   async speech(
     prompt: string,
     requested: import("./make.ts").Voice,
-    options: { delivery?: string; language?: string } = {},
-  ): Promise<ImageInput & { speechMarks?: import("./make.ts").SpeechMarks }> {
+    options: {
+      delivery?: string;
+      language?: string;
+      durationS?: number;
+      seed?: number;
+      pinned?: boolean;
+    } = {},
+  ): Promise<ImageInput & { voiceId?: string; speechMarks?: import("./make.ts").SpeechMarks }> {
     const route = this.route("speech");
     const voice = voiceSchema.parse(requested);
     const { delivery, language } = options;
@@ -1043,6 +1049,11 @@ export class Caller {
       this.provider.checkPrompt(delivery, "speech");
     const parameters = {
       voice,
+      ...(route.codexSound && {
+        durationS: options.durationS,
+        seed: options.seed,
+        pinned: options.pinned,
+      }),
       ...(delivery !== undefined && { delivery: direction.delivery.parse(delivery) }),
       ...(language !== undefined && { language: direction.language.parse(language) }),
     };
@@ -1054,7 +1065,7 @@ export class Caller {
       prompt,
       [],
       parameters,
-      undefined,
+      parameters.seed,
       () => request,
       async (provider) => {
         if (!provider.generateSpeech) throw new ProviderError("speech unavailable");
@@ -1066,7 +1077,7 @@ export class Caller {
       forecast,
     );
     if (!result.audio || !isWav(result.audio)) throw new ProviderError("speech requires a WAV");
-    return { ...result.audio, speechMarks: result.speechMarks };
+    return { ...result.audio, voiceId: result.sound?.voiceId, speechMarks: result.speechMarks };
   }
 
   /**

@@ -51,6 +51,7 @@ export interface ImageOutputParameters {
 }
 
 export interface SoundProvenance {
+  voiceId?: string;
   codexVersion: string;
   pluginVersion: string;
   watermark: "SynthID";
@@ -176,6 +177,9 @@ export type CallKind =
   "image" | "vision" | "decide" | "model" | "rig" | "animate" | "audio" | "video";
 
 export interface SpeechRequest {
+  durationS?: number;
+  seed?: number;
+  pinned?: boolean;
   delivery?: string;
   language?: string;
   model: string;
