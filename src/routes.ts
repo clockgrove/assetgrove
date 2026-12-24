@@ -1469,6 +1469,19 @@ function sortedJson(value: unknown): string {
 /** A route or role entry of the settings. */
 type Override = Settings["routes"][string];
 
+/** The explicit developer setting, without defaults or any need to load a provider. */
+export function routeOverride(
+  settings: Pick<Settings, "roles" | "routes">,
+  operation: string,
+  role: string | undefined,
+): { field?: string; override?: Override } {
+  if (Object.hasOwn(settings.routes, operation))
+    return { field: `routes.${operation}`, override: settings.routes[operation]! };
+  if (role !== undefined && Object.hasOwn(settings.roles, role))
+    return { field: `roles.${role}`, override: settings.roles[role]! };
+  return {};
+}
+
 /** The settable route fields an override sets, each a copy. */
 function routeOptionsOf(override: Override): RouteOptions {
   const options: Record<string, unknown> = {};
@@ -1544,17 +1557,7 @@ export function resolveRoute(
     .filter((p) => p.adapter.id !== STAND_IN_ADAPTER && defaultFor(p))
     .map((p) => p.id)
     .sort();
-  const field = Object.hasOwn(settings.routes, operation)
-    ? `routes.${operation}`
-    : role !== undefined && Object.hasOwn(settings.roles, role)
-      ? `roles.${role}`
-      : undefined;
-  const override: Override | undefined =
-    field === undefined
-      ? undefined
-      : field.startsWith("routes.")
-        ? settings.routes[operation]
-        : settings.roles[role!];
+  const { field, override } = routeOverride(settings, operation, role);
   const defaultOf = (id: string | undefined): Route | undefined => {
     const p = providers.find((q) => q.id === id);
     const base = p !== undefined ? defaultFor(p) : undefined;

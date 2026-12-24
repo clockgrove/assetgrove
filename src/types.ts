@@ -488,6 +488,8 @@ export interface CallRecord {
    * plan where the provider reports one (an ElevenLabs tier).
    */
   outputGrant?: OutputGrant;
+  /** Only for a missing grant supplied after generation. The declarant is self-reported. */
+  outputGrantDeclaration?: { afterCall: true; by: string; at: string; source: string };
   /**
    * The training opt-out the developer declared for its route in settings, with the date it was
    * set. No vendor's opt-out can be read through its API, so it is recorded as declared, never

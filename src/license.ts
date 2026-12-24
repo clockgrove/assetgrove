@@ -180,7 +180,7 @@ export function requireGrants(
       .map((f) => `${f}.outputGrant`)
       .join(" or ");
     throw new LicenseError(
-      `refused hand-off: call ${index + 1} (route ${call.route}) records no outputGrant, so nothing says its output may be handed to a game; declare the grant its provider's terms give for that provider and model in the developer settings (${fields})`,
+      `refused hand-off: call ${index + 1} (route ${call.route}) records no outputGrant, so nothing says its output may be handed to a game; declare the grant its provider's terms give for that provider and model in the developer settings (${fields}), then run assetgrove runs declare-grant <run-directory> --route ${JSON.stringify(call.route)} --by <name> and retry pick on that run`,
     );
   });
 }

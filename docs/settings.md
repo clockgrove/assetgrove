@@ -142,7 +142,7 @@ Merge this into your developer settings. Keep your existing decisions route for 
 
 For [speech](audio.md#cast-with-codex-sound), use the same provider and model under `routes.speech` with its own output grant.
 
-Before picking, add `roles.audio.outputGrant` according to your plan’s terms ([route entry](#a-route-entry)). Stage again after changing the grant. The route serves `sfx` (`maxDurationS`), `ambience` (`loopS`) and `music` (`durationS` or the loop’s musical length). Use tenths of a second up to 180 seconds. The usual kind limits still apply. A spec can set `audioGuidance` from 0 to 5 to control how closely Sound follows directions. Omit it for Sound’s default. A spec can add `"seed":42` and `"timedSections":[{"start":0.2,"end":1,"description":"bell"}]`. No audio inputs, singing or named-artist imitation.
+Before picking, add `roles.audio.outputGrant` according to your plan’s terms ([route entry](#a-route-entry)). For an existing take, [declare the grant on its staged run](#declaring-a-grant-after-staging). The route serves `sfx` (`maxDurationS`), `ambience` (`loopS`) and `music` (`durationS` or the loop’s musical length). Use tenths of a second up to 180 seconds. The usual kind limits still apply. A spec can set `audioGuidance` from 0 to 5 to control how closely Sound follows directions. Omit it for Sound’s default. A spec can add `"seed":42` and `"timedSections":[{"start":0.2,"end":1,"description":"bell"}]`. No audio inputs, singing or named-artist imitation.
 
 Run the same stage command after an interrupted download. Recovery needs the original machine’s state and an unexpired link. An unknown submission stops. Check your account before starting another round. Sound adds SynthID and handoff writes Assetgrove’s AI mark.
 
@@ -216,6 +216,18 @@ Every call records its route as `<providerId>:<operation>:<model>`. `init` lists
 The `prompt-policy` operation runs only on a route with a measured cut: an entry for its `<adapter>:<model>` in `policy/prompt-policy-cuts.json` or in `promptPolicy.cuts`. A settings cut is `{"confirmAt", "refuseAt", "refusalRate", "falseRefusalRate"}`, each 0..1. Its refusal rate is at least 0.9 and its false-refusal rate at most 0.1. It wins over the package's entry. On an unmeasured route, a request with prompt text exits 2 `route_unavailable` at the plan step. Route `prompt-policy` alone with `routes.prompt-policy` to keep another decisions model for the rest ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 
 A local-only setup is in [models.md](models.md#local-only-recipe).
+
+### Declaring a grant after staging
+
+If `pick` reports a missing grant, check the provider terms and plan that applied when you made the take. Set `outputGrant` for that provider and model in the settings field it names. A route overrides its role.
+
+Copy the exact route from the refusal and supply your name. For example, for a provider named `studio`, run
+
+```sh
+assetgrove runs declare-grant ./runs/r-0123456789abcdef --route studio:audio:sound --by "A. Example"
+```
+
+Repeat for any other missing routes, then retry the same `pick`. This records your name and the time on each matching grantless call in the local run’s candidates. It cannot replace a grant. No provider is called and the media stays unchanged.
 
 ### Route options
 
