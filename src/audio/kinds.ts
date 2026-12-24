@@ -11,6 +11,7 @@ import { z } from "zod";
 import { AUDIO_GUIDANCE, TIMED_SECTIONS } from "../audio-parameters.ts";
 import { InputError } from "../errors.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
+import { voiceGroupSchema } from "./group.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "../generators/spec-schema.ts";
 import { sha256, withNote } from "../request.ts";
 import { AUDIO_OPERATION, RouteUnavailableError } from "../routes.ts";
@@ -68,6 +69,7 @@ const SFX_SPEC_SCHEMA = CORE_SPEC_SCHEMA.extend({
   ...controls,
   brief,
   maxDurationS: positive.max(30),
+  voiceGroup: voiceGroupSchema.optional(),
   variant: z.number().int().min(1).max(99).optional(),
 }).superRefine((spec, context) => {
   if (spec.variant === undefined) return;
@@ -324,8 +326,10 @@ function recipeOf(
     op: "gain",
     params: { target, truePeakCeiling, encoderHeadroom, measure },
   });
-  if (kind === "sfx") steps.push({ op: "trim-silence" }, { op: "fade" }, gain("momentary"));
-  else {
+  if (kind === "sfx") {
+    if (!field(spec, "voiceGroup")) steps.push({ op: "trim-silence" });
+    steps.push({ op: "fade" }, gain("momentary"));
+  } else {
     const crossfade = crossfadeOf(spec);
     const loop = field<{ bpm: number; bars: number; beatsPerBar: number }>(spec, "loop");
     if (crossfade !== undefined)
@@ -394,6 +398,8 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
     operations: { [AUDIO_OPERATION]: "audio" },
 
     planCandidate(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[] {
+      if (kind === "sfx" && field(spec, "voiceGroup") !== undefined)
+        throw new InputError("Use stage-source with a picked take for voiceGroup");
       const settings = audioSettings(profile);
       const route = routes[AUDIO_OPERATION];
       if (!route) throw new InputError(`no model route for operation "${AUDIO_OPERATION}"`);
@@ -625,7 +631,7 @@ export async function masterOf(
   let decoded = decodeAudio(bytes);
   // Gain and WAV quantization can move the fade below the silence floor.
   // Each trim removes at least one frame before we recheck the delivered WAV.
-  while (kind === "sfx" && refused === undefined) {
+  while (kind === "sfx" && !field(spec, "voiceGroup") && refused === undefined) {
     const { lead, trail, frames } = silentEdges(decoded);
     const rate = decoded.sampleRate;
     if (lead === frames || (Math.max(lead, trail) / rate) * 1000 <= settings.silenceLimitMs) break;

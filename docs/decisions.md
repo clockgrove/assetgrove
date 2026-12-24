@@ -1475,6 +1475,12 @@ Sprite layouts name `{{spec.animationFamily}}`, which a sound has no use for. Fo
 
 Each variant member's pick rewrites `<subject>.variant-set.json` beside the master, listing every member so far, and each member's `output.variantSet.file` names it.
 
+### Local voice groups
+
+A voice group uses picked speech or SFX masters through `stage-source`. Their review hashes and provenance bind the takes to the mix. Provider records are inherited for the normal grant checks and AI mark. The mix itself spends nothing. A group uses one supplier agreement so the handoff can carry its terms.
+
+SoundTouchJS core (MPL-2.0) shifts pitch offline at constant tempo. Fixed positions and delays keep rendering reproducible. The first take sets the timeline, so SFX mastering fades and measures the mix without trimming it. The normal silence check still applies. At most 64 voices and 64 million voice frames bound local work.
+
 ### Local audio scenes
 
 The CLI and runtime share one stereo mixer. Times resolve in resampled frames so dependencies meet exactly. Equal-power pan and inverse distance set relative levels. Stereo pan moves the opposite channel across so hard pans retain both inputs. Speech intervals control one bed envelope so overlapping lines never double attenuation. Only supplied labels enter the transcript. The gain operation refuses an unsafe target because limiting would change the mix.
