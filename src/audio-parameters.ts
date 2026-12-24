@@ -1,12 +1,12 @@
 /**
  * The typed parameters of an audio call (docs/extensions.md, "Audio calls"): a closed set. A kind
- * passes `durationS`, `seed` and `promptInfluence`, and nothing else reaches a provider: any other
+ * passes `durationS`, `seed`, `promptInfluence` and `sections`, and nothing else reaches a provider: any other
  * key is refused by name before anything is looked up, reserved or sent.
  */
 import { z } from "zod";
 import { InputError } from "./errors.ts";
 
-/** Every audio call parameter, in the order core names them. */
+/** Placement in seconds within the requested duration. */
 export const TIMED_SECTIONS = z
   .array(
     z
@@ -19,7 +19,7 @@ export const TIMED_SECTIONS = z
   )
   .min(1);
 
-export const AUDIO_PARAMETERS = ["durationS", "sections", "seed", "promptInfluence"] as const;
+export const AUDIO_PARAMETERS = ["durationS", "seed", "promptInfluence", "sections"] as const;
 
 export type AudioParameterName = (typeof AUDIO_PARAMETERS)[number];
 

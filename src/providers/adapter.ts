@@ -3,7 +3,7 @@ import { toolRunner, type ToolRunner, type ToolScope } from "../extension/tools.
  * Provider adapters (design section 11): each makes provider instances from a settings entry and
  * declares how their calls are billed (`billing`: where a cost comes from, whether it can be looked
  * up); whether they are paid is core's decision (`corePaid`). Core registers `vercel-ai-gateway`, `openrouter`, `cloudflare`, `anthropic`, `openai`,
- * `openai-compatible`, `tripo`, `stability`, `elevenlabs` and `scripted`. Each lists the operations it serves by default
+ * `openai-compatible`, `tripo`, `stability`, `elevenlabs`, `codex-sound` and `scripted`. Each lists the operations it serves by default
  * (`defaultRoutes`, src/routes.ts).
  * An adapter reads its key from the entry's `keyEnv` or its default variable and passes `apiKey`
  * and `baseURL` to its SDK explicitly, so no `*_BASE_URL` variable ever applies.

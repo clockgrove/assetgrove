@@ -104,8 +104,12 @@ function parseLog(log: string, args: unknown) {
   });
   if (waves.length !== 1) throw failure("unknown");
   const wave = waves[0]!;
-  const urls = Object.values(wave._meta).filter(
-    (v) => typeof v === "string" && v.startsWith("https://"),
+  const urls = Object.entries(wave._meta).flatMap(([key, v]) =>
+    /(?:^|[/.])(?:signed[_-]?)?download[_-]?(?:url|link)$/i.test(key) &&
+    typeof v === "string" &&
+    v.startsWith("https://")
+      ? [v]
+      : [],
   );
   if (urls.length !== 1) throw failure("unknown");
   return { url: urls[0], size: wave.size };
@@ -125,7 +129,13 @@ async function generate(cwd: string, request: AudioRequest) {
   const login = await cli(cwd, ["login", "status"]);
   if (/api key|not logged in/i.test(login)) throw failure("login");
   const plugins = await cli(cwd, ["plugin", "list", "--json"]);
-  const list = JSON.parse(plugins);
+  let list;
+  try {
+    list = JSON.parse(plugins);
+  } catch {
+    throw failure("plugin");
+  }
+
   const plugin = z
     .array(z.unknown())
     .parse(list.plugins ?? list)
