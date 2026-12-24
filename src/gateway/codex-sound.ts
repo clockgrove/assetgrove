@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { soundEnvironment } from "../env.ts";
 import { ProviderError } from "../errors.ts";
 import type { AudioRequest, GenerationProvider } from "./provider.ts";
 
@@ -29,21 +30,7 @@ function failure(code: keyof typeof messages) {
 
 // Never propagate a child error (it includes argv and stderr) or its environment.
 async function cli(cwd: string, args: string[], input?: string) {
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of [
-    "HOME",
-    "USERPROFILE",
-    "PATH",
-    "SystemRoot",
-    "TEMP",
-    "TMP",
-    "TMPDIR",
-    "CODEX_HOME",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "XDG_CONFIG_HOME",
-  ])
-    if (process.env[key] !== undefined) env[key] = process.env[key];
+  const env = soundEnvironment();
   return new Promise<string>((resolve, reject) => {
     const child = execFile(
       "codex",

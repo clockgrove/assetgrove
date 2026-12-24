@@ -820,7 +820,7 @@ async function keepRefusedSheet(
     generation: options.generation,
     calls,
     costUsd: [...(options.generation?.calls ?? []), ...calls].reduce(
-      (sum, c) => sum + c.costUsd,
+      (sum, c) => sum + (c.costUsd ?? 0),
       0,
     ),
     slice: {
@@ -1438,7 +1438,7 @@ export async function writeFamilies(
       ),
       startedAt: calls[0]?.startedAt ?? record.createdAt,
       finishedAt: calls[calls.length - 1]?.finishedAt ?? record.createdAt,
-      costUsd: calls.reduce((sum, c) => sum + c.costUsd, 0),
+      costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
       calls,
       sheet: record.sheet,
       ...(record.render && { editableSource: record.render.editableSource }),

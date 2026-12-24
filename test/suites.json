@@ -113,6 +113,7 @@
   { "file": "test/release/speech.test.ts", "suite": "release" },
   { "file": "test/release/speech-check.test.ts", "suite": "release" },
   { "file": "test/release/words.test.ts", "suite": "release" },
+  { "file": "test/release/codex-sound.test.ts", "suite": "release" },
   { "file": "test/release/audio-aac.test.ts", "suite": "release" },
   { "file": "test/release/audio-adopt.test.ts", "suite": "release" },
   { "file": "test/release/audio-calls.test.ts", "suite": "release" },

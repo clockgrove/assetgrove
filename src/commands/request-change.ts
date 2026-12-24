@@ -1260,7 +1260,7 @@ version is appended with answers naming the requests. The run that made the asse
                 rejections.push({
                   candidate: index + 1,
                   reasons: checkReasons,
-                  costUsd: caller.records.reduce((sum, record) => sum + record.costUsd, 0),
+                  costUsd: caller.records.reduce((sum, record) => sum + (record.costUsd ?? 0), 0),
                 });
                 ctx.log(`candidate ${index + 1}/${candidates}: filtered by QA`);
                 continue;
@@ -1290,7 +1290,7 @@ version is appended with answers naming the requests. The run that made the asse
               bibleVersion: editBibleVersion,
               startedAt: calls[0]?.startedAt ?? "",
               finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
-              costUsd: calls.reduce((sum, c) => sum + c.costUsd, 0),
+              costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
               calls,
               digitalSourceType: sourceType,
             };

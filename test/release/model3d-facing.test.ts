@@ -123,7 +123,7 @@ test("a model that faces the route's way is judged once from four renders and ri
     const call = provenance.calls.find((c) => c.route.includes(MODEL3D_FACING_OPERATION))!;
     assert.equal(call.decision?.label, "90");
     assert.equal(call.decision?.value, 0.92);
-    assert.ok(call.costUsd > 0, "the decision counts against the run's spend");
+    assert.ok(call.costUsd! > 0, "the decision counts against the run's spend");
     assert.deepEqual(provenance.parameters["facing"], {
       answer: "+x",
       probability: 0.92,

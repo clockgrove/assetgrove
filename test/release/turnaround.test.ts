@@ -695,7 +695,7 @@ test("candidates and their view decisions run at once, and the record is a seria
     );
     assert.equal(
       c.costUsd,
-      c.calls.reduce((sum, r) => sum + r.costUsd, 0),
+      c.calls.reduce((sum, r) => sum + r.costUsd!, 0),
     );
   }
 });

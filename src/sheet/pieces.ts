@@ -194,7 +194,7 @@ async function stage(
     bibleVersion: provenance.bibleVersion,
     capUsd: work.capUsd,
     estimateUsd: work.forecastUsd,
-    spentUsd: provenance.costUsd,
+    spentUsd: provenance.costUsd ?? 0,
     requested: 1,
     filtered: 0,
     errors: [],

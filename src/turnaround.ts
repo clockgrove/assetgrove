@@ -761,7 +761,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         ];
       }
       candidate.calls = calls;
-      candidate.costUsd = candidate.calls.reduce((sum, r) => sum + r.costUsd, 0);
+      candidate.costUsd = candidate.calls.reduce((sum, r) => sum + (r.costUsd ?? 0), 0);
       if (checkpoint) {
         // Sheets finish concurrently. Serialize each record with its upload, retaining index order.
         pending = pending.then(async () => {

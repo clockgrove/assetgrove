@@ -522,7 +522,7 @@ function templateDecisionLine(
     ...(choice.probability !== undefined && { probability: choice.probability }),
     model: record.model,
     requestId: record.requestId,
-    costUsd: record.costUsd,
+    costUsd: record.costUsd ?? 0,
     at: record.finishedAt,
   };
 }

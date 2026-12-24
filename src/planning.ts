@@ -1870,7 +1870,7 @@ export async function applyPlan(
         ],
         startedAt: calls[0]?.startedAt ?? run.createdAt,
         finishedAt: calls.at(-1)?.finishedAt ?? run.createdAt,
-        costUsd: caller.records.reduce((sum, c) => sum + c.costUsd, 0),
+        costUsd: caller.records.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
         calls,
         ...(identity && { identity }),
       };

@@ -130,7 +130,7 @@ export async function judgeView(
     view: result.answer.choice,
     ...(probability !== undefined && { probability: Math.round(probability * 1e4) / 1e4 }),
     model: record.model,
-    costUsd: record.costUsd,
+    costUsd: record.costUsd ?? 0,
   };
 }
 

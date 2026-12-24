@@ -354,7 +354,7 @@ export async function resolveClipPlan(
           ...(probability !== undefined && { probability }),
           model: record.model,
           requestId: record.requestId,
-          costUsd: record.costUsd,
+          costUsd: record.costUsd ?? 0,
         };
       },
       call.index,

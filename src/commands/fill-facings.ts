@@ -724,7 +724,7 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
       }
       const { made, error, records } = generated[p.directionSpecs.indexOf(dir)] as Generated;
       // What this direction's own calls cost, a failed slice included.
-      const sheetUsd = records.reduce((sum, r) => sum + r.costUsd, 0);
+      const sheetUsd = records.reduce((sum, r) => sum + (r.costUsd ?? 0), 0);
       // Before any spend an error ends the request as it would generate-sheet; after it, the
       // paid directions are reported and the failed one is listed with what it spent.
       if (error !== undefined) {

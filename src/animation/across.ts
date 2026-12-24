@@ -313,7 +313,7 @@ export async function runAcrossDirections(options: {
           probability,
           cutoff,
           flagged,
-          costUsd: record.costUsd,
+          costUsd: record.costUsd ?? 0,
           at: now().toISOString(),
         };
         const reason: DirectionReason = {

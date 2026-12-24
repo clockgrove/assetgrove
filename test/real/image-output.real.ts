@@ -58,7 +58,7 @@ for (const row of imageOutputRows) {
     assert.ok(record?.output, "the call records its output settings");
     const { requested, reported, returned } = record.output;
     console.log(
-      `${row.label}: asked ${JSON.stringify(requested)}, reported ${JSON.stringify(reported ?? {})}, returned ${JSON.stringify(returned)}, $${record.costUsd.toFixed(4)} of $${reserved[0]?.toFixed(4)} reserved`,
+      `${row.label}: asked ${JSON.stringify(requested)}, reported ${JSON.stringify(reported ?? {})}, returned ${JSON.stringify(returned)}, $${record.costUsd!.toFixed(4)} of $${reserved[0]?.toFixed(4)} reserved`,
     );
     // The edit asks the ratio of its 96x64 input.
     if (row.route.inputShaped) assert.equal(requested.aspectRatio, "3:2");
@@ -74,6 +74,6 @@ for (const row of imageOutputRows) {
       assert.deepEqual(named(record.output.mismatches), [row.mismatch]);
     // Settled at or under the call's own reservation, so the run's cap holds.
     assert.equal(reserved.length, 1);
-    assert.ok(record.costUsd <= reserved[0]!, `cost ${record.costUsd} within ${reserved[0]}`);
+    assert.ok(record.costUsd! <= reserved[0]!, `cost ${record.costUsd!} within ${reserved[0]}`);
   });
 }
