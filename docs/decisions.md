@@ -1430,7 +1430,7 @@ wavefile drops chunks it does not know, notably a vendor's `C2PA` chunk, and no 
 
 ### Sound effects meet the silence limit at the delivered level
 
-Trim the take before fading and setting gain so padding stays out of the loudness measurement. Attenuation can put a quiet decay below the silence floor. If either end of the decoded WAV exceeds the profile limit, record a final trim with up to 10 ms of margin within that limit. Measure loudness and true peak on the result.
+Trim the take before fading and setting gain so padding stays out of the loudness measurement. Attenuation can put a quiet decay below the silence floor. If either end of the decoded WAV exceeds the profile limit, record a trim with up to 10 ms of margin within that limit. Trimming can shift the 400 ms loudness windows. If the new level misses tolerance, repeat gain with the same peak ceiling and check the decoded edges again. Each trim shortens the effect. Measure loudness and true peak on the delivered WAV.
 
 ### Audio is measured by the `@audio/loudness` family and resampled by libsamplerate
 
