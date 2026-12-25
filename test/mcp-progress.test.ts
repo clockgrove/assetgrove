@@ -1,3 +1,4 @@
+// suite: spine:mcp-session
 import "./fixtures/env.ts";
 import { approve, approveProfile, stateDir, useAttended } from "./fixtures/env.ts";
 import assert from "node:assert/strict";

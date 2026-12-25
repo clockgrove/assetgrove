@@ -1,3 +1,4 @@
+// suite: must-have:github-approval
 // The GitHub approval's binding rules (src/confirm/github.ts), decided over GitHub's own REST
 // responses recorded in an end-to-end proof: no fake GitHub. The CLI refusals need no
 // network: each is decided before GitHub is read.

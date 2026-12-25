@@ -1,3 +1,4 @@
+// suite: must-have:cap-comparisons
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CapRefusedError, resolveRunCap, runCapParts } from "../src/budget.ts";

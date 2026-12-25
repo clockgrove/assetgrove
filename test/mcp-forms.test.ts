@@ -1,3 +1,4 @@
+// suite: contract
 /**
  * A confirmation form as a phone shows it, and how it ended: the message reads in a
  * narrow plain-text card, and every tool result says whether the person accepted, declined or

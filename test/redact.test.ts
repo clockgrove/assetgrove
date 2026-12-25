@@ -1,3 +1,4 @@
+// suite: must-have:redaction
 import "./fixtures/env.ts";
 import { approve, SCRIPTED_LIMIT, writeSettings } from "./fixtures/env.ts";
 import assert from "node:assert/strict";

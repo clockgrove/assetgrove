@@ -1,3 +1,4 @@
+// suite: must-have:cap-comparisons
 import "./fixtures/env.ts";
 import { cleared } from "./fixtures/env.ts";
 import { approve } from "./fixtures/env.ts";

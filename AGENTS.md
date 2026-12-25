@@ -52,7 +52,7 @@ A change runs only the fast Linux checks; everything else runs in the release su
 
 The change suite is `test/*.test.ts`, capped at 450 top-level tests (`CHANGE_CAP` in `scripts/suites.ts`). It holds contract checks, one focused test per must-have rule, and one end-to-end flow per command family. Every other core test lives in `test/release/`. A new test goes there unless it has one of the change-suite reasons.
 
-`test/suites.json` lists every test file once with its suite, and each change file with one reason from `scripts/suites.ts`. `test/suites.test.ts` fails on an unlisted or doubled file, a missing reason, an uncovered must-have or family, or a change suite over its cap.
+The first line of a change file names its reason from `scripts/suites.ts`: `// suite: <reason>`. A release file has no such line, and no list names the test files. `test/suites.test.ts` fails on a missing or unknown reason, an uncovered must-have or family, or a change suite over its cap.
 
 `test/fixtures/env.ts` points `ASSETGROVE_CONFIG` at a settings file and `stateDir` in a temp directory outside any repository. The base settings are headless and give `scripted` a `prepaid` $100 limit. The fixture unsets every variable `checkEnvironment` refuses. `resetSettings` runs before every top-level test, so a change by `writeSettings`, `useAttended`, `useHeadless`, `approveCommand` or `declareLimit` lasts for one test.
 

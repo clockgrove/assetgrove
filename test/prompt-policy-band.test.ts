@@ -1,3 +1,4 @@
+// suite: must-have:prompt-policy-cuts
 /**
  * The prompt-policy check's cut per decisions route (policy/prompt-policy-cuts.json): an answer
  * under `confirmAt` runs, from `confirmAt` up to `refuseAt` a person confirms the request (exit 8,

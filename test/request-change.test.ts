@@ -1,3 +1,4 @@
+// suite: spine:request-change
 /**
  * `request-change` (design section 3.4): regions on a picked asset's current version
  * become a run of candidates through a masked edit, a whole-image edit, fix-frame's path or another

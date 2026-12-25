@@ -1,3 +1,4 @@
+// suite: contract
 // scripts/test.ts: the arguments and environment `pnpm test` runs node with, checked without running
 // the suite.
 import assert from "node:assert/strict";

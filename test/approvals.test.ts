@@ -1,3 +1,4 @@
+// suite: must-have:provider-script-approval
 import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import {

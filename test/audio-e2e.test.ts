@@ -1,3 +1,4 @@
+// suite: spine:audio
 /**
  * Core's audio kinds end to end (acceptance 4, 5 and 8), on the scripted audio provider
  * (test/fixtures/audio-script.ts) in a temporary Git repository: an `sfx`, an `ambience` loop, a

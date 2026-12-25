@@ -150,7 +150,7 @@ jobs:
         if: matrix.shard != 'cache'
         shell: bash
         # A change runs the change suite (`pnpm test`); the release suite (full: true) runs it and the release
-        # files (`pnpm test:all`). test/suites.json says which file is in which (#596).
+        # files (`pnpm test:all`). A file's folder says which it is in.
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
           SUITE: ${{ inputs.full && '--all' || '' }}

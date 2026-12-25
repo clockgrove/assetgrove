@@ -1,3 +1,4 @@
+// suite: must-have:mcp-equals-cli
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";

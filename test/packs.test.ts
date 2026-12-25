@@ -1,3 +1,4 @@
+// suite: contract
 import { git as sharedGit } from "./fixtures/git.ts";
 import assert from "node:assert/strict";
 import {

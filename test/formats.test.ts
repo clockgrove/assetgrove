@@ -1,3 +1,4 @@
+// suite: must-have:format-too-new
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";

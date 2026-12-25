@@ -1,3 +1,4 @@
+// suite: contract
 import "./fixtures/env.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";
