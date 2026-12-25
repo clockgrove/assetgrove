@@ -1,3 +1,4 @@
+// suite: spine:init
 import { settingsPath, writeSettings } from "./fixtures/env.ts";
 import { git } from "./fixtures/git.ts";
 import assert from "node:assert/strict";

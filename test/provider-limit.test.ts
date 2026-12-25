@@ -1,3 +1,4 @@
+// suite: must-have:paid-provider-no-limit
 import "./fixtures/env.ts";
 import { cleared } from "./fixtures/env.ts";
 import assert from "node:assert/strict";

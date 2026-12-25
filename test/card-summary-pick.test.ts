@@ -1,3 +1,4 @@
+// suite: spine:still-pick
 /**
  * A pick writes the model-written summary its candidate's QA call gave onto the card: the
  * description and tags, marked machine-written in `verified`, never over a person's words, and

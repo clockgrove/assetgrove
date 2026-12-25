@@ -1,4 +1,5 @@
-// test/suites.json (scripts/suites.ts): every core test file is in one suite, and each change file
+// suite: contract
+// The suite check (scripts/suites.ts): every core test file runs in one suite, and each change file
 // says why it runs on every change.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -15,40 +16,42 @@ import {
   suiteProblems,
 } from "../scripts/suites.ts";
 
-test("test/suites.json lists every test file once, each in its folder's suite, within the cap", () => {
+test("every test file runs in a suite, each change file names its reason, and the suite is within the cap", () => {
   assert.deepEqual(checkSuites(fileURLToPath(new URL("..", import.meta.url))).problems, []);
 });
 
-test("the check fails on a file unlisted or listed twice, a missing reason, a gap, a nested file and the cap", () => {
+test("the check fails on a missing or unknown reason, a release file with one, a gap, a nested file and the cap", () => {
   const reasons = [...MUST_HAVES.map((m) => `must-have:${m}`), ...SPINES.map((s) => `spine:${s}`)];
   const files = reasons.map((_, i) => `test/c${i}.test.ts`);
-  const listed = reasons.map((reason, i) => ({ file: files[i], suite: "change", reason }));
-  const one = () => 'test("one", () => {});\n';
-  assert.deepEqual(suiteProblems(listed, files, one), []);
-  const odd = ["test/r.test.ts", "test/release/n.test.ts", "test/u.test.ts", "test/x/d.test.ts"];
-  const problems = suiteProblems(
-    [...listed.slice(1), listed[1], { file: odd[0], suite: "release" }, { file: odd[1] }],
-    [...files, ...odd],
-    one,
+  const one = 'test("one", () => {});\n';
+  const sources: Record<string, string> = Object.fromEntries(
+    reasons.map((reason, i) => [files[i], `// suite: ${reason}\n${one}`]),
   );
-  assert.deepEqual(problems, [
-    `${files[1]} is listed twice`,
-    "test/r.test.ts is a release file outside test/release/",
-    'test/release/n.test.ts: suite must be "change" or "release"',
-    `${files[0]} is not listed`,
-    "test/u.test.ts is not listed",
-    "test/x/d.test.ts is not listed",
-    "test/x/d.test.ts is not directly in test/ or test/release/, so no suite runs it",
-    `no change file covers ${reasons[0]}`,
-  ]);
-  const unreasoned = [{ ...listed[0], reason: "fast" }, ...listed.slice(1)];
+  const problems = (more: Record<string, string> = {}) => {
+    const all = { ...sources, ...more };
+    return suiteProblems(Object.keys(all), (file) => all[file] ?? "");
+  };
+  assert.deepEqual(problems({ "test/release/n.test.ts": one }), []);
+  const needs = 'the first line must be "// suite: " and one reason from the allowed set';
   assert.deepEqual(
-    suiteProblems(unreasoned, files, one).at(0),
-    `${files[0]}: a change file needs one reason from the allowed set`,
+    problems({
+      [files[0] as string]: `// suite: fast\n${one}`,
+      "test/u.test.ts": one,
+      "test/release/r.test.ts": `// suite: contract\n${one}`,
+      "test/x/d.test.ts": one,
+    }),
+    [
+      `${files[0]}: ${needs}`,
+      `test/u.test.ts: ${needs}`,
+      "test/release/r.test.ts: a release file carries no reason",
+      "test/x/d.test.ts is not directly in test/ or test/release/, so no suite runs it",
+      `no change file covers ${reasons[0]}`,
+    ],
   );
-  const many = (file: string) => (file === files[0] ? one().repeat(CHANGE_CAP) : one());
-  const over = `the change suite has ${CHANGE_CAP + files.length - 1} top-level tests, over ${CHANGE_CAP}`;
-  assert.deepEqual(suiteProblems(listed, files, many), [over]);
+  assert.deepEqual(
+    problems({ "test/m.test.ts": `// suite: contract\n${one.repeat(CHANGE_CAP)}` }),
+    [`the change suite has ${CHANGE_CAP + files.length} top-level tests, over ${CHANGE_CAP}`],
+  );
 });
 
 test("an allowlist fails on a missing reason, a file that no longer spawns or sleeps, an unlisted one and a lint override that differs", () => {

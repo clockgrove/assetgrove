@@ -1,3 +1,4 @@
+// suite: spine:character-3d
 import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { approve, approveProfile } from "./fixtures/env.ts";

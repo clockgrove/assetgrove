@@ -1,3 +1,4 @@
+// suite: must-have:reserve-before-call
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Budget, BudgetExceededError } from "../src/budget.ts";

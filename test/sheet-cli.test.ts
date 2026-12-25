@@ -1,3 +1,4 @@
+// suite: spine:sheet-animation
 import "./fixtures/env.ts";
 import { approveProfile } from "./fixtures/env.ts";
 import assert from "node:assert/strict";

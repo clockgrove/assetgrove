@@ -1,3 +1,4 @@
+// suite: must-have:tracked-key-refusal
 import "./fixtures/env.ts";
 import { git } from "./fixtures/git.ts";
 import assert from "node:assert/strict";

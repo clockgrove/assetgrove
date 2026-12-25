@@ -1,3 +1,4 @@
+// suite: must-have:finished-run-not-paid-twice
 import "./fixtures/env.ts";
 import { gitTarget } from "./fixtures/git.ts";
 import { PROFILE_PRESETS } from "../src/init.ts";

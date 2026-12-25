@@ -1,7 +1,7 @@
-// The two core test suites. test/suites.json lists every *.test.ts file under test/ once
-// and assigns it to the change suite (`pnpm test`, every change) or the release suite (`pnpm test:release`,
-// per release and weekly; `pnpm test:all` runs both). A change file lives directly in test/ and names
-// the one reason it runs on every change; a release file lives in test/release/ and names none.
+// The two core test suites, told apart by folder: test/*.test.ts is the change suite (`pnpm test`,
+// every change), test/release/*.test.ts the release suite (`pnpm test:release`, per release and weekly;
+// `pnpm test:all` runs both). A change file's first line names the one reason it runs on every change:
+// `// suite: <reason>`. No list names the test files, so changes that add tests share no file.
 // test/spawn-allowlist.json and test/sleep-allowlist.json list each change file that still starts a
 // process or sleeps for real, with why; biome.json's lint rules exempt exactly those.
 // `node scripts/suites.ts` prints what is wrong and exits 1, or prints the change suite's size;
@@ -10,7 +10,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const SUITES_FILE = "test/suites.json";
 /** The change files that still start a process, each with its reason. */
 export const SPAWN_ALLOWLIST_FILE = "test/spawn-allowlist.json";
 /** The change files that still sleep for real, each with its reason. */
@@ -53,17 +52,16 @@ export const SPINES = [
   "mcp-session",
 ] as const;
 
-/** Every reason a change entry may carry. */
+/** Every reason a change file may name. */
 export const REASONS: ReadonlySet<string> = new Set([
   "contract",
   ...MUST_HAVES.map((item) => `must-have:${item}`),
   ...SPINES.map((family) => `spine:${family}`),
 ]);
 
-export interface SuiteEntry {
-  file: string;
-  suite: "change" | "release";
-  reason?: string;
+/** The reason a test file's first line names, or undefined without one. */
+export function reasonOf(source: string): string | undefined {
+  return /^\/\/ suite: (\S+)\r?\n/u.exec(source)?.[1];
 }
 
 /** The suite a file's location puts it in. */
@@ -80,59 +78,32 @@ export function topLevelTests(source: string): number {
 }
 
 /**
- * What is wrong with `listed` (test/suites.json's parsed content) for these test files, whose source
- * `read` returns: a file unlisted, listed twice or listed but missing; a suite that is unknown or
- * disagrees with the file's folder; a file deeper than test/ or test/release/, which no suite runs;
- * a change entry without one allowed reason, or a release entry with one; a must-have item or spine
- * family no change file covers; and a change suite over CHANGE_CAP.
+ * What is wrong with these test files, whose source `read` returns: a file deeper than test/ or
+ * test/release/, which no suite runs; a change file without one allowed reason, or a release file
+ * with one; a must-have item or spine family no change file covers; and a change suite over CHANGE_CAP.
  */
-export function suiteProblems(
-  listed: unknown,
-  files: readonly string[],
-  read: (file: string) => string,
-): string[] {
-  if (!Array.isArray(listed)) return [`${SUITES_FILE} must be an array of entries`];
+export function suiteProblems(files: readonly string[], read: (file: string) => string): string[] {
   const problems: string[] = [];
-  const present = new Set(files);
-  const seen = new Set<string>();
   const covered = new Set<string>();
   let changeTests = 0;
-  for (const [index, raw] of listed.entries()) {
-    const entry = raw as Partial<SuiteEntry>;
-    const file = entry?.file;
-    if (typeof file !== "string") {
-      problems.push(`entry ${index} names no file`);
-      continue;
-    }
-    if (seen.has(file)) problems.push(`${file} is listed twice`);
-    seen.add(file);
-    if (!present.has(file)) problems.push(`${file} is listed but is not a test file under test/`);
-    if (entry.suite !== "change" && entry.suite !== "release") {
-      problems.push(`${file}: suite must be "change" or "release"`);
-      continue;
-    }
-    if (entry.suite !== suiteOf(file)) {
-      problems.push(
-        entry.suite === "release"
-          ? `${file} is a release file outside ${RELEASE_DIR}/`
-          : `${file} is a change file inside ${RELEASE_DIR}/`,
-      );
-    }
-    if (entry.suite === "release") {
-      if (entry.reason !== undefined) problems.push(`${file}: a release file carries no reason`);
-      continue;
-    }
-    if (typeof entry.reason !== "string" || !REASONS.has(entry.reason)) {
-      problems.push(`${file}: a change file needs one reason from the allowed set`);
-    } else covered.add(entry.reason);
-    if (present.has(file)) changeTests += topLevelTests(read(file));
-  }
   for (const file of files) {
-    if (!seen.has(file)) problems.push(`${file} is not listed`);
     // scripts/test.ts runs test/*.test.ts and test/release/*.test.ts, so a deeper file never runs.
     if (!/^test\/(?:release\/)?[^/]+\.test\.ts$/u.test(file)) {
       problems.push(`${file} is not directly in test/ or ${RELEASE_DIR}/, so no suite runs it`);
+      continue;
     }
+    const source = read(file);
+    const reason = reasonOf(source);
+    if (suiteOf(file) === "release") {
+      if (reason !== undefined) problems.push(`${file}: a release file carries no reason`);
+      continue;
+    }
+    if (reason === undefined || !REASONS.has(reason)) {
+      problems.push(
+        `${file}: the first line must be "// suite: " and one reason from the allowed set`,
+      );
+    } else covered.add(reason);
+    changeTests += topLevelTests(source);
   }
   for (const item of MUST_HAVES) {
     if (!covered.has(`must-have:${item}`)) problems.push(`no change file covers must-have:${item}`);
@@ -267,7 +238,7 @@ export function checkSuites(root: string): { problems: string[]; changeTests: nu
   const biome = json("biome.json");
   return {
     problems: [
-      ...suiteProblems(json(SUITES_FILE), files, read),
+      ...suiteProblems(files, read),
       ...[SPAWN_ALLOWLIST, SLEEP_ALLOWLIST].flatMap((list) =>
         allowlistProblems(list, json(list.file), biome, changeFiles, read),
       ),

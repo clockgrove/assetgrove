@@ -1,3 +1,4 @@
+// suite: must-have:mcp-read-only-refusals
 import "./fixtures/env.ts";
 import { approve, useAttended } from "./fixtures/env.ts";
 import { terminalCli } from "../src/confirm/command.ts";

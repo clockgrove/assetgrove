@@ -1,3 +1,4 @@
+// suite: must-have:provider-script-approval
 /**
  * A provider script edited while its approval is pending (an MCP elicitation form left open) is
  * refused before it is imported: none of the edited module's top-level code runs.

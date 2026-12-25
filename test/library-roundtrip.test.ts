@@ -1,3 +1,4 @@
+// suite: spine:library-check-rebuild
 /**
  * The Phase 2 gate's round trip, run through the real CLI on the scripted provider in
  * a temporary Git repository. A library is built by real stages and picks (two stills, a sprite

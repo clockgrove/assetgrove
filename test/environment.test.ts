@@ -1,3 +1,4 @@
+// suite: must-have:refused-env
 import "./fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";

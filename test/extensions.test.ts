@@ -1,3 +1,4 @@
+// suite: must-have:tracked-extension-entry
 import "./fixtures/env.ts";
 import { git, gitTarget } from "./fixtures/git.ts";
 import { SCRIPTED_LIMIT, settingsPath, writeSettings } from "./fixtures/env.ts";

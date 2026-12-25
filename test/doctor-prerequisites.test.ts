@@ -1,3 +1,4 @@
+// suite: contract
 /**
  * `doctor` before init: every prerequisite in one list, without a profile, through the
  * CLI and the MCP tool; packs that cannot load reported, not refused; nothing spent.

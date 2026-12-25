@@ -1,3 +1,4 @@
+// suite: contract
 // Word limits for the docs: words split on whitespace, as `wc -w` counts them. Docs are held per
 // `##` or `###` section (the text before the first one is "(intro)"), never per file: a new section
 // gets SECTION_DEFAULT, a doc's total is not capped, and a PR edits only the sections its issue

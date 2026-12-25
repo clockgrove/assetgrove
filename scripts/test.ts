@@ -1,5 +1,5 @@
-// The offline suites (test/suites.json says which file is in which, scripts/suites.ts checks
-// it). `pnpm test` runs the change suite, test/*.test.ts, which every change runs on Linux;
+// The offline suites (a file's folder says which it is in, scripts/suites.ts checks them).
+// `pnpm test` runs the change suite, test/*.test.ts, which every change runs on Linux;
 // `pnpm test:release` runs the release files, test/release/*.test.ts; `pnpm test:all` (`--all`) runs
 // both, as the release suite does. `pnpm test <file>...` runs only the files named. An argument
 // starting with `-` (CI's `--test-shard=1/4`, `--test-name-pattern=...`) is a Node option, not a
