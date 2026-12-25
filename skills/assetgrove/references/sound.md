@@ -28,7 +28,7 @@ It follows long, detailed directions. Write a brief as you would direct a perfor
 | To get | Say, for example |
 | --- | --- |
 | One clean effect | "a heavy iron latch drops into place, one dull clunk, close and dry" |
-| A sequence | "a match scrapes, flares, then a wick catches and settles", with each part in `timedSections` |
+| A sequence | "a match scrapes, flares, then a wick catches and settles", with each part in `timedSections` (`{"start": 0, "end": 1, "description": "a match scrapes"}`, in seconds); they must not overlap |
 | A place that loops | `ambience`: "a harbour before dawn, ropes creaking, one gull far off, no music or voices" |
 | Many sources at once | "a market heard from a doorway: a knife on a board close on the right, crates stacked further off, a cart passing behind" |
 | Movement | "a cart starts hard in the left channel and rolls across to the right, fading behind" |

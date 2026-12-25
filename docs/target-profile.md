@@ -206,6 +206,7 @@ The optional `audio` block sets what audio masters are made to and checked again
 - `sfx`: `brief`, `maxDurationS` (above 0, at most 30). Trimmed, faded and gained by its maximum momentary loudness. A variant set member adds `subject` and `variant` (1 to 99), and its `assetId` must be `<subject>-NN` (`footstep-03`).
 - `ambience`: `brief`, `loopS`. Looped to exactly `floor(loopS x sampleRate)` frames.
 - `music`: `brief`, `form` (`track` or `cue`), `durationS` (required without `loop`), `loop` (`{ bpm, bars, beatsPerBar }`, tracks only). `instrumentation`, `sections`, `theme`, `bpm`, `meter` and `key` go in the prompt and are never measured.
+- Any of them, on a Codex Sound route: `timedSections`, a list of `{ start, end, description }` in seconds within the duration. Timed sections must not overlap; an overlap exits 2 at plan and names the two. One may start where another ends, and gaps are fine.
 
 A master's measured length is checked against `maxDurationS`, `loopS` or `loop`. A step that refuses, such as a gain past the true-peak ceiling, is recorded in `fields.audio.refused` and fails `audio:loudness`. An `sfx` under 400 ms skips `gain` and is judged on true peak alone. `audit <folder> --checks loudness` judges each variant set with `audio:set-loudness`: every member within `setSpreadLu` of the median.
 

@@ -10,7 +10,7 @@ A turn that ends without calling the tool made nothing, so it is asked again, up
 
 Only Sound takes `audioGuidance` (0 to 5). Key and record it when supplied and send it as `sampling.audio_guidance`. Omission leaves the plugin default intact. Save guidance with the auditioned cast to keep each speaker’s performance consistent.
 
-Timed sections share prompt checks and call keys. To send the exact loop duration, Sound mastering reflects at most one loop of samples. Other routes keep their forward overhang.
+Timed sections share prompt checks and call keys. Overlapping ones are refused at plan, because Sound fails on them only after the request, with an unknown outcome. To send the exact loop duration, Sound mastering reflects at most one loop of samples. Other routes keep their forward overhang.
 
 ## Codex Sound speech
 

@@ -135,7 +135,7 @@ async function setup(t: TestContext, speechWav?: Uint8Array) {
         .split("\n")
         .filter(Boolean)
         .map((s) => JSON.parse(s)),
-    async stage(spec: Doc, n = 1) {
+    async stage(spec: Doc, n = 1, ...flags: string[]) {
       const path = await p.spec({
         assetId: "sample",
         seed: 42,
@@ -155,6 +155,7 @@ async function setup(t: TestContext, speechWav?: Uint8Array) {
         "--candidates",
         String(n),
         "--json",
+        ...flags,
       ]);
     },
   };
@@ -229,6 +230,31 @@ test("Sound rejects excess length and sub-tenths before exec", async (t) => {
   for (const durationS of [180.1, 1.11])
     assert.equal((await stage({ kind: "music", form: "track", durationS })).code, 2);
   assert.deepEqual(await requests(), []);
+});
+const timed = (...times: [number, number][]) =>
+  times.map(([start, end], i) => ({ start, end, description: `part ${i}` }));
+test("a dry run refuses overlapping timed sections and names the two", async (t) => {
+  const { stage, requests } = await setup(t);
+  for (const [timedSections, named] of [
+    [timed([0, 1], [0.4, 1.4]), [0, 1]],
+    [timed([1.5, 2], [0.9, 1.4], [0, 1]), [1, 2]],
+  ] as const) {
+    const r = await stage({ kind: "sfx", maxDurationS: 2, timedSections }, 1, "--dry-run");
+    assert.equal(r.code, 2, r.stdout + r.stderr);
+    for (const i of [0, 1, 2])
+      assert.equal(
+        r.stdout.includes(`timedSections[${i}]`),
+        (named as readonly number[]).includes(i),
+      );
+  }
+  assert.deepEqual(await requests(), []);
+});
+test("a dry run plans timed sections that touch or leave gaps", async (t) => {
+  const { stage } = await setup(t);
+  for (const timedSections of [timed([0, 1], [1, 2]), timed([1.2, 2], [0, 1])]) {
+    const r = await stage({ kind: "sfx", maxDurationS: 2, timedSections }, 1, "--dry-run");
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+  }
 });
 test("Sound stand-in classifies refusals and keeps diagnostics private", async (t) => {
   const { mode } = await setup(t);
