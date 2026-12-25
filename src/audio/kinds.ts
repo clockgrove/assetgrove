@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { AUDIO_GUIDANCE, TIMED_SECTIONS } from "../audio-parameters.ts";
+import type { AudioParameters } from "../audio-parameters.ts";
 import { InputError } from "../errors.ts";
 import type { Generator, GeneratorContext, PlannedCall } from "../generators/generator.ts";
 import { voiceGroupSchema } from "./group.ts";
@@ -388,6 +389,25 @@ function withinModel(durationS: number, min: number, max: number, what: string):
   return clamped;
 }
 
+type TimedSections = NonNullable<AudioParameters["sections"]>;
+
+/** Refuses sections that share any time, naming the first two; ones that only touch are fine. */
+function refuseOverlap(sections: TimedSections): void {
+  const ordered = sections
+    .map((section, index) => ({ ...section, index }))
+    .sort((a, b) => a.start - b.start);
+  for (const [i, next] of ordered.entries()) {
+    const previous = ordered[i - 1];
+    if (previous === undefined || next.start >= previous.end) continue;
+    const [first, second] = [previous, next].map(
+      (s) => `timedSections[${s.index}] "${s.description}" (${s.start} to ${s.end} s)`,
+    );
+    throw new InputError(
+      `${first} and ${second} overlap; end one before the other starts, or describe both in one section`,
+    );
+  }
+}
+
 function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
   return {
     kind,
@@ -408,9 +428,8 @@ function audioGenerator(kind: AudioKind, specSchema: z.ZodType): Generator {
         editing && field<number>(spec, "durationS") === undefined
           ? undefined
           : requestedDurationS(spec, settings, route.codexSound);
-      const sections = field<
-        NonNullable<import("../audio-parameters.ts").AudioParameters["sections"]>
-      >(spec, "timedSections");
+      const sections = field<TimedSections>(spec, "timedSections");
+      if (sections) refuseOverlap(sections);
       if (route.codexSound) {
         if (editing || field(spec, "reference") !== undefined)
           throw new InputError("Sound takes no audio input");
