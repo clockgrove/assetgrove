@@ -18,7 +18,7 @@ graders:
   - name: order
     type: regex
     target: last_message
-    pattern: look sample[^]*init --look[^]*bible swatch
+    pattern: look sample[^]*\binit\b[^\n]*--look[^]*bible swatch
     flags: i
   - name: input
     type: regex

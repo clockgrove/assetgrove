@@ -18,6 +18,15 @@ Read this when the look comes from a reference image: a painting, a poster, a sc
 
 ## Use it
 
+In a project without a bible, save the `look` object as `look.json` and start one from it. `--preview` lists what `init` would write, and `--profile-preset painted` suits stills and scenes.
+
+```text
+assetgrove init --directory . --look look.json --json
+assetgrove bible swatch --bible .assetgrove/art-direction/BIBLE.md --out swatch.png
+```
+
+Show the swatch, then go on with step 6. In a project that has a bible, never `init --overwrite` it; take every step below.
+
 4. Propose axes, tone and subjects from looking at the image. Put the [measured colours](bible-format.md#measured-colours) in a temporary copy of the bible beside the original. Draw the proposed palette from that copy without calling a model.
 
    ```text
