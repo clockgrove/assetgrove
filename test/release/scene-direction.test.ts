@@ -11,13 +11,13 @@ import { cli } from "../../src/testing/cli.ts";
 const sampleRate = 48000;
 const directions = ["front", "back", "above", "below"] as const;
 const part: ScenePart = { id: "a", file: "a.wav", role: "effect", start: 0 };
-function record(sample: (i: number) => number) {
+function record(sample: (i: number) => number, length = sampleRate) {
   return encodeWav({
-    name: "hum",
+    name: "source",
     sampleRate,
     bitDepth: "16",
     meta: {},
-    channels: [Float64Array.from({ length: sampleRate }, (_, i) => sample(i))],
+    channels: [Float64Array.from({ length }, (_, i) => sample(i))],
   });
 }
 const hum = record((i) => 0.2 * Math.sin((2 * Math.PI * 80 * i) / sampleRate));
@@ -96,6 +96,29 @@ test("loudness stays within one dB of centre in a shared mix", async () => {
   }
 });
 
+test("short impacts retain a rear reflection inside the scheduled part", async () => {
+  const length = sampleRate / 100;
+  const impact = record((i) => 0.2 * Math.sin(i * 0.4), length);
+  const parts = Array.from(
+    { length: 20 },
+    (_, i): ScenePart => ({
+      ...part,
+      id: String(i),
+      start: i / 20,
+      direction: i % 2 ? "back" : "front",
+    }),
+  );
+  const result = await render(impact, parts);
+  const [left] = decodeAudio(result.outputs[0]!.bytes).channels;
+  const next = sampleRate / 20;
+  assert.ok(left!.subarray(length, next).every((x) => x === 0));
+  const front = left!.subarray(0, length);
+  const back = left!.subarray(next, next + length);
+  assert.notDeepEqual(front, back);
+  const power = (c: Float64Array) => c.reduce((sum, x) => sum + x * x, 0);
+  assert.ok(Math.abs(10 * Math.log10(power(back) / power(front))) < 1);
+});
+
 test("interfaces agree on directions and list choices for unknown input", async (t) => {
   t.after(cleanAudioProjects);
   const p = await audioProject({ sampleRate });
@@ -106,7 +129,8 @@ test("interfaces agree on directions and list choices for unknown input", async 
     await writeFile(file, JSON.stringify({ parts }));
     return cli(["scene", "--file", file, "--profile", p.profilePath, "--out", out, "--json"]);
   }
-  const bad = JSON.parse(JSON.stringify([{ ...part, direction: "sideways" }]));
+  // Exercise untyped JSON input at both public boundaries.
+  const bad = [{ ...part, direction: "sideways" as NonNullable<ScenePart["direction"]> }];
   const refused = await run(bad);
   assert.notEqual(refused.code, 0);
   for (const d of directions) assert.ok((refused.stdout + refused.stderr).includes(d));
