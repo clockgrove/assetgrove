@@ -66,3 +66,7 @@ Packs go through core to run an engine headless or download files they do not sh
 - **Scratch, never the project.** A game resource can embed a script, so no target file reaches scratch unread. The tool runs key-free in a temp directory outside the project, and its output returns under core's usual path checks and confirmation.
 - **The record.** A tool run in `write` is a provenance `commands` step; every run is listed in `handoff[i].tools`.
 - **Pinned downloads.** `assetgrove extensions setup <name>` runs the pack's `setup(ctx)`, which fetches only through `ctx.download` with a shipped version and sha256 (or `sha512`). On a mismatch it deletes the file and fails, and tries no other host.
+
+## Project skills
+
+`init` copies the core skill trees into both harnesses. The packaged art guide links to the project bible by relative path so a skills installer can replace it in either order. On upgrade, retire only the exact former init guide for this world so that custom guidance survives. Terminal confirmation writes settings only, so the pending result names the add command to repeat. After settings approval and loading, `extensions add` copies only the resolved pack's namesake skill, even if installation or setup is skipped. These files follow the installed code, so either command replaces edits to its packaged files. Keep project choices in the bible.

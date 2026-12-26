@@ -16,9 +16,15 @@ import {
   packageManagerOf,
   runPackageManager,
 } from "../extensions/add.ts";
-import { corePackName, packageOf } from "../extensions/names.ts";
+import { corePackName, packageOf, packInstallCommand } from "../extensions/names.ts";
 import type { CommandRunner } from "../extensions/add.ts";
-import { ExtensionError, loadExtensions, packDownloads } from "../extensions/registry.ts";
+import {
+  ExtensionError,
+  loadExtensions,
+  packDownloads,
+  resolvePackage,
+} from "../extensions/registry.ts";
+import { installPackSkill } from "../init.ts";
 import { coreVersion } from "../extensions/version.ts";
 import { downloadsOn } from "../extension/setup.ts";
 import { checkChange, resolvePacks } from "../settings-write.ts";
@@ -276,7 +282,11 @@ export async function addExtension(
       proposal.state === "written" || proposal.state === "unchanged" ? proposal.result.written : [],
     confirmation:
       proposal.state === "pending"
-        ? { id: proposal.request.id, command: `assetgrove confirm ${proposal.request.id}` }
+        ? {
+            id: proposal.request.id,
+            command: `assetgrove confirm ${proposal.request.id}`,
+            resumeCommand: packInstallCommand(pkg),
+          }
         : null,
   };
   const base = {
@@ -296,7 +306,7 @@ export async function addExtension(
       headless:
         "headless settings cannot change the developer settings; a person runs extensions add with attended settings",
       declined: `the settings change ${proposal.request.id} was declined`,
-      pending: `the settings change waits on a person: run assetgrove confirm ${proposal.request.id}`,
+      pending: `run assetgrove confirm ${proposal.request.id} to write the settings, then run ${packInstallCommand(pkg)} to install the skill and run any setup`,
     }[proposal.state];
     steps.push({
       step: "settings",
@@ -306,7 +316,7 @@ export async function addExtension(
     steps.push({
       step: "setup",
       outcome: "skipped",
-      reason: `${pkg} is installed but not listed in the developer settings, so it does not load; once it is listed, run assetgrove extensions setup ${pkg.replace(/^@clockgrove\/assetgrove-/, "")}`,
+      reason: `${pkg} cannot load until listed in the developer settings`,
     });
     const fields = { ...base, setup: [], totalBytes: declared, steps };
     const code = proposal.state === "declined" ? "confirmation_declined" : "confirmation_required";
@@ -338,6 +348,8 @@ export async function addExtension(
       allowMissing: new Set(fresh.extensions.filter((name) => name !== pkg)),
     });
     const loaded = registry.loaded.find((e) => e.package === pkg);
+    const pack = resolvePackage(pkg, cwd);
+    if (loaded && pack) await installPackSkill(cwd, pack, `assetgrove-${corePackName(pkg)}`);
     if (loaded === undefined || loaded.setup !== true) {
       steps.push({
         step: "setup",
@@ -395,7 +407,7 @@ export const extensionsAddCommand = defineCommand<AddArgs>({
   tool: "extensions_add",
   summary:
     "install an extension pack at the version core loads, list it in the settings with one confirmation, and run its setup",
-  details: `Switches on the pack <name> in one step. <name> is an extension name (godot is
+  details: `Switches on the pack <name>. <name> is an extension name (godot is
 @clockgrove/assetgrove-godot); any other package exits 2 before anything is read or installed. The newest published version whose declared api
 and peer range this Assetgrove loads is read from ${NPM_REGISTRY}; an unknown name or no matching
 version exits 2 naming it before anything is installed. The project's package manager, named by
@@ -403,10 +415,10 @@ the nearest lockfile (pnpm-lock.yaml, package-lock.json, yarn.lock, bun.lock; np
 adds it as a dev dependency; one already installed at that version is not installed again. Then
 one settings change lists it, with the caps, provider limits, holds and blobs the options give
 (as settings change takes them), so a person confirms all of it in one form. Once that is
-accepted, the pack loads from the settings and its setup runs (progress as extensions setup
+accepted, the pack loads from the settings, its skill is copied into both project skill folders and any setup runs (progress as extensions setup
 reports it). A declined, headless or pending confirmation exits 8 and leaves the package installed
 and unlisted; confirmation then names the id and the confirm command. assetgrove confirm <id>
-writes the settings only: rerun extensions add (or extensions setup <name>) to run the setup. The result:
+writes the settings only. Run confirmation.resumeCommand (assetgrove extensions add <name>) next. The result:
 {package, version, api, packageManager, lockfile, allowedBuilds, installed, installCommand, settings: {path,
 written, confirmation}, setup: [{file, bytes, sha256, path, seconds}], totalBytes, steps}; each
 step (install, settings, setup) says done, skipped, waiting, declined or failed, and why when it
@@ -414,7 +426,7 @@ did not run. totalBytes is what setup has in place, or what the pack declares it
 the pack's declared allowBuilds go as --allow-build (allowedBuilds); every other build is left to
 the project's pnpm settings.
 A failed install exits 4 install_failed, and when pnpm ignored builds its step has ignoredBuilds and
-allowCommand; a failed setup exits as its error does, each with every field and the files already in place. Free; writes the project's dependencies, the settings once confirmed and the
+allowCommand; a failed setup exits as its error does, each with every field and the files already in place. Free; writes the project's dependencies and skills, the settings once confirmed and the
 state directory.`,
   input: {
     type: "object",

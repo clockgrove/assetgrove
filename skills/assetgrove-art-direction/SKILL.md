@@ -1,14 +1,14 @@
 ---
-name: art-direction
+name: assetgrove-art-direction
 description: Sets and changes the look of a game's art through its Assetgrove style bible (BIBLE.md), the palette, rendering, mood, limits and reference pictures every generated asset follows. Use when someone wants their game's art to look a certain way ("make everything storybook", "match this painting", "use these colours"), gives a picture of how the game should look, says assets don't match each other or the style, or when reading, writing, changing or checking a BIBLE.md, and before generating or reviewing art for a game that has one. Not for the look of a web page or app, or for making the assets themselves, which the assetgrove skill covers.
 license: MIT
 ---
 
 # Art direction
 
-A game's look lives in its style bible, `.assetgrove/art-direction/BIBLE.md`: data at the top that every generation follows, then prose. `assetgrove init` writes it and the game owns it, so the person agrees to each change.
+A game's look lives in [its style bible](../../../.assetgrove/art-direction/BIBLE.md): data at the top that every generation follows, then prose. `assetgrove init` installs this skill and writes the bible. The game owns the bible, so the person agrees to each change.
 
-Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. Everything here is free and calls no model.
+In examples, replace `BIBLE.md` with `.assetgrove/art-direction/BIBLE.md` from the project root. Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. Everything here is free and calls no model.
 
 ## Before generating or reviewing art
 
@@ -18,12 +18,12 @@ Read the bible, look at its anchor images and follow its Do's and Don'ts. A brie
 
 **From a picture** they have (a painting, sketch or screenshot):
 
-1. [Measure the picture](references/from-reference.md) with `look sample`. Write the axes, tone and subjects from looking at it, beside the measured colours, as a [look file](references/bible-format.md#passing-a-look).
-2. `init --look <file.json>` writes the bible. If the project already has one, change it instead, as below.
-3. Show the person the palette: `bible swatch --bible BIBLE.md --out swatch.png`. It is exactly what the models receive.
+1. [Measure the picture](references/from-reference.md) with `look sample`. Propose axes, tone and subjects from looking at it.
+2. [Apply the measured colours](references/bible-format.md#measured-colours) to a temporary copy of the project bible beside the original.
+3. Show the person the proposed palette with `bible swatch --bible proposal.md --out swatch.png`. Delete the copy and follow **Change it** below for the agreed edits.
 4. Add the picture itself: `bible anchor add --bible BIBLE.md --image <file> --role positive --license <id>`. Ask whether it is theirs; that sets the licence.
 
-**Without a picture**, describe the three presets in a line each and let them choose: [cozy storybook](presets/cozy-storybook.md), [flat cartoon for kids](presets/flat-cartoon-kids.md) or [dark gritty isometric](presets/dark-gritty-isometric.md). `init --style-preset <id>` starts from one. `bible preset` changes an existing bible's look and tone to one, keeping its palette, anchors and identity locks.
+**Without a picture**, describe the three presets in a line each and let them choose: [cozy storybook](presets/cozy-storybook.md), [flat cartoon for kids](presets/flat-cartoon-kids.md) or [dark gritty isometric](presets/dark-gritty-isometric.md). `bible preset` changes an existing bible's look and tone to one, keeping its palette, anchors and identity locks.
 
 Then show them the swatch and the look in a few plain bullets, and ask what is off.
 

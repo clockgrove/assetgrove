@@ -7,7 +7,9 @@ compatibility: Needs @clockgrove/assetgrove and Node 26 or later. Generating nee
 
 # Assetgrove for tiles
 
-The pack adds tile kinds to Assetgrove. The `assetgrove` skill has the loop every asset follows (forecast, confirm, show, pick) and what only a person decides; load it too. `extensions` shows whether the pack is loaded; `extensions add tiles` installs it after the person confirms.
+After settings approval, `extensions add tiles` copies the installed pack’s `assetgrove-tiles` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add tiles` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
+
+The pack adds tile kinds to Assetgrove. The `assetgrove` skill has the loop every asset follows (forecast, confirm, show, pick) and what only a person decides; load it too. `extensions` shows whether the pack is loaded; `extensions add tiles` installs it and asks the person to list it in settings.
 
 ## Which kind
 

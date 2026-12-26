@@ -1,9 +1,9 @@
 // suite: contract
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
@@ -46,9 +46,10 @@ function anchors(text: string): Set<string> {
 test("every shipped skill's links resolve, SKILL.md links each reference, and a long one has contents", async () => {
   const repo = fileURLToPath(new URL("..", import.meta.url));
   const skills = [
-    ...["assetgrove", "art-direction"].map((name) => join(repo, "skills", name)),
+    ...(await readdir(join(repo, "skills"))).map((name) => join(repo, "skills", name)),
     ...listPacks(repo).flatMap((pack) => pack.skills.map((skill) => join(repo, skill.dir))),
   ];
+  assert.equal(new Set(skills.map((dir) => basename(dir))).size, skills.length);
   const problems: string[] = [];
   for (const dir of skills) {
     await checkSkill(join(dir, "SKILL.md"));
@@ -69,6 +70,12 @@ test("every shipped skill's links resolve, SKILL.md links each reference, and a 
         const [to, anchor] = local.split("#") as [string, string?];
         const target = to === "" ? path : resolve(dirname(path), to);
         if (file === "SKILL.md") linked.add(target);
+        // The installed link is checked against the project below.
+        if (
+          path === join(repo, "skills/assetgrove-art-direction/SKILL.md") &&
+          link === "../../../.assetgrove/art-direction/BIBLE.md"
+        )
+          continue;
         if (!existsSync(target)) problems.push(`${path}: ${link} names no file`);
         else if (anchor !== undefined && !anchors(await readFile(target, "utf8")).has(anchor))
           problems.push(`${path}: ${link} names no heading`);
@@ -120,7 +127,9 @@ test("init copies the package's assetgrove skill into every skill root and keeps
     const shipped = (await readdir(skillDir, { recursive: true, withFileTypes: true }))
       .filter((entry) => entry.isFile())
       .map((entry) => relative(skillDir, join(entry.parentPath, entry.name)));
-    const copies = (await writeProjectFiles(options)).filter((f) => f.role === "assetgrove-skill");
+    const copies = (await writeProjectFiles(options)).filter(
+      (f) => f.role === "assetgrove-skill" && relative(dir, f.path).split(sep)[2] === "assetgrove",
+    );
     assert.equal(copies.length, shipped.length * 2);
     for (const root of [".claude/skills", ".agents/skills"])
       for (const file of shipped)
@@ -336,4 +345,53 @@ test("commands recorded as spending nothing still say so", async () => {
     .map((m) => m[1]!)
     .filter((n) => /\bspends (?:and writes )?nothing\b/i.test(entryOf(doc, n) ?? ""));
   assert.deepEqual(saying.sort(), [...SPENDS_NOTHING].sort());
+});
+
+test("init alone and either order with a skills copy install the same core trees", async (t) => {
+  const source = fileURLToPath(new URL("../skills/", import.meta.url));
+  const names = ["assetgrove", "assetgrove-art-direction", "assetgrove-make"];
+  for (const order of ["alone", "first", "last"]) {
+    const directory = await mkdtemp(join(tmpdir(), "skills-order-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const copy = () => cp(source, join(directory, ".agents/skills"), { recursive: true });
+    if (order === "first") await copy();
+    await writeProjectFiles({ directory, world: "Synthetic world" });
+    if (order === "last") await copy();
+    for (const root of [".agents/skills", ".claude/skills"]) {
+      const installed = join(directory, root);
+      assert.deepEqual((await readdir(installed)).sort(), names);
+      for (const file of await readdir(source, { recursive: true, withFileTypes: true })) {
+        if (!file.isFile()) continue;
+        const path = join(file.parentPath, file.name);
+        assert.deepEqual(
+          await readFile(join(installed, relative(source, path))),
+          await readFile(path),
+        );
+      }
+      const art = join(installed, names[1]!);
+      const link = /\]\(([^)]*BIBLE\.md)\)/.exec(
+        await readFile(join(art, "SKILL.md"), "utf8"),
+      )![1]!;
+      assert.ok(existsSync(resolve(art, link)));
+    }
+  }
+});
+
+test("init previews and retires only unchanged generated art guides", async (t) => {
+  const directory = realpathSync(await mkdtemp(join(tmpdir(), "skills-upgrade-")));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const options = { directory, world: "Grove" };
+  const original =
+    "---\nname: art-direction\ndescription: Load when generating or reviewing art for Grove.\n---\n# Art direction\n\nRead [the style bible](../../../.assetgrove/art-direction/BIBLE.md), including its positive and negative anchor paths and Do's and Don'ts.\nSee [starting presets](../../../.assetgrove/art-direction/presets/) for visual alternatives. The bible is a constitution; briefs cannot override it.\nBefore `init`, run `doctor` and read its `ready` field; when `ready.now` is false, run `ready.fixes` in order first.\nTo change the bible, follow [the BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md): every field, which commands read it, and how to change it safely.\n";
+  const generated = join(directory, ".agents/skills/art-direction/SKILL.md");
+  const edited = join(directory, ".claude/skills/art-direction/SKILL.md");
+  for (const file of [generated, edited]) await mkdir(dirname(file), { recursive: true });
+  await writeFile(generated, original.replaceAll("\n", "\r\n"));
+  await writeFile(edited, original + "Local notes");
+  const preview = await writeProjectFiles({ ...options, preview: true });
+  assert.equal(preview.find((f) => f.path === generated)?.status, "would-change");
+  assert.ok(existsSync(generated));
+  await writeProjectFiles({ ...options, overwrite: true });
+  assert.ok(!existsSync(generated));
+  assert.equal(await readFile(edited, "utf8"), original + "Local notes");
 });

@@ -3,10 +3,12 @@
  * person, or the agent for them, must take next. It never writes a key, the developer settings
  * file or a project-scope harness config, and it is idempotent: a second run changes nothing.
  */
-import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { lstatSync } from "node:fs";
+import { lstat, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
+import { sha256Hex } from "./library/canonical.ts";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
@@ -254,9 +256,9 @@ export type FileRole =
   | "gitignore"
   | "gitattributes";
 /**
- * What init did to a file: `written` (it was absent), `changed` (a shared file, .gitignore or
- * .gitattributes, gained lines), `overwritten` (it differed, with `overwrite`, or it is a file of
- * the assetgrove skill, which init keeps at its own version) or `unchanged`.
+ * What init did to a file: `written` (it was absent), `changed` (shared rules changed or
+ * an obsolete generated guide was removed), `overwritten` (it differed, with `overwrite`, or it is a file of
+ * a packaged skill, which init keeps at its own version) or `unchanged`.
  * With `preview` nothing is written, and the status says what the same call without it would do:
  * `would-write`, `would-change`, `would-overwrite`, `unchanged`, or `conflict`, a differing file
  * that call would refuse.
@@ -283,7 +285,7 @@ export interface InitFile {
   path: string;
   role: FileRole;
   status: FileStatus;
-  /** For .gitignore and .gitattributes, when they change: the lines put in, and those replaced. */
+  /** Lines added or removed from shared rules or a retired guide. */
   adds?: string[];
   removes?: string[];
 }
@@ -448,16 +450,8 @@ interface Desired {
   managed?: true;
 }
 
-/** Assetgrove's BIBLE.md reference, linked from the art-direction skill `init` writes. */
-const BIBLE_FORMAT_URL =
-  "https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md";
-
 function bibleProse(world: string): string {
   return `# ${world} art direction\n\nGenerate original work using the axes and tokens above. Add rationale and reference images here.\n\n## Do's and Don'ts\n\nDo follow the positive anchors. Don't reproduce the negative anchors or violate content limits.\n`;
-}
-
-function skillText(world: string): string {
-  return `---\n${stringify({ name: ART_DIRECTION_SKILL, description: `Load when generating or reviewing art for ${world}.` })}---\n# Art direction\n\nRead [the style bible](../../../${BIBLE_PATH}), including its positive and negative anchor paths and Do's and Don'ts.\nSee [starting presets](../../../.assetgrove/art-direction/presets/) for visual alternatives. The bible is a constitution; briefs cannot override it.\nBefore \`init\`, run \`doctor\` and read its \`ready\` field; when \`ready.now\` is false, run \`ready.fixes\` in order first.\nTo change the bible, follow [the BIBLE.md reference](${BIBLE_FORMAT_URL}): every field, which commands read it, and how to change it safely.\n`;
 }
 
 type ResolvedOptions = InitOptions &
@@ -520,6 +514,29 @@ export async function previewBible(options: {
   };
 }
 
+/** Match the old init template exactly, including its world-specific YAML header. */
+async function retiredGuides(directory: string, world: string): Promise<Change[]> {
+  const header = `---\n${stringify({ name: "art-direction", description: `Load when generating or reviewing art for ${world}.` })}---\n`;
+  const changes: Change[] = [];
+  for (const root of SKILL_ROOTS) {
+    const path = join(directory, root, "art-direction", "SKILL.md");
+    if (
+      !lstatSync(path, { throwIfNoEntry: false })?.isFile() ||
+      realPathOf(path) !== join(realPathOf(directory), root, "art-direction", "SKILL.md")
+    )
+      continue;
+    const before = await readFile(path, "utf8");
+    const text = before.replaceAll("\r\n", "\n");
+    if (
+      text.startsWith(header) &&
+      sha256Hex(text.slice(header.length)) ===
+        "bcb9f405a24c400525f51f6db63f20980c96dfc28b8f1f13e1a5849f40ce8c0c"
+    )
+      changes.push({ path, role: "skill", before, content: "", retire: true, lines: true });
+  }
+  return changes;
+}
+
 /** Every project file init wants and its content, apart from .gitignore. */
 async function desiredFiles(directory: string, options: ResolvedOptions): Promise<Desired[]> {
   const profile = PROFILE_PRESETS[options.profilePreset];
@@ -531,10 +548,8 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
   const { bible } = await previewBible(options);
   const prose = bibleProse(options.world);
   const biblePath = join(directory, BIBLE_PATH);
-  const template = await readFile(
-    new URL("../skills/art-direction/default.md", import.meta.url),
-    "utf8",
-  );
+  const skills = await readdir(CORE_SKILLS, { withFileTypes: true });
+  const template = await readFile(join(CORE_SKILLS, ART_DIRECTION_SKILL, "default.md"), "utf8");
   return [
     {
       path: join(directory, PROFILE_PATH),
@@ -548,36 +563,49 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
       content: serializeBible(stylePreset(name, options.realSubjects), prose, "style-preset"),
     })),
     { path: join(directory, TEMPLATE_PATH), role: "template", content: template },
-    ...SKILL_ROOTS.map((root) => ({
-      path: join(directory, root, ART_DIRECTION_SKILL, "SKILL.md"),
-      role: "skill" as const,
-      content: skillText(options.world),
-    })),
-    ...(await packageSkill()).flatMap(({ file, content }) =>
-      SKILL_ROOTS.map((root) => ({
-        path: join(directory, root, ASSETGROVE_SKILL, file),
-        role: "assetgrove-skill" as const,
-        content,
-        managed: true as const,
-      })),
-    ),
+    ...(
+      await Promise.all(
+        skills
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => skillFiles(directory, CORE_SKILLS, entry.name)),
+      )
+    ).flat(),
   ];
 }
 
-/** Each file of the assetgrove skill this package ships, path relative to its folder, sorted. */
-async function packageSkill(): Promise<Array<{ file: string; content: string }>> {
-  const root = new URL(`../skills/${ASSETGROVE_SKILL}/`, import.meta.url);
+const CORE_SKILLS = fileURLToPath(new URL("../skills/", import.meta.url));
+
+async function skillFiles(directory: string, source: string, name: string): Promise<Desired[]> {
+  const root = join(source, name);
   const entries = await readdir(root, { recursive: true, withFileTypes: true });
   const files = entries
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(fileURLToPath(root), join(entry.parentPath, entry.name)))
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
     .sort();
-  return Promise.all(
-    files.map(async (file) => ({
-      file,
-      content: await readFile(new URL(file.split(sep).join("/"), root), "utf8"),
-    })),
-  );
+  const desired: Desired[] = [];
+  for (const file of files) {
+    const content = await readFile(join(root, file), "utf8");
+    for (const target of SKILL_ROOTS)
+      desired.push({
+        path: join(directory, target, name, file),
+        role: name === ART_DIRECTION_SKILL && file === "SKILL.md" ? "skill" : "assetgrove-skill",
+        content,
+        managed: true,
+      });
+  }
+  return desired;
+}
+
+/** A pack may ship its own namesake skill. Never copy over another pack's guidance. */
+export async function installPackSkill(
+  directory: string,
+  pack: string,
+  name: string,
+): Promise<void> {
+  const source = join(pack, "skills");
+  if ((await existing(join(source, name, "SKILL.md"))) === undefined) return;
+  const desired = await skillFiles(directory, source, name);
+  await applyChanges(await fileChanges(desired), {});
 }
 
 async function existing(path: string): Promise<string | undefined> {
@@ -596,6 +624,7 @@ interface Change extends Desired {
   before: string | undefined;
   /** A file the developer shares with init, which only adds or replaces its own lines in it. */
   lines?: true;
+  retire?: true;
 }
 
 const linesOf = (text: string) =>
@@ -636,10 +665,15 @@ async function gitattributesChange(root: string): Promise<Change> {
 /** Every project file init wants, with what is there now, and .gitignore last. */
 async function projectChanges(directory: string, options: ResolvedOptions): Promise<Change[]> {
   const desired = await desiredFiles(directory, options);
-  const changes = await Promise.all(
-    desired.map(async (file) => ({ ...file, before: await existing(file.path) })),
-  );
-  return [...changes, await gitignoreChange(directory)];
+  return [
+    ...(await fileChanges(desired)),
+    ...(await retiredGuides(directory, options.world)),
+    await gitignoreChange(directory),
+  ];
+}
+
+function fileChanges(desired: Desired[]): Promise<Change[]> {
+  return Promise.all(desired.map(async (file) => ({ ...file, before: await existing(file.path) })));
 }
 
 /**
@@ -686,6 +720,10 @@ async function applyChanges(
         }),
     });
     if (options.preview || done === "unchanged") continue;
+    if (change.retire) {
+      if ((await existing(path)) === before) await unlink(path);
+      continue;
+    }
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content);
   }

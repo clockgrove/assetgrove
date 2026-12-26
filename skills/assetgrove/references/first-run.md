@@ -52,7 +52,7 @@ On their yes, which also covers committing:
 
 1. Make the branch. If the game has no commits yet, say you'd like to save what is there first.
 2. Run `ready.fixes`, and install that version as a pinned dev dependency (`npm install -DE @clockgrove/assetgrove@<version>`).
-3. Call `init` as the preview's `apply` names it. A `conflicts` entry stops you: say which file and ask ([a conflict on the art-direction skill](setup.md#a-conflict-when-you-run-init) is harmless). Commit.
+3. Call `init` as the preview's `apply` names it. A `conflicts` entry stops you: [say which file and ask](setup.md#a-conflict-when-you-run-init). Commit.
 4. In a cloud session (`claude-code-cloud`), follow [cloud sessions](cloud-session.md) now, before going on.
 
 ## Path: a picture or sprite
