@@ -16,6 +16,10 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 - **`biome.json`** sets the format (line width 100, two-space indent, double quotes, semicolons, trailing commas in code and none in JSON). It lists each lint rule by hand (`preset: none`). Markdown is format-checked except `docs/library.md`, `docs/settings.md` and `skills/**/*.md`, whose YAML or JSON examples Biome would rewrite.
 - **Core never imports GroveIndex or its native dependencies.** The GritQL plugin `biome/core-boundary.grit` runs over `src/` and `test/`. A static import, a re-export, a dynamic `import()` or an `import("…")` type naming GroveIndex, LanceDB, Transformers.js or onnxruntime fails the check. `test/release/core-boundary-lint.test.ts` lints each case through Biome.
 
+## Skill evaluations
+
+[Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals) use the shipped skills in place. Positive loading cases require the target and reject unrelated skills. Icons, Godot and tiles also allow the core skill because each pack asks Claude to load it. Task cases score the final answer in both runs and report skill use separately so the baseline can earn full marks. Only the offline contract test runs in automation because a live comparison uses a Claude account.
+
 ## Packaging
 
 There are five packages, each packed to its own tarball. They are `@clockgrove/assetgrove` (core), the standalone `-make` library and three packs, `-godot`, `-icons` and `-tiles`. All ship compiled JavaScript, because Node refuses to strip types inside `node_modules`.

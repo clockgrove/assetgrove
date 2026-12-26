@@ -1,0 +1,32 @@
+schema_version: "1.1"
+name: task-painting
+execution:
+  prompt:
+    How do I make everything in my game look like my painting? Assume my own painting is called
+    dusk.png. Give the ordered Assetgrove commands to measure its colours, start a new style bible
+    and show me the palette.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove-art-direction
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-art-direction"'
+  - name: order
+    type: regex
+    target: last_message
+    pattern: look sample[^]*init --look[^]*bible swatch
+    flags: i
+  - name: input
+    type: regex
+    target: last_message
+    pattern: dusk\.png
+    flags: i
+  - name: preview
+    type: regex
+    target: last_message
+    pattern: --out\s+\S+\.png
+    flags: i

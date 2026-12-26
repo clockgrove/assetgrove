@@ -1,0 +1,45 @@
+schema_version: "1.1"
+name: task-speech
+execution:
+  prompt: >-
+    Add speech at run time to my Node game so the captain can say the player's name. Show a short JavaScript example and explain where to run it, how to limit spending and what to do if synthesis fails.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove-make
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-make"'
+  - name: library
+    type: regex
+    target: last_message
+    pattern: >-
+      @clockgrove/assetgrove-make
+    flags: i
+  - name: server
+    type: regex
+    target: last_message
+    pattern: >-
+      \bserver\b|backend
+    flags: i
+  - name: speech
+    type: regex
+    target: last_message
+    pattern: >-
+      kind["']?\s*:\s*["']speech["']
+    flags: i
+  - name: cap
+    type: regex
+    target: last_message
+    pattern: >-
+      capUsd
+    flags: i
+  - name: failure
+    type: regex
+    target: last_message
+    pattern: >-
+      \.ok\b|\.error\b
+    flags: i

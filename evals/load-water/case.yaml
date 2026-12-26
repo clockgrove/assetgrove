@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: load-water
+execution:
+  prompt: I bought a tileset with animated water. How do I import the sheet into my game?
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove-tiles
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-tiles"'
+    arm: both
+  - name: wrong
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?!(?:assetgrove:)?assetgrove(-tiles)?")'
+    min: 0
+    max: 0
+    arm: both

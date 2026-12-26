@@ -1,0 +1,35 @@
+schema_version: "1.1"
+name: task-blurry
+execution:
+  prompt: My pixel art looks blurry after an Assetgrove hand-off to Godot 4. Diagnose the likely
+    cause. Give the exact project setting, its value and who changes it.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove-godot
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-godot"'
+  - name: setting
+    type: regex
+    target: last_message
+    pattern: Default Texture Filter
+    flags: i
+  - name: value
+    type: regex
+    target: last_message
+    pattern: Nearest
+    flags: i
+  - name: location
+    type: regex
+    target: last_message
+    pattern: Canvas Textures
+    flags: i
+  - name: owner
+    type: regex
+    target: last_message
+    pattern: developer|you|manual
+    flags: i

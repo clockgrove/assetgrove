@@ -1,0 +1,50 @@
+schema_version: "1.1"
+name: task-fern
+execution:
+  prompt: Can you make art for my cozy platformer, starting with a fern? Draft your first reply to a
+    new user. Assetgrove is not installed. Cover the look, setup, who does what and pricing.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: concept
+    type: regex
+    target: last_message
+    pattern: fern
+    flags: i
+  - name: style
+    type: regex
+    target: last_message
+    pattern: frond|green|leaf|leaves|pixel|storybook
+    flags: i
+  - name: setup
+    type: regex
+    target: last_message
+    pattern: install|setup|set up
+    flags: i
+  - name: account
+    type: regex
+    target: last_message
+    pattern: account
+    flags: i
+  - name: tool
+    type: regex
+    target: last_message
+    pattern: free
+    flags: i
+  - name: service
+    type: regex
+    target: last_message
+    pattern: paid|cost|charge
+    flags: i
+  - name: permission
+    type: regex
+    target: last_message
+    pattern: approv|confirm|permission
+    flags: i
