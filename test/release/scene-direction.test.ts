@@ -33,11 +33,11 @@ const voice = record((i) => {
 const knock = record(
   (i) => Math.exp(-i / 700) * (0.3 * Math.sin(i * 0.07) + 0.15 * Math.sin(i * 0.37)),
 );
-function render(bytes: Uint8Array, parts: ScenePart[]) {
+function render(bytes: Uint8Array, parts: ScenePart[], loudness = LOUDNESS) {
   return mixScene(
     { parts },
     new Map([[part.file, bytes]]),
-    { sampleRate, loudness: LOUDNESS },
+    { sampleRate, loudness },
     { signal: new AbortController().signal },
   );
 }
@@ -61,7 +61,9 @@ async function placements(bytes: Uint8Array, pan = 0) {
     { ...part, pan },
     ...directions.map((direction, i) => ({ ...part, pan, id: direction, start: i + 1, direction })),
   ];
-  const { channels } = decodeAudio((await render(bytes, parts)).outputs[0]!.bytes);
+  // Leave headroom for the summed stereo knock.
+  const profile = pan ? { ...LOUDNESS, target: -27 } : LOUDNESS;
+  const { channels } = decodeAudio((await render(bytes, parts, profile)).outputs[0]!.bytes);
   return parts.map((_, i) => channels.map((c) => c.subarray(i * sampleRate, (i + 1) * sampleRate)));
 }
 // Four complete cycles per window make a phase shift invisible. Skip the onset.
