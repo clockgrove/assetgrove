@@ -522,6 +522,8 @@ export interface ScenePart {
   start: number | { after: string };
   levelDb?: number;
   pan?: number;
+  /** Optional mono-compatible placement cue, combined with pan and distanceM. */
+  direction?: "front" | "back" | "above" | "below";
   distanceM?: number;
   speaker?: string;
   words?: string;

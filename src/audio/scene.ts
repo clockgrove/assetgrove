@@ -4,6 +4,7 @@ import { z } from "zod";
 import { InputError } from "../errors.ts";
 import type { SceneProfile, SceneResult } from "../make.ts";
 import { DIGITAL_SOURCE_TYPES } from "../metadata.ts";
+import { directions, placeDirection } from "./direction.ts";
 import { type AudioItem, AUDIO_ENGINE, decodeAudio, encodeWav, frameCount } from "./engine.ts";
 import { integratedLoudness, truePeak } from "./loudness.ts";
 import { AUDIO_IMPLEMENTATIONS, resampleChannels } from "./operations.ts";
@@ -27,6 +28,7 @@ const sceneSchema = z.strictObject({
         start: z.union([z.number().nonnegative(), z.strictObject({ after: key })]),
         levelDb: z.number().min(-120).max(60).default(0),
         pan: z.number().min(-1).max(1).default(0),
+        direction: z.enum(directions).optional(),
         distanceM: z.number().min(1).default(1),
         speaker: z.string().optional(),
         words: z.string().optional(),
@@ -43,7 +45,7 @@ const profileSchema = audioProfileSchema.extend({
 });
 type Part = z.infer<typeof sceneSchema>["parts"][number];
 type MixClip = {
-  part: Pick<Part, "role" | "levelDb" | "pan" | "distanceM">;
+  part: Pick<Part, "role" | "levelDb" | "pan" | "distanceM" | "direction">;
   channels: Float64Array[];
   start: number;
   end: number;
@@ -123,16 +125,31 @@ async function mix(clips: MixClip[], frames: number, rate: number, signal?: Abor
   const release = Math.round(rate * 0.1);
   for (let i = 1; i < frames; i++) if (!duck[i]) duck[i] = Math.max(0, duck[i - 1]! - 1 / release);
   for (const { part, channels, start } of clips) {
-    const level = 10 ** (part.levelDb / 20) / part.distanceM;
     const a = channels[0]!,
       b = channels[1] ?? a;
     // In stereo, pan the far channel toward the near one, keeping centre unchanged.
     const stereo = channels.length === 2;
     const pan = part.pan;
-    const l = Math.sqrt(1 - (stereo ? Math.max(0, pan) : pan));
-    const r = Math.sqrt(1 + (stereo ? Math.min(0, pan) : pan));
-    const toLeft = stereo ? Math.sqrt(Math.max(0, -pan)) : 0;
-    const toRight = stereo ? Math.sqrt(Math.max(0, pan)) : 0;
+    let l = Math.sqrt(1 - (stereo ? Math.max(0, pan) : pan));
+    let r = Math.sqrt(1 + (stereo ? Math.min(0, pan) : pan));
+    let toLeft = stereo ? Math.sqrt(Math.max(0, -pan)) : 0;
+    let toRight = stereo ? Math.sqrt(Math.max(0, pan)) : 0;
+    // Stereo pan sums correlated signals. Match the cue against that sum.
+    // Mono pan only scales copies of one signal and preserves total power.
+    if (stereo && pan !== 0 && part.direction && part.direction !== "front") {
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i]!,
+          y = b[i]!;
+        a[i] = x * l + y * toLeft;
+        b[i] = y * r + x * toRight;
+      }
+      l = 1;
+      r = 1;
+      toLeft = 0;
+      toRight = 0;
+    }
+    const correction = part.direction ? placeDirection(channels, rate, part.direction) : 1;
+    const level = (10 ** (part.levelDb / 20) / part.distanceM) * correction;
     for (let i = 0; i < a.length; i++) {
       if (i % 262144 === 0) await setImmediate(undefined, { signal });
       const t = start + i;

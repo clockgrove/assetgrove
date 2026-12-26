@@ -16,7 +16,7 @@ export const sceneCommand = defineCommand<{ file: string; out: string; profile: 
   tool: null,
   summary: "mix speech, effects and beds into a marked stereo clip and timed transcript",
   details:
-    "List parts with id, file, role (speech, effect or bed) and start (seconds or {after: id}). Optional levelDb, pan and distanceM position each part. Supply speaker and words for speech, name for sounds. Scene formats override profile delivery. AAC requires approved FFmpeg. Writes scene audio, transcript.json and provenance.json.",
+    "List parts with id, file, role (speech, effect or bed) and start (seconds or {after: id}). Optional direction (front, back, above or below) works alone or with pan, distanceM and levelDb. Supply speaker and words for speech, name for sounds. Scene formats override profile delivery. AAC requires approved FFmpeg. Writes scene audio, transcript.json and provenance.json.",
   input: {
     type: "object",
     properties: {
