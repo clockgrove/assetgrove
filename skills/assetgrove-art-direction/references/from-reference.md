@@ -18,13 +18,13 @@ Read this when the look comes from a reference image: a painting, a poster, a sc
 
 ## Use it
 
-4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `init --look <file.json>` ([passing a look](bible-format.md#passing-a-look)).
-
-5. Show the person the palette exactly as image models receive it. It calls no model.
+4. Propose axes, tone and subjects from looking at the image. Put the [measured colours](bible-format.md#measured-colours) in a temporary copy of the bible beside the original. Draw the proposed palette from that copy without calling a model.
 
    ```text
-   assetgrove bible swatch --bible BIBLE.md --out swatch.png
+   assetgrove bible swatch --bible proposal.md --out swatch.png
    ```
+
+5. Show the swatch and proposed edits, then delete the copy. Wait for the person's approval before [changing the project bible](bible-format.md#changing-the-bible).
 
 6. Add the reference as a positive anchor. Pass the region you measured as `#xywh=…`, and the image's terms as `--license` (an SPDX ID, `LicenseRef-*` or `NOASSERTION`).
 

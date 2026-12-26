@@ -8,19 +8,22 @@ import { settingsPath, useAttended, useHeadless } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, readdir, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { confirmCommand } from "../../src/commands/confirm.ts";
+import { runCommand } from "../../src/commands/runner.ts";
 import { addExtension } from "../../src/commands/extensions.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { chooseVersion, installCommand, shellLine } from "../../src/extensions/add.ts";
 import type { AddDeps } from "../../src/commands/extensions.ts";
 import type { ConfirmPort, ConfirmRequest } from "../../src/confirm/prompt.ts";
 import { loadSettings } from "../../src/settings.ts";
+import { writeProjectFiles } from "../../src/init.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { connectMcp } from "../../src/testing/mcp.ts";
 import { Client } from "@modelcontextprotocol/client";
@@ -390,3 +393,73 @@ test("a failed install or a setup failing part-way still reports what happened",
   );
   assert.equal(p["totalBytes"], BODY.length);
 });
+
+for (const name of ["godot", "icons", "tiles"])
+  test(`extensions add ${name} installs and refreshes its shipped skill alongside init`, async (t) => {
+    useAttended();
+    const directory = realpathSync(await mkdtemp(join(tmpdir(), "pack-skill-")));
+    process.chdir(directory);
+    t.after(async () => {
+      process.chdir(project);
+      await rm(directory, { recursive: true, force: true });
+    });
+    await writeProjectFiles({ directory, world: "Synthetic world" });
+    const skill = `assetgrove-${name}`;
+    const pkg = `@clockgrove/${skill}`;
+    const dir = join(directory, "node_modules", pkg);
+    const source = join(home, "packages", skill, "skills", skill);
+    const file = join(dir, "skills", skill, "SKILL.md");
+    const prompt: ConfirmPort = {
+      method: "elicitation",
+      confirm: async () => true,
+      edit: async () => ({}),
+    };
+    // Only registry, package manager and plugin entry are fixtures. Copy real shipped guidance.
+    let version = "1.0.0";
+    const install = (port?: ConfirmPort) =>
+      add({ name }, port, undefined, {
+        core: "1.0.0",
+        fetch: async () => Response.json({ versions: { [version]: published(3) } }),
+        run: async () => {
+          await cp(source, join(dir, "skills", skill), { recursive: true });
+          await writeFile(
+            join(dir, "package.json"),
+            JSON.stringify({ name: pkg, version, type: "module", ...published(3) }),
+          );
+          await writeFile(join(dir, "index.js"), `export default {api:3,name:"${name}"};`);
+          if (version === "1.0.0") await writeFile(file, "older guidance");
+          return { status: 0, stderr: "" };
+        },
+      });
+    if (name === "icons") {
+      const pending = await install();
+      assert.equal(pending.exitCode, 8);
+      const { id, resumeCommand } = (pending.fields as Doc)["settings"].confirmation;
+      assert.equal(resumeCommand, "assetgrove extensions add icons");
+      assert.ok(pending.error?.message.includes(resumeCommand));
+      const confirmed = await runCommand(
+        confirmCommand,
+        { id },
+        {
+          settings: loadSettings(),
+          log: () => {},
+          prompt: { method: "tty", confirm: async () => true },
+        },
+      );
+      assert.equal(confirmed.exitCode, 0, confirmed.error?.message);
+    }
+    for (version of ["1.0.0", "1.1.0", "1.1.0"]) {
+      const result = await install(name === "icons" ? undefined : prompt);
+      assert.equal(result.exitCode, 0, result.error?.message);
+      for (const root of [".agents/skills", ".claude/skills"]) {
+        const target = join(directory, root);
+        assert.deepEqual(
+          (await readdir(target)).sort(),
+          ["assetgrove", "assetgrove-art-direction", "assetgrove-make", skill].sort(),
+        );
+        const path = join(target, skill, "SKILL.md");
+        assert.deepEqual(await readFile(path), await readFile(file));
+        if (version === "1.1.0") await writeFile(path, "local edit");
+      }
+    }
+  });

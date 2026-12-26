@@ -863,7 +863,7 @@ export function doDontSection(prose: string): string {
   );
 }
 /** The name, and folder, of the art-direction skill init writes (src/init.ts). */
-export const ART_DIRECTION_SKILL = "art-direction";
+export const ART_DIRECTION_SKILL = "assetgrove-art-direction";
 
 /** The colours of the project's DESIGN.md, or undefined when it has none. Whether an asset is UI is decided by the caller. */
 export async function loadDesignColors(directory: string): Promise<unknown | undefined> {

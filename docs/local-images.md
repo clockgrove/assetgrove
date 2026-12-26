@@ -4,7 +4,7 @@ Some images may be looked at and measured but never sent to a model: a photo of 
 
 ## Marking an image
 
-In `BIBLE.md` ([bible format](../skills/art-direction/references/bible-format.md)), `use: local` goes on:
+In `BIBLE.md` ([bible format](../skills/assetgrove-art-direction/references/bible-format.md)), `use: local` goes on:
 
 - an anchor, positive or negative;
 - a `styleReferences` entry ([style references](style-references.md)); an entry whose anchor is local is local too;

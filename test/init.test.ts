@@ -740,7 +740,7 @@ test("the skills init writes meet the Agent Skills rules and are identical", asy
   const dir = tempDir();
   assert.equal((await cli(initArgs(dir))).code, 0);
   const paths = [".claude", ".agents"].map((root) =>
-    join(dir, root, "skills", "art-direction", "SKILL.md"),
+    join(dir, root, "skills", "assetgrove-art-direction", "SKILL.md"),
   );
   for (const path of paths) await checkSkill(path);
   const [claude, agents] = await Promise.all(paths.map((p) => readFile(p, "utf8")));

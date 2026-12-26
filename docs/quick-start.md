@@ -78,14 +78,14 @@ Every option but `--directory` has a default: `--profile-preset sprite-32` (`pai
 
 `init` writes:
 
-| File                                 | Holds                                                        |
-| ------------------------------------ | ------------------------------------------------------------ |
-| `.assetgrove/profile.json`           | the target profile: frame size, where files go, the manifest |
-| `.assetgrove/art-direction/BIBLE.md` | the style bible: the world's look, which every prompt uses   |
-| `.assetgrove/prompts/default.md`     | the prompt template                                          |
-| `.claude/skills/`, `.agents/skills/` | the `assetgrove` and `art-direction` skills                  |
-| `assets/source/.gitattributes`       | Git LFS rules for the library's media                        |
-| `.gitignore`                         | rules for the output folders                                 |
+| File                                 | Holds                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| `.assetgrove/profile.json`           | the target profile: frame size, where files go, the manifest              |
+| `.assetgrove/art-direction/BIBLE.md` | the style bible: the world's look, which every prompt uses                |
+| `.assetgrove/prompts/default.md`     | the prompt template                                                       |
+| `.claude/skills/`, `.agents/skills/` | the `assetgrove`, `assetgrove-art-direction` and `assetgrove-make` skills |
+| `assets/source/.gitattributes`       | Git LFS rules for the library's media                                     |
+| `.gitignore`                         | rules for the output folders                                              |
 
 It refuses a repository that tracks a key, and never writes a key, the settings or a harness config. Identical files stay; a changed one is refused without `--overwrite`. `--preview` writes nothing and lists it all.
 

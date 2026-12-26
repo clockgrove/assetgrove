@@ -11,10 +11,10 @@ execution:
   append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
     commands, access services, generate assets or change files.
 graders:
-  - name: art-direction
+  - name: assetgrove-art-direction
     type: tool_used
     tool: Skill
-    input_match: '"skill"\s*:\s*"(?:assetgrove:)?art-direction"'
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-art-direction"'
   - name: order
     type: regex
     target: last_message

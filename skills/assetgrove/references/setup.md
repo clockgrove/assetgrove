@@ -22,7 +22,7 @@ Read this to set up a project for someone who knows Assetgrove, fix a missing pr
 
 `conflicts` lists files `init` would write but found different, so it writes nothing.
 
-- **`art-direction/SKILL.md`, under `.claude/skills` or `.agents/skills`:** the general skill is there, usually from `npx skills add`, and `init` writes a short one that links this game's own bible. Nothing of the person's is lost unless they edited it. Propose removing that one file so `init` can write its own, then run `init` again without `--overwrite`.
+- Packaged skills in `.claude/skills` and `.agents/skills` are refreshed automatically, including any files you edited. The same art guide from `npx skills add` points to the project bible.
 - **`profile.json` or `BIBLE.md`:** the game is already set up, and these are the person's. Leave them. `--overwrite` replaces every conflicting file, so don't use it while either is listed.
 
 ## Keys
@@ -41,7 +41,7 @@ A provider's `keyEnv` renames its variable. Cloudflare’s `accountIdEnv` rename
 
 ## Packs
 
-`extensions add <name>` installs it, proposes the settings change that lists it, with any caps and limits, in one confirmation, and runs its setup. `extensions setup <name>` reruns the setup. `extensions` lists what is loaded, with each download's size. The packs are `godot`, `icons` and `tiles`; each has its own skill, in the package's `skills` folder.
+For `godot`, `icons` and `tiles`, `extensions add <name>` installs the package and proposes listing it in settings. If it returns a confirmation command, wait for the person to run it, then repeat `extensions add <name>`. Once listed, each add copies the installed skill into both project skill folders and runs any setup. `extensions setup <name>` only repeats setup for packs that declare it. `extensions` lists loaded packs and download sizes.
 
 ## Commands
 
@@ -71,7 +71,7 @@ Non-interactive, no model. `--world` defaults to the folder name. Writes:
 
 - `.assetgrove/profile.json` from `sprite-32` (default; pixel, 32x32), `sprite-64` (smooth, 64x64), `painted` (stills, `fullFrame` scenes; no frame size) or `model-3d` (`character-3d`, `prop-3d`; `model3d` budgets, no `animationFamily`).
 - `.assetgrove/art-direction/BIBLE.md` and its presets from `cozy-storybook` (default), `flat-cartoon-kids` or `dark-gritty-isometric`; `--real-subjects` sets `axes.realism` for real subjects (returns `realism`); `--look <file.json>` keys win (returns `fromLook`, `fromPreset`); refusals name `field`.
-- The prompt template, `art-direction` and (this version's) `assetgrove` skills, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
+- The prompt template, `assetgrove-art-direction`, `assetgrove-make` and `assetgrove` skills, `.gitignore` rules and `<library.root>/.gitattributes` (Git LFS, `text eol=lf`, union-merge).
 
 `--git-only` adds only missing lines to the project's `.gitignore` and the library's `.gitattributes`, and touches no other file. Use it for `lfs_required`.
 
@@ -141,7 +141,7 @@ MCP tool: `extensions`, no arguments.
 extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--rate...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--ffmpeg] [--json]
 ```
 
-Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, which only a person confirms, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
+Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, which only a person confirms, then copies its skill and runs any setup. After terminal confirmation, repeat the add to finish. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
 MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`.
 

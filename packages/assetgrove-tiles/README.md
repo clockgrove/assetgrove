@@ -2,6 +2,8 @@
 
 # @clockgrove/assetgrove-tiles
 
+After settings approval, `extensions add tiles` copies the installed pack’s `assetgrove-tiles` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add tiles` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
+
 Tile sheets as assets: generated autotile terrain sets, object tiles, and imported bought or hand-drawn sheets.
 
 > Pre-1.0: this is a release candidate (1.0.0-rc.N on the `next` dist-tag). It may change before 1.0.
@@ -20,7 +22,7 @@ List the pack under `extensions` in the developer settings:
 { "extensions": ["@clockgrove/assetgrove-tiles"] }
 ```
 
-Or let core install and list it in one step: `npx assetgrove extensions add tiles`.
+Or let core install it and propose listing it: `npx assetgrove extensions add tiles`.
 
 Set up Claude Code and the MCP server. This registers `npx assetgrove mcp` (which serves every command, and this pack's kinds, as MCP tools) at user scope with your key in its `env`:
 
