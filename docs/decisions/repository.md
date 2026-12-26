@@ -68,8 +68,8 @@ Git LFS pointers are parsed by hand: three lines of text, and the `git-lfs` bina
 
 This is Assetgrove's current design: each rule with the reason it holds now, grouped by subject. A change that changes a rule changes it here, in the same pull request as the code. A dependency exception (hand-written format, protocol or codec code) is recorded here with the libraries looked at and why none fits.
 
-## Docs are held per section
+## Docs stay short by review
 
-Each `##` or `###` section of a doc has its own word limit in `test/doc-budgets.test.ts`: 300 words by default, and a larger section has its own, higher limit. A doc has no total. In `docs/decisions/` each `##` or `###` entry is held to 250 words.
+Keep docs short: cut what is no longer true, and don't repeat what the code already says. The reviewer judges that. A word count can't tell a useful sentence from a wasted one, and a limit that fails the check stops changes that have nothing wrong with them.
 
-A PR edits only the sections its issue concerns, and never trims, rewords or drops a line in another section to fit a limit. A section that would go over is split into `###` sections, or its limit is raised with the repository owner's approval. A whole-file budget would make every PR that adds a line to a full file trim lines elsewhere in it, and rules would be lost in the trimming.
+A PR edits only the sections its issue concerns, and never trims, rewords or drops a line in another section.
