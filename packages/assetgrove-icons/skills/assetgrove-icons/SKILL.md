@@ -7,9 +7,9 @@ compatibility: Needs @clockgrove/assetgrove and Node 26 or later, and a provider
 
 # Assetgrove for icons
 
-After settings approval, `extensions add icons` copies the installed pack’s `assetgrove-icons` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+After settings approval, `extensions add icons` copies the installed pack’s `assetgrove-icons` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add icons` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
 
-The pack adds the kind `icons:family`: one icon per asset, at one size, checked for contrast against the backgrounds the game uses. The `assetgrove` skill has the loop every asset follows (forecast, confirm, show, pick) and what only a person decides; load it too. `extensions` shows whether the pack is loaded; `extensions add icons` installs it after the person confirms.
+The pack adds the kind `icons:family`: one icon per asset, at one size, checked for contrast against the backgrounds the game uses. The `assetgrove` skill has the loop every asset follows (forecast, confirm, show, pick) and what only a person decides; load it too. `extensions` shows whether the pack is loaded; `extensions add icons` installs it and asks the person to list it in settings.
 
 ## Set up the profile
 

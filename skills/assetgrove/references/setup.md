@@ -41,7 +41,7 @@ A provider's `keyEnv` renames its variable. Cloudflare’s `accountIdEnv` rename
 
 ## Packs
 
-`extensions add <name>` installs it, proposes the settings change that lists it, with any caps and limits, in one confirmation, and runs its setup. `extensions setup <name>` reruns the setup. `extensions` lists what is loaded, with each download's size. The packs are `godot`, `icons` and `tiles`; after confirmation the installed pack’s skill is copied to both project skill folders, even on repeat adds.
+For `godot`, `icons` and `tiles`, `extensions add <name>` installs the package and proposes listing it in settings. If it returns a confirmation command, wait for the person to run it, then repeat `extensions add <name>`. Once listed, each add copies the installed skill into both project skill folders and runs any setup. `extensions setup <name>` only repeats setup for packs that declare it. `extensions` lists loaded packs and download sizes.
 
 ## Commands
 
@@ -141,7 +141,7 @@ MCP tool: `extensions`, no arguments.
 extensions add <name> [--run-usd] [--daily-usd] [--work-item-usd] [--limit...] [--rate...] [--allow-environment...] [--acknowledge-holds...] [--acknowledge-blobs...] [--ffmpeg] [--json]
 ```
 
-Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, which only a person confirms, then runs setup. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
+Installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it by one `settings change` with these options, which only a person confirms, then copies its skill and runs any setup. After terminal confirmation, repeat the add to finish. Exit 2 for unknown names or versions, 8 unaccepted (unlisted), 4 `install_failed`. Returns each step's outcome.
 
 MCP tool: `extensions_add` (marked as requiring the person), arguments `name`, `runUsd`, `dailyUsd`, `workItemUsd`, `limits`, `rates`, `allowEnvironment`, `acknowledgeHolds`, `acknowledgeBlobs`, `ffmpeg`.
 

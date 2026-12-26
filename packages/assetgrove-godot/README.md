@@ -2,7 +2,7 @@
 
 # @clockgrove/assetgrove-godot
 
-After settings approval, `extensions add godot` copies the installed pack’s `assetgrove-godot` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+After settings approval, `extensions add godot` copies the installed pack’s `assetgrove-godot` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add godot` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
 
 Hand generated assets to a Godot 4 project as real Godot resources: SpriteFrames, TileSets, imported `.glb` models and sound settings, built by a pinned headless Godot.
 

@@ -7,7 +7,7 @@ Read this to write or change a bible, or to learn what a field does and which co
 - [Fields](#fields)
 - [Anchors and the swatch](#anchors-and-the-swatch)
 - [Who reads what](#who-reads-what)
-- [Passing a look](#passing-a-look)
+- [Measured colours](#measured-colours)
 - [Changing the bible](#changing-the-bible)
 
 ## Fields
@@ -53,19 +53,17 @@ For a first walk cycle, run `assetgrove bible add-subject --bible BIBLE.md --sub
 - **Style references** go with `stage` of a still, `generate-sheet`, `plan` and `apply`, after the request's own, up to the route's `styleReferences` count; never with edits or turnarounds.
 - **A brief** adjusts only what `adjustable` lists; anything else is refused, naming the field.
 
-## Passing a look
+## Measured colours
 
-Use `bible preview --look <file.json>` to inspect proposed values before changing the project bible. A look file can contain just the measured palette.
+In a temporary copy of the project bible, merge the proposed `look.tokens` from `look sample` into the front matter’s `tokens`. Keep unrelated fields and the existing prose. For example, a measured colour under `tokens.palette` looks like this:
 
-```json
-{
-  "tokens": {
-    "palette": { "ink": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.1, 0.1, 0.2] } } }
-  }
-}
+```yaml
+ink:
+  $type: color
+  $value: { colorSpace: srgb, components: [0.1, 0.1, 0.2] }
 ```
 
-It may also set `axes`, `tone`, `colorRule`, `perspectiveDescription`, `subjects`, `adjustable`, a palette colour's `role` and the tokens `light`, `rim`, `outline`, `fog` (`colour`, `density`), `valueRange` (`min`, `max`) and `saturation` (`min`, `max`). Any other key is refused. Each key set replaces the preset's; the rest come from `--style-preset`; `adjustable.mood` defaults to `tone.moodRange`. Colours are literal sRGB `color` tokens; a `hex` matches the 8-bit-rounded components. Numbers are `number` tokens within 0..1, `min` ≤ `max`. A refused value exits 2 `invalid_input` naming `field` and writes nothing. Anchors come later (`bible anchor add`). `bible preview --look <file.json> --style-preset <id> [--world <name>] [--real-subjects]` prints that BIBLE.md, writing nothing; `--json` adds `fromLook`, `fromPreset` and `realism`.
+Run `assetgrove bible swatch --bible proposal.md --out swatch.png` on the copy. Show the person the swatch and proposed changes, delete the copy, then follow the steps below.
 
 ## Changing the bible
 

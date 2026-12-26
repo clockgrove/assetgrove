@@ -289,7 +289,7 @@ Its package.json sizes downloads (`assetgrove.downloads: [{path, bytes, platform
 
 ## Adding a pack
 
-`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it in one settings change (`settings change` options), then runs setup. Under pnpm, each npm package name in the pack's `assetgrove.allowBuilds` goes as `--allow-build`; a malformed list rules that version out. Exits: unknown name 2, unaccepted change 8, `install_failed` 4.
+`assetgrove extensions add <name>` (MCP tool `extensions_add`) installs the newest `@clockgrove/assetgrove-<name>` core loads (lockfile's package manager), lists it in one settings change (`settings change` options), then copies its skill and runs any setup. After a terminal confirmation, repeat `assetgrove extensions add <name>` to finish installation. Under pnpm, each npm package name in the pack's `assetgrove.allowBuilds` goes as `--allow-build`; a malformed list rules that version out. Exits: unknown name 2, unaccepted change 8, `install_failed` 4.
 
 ## Test kit
 

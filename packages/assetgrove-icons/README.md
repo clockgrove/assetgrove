@@ -2,7 +2,7 @@
 
 # @clockgrove/assetgrove-icons
 
-After settings approval, `extensions add icons` copies the installed pack’s `assetgrove-icons` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+After settings approval, `extensions add icons` copies the installed pack’s `assetgrove-icons` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. If the person confirms in a terminal, repeat `extensions add icons` to install the skill. Repeat after updates. It replaces local edits to the packaged files.
 
 One icon per asset, at one size, checked for contrast against the backgrounds it will sit on.
 
@@ -22,7 +22,7 @@ List the pack under `extensions` in the developer settings:
 { "extensions": ["@clockgrove/assetgrove-icons"] }
 ```
 
-Or let core install and list it in one step: `npx assetgrove extensions add icons`.
+Or let core install it and propose listing it: `npx assetgrove extensions add icons`.
 
 Set up Claude Code and the MCP server. This registers `npx assetgrove mcp` (which serves every command, and this pack's kinds, as MCP tools) at user scope with your key in its `env`:
 

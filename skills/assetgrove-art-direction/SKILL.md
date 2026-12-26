@@ -18,9 +18,9 @@ Read the bible, look at its anchor images and follow its Do's and Don'ts. A brie
 
 **From a picture** they have (a painting, sketch or screenshot):
 
-1. [Measure the picture](references/from-reference.md) with `look sample`. Write the axes, tone and subjects from looking at it, beside the measured colours, as a [look file](references/bible-format.md#passing-a-look).
-2. Use the measured look to propose changes to the bible as below.
-3. Show the person the palette: `bible swatch --bible BIBLE.md --out swatch.png`. It is exactly what the models receive.
+1. [Measure the picture](references/from-reference.md) with `look sample`. Propose axes, tone and subjects from looking at it.
+2. [Apply the measured colours](references/bible-format.md#measured-colours) to a temporary copy of the project bible beside the original.
+3. Show the person the proposed palette with `bible swatch --bible proposal.md --out swatch.png`. Delete the copy and follow **Change it** below for the agreed edits.
 4. Add the picture itself: `bible anchor add --bible BIBLE.md --image <file> --role positive --license <id>`. Ask whether it is theirs; that sets the licence.
 
 **Without a picture**, describe the three presets in a line each and let them choose: [cozy storybook](presets/cozy-storybook.md), [flat cartoon for kids](presets/flat-cartoon-kids.md) or [dark gritty isometric](presets/dark-gritty-isometric.md). `bible preset` changes an existing bible's look and tone to one, keeping its palette, anchors and identity locks.

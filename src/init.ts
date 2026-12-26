@@ -3,9 +3,12 @@
  * person, or the agent for them, must take next. It never writes a key, the developer settings
  * file or a project-scope harness config, and it is idempotent: a second run changes nothing.
  */
-import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstatSync } from "node:fs";
+import { lstat, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stringify } from "yaml";
+import { sha256Hex } from "./library/canonical.ts";
 import { EBU_R128_REFERENCE } from "./audio/profile.ts";
 import { ART_DIRECTION_SKILL, type ArtBible, BIBLE_PRESETS, serializeBible } from "./bible.ts";
 import { shellWord } from "./bible-edit.ts";
@@ -253,8 +256,8 @@ export type FileRole =
   | "gitignore"
   | "gitattributes";
 /**
- * What init did to a file: `written` (it was absent), `changed` (a shared file, .gitignore or
- * .gitattributes, gained lines), `overwritten` (it differed, with `overwrite`, or it is a file of
+ * What init did to a file: `written` (it was absent), `changed` (shared rules changed or
+ * an obsolete generated guide was removed), `overwritten` (it differed, with `overwrite`, or it is a file of
  * a packaged skill, which init keeps at its own version) or `unchanged`.
  * With `preview` nothing is written, and the status says what the same call without it would do:
  * `would-write`, `would-change`, `would-overwrite`, `unchanged`, or `conflict`, a differing file
@@ -282,7 +285,7 @@ export interface InitFile {
   path: string;
   role: FileRole;
   status: FileStatus;
-  /** For .gitignore and .gitattributes, when they change: the lines put in, and those replaced. */
+  /** Lines added or removed from shared rules or a retired guide. */
   adds?: string[];
   removes?: string[];
 }
@@ -511,6 +514,29 @@ export async function previewBible(options: {
   };
 }
 
+/** Match the old init template exactly, including its world-specific YAML header. */
+async function retiredGuides(directory: string, world: string): Promise<Change[]> {
+  const header = `---\n${stringify({ name: "art-direction", description: `Load when generating or reviewing art for ${world}.` })}---\n`;
+  const changes: Change[] = [];
+  for (const root of SKILL_ROOTS) {
+    const path = join(directory, root, "art-direction", "SKILL.md");
+    if (
+      !lstatSync(path, { throwIfNoEntry: false })?.isFile() ||
+      realPathOf(path) !== join(realPathOf(directory), root, "art-direction", "SKILL.md")
+    )
+      continue;
+    const before = await readFile(path, "utf8");
+    const text = before.replaceAll("\r\n", "\n");
+    if (
+      text.startsWith(header) &&
+      sha256Hex(text.slice(header.length)) ===
+        "bcb9f405a24c400525f51f6db63f20980c96dfc28b8f1f13e1a5849f40ce8c0c"
+    )
+      changes.push({ path, role: "skill", before, content: "", retire: true, lines: true });
+  }
+  return changes;
+}
+
 /** Every project file init wants and its content, apart from .gitignore. */
 async function desiredFiles(directory: string, options: ResolvedOptions): Promise<Desired[]> {
   const profile = PROFILE_PRESETS[options.profilePreset];
@@ -598,6 +624,7 @@ interface Change extends Desired {
   before: string | undefined;
   /** A file the developer shares with init, which only adds or replaces its own lines in it. */
   lines?: true;
+  retire?: true;
 }
 
 const linesOf = (text: string) =>
@@ -638,7 +665,11 @@ async function gitattributesChange(root: string): Promise<Change> {
 /** Every project file init wants, with what is there now, and .gitignore last. */
 async function projectChanges(directory: string, options: ResolvedOptions): Promise<Change[]> {
   const desired = await desiredFiles(directory, options);
-  return [...(await fileChanges(desired)), await gitignoreChange(directory)];
+  return [
+    ...(await fileChanges(desired)),
+    ...(await retiredGuides(directory, options.world)),
+    await gitignoreChange(directory),
+  ];
 }
 
 function fileChanges(desired: Desired[]): Promise<Change[]> {
@@ -689,6 +720,10 @@ async function applyChanges(
         }),
     });
     if (options.preview || done === "unchanged") continue;
+    if (change.retire) {
+      if ((await existing(path)) === before) await unlink(path);
+      continue;
+    }
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content);
   }

@@ -15,6 +15,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { confirmCommand } from "../../src/commands/confirm.ts";
+import { runCommand } from "../../src/commands/runner.ts";
 import { addExtension } from "../../src/commands/extensions.ts";
 import { failureOutcome } from "../../src/commands/result.ts";
 import { chooseVersion, installCommand, shellLine } from "../../src/extensions/add.ts";
@@ -414,8 +416,8 @@ for (const name of ["godot", "icons", "tiles"])
     };
     // Only registry, package manager and plugin entry are fixtures. Copy real shipped guidance.
     let version = "1.0.0";
-    const install = () =>
-      add({ name }, prompt, undefined, {
+    const install = (port?: ConfirmPort) =>
+      add({ name }, port, undefined, {
         core: "1.0.0",
         fetch: async () => Response.json({ versions: { [version]: published(3) } }),
         run: async () => {
@@ -429,8 +431,25 @@ for (const name of ["godot", "icons", "tiles"])
           return { status: 0, stderr: "" };
         },
       });
+    if (name === "icons") {
+      const pending = await install();
+      assert.equal(pending.exitCode, 8);
+      const { id, resumeCommand } = (pending.fields as Doc)["settings"].confirmation;
+      assert.equal(resumeCommand, "assetgrove extensions add icons");
+      assert.ok(pending.error?.message.includes(resumeCommand));
+      const confirmed = await runCommand(
+        confirmCommand,
+        { id },
+        {
+          settings: loadSettings(),
+          log: () => {},
+          prompt: { method: "tty", confirm: async () => true },
+        },
+      );
+      assert.equal(confirmed.exitCode, 0, confirmed.error?.message);
+    }
     for (version of ["1.0.0", "1.1.0", "1.1.0"]) {
-      const result = await install();
+      const result = await install(name === "icons" ? undefined : prompt);
       assert.equal(result.exitCode, 0, result.error?.message);
       for (const root of [".agents/skills", ".claude/skills"]) {
         const target = join(directory, root);

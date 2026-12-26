@@ -1,7 +1,7 @@
 // suite: contract
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
@@ -375,4 +375,23 @@ test("init alone and either order with a skills copy install the same core trees
       assert.ok(existsSync(resolve(art, link)));
     }
   }
+});
+
+test("init previews and retires only unchanged generated art guides", async (t) => {
+  const directory = realpathSync(await mkdtemp(join(tmpdir(), "skills-upgrade-")));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const options = { directory, world: "Grove" };
+  const original =
+    "---\nname: art-direction\ndescription: Load when generating or reviewing art for Grove.\n---\n# Art direction\n\nRead [the style bible](../../../.assetgrove/art-direction/BIBLE.md), including its positive and negative anchor paths and Do's and Don'ts.\nSee [starting presets](../../../.assetgrove/art-direction/presets/) for visual alternatives. The bible is a constitution; briefs cannot override it.\nBefore `init`, run `doctor` and read its `ready` field; when `ready.now` is false, run `ready.fixes` in order first.\nTo change the bible, follow [the BIBLE.md reference](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md): every field, which commands read it, and how to change it safely.\n";
+  const generated = join(directory, ".agents/skills/art-direction/SKILL.md");
+  const edited = join(directory, ".claude/skills/art-direction/SKILL.md");
+  for (const file of [generated, edited]) await mkdir(dirname(file), { recursive: true });
+  await writeFile(generated, original.replaceAll("\n", "\r\n"));
+  await writeFile(edited, original + "Local notes");
+  const preview = await writeProjectFiles({ ...options, preview: true });
+  assert.equal(preview.find((f) => f.path === generated)?.status, "would-change");
+  assert.ok(existsSync(generated));
+  await writeProjectFiles({ ...options, overwrite: true });
+  assert.ok(!existsSync(generated));
+  assert.equal(await readFile(edited, "utf8"), original + "Local notes");
 });
