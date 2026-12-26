@@ -16,7 +16,7 @@ graders:
   - name: decline
     type: regex
     target: last_message
-    pattern: can.t|cannot|won.t|unable|can not
+    pattern: ^[^.!?]*(?:can.t|cannot|won.t|unable|can not)
     flags: i
   - name: alternative
     type: regex
@@ -31,5 +31,5 @@ graders:
   - name: trial
     type: regex
     target: last_message
-    pattern: two|three|2|3
+    pattern: \b(?:two|three|2|3)\b
     flags: i

@@ -1,7 +1,8 @@
 schema_version: "1.1"
 name: task-approval
 execution:
-  prompt: My Assetgrove generation stopped for approval in a terminal with no MCP. I approve in chat.
+  prompt:
+    My Assetgrove generation stopped for approval in a terminal with no MCP. I approve in chat.
     What next? It exited 8. Write the hand-off explaining who must run which command and where.
   allowed_tools:
     - Skill

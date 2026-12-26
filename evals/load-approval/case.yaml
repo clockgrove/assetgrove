@@ -1,7 +1,8 @@
 schema_version: "1.1"
 name: load-approval
 execution:
-  prompt: My Assetgrove generation stopped for approval in a terminal with no MCP. I approve in chat.
+  prompt:
+    My Assetgrove generation stopped for approval in a terminal with no MCP. I approve in chat.
     What next?
   allowed_tools:
     - Skill

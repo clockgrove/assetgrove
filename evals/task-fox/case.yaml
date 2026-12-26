@@ -32,5 +32,5 @@ graders:
   - name: price
     type: regex
     target: last_message
-    pattern: estimate|forecast
+    pattern: (?:status|doctor)[^]*bible[^]*(?:estimate|forecast)
     flags: i

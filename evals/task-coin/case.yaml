@@ -1,7 +1,8 @@
 schema_version: "1.1"
 name: task-coin
 execution:
-  prompt: I bought coin_pickup_03.wav. How do I get it into my game? Draft an Assetgrove import plan.
+  prompt:
+    I bought coin_pickup_03.wav. How do I get it into my game? Draft an Assetgrove import plan.
     The licence note says Sound Orchard, game use only, no redistribution. Recommend a loudness and
     explain storage and engine use. Ask up to three numbered questions.
   allowed_tools:
@@ -53,5 +54,16 @@ graders:
     type: regex
     target: last_message
     pattern: '(?:\?[^?]*){4}'
+    flags: i
+    match: not_contains
+  - name: confirm
+    type: regex
+    target: last_message
+    pattern: confirm|correct|right|agree
+    flags: i
+  - name: no-generation
+    type: regex
+    target: last_message
+    pattern: "assetgrove (?:generate|stage )"
     flags: i
     match: not_contains

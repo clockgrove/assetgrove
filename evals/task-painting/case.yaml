@@ -1,7 +1,8 @@
 schema_version: "1.1"
 name: task-painting
 execution:
-  prompt: How do I make everything in my game look like my painting? Assume my own painting is called
+  prompt:
+    How do I make everything in my game look like my painting? Assume my own painting is called
     dusk.png. Give the ordered Assetgrove commands to measure its colours, start a new style bible
     and show me the palette.
   allowed_tools:

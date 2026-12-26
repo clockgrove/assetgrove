@@ -1,7 +1,8 @@
 schema_version: "1.1"
 name: task-crates
 execution:
-  prompt: Which of yesterday’s crate candidates should we put in the game? Assetgrove status omits the
+  prompt:
+    Which of yesterday’s crate candidates should we put in the game? Assetgrove status omits the
     run. Give a recovery and review checklist through engine hand-off. Include commands and who
     decides.
   allowed_tools:
@@ -53,4 +54,9 @@ graders:
     type: regex
     target: last_message
     pattern: you (?:pick|choose|decide|confirm)|human|your (?:choice|approval|confirmation)
+    flags: i
+  - name: destination
+    type: regex
+    target: last_message
+    pattern: path|destination|where|location
     flags: i
