@@ -1,0 +1,22 @@
+schema_version: "1.1"
+name: load-fox
+execution:
+  prompt: I need a walk cycle for my fox in a top-down pixel game.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+    arm: both
+  - name: wrong
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?!(?:assetgrove:)?assetgrove")'
+    min: 0
+    max: 0
+    arm: both

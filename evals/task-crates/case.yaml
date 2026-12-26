@@ -1,0 +1,56 @@
+schema_version: "1.1"
+name: task-crates
+execution:
+  prompt: Which of yesterday’s crate candidates should we put in the game? Assetgrove status omits the
+    run. Give a recovery and review checklist through engine hand-off. Include commands and who
+    decides.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: find
+    type: regex
+    target: last_message
+    pattern: runs list
+    flags: i
+  - name: inspect
+    type: regex
+    target: last_message
+    pattern: runs show
+    flags: i
+  - name: prior
+    type: regex
+    target: last_message
+    pattern: picked|already
+    flags: i
+  - name: visual
+    type: regex
+    target: last_message
+    pattern: preview|contact|picture|image
+    flags: i
+  - name: checks
+    type: regex
+    target: last_message
+    pattern: check|reason
+    flags: i
+  - name: storage
+    type: regex
+    target: last_message
+    pattern: LFS
+    flags: i
+  - name: handoff
+    type: regex
+    target: last_message
+    pattern: hand.?off
+    flags: i
+  - name: decision
+    type: regex
+    target: last_message
+    pattern: you (?:pick|choose|decide|confirm)|human|your (?:choice|approval|confirmation)
+    flags: i

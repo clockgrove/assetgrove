@@ -1,0 +1,46 @@
+schema_version: "1.1"
+name: task-water
+execution:
+  prompt: I bought a tileset with animated water. How do I import the sheet into my game? The
+    destination is Godot. Outline the Assetgrove import including what I must confirm and which
+    hand-off preset to use.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove-tiles
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-tiles"'
+  - name: grid
+    type: regex
+    target: last_message
+    pattern: grid|cell size|tile size
+    flags: i
+  - name: rights
+    type: regex
+    target: last_message
+    pattern: licen[cs]e|terms
+    flags: i
+  - name: confirm
+    type: regex
+    target: last_message
+    pattern: confirm
+    flags: i
+  - name: kind
+    type: regex
+    target: last_message
+    pattern: tiles:sheet
+    flags: i
+  - name: action
+    type: regex
+    target: last_message
+    pattern: import
+    flags: i
+  - name: preset
+    type: regex
+    target: last_message
+    pattern: godot:tile-set
+    flags: i

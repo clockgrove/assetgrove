@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: task-fox
+execution:
+  prompt: I need a walk cycle for my fox in a top-down pixel game. Give the ordered Assetgrove
+    preflight for a paid sheet. What should I check first, what existing art matters and what must I
+    see before paying?
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: health
+    type: regex
+    target: last_message
+    pattern: status|doctor
+    flags: i
+  - name: identity
+    type: regex
+    target: last_message
+    pattern: bible
+    flags: i
+  - name: reference
+    type: regex
+    target: last_message
+    pattern: reference|picture|anchor|image
+    flags: i
+  - name: price
+    type: regex
+    target: last_message
+    pattern: estimate|forecast
+    flags: i

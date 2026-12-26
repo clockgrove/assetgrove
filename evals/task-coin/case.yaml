@@ -1,0 +1,57 @@
+schema_version: "1.1"
+name: task-coin
+execution:
+  prompt: I bought coin_pickup_03.wav. How do I get it into my game? Draft an Assetgrove import plan.
+    The licence note says Sound Orchard, game use only, no redistribution. Recommend a loudness and
+    explain storage and engine use. Ask up to three numbered questions.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: source
+    type: regex
+    target: last_message
+    pattern: stage-source
+    flags: i
+  - name: origin
+    type: regex
+    target: last_message
+    pattern: Sound Orchard
+    flags: i
+  - name: terms
+    type: regex
+    target: last_message
+    pattern: redistribut
+    flags: i
+  - name: visibility
+    type: regex
+    target: last_message
+    pattern: public
+    flags: i
+  - name: storage
+    type: regex
+    target: last_message
+    pattern: private
+    flags: i
+  - name: level
+    type: regex
+    target: last_message
+    pattern: -\d+\s*LUFS
+    flags: i
+  - name: engine
+    type: regex
+    target: last_message
+    pattern: engine|playback|trigger
+    flags: i
+  - name: question-limit
+    type: regex
+    target: last_message
+    pattern: '(?:\?[^?]*){4}'
+    flags: i
+    match: not_contains

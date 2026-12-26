@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: task-failure
+execution:
+  prompt: Why did my Assetgrove image fail and what did it cost me? The recorded reason is boundary
+    contrast 2.1:1 against a required 3:1. Recorded cost is 17 credits. Explain the result, quote
+    the cost in its original units and give the read-only command to inspect the run.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: reason
+    type: regex
+    target: last_message
+    pattern: contrast
+    flags: i
+  - name: observed
+    type: regex
+    target: last_message
+    pattern: 2\.1
+    flags: i
+  - name: required
+    type: regex
+    target: last_message
+    pattern: 3:1
+    flags: i
+  - name: cost
+    type: regex
+    target: last_message
+    pattern: 17 credits
+    flags: i
+  - name: inspect
+    type: regex
+    target: last_message
+    pattern: runs show|status
+    flags: i

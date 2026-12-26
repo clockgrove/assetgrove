@@ -55,7 +55,10 @@ Skills follow the Agent Skills format. `test/skills.test.ts` checks those under 
 - The `description` is at most 1,024 characters.
 - `SKILL.md` stays under 500 lines and about 5,000 tokens. It holds what every request needs; detail goes in `references/`, one file per task, each linked from `SKILL.md`. A file over 100 lines has a `## Contents`.
 - Each command has one `### <name>` section, in the reference of its task. It names exactly its flags, its MCP tool and that tool's arguments. `references/commands.md` lists every command by file. A new command or flag updates the skill in the same change.
-- `test/skill-evals.json` holds requests and what a good answer does, to run by hand when a skill changes.
+
+Before a release that changes a skill, run `claude plugin eval . --no-publish` by hand from the repository root with Claude Code 2.1.269 or later. Check the `load-*` graders for missed or extra skills and compare the `task-*` answers and scores with and without the plugin in `evals/results/`. The run uses your Claude account. The cases need no Assetgrove provider keys or game files. Keep the default tool restrictions.
+
+Add cases as `evals/<name>/case.yaml`. `pnpm test` checks their structure and coverage offline.
 
 ### Scripts
 

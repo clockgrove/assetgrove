@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: task-crafting
+execution:
+  prompt: "I need inventory icons for my game’s crafting menu on a dark blue panel. Give the
+    Assetgrove target profile JSON fragment for 32 pixel icons on #102040 with soft alpha. Judge
+    half-covered edges."
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove-icons
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove-icons"'
+  - name: kind
+    type: regex
+    target: last_message
+    pattern: '"icons:family"'
+    flags: i
+  - name: size
+    type: regex
+    target: last_message
+    pattern: '"size"\s*:\s*32\b'
+    flags: i
+  - name: panel
+    type: regex
+    target: last_message
+    pattern: '"backgrounds"\s*:\s*\[\s*"#102040"'
+    flags: i
+  - name: alpha
+    type: regex
+    target: last_message
+    pattern: '"alpha"\s*:\s*\{[^}]*"threshold"\s*:\s*128\b'
+    flags: i
+  - name: mode
+    type: regex
+    target: last_message
+    pattern: '"mode"\s*:\s*"soft"'
+    flags: i

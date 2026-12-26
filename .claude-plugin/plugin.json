@@ -1,0 +1,8 @@
+{
+  "name": "assetgrove",
+  "skills": [
+    "./packages/assetgrove-godot/skills",
+    "./packages/assetgrove-icons/skills",
+    "./packages/assetgrove-tiles/skills"
+  ]
+}
