@@ -32,7 +32,7 @@ When a file format, flag, command or code path is replaced, remove the old one i
 
 ## Docs
 
-Docs are held to a word limit per `##` or `###` section (`test/doc-budgets.test.ts`). A new section gets the default limit; a doc's total is not capped. A PR edits only the sections its issue concerns, and never trims, rewords or drops a line in another section to fit a limit. A section that would go over its limit is split into `###` sections, or its limit is raised with the owner's decision.
+Keep docs short: cut what is no longer true, and don't repeat what the code already says. No word count is checked. A PR edits only the sections its issue concerns.
 
 ## Design reference
 
