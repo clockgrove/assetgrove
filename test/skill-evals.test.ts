@@ -86,16 +86,16 @@ test("plugin evals cover shipped skills, reject wrong loads and grade task answe
     const allowsCore = ["assetgrove-icons", "assetgrove-godot", "assetgrove-tiles"].includes(
       first.name,
     );
+    const also = allowsCore
+      ? "assetgrove"
+      : id === "load-fern"
+        ? "assetgrove-art-direction"
+        : undefined;
     for (const name of names) {
       for (const prefix of ["", "assetgrove:"]) {
         const input = JSON.stringify({ skill: prefix + name });
         assert.equal(expected.test(input), name === first.name, id);
-        if (wrong)
-          assert.equal(
-            wrong.test(input),
-            name !== first.name && !(allowsCore && name === "assetgrove"),
-            id,
-          );
+        if (wrong) assert.equal(wrong.test(input), name !== first.name && name !== also, id);
       }
     }
     for (const grader of graders) {

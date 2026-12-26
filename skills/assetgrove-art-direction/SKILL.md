@@ -19,7 +19,8 @@ Read the bible, look at its anchor images and follow its Do's and Don'ts. A brie
 **From a picture** they have (a painting, sketch or screenshot):
 
 1. [Measure the picture](references/from-reference.md) with `look sample`. Propose axes, tone and subjects from looking at it.
-2. [Apply the measured colours](references/bible-format.md#measured-colours) to a temporary copy of the project bible beside the original.
+   In a project without a bible, start one from the measurement: save the `look` object from its JSON as `look.json`, run `init --directory . --look look.json`, then show the palette with `bible swatch --bible .assetgrove/art-direction/BIBLE.md --out swatch.png` and go on with step 4.
+2. In a project that has a bible, [apply the measured colours](references/bible-format.md#measured-colours) to a temporary copy of the project bible beside the original.
 3. Show the person the proposed palette with `bible swatch --bible proposal.md --out swatch.png`. Delete the copy and follow **Change it** below for the agreed edits.
 4. Add the picture itself: `bible anchor add --bible BIBLE.md --image <file> --role positive --license <id>`. Ask whether it is theirs; that sets the licence.
 
