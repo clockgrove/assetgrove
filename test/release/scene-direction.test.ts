@@ -1,0 +1,131 @@
+import { audioProject, cleanAudioProjects, LOUDNESS } from "../fixtures/audio-project.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { decodeAudio, encodeWav } from "../../src/audio/engine.ts";
+import { integratedLoudness } from "../../src/audio/loudness.ts";
+import { mixScene, type ScenePart } from "../../src/make.ts";
+import { cli } from "../../src/testing/cli.ts";
+
+const sampleRate = 48000;
+const directions = ["front", "back", "above", "below"] as const;
+const part: ScenePart = { id: "a", file: "a.wav", role: "effect", start: 0 };
+function record(sample: (i: number) => number) {
+  return encodeWav({
+    name: "hum",
+    sampleRate,
+    bitDepth: "16",
+    meta: {},
+    channels: [Float64Array.from({ length: sampleRate }, (_, i) => sample(i))],
+  });
+}
+const hum = record((i) => 0.2 * Math.sin((2 * Math.PI * 80 * i) / sampleRate));
+const voice = record((i) => {
+  // A voiced vowel with a moving fundamental and two formants.
+  const t = i / sampleRate;
+  const phase = 2 * Math.PI * (120 * t + 10 * t * t);
+  return (
+    Math.sin(Math.PI * t) ** 2 *
+    (0.2 * Math.sin(phase) + 0.15 * Math.sin(5 * phase) + 0.08 * Math.sin(10 * phase))
+  );
+});
+const knock = record(
+  (i) => Math.exp(-i / 700) * (0.3 * Math.sin(i * 0.07) + 0.15 * Math.sin(i * 0.37)),
+);
+function render(bytes: Uint8Array, parts: ScenePart[]) {
+  return mixScene(
+    { parts },
+    new Map([[part.file, bytes]]),
+    { sampleRate, loudness: LOUDNESS },
+    { signal: new AbortController().signal },
+  );
+}
+
+test("placement preserves original bytes and combines direction with pan and distance", async () => {
+  const original = await render(hum, [part]);
+  assert.equal(
+    original.outputs[0]!.sha256,
+    "b04274f6b1e45f6ba8c72ac285dfc1a5ca03304eb412e7d95b523d840175922e",
+  );
+  const placed = { ...part, direction: "back" as const, pan: 1 };
+  const result = await render(hum, [placed, { ...placed, id: "b", start: 1, distanceM: 2 }]);
+  const [left, right] = decodeAudio(result.outputs[0]!.bytes).channels;
+  assert.ok(left!.every((x) => x === 0));
+  assert.ok(Math.abs(right![100]! / right![sampleRate + 100]! - 2) < 0.001);
+});
+
+// One master per source so mastering cannot hide a level change between placements.
+async function placements(bytes: Uint8Array) {
+  const parts = [
+    part,
+    ...directions.map((direction, i) => ({ ...part, id: direction, start: i + 1, direction })),
+  ];
+  const { channels } = decodeAudio((await render(bytes, parts)).outputs[0]!.bytes);
+  return parts.map((_, i) => channels.map((c) => c.subarray(i * sampleRate, (i + 1) * sampleRate)));
+}
+for (const mode of ["stereo", "mono"]) {
+  test(mode + " distinguishes every direction for voice, low hum and sharp knock", async () => {
+    for (const [name, bytes] of Object.entries({ voice, hum, knock })) {
+      const [centre, ...mixes] = await placements(bytes);
+      assert.deepEqual(mixes[0], centre);
+      const samples = mixes.map(([l, r]) =>
+        mode === "mono" ? l!.map((x, i) => (x + r![i]!) / 2) : Float64Array.from([...l!, ...r!]),
+      );
+      for (const [i, a] of samples.entries()) {
+        for (const [j, b] of samples.slice(0, i).entries()) {
+          const error = a.reduce((sum, x, k) => sum + (x - b[k]!) ** 2, 0);
+          const power = a.reduce((sum, x) => sum + x * x, 0);
+          assert.ok(
+            error / power > 0.01,
+            `${name} ${directions[i]} vs ${directions[j]}: ${error / power}`,
+          );
+        }
+      }
+    }
+  });
+}
+
+test("loudness stays within one dB of centre in a shared mix", async () => {
+  for (const bytes of [voice, hum, knock]) {
+    const [centre, ...levels] = (await placements(bytes)).map((c) =>
+      integratedLoudness(c, sampleRate),
+    );
+    assert.ok(centre != null);
+    for (const level of levels) assert.ok(level !== null && Math.abs(level - centre) <= 1);
+  }
+});
+
+test("interfaces agree on directions and list choices for unknown input", async (t) => {
+  t.after(cleanAudioProjects);
+  const p = await audioProject({ sampleRate });
+  const file = join(p.dir, "scene.json"),
+    out = join(p.dir, "mix");
+  await writeFile(join(p.dir, part.file), hum);
+  async function run(parts: ScenePart[]) {
+    await writeFile(file, JSON.stringify({ parts }));
+    return cli(["scene", "--file", file, "--profile", p.profilePath, "--out", out, "--json"]);
+  }
+  const bad = JSON.parse(JSON.stringify([{ ...part, direction: "sideways" }]));
+  const refused = await run(bad);
+  assert.notEqual(refused.code, 0);
+  for (const d of directions) assert.ok((refused.stdout + refused.stderr).includes(d));
+  await assert.rejects(
+    render(hum, bad),
+    (e: Error) => e.name === "InputError" && directions.every((d) => e.message.includes(d)),
+  );
+  const parts = directions.map((direction, start) => ({
+    ...part,
+    id: direction,
+    start,
+    direction,
+  }));
+  const result = await run(parts);
+  assert.equal(result.code, 0, result.stdout);
+  const memory = await render(hum, parts);
+  assert.deepEqual(
+    memory.provenance.parts.map((p) => p.direction),
+    directions,
+  );
+  assert.deepEqual(await readFile(join(out, "scene.wav")), Buffer.from(memory.outputs[0]!.bytes));
+});

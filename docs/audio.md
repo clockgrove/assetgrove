@@ -259,6 +259,7 @@ Run `assetgrove scene --file scene.json --profile profile.json --out mix` with a
       "file": "door.wav",
       "start": { "after": "line" },
       "pan": 0.5,
+      "direction": "below",
       "distanceM": 2,
       "name": "Door shuts"
     }
@@ -267,6 +268,10 @@ Run `assetgrove scene --file scene.json --profile profile.json --out mix` with a
 ```
 
 Each id is unique. Start in seconds or at another part's end, including a later entry. Play each file once. Level defaults to 0 dB (range −120 to 60), pan to centre (−1 left to 1 right), distance to one metre (minimum one, half amplitude per doubling). Speech lowers beds 12 dB with a 100 ms recovery. Up to 512 parts, 30 million frames total input after resampling and 30 million output.
+
+### Scene direction
+
+Set `direction` on a part to `front`, `back`, `above` or `below`, alone or with `pan` and `distanceM`. Front leaves the sound unchanged, as does omitting the field. Listen for a short double reflection behind you, a brighter sound above and a hollow resonance below. These cues survive mono playback. Audition them on your target speakers.
 
 ### Scene delivery
 
