@@ -60,7 +60,7 @@ subjects:
     bounds: { widthM: 1.6, heightM: 0.9, depthM: 1.2 }
 ```
 
-[bible-format.md](../skills/art-direction/references/bible-format.md) describes every field. The model gets the subject's references (the positive anchors naming it, then its identity lock's images), the perspective sample and a palette swatch; a subject with none is refused. The prompt is composed from these fields and the spec, never freehand.
+[bible-format.md](../skills/assetgrove-art-direction/references/bible-format.md) describes every field. The model gets the subject's references (the positive anchors naming it, then its identity lock's images), the perspective sample and a palette swatch; a subject with none is refused. The prompt is composed from these fields and the spec, never freehand.
 
 ## Target profile
 

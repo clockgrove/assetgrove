@@ -13,7 +13,7 @@ assetgrove bible describe --bible .assetgrove/art-direction/BIBLE.md --json
 
 Profile presets are `sprite-32`, `sprite-64`, `painted` and `model-3d`. Style presets are `cozy-storybook` (soft painterly storybook), `flat-cartoon-kids` (bold outlines, flat shading) and `dark-gritty-isometric` (restrained colour, worn surfaces, isometric camera).
 
-`init` writes, among other files, `.assetgrove/profile.json`, `.assetgrove/art-direction/BIBLE.md` with copies of the style presets in `.assetgrove/art-direction/presets/`, `.assetgrove/prompts/default.md`, and an `art-direction` skill in `.claude/skills/` and `.agents/skills/`. Commit them.
+`init` writes, among other files, `.assetgrove/profile.json`, `.assetgrove/art-direction/BIBLE.md` with copies of the style presets in `.assetgrove/art-direction/presets/`, `.assetgrove/prompts/default.md`, and the `assetgrove`, `assetgrove-art-direction` and `assetgrove-make` skills in `.claude/skills/` and `.agents/skills/`. Commit them.
 
 To switch the look of later plans:
 
@@ -25,7 +25,7 @@ It reads `presets/<preset>.md` beside the bible, replacing look, tone and their 
 
 ## Four layers
 
-**The bible.** `BIBLE.md`'s front matter declares the axes, tone, anchors, DTCG typed tokens, adjustable bounds, looks and identity locks. [bible-format.md](../skills/art-direction/references/bible-format.md) describes each field; [target-profile.md](target-profile.md#style-bible), what reaches the model. A brief cannot rewrite the audience, palette, identity, rendering or content limits. A spec's `look` plans it with that bible look's axes and anchors. Every plan for a character with an identity lock attaches its approved turnaround and fingerprint ([Identity lock scoring](#identity-lock-scoring)).
+**The bible.** `BIBLE.md`'s front matter declares the axes, tone, anchors, DTCG typed tokens, adjustable bounds, looks and identity locks. [bible-format.md](../skills/assetgrove-art-direction/references/bible-format.md) describes each field; [target-profile.md](target-profile.md#style-bible), what reaches the model. A brief cannot rewrite the audience, palette, identity, rendering or content limits. A spec's `look` plans it with that bible look's axes and anchors. Every plan for a character with an identity lock attaches its approved turnaround and fingerprint ([Identity lock scoring](#identity-lock-scoring)).
 
 **The asset spec** describes the asset ([target-profile.md](target-profile.md#asset-spec)).
 

@@ -1,6 +1,6 @@
 # The style bible and specs
 
-Read this to change what the game looks like, a subject's description or an existing spec, or to check that a subject's record agrees with its pictures. The bible is `.assetgrove/art-direction/BIBLE.md`; every field is in the [bible format](https://github.com/clockgrove/assetgrove/blob/main/skills/art-direction/references/bible-format.md), and the `art-direction` skill covers writing one. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
+Read this to change what the game looks like, a subject's description or an existing spec, or to check that a subject's record agrees with its pictures. The bible is `.assetgrove/art-direction/BIBLE.md`; every field is in the [bible format](https://github.com/clockgrove/assetgrove/blob/main/skills/assetgrove-art-direction/references/bible-format.md), and the `assetgrove-art-direction` skill covers writing one. Options as `--help` prints them; the "MCP tool" line gives the tool and its arguments.
 
 ## Change the bible or a spec
 

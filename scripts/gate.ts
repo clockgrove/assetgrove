@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { listPacks } from "./packs.ts";
+import { listPacks, packSkills } from "./packs.ts";
 
 export type Kind = "automated" | "dispatch" | "evidence" | "manual-owner";
 export type Status = "pass" | "fail" | "missing" | "pending" | "owed";
@@ -68,9 +68,6 @@ export const CORE_PACKAGE = {
   files: ["dist", "policy", "rig", "skills"],
 } as const;
 
-/** Core's skill. */
-export const CORE_SKILL = { name: "assetgrove", dir: "skills/assetgrove" } as const;
-
 export interface PackageWanted {
   dir: string;
   name: string;
@@ -98,7 +95,10 @@ export function releasePackages(root: string): PackageWanted[] {
  * core's, then each pack's, named by its SKILL.md.
  */
 export function gateSkills(root: string): { name: string; dir: string }[] {
-  return [CORE_SKILL, ...listPacks(root).flatMap((pack) => pack.skills)];
+  return [
+    ...packSkills(root, ".").map(({ name, dir }) => ({ name, dir: dir.slice(2) })),
+    ...listPacks(root).flatMap((pack) => pack.skills),
+  ];
 }
 
 /**

@@ -107,7 +107,7 @@ Also read the file for your session, if one fits: [a Claude cloud session](refer
 
 ### Packs
 
-Tile sets, icon families and Godot resources come from packs (`tiles`, `icons`, `godot`), which `extensions add <name>` installs after the person confirms. Each has its own skill, `assetgrove-<name>`; if yours doesn't list it, read it under `node_modules/@clockgrove/assetgrove-<name>/skills/`.
+`init` installs this skill, `assetgrove-art-direction` for the project bible and `assetgrove-make` for runtime generation in Node. After settings approval, `extensions add <name>` installs the matching `assetgrove-<name>` skill for tiles, icons or godot. Both commands refresh their packaged files under `.agents/skills` and `.claude/skills`, replacing edits.
 
 ## Exit codes
 

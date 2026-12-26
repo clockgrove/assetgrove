@@ -7,6 +7,8 @@ compatibility: Needs @clockgrove/assetgrove and Node 26 or later. Every hand-off
 
 # Assetgrove for Godot
 
+After settings approval, `extensions add godot` copies the installed pack’s `assetgrove-godot` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+
 The pack adds hand-off presets that run when a person picks an asset: `pick` or `write-families` writes the file, and the preset writes the Godot resource beside it. A pinned Godot 4.7.2, run headless, builds and checks each one. Making and picking the asset is the `assetgrove` skill's work; load it too.
 
 ## Set it up once

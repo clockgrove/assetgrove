@@ -2,6 +2,8 @@
 
 # @clockgrove/assetgrove-godot
 
+After settings approval, `extensions add godot` copies the installed pack’s `assetgrove-godot` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+
 Hand generated assets to a Godot 4 project as real Godot resources: SpriteFrames, TileSets, imported `.glb` models and sound settings, built by a pinned headless Godot.
 
 This is a pack for [Assetgrove](https://www.npmjs.com/package/@clockgrove/assetgrove). It hands off:
@@ -54,7 +56,7 @@ Register Assetgrove's MCP server in Claude Code. The command asks for your provi
 npx assetgrove keys --harness claude-code --providers vercel-ai-gateway
 ```
 
-Quit and start Claude Code again. The server is `npx assetgrove mcp`; the pack's presets and the `assetgrove-godot` skill then work through it. Other harnesses and key rules are in the [keys guide](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md).
+Quit and start Claude Code again. The server is `npx assetgrove mcp`; the pack's presets then work through it. Other harnesses and key rules are in the [keys guide](https://github.com/clockgrove/assetgrove/blob/main/docs/keys.md).
 
 The [launch guide](https://github.com/clockgrove/assetgrove/blob/main/docs/launch-guide.md) walks a whole Godot workflow on a synthetic game. The pack is an independent project, not affiliated with or endorsed by the Godot Engine project or the Godot Foundation.
 

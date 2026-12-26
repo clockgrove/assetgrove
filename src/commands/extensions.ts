@@ -18,7 +18,13 @@ import {
 } from "../extensions/add.ts";
 import { corePackName, packageOf } from "../extensions/names.ts";
 import type { CommandRunner } from "../extensions/add.ts";
-import { ExtensionError, loadExtensions, packDownloads } from "../extensions/registry.ts";
+import {
+  ExtensionError,
+  loadExtensions,
+  packDownloads,
+  resolvePackage,
+} from "../extensions/registry.ts";
+import { installPackSkill } from "../init.ts";
 import { coreVersion } from "../extensions/version.ts";
 import { downloadsOn } from "../extension/setup.ts";
 import { checkChange, resolvePacks } from "../settings-write.ts";
@@ -338,6 +344,8 @@ export async function addExtension(
       allowMissing: new Set(fresh.extensions.filter((name) => name !== pkg)),
     });
     const loaded = registry.loaded.find((e) => e.package === pkg);
+    const pack = resolvePackage(pkg, cwd);
+    if (loaded && pack) await installPackSkill(cwd, pack, `assetgrove-${corePackName(pkg)}`);
     if (loaded === undefined || loaded.setup !== true) {
       steps.push({
         step: "setup",

@@ -305,6 +305,8 @@ test("the skills step installs assetgrove and every pack's skill from the reposi
     calls.map((c) => c.argv.slice(0, 5).concat(c.argv[c.argv.indexOf("--skill") + 1]!)),
     [
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove"],
+      ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-art-direction"],
+      ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-make"],
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-godot"],
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-icons"],
       ["npx", "-y", "skills@1.8.1", "add", root, "assetgrove-tiles"],
@@ -315,8 +317,11 @@ test("the skills step installs assetgrove and every pack's skill from the reposi
 
   const half = runGate({ entries: [skills], run: installing("assetgrove"), commit: COMMIT });
   assert.equal(half.entries[0]!.status, "fail");
-  // The first pack skill not installed is named.
-  assert.match(half.entries[0]!.detail, /assetgrove-godot: missing or changed after install/);
+  // The first skill not installed is named.
+  assert.match(
+    half.entries[0]!.detail,
+    /assetgrove-art-direction: missing or changed after install/,
+  );
 });
 
 /** A repository with core's skill and two packs, each with its own skill, at the release version. */

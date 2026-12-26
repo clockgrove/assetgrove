@@ -29,7 +29,7 @@ A game that only ships finished assets needs neither at runtime.
 
 - **The `assetgrove` CLI:** plan, generate, check, pick and approve assets.
 - **An MCP server:** `npx assetgrove mcp` serves every command but `confirm` as a tool to your agent.
-- **Agent skills:** teach an agent the workflow. `init` installs them; before that, run `npx skills add clockgrove/assetgrove`.
+- **Agent skills:** `init` installs `assetgrove`, `assetgrove-art-direction` and `assetgrove-make` in both `.agents/skills` and `.claude/skills`. For guidance before setup, use `npx skills add clockgrove/assetgrove`. It installs selected skills without creating a bible or installing libraries. Confirming `extensions add godot`, `icons` or `tiles` installs the matching pack skill in both folders. Rerunning either Assetgrove command refreshes its packaged files, replacing local edits.
 - **Packs**, optional add-ons:
   - [`@clockgrove/assetgrove-godot`](https://www.npmjs.com/package/@clockgrove/assetgrove-godot): Godot resources for strips, tile sets, models and sounds.
   - [`@clockgrove/assetgrove-icons`](https://www.npmjs.com/package/@clockgrove/assetgrove-icons): UI icon families, checked for contrast against their backgrounds.
@@ -69,7 +69,7 @@ npx assetgrove doctor --json
 npx assetgrove init --directory . --profile-preset sprite-32 --style-preset cozy-storybook --world "My World"
 ```
 
-`init` writes the target profile, a starter style bible, Git LFS rules and the agent skill.
+`init` writes the target profile, a starter style bible, Git LFS rules and the three core skills.
 
 **5. Forecast one asset for free:**
 

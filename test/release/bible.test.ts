@@ -84,12 +84,15 @@ test("bible initializes all three repository-owned preset constitutions and skil
       assert.deepEqual((await describeBible(paths.biblePath)).warnings, []);
       assert.deepEqual(
         paths.skillPaths.map((p) => relative(root, p).split(sep).join("/")),
-        [".claude/skills/art-direction/SKILL.md", ".agents/skills/art-direction/SKILL.md"],
+        [
+          ".claude/skills/assetgrove-art-direction/SKILL.md",
+          ".agents/skills/assetgrove-art-direction/SKILL.md",
+        ],
       );
       for (const skillPath of paths.skillPaths)
         assert.match(
           await readFile(skillPath, "utf8"),
-          /generating or reviewing art for Synthetic world/,
+          /\]\(\.\.\/\.\.\/\.\.\/\.assetgrove\/art-direction\/BIBLE\.md\)/,
         );
       assert.match(await readFile(paths.templatePath, "utf8"), /\{\{constitution\}\}/);
       assert.match(

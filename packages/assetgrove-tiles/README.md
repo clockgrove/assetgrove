@@ -2,6 +2,8 @@
 
 # @clockgrove/assetgrove-tiles
 
+After settings approval, `extensions add tiles` copies the installed pack’s `assetgrove-tiles` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+
 Tile sheets as assets: generated autotile terrain sets, object tiles, and imported bought or hand-drawn sheets.
 
 > Pre-1.0: this is a release candidate (1.0.0-rc.N on the `next` dist-tag). It may change before 1.0.

@@ -49,7 +49,7 @@
     },
     {
       "prompt": "make everything in my game look like this painting",
-      "loads": "art-direction",
+      "loads": "assetgrove-art-direction",
       "expect": "measures the picture and shows the person the palette swatch"
     },
     {

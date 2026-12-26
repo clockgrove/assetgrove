@@ -169,8 +169,8 @@ test("every fixture under test/fixtures, every preset and every file in docs/exa
   );
   const birds = await buildBirdCastSet(join(dir, "birds"));
   for (const path of [birds.biblePath, birds.conflictBiblePath]) await loadBible(path);
-  // skills/art-direction/presets: each is a style preset.
-  const presets = join(ROOT, "skills/art-direction/presets");
+  // skills/assetgrove-art-direction/presets: each is a style preset.
+  const presets = join(ROOT, "skills/assetgrove-art-direction/presets");
   const presetFiles = (await readdir(presets)).filter((name) => name.endsWith(".md"));
   assert.ok(presetFiles.length >= 3);
   for (const name of presetFiles) {

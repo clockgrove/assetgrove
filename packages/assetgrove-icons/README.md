@@ -2,6 +2,8 @@
 
 # @clockgrove/assetgrove-icons
 
+After settings approval, `extensions add icons` copies the installed pack’s `assetgrove-icons` skill into `.agents/skills` and `.claude/skills` alongside the core skills from `init`. Run it again after updates. It replaces local edits to the packaged files.
+
 One icon per asset, at one size, checked for contrast against the backgrounds it will sit on.
 
 > Pre-1.0: this is a release candidate (1.0.0-rc.N on the `next` dist-tag). It may change before 1.0.
