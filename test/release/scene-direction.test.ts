@@ -56,13 +56,21 @@ test("placement preserves original bytes and combines direction with pan and dis
 });
 
 // One master per source so mastering cannot hide a level change between placements.
-async function placements(bytes: Uint8Array) {
+async function placements(bytes: Uint8Array, pan = 0) {
   const parts = [
-    part,
-    ...directions.map((direction, i) => ({ ...part, id: direction, start: i + 1, direction })),
+    { ...part, pan },
+    ...directions.map((direction, i) => ({ ...part, pan, id: direction, start: i + 1, direction })),
   ];
   const { channels } = decodeAudio((await render(bytes, parts)).outputs[0]!.bytes);
   return parts.map((_, i) => channels.map((c) => c.subarray(i * sampleRate, (i + 1) * sampleRate)));
+}
+// Four complete cycles per window make a phase shift invisible. Skip the onset.
+function humEnvelope(samples: Float64Array) {
+  const size = sampleRate / 20;
+  return Array.from({ length: 19 }, (_, i) => {
+    const block = samples.subarray((i + 1) * size, (i + 2) * size);
+    return Math.sqrt(block.reduce((sum, x) => sum + x * x, 0) / size);
+  });
 }
 for (const mode of ["stereo", "mono"]) {
   test(mode + " distinguishes every direction for voice, low hum and sharp knock", async () => {
@@ -74,6 +82,15 @@ for (const mode of ["stereo", "mono"]) {
       );
       for (const [i, a] of samples.entries()) {
         for (const [j, b] of samples.slice(0, i).entries()) {
+          if (name === "hum") {
+            const x = humEnvelope(a),
+              y = humEnvelope(b);
+            const ratio = x.map((v, k) => v / y[k]!);
+            assert.ok(
+              Math.max(...ratio) / Math.min(...ratio) > 1.3,
+              directions[i] + " vs " + directions[j],
+            );
+          }
           const error = a.reduce((sum, x, k) => sum + (x - b[k]!) ** 2, 0);
           const power = a.reduce((sum, x) => sum + x * x, 0);
           assert.ok(
@@ -86,13 +103,25 @@ for (const mode of ["stereo", "mono"]) {
   });
 }
 
+async function checkLevels(bytes: Uint8Array, pan = 0) {
+  const mixes = await placements(bytes, pan);
+  const [centre, ...levels] = mixes.map((c) => integratedLoudness(c, sampleRate));
+  assert.ok(centre != null);
+  for (const level of levels) assert.ok(level !== null && Math.abs(level - centre) <= 1);
+}
+
 test("loudness stays within one dB of centre in a shared mix", async () => {
-  for (const bytes of [voice, hum, knock]) {
-    const [centre, ...levels] = (await placements(bytes)).map((c) =>
-      integratedLoudness(c, sampleRate),
-    );
-    assert.ok(centre != null);
-    for (const level of levels) assert.ok(level !== null && Math.abs(level - centre) <= 1);
+  for (const bytes of [voice, hum, knock]) await checkLevels(bytes);
+});
+
+test("panned stereo placements stay within one dB of the same pan", async () => {
+  for (const delay of [38, 29, 48]) {
+    const bytes = delay === 48 ? knock : voice;
+    const source = decodeAudio(bytes);
+    const left = source.channels[0]!;
+    const right = new Float64Array(left.length);
+    right.set(left.subarray(0, -delay), delay);
+    await checkLevels(encodeWav({ ...source, channels: [left, right] }), 1);
   }
 });
 

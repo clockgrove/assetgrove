@@ -34,6 +34,10 @@ export function placeDirection(channels: Float64Array[], rate: number, direction
     delay: Math.max(1, Math.round(framesPerMs * ms)),
     gain,
   }));
+  // A fixed reflection only shifts the phase of a level-matched sine.
+  // Give sustained tones a shared, direction-specific pulse in both ears.
+  const pulseHz = { below: 2, back: 5, above: 8 }[direction];
+  const step = (2 * Math.PI * pulseHz) / rate;
   // Walk backwards so every tap reads the original sound. Keep the exact
   // duration used for scheduling, ducking and captions.
   for (const channel of channels) {
@@ -42,7 +46,7 @@ export function placeDirection(channels: Float64Array[], rate: number, direction
       for (const { delay, gain } of taps) {
         if (i >= delay) sample += channel[i - delay]! * gain;
       }
-      channel[i] = sample;
+      channel[i] = sample * (1 + 0.22 * Math.sin(step * i));
     }
   }
   const after = loudness(channels, rate);

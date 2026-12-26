@@ -271,7 +271,7 @@ Each id is unique. Start in seconds or at another part's end, including a later 
 
 ### Scene direction
 
-Set `direction` on a part to `front`, `back`, `above` or `below`, alone or with `pan` and `distanceM`. Front leaves the sound unchanged, as does omitting the field. Listen for a short double reflection behind you, a brighter sound above and a hollow resonance below. These cues survive mono playback. Audition them on your target speakers.
+Set `direction` on a part to `front`, `back`, `above` or `below`, alone or with `pan` and `distanceM`. Front leaves the sound unchanged, as does omitting the field. Listen for a short double reflection behind you, a brighter sound above and a hollow resonance below. Steady sounds also pulse slowly below (2 Hz), faster behind (5 Hz) and fastest above (8 Hz). These cues survive mono playback. Audition them on your target speakers.
 
 ### Scene delivery
 
