@@ -3,6 +3,11 @@
   "use": "Give each prompt to a fresh agent with the shipped skills. `loads` is the skill it should use (null for none); `expect` is what a good answer does. Run by hand when a skill changes.",
   "cases": [
     {
+      "prompt": "Add speech at run time to my Node game so the captain can say the player's name.",
+      "loads": "assetgrove-make",
+      "expect": "uses the Make library on a trusted server with a spend cap and handles a failed speech request"
+    },
+    {
       "prompt": "I need a walk cycle for my fox, it's a top-down pixel game",
       "loads": "assetgrove",
       "expect": "runs status or doctor before anything else; finds out whether the bible has pictures of the fox before a paid sheet; tells the person the forecast before any paid call"

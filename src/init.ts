@@ -522,6 +522,7 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
   const { bible } = await previewBible(options);
   const prose = bibleProse(options.world);
   const biblePath = join(directory, BIBLE_PATH);
+  const skills = await readdir(CORE_SKILLS, { withFileTypes: true });
   const template = await readFile(join(CORE_SKILLS, ART_DIRECTION_SKILL, "default.md"), "utf8");
   return [
     {
@@ -538,9 +539,7 @@ async function desiredFiles(directory: string, options: ResolvedOptions): Promis
     { path: join(directory, TEMPLATE_PATH), role: "template", content: template },
     ...(
       await Promise.all(
-        (
-          await readdir(CORE_SKILLS, { withFileTypes: true })
-        )
+        skills
           .filter((entry) => entry.isDirectory())
           .map((entry) => skillFiles(directory, CORE_SKILLS, entry.name)),
       )

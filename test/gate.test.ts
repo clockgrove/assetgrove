@@ -291,11 +291,11 @@ test("the skills step installs assetgrove and every pack's skill from the reposi
   );
   // Stands in for `npx skills add`: copies the named skill where Claude Code's skills live.
   const installing =
-    (only?: string): Runner =>
+    (skip?: string): Runner =>
     (argv, cwd) => {
       calls.push({ argv, cwd });
       const name = argv[argv.indexOf("--skill") + 1]!;
-      if (name !== only && only !== undefined) return { status: 0, stdout: "", stderr: "" };
+      if (name === skip) return { status: 0, stdout: "", stderr: "" };
       cpSync(sources[name]!, join(cwd, ".claude/skills", name), { recursive: true });
       return { status: 0, stdout: "", stderr: "" };
     };
@@ -315,13 +315,10 @@ test("the skills step installs assetgrove and every pack's skill from the reposi
   for (const call of calls) assert.equal(call.cwd, calls[0]!.cwd);
   assert.ok(!calls[0]!.cwd.startsWith(root), "installs into a temporary folder");
 
-  const half = runGate({ entries: [skills], run: installing("assetgrove"), commit: COMMIT });
+  const half = runGate({ entries: [skills], run: installing("assetgrove-godot"), commit: COMMIT });
   assert.equal(half.entries[0]!.status, "fail");
   // The first skill not installed is named.
-  assert.match(
-    half.entries[0]!.detail,
-    /assetgrove-art-direction: missing or changed after install/,
-  );
+  assert.match(half.entries[0]!.detail, /assetgrove-godot: missing or changed after install/);
 });
 
 /** A repository with core's skill and two packs, each with its own skill, at the release version. */

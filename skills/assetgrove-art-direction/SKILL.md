@@ -8,7 +8,7 @@ license: MIT
 
 A game's look lives in [its style bible](../../../.assetgrove/art-direction/BIBLE.md): data at the top that every generation follows, then prose. `assetgrove init` installs this skill and writes the bible. The game owns the bible, so the person agrees to each change.
 
-Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. Everything here is free and calls no model.
+In examples, replace `BIBLE.md` with `.assetgrove/art-direction/BIBLE.md` from the project root. Commands below run as `assetgrove <command>` or as the MCP tools `bible`, `look_sample` and `look_segment`. Everything here is free and calls no model.
 
 ## Before generating or reviewing art
 

@@ -18,7 +18,7 @@ Read this when the look comes from a reference image: a painting, a poster, a sc
 
 ## Use it
 
-4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `init --look <file.json>` ([passing a look](bible-format.md#passing-a-look)).
+4. Write the axes, tone and subjects from looking at the image. Put them beside the printed `look`'s `tokens` in one JSON file and run `bible preview --look <file.json>` to compare the proposal with the project bible ([passing a look](bible-format.md#passing-a-look)).
 
 5. Show the person the palette exactly as image models receive it. It calls no model.
 

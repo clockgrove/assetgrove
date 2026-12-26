@@ -55,7 +55,7 @@ For a first walk cycle, run `assetgrove bible add-subject --bible BIBLE.md --sub
 
 ## Passing a look
 
-A tool passes a look as a JSON file to `init --look <file.json>` (MCP `init`'s `look`):
+Use `bible preview --look <file.json>` to inspect proposed values before changing the project bible. A look file can contain just the measured palette.
 
 ```json
 {
