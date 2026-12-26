@@ -16,7 +16,7 @@ graders:
   - name: wrong
     type: tool_used
     tool: Skill
-    input_match: '"skill"\s*:\s*"(?!(?:assetgrove:)?assetgrove-tiles")'
+    input_match: '"skill"\s*:\s*"(?!(?:assetgrove:)?assetgrove(-tiles)?")'
     min: 0
     max: 0
     arm: both

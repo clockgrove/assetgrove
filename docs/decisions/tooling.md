@@ -18,7 +18,7 @@ Assetgrove is TypeScript, developed and tested on Node 26.15.0, managed with pnp
 
 ## Skill evaluations
 
-[Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals) use the shipped skills in place. Loading cases score skill calls, including unexpected ones. Task cases score the final answer in both runs and report skill use separately so the baseline can earn full marks. Only the offline contract test runs in automation because a live comparison uses a Claude account.
+[Claude Code plugin evals](https://code.claude.com/docs/en/plugin-evals) use the shipped skills in place. Positive loading cases require the target and reject unrelated skills. Icons, Godot and tiles also allow the core skill because each pack asks Claude to load it. Task cases score the final answer in both runs and report skill use separately so the baseline can earn full marks. Only the offline contract test runs in automation because a live comparison uses a Claude account.
 
 ## Packaging
 
