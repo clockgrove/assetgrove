@@ -360,8 +360,8 @@ importers:
         specifier: 2.6.11
         version: 2.6.11
       '@clockgrove/groveconvert':
-        specifier: 1.5.0
-        version: 1.5.0(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(sherpa-onnx-node@2.0.4)
+        specifier: 1.10.6
+        version: 1.10.6(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(libheif-js@1.23.7)(sherpa-onnx-node@2.0.4)
       '@elevenlabs/elevenlabs-js':
         specifier: 2.82.0
         version: 2.82.0
@@ -758,8 +758,8 @@ packages:
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
 
-  '@clockgrove/groveconvert@1.5.0':
-    resolution: {integrity: sha512-OokmwPz2BHMjh8U2OIJWLLnpWWg4JcJcP7kaVYG3b2/R4nuTzxvmPO96hXOADbsYD8FaVq1Uzeayu5he6cLWYg==}
+  '@clockgrove/groveconvert@1.10.6':
+    resolution: {integrity: sha512-9Enbr0cudUJSM+kG/S7BkXG9Q1m6AfuJNkmvVGS8HIs3wRUa+TnG11/+LyTnCnQ1/RiuTePGMkJDKvxHkamkBg==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -771,6 +771,7 @@ packages:
       '@mistralai/mistralai': ^4.2.0
       ai: ^7.1.15
       context.dev: ^3.44.1
+      libheif-js: ^1.23.7
       reductoai: ^0.22.0
       sherpa-onnx-node: ^2.0.4
     peerDependenciesMeta:
@@ -789,6 +790,8 @@ packages:
       ai:
         optional: true
       context.dev:
+        optional: true
+      libheif-js:
         optional: true
       reductoai:
         optional: true
@@ -1238,9 +1241,6 @@ packages:
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
 
-  '@types/katex@0.16.8':
-    resolution: {integrity: sha512-trgaNyfU+Xh2Tc+ABIb44a5AYUpicB3uwirOioeOkNPPbmgRNtcWyDeeFRzjPZENO9Vq8gvVqfhaaXWLlevVwg==}
-
   '@types/luxon@3.7.6':
     resolution: {integrity: sha512-6KSjliQAXK8ZLgFQO4B7iE4Rpf/B3rItzCFuXezBY/XIAGxOdLd7vRNK9/StRPwiS/yJsVbB7HKpW46B8tcEuQ==}
 
@@ -1513,10 +1513,6 @@ packages:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
     engines: {node: '>=18'}
 
-  commander@8.3.0:
-    resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
-    engines: {node: '>= 12'}
-
   content-type@3.1.1:
     resolution: {integrity: sha512-GW4qUsfFo59d0HbUibDlWv5wPz+vAAcaTWbKIuKCf0JkC7wWkSyf8f13IpXn5JkeMlB2P8iTSSIjwXljorg2vA==}
     engines: {node: '>=22'}
@@ -1735,10 +1731,6 @@ packages:
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
-  katex@0.16.47:
-    resolution: {integrity: sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg==}
-    hasBin: true
-
   ktx-parse@1.1.0:
     resolution: {integrity: sha512-mKp3y+FaYgR7mXWAbyyzpa/r1zDWeaunH+INJO4fou3hb45XuNSwar+7llrRyvpMWafxSIi99RNFJ05MHedaJQ==}
 
@@ -1850,9 +1842,6 @@ packages:
 
   micromark-extension-gfm@3.0.0:
     resolution: {integrity: sha512-vsKArQsicm7t0z2GugkCKtZehqUm31oeGBV/KVSorWSy8ZlNAv7ytjFhvaryUiCUJYqs+NoE6AFhpQvBTM6Q4w==}
-
-  micromark-extension-math@3.1.0:
-    resolution: {integrity: sha512-lvEqd+fHjATVs+2v/8kg9i5Q0AP2k85H0WUOwpIVvUML8BapsMvh1XAogmQjOCsLpoKRCVQqEkQBB3NhVBcsOg==}
 
   micromark-factory-destination@2.0.1:
     resolution: {integrity: sha512-Xe6rDdJlkmbFRExpTOmRj9N3MaWmbAgdpSrBQvCFqhezUn4AHqJHbaEnfbVYYiexVSs//tqOdY/DxhjdCiJnIA==}
@@ -2711,7 +2700,7 @@ snapshots:
 
   '@borewit/text-codec@0.2.3': {}
 
-  '@clockgrove/groveconvert@1.5.0(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(sherpa-onnx-node@2.0.4)':
+  '@clockgrove/groveconvert@1.10.6(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(libheif-js@1.23.7)(sherpa-onnx-node@2.0.4)':
     dependencies:
       '@firecrawl/anydoc-wasm': 0.2.5
       '@firecrawl/pdf-inspector-wasm': 1.27.2
@@ -2734,17 +2723,21 @@ snapshots:
       media-captions: 0.0.18
       micromark-extension-frontmatter: 2.0.0
       micromark-extension-gfm: 3.0.0
-      micromark-extension-math: 3.1.0
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
       micromark-util-decode-numeric-character-reference: 2.0.2
+      micromark-util-types: 2.0.3
       papaparse: 5.7.2
       postal-mime: 4.2.1
       read-excel-file: 9.3.29
       rtf-stream-parser: 4.0.0
+      saxen: 12.1.0
       semver: 7.8.6
       yaml: 2.9.1
     optionalDependencies:
       '@ai-sdk/openai-compatible': 3.0.110(zod@4.6.7)
       ai: 7.1.16(zod@4.6.7)
+      libheif-js: 1.23.7
       sherpa-onnx-node: 2.0.4
     transitivePeerDependencies:
       - supports-color
@@ -3068,8 +3061,6 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
-  '@types/katex@0.16.8': {}
-
   '@types/luxon@3.7.6': {}
 
   '@types/mdast@4.0.4':
@@ -3268,8 +3259,6 @@ snapshots:
   comma-separated-tokens@2.0.3: {}
 
   commander@12.1.0: {}
-
-  commander@8.3.0: {}
 
   content-type@3.1.1: {}
 
@@ -3553,10 +3542,6 @@ snapshots:
 
   jsonc-parser@3.3.1: {}
 
-  katex@0.16.47:
-    dependencies:
-      commander: 8.3.0
-
   ktx-parse@1.1.0: {}
 
   ktx-parse@2.0.0: {}
@@ -3809,16 +3794,6 @@ snapshots:
       micromark-extension-gfm-tagfilter: 2.0.0
       micromark-extension-gfm-task-list-item: 2.1.0
       micromark-util-combine-extensions: 2.0.1
-      micromark-util-types: 2.0.3
-
-  micromark-extension-math@3.1.0:
-    dependencies:
-      '@types/katex': 0.16.8
-      devlop: 1.1.0
-      katex: 0.16.47
-      micromark-factory-space: 2.1.0
-      micromark-util-character: 2.1.1
-      micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.3
 
   micromark-factory-destination@2.0.1:
