@@ -1,4 +1,4 @@
-<img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/icon.png" alt="Assetgrove logo: a palette cut from a log slice" width="96">
+<img src="https://media.githubusercontent.com/media/clockgrove/assetgrove/main/docs/img/icon.png" alt="Assetgrove logo: a smiling palette cut from a log slice" width="96">
 
 # Assetgrove
 
