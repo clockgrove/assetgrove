@@ -204,6 +204,13 @@ test("a cut-out is shown over the colour farthest from its own", () => {
   assert.deepEqual(getPixel(strip, 2, 0), [250, 250, 250, 255]);
 });
 
+test("a painted cut-out with hundreds of thousands of colours is shown", () => {
+  const cut = createRaster(512, 512);
+  for (let n = 0; n < 512 * 512; n++)
+    setPixel(cut, n % 512, Math.floor(n / 512), [n >> 16, (n >> 8) & 255, n & 255, 255]);
+  assert.equal(overContrast(cut).image.width, 512);
+});
+
 /**
  * Three cut-out 12x12 frames whose figures differ in size, so each lands elsewhere in its frame
  * (scale 1, feet on the anchor), and a faint pixel at alpha 50 touching frame 1's figure on its
