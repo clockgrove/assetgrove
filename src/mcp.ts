@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { Readable, Writable } from "node:stream";
 import { join, resolve } from "node:path";
+import { modelRuns } from "./runs/dir.ts";
 import { describeBible } from "./bible.ts";
 import { createRunContext, isPaid, settingsScope } from "./commands/context.ts";
 import { commands } from "./commands/registry.ts";
@@ -726,16 +727,20 @@ function createServer(
           if (spec.tool === "cat") return catResult(document);
           const extras = async () => {
             // The run's contact sheet goes with the result as image content (design section 10).
-            const sheet = await contactImage(document);
-            const links =
-              document["ok"] === true && typeof document["runDir"] === "string"
-                ? await tree.candidateLinks(document["runDir"])
+            const { runDir, digest } = document;
+            const children =
+              typeof runDir === "string" && typeof digest === "string"
+                ? modelRuns(spec.name, document, runDir, digest)
                 : [];
-            const previews =
-              document["ok"] === true && typeof document["runDir"] === "string"
-                ? await tree.candidatePreviews(document["runDir"])
-                : [];
-            return [...sheet, ...links, ...previews];
+            const content = [];
+            for (const run of children.length ? children : [document]) {
+              content.push(...(await contactImage(run)));
+              if (document["ok"] === true && typeof run["runDir"] === "string") {
+                content.push(...(await tree.candidateLinks(run["runDir"])));
+                content.push(...(await tree.candidatePreviews(run["runDir"])));
+              }
+            }
+            return content;
           };
           const preparing = extras();
           void preparing.catch(() => {});

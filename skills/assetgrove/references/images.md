@@ -6,11 +6,12 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 
 - [Which command](#which-command)
 - [A still from a fresh bible](#a-still-from-a-fresh-bible)
+- [Choose a model for a set](#choose-a-model-for-a-set)
 - [How many versions](#how-many-versions)
 - [A character, artist or game someone else owns](#a-character-artist-or-game-someone-else-owns)
 - [Reference views from photos](#reference-views-from-photos)
 - [Steering toward the game's look](#steering-toward-the-games-look)
-- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`generate-pieces`](#generate-pieces), [`vary`](#vary), [`request-change`](#request-change), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
+- [Commands](#commands): [`plan`](#plan), [`apply`](#apply), [`stage`](#stage), [`generate-pieces`](#generate-pieces), [`vary`](#vary), [`request-change`](#request-change), [`lineup`](#lineup), [`compare`](#compare), [`turnaround`](#turnaround), [`materials`](#materials)
 
 ## Which command
 
@@ -35,6 +36,22 @@ Add an approved picture as a reference with `bible anchor add --role positive --
 3. `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
 4. Show them the plan's prompts and anything it clamped, then `apply <plan.json>`.
 5. Look at each picture, show the run's `contact.png` and any `previews`, then `pick`.
+
+## Choose a model for a set
+
+Try a fern, a lantern and a key before paying for all fifteen icons. Prepare three still specs and their references. For each subject, start with this forecast, changing the spec path each time.
+
+```sh
+assetgrove stage --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --candidates 1 --model google/gemini-nano-banana-3 --model openai/gpt-image-2.6-sunburst --cap 2 --dry-run --json
+```
+
+Show the total forecast. With permission, repeat without `--dry-run`. Each subject has one cap and one confirmation covering both models. Take the two `runDir` paths from each result's `runs` and substitute them below, keeping each pair together.
+
+```sh
+assetgrove lineup --input FERN_A --input FERN_B --input LANTERN_A --input LANTERN_B --input KEY_A --input KEY_B --json
+```
+
+Send the PNG and ask which model reads best at 32 px across all three subjects on both backgrounds. For each remaining spec, forecast and stage with just the chosen `--model`. Reuse the three trial winners. Show the set, then use each chosen cell's `runDir` and `candidate` for the person's pick. Choosing a model alone approves no image.
 
 ## How many versions
 
@@ -103,10 +120,10 @@ MCP tool: `apply`, arguments `plan`, `out`, `note`, `workItem`, `round`.
 ### `stage`
 
 ```text
-stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--candidates 4] [--note <text>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+stage --spec <spec.json> --bible <BIBLE.md> --profile <profile.json> [--model <id>]... [--candidates 4] [--note <text>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
-Generates candidates within the cap and stages those passing QA, with reasons and provenance. Image kinds call the gateway. 3D previews are `compare-views.png`, then each candidate's `compare-c<n>.png`, and each loop's `<loop>-frames.png`.
+Generates candidates within the cap and stages those passing QA, with reasons and provenance. Repeat `--model` to try image models on their configured or default providers for this request only. 3D previews are `compare-views.png`, then each candidate's `compare-c<n>.png`, and each loop's `<loop>-frames.png`.
 
 - Filtered candidates stay in the run (`run.json`'s `rejections`), listed under `filtered`, tinted in `contact.png`. None passing exits 5.
 - A `sprite-strip` spec needs an approved `keyPose`.
@@ -114,7 +131,7 @@ Generates candidates within the cap and stages those passing QA, with reasons an
 - `character-3d` makes rigged, animated `.glb` candidates through Tripo (`TRIPO_API_KEY`); `prop-3d`, static props sized by `heightM` or `bounds`. With no possible `front` reference, both exit 2 before spend, `--dry-run` included: run `turnaround`.
 - Every `.glb` candidate, here and from `rig`, `lod` and `look-dev`, gets core's model checks. See [characters-3d](https://github.com/clockgrove/assetgrove/blob/main/docs/characters-3d.md#cores-model-checks).
 
-MCP tool: `stage`, arguments `spec`, `bible`, `profile`, `candidates`, `note`, `cap`, `runs`, `workItem`, `round`.
+MCP tool: `stage`, arguments `model`, `spec`, `bible`, `profile`, `candidates`, `note`, `cap`, `runs`, `workItem`, `round`.
 
 ### `generate-pieces`
 
@@ -156,6 +173,16 @@ Makes a new version's candidates from regions marked on the current one. A box i
 Mixed region types or an overflowing region exit 2. Notes pass the prompt policy (exit 9). Each region becomes an `editing` annotation, so the version turns changes-requested. The working file must equal the current version: adopt a hand edit first.
 
 MCP tool: `request_change`, arguments `address`, `region`, `keepRest`, `candidates`, `bible`, `cap`, `workItem`, `runs`, `round`.
+
+### `lineup`
+
+```text
+lineup --input <path>... [--size <px>]... [--on light|dark|both]... [--out .assetgrove/lineup] [--json]
+```
+
+Repeat `--input` in display order for run directories, individual candidate files, picked cards or media, and local images. Free. Open `lineup.png` at 100% for actual pixels. Defaults to 256 and 32 px on both backgrounds. Up to 64 px, each thumbnail also appears magnified with hard edges. Match the row number to `cells` for the file. MCP takes lists of strings for inputs, sizes and backgrounds and returns the image too.
+
+MCP tool: `lineup`, arguments `input`, `size`, `on`, `out`.
 
 ### `compare`
 
