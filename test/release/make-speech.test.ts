@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import wavefile from "wavefile";
 import { decodeAudio } from "../../src/audio/engine.ts";
@@ -9,8 +10,8 @@ import { DIGITAL_SOURCE_TYPES, readDigitalSourceType } from "../../src/metadata.
 const line = {
   kind: "speech",
   prompt: "Stop.\nWait.",
-  voice: { id: "nova", settings: { speed: 1.25 } },
-  route: { gateway: "vercel", model: "openai/tts-1", maxCostUsd: 0.01 },
+  voice: { id: "thalia", settings: { speed: 1.25 } },
+  route: { gateway: "vercel", model: "deepgram/aura-2", maxCostUsd: 0.01 },
 } satisfies MakeRequest;
 const ctx: Context = {
   apiKey: "synthetic",
@@ -44,9 +45,9 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
   assert.equal(post.redirect, "error");
   assert.deepEqual(await post.json(), {
     text: line.prompt,
-    voice: "nova",
+    voice: "thalia",
     speed: 1.25,
-    outputFormat: "wav",
+    outputFormat: "mp3",
   });
   assert.ok(result.ok);
   assert.deepEqual(result.provenance.voice, line.voice);
@@ -61,48 +62,76 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
   assert.equal(readDigitalSourceType(out.bytes, out.mediaType), DIGITAL_SOURCE_TYPES.generated);
 });
 
-test("speech refuses unlisted voices, samples and cloning options before dispatch", async () => {
-  let calls = 0;
+const aura = ["luna", "thalia", "orion", "apollo"];
+test("Vercel lists Aura voices and refuses retired voices before dispatch", async (t) => {
+  const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
+  const ids = ["custom-voice", "alloy", "echo", "fable", "onyx", "nova", "shimmer"];
+  for (const change of [
+    ...ids.map((id) => ({ voice: { ...line.voice, id } })),
+    ...["custom", "openai/tts-1"].map((model) => ({ route: { ...line.route, model } })),
+  ]) {
+    const result = await make({ ...line, ...change }, { ...ctx, provider });
+    assert.ok(!result.ok);
+    assert.equal(result.error, "invalid");
+    assert.equal(result.costUsd, 0);
+    assert.deepEqual(result.message?.split(": ")[1]?.split(", "), aura);
+  }
+  assert.equal(provider.mock.callCount(), 0);
+});
+
+test("Aura MP3 becomes a WAV for every Vercel stock voice", async () => {
+  const audio = readFileSync(
+    new URL("../fixtures/audio/tone-48k-stereo.mp3", import.meta.url),
+    "base64",
+  );
+  for (const id of aura) {
+    const result = await make(
+      { ...line, voice: { ...line.voice, id } },
+      { ...ctx, fetch: async () => Response.json({ audio }) },
+    );
+    assert.ok(result.ok);
+    assert.equal(decodeAudio(result.value.bytes).sampleRate, 48000);
+  }
+});
+
+test("Vercel Aura refuses non-English speech before dispatch", async (t) => {
+  const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
+  const result = await make({ ...line, language: "fr" }, { ...ctx, provider });
+  assert.ok(!result.ok && result.unsupported === "language" && result.costUsd === 0);
+  assert.equal(provider.mock.callCount(), 0);
+});
+
+test("speech refuses samples and cloning options before dispatch", async (t) => {
+  const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
   const invalid = [
-    { voice: { ...line.voice, id: "custom-voice" } },
     { voice: { ...line.voice, settings: { speed: 1, clone: true } } },
     { voice: { ...line.voice, settings: { speed: 4.1 } } },
     { references: [{ role: "piece", mediaType: "audio/wav", bytes }] },
     { clone: true },
     { style: "impersonate" },
     { inputAudio: [bytes] },
-    { route: { ...line.route, model: "custom" } },
-    { route: { ...line.route, gateway: "openrouter" } },
   ] as Partial<MakeRequest>[];
   for (const extra of invalid) {
-    assert.deepEqual(
-      await make(
-        { ...line, ...extra },
-        {
-          ...ctx,
-          provider: async () => {
-            calls++;
-            return { requestId: "unexpected" };
-          },
-        },
-      ),
-      { ok: false, error: "invalid", costUsd: 0 },
-    );
+    assert.deepEqual(await make({ ...line, ...extra }, { ...ctx, provider }), {
+      ok: false,
+      error: "invalid",
+      costUsd: 0,
+    });
   }
-  assert.equal(calls, 0);
+  assert.equal(provider.mock.callCount(), 0);
 });
 
 test("speech requires the byte forecast and the caller cap before charging", async () => {
   let calls = 0;
   const context = {
     ...ctx,
-    capUsd: 0.00003,
+    capUsd: 0.00006,
     provider: async () => {
       calls++;
       return { requestId: "one", media: { mediaType: "audio/wav", bytes } };
     },
   };
-  for (const maxCostUsd of [0.000029, 0.000031, 0.00003]) {
+  for (const maxCostUsd of [0.000059, 0.000061, 0.00006]) {
     const result = await make(
       { ...line, prompt: "é", route: { ...line.route, maxCostUsd } },
       context,
@@ -213,24 +242,33 @@ test("an unusable speech WAV keeps the charge and request ID without returning p
   assert.deepEqual(result, { ok: false, error: "output", requestId: "bad", costUsd: 0.001 });
 });
 
-test("Aura refuses a voice from another gateway or a speed it cannot reproduce", async () => {
-  const route = { ...line.route, gateway: "cloudflare", model: "@cf/deepgram/aura-2-en" } as const;
-  for (const voice of [
-    { id: "aura-2-luna-en", settings: {} },
-    { id: "luna", settings: { speed: 1.25 } },
-  ]) {
-    assert.deepEqual(
-      await make(
-        { ...line, route, voice },
-        {
-          ...ctx,
-          fetch: async () => {
-            throw new Error();
-          },
-        },
-      ),
-      { ok: false, error: "invalid", costUsd: 0 },
+test("Aura refuses a voice from another gateway or a speed it cannot reproduce", async (t) => {
+  const fetch = t.mock.fn(async () => Response.error());
+  const cloudflare = {
+    ...line.route,
+    gateway: "cloudflare",
+    model: "@cf/deepgram/aura-2-en",
+  } as const;
+  const openrouter = { ...line.route, gateway: "openrouter" } as const;
+  for (const [route, id, speed, message] of [
+    [cloudflare, "aura-2-luna-en", 1, "luna, thalia, orion, apollo"],
+    [cloudflare, "luna", 1.25, undefined],
+    [
+      openrouter,
+      line.voice.id,
+      1.25,
+      "aura-2-luna-en, aura-2-thalia-en, aura-2-orion-en, aura-2-apollo-en",
+    ],
+  ] as const) {
+    const result = await make(
+      { ...line, route, voice: { id, settings: { speed } } },
+      { ...ctx, fetch },
     );
+    assert.equal(fetch.mock.callCount(), 0);
+    assert.ok(!result.ok);
+    assert.equal(result.error, "invalid");
+    assert.equal(result.costUsd, 0);
+    assert.equal(result.message?.split(": ")[1], message);
   }
 });
 
@@ -302,8 +340,8 @@ test("phrase alignment measures audible boundaries and intervening silence", asy
   });
 });
 
-const turns = ["nova", "echo", "nova"].map((id, i) => ({
-  speaker: id === "nova" ? "A" : "B",
+const turns = ["thalia", "luna", "thalia"].map((id, i) => ({
+  speaker: id === "thalia" ? "A" : "B",
   prompt: String(i),
   cast: { route: line.route, voice: { id, settings: {} }, auditionedLanguages: ["en"] },
 }));
@@ -320,7 +358,7 @@ test("conversation preserves speakers and cumulative times across alternating ca
   });
   assert.ok(result.ok);
   assert.equal(result.costUsd, 0.003);
-  assert.deepEqual(voices, ["nova", "echo", "nova"]);
+  assert.deepEqual(voices, ["thalia", "luna", "thalia"]);
   assert.deepEqual(
     result.value.map((l) => [l.speaker, l.words, l.timing.start, l.timing.end]),
     turns.map((t, i) => [t.speaker, t.prompt, (i * 3) / 24000 + 1 / 24000, ((i + 1) * 3) / 24000]),

@@ -9,6 +9,7 @@ import { speechPrice } from "./speech-price.ts";
 import { alignSpeech } from "./speech-timing.ts";
 import {
   voiceSchema,
+  voiceMessage,
   direction,
   history,
   languageWarning,
@@ -82,8 +83,12 @@ function candidates(spec: AssetSpec, route: Route | undefined) {
     },
     cast: z.infer<typeof castSchema>,
   ) {
-    if (cast.providerId !== providerId || cast.modelId !== modelId || cast.gateway !== gateway)
-      throw new InputError("the cast voice requires its original speech route");
+    if (cast.providerId !== providerId || cast.modelId !== modelId || cast.gateway !== gateway) {
+      const message = "the cast voice requires its original speech route";
+      throw new InputError(
+        gateway === "codex-sound" ? message : `${message}. ${voiceMessage(gateway, modelId)}`,
+      );
+    }
     const { transcript, language, delivery, speaker } = input;
     if (!route?.codexSound && cast.audioGuidance !== undefined)
       throw new InputError("audioGuidance requires Codex Sound speech");

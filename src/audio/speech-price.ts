@@ -2,7 +2,7 @@ import { EstimateAboveCeilingError } from "../budget.ts";
 import { InputError } from "../errors.ts";
 import type { Voice } from "../make.ts";
 import type { Route } from "../routes.ts";
-import { speechForecastUsd, unsupported } from "../speech.ts";
+import { speechForecastUsd, unsupported, voiceMessage } from "../speech.ts";
 
 /** Use the same bound at plan and reservation, including the developer's route ceiling. */
 export function speechPrice(
@@ -31,7 +31,9 @@ export function speechPrice(
     gateway &&
     speechForecastUsd({ gateway, model: route.model }, transcript, voice, route.estimatedCostUsd);
   if (price === undefined || price <= 0)
-    throw new InputError("unsupported stock voice, settings or transcript length");
+    throw new InputError(
+      `Unsupported stock voice, settings or transcript length. ${gateway ? voiceMessage(gateway, route.model) : ""}`,
+    );
   if (price > route.estimatedCostUsd + 1e-9)
     throw new EstimateAboveCeilingError(
       `${route.provider}:speech:${route.model}`,

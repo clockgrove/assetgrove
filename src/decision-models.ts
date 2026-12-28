@@ -24,7 +24,6 @@ export const DECISION_MODELS: Readonly<Record<string, DecisionModel>> = {
   "google/gemini-decision-2": {},
   "perplexity/pplx-decider-v1.2": PERPLEXITY_DECISIONS,
   "perplexity/pplx-decider-v1.3": PERPLEXITY_DECISIONS,
-  "perplexity/pplx-decider-flash-v1.2": PERPLEXITY_DECISIONS,
   "perplexity/pplx-decider-flash-v1.3": PERPLEXITY_DECISIONS,
 };
 

@@ -41,3 +41,7 @@ Real-provider checks run through Assetgrove's own spend controls, under 35 USD i
 - `caps.workItemUsd` and `caps.dailyUsd` are the leg's share, and `caps.runUsd` is 10 USD. Each file's forecast fits its allocation at the route prices. Image-output cases use the planner’s prompt allowance and their actual reference counts so unused reference slots leave room for the paired likeness check. Optional animation QA gets 0.32 USD. Each stability batch fits as many whole cases as 0.64 USD allows at the configured repeat count. One `pnpm test:real` runs every check in one process (`--test-isolation=none`), so the run cap bounds them together.
 - Each check calls through the product (`Caller`, `Budget`, the ledger) under the work item `real-checks`. A forecast above what is left is refused before a provider is reached.
 - With no keys, every check skips and `pnpm test:real` exits 0.
+
+## Model availability at release
+
+Collect model IDs from the adapters, price table, specialist speech and decision catalogs and configured routes and roles. Check exact IDs so a dated alias cannot retire a different model by substring. The release plan blocks on unreadable sources, shutdowns through day 180 UTC and missing covered gateway listings. Pull requests exercise the recorded tables offline. Use the existing lockfile's MIT-licensed mdast and micromark GFM table parsers and hast HTML parser for the two page formats, and Zod for the public JSON lists.
