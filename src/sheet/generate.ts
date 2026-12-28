@@ -10,6 +10,8 @@ import { InputError, ProviderError } from "../errors.ts";
 import { checkIdentityRecord } from "../identity.ts";
 import type { IdentityRecordCheck } from "../identity.ts";
 import { resolveStyle } from "../style.ts";
+import { nativeAlphaRoute } from "../image-output.ts";
+import { groundColour } from "../image/ground.ts";
 import { decodeImage } from "../image/raster.ts";
 import type { Raster } from "../image/raster.ts";
 import type { PlannedCall } from "../generators/generator.ts";
@@ -22,6 +24,7 @@ import { DEFAULT_CAP_USD } from "../loop.ts";
 import {
   frameGrid,
   loadBibleInputs,
+  groundLine,
   loadReference,
   pixelAskLines,
   referenceLabel,
@@ -240,6 +243,13 @@ export function facingLines(spec: AssetSpec): string[] {
   ];
 }
 
+function sheetGround(ground?: string): string {
+  const background = ground
+    ? `${groundLine(ground)} Keep it identical`
+    : "Plain flat uniform light background";
+  return `${background} across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`;
+}
+
 /** The sheet request, composed from the spec and the bible, never typed freehand. */
 export function buildSheetPrompt(
   spec: AssetSpec,
@@ -284,7 +294,7 @@ export function buildSheetPrompt(
     "Paint albedo under a neutral key light, without baked directional shadows, highlights or emissive glow.",
     ...(bible.mood?.length ? [`Mood: ${bible.mood.join(", ")}.`] : []),
     ...styleNotes(spec, bible).map((note) => `Style note: ${note}`),
-    "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
+    sheetGround(inputs.ground),
   ].join("\n");
 }
 
@@ -341,7 +351,7 @@ export function sheetLayout(
         ...(grid.artHeight === undefined
           ? [scaledLine(grid, "Each frame")]
           : pixelAskLines(grid, true)),
-        "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
+        sheetGround(inputs.ground),
         ...(spec.facing === undefined
           ? []
           : [
@@ -453,6 +463,12 @@ export async function generateSheet(options: GenerateSheetOptions): Promise<{
   const template = choice.template;
   const directions = options.directions ?? [];
   const fill = options.directions !== undefined;
+  if (!nativeAlphaRoute(call.route("sheet")))
+    inputs.ground = await groundColour(bible.palette, [
+      ...keyPose,
+      ...inputs.subject,
+      ...directions,
+    ]);
   const prompt = withNote(
     buildSheetPrompt(
       spec,
