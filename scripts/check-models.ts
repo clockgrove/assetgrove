@@ -34,7 +34,7 @@ export function inventory(settings = loadSettings()) {
       add(route.model, adapter.id, OPERATION_ROLES[op]);
     for (const route of Object.values(adapter.modelRoutes ?? {})) add(route.model, adapter.id);
   }
-  for(const route of Object.values(boardRoutes)) add(route.model,vercel);
+  for (const route of Object.values(boardRoutes)) add(route.model, vercel);
   // A qualified price with no adapter default is a gateway override (e.g. Make).
   for (const id of Object.keys(PRICES_LISTED_ON))
     if (!models.has(id)) add(id, id.includes("/") ? vercel : undefined);

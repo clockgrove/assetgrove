@@ -3,7 +3,10 @@ import { isDeepStrictEqual } from "node:util";
 import { createRaster, encodePng, setPixel } from "../src/image/raster.ts";
 import { make, readPicture, type Context } from "../src/make.ts";
 
-export const boardRoutes = { paint: { gateway: "vercel", model: "openai/gpt-image-2.6-sunburst", maxCostUsd: 1 }, read: { gateway: "vercel", model: "openai/gpt-6-luna", maxCostUsd: 0.1 } } as const;
+export const boardRoutes = {
+  paint: { gateway: "vercel", model: "openai/gpt-image-2.6-sunburst", maxCostUsd: 1 },
+  read: { gateway: "vercel", model: "openai/gpt-6-luna", maxCostUsd: 0.1 },
+} as const;
 
 function layout(red: number, blue: number) {
   const board = createRaster(600, 600);

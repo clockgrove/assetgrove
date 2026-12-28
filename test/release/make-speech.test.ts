@@ -62,18 +62,15 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
   assert.equal(readDigitalSourceType(out.bytes, out.mediaType), DIGITAL_SOURCE_TYPES.generated);
 });
 
-const aura=["luna", "thalia", "orion", "apollo"];
+const aura = ["luna", "thalia", "orion", "apollo"];
 test("Vercel lists Aura voices and refuses retired voices before dispatch", async (t) => {
-  const provider=t.mock.fn(async()=>({requestId:"unexpected"}));
+  const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
   for (const id of ["custom-voice", "alloy", "echo", "fable", "onyx", "nova", "shimmer"]) {
-    const result = await make(
-      { ...line, voice: { ...line.voice, id } },
-      {...ctx,provider},
-    );
+    const result = await make({ ...line, voice: { ...line.voice, id } }, { ...ctx, provider });
     assert.ok(!result.ok);
     assert.equal(result.error, "invalid");
     assert.equal(result.costUsd, 0);
-    assert.deepEqual(result.message?.split(": ")[1]?.split(", "),aura);
+    assert.deepEqual(result.message?.split(": ")[1]?.split(", "), aura);
   }
   assert.equal(provider.mock.callCount(), 0);
 });
