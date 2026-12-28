@@ -326,6 +326,10 @@ export function buildStillPrompt(
   grid: FrameGrid,
   refs: BibleInputs,
 ): string {
+  const match =
+    spec.likeness === "concept"
+      ? `${CONCEPT_DIRECTION} Match the camera angle to the perspective sample.`
+      : "Match the subject's identity to the subject references and the camera angle to the perspective sample.";
   const pose = spec.animationFamily
     ? `Key pose for the "${spec.animationFamily}" animation.`
     : refs.composition !== undefined
@@ -346,7 +350,7 @@ export function buildStillPrompt(
             `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
           ]
         : pixelAskLines(grid)),
-    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. ${spec.likeness === "concept" ? `${CONCEPT_DIRECTION} Match` : "Match the subject's identity to the subject references and"} the camera angle to the perspective sample.`,
+    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. ${match}`,
     ...(refs.composition !== undefined
       ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
       : []),

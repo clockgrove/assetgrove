@@ -28,11 +28,8 @@ async function world(t: TestContext) {
 
 test("spec accepts only exact or concept and preserves omission", () => {
   assert.deepEqual(CORE_SPEC_SCHEMA.parse(spec), spec);
-  for (const likeness of ["exact", "concept", "loose", null])
-    assert.equal(
-      CORE_SPEC_SCHEMA.safeParse({ ...spec, likeness }).success,
-      likeness === "exact" || likeness === "concept",
-    );
+  const valid = (likeness: unknown) => CORE_SPEC_SCHEMA.safeParse({ ...spec, likeness }).success;
+  assert.deepEqual(["exact", "concept", "loose", null].map(valid), [true, true, false, false]);
 });
 
 test("prompts preserve both original forms and direct a fresh concept in stage and plan", async (t) => {
