@@ -198,6 +198,7 @@ test("a two-cell route draws four pieces on exactly two sheets with a shared ref
   const runs = await Promise.all(
     JSON.parse(await readFile(batch, "utf8")).map(({ run }: { run: string }) => readRun(run)),
   );
+  for (const run of runs) assert.ok(run.candidates[0]!.provenance.prompt.includes("#eeeeee"));
   assert.deepEqual(
     runs.map((r) => r.candidates[0]!.provenance.requestIds[0]),
     ["scripted-image-0", "scripted-image-0", "scripted-image-1", "scripted-image-1"],

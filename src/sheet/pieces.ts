@@ -9,7 +9,9 @@ import { resampleTo } from "../image/resample.ts";
 import { provenanceOf, writeRun } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
-import { sha256 } from "../request.ts";
+import { nativeAlphaRoute } from "../image-output.ts";
+import { groundColour } from "../image/ground.ts";
+import { groundLine, sha256 } from "../request.ts";
 import type { WorkPlan } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
 import type {
@@ -73,6 +75,7 @@ export function sheetPrompt(
   wanted: AssetSpec[],
   reference: boolean,
   picked?: PickedPieces,
+  ground?: string,
 ) {
   const instructions = [
     ...(picked
@@ -89,10 +92,12 @@ export function sheetPrompt(
         ]
       : []),
   ];
+  const background = ground
+    ? `. ${groundLine(ground)}`
+    : " on a plain, flat, evenly lit pale grey (#e8e8e8) background.";
   const prompt = [
     style,
-    // Dark outlines must differ from the ground: a painter left to choose took the ink colour.
-    "Draw game pieces in one style on a plain, flat, evenly lit pale grey (#e8e8e8) background. Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. Leave a clear margin on every side. No text, labels, grid lines, shadows or scenery.",
+    `Draw game pieces in one style${background} Nothing on a piece fades into the background: show a light by brightening the piece itself, with no glow, halo or rays around it. Same camera, lighting and scale across states, including growth. Leave a clear margin on every side. No text, labels, grid lines, shadows or scenery.`,
     ...instructions,
     `Use exactly ${grid.columns} equal columns and ${grid.rows} equal rows. One piece per cell in reading order, leave all other cells blank.`,
     ...wanted.map((p, i) => `${i + 1}. ${pieceLine(p, bible)}`),
@@ -270,6 +275,10 @@ export async function drawPieces(request: Request) {
               .slice(0, capacity);
       if (!wanted.length) break;
       for (const p of wanted) attempted.add(p.assetId);
+      const identity = picked ? [picked.identity(wanted, grid)] : [];
+      const ground = nativeAlphaRoute(caller.route("sheet"))
+        ? undefined
+        : await groundColour(bible.value.palette, identity);
       const { prompt, layout } = sheetPrompt(
         request.style,
         grid,
@@ -277,11 +286,12 @@ export async function drawPieces(request: Request) {
         wanted,
         !!firstSheet,
         picked,
+        ground,
       );
       const seed = Number.parseInt(sha256(Buffer.from(prompt)).slice(0, 8), 16);
       const first = caller.records.length;
       const refs = [
-        ...(picked ? [picked.identity(wanted, grid)] : []),
+        ...identity,
         ...(picked?.palette ? [picked.palette] : []),
         ...(firstSheet ? [firstSheet] : []),
       ];

@@ -17,7 +17,13 @@ import { biblePalette, describedFeatures, loadBible, lockVersion, parseBible } f
 import { applyTextEdits, frontMatterEdits } from "./text-edit.ts";
 import { Budget } from "./budget.ts";
 import { Caller, collectCalls, concurrentCalls } from "./calls.ts";
-import { collectOutputMismatches, outputSettingsReason, thinkingLevelOf } from "./image-output.ts";
+import { groundColour } from "./image/ground.ts";
+import {
+  nativeAlphaRoute,
+  collectOutputMismatches,
+  outputSettingsReason,
+  thinkingLevelOf,
+} from "./image-output.ts";
 import { writeContactRows } from "./contact.ts";
 import { InputError, ProviderError } from "./errors.ts";
 import type { PlannedCall } from "./generators/generator.ts";
@@ -29,7 +35,7 @@ import { createRaster, decodeImage, encodeModelPng, encodePng } from "./image/ra
 import type { Raster } from "./image/raster.ts";
 import { writeAtomic } from "./library/write.ts";
 import type { ReferenceView } from "./model3d/views.ts";
-import { referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
+import { groundLine, referenceImageProblem, sha256, sniffMediaType } from "./request.ts";
 import {
   imageCallEstimateUsd,
   tierForecast,
@@ -255,7 +261,7 @@ export function turnaroundPrompt(
   candidate: number,
   count: number,
   photoCount: number,
-  options: { routeSize?: string; tiered?: boolean } = {},
+  options: { routeSize?: string; tiered?: boolean; ground?: string } = {},
 ): string {
   const entry = bible.subjects?.[subject];
   const description = entry?.description;
@@ -277,7 +283,7 @@ export function turnaroundPrompt(
     description ? `Subject: ${subject}, ${description}.` : `Subject: ${subject}.`,
     ...(kind === "character" ? [] : [`The subject is a ${kind}, not a character.`]),
     `Reference images 1 to ${photoCount} are photos of the subject. They may show it in a scene, among other things.`,
-    `Draw the ${subject} alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the ${subject}, on the plain background.`,
+    `Draw the ${subject} alone, isolated from the photos' scene: no other animals, no people, no other objects, no ground, no floor, no sky, no plants or surroundings. Only the ${subject}${options.ground ? "" : ", on the plain background"}.`,
     `Draw one sheet of ${grid}, holding ${views.length === 3 ? "three" : "four"} views of the subject in reading order (${order}): ${views.join(", ")}.${views.includes("side") ? " The side view shows the subject's own left side, in profile." : ""}`,
     ...(shape ? [`Each cell is ${shape}; fit the whole subject to that shape.`] : []),
     ...(geometry ? [geometry] : []),
@@ -287,7 +293,9 @@ export function turnaroundPrompt(
     ...(bible.notes ?? [])
       .filter((note) => !characterNotes.has(note))
       .map((note) => `Style note: ${note}`),
-    "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
+    options.ground
+      ? `${groundLine(options.ground)} Keep it identical across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.`
+      : "Plain flat uniform light background across the whole sheet, no grid lines, no borders, no text, no numbers, no shadow on the ground.",
     `Candidate ${candidate} of ${count}.`,
   ].join("\n");
 }
@@ -687,6 +695,9 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
     return record;
   }
   const rows: { number: number; images: Raster[] }[] = [];
+  const ground = nativeAlphaRoute(call.route(TURNAROUND_OPERATION))
+    ? undefined
+    : await groundColour(bible.palette, photos);
   const ran = await concurrentCalls(
     Array.from({ length: candidates }, (_, n) => async () => {
       const i = n + 1;
@@ -697,6 +708,7 @@ export async function runTurnaround(options: RunTurnaroundOptions): Promise<Turn
         ...(runRoutes[TURNAROUND_OPERATION]?.size !== undefined && {
           routeSize: runRoutes[TURNAROUND_OPERATION]?.size,
         }),
+        ...(ground && { ground }),
         tiered: runRoutes[TURNAROUND_OPERATION]?.imageModel !== undefined,
       });
       const seed = Number.parseInt(sha256(new TextEncoder().encode(prompt)).slice(0, 8), 16);
