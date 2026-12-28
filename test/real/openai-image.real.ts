@@ -29,6 +29,7 @@ for (const route of openaiStills) {
     );
     const { data } = decodeImage(image.bytes);
     assert.ok(data.some((v, i) => i % 4 === 3 && v === 0));
-    assert.ok(data.some((v, i) => i % 4 === 3 && v === 255));
+    // These models return a solid subject at 250 to 254. Staging makes it 255.
+    assert.ok(data.some((v, i) => i % 4 === 3 && v >= 250));
   });
 }
