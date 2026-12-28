@@ -1,7 +1,7 @@
 import { TRIPO_GAME, TRIPO_STANDARD, TRIPO_GAME_LIMIT, TRIPO_RIG } from "./tripo-models.ts";
 import { decodeAs } from "../image/decode.ts";
 import { encodePng } from "../image/raster.ts";
-import { ProviderError, retryAfterMs } from "../errors.ts";
+import { LocalJobRefusal, ProviderError, retryAfterMs } from "../errors.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { movingAnimations } from "../model3d/scene.ts";
 import { JOB_POLL, nextPollDelay, type PollSchedule } from "./poll.ts";
@@ -44,7 +44,7 @@ function tripoOptions(providerOptions: Record<string, Options> | undefined): Opt
 
 function fileType(mediaType: string): string {
   const type = FILE_TYPES[mediaType.toLowerCase()];
-  if (type === undefined) throw new ProviderError(`tripo: unsupported image type ${mediaType}`);
+  if (type === undefined) throw new LocalJobRefusal(`tripo: unsupported image type ${mediaType}`);
   return type;
 }
 
@@ -248,9 +248,8 @@ export class TripoProvider implements GenerationProvider {
       ((model === TRIPO_GAME && (limit < 48 || limit > TRIPO_GAME_LIMIT)) ||
         (model === TRIPO_STANDARD && limit > 2000000))
     )
-      throw new ProviderError(
+      throw new LocalJobRefusal(
         `tripo: face limit ${limit} is outside the supported range for ${model}`,
-        { status: 400 },
       );
     const common: Json = {
       model,
@@ -269,7 +268,7 @@ export class TripoProvider implements GenerationProvider {
       return this.#create("/generation/multiview-to-model", { inputs, ...common });
     }
     const image = front ?? request.views[0];
-    if (image === undefined) throw new ProviderError("tripo: no reference views given");
+    if (image === undefined) throw new LocalJobRefusal("tripo: no reference views given");
     return this.#create("/generation/image-to-model", {
       input: await this.#file(image),
       ...common,
@@ -294,7 +293,7 @@ export class TripoProvider implements GenerationProvider {
 
   #animateBody(request: AnimateRequest): Json {
     if (request.clips.length < 1 || request.clips.length > 5)
-      throw new ProviderError("tripo: retarget takes one to five clips", { status: 400 });
+      throw new LocalJobRefusal("tripo: retarget takes one to five clips");
     return {
       input: request.source,
       out_format: "glb",
@@ -341,7 +340,7 @@ export class TripoProvider implements GenerationProvider {
         bytes: encodePng(await decodeAs(image.bytes, "image/webp", "Tripo view")),
       };
     if (image.bytes.byteLength > 20 * 1024 * 1024)
-      throw new ProviderError("tripo: a view exceeds 20 MB", { status: 400 });
+      throw new LocalJobRefusal("tripo: a view exceeds 20 MB");
     const type = fileType(image.mediaType);
     const form = new FormData();
     form.append(

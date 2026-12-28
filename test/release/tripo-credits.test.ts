@@ -301,7 +301,7 @@ test("a legacy open Tripo job stops the run even under a different model key", a
   const { caller, fixture } = setup();
   const dir = runDir(),
     id = "r-0000000000000008";
-  new Journal(dir, id).writeJob({
+  new Journal(join(dir, id), id).writeJob({
     callKey: "a".repeat(64),
     provider: "tripo",
     operation: "model3d",
@@ -310,7 +310,8 @@ test("a legacy open Tripo job stops the run even under a different model key", a
     reservedUsd: 0.5,
     handle: "old-task",
   });
-  await assert.rejects(call(caller, dir, id, "lantern"), JobStoppedError);
+  for (const run of [id, "r-0000000000000009"])
+    await assert.rejects(call(caller, join(dir, run), run, "lantern"), JobStoppedError);
   assert.equal(fixture.calls.length, 0);
 });
 
@@ -367,4 +368,12 @@ test("Tripo reserves per clip and settles the batch at consumed credits", async 
   assert.equal(budget.spentUsd, 0.17);
   assert.equal(defaultRoutes.model3d.estimatedCostUsd, 0.5);
   assert.equal(defaultRoutes.rig3d.estimatedCostUsd, 0.25);
+});
+
+test("local Tripo refusals settle at zero without HTTP", async () => {
+  const { caller, fixture, ledger } = setup();
+  const generate = () => caller.model3d("model3d", "robot", [view], undefined, 2000001);
+  await assert.rejects(withRunScope({ clearance }, generate));
+  assert.equal(fixture.calls.length, 0);
+  assert.equal(settlesOf(ledger)[0].costUsd, 0);
 });

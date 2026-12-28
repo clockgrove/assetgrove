@@ -199,8 +199,9 @@ export const character3dGenerator: Generator = {
 
   planCandidate(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[] {
     const character = characterSpec(spec);
-    // The budgets of the spec's tier, refused before any spend when the profile lacks it.
-    const { budgets } = coreModelSettings(profile, spec);
+    // Validate the delivery tier, but plan the mesh at the same class budget as generate.
+    coreModelSettings(profile, spec);
+    const { budgets } = profileBudgets(profile, spec);
     const calls: PlannedCall[] = [];
     const add = (operation: string) => {
       const route = routes[operation];

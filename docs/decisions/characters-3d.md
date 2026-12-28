@@ -31,7 +31,7 @@ The package ships templates and gaits for four-legged characters in `rig/`. A pr
 
 ## Tripo rig and retarget versions
 
-Tripo v3 at `https://openapi.tripo3d.ai/v3` requires a generation model. P2 targets game meshes up to 50,000 triangles. Larger or unbounded calls use v3.5. Explicit settings pin the model. Planning and execution make the same choice so the journal and provenance identify the model sent. Open jobs from the old API stop for reconciliation because a changed model key could otherwise pay twice.
+Tripo v3 at `https://openapi.tripo3d.ai/v3` requires a generation model. P2 targets game meshes up to 50,000 triangles. Larger or unbounded calls use v3.5. Explicit settings pin the model. Character planning and generation use the profile class budget. A tier limits the delivered mesh. Local input refusals settle at zero because no task was submitted. Paid runs check sibling journals for open jobs from the old API because a changed model or estimate can move the request to a new run folder and pay twice.
 
 Bipeds use `v3.0-20260909` and quadrupeds `v2.5-20260210` for their respective preset libraries. Keep the Tripo skeleton names and +x forward convention. Retarget takes the rig as input without a model version or baking flag. We request one clip at a time to identify its moving take and match its joints by name. Only walk has a quadruped preset. Unsupported families remain missing.
 

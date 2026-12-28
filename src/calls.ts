@@ -17,7 +17,13 @@ import type { Reservation, SettleCeiling } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
-import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import {
+  ConcurrentStopError,
+  InputError,
+  JobStoppedError,
+  LocalJobRefusal,
+  ProviderError,
+} from "./errors.ts";
 import { leaving } from "./image/sent.ts";
 import { extensionModelReference } from "./extension/reference.ts";
 import { currentCommand, refuseLocal } from "./local-use.ts";
@@ -547,16 +553,7 @@ export class Caller {
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
     const journaling = journal !== undefined && callKey !== undefined;
-    // A changed default model changes the call key, so inspect all open jobs before paying again.
-    if (jobs.journalVersion && journal) {
-      const legacy = journal
-        .openJobs()
-        .find((j) => j.provider === call.provider && j.journalVersion !== jobs.journalVersion);
-      if (legacy)
-        throw new JobStoppedError(
-          `Stopped: ${call.provider} job ${legacy.handle ?? legacy.key} belongs to an older API and cannot resume on ${jobs.journalVersion}. Check its status and charge with the provider. No replacement was submitted.`,
-        );
-    }
+    if (jobs.journalVersion) journal?.checkJobVersion(call.provider, jobs.journalVersion);
     const runId = journal?.runId ?? `unjournaled-${randomUUID()}`;
     const save = async (entry: JobEntry): Promise<JobEntry> => {
       if (journaling) {
@@ -585,11 +582,10 @@ export class Caller {
       try {
         handle = await this.submitPaced(jobs, request, key, call.signal);
       } catch (error) {
-        if (refusedSubmit(error)) {
-          // The provider answered and refused it: no job was made. It may still bill a refusal,
-          // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
-          // limit), which did no work; the next attempt has a new key.
-          this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
+        if (error instanceof LocalJobRefusal || refusedSubmit(error)) {
+          // A provider can bill a refusal. Local checks and rate limits did no paid work.
+          const free = error instanceof LocalJobRefusal || rateLimited(error);
+          this.budget.settle(reserved, free ? 0 : reserved.amountUsd);
           await save({ ...intent, failed: true });
           throw providerError(operation, error);
         }
