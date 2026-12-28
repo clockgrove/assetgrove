@@ -1,5 +1,8 @@
 /** Tripo spend in credits: the replay, three tasks that consumed 390 credits in all. */
-import "../fixtures/env.ts";
+import { writeSettings } from "../fixtures/env.ts";
+import { loadSettings, SettingsError } from "../../src/settings.ts";
+import { JobStoppedError } from "../../src/errors.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +13,7 @@ import { Caller } from "../../src/calls.ts";
 import { TripoProvider } from "../../src/gateway/tripo.ts";
 import { tripoAdapter } from "../../src/providers/adapter.ts";
 import { resolveRoute } from "../../src/routes.ts";
-import type { Routes } from "../../src/routes.ts";
+
 import { Journal, withRunScope, type Clearance } from "../../src/runs/journal.ts";
 import { SpendLedger } from "../../src/spend.ts";
 import { compareReading } from "../../src/limits.ts";
@@ -42,6 +45,10 @@ function setup(options: Setup = {}) {
   const ledger =
     options.ledger ??
     SpendLedger.fromSettings({ stateDir, caps: { runUsd: 50, dailyUsd: 50, workItemUsd: 50 } });
+  const fixture = fake({
+    credits: options.credits ?? CREDITS,
+    ...(options.statuses !== undefined && { statuses: options.statuses }),
+  });
   const provider = new TripoProvider({
     apiKey: "tsk_test",
     billing: {
@@ -53,17 +60,14 @@ function setup(options: Setup = {}) {
       limit: { kind: "prepaid", usd: 100 },
     },
     ...(options.usdPerCredit !== undefined && { usdPerCredit: options.usdPerCredit }),
-    fetch: fake({
-      credits: options.credits ?? CREDITS,
-      ...(options.statuses !== undefined && { statuses: options.statuses }),
-    }).fetch,
+    fetch: fixture.fetch,
     sleep: async () => {},
     polling: { firstMs: 1, maxMs: 1 },
   });
   const budget = new Budget(50, ledger);
   const route = resolveRoute(
     {
-      routes: { model3d: { provider: "tripo", model: "tripo/v2.5-20250123", estimatedCostUsd: 2 } },
+      routes: { model3d: { provider: "tripo", model: "tripo/v3.5-20261108", estimatedCostUsd: 2 } },
       roles: {},
     },
     "model3d",
@@ -73,9 +77,9 @@ function setup(options: Setup = {}) {
     provider,
     providerName: "tripo",
     budget,
-    routes: { model3d: route } as unknown as Routes,
+    routes: { ...defaultRoutes, model3d: route },
   });
-  return { ledger, budget, caller };
+  return { ledger, budget, caller, fixture, provider };
 }
 
 const clearance = { digest: "d", record: {} } as unknown as Clearance;
@@ -243,7 +247,7 @@ test("a journaled Tripo call keeps its credits and estimate in the resumed run, 
   assert.deepEqual(run.credits, resumed.budget.credits());
 });
 
-test("a Tripo task that reports no consumed_credit keeps its estimate mark and counts it as uncounted", async () => {
+test("a Tripo task that reports no credits_consumed keeps its estimate mark and counts it as uncounted", async () => {
   const { ledger, budget, caller } = setup({ credits: [undefined] });
   const record = await call(caller, runDir(), "r-0000000000000001", "lantern");
   assert.equal(record.credits, null);
@@ -291,4 +295,72 @@ test("priced and estimated Tripo spend stay apart when a rate is set mid-window"
   assert.equal(rated!.credits, 130);
   assert.ok(Math.abs(rated!.usd - 1.3) < 1e-9);
   assert.deepEqual(estimate, { provider: "tripo", credits: 150, usd: 2, estimated: true });
+});
+
+test("a legacy open Tripo job stops the run even under a different model key", async () => {
+  const { caller, fixture } = setup();
+  const dir = runDir(),
+    id = "r-0000000000000008";
+  new Journal(dir, id).writeJob({
+    callKey: "a".repeat(64),
+    provider: "tripo",
+    operation: "model3d",
+    attempt: 1,
+    key: "old",
+    reservedUsd: 0.5,
+    handle: "old-task",
+  });
+  await assert.rejects(call(caller, dir, id, "lantern"), JobStoppedError);
+  assert.equal(fixture.calls.length, 0);
+});
+
+test("Tripo generation selects the planned model at the triangle boundary and respects pins", async () => {
+  const { provider, fixture, budget } = setup();
+  for (const [triangles, pin, expected] of [
+    [49999, undefined, "P2-20260801"],
+    [50000, undefined, "P2-20260801"],
+    [50001, undefined, "v3.5-20261108"],
+    [undefined, undefined, "v3.5-20261108"],
+    [50000, "v3.5-20261108", "v3.5-20261108"],
+    [undefined, "P2-20260801", "P2-20260801"],
+  ] as const) {
+    const route = resolveRoute(
+      { roles: {}, routes: pin ? { model3d: { provider: "tripo", model: "tripo/" + pin } } : {} },
+      "model3d",
+      [{ id: "tripo", adapter: tripoAdapter }],
+    );
+    const caller = new Caller({
+      provider,
+      providerName: "tripo",
+      budget,
+      routes: { ...defaultRoutes, model3d: route },
+    });
+    await caller.model3d("model3d", "robot", [view], undefined, triangles);
+    assert.equal(caller.records[0]?.model, "tripo/" + expected);
+    assert.equal(
+      (fixture.calls.findLast((c) => c.url.includes("/generation/"))?.body as { model: string })
+        .model,
+      expected,
+    );
+  }
+});
+
+test("retired Tripo settings fail while loading either override section", () => {
+  for (const section of ["routes", "roles"]) {
+    writeSettings({
+      providers: { custom: { adapter: "tripo" } },
+      [section]: { model3d: { provider: "custom", model: "tripo/v2.5-20250123" } },
+    });
+    assert.throws(() => loadSettings(), SettingsError);
+  }
+});
+
+test("Tripo reserves per clip and settles the batch at consumed credits", async (t) => {
+  const { caller, budget } = setup({ usdPerCredit: 0.01, credits: [17] });
+  const reserve = t.mock.method(budget, "reserve");
+  await caller.clips3d("clips3d", "rig", ["preset:idle", "preset:walk"]);
+  assert.equal(reserve.mock.calls[0]?.arguments[0], 0.2);
+  assert.equal(budget.spentUsd, 0.17);
+  assert.equal(defaultRoutes.model3d.estimatedCostUsd, 0.5);
+  assert.equal(defaultRoutes.rig3d.estimatedCostUsd, 0.25);
 });

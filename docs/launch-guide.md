@@ -196,7 +196,7 @@ A route is the provider and model that serves one operation (`still`, `edit`, `v
 | Vercel AI Gateway (`vercel-ai-gateway`)       | `ai-gateway.vercel.sh`, then the model's vendor (`openai` for `openai/gpt-image-2`; `init` names it) |
 | OpenAI or Anthropic direct                    | `api.openai.com` or `api.anthropic.com`                                                              |
 | Stability or ElevenLabs                       | `api.stability.ai` or `api.elevenlabs.io`                                                            |
-| Tripo (3D)                                    | `api.tripo3d.ai`                                                                                     |
+| Tripo (3D)                                    | `openapi.tripo3d.ai`                                                                                     |
 | `openai-compatible` at a loopback `baseURL`   | Your own machine. With `"free": true` it is never billed ([models.md](models.md#local-only-recipe))  |
 | `openai-compatible` at another `baseURL`      | The host you name                                                                                    |
 | A pack's adapter, such as `local-style:image` | The endpoint its settings name; `local-style` takes loopback only ([local-style.md](local-style.md)) |

@@ -687,6 +687,16 @@ function checkProviders(file: SettingsFile, path: string): void {
           `${path}: ${section}.${entry} names provider "${value.provider}", which is not in providers.`,
         );
       }
+      const tripo = value.providerOptions?.["tripo"];
+      if (
+        (providers[value.provider]?.adapter ?? value.provider) === "tripo" &&
+        [value.model, tripo?.["modelVersion"]].some(
+          (model) => typeof model === "string" && model.replace(/^tripo\//, "") === "v2.5-20250123",
+        )
+      )
+        throw new SettingsError(
+          `${path}: ${section}.${entry} names a retired Tripo model. Choose tripo/P2-20260801 or tripo/v3.5-20261108.`,
+        );
       const problems = value.outputGrant !== undefined ? grantProblems(value.outputGrant) : [];
       if (problems.length > 0) {
         throw new SettingsError(

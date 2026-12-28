@@ -56,7 +56,7 @@ import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
-import { OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
+import { meshRoute, OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 import { opaqueRoute } from "./full-frame.ts";
@@ -209,7 +209,11 @@ export class Caller {
         );
       this.plannedCalls.set(operation, remaining - 1);
     }
-    const route = this.route(operation);
+    const base = this.route(operation);
+    const route =
+      kind === "model" ? meshRoute(base, parameters["maxTriangles"] as number | undefined) : base;
+    if (kind === "animate" && route.perClip && Array.isArray(parameters["clips"]))
+      forecastUsd = route.estimatedCostUsd * parameters["clips"].length;
     if (
       (kind === "image" || kind === "model" || kind === "audio" || kind === "video") &&
       this.provider instanceof ProviderSet
@@ -543,6 +547,16 @@ export class Caller {
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
     const journaling = journal !== undefined && callKey !== undefined;
+    // A changed default model changes the call key, so inspect all open jobs before paying again.
+    if (jobs.journalVersion && journal) {
+      const legacy = journal
+        .openJobs()
+        .find((j) => j.provider === call.provider && j.journalVersion !== jobs.journalVersion);
+      if (legacy)
+        throw new JobStoppedError(
+          `Stopped: ${call.provider} job ${legacy.handle ?? legacy.key} belongs to an older API and cannot resume on ${jobs.journalVersion}. Check its status and charge with the provider. No replacement was submitted.`,
+        );
+    }
     const runId = journal?.runId ?? `unjournaled-${randomUUID()}`;
     const save = async (entry: JobEntry): Promise<JobEntry> => {
       if (journaling) {
@@ -561,6 +575,7 @@ export class Caller {
         callKey: callKey ?? "",
         operation,
         provider: call.provider,
+        ...(jobs.journalVersion && { journalVersion: jobs.journalVersion }),
         attempt,
         key,
         ...(reserved.ledgerId !== undefined && { reservationId: reserved.ledgerId }),

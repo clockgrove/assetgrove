@@ -29,7 +29,7 @@ import { createRaster, decodeImage, encodeReferencePng } from "../image/raster.t
 import type { Raster } from "../image/raster.ts";
 import { sha256, subjectOf, withNote } from "../request.ts";
 import { MODEL3D_FACING_OPERATION, REFERENCE_VIEW_OPERATION } from "../routes.ts";
-import type { Routes } from "../routes.ts";
+import { meshRoute, type Routes } from "../routes.ts";
 import type { AssetSpec, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { coreModelChecks, coreModelSettings } from "./core-checks.ts";
 import { facingArtifact, judgePropFacing } from "./facing.ts";
@@ -205,12 +205,13 @@ export const prop3dGenerator: Generator = {
   planCandidate(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[] {
     propSpec(spec);
     // The budgets of the spec's tier under its class, refused before any spend when undeclared.
-    coreModelSettings(profile, spec);
+    const { budgets } = coreModelSettings(profile, spec);
     const calls: PlannedCall[] = [];
     const add = (operation: string) => {
       const route = routes[operation];
       if (!route) throw new InputError(`no model route for operation "${operation}"`);
-      calls.push({ operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd });
+      const selected = operation === MODEL_OPERATION ? meshRoute(route, budgets.triangles) : route;
+      calls.push({ operation, model: selected.model, estimatedCostUsd: selected.estimatedCostUsd });
     };
     add(MODEL_OPERATION);
     add(MODEL3D_FACING_OPERATION);

@@ -30,7 +30,7 @@ import {
   MODEL3D_FACING_OPERATION,
   REFERENCE_VIEW_OPERATION,
 } from "../routes.ts";
-import type { Routes } from "../routes.ts";
+import { meshRoute, type Routes } from "../routes.ts";
 import type { AssetSpec, LoadedReference, Reason, StyleBible, TargetProfile } from "../types.ts";
 import { ClipMapCache, familiesToMap, clipPlan, resolveClipPlan } from "./clip-map.ts";
 import { facingArtifact, judgeFacing } from "./facing.ts";
@@ -200,12 +200,13 @@ export const character3dGenerator: Generator = {
   planCandidate(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[] {
     const character = characterSpec(spec);
     // The budgets of the spec's tier, refused before any spend when the profile lacks it.
-    coreModelSettings(profile, spec);
+    const { budgets } = coreModelSettings(profile, spec);
     const calls: PlannedCall[] = [];
     const add = (operation: string) => {
       const route = routes[operation];
       if (!route) throw new InputError(`no model route for operation "${operation}"`);
-      calls.push({ operation, model: route.model, estimatedCostUsd: route.estimatedCostUsd });
+      const selected = operation === MODEL_OPERATION ? meshRoute(route, budgets.triangles) : route;
+      calls.push({ operation, model: selected.model, estimatedCostUsd: selected.estimatedCostUsd });
     };
     add(MODEL_OPERATION);
     // Which way the returned mesh faces is judged before it is rigged.

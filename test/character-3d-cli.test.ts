@@ -555,7 +555,7 @@ test("stage writes rigged candidates with clips, renders and per-candidate QA; p
   assert.match(provenance.outputGrant.license, /LicenseRef-tripo-paid/);
   assert.equal(provenance.outputGrant.relabel, true);
   assert.ok(provenance.requestIds.length >= 4);
-  assert.ok(provenance.models.includes("tripo/v2.5-20250123"));
+  assert.ok(provenance.models.includes("tripo/P2-20260801"));
 });
 
 test("a family with no library clip is reported missing and the candidate is kept", async () => {

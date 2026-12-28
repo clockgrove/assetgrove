@@ -93,6 +93,7 @@ export interface RealBudget {
     forecastUsd: number,
     what: string,
     routes?: Routes,
+    capUsd?: number,
   ): { caller: Caller; budget: Budget };
   /** Runs `body` with the clearance of a headless spend confirmation: a paid call needs one. */
   cleared<T>(what: string, body: () => Promise<T>): Promise<T>;
@@ -113,7 +114,7 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
     headless: { operator: `real-checks:${leg}` },
     providers: {
       "vercel-ai-gateway": { limit },
-      tripo: { limit },
+      tripo: { limit, usdPerCredit: 0.01 },
       ...options.providers,
     },
   };
@@ -157,8 +158,12 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
         body,
       );
     },
-    caller(configured, forecastUsd, what, routes = defaultRoutes) {
-      const budget = begin(forecastUsd, what, configured);
+    caller(configured, forecastUsd, what, routes = defaultRoutes, capUsd = RUN_USD) {
+      const budget = new Budget(
+        Math.min(runLeftUsd(), capUsd),
+        ledgerFor(ledger, configured.provider, undefined),
+      );
+      budget.check(forecastUsd, what);
       const caller = new Caller({
         provider: configured.provider,
         providerName: configured.id,

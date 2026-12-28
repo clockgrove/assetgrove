@@ -383,6 +383,9 @@ export const tripoAdapter: ProviderAdapter = {
   endpointFromSettings: false,
   keyAttachable: true,
   defaultRoutes: TRIPO_DEFAULT_ROUTES,
+  modelRoutes: {
+    "tripo/P2-20260801": { ...TRIPO_DEFAULT_ROUTES["model3d"]!, model: "tripo/P2-20260801" },
+  },
   create: (c) =>
     new TripoProvider({
       apiKey: c.apiKey,

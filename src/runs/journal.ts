@@ -66,6 +66,8 @@ export interface JournalEntry {
  * It is removed once the call's answer is journaled.
  */
 export interface JobEntry {
+  /** Provider API generation needed to resume this job. */
+  journalVersion?: string;
   callKey: string;
   operation: string;
   provider: string;

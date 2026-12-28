@@ -1,3 +1,5 @@
+import { decodeAs } from "../image/decode.ts";
+import { encodePng } from "../image/raster.ts";
 import { ProviderError, retryAfterMs } from "../errors.ts";
 import { parseGlb } from "../model3d/glb.ts";
 import { movingAnimations } from "../model3d/scene.ts";
@@ -19,7 +21,7 @@ import type {
 } from "./provider.ts";
 
 /** Tripo's fixed endpoint; settings never move it. */
-export const TRIPO_BASE_URL = "https://api.tripo3d.ai/v2/openapi";
+export const TRIPO_BASE_URL = "https://openapi.tripo3d.ai/v3";
 /**
  * The hosts Tripo's task output URLs (the model to download) have been seen on, beside the API:
  * the signed links carry no key. Tripo documents no list; a download from a host not named here
@@ -30,7 +32,6 @@ const FILE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
-  "image/webp": "webp",
 };
 
 type Json = Record<string, unknown>;
@@ -115,7 +116,7 @@ export class TripoProvider implements GenerationProvider {
 
   /** The account's credit balance; spends nothing. */
   async balance(): Promise<number> {
-    const data = await this.#call("balance", "GET", "/user/balance");
+    const data = await this.#call("balance", "GET", "/account/balance");
     const balance = data["balance"];
     if (typeof balance !== "number") throw new ProviderError("tripo balance: no balance returned");
     return balance;
@@ -143,13 +144,13 @@ export class TripoProvider implements GenerationProvider {
   async callCost(taskId: string): Promise<number | null | undefined> {
     let task: Json;
     try {
-      task = await this.#call("task", "GET", `/task/${encodeURIComponent(taskId)}`);
+      task = await this.#call("task", "GET", `/tasks/${encodeURIComponent(taskId)}`);
     } catch (error) {
       if (rejectsTask(error)) return null;
       throw error;
     }
     const status = task["status"];
-    const credits = task["consumed_credit"];
+    const credits = task["credits_consumed"];
     if (status === "queued" || status === "running" || status === "unknown") return undefined;
     if (typeof credits !== "number") return status === "success" ? undefined : null;
     if (credits === 0) return 0;
@@ -164,13 +165,13 @@ export class TripoProvider implements GenerationProvider {
   async callCredits(taskId: string): Promise<number | null | undefined> {
     let task: Json;
     try {
-      task = await this.#call("task", "GET", `/task/${encodeURIComponent(taskId)}`);
+      task = await this.#call("task", "GET", `/tasks/${encodeURIComponent(taskId)}`);
     } catch (error) {
       if (rejectsTask(error)) return null;
       throw error;
     }
     const status = task["status"];
-    const credits = task["consumed_credit"];
+    const credits = task["credits_consumed"];
     if (status === "queued" || status === "running" || status === "unknown") return undefined;
     if (typeof credits !== "number") return status === "success" ? undefined : null;
     return credits;
@@ -183,19 +184,22 @@ export class TripoProvider implements GenerationProvider {
    */
   readonly jobs: ProviderJobs = {
     model: {
+      journalVersion: "tripo-v3",
       // The key is unused: Tripo has nowhere to put it.
-      submit: async (request) => this.#create(await this.#modelBody(request)),
+      submit: async (request) => this.#generate(request),
       status: (handle) => this.#status(handle),
       result: async (handle, request) =>
         this.#modelResult(await this.#successful("model", handle), request),
     },
     rig: {
-      submit: (request) => this.#create(this.#rigBody(request)),
+      journalVersion: "tripo-v3",
+      submit: (request) => this.#create("/animations/rig", this.#rigBody(request)),
       status: (handle) => this.#status(handle),
       result: async (handle) => this.#rigResult(await this.#successful("rig", handle)),
     },
     animate: {
-      submit: (request) => this.#create(this.#animateBody(request)),
+      journalVersion: "tripo-v3",
+      submit: (request) => this.#create("/animations/retarget", this.#animateBody(request)),
       status: (handle) => this.#status(handle),
       result: async (handle, request) =>
         this.#animateResult(await this.#successful("animate", handle), request),
@@ -203,28 +207,45 @@ export class TripoProvider implements GenerationProvider {
   };
 
   async generateModel(request: ModelRequest): Promise<ModelResult> {
-    const task = await this.#await(await this.#create(await this.#modelBody(request)), "model");
+    const task = await this.#await(await this.#generate(request), "model");
     return this.#modelResult(task, request);
   }
 
   async rigModel(request: RigRequest): Promise<ModelResult> {
-    const task = await this.#await(await this.#create(this.#rigBody(request)), "rig");
+    const task = await this.#await(
+      await this.#create("/animations/rig", this.#rigBody(request)),
+      "rig",
+    );
     return this.#rigResult(task);
   }
 
   async animateModel(request: AnimateRequest): Promise<ModelResult> {
-    const task = await this.#await(await this.#create(this.#animateBody(request)), "animate");
+    const task = await this.#await(
+      await this.#create("/animations/retarget", this.#animateBody(request)),
+      "animate",
+    );
     return this.#animateResult(task, request);
   }
 
-  async #modelBody(request: ModelRequest): Promise<Json> {
+  async #generate(request: ModelRequest): Promise<string> {
     const opts = tripoOptions(request.providerOptions);
     const byView = new Map<string, ImageInput>();
     for (const v of request.views) if (!byView.has(v.view)) byView.set(v.view, v);
     const front = byView.get("front");
     const multi = front !== undefined && ["left", "back", "right"].some((v) => byView.has(v));
+    const model = opts["modelVersion"] ?? request.model.replace(/^tripo\//, "");
+    const limit = request.maxTriangles;
+    if (
+      limit !== undefined &&
+      ((model === "P2-20260801" && (limit < 48 || limit > 50000)) ||
+        (model === "v3.5-20261108" && limit > 2000000))
+    )
+      throw new ProviderError(
+        `tripo: face limit ${limit} is outside the supported range for ${model}`,
+        { status: 400 },
+      );
     const common: Json = {
-      ...(opts["modelVersion"] !== undefined && { model_version: opts["modelVersion"] }),
+      model,
       ...(opts["texture"] !== undefined && { texture: opts["texture"] }),
       ...(opts["pbr"] !== undefined && { pbr: opts["pbr"] }),
       ...(request.seed !== undefined && { model_seed: request.seed }),
@@ -232,43 +253,45 @@ export class TripoProvider implements GenerationProvider {
       ...(request.maxTriangles !== undefined && { face_limit: request.maxTriangles }),
     };
     if (multi) {
-      const files: Json[] = [];
+      const inputs: Json[] = [];
       for (const name of ["front", "left", "back", "right"]) {
         const image = byView.get(name);
-        files.push(image === undefined ? {} : await this.#file(image));
+        if (image) inputs.push({ [name]: await this.#file(image) });
       }
-      return { type: "multiview_to_model", files, ...common };
+      return this.#create("/generation/multiview-to-model", { inputs, ...common });
     }
     const image = front ?? request.views[0];
     if (image === undefined) throw new ProviderError("tripo: no reference views given");
-    return { type: "image_to_model", file: await this.#file(image), ...common };
+    return this.#create("/generation/image-to-model", {
+      input: await this.#file(image),
+      ...common,
+    });
   }
 
   /** `rigVersions` (rig type → rigger version) chooses the version by rig type; else `modelVersion`. */
   #rigBody(request: RigRequest): Json {
     const opts = tripoOptions(request.providerOptions);
     const byType = isRecord(opts["rigVersions"]) ? opts["rigVersions"][request.rigType] : undefined;
-    const version = byType ?? opts["modelVersion"];
     return {
-      type: "animate_rig",
-      original_model_task_id: request.source,
+      input: request.source,
+      model:
+        byType ??
+        opts["modelVersion"] ??
+        (request.rigType === "quadruped" ? "v2.5-20260210" : "v3.0-20260909"),
       out_format: "glb",
       rig_type: request.rigType,
-      ...(opts["spec"] !== undefined && { spec: opts["spec"] }),
-      ...(version !== undefined && { model_version: version }),
+      spec: opts["spec"] ?? "tripo",
     };
   }
 
   #animateBody(request: AnimateRequest): Json {
-    const opts = tripoOptions(request.providerOptions);
+    if (request.clips.length < 1 || request.clips.length > 5)
+      throw new ProviderError("tripo: retarget takes one to five clips", { status: 400 });
     return {
-      type: "animate_retarget",
-      original_model_task_id: request.source,
+      input: request.source,
       out_format: "glb",
       animations: request.clips,
-      bake_animation: true,
       export_with_geometry: true,
-      ...(opts["modelVersion"] !== undefined && { model_version: opts["modelVersion"] }),
     };
   }
 
@@ -303,7 +326,14 @@ export class TripoProvider implements GenerationProvider {
     return credits !== null && rate !== undefined ? { costUsd: credits * rate } : {};
   }
 
-  async #file(image: ImageInput): Promise<Json> {
+  async #file(image: ImageInput): Promise<string> {
+    if (image.mediaType.toLowerCase() === "image/webp")
+      image = {
+        mediaType: "image/png",
+        bytes: encodePng(await decodeAs(image.bytes, "image/webp", "Tripo view")),
+      };
+    if (image.bytes.byteLength > 20 * 1024 * 1024)
+      throw new ProviderError("tripo: a view exceeds 20 MB", { status: 400 });
     const type = fileType(image.mediaType);
     const form = new FormData();
     form.append(
@@ -311,10 +341,10 @@ export class TripoProvider implements GenerationProvider {
       new Blob([image.bytes as Uint8Array<ArrayBuffer>], { type: image.mediaType }),
       `view.${type}`,
     );
-    const data = await this.#call("upload", "POST", "/upload/sts", form);
-    const token = data["image_token"];
-    if (typeof token !== "string") throw new ProviderError("tripo upload: no image token returned");
-    return { type, file_token: token };
+    const data = await this.#call("upload", "POST", "/files", form);
+    const token = data["file_token"];
+    if (typeof token !== "string") throw new ProviderError("tripo upload: no file token returned");
+    return token;
   }
 
   async #call(label: string, method: string, path: string, body?: FormData | Json): Promise<Json> {
@@ -349,9 +379,11 @@ export class TripoProvider implements GenerationProvider {
     const code = json["code"];
     if (code !== 0) {
       // Only the provider's message, the status and its code; never the rest of the body.
-      const message = typeof json["message"] === "string" ? json["message"] : "request failed";
+      const message =
+        guidance(code) ??
+        (typeof json["message"] === "string" ? json["message"] : "request failed");
       const text = `tripo ${label}: ${message} (HTTP ${response.status}, code ${String(code)})`;
-      if (isQuotaRefusal({ message, status: response.status }))
+      if (code === 2010 || isQuotaRefusal({ message, status: response.status }))
         throw new ProviderQuotaError(`refused: ${text}`, response.status, String(code));
       // A 429 (code 2000: the task category's concurrency is full) says when to try again.
       const wait = retryAfterMs(response.headers.get("retry-after"));
@@ -365,16 +397,20 @@ export class TripoProvider implements GenerationProvider {
   }
 
   /** Creates a task and returns its ID. */
-  async #create(body: Json): Promise<string> {
-    const type = String(body["type"]);
-    const created = await this.#call(type, "POST", "/task", body);
+  async #create(path: string, body: Json): Promise<string> {
+    const created = await this.#call(path, "POST", path, body);
     const taskId = created["task_id"];
-    if (typeof taskId !== "string") throw new ProviderError(`tripo ${type}: no task id returned`);
+    if (typeof taskId !== "string") throw new ProviderError(`tripo ${path}: no task id returned`);
     return taskId;
   }
 
-  #readTask(taskId: string): Promise<Json> {
-    return this.#call("task", "GET", `/task/${encodeURIComponent(taskId)}`);
+  async #readTask(taskId: string): Promise<Json> {
+    const task = await this.#call("task", "GET", `/tasks/${encodeURIComponent(taskId)}`);
+    const code = task["files_expired"] === true ? 2006 : task["error_code"];
+    const advice = guidance(code);
+    if (advice)
+      throw new ProviderError(`tripo task ${taskId}: ${advice}`, { providerCode: String(code) });
+    return task;
   }
 
   async #status(taskId: string): Promise<JobStatus> {
@@ -422,10 +458,8 @@ export class TripoProvider implements GenerationProvider {
   async #finish(type: string, task: Json): Promise<ModelResult & { credits: number | null }> {
     const taskId = String(task["task_id"]);
     const output = isRecord(task["output"]) ? task["output"] : {};
-    const url = ["model", "pbr_model", "base_model"]
-      .map((k) => output[k])
-      .find((v): v is string => typeof v === "string" && v !== "");
-    if (url === undefined)
+    const url = output["model_url"];
+    if (typeof url !== "string" || !url)
       throw new ProviderError(`tripo ${type}: task ${taskId} has no model output`);
     // The model is served from Tripo's storage, not the API host: name the host, which a sandbox
     // or a cloud environment's network access has to allow.
@@ -435,9 +469,11 @@ export class TripoProvider implements GenerationProvider {
     } catch {
       throw new ProviderError(`tripo ${type}: task ${taskId} has no valid model URL`);
     }
+    if (!this.billing.hosts.includes(host))
+      throw new ProviderError(`tripo: undeclared download host ${host}`);
     let response: Response;
     try {
-      response = await this.#fetch(url);
+      response = await this.#fetch(url, { redirect: "error" });
     } catch (error) {
       throw new ProviderError(`tripo ${type}: model download from ${host} failed`, {
         cause: error,
@@ -452,7 +488,7 @@ export class TripoProvider implements GenerationProvider {
     if (new TextDecoder().decode(glb.subarray(0, 4)) !== "glTF") {
       throw new ProviderError(`tripo ${type}: downloaded model is not a binary glTF`);
     }
-    const credits = task["consumed_credit"];
+    const credits = task["credits_consumed"];
     return {
       handle: taskId,
       glb,
@@ -461,6 +497,13 @@ export class TripoProvider implements GenerationProvider {
       credits: typeof credits === "number" ? credits : null,
     };
   }
+}
+
+function guidance(code: unknown): string | undefined {
+  if (code === 2006)
+    return "The source task is invalid or its files have expired. Make the model again.";
+  if (code === 2015) return "This model version was retired. Choose a current model.";
+  return undefined;
 }
 
 /** Tripo's task status as a job status: anything but queued, running, success or unknown ended badly. */

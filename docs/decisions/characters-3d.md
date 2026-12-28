@@ -31,11 +31,11 @@ The package ships templates and gaits for four-legged characters in `rig/`. A pr
 
 ## Tripo rig and retarget versions
 
-Tripo runs a rig asked for as `v2.0-20250506` as `v2.5-20260210`, and its retarget of humanoid presets fails on that rig with error_code 1004. Tripo's Python SDK API reference (`docs/API.md`, "rig / rig_model") lists the rig versions and which presets retarget onto which. Humanoid presets go onto a `v1.0-20240301` (biped only) or `v3.0-20260909` rig. Quadruped presets go only onto `v2.5-20260210`. A rig sent with no `model_version` runs as `v1.0-20240301`.
+Tripo v3 at `https://openapi.tripo3d.ai/v3` requires a generation model. P2 targets game meshes up to 50,000 triangles. Larger or unbounded calls use v3.5. Explicit settings pin the model. Planning and execution make the same choice so the journal and provenance identify the model sent. Open jobs from the old API stop for reconciliation because a changed model key could otherwise pay twice.
 
-- **Pins.** `rig3d` picks the rigger version by rig type (`providerOptions.tripo.rigVersions`): biped `v1.0-20240301`, quadruped `v2.5-20260210` (the v1 rigger refuses quadrupeds). `clips3d` sends `model_version` `v2.5-20260210`. Both routes' `providerOptions` are in every call record's `parameters`.
-- **Measured** on a neutral synthetic biped with an operator run (`TRIPO_API_KEY`): `preset:walk` retargeted onto a `v1.0-20240301` rig and failed 1004 on every `v2.5-20260210` rig. A quadruped retarget and `v3.0-20260909` are not measured.
-- **A failed task costs nothing:** every failed retarget reported `consumed_credit` 0, so a failed job its provider prices at $0 settles at $0 and releases its reservation.
+Bipeds use `v3.0-20260909` and quadrupeds `v2.5-20260210` for their respective preset libraries. Keep the Tripo skeleton names and +x forward convention. Retarget takes the rig as input without a model version or baking flag. We request one clip at a time to identify its moving take and match its joints by name. Only walk has a quadruped preset. Unsupported families remain missing.
+
+Each clip reserves ten credits. Only terminal tasks settle from `credits_consumed` because running tasks can show reservations. Keep the existing fetch and FormData implementation for the supplied v3 API. Tripo's Python SDK cannot run in the Node adapter and no installed client exposes these endpoints. WebP views use the existing libwebp decoder and pngjs encoder.
 
 ## Copying a retargeted clip onto the base model is hand-written
 

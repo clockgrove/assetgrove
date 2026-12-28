@@ -246,7 +246,7 @@ test("each live file's reservations fit its share of one funded run", () => {
   const files: Record<string, [share: number, forecast: number]> = {
     animation: [0.46, ANIMATION_QA_CAP + cost(d.edit, d["fix-scale"]!, d["motion-template"]!)],
     audit: [0.1, 3 * cost(d.vision, d.identity)],
-    "character-3d-tripo": [0, 0],
+    "character-3d-tripo": [1, cost(d.model3d, d.rig3d, d.clips3d, d.clips3d)],
     gateway: [0.06, cost(fluxStill, d.vision)],
     "gemini-image": [0.86, cost(...geminiRows.map((r) => r.route))],
     identity: [0.01, cost(d.identity)],
@@ -267,10 +267,13 @@ test("each live file's reservations fit its share of one funded run", () => {
   );
   const expected = Object.keys(files).map((f) => f + ".real.ts");
   assert.deepEqual(live.sort(), expected.sort());
-  let total = 0;
+  let gateway = 0,
+    tripo = 0;
   for (const [file, [share, forecast]] of Object.entries(files)) {
     assert.ok(forecast <= share, `${file}: $${forecast} exceeds $${share}`);
-    total += share;
+    // The paid Tripo case runs only without a gateway key. These two checks require one.
+    if (file !== "character-3d-tripo") gateway += share;
+    if (file !== "gemini-image" && file !== "qa-stability") tripo += share;
   }
-  assert.ok(total <= RUN_USD && RUN_USD <= Math.min(SHARES.ci, SHARES.local));
+  assert.ok(Math.max(gateway, tripo) <= RUN_USD && RUN_USD <= Math.min(SHARES.ci, SHARES.local));
 });

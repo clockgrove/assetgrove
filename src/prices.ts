@@ -82,6 +82,7 @@ function qualityOf(route: Route): string | null {
 function unitOf(operation: string, route: Route): string {
   const role = roleOf(operation);
   if (role === "image" || role === "edit") return route.size ? `${route.size} image` : "image";
+  if (route.perClip) return "clip";
   if (operation === AUDIO_OPERATION) return "generation";
   if (operation === VIDEO_OPERATION) return "clip";
   return "call";
@@ -159,6 +160,8 @@ export function defaultRoutePrices(): RoutePrice[] {
         price.callsPerRun = calls.length;
         price.runUsd = usd(calls.reduce((sum, c) => sum + c.estimatedCostUsd, 0));
       }
+      if (route.smallMesh)
+        prices.push(routePrice(operation, adapter.id, { ...route, model: route.smallMesh.model }));
       prices.push(price);
     }
   }
