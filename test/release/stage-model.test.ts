@@ -10,13 +10,15 @@ import { connectMcp } from "../../src/testing/mcp.ts";
 import { gitTarget } from "../fixtures/git.ts";
 import { configureStill } from "../fixtures/library-stage.ts";
 import { cli } from "../../src/testing/cli.ts";
+import { GATEWAY_MODEL_ROUTES } from "../../src/routes.ts";
+import { requestedOutput } from "../../src/image-output.ts";
 import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import type { RunRecord } from "../../src/loop.ts";
 
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
 approve(script);
 const pro = "google/gemini-3-pro-image";
-const gpt = "openai/gpt-image-2";
+const gpt = "openai/gpt-image-2.6-sunburst";
 
 async function fixture() {
   const world = await syntheticWorld();
@@ -100,8 +102,13 @@ test("the requested model uses its own prices and options without changing setti
     JSON.parse(text).jobs.find((j: { operation: string }) => j.operation === "still");
   const job = image(override.stdout);
   assert.equal(job.model, gpt);
-  assert.equal(job.providerOptions.openai.quality, "high");
-  assert.ok(job.estimatedCostUsd > 0 && job.estimatedCostUsd < 1);
+  assert.deepEqual(job.providerOptions.openai, { quality: "high", output_format: "png" });
+  assert.deepEqual(requestedOutput(GATEWAY_MODEL_ROUTES[gpt]!), {
+    size: "1024x1024",
+    quality: "high",
+    outputFormat: "png",
+  });
+  assert.equal(job.estimatedCostUsd, (8192 * 5 + 16 * 1600 * 8 + 1756 * 30) / 1e6);
   const normal = await stage("--dry-run");
   assert.equal(image(normal.stdout).model, pro);
   assert.equal(image(normal.stdout).estimatedCostUsd, 1);

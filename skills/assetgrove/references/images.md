@@ -42,7 +42,7 @@ Add an approved picture as a reference with `bible anchor add --role positive --
 Try a fern, a lantern and a key before paying for all fifteen icons. Prepare three still specs and their references. For each subject, start with this forecast, changing the spec path each time.
 
 ```sh
-assetgrove stage --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --candidates 1 --model google/gemini-nano-banana-3 --model openai/gpt-image-2 --cap 2 --dry-run --json
+assetgrove stage --spec specs/fern.json --bible .assetgrove/art-direction/BIBLE.md --profile .assetgrove/profile.json --candidates 1 --model google/gemini-nano-banana-3 --model openai/gpt-image-2.6-sunburst --cap 2 --dry-run --json
 ```
 
 Show the total forecast. With permission, repeat without `--dry-run`. Each subject has one cap and one confirmation covering both models. Take the two `runDir` paths from each result's `runs` and substitute them below, keeping each pair together.
