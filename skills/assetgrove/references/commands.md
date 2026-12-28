@@ -17,7 +17,7 @@ Read only the command's section: search its file for the heading, such as "### `
 | File | Commands |
 | --- | --- |
 | [setup.md](setup.md) | `doctor`, `init`, `keys`, `settings`, `settings change`, `extensions`, `extensions add`, `extensions setup`, `mcp` |
-| [images.md](images.md) | `plan`, `apply`, `stage`, `vary`, `request-change`, `compare`, `turnaround`, `materials` |
+| [images.md](images.md) | `plan`, `apply`, `stage`, `vary`, `request-change`, `lineup`, `compare`, `turnaround`, `materials` |
 | [animation.md](animation.md) | `generate-sheet`, `write-families`, `animation-qa`, `fix-frame`, `fill-facings` |
 | [own-files.md](own-files.md) | `import`, `stage-source`, `render-sprite`, `intake` |
 | [models-3d.md](models-3d.md) | `rig`, `lod`, `look-dev` |
