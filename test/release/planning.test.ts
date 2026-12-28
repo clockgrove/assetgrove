@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { BIBLE_PRESETS, serializeBible } from "../../src/bible.ts";
+import { BIBLE_PRESETS, biblePalette, serializeBible } from "../../src/bible.ts";
+import { groundColour } from "../../src/image/ground.ts";
 import { BudgetExceededError } from "../../src/budget.ts";
 import {
   createPlan,
@@ -490,6 +491,22 @@ test("apply checkpoints each completed candidate before staging the next", async
     () => applyPlan(plan, { provider, outDir: join(f.root, "runs") }),
   );
   assert.deepEqual(counts, [1, 2, 2]);
+});
+
+test("opaque planned stills save the same ground for compiled and template prompts", async () => {
+  const f = await fixture();
+  await writeFile(f.templatePath, await readFile("skills/assetgrove-art-direction/default.md"));
+  const expected = await groundColour(biblePalette(f.data), []);
+  const routes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: false } };
+  for (const failCompiler of [true, false]) {
+    const provider = scripted({ failCompiler });
+    const { plan } = await create(f, {}, { provider, routes });
+    const result = await applyPlan(plan, { provider, routes, outDir: join(f.root, "runs") });
+    const sent = unlabelled(provider.calls.find((c) => c.kind === "image")!.request.prompt);
+    assert.equal(sent.split(expected).length, 2);
+    assert.ok(!sent.includes("on a plain background"));
+    assert.equal(result.run.candidates[0]!.provenance.prompt, sent);
+  }
 });
 
 test("apply sends exact planned inputs and preserves provenance; a plan has no approved field", async () => {

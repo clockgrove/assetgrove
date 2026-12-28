@@ -216,7 +216,7 @@ test("without a composition reference the still request is byte-for-byte what it
   assert.deepEqual(
     [pin(await stillRequest(flatRoutes, plain)), pin(asked)],
     [
-      "31f5270908487ae9de2949b1760883c3be1b1d7f4bb38e5ce643618291c8b3d6",
+      "42ac22adb76cc80526b79c4b9f7a103a9d0e8ec2ed1fc087f317268432433ffe",
       "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
     ],
   );

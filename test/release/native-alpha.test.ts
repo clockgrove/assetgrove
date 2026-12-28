@@ -1,7 +1,6 @@
 /**
  * Stage's cut-out still asks a route whose model draws transparency for it and keeps the
- * returned alpha, matting only an opaque answer; each candidate records its path. A route that
- * cannot draw transparency asks exactly what it asked before.
+ * returned alpha, matting only an opaque answer; each candidate records its path. Other routes ask for a flat ground.
  */
 import "../fixtures/env.ts";
 import { approveProfile } from "../fixtures/env.ts";
@@ -144,7 +143,7 @@ test("an opaque answer to the transparent ask is matted by stage, records mattin
   }
 });
 
-test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks no background and mattes as before", async () => {
+test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks no native background and mattes as before", async () => {
   assert.equal(defaultRoutes.still.nativeAlpha, true);
   const off: Routes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: false } };
   const { run, images, holes } = await staged(off, () => drawSubject(SIZE));
@@ -154,6 +153,22 @@ test("Nano Banana 3 asks natively by default; with nativeAlpha off, stage asks n
     assert.equal(c.provenance.parameters["alphaPath"], undefined);
     assert.equal(c.provenance.parameters["nativeAlphaAsked"], undefined);
     assert.ok(!c.reasons.some((x) => x.check === ALPHA_PATH_CHECK || x.check === "holes"));
+  }
+});
+
+const opaqueRoutes = { ...defaultRoutes, still: { ...defaultRoutes.still, nativeAlpha: false } };
+
+test("the matte records the returned cream ground when the model ignores the request", async () => {
+  const { run } = await staged(opaqueRoutes, () => drawSubject(SIZE), { candidates: 1 });
+  assert.deepEqual(run.candidates[0]!.provenance.parameters["matteBackgrounds"], ["#f5f3ee"]);
+});
+
+test("ground provenance repeats the sent hex across candidate seeds", async () => {
+  const { run, images } = await staged(opaqueRoutes, () => drawSubject(SIZE), { candidates: 2 });
+  assert.equal(run.candidates.length, 2);
+  for (const [i, candidate] of run.candidates.entries()) {
+    assert.ok(candidate.provenance.prompt.includes("#b87c70"));
+    assert.equal(candidate.provenance.prompt, images[i]!.prompt);
   }
 });
 
