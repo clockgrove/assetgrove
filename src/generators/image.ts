@@ -1,5 +1,6 @@
 import { pictureCheck, missingCheck } from "../picture-check.ts";
 import { flattenFrame } from "../animation/preview.ts";
+import { CandidateStepError } from "../candidate-error.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -158,9 +159,11 @@ function asRaster(image: { mediaType: string; bytes: Uint8Array }, what: string)
   try {
     return decodeImage(image.bytes);
   } catch (error) {
-    throw new Error(`${what}: could not decode the ${image.mediaType} image the model returned`, {
-      cause: error,
-    });
+    throw new CandidateStepError(
+      `${what} image decoding`,
+      `${what}: could not decode the ${image.mediaType} image the model returned`,
+      error,
+    );
   }
 }
 

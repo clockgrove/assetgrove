@@ -1,3 +1,4 @@
+import { CandidateStepError, isCandidateCrash } from "../candidate-error.ts";
 import type { ZodType } from "zod";
 import { type Caller, concurrentCalls } from "../calls.ts";
 import type { CallParameters } from "../call-parameters.ts";
@@ -290,13 +291,21 @@ export async function runKindChecks(
   call: Caller,
   exactCaller: () => Caller,
 ): Promise<Reason[]> {
+  const run = async (check: KindCheck, caller: Caller) => {
+    try {
+      return await check.run!(input, caller);
+    } catch (error) {
+      if (!isCandidateCrash(error)) throw error;
+      throw new CandidateStepError(`${check.name} check`, `Failed ${check.name} check`, error);
+    }
+  };
   const runs = checks.filter((check) => check.run !== undefined);
   const results = new Map<KindCheck, Reason[]>();
   // The exact checks are free and refuse every call: they decide before any other check starts.
   for (const check of runs)
-    if (check.mode === "exact") results.set(check, await check.run!(input, exactCaller()));
+    if (check.mode === "exact") results.set(check, await run(check, exactCaller()));
   const rest = runs.filter((check) => check.mode !== "exact");
-  const answered = await concurrentCalls(rest.map((check) => async () => check.run!(input, call)));
+  const answered = await concurrentCalls(rest.map((check) => () => run(check, call)));
   rest.forEach((check, i) => results.set(check, answered[i]!));
   return runs.flatMap((check) => results.get(check)!);
 }
