@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { decodeMp3, mp3Signature } from "../audio/mp3.ts";
+import { encodeWav } from "../audio/engine.ts";
 import { directedModel } from "../speech.ts";
 import type * as Ai from "ai";
 import { withoutAuthorization } from "./proxy.ts";
@@ -260,9 +262,8 @@ export class VercelGateway implements GenerationProvider {
         text: prompt,
         voice: voice.id,
         ...(model === directedModel
-          ? { instructions: delivery, language }
-          : { speed: voice.settings.speed }),
-        outputFormat: "wav",
+          ? { instructions: delivery, language, outputFormat: "wav" }
+          : { speed: voice.settings.speed, outputFormat: "mp3" }),
       }),
     );
     const meta = gatewayMeta(result.providerMetadata as Metadata);
@@ -272,12 +273,21 @@ export class VercelGateway implements GenerationProvider {
         costUsd: cost,
         ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
       });
+    const bytes =
+      typeof result.audio === "string" ? Buffer.from(result.audio, "base64") : result.audio;
+    let wav = bytes;
+    if (mp3Signature(bytes)) {
+      try {
+        wav = encodeWav(await decodeMp3(bytes));
+      } catch {
+        throw new ProviderError("invalid speech MP3", {
+          costUsd: cost,
+          ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
+        });
+      }
+    }
     return {
-      audio: {
-        mediaType: "audio/wav",
-        bytes:
-          typeof result.audio === "string" ? Buffer.from(result.audio, "base64") : result.audio,
-      },
+      audio: { mediaType: "audio/wav", bytes: wav },
       ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
       ...(cost !== undefined && { costUsd: cost }),
     };

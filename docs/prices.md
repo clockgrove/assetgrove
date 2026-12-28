@@ -87,13 +87,13 @@
 | `lookdev`            | `cloudflare`        | `google/nano-banana-3`               | 1024x1024 image | 0.0336   |         | 1024x1024 | 0          | 0.114048    |               |          | 2026-12-22 |
 | `audio`              | `cloudflare`        | `elevenlabs/eleven-text-to-sound-v3` | generation      | 0.06     |         |           |            | 0.06        |               |          | 2026-12-22 |
 | `video`              | `cloudflare`        | `klingai/kling-v4`                   | clip            | 0.785    |         |           |            | 0.785       |               |          | 2026-12-22 |
-| `vision`             | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
-| `lookdev-locate`     | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
-| `lookdev-groom`      | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
-| `lookdev-markings`   | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
-| `identity-cast`      | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
-| `identity-check`     | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
-| `material-qa`        | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
+| `vision`             | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `lookdev-locate`     | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `lookdev-groom`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `lookdev-markings`   | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `identity-cast`      | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `identity-check`     | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `material-qa`        | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `identity`           | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
 | `flicker`            | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
 | `holes`              | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
@@ -115,7 +115,7 @@
 | `map-flicker`        | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
 | `clip-map`           | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
 | `turnaround-subject` | `cloudflare`        | `typesafe/jev`                       | call            | 0.001344 |         |           |            | 0.001344    |               |          | 2026-12-22 |
-| `compiler`           | `cloudflare`        | `openai/gpt-4.1-mini`                | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-22 |
+| `compiler`           | `cloudflare`        | `openai/gpt-6-luna`                  | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `vision`             | `anthropic`         | `claude-sonnet-5-5`                  | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-11-14 |
 | `identity`           | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `prompt-policy`      | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
