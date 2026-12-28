@@ -111,7 +111,7 @@ async function generate(): Promise<void> {
   const each = IMAGE_ESTIMATE_USD;
   const routes: Routes = {
     ...defaultRoutes,
-    still: { ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2"]!, estimatedCostUsd: each },
+    still: { ...GATEWAY_MODEL_ROUTES["openai/gpt-image-2.6-sunburst"]!, estimatedCostUsd: each },
   };
   const { caller } = rb.caller(gateway, jobs.length * each * 1.5, "handedness set", routes);
   for (const { c, k } of jobs) {

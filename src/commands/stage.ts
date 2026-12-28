@@ -151,7 +151,12 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
   const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
   const operations = Object.entries(generator?.operations ?? {})
-    .filter(([, role]) => role === "image")
+    .filter(
+      ([op, role]) =>
+        role === "image" ||
+        (role === "edit" &&
+          (routes as unknown as Record<string, Route>)[op]?.imagePricing !== undefined),
+    )
     .map(([operation]) => operation);
   const choice = await chooseStyleReferences({
     bible: bible.value,

@@ -47,6 +47,7 @@ import {
   GATEWAY_DEFAULT_ROUTES,
   GATEWAY_MODEL_ROUTES,
   OPENAI_DEFAULT_ROUTES,
+  OPENAI_MODEL_ROUTES,
   OPENROUTER_DEFAULT_ROUTES,
   OPENROUTER_MODEL_ROUTES,
   STABILITY_DEFAULT_ROUTES,
@@ -244,7 +245,6 @@ export const gatewayAdapter: ProviderAdapter = {
   keyAttachable: true,
   routesUpstream: true,
   defaultRoutes: GATEWAY_DEFAULT_ROUTES,
-  // Gemini image models, served as language models that return images.
   modelRoutes: GATEWAY_MODEL_ROUTES,
   // Only Nano Banana 3 takes an opaque base and a binary mask (`bench/nb3-mask/`).
   masksModel: (model) => MASKED_IMAGE_MODELS.has(model),
@@ -352,6 +352,7 @@ export const openaiAdapter: ProviderAdapter = {
   endpointFromSettings: false,
   keyAttachable: true,
   defaultRoutes: OPENAI_DEFAULT_ROUTES,
+  modelRoutes: OPENAI_MODEL_ROUTES,
   create: (c) =>
     new OpenAIProvider({
       apiKey: c.apiKey,

@@ -26,7 +26,7 @@ export const fluxStill = viaSettings("still", {
 });
 const gpt = (op: string, quality = "high") =>
   viaSettings(op, {
-    model: "openai/gpt-image-2",
+    model: "openai/gpt-image-2.6-sunburst",
     estimatedCostUsd: 0,
     providerOptions: { openai: { quality } },
   });
@@ -95,7 +95,9 @@ const row = (label: string, operation: string, route: Route, more: Partial<Row> 
 const GPT_OPERATIONS = ["still", "sheet", "turnaround", "lookdev"];
 
 export const imageOutputRows: Row[] = [
-  ...GPT_OPERATIONS.map((op) => row("gpt-image-2", op, gpt(op), { reports: OPENAI_REPORTS })),
+  ...GPT_OPERATIONS.map((op) =>
+    row("gpt-image-2.6-sunburst", op, gpt(op), { reports: OPENAI_REPORTS }),
+  ),
   row("gemini-nano-banana-3", "edit", defaultRoutes.edit),
   ...["gemini-nano-banana-3", "gemini-nano-banana-2.1", "gemini-3-pro-image"].map((model) =>
     row(model, "still", gemini(model)),
@@ -109,13 +111,13 @@ export const imageOutputRows: Row[] = [
   ),
   // The direct OpenAI adapter's routes read OpenAI's report through src/gateway/openai.ts.
   ...[...GPT_OPERATIONS, "edit"].map((op) =>
-    row("openai direct, gpt-image-2", op, OPENAI_DEFAULT_ROUTES[op] as Route, {
+    row("openai direct, gpt-image-2.6-sunburst", op, OPENAI_DEFAULT_ROUTES[op] as Route, {
       reports: OPENAI_REPORTS,
       direct: true,
     }),
   ),
-  row("gpt-image-2", "still", gpt("still", "auto"), {
-    label: "deliberate mismatch: still asking quality auto (gpt-image-2)",
+  row("gpt-image-2.6-sunburst", "still", gpt("still", "auto"), {
+    label: "deliberate mismatch: still asking quality auto (gpt-image-2.6-sunburst)",
     reports: OPENAI_REPORTS,
     mismatch: { setting: "quality", asked: "auto", returned: "low" },
   }),

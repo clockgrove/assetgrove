@@ -80,12 +80,19 @@ function responseFormatBackground(route: Pick<Route, "providerOptions">): string
 
 /**
  * The route as a cut-out still sends it: on a route with `nativeAlpha` whose model draws a
- * transparent background, its `responseFormat` image entry asks `background: "transparent"`;
+ * transparent background, ask for it in the provider’s own options;
  * undefined on any other route, which asks as it always did.
  */
 export function nativeAlphaRoute(route: Route): Route | undefined {
-  if (route.nativeAlpha !== true || route.imageModel?.transparentBackground !== true)
-    return undefined;
+  if (route.nativeAlpha !== true) return undefined;
+  if (route.imagePricing !== undefined) {
+    const own = route.providerOptions;
+    return {
+      ...route,
+      providerOptions: { ...own, openai: { ...own?.["openai"], background: "transparent" } },
+    };
+  }
+  if (route.imageModel?.transparentBackground !== true) return undefined;
   if (!INTERACTIONS_IMAGE_MODELS.has(route.model)) return undefined;
   const own = route.providerOptions ?? {};
   const google = own["google"] ?? {};
@@ -341,15 +348,15 @@ export interface ImagePricing {
   referenceTokens: number;
   /** The most reference images one call takes; a route's plan estimate sends this many. */
   maxReferences: number;
-  /** Output tokens per 1024x1024 of area, by quality; `high` is also an unstated or `auto` one's. */
-  outputTokens: { low: number; medium: number; high: number };
+  /** Output tokens per 1024x1024 of area, by quality; unknown qualities reserve the maximum. */
+  outputTokens: { low: number; medium: number; high: number; xhigh?: number; max?: number };
   /** The area, in units of 1024x1024, forecast for a call that sends no size. */
   unsizedArea: number;
 }
 
 /**
  * The most one call can cost: each prompt byte as one text token, each reference at its most
- * tokens, and the output at its quality's tokens for its area (high when unstated or `auto`).
+ * tokens, and the output at its quality's tokens for its area (maximum when unstated or `auto`).
  */
 export function imagePricingForecastUsd(
   pricing: ImagePricing,
@@ -361,9 +368,11 @@ export function imagePricingForecastUsd(
       : pixels(sent.size).reduce((a, b) => a * b, 1) / (1024 * 1024);
   const quality = sent.quality as keyof ImagePricing["outputTokens"] | undefined;
   const perArea =
-    quality !== undefined && Object.hasOwn(pricing.outputTokens, quality)
+    (quality !== undefined && Object.hasOwn(pricing.outputTokens, quality)
       ? pricing.outputTokens[quality]
-      : pricing.outputTokens.high;
+      : undefined) ??
+    pricing.outputTokens.max ??
+    pricing.outputTokens.high;
   return (
     (sent.promptBytes * pricing.textInputUsdPerMillion +
       sent.references * pricing.referenceTokens * pricing.imageInputUsdPerMillion +

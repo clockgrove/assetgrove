@@ -17,12 +17,7 @@ import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { spriteStripGenerator, stillGenerator } from "../../src/generators/image.ts";
 import { encodeReferencePng } from "../../src/image/raster.ts";
 import { loadReference } from "../../src/request.ts";
-import {
-  GPT_IMAGE_2_OUTPUT,
-  GPT_IMAGE_2_PRICING,
-  defaultRoutes,
-  resolveRoute,
-} from "../../src/routes.ts";
+import { defaultRoutes, OPENAI_DEFAULT_ROUTES, resolveRoute } from "../../src/routes.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { STYLE_REFERENCE_CLOSE, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import type { Route, Routes } from "../../src/routes.ts";
@@ -100,14 +95,14 @@ async function requests(
 }
 
 const gpt = (size: string): Route => ({
-  model: "openai/gpt-image-2",
+  model: "openai/gpt-image-2.6-sunburst",
   estimatedCostUsd: 0.5,
   size,
-  providerOptions: structuredClone(GPT_IMAGE_2_OUTPUT),
-  imagePricing: GPT_IMAGE_2_PRICING,
+  providerOptions: structuredClone(OPENAI_DEFAULT_ROUTES["still"]!.providerOptions!),
+  imagePricing: OPENAI_DEFAULT_ROUTES["still"]!.imagePricing!,
   styleReferences: 4,
 });
-/** Routes with no image model, whose calls send the flat layout: gpt-image-2 and an edit model. */
+/** Routes with no image model, whose calls send the flat layout: gpt-image-2.6-sunburst and an edit model. */
 const flat: Routes = {
   ...defaultRoutes,
   still: gpt("1024x1024"),
@@ -121,12 +116,12 @@ const flat: Routes = {
 };
 const gptImage2Edit: Routes = {
   ...flat,
-  edit: { ...flat.edit, model: "openai/gpt-image-2", supportsSeed: false },
+  edit: { ...flat.edit, model: "openai/gpt-image-2.6-sunburst", supportsSeed: false },
 };
 
 test("flat routes and the default routes: the still, sheet and edit requests are pinned", async () => {
   const got = {
-    "openai/gpt-image-2": (await requests(gptImage2Edit)).sent.map(pinned),
+    "openai/gpt-image-2.6-sunburst": (await requests(gptImage2Edit)).sent.map(pinned),
     flat: (await requests(flat)).sent.map(pinned),
     default: (await requests(defaultRoutes)).sent.map(pinned),
   };

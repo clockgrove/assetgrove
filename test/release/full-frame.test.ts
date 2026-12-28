@@ -38,8 +38,11 @@ import {
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** A still route on gpt-image-2, whose request takes the flat layout. */
-const gpt: Routes = { ...defaultRoutes, still: { ...OPENAI_DEFAULT_ROUTES["still"]! } };
+/** A still route on Sunburst with native alpha off, whose request takes the flat layout. */
+const gpt: Routes = {
+  ...defaultRoutes,
+  still: { ...OPENAI_DEFAULT_ROUTES["still"]!, nativeAlpha: false },
+};
 
 /** A still route on Nano Banana 3, whose request takes the labelled layout. */
 const nb3: Routes = {
@@ -97,7 +100,7 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     const c = run.candidates[0]!;
     // The records are Nano Banana 3's one addition, as it draws transparency and is asked for
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
-    // cut-out beside `cutout`. gpt-image-2 asks for a flat ground in the prompt.
+    // cut-out beside `cutout`. Sunburst with native alpha off asks for a flat ground in the prompt.
     const native = routes !== gpt;
     const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
     assert.equal(alphaPath, native ? "matting" : undefined);
@@ -121,7 +124,7 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     style: { alpha: { mode: "binary" }, color: { rule: "palette" } },
   });
   assert.deepEqual(
-    // The flat layout (gpt-image-2) on both profiles and the labelled layout (Nano Banana 3), as
+    // The flat layout (Sunburst with native alpha off) on both profiles and the labelled layout (Nano Banana 3), as
     // pinned.
     [await pins(undefined, gpt), await pins(styled, gpt), await pins(undefined, nb3)],
     [

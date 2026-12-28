@@ -876,10 +876,16 @@ export class Caller {
         `the ${operation} call's layout labels ${layout.labels.length} references of ${references.length}`,
       );
     const used = new Set([...references, ...(mask ? [mask] : [])].map((r) => r.sha256));
+    const remaining = (route.imagePricing?.maxReferences ?? Infinity) - references.length;
+    if (remaining < 0)
+      throw new RouteUnavailableError(
+        operation,
+        `route unavailable: ${route.model} takes at most ${route.imagePricing?.maxReferences} reference images`,
+      );
     const styleSent: LoadedReference[] = [];
     if (this.styleReferences?.operations.includes(operation) && (route.styleReferences ?? 0) > 0) {
       for (const ref of this.styleReferences.references) {
-        if (styleSent.length >= (route.styleReferences ?? 0)) break;
+        if (styleSent.length >= Math.min(remaining, route.styleReferences ?? 0)) break;
         if (used.has(ref.sha256)) continue;
         used.add(ref.sha256);
         styleSent.push(ref);

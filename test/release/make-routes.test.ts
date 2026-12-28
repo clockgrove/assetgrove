@@ -113,7 +113,7 @@ test("known forecasts refuse low bounds before submission", async (t) => {
   const fetch = t.mock.fn(async () => new Response(null, { status: 502 }));
   const context = { ...ctx, fetch };
   for (const gateway of ["vercel", "openrouter"] as const) {
-    const route = { gateway, maxCostUsd: 0.0001, model: "openai/gpt-image-2" };
+    const route = { gateway, maxCostUsd: 0.0001, model: "openai/gpt-image-2.6-sunburst" };
     const vision = gateway === "vercel" ? "google/gemini-3-flash" : "google/gemini-3-flash-preview";
     for (const result of [
       await make({ ...image, route }, context),
@@ -177,4 +177,18 @@ test("OpenRouter image defaults shape and bound Nano Banana requests", async () 
     0,
   );
   assert.deepEqual(shapes, [["3:2", "2K", undefined]]);
+});
+
+test("OpenAI-reservations include the prompt and high quality before submission", async (t) => {
+  const fetch = t.mock.fn(async () => new Response(null, { status: 502 }));
+  for (const gateway of ["vercel", "openrouter", "cloudflare"] as const)
+    for (const variant of ["2.5-flare", "2.5-sunburst", "2.6-flare", "2.6-sunburst"]) {
+      const route = { gateway, model: "openai/gpt-image-" + variant, maxCostUsd: 0.060024 };
+      assert.deepEqual(await make({ ...image, route }, { ...ctx, fetch }), {
+        ok: false,
+        error: "cap",
+        costUsd: 0,
+      });
+    }
+  assert.equal(fetch.mock.callCount(), 0);
 });

@@ -4,11 +4,11 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { checkLineViaVercel, VercelGateway } from "./gateway/vercel.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
+import { OPENAI_IMAGE_PRICES } from "./openai-image.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
 import {
   GATEWAY_DEFAULT_ROUTES,
   GATEWAY_MODEL_ROUTES,
-  GPT_IMAGE_2_PRICING,
   OPENROUTER_DEFAULT_ROUTES,
   OPENROUTER_MODEL_ROUTES,
   visionForecastUsd,
@@ -24,10 +24,8 @@ export function canonicalModel(name: string): string {
       return "google/gemini-nano-banana-3";
     case "google/gemini-3-flash-preview":
       return "google/gemini-3-flash";
-    case "gpt-image-2":
-      return "openai/gpt-image-2";
     default:
-      return model;
+      return OPENAI_IMAGE_PRICES.has(model) ? `openai/${model}` : model;
   }
 }
 
@@ -100,14 +98,17 @@ export async function gatewayCall(
                 (r) => r.model === model && r.imageModel,
               )?.imageModel)
             : undefined;
-      if (canonicalModel(model) === "openai/gpt-image-2") {
-        if (references.length > GPT_IMAGE_2_PRICING.maxReferences)
-          throw new Error("too many references");
+      const image = GATEWAY_MODEL_ROUTES[canonicalModel(model)];
+      const pricing = image?.imagePricing;
+      const outputSize = size ?? (pricing && image?.size);
+      if (pricing) {
+        if (references.length > pricing.maxReferences) throw new Error("too many references");
         reserve(
-          imagePricingForecastUsd(GPT_IMAGE_2_PRICING, {
+          imagePricingForecastUsd(pricing, {
             promptBytes: Buffer.byteLength(prompt),
             references: references.length,
-            size,
+            size: outputSize,
+            quality: "high",
           }),
         );
       }
@@ -125,7 +126,17 @@ export async function gatewayCall(
           }),
         );
       }
-      const request = imageRequest({ ...common, references, seed, size, languageImage });
+      const request = imageRequest({
+        ...common,
+        references,
+        seed,
+        size: outputSize,
+        languageImage,
+        ...(pricing && {
+          model: canonicalModel(model),
+          providerOptions: { ...common.providerOptions, ...image?.providerOptions },
+        }),
+      });
       await checkEstimate(request, operation);
       const result = await callMedia(provider, operation, request);
       return { ...result, media: result.images[0] };

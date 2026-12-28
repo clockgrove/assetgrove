@@ -193,7 +193,7 @@ A route is the provider and model that serves one operation (`still`, `edit`, `v
 
 | Route                                         | Where its data goes                                                                                  |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Vercel AI Gateway (`vercel-ai-gateway`)       | `ai-gateway.vercel.sh`, then the model's vendor (`openai` for `openai/gpt-image-2`; `init` names it) |
+| Vercel AI Gateway (`vercel-ai-gateway`)       | `ai-gateway.vercel.sh`, then the model's vendor (`openai` for `openai/gpt-image-2.6-sunburst`; `init` names it) |
 | OpenAI or Anthropic direct                    | `api.openai.com` or `api.anthropic.com`                                                              |
 | Stability or ElevenLabs                       | `api.stability.ai` or `api.elevenlabs.io`                                                            |
 | Tripo (3D)                                    | `api.tripo3d.ai`                                                                                     |

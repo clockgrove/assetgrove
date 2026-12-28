@@ -104,7 +104,7 @@ test("every settable field of a core route is accepted in a settings route and k
 
   const still = resolve("still", {
     provider: "gateway",
-    model: "openai/gpt-image-2",
+    model: "openai/gpt-image-2.6-sunburst",
     estimatedCostUsd: 1,
     size: "512x512",
     styleReferences: 2,
@@ -173,7 +173,7 @@ test("a route on default fields keeps today's keys; a changed field gets a new k
   assert.equal(
     resolve("still", {
       provider: "gateway",
-      model: "openai/gpt-image-2",
+      model: "openai/gpt-image-2.6-sunburst",
       estimatedCostUsd: 1,
       size: "1024x1024",
     }).keyedRouteOptions,
@@ -186,7 +186,7 @@ test("a route on default fields keeps today's keys; a changed field gets a new k
   assert.deepEqual(
     resolve("still", {
       provider: "gateway",
-      model: "openai/gpt-image-2",
+      model: "openai/gpt-image-2.6-sunburst",
       estimatedCostUsd: 1,
       size: "512x512",
     }).keyedRouteOptions,

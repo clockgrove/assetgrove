@@ -22,6 +22,7 @@ import {
 import { FormatError, formatLine, readFormat } from "./formats.ts";
 import { grantProblems } from "./license.ts";
 import { barProblem } from "./policy/cuts.ts";
+import { DEFAULT_OPENAI_IMAGE, retiredOpenAIImage } from "./openai-image.ts";
 import { routeOptionsFieldsSchema } from "./routes.ts";
 
 export { SettingsError } from "./env.ts";
@@ -682,6 +683,10 @@ function checkProviders(file: SettingsFile, path: string): void {
   }
   for (const section of ["roles", "routes"] as const) {
     for (const [entry, value] of Object.entries(file[section] ?? {})) {
+      if (retiredOpenAIImage(value.model))
+        throw new SettingsError(
+          `${path}: ${section}.${entry} names a retired image model. Use ${DEFAULT_OPENAI_IMAGE} (prefix openai/ on the gateway).`,
+        );
       if (!Object.hasOwn(providers, value.provider)) {
         throw new SettingsError(
           `${path}: ${section}.${entry} names provider "${value.provider}", which is not in providers.`,

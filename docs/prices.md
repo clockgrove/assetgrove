@@ -7,6 +7,8 @@
 - `listedOn`: the date the prices were listed.
 - `callsPerRun`, `runUsd`: on `turnaround`, the calls and forecast total of one run at its default 3 candidates (3 sheets and 12 subject decisions).
 
+For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token bound for the selected quality. The high-quality bound covers the $0.0528–0.0529 measured for a 1024×1024 cut-out.
+
 <!-- prices:start -->
 | Route                | Provider            | Model                                  | Unit            | USD      | Quality | Size      | References | Reservation | Calls per run | Run USD  | Listed on  |
 | -------------------- | ------------------- | -------------------------------------- | --------------- | -------- | ------- | --------- | ---------- | ----------- | ------------- | -------- | ---------- |

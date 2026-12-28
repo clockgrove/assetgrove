@@ -172,8 +172,13 @@ test("ground provenance repeats the sent hex across candidate seeds", async () =
   }
 });
 
-test("gpt-image-2, which refuses a transparent background, asks exactly as before even with nativeAlpha set", async () => {
-  const gptRoute = { provider: GATEWAY, model: "openai/gpt-image-2", estimatedCostUsd: 1 };
+test("a flat route without transparency support, asks exactly as before even with nativeAlpha set", async () => {
+  const gptRoute = {
+    provider: GATEWAY,
+    model: "example/flat",
+    estimatedCostUsd: 1,
+    providerOptions: { openai: { quality: "high", background: "opaque", outputFormat: "png" } },
+  };
   const gpt = (nativeAlpha?: boolean): Routes => ({
     ...defaultRoutes,
     still: resolveRoute(
@@ -253,4 +258,24 @@ test("under pixel rendering, a still regridded onto non-square cells keeps its b
 test("a provider script with neither a holes nor a decide handler fails a holes decision, as before", async () => {
   const request = { operation: "holes" } as DecisionRequest;
   await assert.rejects(new ScriptedProvider({} as never).decide(request), /no decide answer/);
+});
+
+test("OpenAI-alpha keeps native pixels and mattes only opaque replies", async () => {
+  const routes = {
+    ...defaultRoutes,
+    still: resolveRoute(
+      { roles: { image: { provider: GATEWAY, model: "openai/gpt-image-2.6-flare" } }, routes: {} },
+      "still",
+      [{ id: GATEWAY, adapter: gatewayAdapter }],
+    ),
+  };
+  for (const clear of [true, false]) {
+    const s = await staged(routes, () => (clear ? cutOut(drawSubject(SIZE)) : drawSubject(SIZE)));
+    judgedEvery(s, clear ? "native-alpha" : "matting");
+    for (const r of s.images)
+      assert.equal(r.providerOptions?.["openai"]?.["background"], "transparent");
+    if (clear)
+      for (const c of s.run.candidates)
+        assert.deepEqual(c.provenance.parameters["matteBackgrounds"], [null]);
+  }
 });
