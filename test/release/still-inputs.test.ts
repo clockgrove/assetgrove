@@ -24,6 +24,16 @@ test("still refusals collect missing fields and give the design route through st
     JSON.stringify({
       ...world.profile,
       frames: undefined,
+      rules: [
+        {
+          id: "role",
+          kind: "required",
+          source: "spec",
+          field: "fields.role",
+          values: ["prop", "actor"],
+        },
+        { id: "note", kind: "required", source: "spec", field: "fields.note", severity: "warning" },
+      ],
       manifest: { slot: "{{spec.fields.slot}}" },
     }),
   );
@@ -50,11 +60,15 @@ test("still refusals collect missing fields and give the design route through st
           "references",
           "perspective",
           "perspectiveDescription",
-          ...(command === "plan" ? ["template"] : []),
+          ...(command === "plan" ? ["template", "spec.fields.role"] : []),
         ].sort(),
       );
       for (const { field, fix } of gaps) {
         assert.ok(fix.length && error.message.includes(field) && error.message.includes(fix));
+      }
+      if (command === "plan") {
+        const role = gaps.find((g) => g.field === "spec.fields.role")!;
+        for (const value of ["prop", "actor"]) assert.ok(role.fix.includes(value));
       }
       const refs = gaps.find((g) => g.field === "references")!;
       assert.equal(!!refs.optional, command === "plan");

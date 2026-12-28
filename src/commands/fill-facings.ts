@@ -1,3 +1,4 @@
+import { resolveStyle } from "../style.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { facingRequirement } from "../animation/facing.ts";
@@ -504,7 +505,9 @@ clip named by animationFamily or else the action, at no cost. --dry-run prints t
         human,
         ledger.forProfile(profile.value),
         plan,
-        p.rendering || !p.directionSpecs.length ? undefined : p.bible.value.palette,
+        p.rendering || !p.directionSpecs.length
+          ? undefined
+          : resolveStyle(profile.value.style, p.bible.value.palette).color,
       );
       return { ...outcome, fields: { ...outcome.fields, steps: shown } };
     }

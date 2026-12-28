@@ -107,7 +107,7 @@ async function prepare(plan: string, args: ApplyArgs, ctx: RunContext) {
     ...(forecast.promptParts && { promptParts: forecast.promptParts }),
     promptText: args.note !== undefined ? [args.note] : [],
   });
-  return { providers, work, choice, palette: forecast.palette };
+  return { providers, work, choice, color: forecast.color };
 }
 
 /**
@@ -203,10 +203,10 @@ confirmation authorizes this generation spend; resulting assets remain pending r
       : planConfirmation(args.plan, work, ctx.settings.configDir, args.round),
   async run(args, ctx) {
     if (args.plan === undefined) throw new InputError("apply requires exactly one plan file");
-    const { providers, work, choice, palette } = await prepare(args.plan, args, ctx);
+    const { providers, work, choice, color } = await prepare(args.plan, args, ctx);
     const ledger = spendLedger(ctx, args.workItem);
     if (args.dryRun)
-      return dryRunOutcome(work, formatWork("apply", work), ledger, undefined, palette);
+      return dryRunOutcome(work, formatWork("apply", work), ledger, undefined, color);
     const dir = ctx.run?.dir ?? work.runDir;
     const result = await applyPlan(args.plan, {
       provider: providers,

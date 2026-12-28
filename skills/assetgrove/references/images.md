@@ -36,7 +36,7 @@ Add an approved picture as a reference with `bible anchor add --role positive --
    - Sprite presets: `{"kind": "still", "assetId": "fern", "animationFamily": "idle", "description": "a fern in a mossy clay pot"}`. `animationFamily` names the file.
    - The `painted` preset has no frame size, so give one: `{"kind": "still", "assetId": "fern", "description": "…", "frames": {"width": 512, "height": 512}}`. For a whole opaque scene, add `"fullFrame": true`.
 2. Check the bible with `bible describe`, and write a brief if the person has a mood or setting in mind.
-3. The palette is a hard limit and wins over the description. Check the colours in `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
+3. Under the palette rule, the palette is a hard limit and wins over the description. Full colour allows other colours. Check the colours in `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
 4. Show them the plan's prompts and anything it clamped, then `apply <plan.json>`.
 5. Look at each picture, show the run's `contact.png` and any `previews`, then `pick`.
 

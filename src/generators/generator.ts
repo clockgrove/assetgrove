@@ -203,6 +203,8 @@ export interface Generator {
    * `image` kind declares one.
    */
   frames?: FramesTrait;
+  /** Stage checks core's still spec, frame size and bible references before generation. */
+  usesStillInputs?: boolean;
   /**
    * The calls one candidate makes, from the routes; their estimates are reserved before the run
    * starts. Throws `InputError` for a spec that cannot be generated, before any spend.

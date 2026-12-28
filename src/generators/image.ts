@@ -766,6 +766,7 @@ export const stillGenerator: Generator = {
   media: "image",
   planRequest: planImageRequest,
   frames: "single",
+  usesStillInputs: true,
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: {

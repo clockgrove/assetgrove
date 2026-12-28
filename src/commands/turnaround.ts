@@ -1,3 +1,4 @@
+import { resolveStyle } from "../style.ts";
 import { requireVideoDecodeApproval } from "../animation/video-decode.ts";
 import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
@@ -376,7 +377,7 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
         human,
         ledger.forProfile(profile.value),
         plan,
-        args.checkPhotos ? undefined : bible.value.palette,
+        args.checkPhotos ? undefined : resolveStyle(profile.value.style, bible.value.palette).color,
       );
     }
     const runDir = ctx.run?.dir ?? work.runDir;

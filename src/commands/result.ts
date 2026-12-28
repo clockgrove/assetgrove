@@ -1,3 +1,4 @@
+import type { ResolvedStyle } from "../style.ts";
 import { dirname, join } from "node:path";
 import { BudgetExceededError, capFromClause } from "../budget.ts";
 import { EXIT, InputError, MissingInputsError, ProviderError } from "../errors.ts";
@@ -163,8 +164,10 @@ export function dryRunOutcome(
   human: string,
   ledger: SpendLedger,
   detail?: Record<string, unknown>,
-  palette?: string[],
+  color?: ResolvedStyle["color"],
 ): Outcome {
+  const palette = color?.palette;
+  const paletteOnly = color?.rule === "palette";
   const counted = work.paid;
   const spend = { ...ledger.status(), counted };
   const over = counted
@@ -172,7 +175,7 @@ export function dryRunOutcome(
     : undefined;
   const fields = {
     dryRun: true,
-    ...(palette?.length && { palette, paletteOnly: true }),
+    ...(palette?.length && { palette, paletteOnly }),
     ...(detail && { plan: detail }),
     ...work,
     spend,
@@ -183,7 +186,9 @@ export function dryRunOutcome(
     human,
     ...(palette?.length
       ? [
-          `The picture will use only these palette colours, even if the description names another: ${palette.join(", ")}.`,
+          paletteOnly
+            ? `The picture will use only these palette colours, even if the description names another: ${palette.join(", ")}.`
+            : `Full colour allows other colours. Palette guidance: ${palette.join(", ")}.`,
         ]
       : []),
     // The plan step calls no model: a hit it did not refuse is decided when the run starts.

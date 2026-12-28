@@ -12,7 +12,8 @@ import { Budget, runCapParts } from "../budget.ts";
 import { DEFAULT_CANDIDATES, planStage, stage } from "../loop.ts";
 import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
-import { framesOf } from "../frames.ts";
+import { stillFitNeedsPalette } from "../generators/image.ts";
+import { resolveStyle } from "../style.ts";
 import { type ProviderSet, providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
 import { CHARACTER_3D_KIND, PROP_3D_KIND, characterSpec } from "../model3d/profile.ts";
@@ -167,16 +168,16 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     [CHARACTER_3D_KIND, PROP_3D_KIND, "speech"].includes(spec.value.kind)
   )
     throw new InputError(`--note applies to image kinds; a ${spec.value.kind} spec takes no note`);
-  const missing = framesOf(spec.value.kind, registry) === "single" ? new StillInputs() : undefined;
+  const stageGenerators = [...registry.kinds];
+  const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
+  const missing = generator?.usesStillInputs ? new StillInputs() : undefined;
   const resolved = missing
     ? await resolveStyleReferences(bible.value, bible.dir, ctx.settings.stateDir, missing)
     : undefined;
   if (missing)
     await checkStageInputs(missing, spec.value, spec.dir, profile.value, bible.value, bible.dir);
-  const stageGenerators = [...registry.kinds];
   const bibleFiles = styleBibleReads("bible", bible);
   const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
-  const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
   const operations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image")
     .map(([operation]) => operation);
@@ -407,7 +408,11 @@ export async function runStage(
       multi
         ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }
         : (plan as unknown as Record<string, unknown>),
-      operations.length ? bible.value.palette : undefined,
+      !operations.length
+        ? undefined
+        : stillFitNeedsPalette(profile.value)
+          ? { rule: "palette", palette: bible.value.palette }
+          : resolveStyle(profile.value.style, bible.value.palette).color,
     );
   }
   const budget = multi

@@ -162,7 +162,7 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     applyPolicy: { modelWritten: compiles },
   });
-  return { profile, work, palette: forecast.palette, ruleFindings: forecast.ruleFindings ?? [] };
+  return { profile, work, color: forecast.color, ruleFindings: forecast.ruleFindings ?? [] };
 }
 
 export const planCommand = defineCommand<PlanArgs>({
@@ -236,13 +236,13 @@ Review the saved plan before apply; this command never generates images.`,
   },
   async run(args, ctx) {
     if (args.dryRun) {
-      const { profile, work, palette, ruleFindings } = await prepare(args, ctx);
+      const { profile, work, color, ruleFindings } = await prepare(args, ctx);
       const outcome = await dryRunOutcome(
         work,
         formatWork("plan", work),
         spendLedger(ctx, args.workItem).forProfile(profile.value),
         undefined,
-        palette,
+        color,
       );
       return {
         ...outcome,

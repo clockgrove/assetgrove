@@ -6,51 +6,58 @@ import { cli } from "../../src/testing/cli.ts";
 import { approve } from "../fixtures/env.ts";
 import { syntheticBibleMd, syntheticWorld } from "../fixtures/synthetic.ts";
 
-test("still dry runs show the exclusive palette even when designing without references", async () => {
-  const world = await syntheticWorld();
-  const script = join(import.meta.dirname, "../fixtures/script.ts");
-  approve(script);
-  const spec = join(world.dir, "spec.json");
-  const profile = join(world.dir, "profile.json");
-  const template = join(world.dir, "template.md");
-  await writeFile(
-    spec,
-    JSON.stringify({
-      kind: "still",
-      assetId: "fern",
-      animationFamily: "idle",
-      description: "a yellow knob",
-    }),
-  );
-  await writeFile(profile, JSON.stringify(world.profile));
-  await writeFile(template, "{{constitution}}");
-  for (const command of ["stage", "plan"]) {
-    const bible = await syntheticBibleMd(world, (data) => {
-      if (command === "plan") {
-        data.anchors.positive = [];
-        delete data.perspective;
-      }
-    });
-    const args = [
-      command,
-      "--spec",
+for (const mode of ["bible", "profile", "full"] as const)
+  test(`still dry runs show the ${mode} colour rule and effective palette`, async () => {
+    const world = await syntheticWorld();
+    const script = join(import.meta.dirname, "../fixtures/script.ts");
+    approve(script);
+    const spec = join(world.dir, "spec.json");
+    const profile = join(world.dir, "profile.json");
+    const template = join(world.dir, "template.md");
+    await writeFile(
       spec,
-      "--profile",
-      profile,
-      "--bible",
-      bible,
-      "--provider-script",
-      script,
-      "--dry-run",
-    ];
-    if (command === "plan")
-      args.push("--template", template, "--out", join(world.dir, "plan.json"));
-    const result = await cli([...args, "--json"]);
-    assert.equal(result.code, 0, result.stdout + result.stderr);
-    const doc = JSON.parse(result.stdout);
-    assert.equal(doc.paletteOnly, true);
-    assert.deepEqual(doc.palette, world.bible.palette);
-    const human = await cli(args);
-    assert.ok(human.stdout.includes(doc.palette.join(", ")), human.stdout + human.stderr);
-  }
-});
+      JSON.stringify({
+        kind: "still",
+        assetId: "fern",
+        animationFamily: "idle",
+        description: "a yellow knob",
+      }),
+    );
+    const palette = mode === "profile" ? world.bible.palette.slice(0, 2) : world.bible.palette;
+    const style =
+      mode === "bible"
+        ? undefined
+        : { color: mode === "profile" ? { rule: "palette", palette } : { rule: "full" } };
+    await writeFile(profile, JSON.stringify({ ...world.profile, style }));
+    await writeFile(template, "{{constitution}}");
+    for (const command of ["stage", "plan"]) {
+      const bible = await syntheticBibleMd(world, (data) => {
+        data.colorRule = mode === "bible" ? "palette" : "full";
+        if (command === "plan") {
+          data.anchors.positive = [];
+          delete data.perspective;
+        }
+      });
+      const args = [
+        command,
+        "--spec",
+        spec,
+        "--profile",
+        profile,
+        "--bible",
+        bible,
+        "--provider-script",
+        script,
+        "--dry-run",
+      ];
+      if (command === "plan")
+        args.push("--template", template, "--out", join(world.dir, "plan.json"));
+      const result = await cli([...args, "--json"]);
+      assert.equal(result.code, 0, result.stdout + result.stderr);
+      const doc = JSON.parse(result.stdout);
+      assert.equal(doc.paletteOnly, mode !== "full");
+      assert.deepEqual(doc.palette, palette);
+      const human = await cli(args);
+      assert.ok(human.stdout.includes(doc.palette.join(", ")), human.stdout + human.stderr);
+    }
+  });

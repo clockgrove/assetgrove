@@ -6,7 +6,7 @@ A still defaults to `exact` so existing designs and requests stay stable. With `
 
 ## First still
 
-Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Only staging needs subject references and a perspective sample. Planning can design a new subject, and a camera description supplements the sample. Show the requested palette in dry runs because it takes precedence over colour words in the description.
+Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Include blocking spec rules in planning so a missing project field surfaces alongside missing files. The still generator declares its need for subject references and a perspective sample at stage time. Single-frame extensions choose their own inputs. Planning can design a new subject, and a camera description supplements the sample. Dry runs show the delivery palette, including any profile override. Palette mapping takes precedence over colour words in the description. Full-colour output can include other colours, so its preview labels the palette as guidance.
 
 ## Style references: the game's own art steers new images
 

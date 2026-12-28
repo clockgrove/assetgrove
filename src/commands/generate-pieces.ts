@@ -1,3 +1,4 @@
+import { resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { Budget, runCapParts } from "../budget.ts";
@@ -242,7 +243,7 @@ export const generatePiecesCommand = defineCommand<Args>({
         `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition. Forecast ${usd(work.forecastUsd)} against ${usd(work.capUsd)}.`,
         ledger,
         { sheets, grid, repairSheets: sheets },
-        request.bible.value.palette,
+        resolveStyle(profile.value.style, request.bible.value.palette).color,
       );
     const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
     budget.check(estimate, "drawing and identifying pieces including one repair pass");

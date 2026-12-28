@@ -1,6 +1,6 @@
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
-import { evaluateProjectRules, enforceProjectRules } from "./project-rules.ts";
+import { evaluateProjectRules, enforceProjectRules, ruleFailure } from "./project-rules.ts";
 import type { RuleFinding } from "./project-rules.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -55,7 +55,7 @@ import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./po
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { thresholdsFor } from "./animation/templates.ts";
-import { pixelRendering, resolveStyle } from "./style.ts";
+import { pixelRendering, resolveStyle, type ResolvedStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
   IDENTITY_CAST_OPERATION,
@@ -518,13 +518,28 @@ async function prepare(
   const stillRefs = inputsMissing
     ? await referencesFor(doc, spec, specDir, inputsMissing)
     : undefined;
-  inputsMissing?.check(spec, profile, withoutLocalStyle(styleBibleOf(doc)), "plan");
   // Before any paid call: the paths the hand-off will write for this spec can be written.
   const ruleFindings = evaluateProjectRules({
     rules: profile.rules,
     asset: spec.assetId,
     spec: spec as unknown as Record<string, unknown>,
   });
+  if (inputsMissing) {
+    for (const [index, finding] of ruleFindings.entries()) {
+      const rule = profile.rules?.[index];
+      if (
+        finding.status !== "failed" ||
+        finding.severity !== "error" ||
+        rule?.kind !== "required" ||
+        rule.source !== "spec"
+      )
+        continue;
+      const field = `spec.${rule.field}`;
+      const allowed = rule.values ? ` to one of ${JSON.stringify(rule.values)}` : "";
+      inputsMissing.add(field, `${ruleFailure(finding)}. Set ${field}${allowed}.`);
+    }
+    inputsMissing.check(spec, profile, withoutLocalStyle(styleBibleOf(doc)), "plan");
+  }
   enforceProjectRules(ruleFindings);
   checkLayout(profile, spec);
   if (spec.paintedWords !== undefined)
@@ -1311,7 +1326,7 @@ async function savedPlanPromptParts(
 
 /** What a plan or apply would call and spend, computed without a provider call. */
 export interface JobForecast {
-  palette: string[];
+  color: ResolvedStyle["color"];
   ruleFindings?: RuleFinding[];
   jobs: PlanJob[];
   candidates: number;
@@ -1349,7 +1364,7 @@ export async function planJobs(
 ): Promise<JobForecast> {
   const p = await prepare(options, undefined, missing);
   return {
-    palette: p.postprocess.palette,
+    color: { rule: p.postprocess.colorRule, palette: p.postprocess.palette },
     ruleFindings: p.ruleFindings,
     jobs: [
       ...(compilerCallable(options, p.routes.compiler)
@@ -1564,7 +1579,7 @@ export async function applyJobs(
 ): Promise<JobForecast> {
   const { plan, prepared } = await checkedPlan(input, options);
   return {
-    palette: prepared.postprocess.palette,
+    color: { rule: prepared.postprocess.colorRule, palette: prepared.postprocess.palette },
     jobs: prepared.applyJobs,
     promptParts: await savedPlanPromptParts(plan, prepared),
     candidates: prepared.runOptions.candidates,
