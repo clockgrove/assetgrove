@@ -1,3 +1,9 @@
+import {
+  crashedAfterImage,
+  crashMessage,
+  recordCrash,
+  type CandidateCrash,
+} from "./candidate-error.ts";
 import { ConfirmationError } from "./approvals.ts";
 import type { BudgetKey } from "./model3d/profile.ts";
 import { ReferenceViewCache } from "./model3d/views.ts";
@@ -293,6 +299,7 @@ export interface RunRecord {
   filtered: number;
   /** Messages of candidates that failed to generate (no media is kept for them). */
   errors: string[];
+  crashes?: CandidateCrash[];
   /** Why each filtered candidate was filtered (planned runs); `candidate` is the 1-based number. */
   rejections?: Array<{
     candidate: number;
@@ -621,10 +628,12 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       );
       continue;
     }
+    let step = `${generator.kind} image processing and QA`;
     try {
       if ("error" in outcome) throw outcome.error;
       let generated = outcome.generated;
       if (generator.checks !== undefined && generator.checks.length > 0) {
+        step = `${generator.kind} checks`;
         const extra = await runKindChecks(
           generator.checks,
           {
@@ -645,6 +654,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           },
         };
       }
+      step = "candidate output preparation";
       if (generator.frames === "strip") {
         // A strip kind's output carries core's frame layout; its provenance records the frames.
         const layout = checkFrameLayout(generator.kind, generated.output);
@@ -815,6 +825,13 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         // are kept; the first budget error is the one the run records.
         run.stopped ??= error.message;
         log(`stopped: ${message}`);
+        continue;
+      }
+      if (crashedAfterImage(error, call.records)) {
+        const crash = await recordCrash(runDir, index + 1, step, error);
+        (run.crashes ??= []).push(crash);
+        run.errors.push(crashMessage(crash));
+        log(crashMessage(crash));
         continue;
       }
       // A candidate that fails to generate is not shown; the run goes on with the next one.

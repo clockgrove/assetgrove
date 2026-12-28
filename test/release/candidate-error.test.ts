@@ -1,0 +1,103 @@
+import { approve } from "../fixtures/env.ts";
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
+import { PNG } from "pngjs";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
+import { cli } from "../../src/testing/cli.ts";
+import { passingScript, stageArgs } from "../fixtures/library-stage.ts";
+import { inProject, project } from "../fixtures/request-change.ts";
+import { syntheticWorld } from "../fixtures/synthetic.ts";
+
+async function still() {
+  const world = await syntheticWorld();
+  const args = await stageArgs(world, { kind: "still", assetId: "lantern", subject: "fern" });
+  const script = join(world.dir, "paid.mjs");
+  await writeFile(
+    script,
+    `import script from "${pathToFileURL(passingScript).href}";
+export default {...script, paid:true};`,
+  );
+  approve(script);
+  args[args.indexOf(passingScript)] = script;
+  return args;
+}
+
+async function crash(t: TestContext, args: string[]) {
+  const images = t.mock.method(ScriptedProvider.prototype, "generateImage");
+  const read = PNG.sync.read;
+  const decoder = t.mock.method(PNG.sync, "read", function failInsideDecoder(bytes: Buffer) {
+    if (images.mock.callCount())
+      throw new RangeError("Authorization: Bearer synthetic-private-value");
+    return read(bytes);
+  });
+  const result = await cli(args);
+  decoder.mock.restore();
+  const doc = JSON.parse(result.stdout);
+  assert.equal(result.code, 1, result.stdout + result.stderr);
+  assert.equal(doc.error.code, "candidate_error");
+  assert.equal(images.mock.callCount(), 1);
+  const stack = await readFile(join(doc.runDir, "candidate-1.stack.txt"), "utf8");
+  assert.match(stack, /failInsideDecoder.*:\d+:\d+/);
+  assert.doesNotMatch(stack + result.stdout + result.stderr, /synthetic-private-value/);
+  assert.doesNotMatch(result.stdout + result.stderr, /failInsideDecoder/);
+  return { images, doc };
+}
+
+test("stage keeps a redacted crash stack and reuses the paid image on retry", async (t) => {
+  const args = await still();
+  const { images, doc } = await crash(t, args);
+  assert.equal(doc.crashes[0].step, "still image processing and QA");
+  assert.ok(doc.error.message.includes(doc.crashes[0].step));
+  const retry = await cli(args);
+  assert.equal(retry.code, 0, retry.stdout + retry.stderr);
+  assert.equal(JSON.parse(retry.stdout).runDir, doc.runDir);
+  assert.equal(images.mock.callCount(), 1);
+});
+
+test("a failed vision call after an image still exits 4", async (t) => {
+  t.mock.method(ScriptedProvider.prototype, "analyzeImages", async () => {
+    throw new Error("provider unavailable");
+  });
+  const result = await cli(await still());
+  assert.equal(result.code, 4, result.stdout);
+  assert.equal(JSON.parse(result.stdout).error.code, "provider_error");
+});
+
+test("vary reports a local crash after the edit", async (t) => {
+  const args = await still();
+  const staged = await cli(args);
+  assert.equal(staged.code, 0, staged.stdout);
+  await crash(t, [
+    "vary",
+    "--run",
+    JSON.parse(staged.stdout).runDir,
+    "--candidate",
+    "c1",
+    "--count",
+    "1",
+    ...args.slice(args.indexOf("--provider-script")),
+  ]);
+});
+
+test("request-change reports a local crash after the edit", async (t) => {
+  const p = await project();
+  approve(passingScript);
+  await inProject(p.dir, () =>
+    crash(t, [
+      "request-change",
+      p.card,
+      "--region",
+      "0,0,10,10 : redder",
+      "--runs",
+      p.runs,
+      "--candidates",
+      "1",
+      "--provider-script",
+      passingScript,
+      "--json",
+    ]),
+  );
+});
