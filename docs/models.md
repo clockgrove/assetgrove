@@ -23,7 +23,7 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 
 Only the grouping proposal's `vision` call is forecast otherwise: it caps output at 24,576 tokens, thinking included (`maxOutputTokens`), and reserves one input token per prompt byte, `imageTokens` per image, and the cap at the output price. These prices are the default `vision` route's `tokenPricing`, kept by a same-pair override. On any other `vision` route, the call sends no cap and is forecast at the route's estimate.
 
-Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed decision model, at $0.001 a call. Its alternate for `identity` is `openai/gpt-6-luna-decisions`. When changing the decisions model, pick one that accepts images: some reject images under about 300 px a side, and `liquid/d1` takes no images.
+Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed decision model, at $0.001 a call. Its alternate for `identity` is `openai/gpt-6-luna-decisions`. For Flash, use `perplexity/pplx-decider-flash-v1.3`. When changing the decisions model, pick one that accepts images: some reject images under about 300 px a side, and `liquid/d1` takes no images.
 
 | Operation                                  | Decides                                                                                                               |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |

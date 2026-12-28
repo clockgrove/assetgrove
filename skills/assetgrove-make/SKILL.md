@@ -17,8 +17,8 @@ import { writeFile } from "node:fs/promises";
 const line = await make({
   kind: "speech",
   prompt: "All aboard!",
-  voice: { id: "nova", settings: {} },
-  route: { gateway: "vercel", model: "openai/tts-1", maxCostUsd: 0.05 },
+  voice: { id: "thalia", settings: {} },
+  route: { gateway: "vercel", model: "deepgram/aura-2", maxCostUsd: 0.05 },
 }, {
   apiKey: process.env.VERCEL_AI_GATEWAY_API_KEY,
   capUsd: 0.05,
