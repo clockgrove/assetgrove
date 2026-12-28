@@ -38,12 +38,22 @@ function tokens(text: string, aliases: Record<string, string>) {
   return expanded.map((word) => {
     const lower = word.toLowerCase();
     const key = Object.hasOwn(aliases, lower) ? aliases[lower]!.toLowerCase() : lower;
-    return { word, sounds: pronunciations(key) };
+    return { word, key, sounds: pronunciations(key) };
   });
 }
 
 function differs(a: { sounds: string[] }, b: { sounds: string[] }) {
   return !a.sounds.some((sound) => b.sounds.includes(sound));
+}
+
+/** How many words ending at `end` spell `whole` when joined, as "field stone" spells "fieldstone". */
+function joined(whole: string, parts: { key: string }[], end: number) {
+  let spelled = "";
+  for (let from = end - 1; from >= 0 && spelled.length < whole.length; from--) {
+    spelled = parts[from]!.key + spelled;
+    if (spelled === whole) return end - from;
+  }
+  return 0;
 }
 
 export function lineComparator(script: string, aliases: Record<string, string> = {}) {
@@ -64,6 +74,10 @@ export function lineComparator(script: string, aliases: Record<string, string> =
           distance[i]![j - 1]! + 1,
           distance[i - 1]![j - 1]! + Number(differs(expected[i - 1]!, heard[j - 1]!)),
         );
+        const split = joined(expected[i - 1]!.key, heard, j);
+        if (split) distance[i]![j] = Math.min(distance[i]![j]!, distance[i - 1]![j - split]!);
+        const merged = joined(heard[j - 1]!.key, expected, i);
+        if (merged) distance[i]![j] = Math.min(distance[i]![j]!, distance[i - merged]![j - 1]!);
       }
     const edits: WordEdit[] = [];
     let i = expected.length,
@@ -72,7 +86,15 @@ export function lineComparator(script: string, aliases: Record<string, string> =
       const cost = distance[i]![j]!;
       const a = expected[i - 1],
         b = heard[j - 1];
-      if (a && b && cost === distance[i - 1]![j - 1]! + Number(differs(a, b))) {
+      const split = a && joined(a.key, heard, j);
+      const merged = b && joined(b.key, expected, i);
+      if (split && cost === distance[i - 1]![j - split]!) {
+        i--;
+        j -= split;
+      } else if (merged && cost === distance[i - merged]![j - 1]!) {
+        i -= merged;
+        j--;
+      } else if (a && b && cost === distance[i - 1]![j - 1]! + Number(differs(a, b))) {
         if (differs(a, b)) edits.push({ kind: "changed", expected: a.word, heard: b.word });
         i--;
         j--;

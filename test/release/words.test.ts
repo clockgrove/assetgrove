@@ -49,3 +49,23 @@ test("fractional digits are spoken individually", () => {
   assert.equal(lineComparator("minus point zero five")("−.05").status, "pass");
   assert.equal(lineComparator("−0.50")("minus zero point five zero").status, "pass");
 });
+
+test("a compound matches its separate words either way", () => {
+  const line = "A one-room hut of stacked fieldstone under a roof of turf.";
+  const check = lineComparator(line);
+  assert.equal(check("a one room hut of stacked field stone under a roof of turf").status, "pass");
+  assert.equal(
+    lineComparator("Never the less, a field-stone wall")("Nevertheless a fieldstone wall").status,
+    "pass",
+  );
+  assert.deepEqual(
+    check("a one room hut of stacked field stones under a roof of turf").status,
+    "mismatch",
+  );
+  assert.deepEqual(check("a one room hut of stacked field under a roof of turf").edits, [
+    { kind: "changed", expected: "fieldstone", heard: "field" },
+  ]);
+  assert.deepEqual(lineComparator("Mind the field stone")("mind the fieldstone now").edits, [
+    { kind: "added", heard: "now" },
+  ]);
+});
