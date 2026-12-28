@@ -1,3 +1,4 @@
+import { CandidateStepError } from "../candidate-error.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -46,6 +47,7 @@ import {
   frameGrid,
   bibleInputPaths,
   loadBibleInputs,
+  groundLine,
   withNote,
   loadReference,
   sha256,
@@ -72,6 +74,7 @@ import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
+import { groundColour } from "../image/ground.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
@@ -156,9 +159,11 @@ function asRaster(image: { mediaType: string; bytes: Uint8Array }, what: string)
   try {
     return decodeImage(image.bytes);
   } catch (error) {
-    throw new Error(`${what}: could not decode the ${image.mediaType} image the model returned`, {
-      cause: error,
-    });
+    throw new CandidateStepError(
+      `${what} image decoding`,
+      `${what}: could not decode the ${image.mediaType} image the model returned`,
+      error,
+    );
   }
 }
 
@@ -481,6 +486,7 @@ async function finish(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: grid.count,
@@ -624,6 +630,7 @@ async function finishFullFrame(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: 1,
@@ -674,6 +681,7 @@ async function finishFullFrame(
     prompt,
     parameters: {
       ...checked.parameters,
+      likeness: spec.likeness ?? "exact",
       fullFrame: { reason: why.reason, skipped: [...FULL_FRAME_SKIPPED], flattened },
       frame: grid.frame,
       frameCount: 1,
@@ -730,11 +738,13 @@ function onCanvas(art: Raster): Raster {
 }
 
 /** The refinement prompt: the same sprite, redrawn with `times` as many pixels across and down. */
-function refinePrompt(subject: string, art: Raster, times: number): string {
+function refinePrompt(subject: string, art: Raster, times: number, ground?: string): string {
   return [
     `Redraw this pixel art sprite of ${subject} as a higher-resolution pixel art version.`,
     `It is ${art.height} pixels tall now; draw it about ${art.height * times} smaller pixels tall, ${times} times as many pixels across and down, with more detail in every part.`,
-    "Keep the same subject, design, colours, dark outline and pose, whole and centred on a plain white background.",
+    ground
+      ? `Keep the same subject, design, colours, dark outline and pose, whole and centred. ${groundLine(ground)}`
+      : "Keep the same subject, design, colours, dark outline and pose, whole and centred on a plain white background.",
     "Every pixel is one crisp square block, all the same size; no smoothing, blur or anti-aliasing.",
   ].join("\n");
 }
@@ -799,6 +809,8 @@ export const stillGenerator: Generator = {
       ...(composition !== undefined && { composition }),
       ...(whole !== undefined && { fullFrame: true }),
     };
+    if (whole === undefined && !nativeAlphaRoute(ctx.call.route("still")))
+      inputs.ground = await groundColour(ctx.bible.palette, inputs.subject);
     const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
     // A cut-out still asks a route that draws transparency for it; a full frame is opaque.
@@ -824,7 +836,7 @@ export const stillGenerator: Generator = {
         3,
         Math.max(2, Math.ceil(((grid.artHeight ?? 0) * 1.25) / art.height)),
       );
-      const again = refinePrompt(subjectOf(ctx.spec), art, times);
+      const again = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
         await collectCalls(stills, () =>
@@ -861,7 +873,11 @@ export const stillGenerator: Generator = {
       [raster],
       qaRefs,
       prompt,
-      { ...(refined.length > 0 && { refined }), ...(nativeAlphaAsked && { nativeAlphaAsked }) },
+      {
+        likeness: ctx.spec.likeness ?? "exact",
+        ...(refined.length > 0 && { refined }),
+        ...(nativeAlphaAsked && { nativeAlphaAsked }),
+      },
       located,
       nativeAlphaRoute(ctx.call.route("still")) !== undefined,
     );

@@ -4,7 +4,12 @@ import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { imageForecastUsd, languageImageSettings } from "../image-model.ts";
-import { minimumImageSize, imagePricingForecastUsd, requestedOutput } from "../image-output.ts";
+import {
+  nativeAlphaRoute,
+  minimumImageSize,
+  imagePricingForecastUsd,
+  requestedOutput,
+} from "../image-output.ts";
 import { loadProfile, loadStyleBible, readJson } from "../inputs.ts";
 import { checkLayout } from "../paths.ts";
 import { pieceId } from "../piece-lookup.ts";
@@ -68,7 +73,9 @@ function planSheets(
   const sheets = Math.ceil(pieces.length / grid.capacity);
   const job = (wanted: AssetSpec[], reference: boolean, count: number) => {
     const result = jobOf("sheet", sheet, count);
-    const { prompt, layout } = sheetPrompt(style, grid, bible, wanted, reference, picked);
+    // A repair subset is unknown until recognition, but every ground hex costs seven bytes.
+    const ground = nativeAlphaRoute(sheet) ? undefined : "#000000";
+    const { prompt, layout } = sheetPrompt(style, grid, bible, wanted, reference, picked, ground);
     const references = layout.labels.length;
     if (sheet.imageModel && settings) {
       result.estimatedCostUsd = imageForecastUsd(sheet.imageModel, {

@@ -254,6 +254,28 @@ async function arrange() {
   return { world, dir, doc, photoPath, provider, runDir };
 }
 
+test("opaque turnaround candidates share a ground chosen from the photos and palette", async () => {
+  const { doc, photoPath, provider, runDir, world } = await arrange();
+  const record = await runTurnaround({
+    subject: "fern",
+    photos: await loadPhotos([photoPath]),
+    bible: { ...styleBibleOf(doc), palette: ["#ffffff"] },
+    biblePath: doc.path,
+    bibleSha256: doc.hash,
+    profile: world.profile,
+    routes: { ...defaultRoutes, turnaround: { ...defaultRoutes.turnaround!, nativeAlpha: false } },
+    provider,
+    capUsd: 1,
+    runDir,
+    candidates: 2,
+  });
+  for (const candidate of record.candidates) {
+    const prompt = candidate.calls[0]!.prompt;
+    assert.equal(prompt.split("#b87c70").length, 2);
+    assert.ok(!prompt.includes("plain background") && !prompt.includes("light background"));
+  }
+});
+
 test("a turnaround sheet whose provider reports or returns other settings than asked fails output-settings on its candidate", async () => {
   const { doc, photoPath, runDir, world } = await arrange();
   const bytes = encodePng(sheetOf());

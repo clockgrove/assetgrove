@@ -698,11 +698,6 @@ function nanoBanana3Low(): Route {
 }
 
 /**
- * The gateway adapter's routes by model beyond its defaults: Google's Gemini image models.
- */
-export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = GEMINI_IMAGE_ROUTES;
-
-/**
  * The core default routes, each with the grant its terms give: the gateway survey
  * (docs/models.md) for the 2D operations, Tripo for the 3D ones. Each adapter's `defaultRoutes`
  * is its part of this table; the scripted adapter, the test stand-in, serves all of it.
@@ -1961,6 +1956,32 @@ export const OPENAI_DEFAULT_ROUTES: Readonly<Record<string, Route>> = directRout
   openaiTerms,
   openaiTermsAsOf,
 );
+
+/** Gateway image models available beyond the operation defaults. */
+export const GATEWAY_MODEL_ROUTES: Readonly<Record<string, Route>> = {
+  ...GEMINI_IMAGE_ROUTES,
+  "openai/gpt-image-2.6-sunburst": {
+    model: "openai/gpt-image-2.6-sunburst",
+    size: "1024x1024",
+    providerOptions: { openai: { quality: "high", output_format: "png" } },
+    unstatedOutput: { background: "The gateway trial leaves the background at the model default." },
+    // Gateway measurement, 2026-12-27. Use the high count for every quality.
+    estimatedCostUsd: 0.0528,
+    imagePricing: {
+      textInputUsdPerMillion: 5,
+      imageInputUsdPerMillion: 8,
+      outputUsdPerMillion: 30,
+      referenceTokens: 1600,
+      maxReferences: 16,
+      outputTokens: { low: 1756, medium: 1756, high: 1756 },
+      unsizedArea: 1.5,
+    },
+    outputGrant: { ...openaiGrant },
+    providerTerms:
+      "OpenAI Services Agreement and Usage Policies, via Vercel AI Gateway (as of 2026-11-11)",
+    providerTermsAsOf: "2026-11-11",
+  },
+};
 
 /**
  * OpenRouter's terms: it claims no ownership of output,

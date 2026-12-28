@@ -4,6 +4,7 @@ import { Budget, runCapParts } from "../budget.ts";
 import { Caller } from "../calls.ts";
 import { gateOf } from "../confirm/index.ts";
 import { InputError } from "../errors.ts";
+import { nativeAlphaRoute } from "../image-output.ts";
 import { loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { ledgerFor } from "../spend.ts";
@@ -127,6 +128,8 @@ async function prepare(args: TurnaroundArgs, ctx: RunContext) {
             ...(routes[TURNAROUND_OPERATION]?.size !== undefined && {
               routeSize: routes[TURNAROUND_OPERATION]?.size,
             }),
+            // Video frames are chosen later. Every ground has the same byte length.
+            ...(!nativeAlphaRoute(routes[TURNAROUND_OPERATION]!) && { ground: "#000000" }),
             tiered: routes[TURNAROUND_OPERATION]?.imageModel !== undefined,
           }),
     ],

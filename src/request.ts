@@ -169,6 +169,8 @@ export interface BibleInputs {
   composition?: LoadedComposition;
   /** A full-frame still: asked as a whole opaque scene, edge to edge. */
   fullFrame?: boolean;
+  /** Flat ground requested only when the cut-out route lacks native alpha. */
+  ground?: string;
 }
 
 /** The references a still sends, in order: subject, composition (when given), perspective, palette. */
@@ -184,6 +186,33 @@ export function stillReferences(refs: BibleInputs): LoadedReference[] {
 export function subjectOf(spec: AssetSpec): string {
   return spec.subject ?? spec.assetId;
 }
+
+class LikenessError extends InputError {
+  readonly reason: "animation" | "identity";
+
+  constructor(reason: LikenessError["reason"], message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+export function checkLikeness(spec: AssetSpec, still: boolean, locked = false): void {
+  if (spec.likeness === undefined || spec.likeness === "exact") return;
+  if (spec.likeness !== "concept") throw new InputError("likeness must be exact or concept");
+  if (!still)
+    throw new LikenessError(
+      "animation",
+      "likeness concept requires a still and cannot be used for animation frames",
+    );
+  if (locked)
+    throw new LikenessError(
+      "identity",
+      `likeness concept conflicts with the identity lock for "${subjectOf(spec)}"`,
+    );
+}
+
+export const CONCEPT_DIRECTION =
+  "Keep what the subject is and its named features. Compose the image, pose the subject and draw it anew without copying the subject references.";
 
 export function subjectReferences(spec: AssetSpec, bible: StyleBible) {
   const subject = subjectOf(spec);
@@ -306,6 +335,10 @@ function lettering(spec: AssetSpec): string[] {
     : [];
 }
 
+export function groundLine(hex: string): string {
+  return `Use one flat, uniform ${hex} background outside the subject only, exempt from the palette. No shadow, gradient or reflected background colour on the subject.`;
+}
+
 /** The key pose (or a still): a text-and-reference generation. */
 export function buildStillPrompt(
   spec: AssetSpec,
@@ -313,6 +346,10 @@ export function buildStillPrompt(
   grid: FrameGrid,
   refs: BibleInputs,
 ): string {
+  const match =
+    spec.likeness === "concept"
+      ? `${CONCEPT_DIRECTION} Match the camera angle to the perspective sample.`
+      : "Match the subject's identity to the subject references and the camera angle to the perspective sample.";
   const pose = spec.animationFamily
     ? `Key pose for the "${spec.animationFamily}" animation.`
     : refs.composition !== undefined
@@ -333,11 +370,12 @@ export function buildStillPrompt(
             `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
           ]
         : pixelAskLines(grid)),
-    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
+    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. ${match}`,
     ...(refs.composition !== undefined
       ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
       : []),
     ...styleLines(spec, bible),
+    ...(refs.ground ? [groundLine(refs.ground)] : []),
   ].join("\n");
 }
 
@@ -398,7 +436,11 @@ export const STYLE_REFERENCE_PLAIN_LEAD =
   "The style reference images that follow show the game's look: the new image must look as if it were drawn by the same hand.";
 
 /** The label of one of the bible's inputs on the labelled layout, by its role. */
-export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutLabel {
+export function referenceLabel(
+  ref: LoadedReference,
+  bible: StyleBible,
+  likeness?: AssetSpec["likeness"],
+): LayoutLabel {
   if (ref.role === "perspective")
     return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else.`;
   if (ref.role === "palette")
@@ -406,6 +448,8 @@ export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutL
       styled: "Palette swatch: use only these colours, in the style the style references show.",
       plain: "Palette swatch: use only these colours.",
     };
+  if (likeness === "concept")
+    return `Subject reference (${ref.role}): use only the idea and named features. Leave its pose, composition and rendering behind.`;
   return `Subject reference (${ref.role}): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.`;
 }
 
@@ -463,7 +507,7 @@ export function stillLayout(
   return {
     style: styleText(spec, bible),
     labels: [
-      ...refs.subject.map((r) => referenceLabel(r, bible)),
+      ...refs.subject.map((r) => referenceLabel(r, bible, spec.likeness)),
       ...(refs.composition !== undefined ? [compositionLabel(refs.composition)] : []),
       ...[refs.perspective, refs.palette].map((r) => referenceLabel(r, bible)),
     ],
@@ -471,12 +515,17 @@ export function stillLayout(
       [
         subjectLine(spec, bible),
         pose,
+        ...(spec.likeness === "concept" ? [CONCEPT_DIRECTION] : []),
         ...lettering(spec),
         ...(refs.composition !== undefined
           ? [COMPOSITION_FRAME_LINE]
           : refs.fullFrame === true
             ? []
-            : ["One whole subject, uncropped and centred, on a plain background."]),
+            : [
+                refs.ground
+                  ? "One whole subject, uncropped and centred."
+                  : "One whole subject, uncropped and centred, on a plain background.",
+              ]),
         ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
         ...(grid.unsized === true
           ? []
@@ -486,6 +535,7 @@ export function stillLayout(
         // The palette restated beside the subject: Nano Banana 3 drew the subject's own
         // colours when the palette was named only in the look text before the images.
         `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
+        ...(refs.ground ? [groundLine(refs.ground)] : []),
       ].join("\n"),
       note,
     ),

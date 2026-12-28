@@ -284,6 +284,8 @@ export interface WorkPlanParts {
    * route no provider serves throws `RouteUnavailableError` (exit 2 `route_unavailable`).
    */
   providers: PolicyProviders;
+  /** A comparison can route the same operation differently in each run. */
+  accountGroups?: readonly { providers: PolicyProviders; jobs: readonly PlanJob[] }[];
   candidates: number;
   /** The argument that names the runs directory; `runs` when absent. */
   runsArg?: string;
@@ -552,7 +554,10 @@ export async function buildWorkPlan(
   }
   const round = typeof args["round"] === "number" ? args["round"] : DEFAULT_ROUND;
   const jobs = mergeJobs([...policyJobs, ...parts.jobs]);
-  await checkAccounts(parts.providers, jobs);
+  if (parts.accountGroups) {
+    await checkAccounts(parts.providers, policyJobs);
+    for (const group of parts.accountGroups) await checkAccounts(group.providers, group.jobs);
+  } else await checkAccounts(parts.providers, jobs);
   const forecastUsd = forecastOf(jobs);
   const digest = requestDigest({
     command: spec.name,

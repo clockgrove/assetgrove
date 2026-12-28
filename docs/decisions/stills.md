@@ -1,5 +1,9 @@
 # Stills and editing
 
+## Subject references can guide a fresh drawing
+
+A still defaults to `exact` so existing designs and requests stay stable. With `concept`, generation and vision review preserve the subject and its named features while allowing a new drawing, composition and pose. Identity locks and animation frames require continuity, so planning refuses that freedom before spend.
+
 ## First still
 
 Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Only staging needs subject references and a perspective sample. Planning can design a new subject, and a camera description supplements the sample. Show the requested palette in dry runs because it takes precedence over colour words in the description.

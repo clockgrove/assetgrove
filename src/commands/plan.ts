@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { loadProfile, readJson } from "../inputs.ts";
 import { readConfirmation, writeConfirmation } from "../confirm/records.ts";
-import { isStripKind } from "../frames.ts";
+import { framesOf, isStripKind } from "../frames.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { loadBible } from "../bible.ts";
 import { styleBibleOf } from "../bible-view.ts";
@@ -96,7 +96,10 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   const providers = await providerSet(args.providerScript, ctx);
   const doc = await loadBible(args.bible);
   const bible = withoutLocalStyle(styleBibleOf(doc));
-  const missing = spec.value?.kind === "still" ? new StillInputs() : undefined;
+  const missing =
+    framesOf(spec.value?.kind, ctx.extensions ?? CORE_REGISTRY) === "single"
+      ? new StillInputs()
+      : undefined;
   const resolved = missing
     ? await resolveStyleReferences(bible, doc.dir, ctx.settings.stateDir, missing)
     : undefined;

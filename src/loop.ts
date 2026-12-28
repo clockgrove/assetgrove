@@ -1,3 +1,9 @@
+import {
+  isCandidateCrash,
+  crashMessage,
+  recordCrash,
+  type CandidateCrash,
+} from "./candidate-error.ts";
 import { ConfirmationError } from "./approvals.ts";
 import type { BudgetKey } from "./model3d/profile.ts";
 import { ReferenceViewCache } from "./model3d/views.ts";
@@ -43,7 +49,7 @@ import { checkFrameLayout, withLayoutParameters } from "./frames.ts";
 import { runKindChecks } from "./generators/generator.ts";
 import { mediaCheckContext } from "./media.ts";
 import type { Generator, PlannedCall } from "./generators/generator.ts";
-import { loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
+import { checkLikeness, subjectOf, loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
 import { candidateNumber, writeContact } from "./contact.ts";
 import type { ContactCandidate } from "./contact.ts";
 import { AUDIO_OPERATION, type Routes } from "./routes.ts";
@@ -81,6 +87,7 @@ export interface StageOptions {
   providerName?: string;
   /** The cross-run spend ledger every paid call also reserves against (src/spend.ts). */
   ledger?: SpendLedger;
+  sharedBudget?: Budget;
   /** The asset kinds of the registry (src/extensions/registry.ts): core's and the extensions'. */
   generators: Generator[];
   /**
@@ -168,6 +175,11 @@ export function planStage(options: {
     throw new InputError(`no generator handles asset kind "${options.spec.kind}"`);
   }
   // Before any paid call: the paths the hand-off will write for this spec can be written.
+  checkLikeness(
+    options.spec,
+    generator.frames === "single",
+    options.bible?.lockedSubjects?.includes(subjectOf(options.spec)),
+  );
   checkLayout(options.profile, options.spec);
   validateKindSpec(generator, options.spec);
   requireComposable(options.spec, generator.frames);
@@ -293,6 +305,7 @@ export interface RunRecord {
   filtered: number;
   /** Messages of candidates that failed to generate (no media is kept for them). */
   errors: string[];
+  crashes?: CandidateCrash[];
   /** Why each filtered candidate was filtered (planned runs); `candidate` is the 1-based number. */
   rejections?: Array<{
     candidate: number;
@@ -460,7 +473,10 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   const artifactDir = safeSegment(generator.kind);
   checkWrites([`c${requested}-${artifactDir}`]);
 
-  const budget = new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const budget =
+    options.sharedBudget ??
+    new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const prior = options.sharedBudget && { spentUsd: budget.spentUsd, credits: budget.credits() };
   // The run-level check: refuse the whole run, before any call, if it would exceed the cap or
   // cross a spend ledger limit.
   budget.check(estimateUsd, `a run of ${requested} candidates`);
@@ -473,7 +489,9 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   // The run's model-checked record (model and probability) over the plan step's blocklist record.
   const promptPolicy = currentRunScope()?.promptPolicy ?? options.promptPolicy;
 
+  const confirmation = options.sharedBudget && currentRunScope()?.clearance?.record;
   const run: RunRecord = {
+    ...(confirmation && { confirmation }),
     runId,
     runDir,
     ...(promptPolicy && { promptPolicy }),
@@ -528,7 +546,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     run.filtered++;
     run.errors.push(`candidate ${index + 1}: ${message}`);
     run.stopped = /^(refused|stopped):/.test(message) ? message : `refused: ${message}`;
-    recordSpend(run, budget);
+    recordSpend(run, budget, prior);
     await writeRun(runDir, run);
     throw error;
   };
@@ -621,10 +639,12 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       );
       continue;
     }
+    let step = `${generator.kind} processing and QA`;
     try {
       if ("error" in outcome) throw outcome.error;
       let generated = outcome.generated;
       if (generator.checks !== undefined && generator.checks.length > 0) {
+        step = `${generator.kind} checks`;
         const extra = await runKindChecks(
           generator.checks,
           {
@@ -645,6 +665,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
           },
         };
       }
+      step = "candidate output preparation";
       if (generator.frames === "strip") {
         // A strip kind's output carries core's frame layout; its provenance records the frames.
         const layout = checkFrameLayout(generator.kind, generated.output);
@@ -817,11 +838,18 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         log(`stopped: ${message}`);
         continue;
       }
+      if (isCandidateCrash(error)) {
+        const crash = await recordCrash(runDir, index + 1, step, error, call.records);
+        (run.crashes ??= []).push(crash);
+        run.errors.push(crashMessage(crash));
+        log(crashMessage(crash));
+        continue;
+      }
       // A candidate that fails to generate is not shown; the run goes on with the next one.
       run.errors.push(`candidate ${index + 1}: ${message}`);
       log(`candidate ${index + 1}/${requested}: failed: ${message}`);
     } finally {
-      recordSpend(run, budget);
+      recordSpend(run, budget, prior);
       if (currentRunScope()?.checkpoint && !refused) await writeRun(runDir, run);
     }
   }
@@ -846,9 +874,22 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   return { run, runDir };
 }
 
-export function recordSpend(run: RunRecord, budget: Budget): void {
-  run.spentUsd = budget.spentUsd;
-  const credits = budget.credits();
+export function recordSpend(
+  run: RunRecord,
+  budget: Budget,
+  prior?: { spentUsd: number; credits: CreditSpend[] },
+): void {
+  run.spentUsd = budget.spentUsd - (prior?.spentUsd ?? 0);
+  const credits = budget.credits().filter((c) => {
+    const before = prior?.credits.find(
+      (p) => p.provider === c.provider && p.estimated === c.estimated,
+    );
+    if (!before) return true;
+    c.usd -= before.usd;
+    c.credits -= before.credits;
+    if (c.uncounted) c.uncounted -= before.uncounted ?? 0;
+    return c.usd !== 0 || c.credits !== 0 || !!c.uncounted;
+  });
   if (credits.length > 0) run.credits = credits;
 }
 
