@@ -74,13 +74,13 @@ export function fake(options: {
             ? { files_expired: true }
             : {
                 output: options.output ?? {
-                  model_url: "https://tripo-data.rg1.data.tripo3d.com/m.glb?sig=1",
+                  model_url: "https://openapi-dl.data.tripo3d.com/m.glb?sig=1",
                 },
               }),
         },
       });
     }
-    if (url.startsWith("https://tripo-data.rg1.data.tripo3d.com/"))
+    if (url.startsWith("https://openapi-dl.data.tripo3d.com/"))
       return new Response(options.glb ?? GLB);
     return reply({ code: 2001, message: "unexpected" }, 404);
   };

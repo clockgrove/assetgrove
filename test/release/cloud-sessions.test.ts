@@ -201,7 +201,7 @@ test("init's cloud key steps name the secret before the plugin, allow every prov
   // Tripo's model downloads come from its storage host, not its API.
   assert.deepEqual(json.providers.find((p) => p.providerId === "tripo")?.hosts, [
     "openapi.tripo3d.ai",
-    "tripo-data.rg1.data.tripo3d.com",
+    "openapi-dl.data.tripo3d.com",
   ]);
   // The gateway's and Tripo's keys can be attached; ElevenLabs' (not Bearer) is named as not.
   const secret = json.steps[at("network-secret")]!.detail;

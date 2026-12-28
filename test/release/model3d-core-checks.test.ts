@@ -292,5 +292,5 @@ test("character planning uses the generation budget across tiers", () => {
   const profile = profileOf({ tiers: { desktop: { triangles: 60000 } } });
   const spec = specOf({ tier: "desktop" });
   const jobs = character3dGenerator.planCandidate(spec, profile, defaultRoutes);
-  assert.equal(jobs[0]?.model, "tripo/P2-20260801");
+  assert.equal(jobs[0]?.model, "tripo/v3.1-20260211");
 });

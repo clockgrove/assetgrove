@@ -52,9 +52,7 @@ test("multiview orders front, left, back, right omitting missing views; the budg
   assert.equal(f.calls[0]?.url, "https://openapi.tripo3d.ai/v3/files");
   assert.ok((f.calls[0].body as FormData).get("file") instanceof Blob);
   assert.equal(f.calls.filter((c) => c.url.endsWith("/files")).length, 3);
-  const download = f.calls.find((c) =>
-    c.url.startsWith("https://tripo-data.rg1.data.tripo3d.com/"),
-  );
+  const download = f.calls.find((c) => c.url.startsWith("https://openapi-dl.data.tripo3d.com/"));
   assert.equal(download?.auth, null);
   assert.equal(result.handle, "task-1");
   assert.equal(result.requestId, "task-1");
@@ -91,7 +89,7 @@ test("front alone uses image-to-model", async () => {
 });
 
 test("rig and retarget bodies", async () => {
-  const rig = fake({ output: { model_url: "https://tripo-data.rg1.data.tripo3d.com/r.glb" } });
+  const rig = fake({ output: { model_url: "https://openapi-dl.data.tripo3d.com/r.glb" } });
   await provider(rig).rigModel({
     model: "tripo",
     source: "task-0",
@@ -250,7 +248,7 @@ test("the tripo adapter prices credits with the settings' usdPerCredit in its ba
   });
   assert.equal(tripo.billing.paid, true);
   // The API host, then the host its models download from.
-  assert.deepEqual(tripo.billing.hosts, ["openapi.tripo3d.ai", "tripo-data.rg1.data.tripo3d.com"]);
+  assert.deepEqual(tripo.billing.hosts, ["openapi.tripo3d.ai", "openapi-dl.data.tripo3d.com"]);
 });
 
 test("callCost prices a task by its consumed credits at usdPerCredit, and spends nothing", async () => {

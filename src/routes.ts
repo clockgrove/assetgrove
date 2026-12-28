@@ -1011,11 +1011,11 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // Keep a conservative ceiling on both models until the P2 check reports its credits.
+  // 40 credits with standard texture on either model, the low-poly surcharge included (measured 2026-12-27).
   model3d: {
     model: `tripo/${TRIPO_STANDARD}`,
     smallMesh: { maxTriangles: TRIPO_GAME_LIMIT, model: `tripo/${TRIPO_GAME}` },
-    estimatedCostUsd: 0.5,
+    estimatedCostUsd: 0.4,
     forward: "+x",
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
@@ -1217,6 +1217,7 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "gpt-6.1-terra": "2026-11-14",
   "klingai/kling-v2.6-i2v": "2026-12-04",
   "tripo/P2-20260801": "2026-12-27",
+  "tripo/v3.1-20260211": "2026-12-27",
   "tripo/v3.5-20261108": "2026-12-27",
   "tripo/animate-rig": "2026-12-27",
   "tripo/animate-retarget": "2026-12-27",

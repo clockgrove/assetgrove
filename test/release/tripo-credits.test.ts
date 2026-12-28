@@ -318,9 +318,9 @@ test("a legacy open Tripo job stops the run even under a different model key", a
 test("Tripo generation selects the planned model at the triangle boundary and respects pins", async () => {
   const { provider, fixture, budget } = setup();
   for (const [triangles, pin, expected] of [
-    [49999, undefined, "P2-20260801"],
-    [50000, undefined, "P2-20260801"],
-    [50001, undefined, "v3.5-20261108"],
+    [19999, undefined, "v3.1-20260211"],
+    [20000, undefined, "v3.1-20260211"],
+    [20001, undefined, "v3.5-20261108"],
     [undefined, undefined, "v3.5-20261108"],
     [50000, "v3.5-20261108", "v3.5-20261108"],
     [undefined, "P2-20260801", "P2-20260801"],
@@ -340,11 +340,12 @@ test("Tripo generation selects the planned model at the triangle boundary and re
       caller.model3d("model3d", "robot", [view], undefined, triangles),
     );
     assert.equal(caller.records[0]?.model, "tripo/" + expected);
-    assert.equal(
-      (fixture.calls.findLast((c) => c.url.includes("/generation/"))!.body as { model: string })
-        .model,
-      expected,
-    );
+    const body = fixture.calls.findLast((c) => c.url.includes("/generation/"))!.body as {
+      model: string;
+      smart_low_poly?: boolean;
+    };
+    assert.equal(body.model, expected);
+    assert.equal(body.smart_low_poly, expected === "v3.1-20260211" ? true : undefined);
   }
 });
 
@@ -366,7 +367,7 @@ test("Tripo reserves per clip and settles the batch at consumed credits", async 
   );
   assert.equal(reserve.mock.calls[0]?.arguments[0], 0.2);
   assert.equal(budget.spentUsd, 0.17);
-  assert.equal(defaultRoutes.model3d.estimatedCostUsd, 0.5);
+  assert.equal(defaultRoutes.model3d.estimatedCostUsd, 0.4);
   assert.equal(defaultRoutes.rig3d.estimatedCostUsd, 0.25);
 });
 
