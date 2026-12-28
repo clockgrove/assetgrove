@@ -188,6 +188,7 @@ export function styleBibleOf(doc: BibleDocument): StyleBible {
       perspectiveDescription: bible.perspectiveDescription,
     }),
     subjects: subjectsOf(bible),
+    ...(Object.keys(bible.identities).length && { lockedSubjects: Object.keys(bible.identities) }),
     ...((bible.styleReferences?.length ?? 0) > 0 && { styleReferences: styleReferencesOf(bible) }),
     mood: bible.tone.moodRange,
     notes,

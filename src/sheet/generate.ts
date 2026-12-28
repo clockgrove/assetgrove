@@ -20,6 +20,7 @@ import { Caller, concurrentCalls } from "../calls.ts";
 import type { GenerationProvider } from "../gateway/provider.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
 import {
+  checkLikeness,
   frameGrid,
   loadBibleInputs,
   loadReference,
@@ -369,6 +370,7 @@ export function templateRequest(spec: AssetSpec): TemplateRequest {
  * and a clean one makes none), then the grouping proposal.
  */
 export function planSheet(spec: AssetSpec, profile: TargetProfile, routes: Routes): PlannedCall[] {
+  checkLikeness(spec, false);
   if (!spec.animationFamily) throw new InputError("a sheet spec needs an animationFamily");
   const grid = frameGrid(spec, profile, 1);
   if (grid.count < 2) throw new InputError("a sheet spec needs frames.count of at least 2");

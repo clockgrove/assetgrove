@@ -1,5 +1,9 @@
 # Stills and editing
 
+## Subject references can guide a fresh drawing
+
+A still defaults to `exact` so existing designs and requests stay stable. With `concept`, generation and vision review preserve the subject and its named features while allowing a new drawing, composition and pose. Identity locks and animation frames require continuity, so planning refuses that freedom before spend.
+
 ## Style references: the game's own art steers new images
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.

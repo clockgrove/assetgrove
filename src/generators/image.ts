@@ -481,6 +481,7 @@ async function finish(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: grid.count,
@@ -551,6 +552,7 @@ async function finish(
     parameters: {
       ...recorded,
       ...checked.parameters,
+      ...(spec.kind === "still" && { likeness: spec.likeness ?? "exact" }),
       frame: grid.frame,
       frameCount: grid.count,
       anchor,
@@ -624,6 +626,7 @@ async function finishFullFrame(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: 1,
@@ -674,6 +677,7 @@ async function finishFullFrame(
     prompt,
     parameters: {
       ...checked.parameters,
+      ...(spec.kind === "still" && { likeness: spec.likeness ?? "exact" }),
       fullFrame: { reason: why.reason, skipped: [...FULL_FRAME_SKIPPED], flattened },
       frame: grid.frame,
       frameCount: 1,

@@ -185,6 +185,22 @@ export function subjectOf(spec: AssetSpec): string {
   return spec.subject ?? spec.assetId;
 }
 
+export function checkLikeness(spec: AssetSpec, still: boolean, locked = false): void {
+  if (spec.likeness === undefined || spec.likeness === "exact") return;
+  if (spec.likeness !== "concept") throw new InputError("likeness must be exact or concept");
+  if (!still)
+    throw new InputError(
+      "likeness concept requires a still and cannot be used for animation frames",
+    );
+  if (locked)
+    throw new InputError(
+      `likeness concept conflicts with the identity lock for "${subjectOf(spec)}"`,
+    );
+}
+
+export const CONCEPT_DIRECTION =
+  "Keep what the subject is and its named features. Compose the image, pose the subject and draw it anew without copying the subject references.";
+
 export function bibleInputPaths(spec: AssetSpec, bible: StyleBible) {
   const subject = subjectOf(spec);
   lookOf(spec, bible);
@@ -330,7 +346,7 @@ export function buildStillPrompt(
             `It will be scaled to a ${grid.frame.width}x${grid.frame.height} px frame, so keep the silhouette readable.`,
           ]
         : pixelAskLines(grid)),
-    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. Match the subject's identity to the subject references and the camera angle to the perspective sample.`,
+    `Reference images, in order: ${[...refs.subject.map((r) => r.role), ...(refs.composition !== undefined ? ["composition reference"] : []), "perspective sample", "palette swatch"].join(", ")}. ${spec.likeness === "concept" ? `${CONCEPT_DIRECTION} Match` : "Match the subject's identity to the subject references and"} the camera angle to the perspective sample.`,
     ...(refs.composition !== undefined
       ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
       : []),
@@ -395,7 +411,11 @@ export const STYLE_REFERENCE_PLAIN_LEAD =
   "The style reference images that follow show the game's look: the new image must look as if it were drawn by the same hand.";
 
 /** The label of one of the bible's inputs on the labelled layout, by its role. */
-export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutLabel {
+export function referenceLabel(
+  ref: LoadedReference,
+  bible: StyleBible,
+  likeness?: AssetSpec["likeness"],
+): LayoutLabel {
   if (ref.role === "perspective")
     return `Perspective sample: match only its camera angle${bible.perspectiveDescription ? ` (${bible.perspectiveDescription})` : ""}, nothing else.`;
   if (ref.role === "palette")
@@ -403,6 +423,8 @@ export function referenceLabel(ref: LoadedReference, bible: StyleBible): LayoutL
       styled: "Palette swatch: use only these colours, in the style the style references show.",
       plain: "Palette swatch: use only these colours.",
     };
+  if (likeness === "concept")
+    return `Subject reference (${ref.role}): use only the idea and named features. Leave its pose, composition and rendering behind.`;
   return `Subject reference (${ref.role}): take only the subject's shape, proportions and identity from it, never its rendering, shading, lighting, colours or texture.`;
 }
 
@@ -460,7 +482,7 @@ export function stillLayout(
   return {
     style: styleText(spec, bible),
     labels: [
-      ...refs.subject.map((r) => referenceLabel(r, bible)),
+      ...refs.subject.map((r) => referenceLabel(r, bible, spec.likeness)),
       ...(refs.composition !== undefined ? [compositionLabel(refs.composition)] : []),
       ...[refs.perspective, refs.palette].map((r) => referenceLabel(r, bible)),
     ],
@@ -468,6 +490,7 @@ export function stillLayout(
       [
         subjectLine(spec, bible),
         pose,
+        ...(spec.likeness === "concept" ? [CONCEPT_DIRECTION] : []),
         ...lettering(spec),
         ...(refs.composition !== undefined
           ? [COMPOSITION_FRAME_LINE]
