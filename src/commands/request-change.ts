@@ -1,3 +1,10 @@
+import {
+  isCandidateCrash,
+  crashMessage,
+  crashRefusal,
+  recordCrash,
+  type CandidateCrash,
+} from "../candidate-error.ts";
 /**
  * `request_change` (design section 3.4): marked regions on a picked asset's current version become
  * a run of candidates. Each region is `<box|mask=PATH> [frame N|view N] [ref PATH]... : <note>`.
@@ -867,6 +874,7 @@ version is appended with answers naming the requests. The run that made the asse
     const answers = recorded.annotations.map((a) => a.id);
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, await spendProfile(source)));
     const errors: string[] = [];
+    const crashes: CandidateCrash[] = [];
     const staged: StagedCandidate[] = [];
     const rows: CompareRow[] = [];
     const shown: Array<{ number: number; images: Raster[] }> = [];
@@ -1093,7 +1101,11 @@ version is appended with answers naming the requests. The run that made the asse
                 outcomes[index] = { image, decoded: decodeImage(image.bytes) };
               }
             } catch (error) {
-              if (error instanceof ProviderError || error instanceof BudgetExceededError) {
+              if (
+                error instanceof ProviderError ||
+                error instanceof BudgetExceededError ||
+                isCandidateCrash(error)
+              ) {
                 outcomes[index] = { error };
                 return;
               }
@@ -1123,6 +1135,7 @@ version is appended with answers naming the requests. The run that made the asse
         requested: candidates,
         candidates: staged,
         filtered: errors.length + rejections.length,
+        ...(crashes.length && { crashes }),
         errors,
         ...(rejections.length > 0 && { rejections }),
         ...(filtering.length > 0 && { filtering }),
@@ -1134,6 +1147,7 @@ version is appended with answers naming the requests. The run that made the asse
         const caller = callers[index]!;
         const done = outcomes[index];
         if (done === undefined) break;
+        let step = job === "fix-frame" ? "frame repair" : "edit decoding";
         try {
           if ("error" in done) throw done.error;
           let made: Made;
@@ -1141,6 +1155,7 @@ version is appended with answers naming the requests. The run that made the asse
           let filtered = false;
           if ("made" in done) made = done.made;
           else {
+            step = "edit fitting";
             let { image, decoded } = done;
             const seed = seedOf(`${runId}:${index}`);
             // An edit of a framed still that came back at another size is fitted to the frame as a
@@ -1155,23 +1170,15 @@ version is appended with answers naming the requests. The run that made the asse
               (decoded.width !== fit.width || decoded.height !== fit.height)
             ) {
               const from = { width: decoded.width, height: decoded.height };
-              let result: ReturnType<typeof fitEditedStill>;
-              try {
-                if (prepared.bible === undefined && stillFitNeedsPalette(source.profile))
-                  throw new Error(
-                    "the fit maps it onto the style bible's palette; give the bible with --bible",
-                  );
-                result = fitEditedStill(decoded, {
-                  spec: source.spec,
-                  profile: source.profile,
-                  palette: prepared.bible?.value.palette ?? [],
-                });
-              } catch (error) {
-                if (error instanceof InputError) throw error;
-                throw new ProviderError(
-                  `the edit came back ${from.width}x${from.height} and could not be fitted to its ${fit.width}x${fit.height} frame: ${error instanceof Error ? error.message : String(error)}`,
+              if (prepared.bible === undefined && stillFitNeedsPalette(source.profile))
+                throw new InputError(
+                  "the fit maps it onto the style bible's palette; give the bible with --bible",
                 );
-              }
+              const result = fitEditedStill(decoded, {
+                spec: source.spec,
+                profile: source.profile,
+                palette: prepared.bible?.value.palette ?? [],
+              });
               const fittedBytes = encodePng(result.image);
               image = { ...image, bytes: fittedBytes, mediaType: "image/png" };
               decoded = result.image;
@@ -1208,6 +1215,7 @@ version is appended with answers naming the requests. The run that made the asse
                     alphaThreshold(source.profile.style),
                   ) ?? fitted.bounds;
             }
+            step = "edit QA";
             checkReasons = fitReasons;
             if (changeQa && qaRegistry) {
               const free = new Set(changeQa.free);
@@ -1296,6 +1304,7 @@ version is appended with answers naming the requests. The run that made the asse
             };
             delete provenance.steps;
             if (fitted !== undefined && fitted.steps.length > 0) provenance.steps = fitted.steps;
+            step = "edit comparison";
             made = {
               bytes: image.bytes,
               mediaType: image.mediaType,
@@ -1305,6 +1314,7 @@ version is appended with answers naming the requests. The run that made the asse
               ...(fitted !== undefined && { bounds: fitted.bounds }),
             };
           }
+          step = "edit output preparation";
           const id = `c${index + 1}`;
           const extension = extensionOf(made.mediaType);
           const stem = filtered ? `filtered-${id}` : id;
@@ -1351,6 +1361,12 @@ version is appended with answers naming the requests. The run that made the asse
           }
           if (made.image) shown.push({ number: index + 1, images: [made.image] });
         } catch (error) {
+          if (isCandidateCrash(error)) {
+            const crash = await recordCrash(dir, index + 1, step, error, caller.records);
+            crashes.push(crash);
+            errors.push(crashMessage(crash));
+            continue;
+          }
           if (!(error instanceof ProviderError) && !(error instanceof BudgetExceededError))
             throw error;
           errors.push(
@@ -1411,6 +1427,8 @@ version is appended with answers naming the requests. The run that made the asse
         : []),
     ].join("\n");
     if (run.candidates.length === 0) {
+      if (run.crashes?.length === run.requested && run.crashes[0])
+        return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
       if (changeQa && run.rejections?.length)
         return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
       return refusal("provider_error", errors[0] ?? "no candidate was made", fields, human);

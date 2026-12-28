@@ -10,7 +10,7 @@ import { FormatError, readFormat } from "../src/formats.ts";
 /** Design section 5: each exit with the error codes that map to it. */
 const DESIGN: Record<number, string[]> = {
   0: [],
-  1: ["internal_error"],
+  1: ["internal_error", "candidate_error"],
   2: [
     "invalid_input",
     "not_ready",
