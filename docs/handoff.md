@@ -1,6 +1,6 @@
 # Generic hand-off presets
 
-Before hand-off, `stage`, `vary` and `request-change` return `candidate_error` (exit 1) if Assetgrove crashes processing every candidate. The run keeps generated pictures and audio and a redacted `candidate-N.stack.txt` for each crash. Repeat the same request to reuse those outputs without paying for them again. Provider failures return `provider_error` (exit 4).
+Before hand-off, `stage`, `vary` and `request-change` return `candidate_error` (exit 1) if Assetgrove crashes processing every candidate. The run keeps generated pictures and audio and a redacted `candidate-N.stack.txt` for each crash. Repeat the same request to reuse those outputs without paying for them again. Generation provider failures return `provider_error` (exit 4). If a picture check fails, the run keeps the picture with the check marked missing. With no passing candidate, a missing answer returns `provider_error` (exit 4). Repeat the request to resume. Completed QA that rejects all candidates returns `qa_found_nothing` (exit 5).
 
 Besides `manifest`, core has five presets, listed in the target profile's `handoff` ([target-profile.md](target-profile.md#hand-off-presets)):
 

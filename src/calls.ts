@@ -1,3 +1,4 @@
+import { retryDelay } from "./picture-check.ts";
 import { speechPrice } from "./audio/speech-price.ts";
 import { voiceSchema, direction } from "./speech.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
@@ -328,6 +329,7 @@ export class Caller {
       }
       return Math.min(estimated, ceilingUsd);
     };
+    let firstFailure: ProviderError | undefined;
     const reserve = async (): Promise<Reservation> => {
       const amountUsd = await amount();
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
@@ -336,17 +338,23 @@ export class Caller {
       throwIfCancelled(scope?.signal, operation);
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
-      return this.budget.reserve(
-        amountUsd,
-        `the ${operation} call`,
-        billing.paid ? name : undefined,
-        {
-          provider: served.id,
-          ...(journal !== undefined && { runId: journal.runId }),
-          ...(callKey !== undefined && { callKey }),
-          ceilingUsd,
-        },
-      );
+      try {
+        return this.budget.reserve(
+          amountUsd,
+          `the ${operation} call`,
+          billing.paid ? name : undefined,
+          {
+            provider: served.id,
+            ...(journal !== undefined && { runId: journal.runId }),
+            ...(callKey !== undefined && { callKey }),
+            ceilingUsd,
+          },
+        );
+      } catch (error) {
+        // A billed failure can exhaust the cap. No retry was sent, so retain its cause.
+        if (firstFailure && error instanceof BudgetExceededError) throw firstFailure;
+        throw error;
+      }
     };
     const offered = served.provider.jobs?.[kind] as
       | JobProvider<CallTypes[K][0], Result>
@@ -372,27 +380,36 @@ export class Caller {
         ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
       }));
     } else {
-      reservation = await reserve();
-      try {
-        result = await direct(served.provider, sent);
-      } catch (error) {
-        // A failed call may still have been billed: it settles at the cost the provider reports for
-        // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
-        // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
-        // failed request goes with it, so reconcile can look its cost up; a cost above the route's
-        // estimate holds later paid runs as a successful call's does.
-        const failed = error instanceof ProviderError ? error : undefined;
-        const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
-        const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-        const hold = this.budget.settle(reservation, spent, {
-          requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
-          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-        });
-        if (hold !== undefined)
-          this.log(
-            `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
-          );
-        throw providerError(operation, error);
+      for (let attempt = 0; ; attempt++) {
+        reservation = await reserve();
+        try {
+          result = await direct(served.provider, sent);
+          break;
+        } catch (error) {
+          // A failed call may still have been billed: it settles at the cost the provider reports for
+          // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
+          // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
+          // failed request goes with it, so reconcile can look its cost up; a cost above the route's
+          // estimate holds later paid runs as a successful call's does.
+          const failed = error instanceof ProviderError ? error : undefined;
+          const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
+          const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
+          const hold = this.budget.settle(reservation, spent, {
+            requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
+            ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+          });
+          if (hold !== undefined)
+            this.log(
+              `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
+            );
+          const failure = providerError(operation, error);
+          if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
+            throw failure;
+          const delay = retryDelay(failure, attempt);
+          if (delay === undefined) throw failure;
+          firstFailure ??= failure;
+          await this.polling.sleep(delay);
+        }
       }
     }
     // `reported` settles at the cost in the result, `declared` (or none reported) at the reservation.

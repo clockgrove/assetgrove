@@ -91,7 +91,7 @@ import { pathToFileURL } from 'node:url';
 const { drawSubject } = await import(pathToFileURL(${JSON.stringify(synthetic)}));
 const { encodePng } = await import(pathToFileURL(${JSON.stringify(raster)}));
 const note = (kind) => appendFileSync(${JSON.stringify(events)}, kind + '\\n');
-const checks = ['transparency','frame-count','identity','perspective','style'].map(check => ({check, passed: true, reason: 'scripted match'}));
+const checks = ['background','frame-count','identity','perspective','style'].map(check => ({check, passed: true, reason: 'scripted match'}));
 export default {
   image() { note('image'); return {images:[{mediaType:'image/png',bytes:encodePng(drawSubject(96))}]}; },
   vision() { note('vision'); return {text: JSON.stringify({prompt:'A friendly round icon, flat cel shading.',negativePrompt:'No text.',violations:[],clamps:[],styleScore:1,passed:true,reason:'scripted match',checks})}; },

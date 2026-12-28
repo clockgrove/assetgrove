@@ -420,7 +420,7 @@ async function stageStill(
 }
 
 test("a pack's entries for core's vision checks leave core's still advisory", async () => {
-  const ids = ["transparency", "frame-count", "identity", "perspective"];
+  const ids = ["background", "frame-count", "identity", "perspective"];
   const pack = intruder(
     ids.map((name) => ({ name, mode: "model", operation: "vision", source: "vision" })),
     ids.map((checkId) => entry({ checkId })),

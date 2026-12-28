@@ -24,6 +24,7 @@
  * The entries are printed, never applied: a person lands them in src/qa/stability.json by a PR.
  * This test never edits src.
  */
+import { flattenFrame } from "../../src/animation/preview.ts";
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -89,7 +90,7 @@ function png(role: string, r: Raster): LoadedReference {
 }
 
 /** Which check each kind of case is faulty for; every other check should pass it. */
-const FAULTS = { opaque: "transparency", empty: "frame-count" } as const;
+const FAULTS = { opaque: "background", empty: "frame-count" } as const;
 
 /** Of every four cases, two are clean, one has an opaque background and one an empty frame. */
 function faultOf(i: number): keyof typeof FAULTS | undefined {
@@ -121,7 +122,11 @@ function drawCase(i: number): Case {
   }
   const reference = createRaster(FRAME, FRAME);
   drawShape(reference, 0, i, 0);
-  return { frameCount, candidate: png("candidate", strip), reference: png("character", reference) };
+  return {
+    frameCount,
+    candidate: png("candidate", flattenFrame(strip, 128)),
+    reference: png("character", reference),
+  };
 }
 
 test("QA stability: the image QA vision checks, repeated on synthetic strips", {
@@ -262,4 +267,26 @@ test("QA stability: the image QA vision checks, repeated on synthetic strips", {
   parseStability(entries);
   const out = process.env["QA_STABILITY_OUT"];
   if (out) await writeFile(out, `${JSON.stringify(entries, null, 2)}\n`);
+});
+
+test("a clean cut-out still has no background complaint", { skip }, async () => {
+  const rb = realBudget();
+  const { caller } = rb.caller(
+    rb.provider("vercel-ai-gateway"),
+    defaultRoutes.vision.estimatedCostUsd,
+    "clean still",
+  );
+  const still = createRaster(FRAME, FRAME);
+  drawShape(still, 0, 0, 0);
+  const prompt = buildVisionPrompt({
+    subject: SUBJECT,
+    frameCount: 1,
+    frame: { width: FRAME, height: FRAME },
+    referenceRoles: [],
+  });
+  const answer = await rb.cleared("clean still", () =>
+    caller.vision("vision", prompt, [png("candidate", flattenFrame(still, 128))]),
+  );
+  const background = parseVisionVerdict(answer).find((r) => r.check === "background");
+  assert.equal(background?.passed, true, background?.reason);
 });

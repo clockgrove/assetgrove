@@ -1,3 +1,4 @@
+import { missingAnswer } from "../picture-check.ts";
 import { crashRefusal } from "../candidate-error.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
@@ -498,6 +499,8 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
   if (run.stopped) return refusal("cap_refused", run.stopped, fields, human);
   if (run.crashes?.length === run.requested && run.crashes[0])
     return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
+  const missing = missingAnswer(run);
+  if (missing !== undefined) return refusal("provider_error", missing, fields, human);
   if (run.errors.length > 0 && run.errors.length === run.filtered) {
     return refusal(
       "provider_error",

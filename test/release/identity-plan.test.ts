@@ -1,3 +1,4 @@
+import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -246,6 +247,25 @@ test("the mode option overrides the profile, and off plans no scoring", async ()
   assert.equal(off.run.identity, undefined);
 });
 
+test("malformed cast answers are replaced on resume", async () => {
+  const provider = scripted([3]);
+  const vision = provider.analyzeImages.bind(provider);
+  let casts = 0;
+  provider.analyzeImages = async (r) =>
+    r.prompt.includes('"onModel": p') && !casts++ ? { text: "bad", requestId: "bad" } : vision(r);
+  const dir = (await fixture(true, true)).root;
+  const scope = () => ({ journal: new Journal(dir, "cast") });
+  const profile = { identity: { question: "cast" as const } };
+  const first = await withRunScope(scope(), () => run([3], { provider, profile }));
+  assert.equal(first.run.identity?.unscored, 1);
+  const retry = await withRunScope(scope(), () =>
+    applyPlan(first.plan.plan, { provider, outDir: dir }),
+  );
+  assert.equal(retry.run.candidates.length, 1);
+  assert.equal(casts, 2);
+  assert.equal(provider.calls.filter((c) => c.kind === "image").length, 1);
+});
+
 test("the cast question with no threshold set plans, scores and records at 0.5", async () => {
   const cast = await run([3.6], {
     profile: { identity: { mode: "enforce", question: "cast" } },
@@ -381,11 +401,12 @@ test("decision images are upscaled to at least 384 px on the short side", async 
 
 test("a failing decision keeps the candidate unscored in enforce mode and in shadow mode", async () => {
   const enforce = await run([-1], { profile: { identity: { mode: "enforce" } } });
-  assert.equal(enforce.run.candidates.length, 1);
-  assert.equal(enforce.run.filtered, 0);
-  const reason = enforce.run.candidates[0]!.reasons.at(-1)!;
+  assert.equal(enforce.run.candidates.length, 0);
+  assert.equal(enforce.run.filtered, 1);
+  assert.ok(enforce.run.contactSheet);
+  const reason = enforce.run.rejections![0]!.reasons.at(-1)!;
   assert.equal(reason.passed, false);
-  assert.equal(reason.shadow, true);
+  assert.equal(reason.notMade, true);
   assert.match(reason.reason, /failed: .*offline.*kept unscored/);
   // A failed call is unknown, not an identity failure: it stays out of the shadow agreement.
   const mixed = await run([-1, 3.6]);
@@ -393,9 +414,9 @@ test("a failing decision keeps the candidate unscored in enforce mode and in sha
   assert.equal(mixed.run.identity?.unscored, 1);
   assert.equal(mixed.run.identity?.agreement.identityOnlyFailed, 0);
   const shadow = await run([-1]);
-  assert.equal(shadow.run.candidates.length, 1);
-  assert.equal(shadow.run.candidates[0]!.reasons.at(-1)?.passed, false);
-  assert.equal(shadow.run.candidates[0]!.reasons.at(-1)?.shadow, true);
+  assert.equal(shadow.run.candidates.length, 0);
+  assert.equal(shadow.run.rejections![0]!.reasons.at(-1)?.passed, false);
+  assert.equal(shadow.run.rejections![0]!.reasons.at(-1)?.notMade, true);
 });
 
 test("an enforce record check that cannot run stops the run before any image is generated", async () => {

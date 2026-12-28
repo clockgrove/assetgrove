@@ -1,3 +1,4 @@
+import { unanswered } from "./picture-check.ts";
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
 import { evaluateProjectRules, enforceProjectRules } from "./project-rules.ts";
@@ -87,7 +88,7 @@ import type {
 import { filteringState, mergeFiltering, STYLE_SCORE_CHECK } from "./qa/stability.ts";
 import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
-import { writeContact } from "./contact.ts";
+import { type ContactCandidate, writeContact } from "./contact.ts";
 import { frameSize, framesOf, isStripKind } from "./frames.ts";
 import { fullFrameOf } from "./full-frame.ts";
 import { mediaOf } from "./media.ts";
@@ -1614,6 +1615,7 @@ export async function applyPlan(
   const cast = check?.question === "cast" && loadedIdentity ? await sendableCast(doc) : undefined;
   let recordCheck: IdentityRecordCheck | undefined;
   const pairs: Array<{ qa: boolean; identity: boolean }> = [];
+  const shown: ContactCandidate[] = [];
   let unscored = 0;
   const run: RunRecord = {
     runId,
@@ -1830,7 +1832,7 @@ export async function applyPlan(
         source: "decision",
         ...(styleState.state === "advisory" && { shadow: true as const }),
       };
-      if (!qaPassed && styleState.state === "filtering") {
+      if (!identity?.unscored && !qaPassed && styleState.state === "filtering") {
         run.filtered++;
         (run.rejections ??= []).push({
           candidate: index + 1,
@@ -1913,7 +1915,10 @@ export async function applyPlan(
         join(runDir, `${file}.provenance.json`),
         `${JSON.stringify(provenance, null, 2)}\n`,
       );
-      run.candidates.push({
+      const missing = identity?.unscored
+        ? unanswered(identityReasons[0]!.check, identityReasons[0]!.source, identity.reason)
+        : undefined;
+      const candidate = {
         id,
         file,
         mediaType: "image/png",
@@ -1922,7 +1927,7 @@ export async function applyPlan(
         reasons: [
           styleReason,
           ...haloReasons,
-          ...identityReasons,
+          ...(missing ? [missing] : identityReasons),
           ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
         ],
         fields: {
@@ -1944,7 +1949,20 @@ export async function applyPlan(
           bounds: styled.bounds,
         },
         provenance,
-      });
+      };
+      if (missing) {
+        run.filtered++;
+        const { fields: _fields, ...kept } = candidate;
+        (run.rejections ??= []).push({
+          candidate: index + 1,
+          ...kept,
+          costUsd: provenance.costUsd,
+        });
+        shown.push({ ...candidate, filteredBy: missing.check });
+      } else {
+        run.candidates.push(candidate);
+        shown.push(candidate);
+      }
       if (currentRunScope()?.checkpoint) {
         recordSpend(run, budget);
         await writeRun(runDir, run);
@@ -1968,7 +1986,7 @@ export async function applyPlan(
     const contact = await writeContact(
       runDir,
       prepared.spec,
-      run.candidates,
+      shown,
       contactSheetReferences(refs).map((r) => r.bytes),
       prepared.profile,
       options.kinds ?? CORE_REGISTRY,

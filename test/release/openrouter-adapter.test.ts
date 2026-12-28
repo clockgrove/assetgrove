@@ -193,6 +193,7 @@ test("a decision goes to the Decisions API: a Boolean as noul, images as referen
     "POST /decisions": [
       answer({ type: "noul", noul: 0.91, confidence: 0.8 }),
       answer({ type: "refusal" }),
+      json({}, 429, { "Retry-After": "7" }),
     ],
   });
   const p = provider(f.impl);
@@ -220,6 +221,13 @@ test("a decision goes to the Decisions API: a Boolean as noul, images as referen
     [0.8, 0.000008, "gen-d-1"],
   );
   await assert.rejects(p.decide(request), ProviderError);
+  await assert.rejects(p.decide(request), { retryAfterMs: 7000 });
+  for (const code of ["UND_ERR_BODY_TIMEOUT", "UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"]) {
+    const offline = provider(async () => {
+      throw new TypeError("fetch failed", { cause: { code } });
+    });
+    await assert.rejects(offline.decide(request), { providerCode: "timeout" });
+  }
 });
 
 /** Interleaved 16-bit stereo PCM: two frames. */
