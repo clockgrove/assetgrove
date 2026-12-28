@@ -2,6 +2,20 @@
 
 Core is published to npm as `@clockgrove/assetgrove`, and each pack under its own name: `@clockgrove/assetgrove-godot`, `-icons` and `-tiles`. The library `@clockgrove/assetgrove-make` is released with them. The release workflow (`release.yml`) builds, verifies and attests each tarball; the owner approves publishing those exact tarballs. The decisions are under [Packaging](decisions/tooling.md#packaging).
 
+## Before release
+
+Run `pnpm check:models` against the live pages before dispatch. The release plan repeats it before publishing. Pull requests use recorded excerpts only. The command lists models from routes, pricing and local settings. It fails on shutdowns through the next 180 days (OpenAI and Google), unreadable pages and missing Vercel or OpenRouter listings. OpenRouter omits speech and video models.
+
+Check the remaining providers by hand for retirement notices and replacements before each release:
+[Anthropic](https://platform.claude.com/docs/en/about-claude/model-deprecations),
+[Perplexity](https://docs.perplexity.ai/changelog),
+[Tripo](https://developers.tripo3d.ai/en/docs/changelog),
+[Kling](https://kling.ai/document-api/updates/api),
+[Stability](https://docs.stability.ai/release-notes),
+[Bria](https://docs.bria.ai),
+[ElevenLabs](https://elevenlabs.io/docs/overview/models) and
+[Black Forest Labs](https://docs.bfl.ai).
+
 ## Packs
 
 A pack is a directory under `packages/` whose `package.json` has an `assetgrove` field. `scripts/packs.ts` lists them. CI, release and the gate read that list, so a new pack needs no edit to any of them.

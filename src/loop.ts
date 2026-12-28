@@ -49,7 +49,7 @@ import { checkFrameLayout, withLayoutParameters } from "./frames.ts";
 import { runKindChecks } from "./generators/generator.ts";
 import { mediaCheckContext } from "./media.ts";
 import type { Generator, PlannedCall } from "./generators/generator.ts";
-import { loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
+import { checkLikeness, subjectOf, loadBibleInputs, sha256, sniffMediaType } from "./request.ts";
 import { candidateNumber, writeContact } from "./contact.ts";
 import type { ContactCandidate } from "./contact.ts";
 import { AUDIO_OPERATION, type Routes } from "./routes.ts";
@@ -175,6 +175,11 @@ export function planStage(options: {
     throw new InputError(`no generator handles asset kind "${options.spec.kind}"`);
   }
   // Before any paid call: the paths the hand-off will write for this spec can be written.
+  checkLikeness(
+    options.spec,
+    generator.frames === "single",
+    options.bible?.lockedSubjects?.includes(subjectOf(options.spec)),
+  );
   checkLayout(options.profile, options.spec);
   validateKindSpec(generator, options.spec);
   requireComposable(options.spec, generator.frames);

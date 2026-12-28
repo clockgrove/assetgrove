@@ -1,7 +1,7 @@
 import { speechForecastUsd } from "../speech.ts";
 import { z } from "zod";
 import { ProviderError } from "../errors.ts";
-import { OPERATION_ROLES, type Route, visionForecastUsd } from "../routes.ts";
+import { OPERATION_ROLES, type Route, tokenCostUsd, visionForecastUsd } from "../routes.ts";
 import {
   LYRIA,
   MEDIA_DEFAULT_ROUTES,
@@ -33,16 +33,24 @@ import type {
 import { requestIdOf } from "./structured.ts";
 
 export const CLOUDFLARE_BASE_URL = "https://api.cloudflare.com/client/v4";
-const CHAT = "openai/gpt-4.1-mini";
+const CHAT = "openai/gpt-6-luna";
 const JEV = "typesafe/jev";
 
 // Cloudflare catalog, 2026-12-22. Jev bills only input, up to its 32K context.
-// GPT-4.1 mini counts up to 1536 patches per image at a 1.62 multiplier.
+
 const jevPrice = 0.042;
 const chat: Route = {
   model: CHAT,
-  estimatedCostUsd: 0.1,
-  tokenPricing: { inputUsdPerMillion: 0.4, outputUsdPerMillion: 1.6, imageTokens: 2500 },
+  // Sixteen identity-cast images at long rates cost $0.32 before prompt and output.
+  estimatedCostUsd: 0.4,
+  // Luna, 2026-12-27. Allow 1.5 tokens per 32px patch at 8192² plus framing.
+  // Without a published tier boundary use long rates beyond the largest measured short prompt.
+  tokenPricing: {
+    inputUsdPerMillion: 0.1,
+    outputUsdPerMillion: 0.5,
+    imageTokens: 100_000,
+    longContext: { above: 4929, inputUsdPerMillion: 0.2, outputUsdPerMillion: 0.75 },
+  },
   outputGrant: { license: "LicenseRef-openai-api", plan: "api", commercial: true, relabel: true },
   providerTerms: "OpenAI Services Agreement and Usage Policies via Cloudflare AI Gateway",
   providerTermsAsOf: "2026-12-22",
@@ -118,12 +126,7 @@ function usageOf(model: string, usage: Record<string, unknown>): Partial<Provide
   if (input !== undefined && costUsd === undefined) {
     if (model === JEV) costUsd = ((input - cached) * jevPrice) / 1e6;
     if (model === CHAT && output !== undefined) {
-      const prices = chat.tokenPricing!;
-      costUsd =
-        ((input - cached) * prices.inputUsdPerMillion +
-          cached * 0.1 +
-          output * prices.outputUsdPerMillion) /
-        1e6;
+      costUsd = tokenCostUsd(chat.tokenPricing!, input, output);
     }
   }
   return {

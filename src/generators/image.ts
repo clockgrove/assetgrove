@@ -533,6 +533,7 @@ async function finish(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: grid.count,
@@ -662,6 +663,7 @@ async function finishFullFrame(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: 1,
@@ -707,6 +709,7 @@ async function finishFullFrame(
     prompt,
     parameters: {
       ...checked.parameters,
+      likeness: spec.likeness ?? "exact",
       fullFrame: { reason: why.reason, skipped: [...FULL_FRAME_SKIPPED], flattened },
       frame: grid.frame,
       frameCount: 1,
@@ -898,7 +901,11 @@ export const stillGenerator: Generator = {
       [raster],
       qaRefs,
       prompt,
-      { ...(refined.length > 0 && { refined }), ...(nativeAlphaAsked && { nativeAlphaAsked }) },
+      {
+        likeness: ctx.spec.likeness ?? "exact",
+        ...(refined.length > 0 && { refined }),
+        ...(nativeAlphaAsked && { nativeAlphaAsked }),
+      },
       located,
       nativeAlphaRoute(ctx.call.route("still")) !== undefined,
     );
