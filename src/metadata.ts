@@ -702,9 +702,16 @@ function isMp4Xmp(bytes: Uint8Array, box: Mp4Box): boolean {
   return b.subarray(box.data, box.data + 16).equals(mp4XmpUuid);
 }
 
+/** `text` without the NULs that pad its end. A regular expression can take minutes on a crafted file. */
+function trimNuls(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 0) end--;
+  return text.slice(0, end);
+}
+
 function mp4XmpText(bytes: Uint8Array, box: Mp4Box): string | undefined {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const text = b.toString("utf8", box.data + 16, box.end).replace(/\0+$/, "");
+  const text = trimNuls(b.toString("utf8", box.data + 16, box.end));
   return text === "" ? undefined : text;
 }
 
@@ -715,7 +722,7 @@ function mp4Xmp(bytes: Uint8Array): string | undefined {
 }
 
 function wavXmp(wav: InstanceType<typeof WaveFile>): string | undefined {
-  const text = wav.get_PMX().replace(/\0+$/, "");
+  const text = trimNuls(wav.get_PMX());
   return text === "" ? undefined : text;
 }
 
@@ -771,7 +778,7 @@ function writeKtx2Container(container: ReturnType<typeof readKtx2>): Uint8Array 
 function ktx2Xmp(value: string | Uint8Array | undefined): string | undefined {
   if (value === undefined) return undefined;
   const text = typeof value === "string" ? value : Buffer.from(value).toString("utf8");
-  return text.replace(/\0+$/, "");
+  return trimNuls(text);
 }
 function gltfPacket(doc: Gltf): Record<string, unknown> | undefined {
   const ext = doc.extensions?.["KHR_xmp_json_ld"] as
