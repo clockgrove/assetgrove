@@ -316,7 +316,7 @@ test("the guide has the walkthrough's sections, example labels and data destinat
     "ai-gateway.vercel.sh",
     "api.openai.com",
     "api.anthropic.com",
-    "api.tripo3d.ai",
+    "openapi.tripo3d.ai",
   ])
     assert.ok(guide.includes(host), `the guide does not name ${host}`);
   assert.match(guide, /loopback/);

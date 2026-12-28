@@ -205,7 +205,7 @@ test("no decisions route exits 2 route_unavailable and no call runs", async () =
     stateDir,
     providers: { scripted: { limit: { ...LIMIT } }, tripo: { limit: { ...LIMIT } } },
     roles: {
-      decisions: { provider: "tripo", model: "tripo/v2.5-20250123", estimatedCostUsd: 0.001 },
+      decisions: { provider: "tripo", model: "tripo/v3.5-20261108", estimatedCostUsd: 0.001 },
     },
   });
   const { script, events } = await recorder(ALLOW);

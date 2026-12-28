@@ -348,6 +348,8 @@ export type JobStatus = "queued" | "running" | "done" | "failed" | "unknown";
  * while the job runs adopts the same job when it resumes instead of paying for another.
  */
 export interface JobProvider<Request, Result> {
+  /** Provider API generation needed to resume this job. */
+  journalVersion?: string;
   /** A private receipt is local to one submission, even across identical run directories. */
   releaseReceipt?(key: string): Promise<void>;
   /**
