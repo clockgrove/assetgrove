@@ -85,12 +85,9 @@ export async function lineup(
     throw new InputError("--on takes light, dark or both");
   const rows: Source[] = [];
   for (const input of inputs) rows.push(...(await sources(input)));
-  const labels = rows.map((row, i) => [
-    `${i + 1}. ${row.subject}`,
-    row.model.replaceAll("/", ":"),
-    row.candidate,
-  ]);
-  let width = gap * 2;
+  const labels = rows.map((row, i) => [`${i + 1}. ${row.subject}`, row.model, row.candidate]);
+  const key = "Subject - model - candidate";
+  let width = textWidth(key, 2) + gap * 2;
   for (const lines of labels)
     for (const line of lines) width = Math.max(width, textWidth(line, 2) + gap * 2);
   let rowHeight = 76;
@@ -114,6 +111,7 @@ export async function lineup(
   checkPixelCount({ width, height }, "lineup");
   const sheet = createRaster(width, height);
   fill(sheet, 0, 0, width, height, [230, 234, 239, 255]);
+  drawText(sheet, key, gap, 14, 2, ink);
   for (const col of columns) drawText(sheet, col.label, col.x + gap, 14, 2, ink);
   const cells = [];
   for (const [index, row] of rows.entries()) {

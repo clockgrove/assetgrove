@@ -117,7 +117,7 @@ test("lineup returns the saved image and cell file through MCP", async (t) => {
     result.content.find((c) => c.type === "image"),
     { type: "image", mimeType: "image/png", data: saved.toString("base64") },
   );
-  const cells = result.structuredContent?.["cells"] as { file: string }[];
+  const { cells } = result.structuredContent as { cells: { file: string }[] };
   assert.equal(cells.length, 1);
   assert.equal(realpathSync(cells[0]!.file), realpathSync(file));
 });
