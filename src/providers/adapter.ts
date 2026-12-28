@@ -1,3 +1,4 @@
+import { TRIPO_GAME, TRIPO_P2 } from "../gateway/tripo-models.ts";
 import { toolRunner, type ToolRunner, type ToolScope } from "../extension/tools.ts";
 /**
  * Provider adapters (design section 11): each makes provider instances from a settings entry and
@@ -384,6 +385,14 @@ export const tripoAdapter: ProviderAdapter = {
   endpointFromSettings: false,
   keyAttachable: true,
   defaultRoutes: TRIPO_DEFAULT_ROUTES,
+  modelRoutes: {
+    [`tripo/${TRIPO_GAME}`]: { ...TRIPO_DEFAULT_ROUTES["model3d"]!, model: `tripo/${TRIPO_GAME}` },
+    [`tripo/${TRIPO_P2}`]: {
+      ...TRIPO_DEFAULT_ROUTES["model3d"]!,
+      model: `tripo/${TRIPO_P2}`,
+      estimatedCostUsd: 1.1,
+    },
+  },
   create: (c) =>
     new TripoProvider({
       apiKey: c.apiKey,

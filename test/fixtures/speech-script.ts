@@ -21,7 +21,7 @@ export default {
         costUsd: 0.001,
       };
     }
-    const length = request.prompt === "Go!" ? 13230 : request.voice.id === "nova" ? 44100 : 66150;
+    const length = request.prompt === "Go!" ? 13230 : request.voice.id === "thalia" ? 44100 : 66150;
     return {
       audio: { mediaType: "audio/wav", bytes: toneWav({ length }) },
       costUsd: (Buffer.byteLength(request.prompt) * 15) / 1e6,

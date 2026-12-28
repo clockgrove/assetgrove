@@ -4,9 +4,9 @@ import type { Route, Voice } from "./make.ts";
 const aura = ["luna", "thalia", "orion", "apollo"];
 export const stock = {
   vercel: {
-    model: "openai/tts-1",
-    voices: ["alloy", "echo", "fable", "onyx", "nova", "shimmer"],
-    usdPerMillion: 15,
+    model: "deepgram/aura-2",
+    voices: aura,
+    usdPerMillion: 30,
   },
   openrouter: {
     model: "deepgram/aura-2",
@@ -64,7 +64,7 @@ export function speechForecastUsd(
   ceiling?: number,
 ) {
   if (!prompt.trim()) return;
-  if (route.gateway === "vercel" && route.model === directedModel) {
+  if (isDirected(route.gateway, route.model)) {
     if (
       !directedVoices.includes(voice.id) ||
       (voice.settings.speed ?? 1) !== 1 ||
@@ -86,14 +86,26 @@ export function speechForecastUsd(
 export const directedModel = "google/gemini-3.8-flash-tts";
 const directedVoices = ["Kore", "Puck", "Zephyr", "Charon"];
 
+function isDirected(gateway: Route["gateway"], model: string) {
+  return gateway === "vercel" && model === directedModel;
+}
+
+export function voiceMessage(gateway: Route["gateway"], model: string, id?: string) {
+  const offer = isDirected(gateway, model)
+    ? { model: directedModel, voices: directedVoices }
+    : stock[gateway];
+  const { voices } = offer;
+  if (model === offer.model && id !== undefined && voices.includes(id)) return;
+  return `Available voices on ${gateway}: ${voices.join(", ")}`;
+}
+
 export function unsupported(
   route: Pick<Route, "gateway" | "model">,
   options: { delivery?: string; language?: string },
 ) {
-  if (options.delivery && !(route.gateway === "vercel" && route.model === directedModel))
-    return "delivery";
-  if (options.language && route.gateway !== "vercel" && options.language.split("-")[0] !== "en")
-    return "language";
+  if (isDirected(route.gateway, route.model)) return;
+  if (options.delivery) return "delivery";
+  if (options.language && options.language.split("-")[0] !== "en") return "language";
 }
 
 export function languageWarning(language?: string, auditionedLanguages?: readonly string[]) {

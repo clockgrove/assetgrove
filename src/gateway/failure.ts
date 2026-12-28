@@ -5,7 +5,7 @@
  * refusal, `cap_refused`, not a provider error.
  */
 import { BudgetExceededError } from "../budget.ts";
-import { ProviderError } from "../errors.ts";
+import { ProviderError, retryAfterMs } from "../errors.ts";
 import { redact } from "../redact.ts";
 
 /** The provider refused the call because its key's money ran out. Exit 3 `cap_refused`. */
@@ -29,10 +29,32 @@ export interface FailureFacts {
   message: string;
   status?: number;
   code?: string;
+  retryAfterMs?: number;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Fetch wraps transport failures in TypeError, and an SDK can wrap that error again.
+// Keep only the classification. Causes can contain private request details.
+const timeoutCodes = new Set([
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ETIMEDOUT",
+]);
+
+export function isTransportTimeout(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  while (isRecord(error) && !seen.has(error)) {
+    seen.add(error);
+    const code = error["code"];
+    if (error["name"] === "TimeoutError" || (typeof code === "string" && timeoutCodes.has(code)))
+      return true;
+    error = error["cause"];
+  }
+  return false;
+}
 
 /** The facts of a thrown SDK error: message, status (`statusCode`/`status`) and provider code. */
 export function failureFacts(error: unknown): FailureFacts {
@@ -46,15 +68,34 @@ export function failureFacts(error: unknown): FailureFacts {
   );
   const data = isRecord(e["data"]) ? e["data"] : undefined;
   const inner = data && isRecord(data["error"]) ? data["error"] : undefined;
-  const code = [e["type"], inner?.["code"], inner?.["type"], e["code"]].find(
-    (c): c is string => typeof c === "string" && c !== "" && !c.startsWith("ERR_"),
-  );
+  const code = [
+    isTransportTimeout(error) ? "timeout" : undefined,
+    e["type"],
+    inner?.["code"],
+    inner?.["type"],
+    e["code"],
+  ].find((c): c is string => typeof c === "string" && c !== "" && !c.startsWith("ERR_"));
   let message = error instanceof Error ? error.message : String(e["message"] ?? "request failed");
   // A message that repeats the raw response body would carry whatever the body holds.
   const body = e["responseBody"];
   if (typeof body === "string" && body.trim() !== "" && message.includes(body.trim()))
     message = "request failed";
-  return { message, ...(status !== undefined && { status }), ...(code !== undefined && { code }) };
+  // Gateway wraps the SDK's HTTP error, which holds the response headers.
+  const cause = isRecord(e["cause"]) ? e["cause"] : undefined;
+  const headers = e["responseHeaders"] ?? e["headers"] ?? cause?.["responseHeaders"];
+  const header =
+    headers instanceof Headers
+      ? headers.get("retry-after")
+      : isRecord(headers)
+        ? Object.entries(headers).find(([key]) => key.toLowerCase() === "retry-after")?.[1]
+        : undefined;
+  const delay = typeof header === "string" ? retryAfterMs(header) : undefined;
+  return {
+    message,
+    ...(delay !== undefined && { retryAfterMs: delay }),
+    ...(status !== undefined && { status }),
+    ...(code !== undefined && { code }),
+  };
 }
 
 /**
@@ -90,6 +131,7 @@ export function providerFailure(
     );
   }
   return new ProviderError(message, {
+    ...(facts.retryAfterMs !== undefined && { retryAfterMs: facts.retryAfterMs }),
     ...(requestId !== undefined && { requestId }),
     ...(facts.status !== undefined && { status: facts.status }),
     ...(facts.code !== undefined && { providerCode: facts.code }),

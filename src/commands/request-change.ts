@@ -68,7 +68,8 @@ import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
 import { AssetIdError, writeAtomic } from "../library/write.ts";
-import { checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
+import { missingAnswer, missingCheck, pictureCheck } from "../picture-check.ts";
+import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
@@ -1246,8 +1247,13 @@ version is appended with answers naming the requests. The run that made the asse
                       },
                     )
               ).filter((reason) => free.has(reason.check));
-              if (source.spec.paintedWords)
-                reasons.push(await checkPaintedWords(caller, decoded, source.spec.paintedWords));
+              const words = source.spec.paintedWords;
+              if (words)
+                reasons.push(
+                  await pictureCheck(() => checkPaintedWords(caller, decoded, words)).catch(
+                    (error) => missingCheck(WORD_CHECK, "vision", error),
+                  ),
+                );
               if (changeQa.checks.length > 0)
                 reasons.push(
                   ...(await runKindChecks(
@@ -1444,6 +1450,8 @@ version is appended with answers naming the requests. The run that made the asse
     if (run.candidates.length === 0) {
       if (run.crashes?.length === run.requested && run.crashes[0])
         return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
+      const missing = missingAnswer(run);
+      if (missing !== undefined) return refusal("provider_error", missing, fields, human);
       if (changeQa && run.rejections?.length)
         return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
       return refusal("provider_error", errors[0] ?? "no candidate was made", fields, human);

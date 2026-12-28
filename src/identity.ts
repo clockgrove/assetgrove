@@ -1,3 +1,4 @@
+import { pictureCheck } from "./picture-check.ts";
 /**
  * Identity lock v1 (docs/generation-knobs.md): every candidate of a character with an identity lock
  * is scored against that character's identity record by a typed decision model, and in enforce mode
@@ -598,7 +599,7 @@ export async function checkIdentityRecord(options: {
   const who = `record "${record.subject}" lock ${record.version}`;
   try {
     const text = await collectCalls(calls, () =>
-      caller.vision(IDENTITY_CHECK_OPERATION, prompt, images),
+      pictureCheck(() => caller.vision(IDENTITY_CHECK_OPERATION, prompt, images)),
     );
     const call = calls.at(-1);
     const { conflicts } = parseCheckAnswer(text);
@@ -684,7 +685,7 @@ export async function scoreIdentity(options: {
   if (check && !check.checked && options.settings.mode === "enforce")
     throw new ProviderError(`the identity record check could not run: ${check.reason}`);
   const settings = trusted ? options.settings : { ...options.settings, mode: "shadow" as const };
-  const score = await scoreOnce({ ...options, settings });
+  const score = await pictureCheck(() => scoreOnce({ ...options, settings }));
   if (trusted) return score;
   return {
     ...score,
@@ -785,16 +786,24 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
     let costUsd: number;
     let looksLike = "";
     if (cast) {
+      const names = cast.map((m) => m.record.subject);
       const started = performance.now();
       const text = await collectCalls(calls, () =>
-        caller.vision(IDENTITY_CAST_OPERATION, prompt, images),
+        caller.vision(IDENTITY_CAST_OPERATION, prompt, images, {
+          accept(text) {
+            try {
+              parseCastAnswer(text, names);
+              return true;
+            } catch (error) {
+              if (error instanceof ProviderError) return false;
+              throw error;
+            }
+          },
+        }),
       );
       latencyMs = Math.round(performance.now() - started);
       const call = calls.at(-1) as CallRecord;
-      const answer = parseCastAnswer(
-        text,
-        cast.map((m) => m.record.subject),
-      );
+      const answer = parseCastAnswer(text, names);
       const own = answer.probabilities[record.subject];
       const who =
         Object.keys(answer.probabilities).length > 0

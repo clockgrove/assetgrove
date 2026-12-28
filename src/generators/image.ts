@@ -1,3 +1,5 @@
+import { pictureCheck, missingCheck } from "../picture-check.ts";
+import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
@@ -402,6 +404,46 @@ export function fitEditedStill(
   };
 }
 
+/** Run the shared checks alongside the format-specific judges, preserving reason order. */
+function reviewPicture(
+  ctx: GeneratorContext,
+  strip: Raster,
+  visionPrompt: string,
+  images: LoadedReference[],
+  checks?: readonly string[],
+) {
+  let verdict: string | undefined;
+  let vision: Reason[] = [];
+  const lettering: Reason[] = [];
+  const words = ctx.spec.paintedWords;
+  const tasks = [
+    async () => {
+      try {
+        verdict = await pictureCheck(() => ctx.call.vision("vision", visionPrompt, images));
+        vision = parseVisionVerdict(verdict, checks);
+      } catch (error) {
+        vision = [missingCheck("vision", "vision", error)];
+      }
+    },
+    async () => {
+      if (words)
+        lettering.push(
+          await pictureCheck(() => checkPaintedWords(ctx.call, strip, words)).catch((error) =>
+            missingCheck(WORD_CHECK, "vision", error),
+          ),
+        );
+    },
+  ];
+  return {
+    tasks,
+    result: () => ({
+      vision,
+      lettering,
+      summary: verdict === undefined ? undefined : parseSummary(verdict),
+    }),
+  };
+}
+
 async function finish(
   ctx: GeneratorContext,
   grid: FrameGrid,
@@ -482,10 +524,16 @@ async function finish(
       { fringeOnly: true },
     ).filter((r) => r.check === "edge-halo"),
   ];
-  const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
+  const candidate = pngReference(
+    flattenFrame(strip, 128),
+    "candidate",
+    "(candidate)",
+    encodeReferencePng,
+  );
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: grid.count,
@@ -498,8 +546,7 @@ async function finish(
   });
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let holed: Reason[] = [];
-  let verdict!: string;
-  const lettering: Reason[] = [];
+  const review = reviewPicture(ctx, strip, visionPrompt, [candidate, ...refs]);
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -509,27 +556,19 @@ async function finish(
       if (delivered) checked = await delivered(strip);
     },
     async () => {
-      cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
+      cutout = await pictureCheck(() =>
+        judgeCutout(ctx.call, { subject, frames, cutout: strip }),
+      ).catch((error) => missingCheck("cutout", "decision", error));
     },
     async () => {
       if (nativeAlpha)
-        holed = await judgeHoles(
-          ctx.call,
-          subject,
-          fitted.unmatted,
-          fitted.matted,
-          thresholdsFor(ctx.profile),
-        );
+        holed = await pictureCheck(() =>
+          judgeHoles(ctx.call, subject, fitted.unmatted, fitted.matted, thresholdsFor(ctx.profile)),
+        ).catch((error) => [missingCheck("holes", "decision", error)]);
     },
-    async () => {
-      verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
-    },
-    async () => {
-      if (spec.paintedWords)
-        lettering.push(await checkPaintedWords(ctx.call, strip, spec.paintedWords));
-    },
+    ...review.tasks,
   ]);
-  const summary = parseSummary(verdict);
+  const { summary, vision, lettering } = review.result();
   return {
     output: {
       mediaType: "image/png",
@@ -546,12 +585,7 @@ async function finish(
         palette,
       },
     },
-    qa: combineQa(
-      [...deterministic, ...lettering],
-      parseVisionVerdict(verdict),
-      [cutout, ...holed],
-      checked.reasons,
-    ),
+    qa: combineQa([...deterministic, ...lettering], vision, [cutout, ...holed], checked.reasons),
     prompt,
     parameters: {
       ...recorded,
@@ -629,6 +663,7 @@ async function finishFullFrame(
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
+    likeness: spec.likeness,
     subject,
     ...(description !== undefined && { subjectDescription: description }),
     frameCount: 1,
@@ -639,8 +674,13 @@ async function finishFullFrame(
     referenceRoles: refs.map((r) => r.role),
     fullFrame: true,
   });
-  let verdict!: string;
-  const lettering: Reason[] = [];
+  const review = reviewPicture(
+    ctx,
+    strip,
+    visionPrompt,
+    [candidate, ...refs],
+    FULL_FRAME_VISION_CHECKS,
+  );
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
     parameters: {},
@@ -649,15 +689,9 @@ async function finishFullFrame(
     async () => {
       if (delivered) checked = await delivered(strip);
     },
-    async () => {
-      verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
-    },
-    async () => {
-      if (spec.paintedWords)
-        lettering.push(await checkPaintedWords(ctx.call, strip, spec.paintedWords));
-    },
+    ...review.tasks,
   ]);
-  const summary = parseSummary(verdict);
+  const { summary, vision, lettering } = review.result();
   const bounds: Box = { x: 0, y: 0, width: strip.width, height: strip.height };
   return {
     output: {
@@ -671,14 +705,11 @@ async function finishFullFrame(
         palette: usedPalette(strip, rule),
       },
     },
-    qa: combineQa(
-      [...deterministic, ...lettering],
-      parseVisionVerdict(verdict, FULL_FRAME_VISION_CHECKS),
-      checked.reasons,
-    ),
+    qa: combineQa([...deterministic, ...lettering], vision, checked.reasons),
     prompt,
     parameters: {
       ...checked.parameters,
+      likeness: spec.likeness ?? "exact",
       fullFrame: { reason: why.reason, skipped: [...FULL_FRAME_SKIPPED], flattened },
       frame: grid.frame,
       frameCount: 1,
@@ -870,7 +901,11 @@ export const stillGenerator: Generator = {
       [raster],
       qaRefs,
       prompt,
-      { ...(refined.length > 0 && { refined }), ...(nativeAlphaAsked && { nativeAlphaAsked }) },
+      {
+        likeness: ctx.spec.likeness ?? "exact",
+        ...(refined.length > 0 && { refined }),
+        ...(nativeAlphaAsked && { nativeAlphaAsked }),
+      },
       located,
       nativeAlphaRoute(ctx.call.route("still")) !== undefined,
     );

@@ -29,6 +29,7 @@ import { resampleTo } from "../image/resample.ts";
 import type { Raster } from "../image/raster.ts";
 import { DEFAULT_CAP_USD } from "../loop.ts";
 import {
+  checkLikeness,
   frameGrid,
   loadBibleInputs,
   loadReference,
@@ -99,6 +100,7 @@ export function planVideoCycle(
   profile: TargetProfile,
   routes: Routes,
 ): PlannedCall[] {
+  checkLikeness(spec, false);
   if (!spec.animationFamily) throw new InputError("a video cycle spec needs an animationFamily");
   const grid = frameGrid(spec, profile, 1);
   if (grid.count < 2) throw new InputError("a video cycle spec needs frames.count of at least 2");

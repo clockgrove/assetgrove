@@ -1,3 +1,4 @@
+import { missingAnswer } from "../picture-check.ts";
 import { InputError } from "../errors.ts";
 import { readFile } from "node:fs/promises";
 import { basename, dirname } from "node:path";
@@ -233,8 +234,11 @@ confirmation authorizes this generation spend; resulting assets remain pending r
       sharedTexts(bible.data),
     );
     const human = formatRun(result.run, result.runDir);
-    if (result.run.candidates.length === 0)
+    if (result.run.candidates.length === 0) {
+      const missing = missingAnswer(result.run);
+      if (missing !== undefined) return refusal("provider_error", missing, fields, human);
       return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
+    }
     return { exitCode: 0, fields, human };
   },
 });

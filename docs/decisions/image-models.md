@@ -1,5 +1,11 @@
 # Image models
 
+## Compare models in one stage request
+
+Repeat `stage --model <id>` to stage a run per image model in argument order. The request uses the matching configured route or the serving adapter’s own prices and options. It leaves settings unchanged. Planning every model together checks the full forecast before confirmation and charges the prompt check once. Each entry in `runs` names its model and its own `runDir` for comparison or picking. Model routes carry their own grant and terms so a trial winner can be picked. Previews and MCP resources follow the child runs on first use and replay because the parent holds only the request.
+
+The Vercel gateway measured one high-quality 1024×1024 PNG from `openai/gpt-image-2.6-sunburst` at 1,756 output tokens ($0.0528 total) on 2026-12-27. Use the same quality bounds as the direct adapter (2,000 tokens at high) to cover variation between calls and reserve separately for prompt and reference inputs. Record the gateway’s `output_format` as `outputFormat` in provenance so the returned format can be checked.
+
 ## Nano Banana 3 is the default for still, sheet and edit
 
 `still`, `sheet` and `edit` run on `google/gemini-nano-banana-3`. The rule: switch to a model where it passes at least as often; cost breaks a tie. Each model ran on its best settings; the repository's checks score every candidate, and a two-order head-to-head on `perplexity/pplx-decider-v1.2` judges each subject. No person judges a candidate during a run. Passes and cost per pass ([bench README](../../bench/best-vs-best/README.md#results)):

@@ -50,6 +50,7 @@ import { DEFAULT_ROUND, inheritedProfileOf, policyPartsOf, promptPolicyCutOf } f
 import type { WorkPlan } from "./plan.ts";
 import {
   RUN_RECORD_FILE,
+  modelRuns,
   openRunDir,
   recordLocalImages,
   runIdOfDir,
@@ -157,9 +158,10 @@ function refused(
   return { exitCode, fields, human: "", error: { code, message } } satisfies Outcome;
 }
 
-// A lettering failure still has a retained picture and a reading to review.
+// Failed lettering and unanswered checks still have a retained picture to review.
 function listPreviews(outcome: Outcome): boolean {
-  const rejected = outcome.fields["rejections"];
+  const run = outcome.fields["run"] as { rejections?: unknown } | undefined;
+  const rejected = outcome.fields["rejections"] ?? run?.rejections;
   return (
     outcome.exitCode === 0 ||
     (Array.isArray(rejected) &&
@@ -167,9 +169,29 @@ function listPreviews(outcome: Outcome): boolean {
         (c) =>
           c?.file &&
           Array.isArray(c.reasons) &&
-          c.reasons.some((r: { words?: unknown }) => r?.words),
+          c.reasons.some((r: { words?: unknown; notMade?: true }) => r?.words || r?.notMade),
       ))
   );
+}
+
+async function resultPreviews(command: string, plan: WorkPlan, outcome: Outcome) {
+  const children = modelRuns(command, outcome.fields, plan.runDir, plan.digest);
+  if (!children.length) return previewFields(await runPreviews(plan.runDir));
+  const previews = [];
+  const skipped = [];
+  const errors = [];
+  for (const { runDir } of children) {
+    const found = await runPreviews(runDir);
+    if ("previewsError" in found) errors.push(`${runDir}: ${found.previewsError}`);
+    else {
+      previews.push(...found.previews);
+      skipped.push(...found.skipped);
+    }
+  }
+  return {
+    ...previewFields({ previews, skipped }),
+    ...(errors.length && { previewsError: errors.join("\n") }),
+  };
 }
 
 /** The fields every executed run adds to its command's result. */
@@ -395,6 +417,18 @@ async function clearBorderline(
   return { ...record, clearedBy: { id: cleared.digest, method: cleared.method } };
 }
 
+async function previousPick(path: string, runId: string) {
+  try {
+    const record = JSON.parse(await readFile(path, "utf8")) as import("../loop.ts").RunRecord;
+    return record.runId === runId ? record.picked : undefined;
+  } catch (error) {
+    // A failed attempt can leave no record or a truncated one.
+    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === "ENOENT")
+      return undefined;
+    throw error;
+  }
+}
+
 /** Adds the confirmation to the run's `run.json`, whoever wrote it. */
 async function recordConfirmation(runDir: string, record: ConfirmationRecord): Promise<void> {
   const path = join(runDir, RUN_RECORD_FILE);
@@ -455,6 +489,14 @@ export async function executeRun(options: {
     reconcileCtx = await reconcileContext(ctx, options.providerScript);
     let caps: RunCaps;
     try {
+      const journal = new Journal(plan.runDir, runIdOfDir(plan.runDir));
+      for (const { id, provider } of reconcileCtx.providers) {
+        if (!plan.jobs.some((job) => job.provider === id)) continue;
+        const versions = new Set(
+          Object.values(provider.jobs ?? {}).map((job) => job.journalVersion),
+        );
+        for (const version of versions) if (version) journal.checkJobVersion(id, version);
+      }
       caps = await runCaps(ctx, options, plan);
     } catch (error) {
       return options.toOutcome(error);
@@ -505,7 +547,7 @@ export async function executeRun(options: {
       const kept = Object.fromEntries(
         Object.entries(stored.fields).filter(([key]) => !listed || !PREVIEW_FIELDS.has(key)),
       );
-      const previews = listed ? previewFields(await runPreviews(plan.runDir)) : {};
+      const previews = listed ? await resultPreviews(command, plan, stored) : {};
       return {
         ...stored,
         fields: { ...kept, ...runFields(plan, true), ...previews },
@@ -535,8 +577,11 @@ export async function executeRun(options: {
     };
     await writeState(plan.runDir, state);
     ctx.runStarted?.({ runId, runDir: plan.runDir });
-    // A record left by an earlier attempt of the same request is replaced by this one's.
-    await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
+    // A partial success can have been picked before a missing check is retried.
+    // Keep that record until the first replacement checkpoint, even if resume stops early.
+    const path = join(plan.runDir, RUN_RECORD_FILE);
+    const picked = previous ? await previousPick(path, runId) : undefined;
+    if (!picked) await rm(path, { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
 
     const { failures, checkpoint } = runArchive(ctx, plan.runDir, runId, previous !== undefined);
@@ -545,6 +590,7 @@ export async function executeRun(options: {
     const journal = new Journal(plan.runDir, runId);
     const scope: RunScope = {
       journal,
+      ...(previous && { previousPick }),
       ...(checkpoint && { checkpoint }),
       onCall: progress.onCall,
       ...(ctx.signal !== undefined && { signal: ctx.signal }),
@@ -587,7 +633,7 @@ export async function executeRun(options: {
     }
     progress.finish();
     // What the agent sends the person before the run's pick, as the pick's form lists it.
-    const previews = listPreviews(outcome) ? previewFields(await runPreviews(plan.runDir)) : {};
+    const previews = listPreviews(outcome) ? await resultPreviews(command, plan, outcome) : {};
     outcome = {
       ...outcome,
       fields: { ...outcome.fields, ...runFields(plan, false), ...previews },
@@ -630,7 +676,7 @@ export async function executeRun(options: {
       await recordConfirmation(plan.runDir, confirmation);
       await checkpoint?.(RUN_RECORD_FILE);
     }
-    const ok = outcome.exitCode === 0;
+    const ok = outcome.exitCode === 0 && !scope.incompleteChecks;
     // A finished run consumes its confirmation: it pays for no further run.
     if (ok && confirmation)
       await bindConfirmation(

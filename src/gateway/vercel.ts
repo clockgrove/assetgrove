@@ -1,4 +1,7 @@
+import { inPictureCheck } from "../picture-check.ts";
 import { z } from "zod";
+import { decodeMp3, mp3Signature } from "../audio/mp3.ts";
+import { encodeWav } from "../audio/engine.ts";
 import { directedModel } from "../speech.ts";
 import type * as Ai from "ai";
 import { withoutAuthorization } from "./proxy.ts";
@@ -131,6 +134,7 @@ const RATE_LIMIT_BACKOFF_MS = [2000, 4000, 8000, 16000];
  * the run's resume is its retry, under a reservation of its own. A quota 429 is not resent.
  */
 async function retryRateLimited<T>(call: () => Promise<T>): Promise<T> {
+  if (inPictureCheck()) return call();
   for (let attempt = 0; ; attempt++) {
     try {
       return await call();
@@ -260,9 +264,8 @@ export class VercelGateway implements GenerationProvider {
         text: prompt,
         voice: voice.id,
         ...(model === directedModel
-          ? { instructions: delivery, language }
-          : { speed: voice.settings.speed }),
-        outputFormat: "wav",
+          ? { instructions: delivery, language, outputFormat: "wav" }
+          : { speed: voice.settings.speed, outputFormat: "mp3" }),
       }),
     );
     const meta = gatewayMeta(result.providerMetadata as Metadata);
@@ -272,12 +275,21 @@ export class VercelGateway implements GenerationProvider {
         costUsd: cost,
         ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
       });
+    const bytes =
+      typeof result.audio === "string" ? Buffer.from(result.audio, "base64") : result.audio;
+    let wav = bytes;
+    if (mp3Signature(bytes)) {
+      try {
+        wav = encodeWav(await decodeMp3(bytes));
+      } catch {
+        throw new ProviderError("invalid speech MP3", {
+          costUsd: cost,
+          ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
+        });
+      }
+    }
     return {
-      audio: {
-        mediaType: "audio/wav",
-        bytes:
-          typeof result.audio === "string" ? Buffer.from(result.audio, "base64") : result.audio,
-      },
+      audio: { mediaType: "audio/wav", bytes: wav },
       ...requestId(meta["generationId"], result.response.headers?.["x-vercel-id"]),
       ...(cost !== undefined && { costUsd: cost }),
     };

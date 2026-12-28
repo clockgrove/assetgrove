@@ -3,6 +3,11 @@ import { isDeepStrictEqual } from "node:util";
 import { createRaster, encodePng, setPixel } from "../src/image/raster.ts";
 import { make, readPicture, type Context } from "../src/make.ts";
 
+export const boardRoutes = {
+  paint: { gateway: "vercel", model: "openai/gpt-image-2.6-sunburst", maxCostUsd: 1 },
+  read: { gateway: "vercel", model: "openai/gpt-6-luna", maxCostUsd: 0.1 },
+} as const;
+
 function layout(red: number, blue: number) {
   const board = createRaster(600, 600);
   for (let y = 0; y < 600; y++)
@@ -41,7 +46,7 @@ export async function boards(context: Context, print: (line: string) => void) {
           kind: "image",
           style: "Hand painted wooden board game, seen straight from above.",
           prompt: `Keep the 3 by 3 grid, red and blue counters and empty cells exactly as shown. ${word ? "Write " + word + " on the red counter." : "No words."}`,
-          route: { gateway: "vercel", model: "openai/gpt-image-2.6-sunburst", maxCostUsd: 1 },
+          route: boardRoutes.paint,
           references: [layout(red, blue)],
           size: "1024x1024",
         },
@@ -54,7 +59,7 @@ export async function boards(context: Context, print: (line: string) => void) {
           painter: painted.provenance.route.model,
           prompt:
             'Number cells 1 to 9 in reading order from top left. Return {"red":cell number,"blue":cell number,"word":exact text on red or null}.',
-          route: { gateway: "vercel", model: "openai/gpt-4.1-mini", maxCostUsd: 0.1 },
+          route: boardRoutes.read,
           maxOutputTokens: 256,
           decode: (value) => value,
         },

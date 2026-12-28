@@ -200,13 +200,13 @@ test("init's cloud key steps name the secret before the plugin, allow every prov
   assert.deepEqual(json.steps[at("allowed-hosts")]!.rules?.allowedHosts, hosts);
   // Tripo's model downloads come from its storage host, not its API.
   assert.deepEqual(json.providers.find((p) => p.providerId === "tripo")?.hosts, [
-    "api.tripo3d.ai",
-    "tripo-data.rg1.data.tripo3d.com",
+    "openapi.tripo3d.ai",
+    "openapi-dl.data.tripo3d.com",
   ]);
   // The gateway's and Tripo's keys can be attached; ElevenLabs' (not Bearer) is named as not.
   const secret = json.steps[at("network-secret")]!.detail;
   assert.match(secret, /ai-gateway\.vercel\.sh \(vercel-ai-gateway\)/);
-  assert.match(secret, /api\.tripo3d\.ai \(tripo\)/);
+  assert.match(secret, /openapi\.tripo3d\.ai \(tripo\)/);
   assert.match(secret, /elevenlabs cannot run with an attached key/);
   const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
   assert.deepEqual(json.steps[at("mcp-server")]!.projectFile, {

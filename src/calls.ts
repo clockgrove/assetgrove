@@ -1,3 +1,4 @@
+import { retryDelay } from "./picture-check.ts";
 import { speechPrice } from "./audio/speech-price.ts";
 import { voiceSchema, direction } from "./speech.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
@@ -17,7 +18,13 @@ import type { Reservation, SettleCeiling } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
-import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import {
+  ConcurrentStopError,
+  InputError,
+  JobStoppedError,
+  LocalJobRefusal,
+  ProviderError,
+} from "./errors.ts";
 import { leaving } from "./image/sent.ts";
 import { extensionModelReference } from "./extension/reference.ts";
 import { currentCommand, refuseLocal } from "./local-use.ts";
@@ -56,7 +63,7 @@ import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
-import { OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
+import { meshRoute, OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 import { opaqueRoute } from "./full-frame.ts";
@@ -209,7 +216,11 @@ export class Caller {
         );
       this.plannedCalls.set(operation, remaining - 1);
     }
-    const route = this.route(operation);
+    const base = this.route(operation);
+    const route =
+      kind === "model" ? meshRoute(base, parameters["maxTriangles"] as number | undefined) : base;
+    if (kind === "animate" && route.perClip && Array.isArray(parameters["clips"]))
+      forecastUsd = route.estimatedCostUsd * parameters["clips"].length;
     if (
       (kind === "image" || kind === "model" || kind === "audio" || kind === "video") &&
       this.provider instanceof ProviderSet
@@ -318,6 +329,7 @@ export class Caller {
       }
       return Math.min(estimated, ceilingUsd);
     };
+    let firstFailure: ProviderError | undefined;
     const reserve = async (): Promise<Reservation> => {
       const amountUsd = await amount();
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
@@ -326,17 +338,23 @@ export class Caller {
       throwIfCancelled(scope?.signal, operation);
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
-      return this.budget.reserve(
-        amountUsd,
-        `the ${operation} call`,
-        billing.paid ? name : undefined,
-        {
-          provider: served.id,
-          ...(journal !== undefined && { runId: journal.runId }),
-          ...(callKey !== undefined && { callKey }),
-          ceilingUsd,
-        },
-      );
+      try {
+        return this.budget.reserve(
+          amountUsd,
+          `the ${operation} call`,
+          billing.paid ? name : undefined,
+          {
+            provider: served.id,
+            ...(journal !== undefined && { runId: journal.runId }),
+            ...(callKey !== undefined && { callKey }),
+            ceilingUsd,
+          },
+        );
+      } catch (error) {
+        // A billed failure can exhaust the cap. No retry was sent, so retain its cause.
+        if (firstFailure && error instanceof BudgetExceededError) throw firstFailure;
+        throw error;
+      }
     };
     const offered = served.provider.jobs?.[kind] as
       | JobProvider<CallTypes[K][0], Result>
@@ -362,27 +380,36 @@ export class Caller {
         ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
       }));
     } else {
-      reservation = await reserve();
-      try {
-        result = await direct(served.provider, sent);
-      } catch (error) {
-        // A failed call may still have been billed: it settles at the cost the provider reports for
-        // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
-        // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
-        // failed request goes with it, so reconcile can look its cost up; a cost above the route's
-        // estimate holds later paid runs as a successful call's does.
-        const failed = error instanceof ProviderError ? error : undefined;
-        const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
-        const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-        const hold = this.budget.settle(reservation, spent, {
-          requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
-          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-        });
-        if (hold !== undefined)
-          this.log(
-            `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
-          );
-        throw providerError(operation, error);
+      for (let attempt = 0; ; attempt++) {
+        reservation = await reserve();
+        try {
+          result = await direct(served.provider, sent);
+          break;
+        } catch (error) {
+          // A failed call may still have been billed: it settles at the cost the provider reports for
+          // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
+          // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
+          // failed request goes with it, so reconcile can look its cost up; a cost above the route's
+          // estimate holds later paid runs as a successful call's does.
+          const failed = error instanceof ProviderError ? error : undefined;
+          const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
+          const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
+          const hold = this.budget.settle(reservation, spent, {
+            requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
+            ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+          });
+          if (hold !== undefined)
+            this.log(
+              `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
+            );
+          const failure = providerError(operation, error);
+          if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
+            throw failure;
+          const delay = retryDelay(failure, attempt);
+          if (delay === undefined) throw failure;
+          firstFailure ??= failure;
+          await this.polling.sleep(delay);
+        }
       }
     }
     // `reported` settles at the cost in the result, `declared` (or none reported) at the reservation.
@@ -543,6 +570,7 @@ export class Caller {
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
     const journaling = journal !== undefined && callKey !== undefined;
+    if (jobs.journalVersion) journal?.checkJobVersion(call.provider, jobs.journalVersion);
     const runId = journal?.runId ?? `unjournaled-${randomUUID()}`;
     const save = async (entry: JobEntry): Promise<JobEntry> => {
       if (journaling) {
@@ -561,6 +589,7 @@ export class Caller {
         callKey: callKey ?? "",
         operation,
         provider: call.provider,
+        ...(jobs.journalVersion && { journalVersion: jobs.journalVersion }),
         attempt,
         key,
         ...(reserved.ledgerId !== undefined && { reservationId: reserved.ledgerId }),
@@ -570,11 +599,10 @@ export class Caller {
       try {
         handle = await this.submitPaced(jobs, request, key, call.signal);
       } catch (error) {
-        if (refusedSubmit(error)) {
-          // The provider answered and refused it: no job was made. It may still bill a refusal,
-          // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
-          // limit), which did no work; the next attempt has a new key.
-          this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
+        if (error instanceof LocalJobRefusal || refusedSubmit(error)) {
+          // A provider can bill a refusal. Local checks and rate limits did no paid work.
+          const free = error instanceof LocalJobRefusal || rateLimited(error);
+          this.budget.settle(reserved, free ? 0 : reserved.amountUsd);
           await save({ ...intent, failed: true });
           throw providerError(operation, error);
         }

@@ -86,7 +86,7 @@ test("a role no configured provider serves exits 2 route_unavailable with no led
     { providers: { tripo: { limit: LIMIT } } },
     {
       providers: { scripted: { limit: LIMIT }, tripo: { limit: LIMIT } },
-      roles: { edit: { provider: "tripo", model: "tripo/v2.5-20250123" } },
+      roles: { edit: { provider: "tripo", model: "tripo/v3.5-20261108" } },
     },
   ]) {
     const stateDir = await mkdtemp(join(tmpdir(), "assetgrove-routes-"));

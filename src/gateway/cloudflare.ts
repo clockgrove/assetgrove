@@ -1,7 +1,7 @@
 import { speechForecastUsd } from "../speech.ts";
 import { z } from "zod";
 import { ProviderError } from "../errors.ts";
-import { OPERATION_ROLES, type Route, visionForecastUsd } from "../routes.ts";
+import { OPERATION_ROLES, type Route, tokenCostUsd, visionForecastUsd } from "../routes.ts";
 import {
   LYRIA,
   MEDIA_DEFAULT_ROUTES,
@@ -12,7 +12,7 @@ import {
   generateImage,
   generateVideo,
 } from "./cloudflare-media.ts";
-import { providerFailure } from "./failure.ts";
+import { failureFacts, isTransportTimeout, providerFailure } from "./failure.ts";
 import type {
   AudioRequest,
   SpeechRequest,
@@ -33,16 +33,24 @@ import type {
 import { requestIdOf } from "./structured.ts";
 
 export const CLOUDFLARE_BASE_URL = "https://api.cloudflare.com/client/v4";
-const CHAT = "openai/gpt-4.1-mini";
+const CHAT = "openai/gpt-6-luna";
 const JEV = "typesafe/jev";
 
 // Cloudflare catalog, 2026-12-22. Jev bills only input, up to its 32K context.
-// GPT-4.1 mini counts up to 1536 patches per image at a 1.62 multiplier.
+
 const jevPrice = 0.042;
 const chat: Route = {
   model: CHAT,
-  estimatedCostUsd: 0.1,
-  tokenPricing: { inputUsdPerMillion: 0.4, outputUsdPerMillion: 1.6, imageTokens: 2500 },
+  // Sixteen identity-cast images at long rates cost $0.32 before prompt and output.
+  estimatedCostUsd: 0.4,
+  // Luna, 2026-12-27. Allow 1.5 tokens per 32px patch at 8192² plus framing.
+  // Without a published tier boundary use long rates beyond the largest measured short prompt.
+  tokenPricing: {
+    inputUsdPerMillion: 0.1,
+    outputUsdPerMillion: 0.5,
+    imageTokens: 100_000,
+    longContext: { above: 4929, inputUsdPerMillion: 0.2, outputUsdPerMillion: 0.75 },
+  },
   outputGrant: { license: "LicenseRef-openai-api", plan: "api", commercial: true, relabel: true },
   providerTerms: "OpenAI Services Agreement and Usage Policies via Cloudflare AI Gateway",
   providerTermsAsOf: "2026-12-22",
@@ -79,6 +87,21 @@ export type CloudflareRun = (
   input: Record<string, unknown>,
 ) => Promise<{ result: unknown; metadata: ProviderResult }>;
 
+// Keep transport failures classifiable without exposing fetch messages or the response body.
+function catalogFailure(error: unknown, preflight = false): ProviderError {
+  const response = error instanceof Response ? error : undefined;
+  const timeout =
+    isTransportTimeout(error) ||
+    (error instanceof Error && /timed? ?out|ETIMEDOUT/i.test(error.message));
+  const delay = response && failureFacts(response).retryAfterMs;
+  return new ProviderError("cloudflare: catalog request failed", {
+    ...(timeout && { providerCode: "timeout" }),
+    ...(response && { status: response.status }),
+    ...(delay !== undefined && { retryAfterMs: delay }),
+    ...(preflight && { costUsd: 0 }),
+  });
+}
+
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -103,12 +126,7 @@ function usageOf(model: string, usage: Record<string, unknown>): Partial<Provide
   if (input !== undefined && costUsd === undefined) {
     if (model === JEV) costUsd = ((input - cached) * jevPrice) / 1e6;
     if (model === CHAT && output !== undefined) {
-      const prices = chat.tokenPricing!;
-      costUsd =
-        ((input - cached) * prices.inputUsdPerMillion +
-          cached * 0.1 +
-          output * prices.outputUsdPerMillion) /
-        1e6;
+      costUsd = tokenCostUsd(chat.tokenPricing!, input, output);
     }
   }
   return {
@@ -192,8 +210,17 @@ export class CloudflareProvider implements GenerationProvider {
         redirect: "error",
         signal: AbortSignal.timeout(30_000),
       })
-        .then(async (response) => (response.ok ? record(await response.json()) : undefined))
-        .catch(() => undefined);
+        .then(async (response) => {
+          if (response.status === 408 || response.status === 429 || response.status >= 500)
+            throw catalogFailure(response, true);
+          return response.ok ? record(await response.json()) : undefined;
+        })
+        .catch((error) => {
+          if (error instanceof ProviderError) throw error;
+          const failure = catalogFailure(error, true);
+          if (failure.providerCode) throw failure;
+          return undefined;
+        });
       if (!gateway || gateway.success === false || record(gateway.result).zdr !== true)
         throw new ProviderError(
           `cloudflare ${model}: enable Zero Data Retention on the default gateway and grant the token AI Gateway Read access`,
@@ -210,8 +237,8 @@ export class CloudflareProvider implements GenerationProvider {
         "cf-aig-collect-log": "false",
       },
       body: JSON.stringify({ model, input }),
-    }).catch(() => {
-      throw new ProviderError("cloudflare: catalog request failed");
+    }).catch((error) => {
+      throw catalogFailure(error);
     });
     if (
       model === "@cf/deepgram/aura-2-en" &&
@@ -223,7 +250,10 @@ export class CloudflareProvider implements GenerationProvider {
         metadata: requestIdOf(response.headers.get("cf-aig-log-id")),
       };
     }
-    const json: unknown = await response.json().catch(() => undefined);
+    const json: unknown = await response.json().catch((error) => {
+      if (response.ok && !(error instanceof SyntaxError)) throw catalogFailure(error);
+      return undefined;
+    });
     const body = record(json);
     const result = Object.hasOwn(body, "result") ? body.result : json;
     const raw = record(result);
@@ -235,6 +265,7 @@ export class CloudflareProvider implements GenerationProvider {
         model,
         {
           status: response.status,
+          headers: response.headers,
           code: error.code === undefined ? undefined : String(error.code),
           message: "catalog request refused",
         },

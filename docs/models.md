@@ -23,7 +23,7 @@ Set in `src/routes.ts`. The gateway serves the 2D operations and `video`, Tripo 
 
 Only the grouping proposal's `vision` call is forecast otherwise: it caps output at 24,576 tokens, thinking included (`maxOutputTokens`), and reserves one input token per prompt byte, `imageTokens` per image, and the cap at the output price. These prices are the default `vision` route's `tokenPricing`, kept by a same-pair override. On any other `vision` route, the call sends no cap and is forecast at the route's estimate.
 
-Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed decision model, at $0.001 a call. Its alternate for `identity` is `openai/gpt-6-luna-decisions`. When changing the decisions model, pick one that accepts images: some reject images under about 300 px a side, and `liquid/d1` takes no images.
+Every `decisions` operation defaults to `perplexity/pplx-decider-v1.2`, a typed decision model, at $0.001 a call. Its alternate for `identity` is `openai/gpt-6-luna-decisions`. For Flash, use `perplexity/pplx-decider-flash-v1.3`. When changing the decisions model, pick one that accepts images: some reject images under about 300 px a side, and `liquid/d1` takes no images.
 
 | Operation                                  | Decides                                                                                                               |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -133,13 +133,16 @@ A `sprite-strip` needs an `edit` route; without one it exits 2 `route_unavailabl
 
 ## 3D routes (Tripo, not the gateway)
 
-3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `consumed_credit` × the entry's `usdPerCredit`; without it, the route estimate, marked `estimated`.
+3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `credits_consumed` × the entry's `usdPerCredit`; without it, the route estimate, marked `estimated`.
 
-| Operation | Model                                  | Calls                                                                              | Estimate |
-| --------- | -------------------------------------- | ---------------------------------------------------------------------------------- | -------- |
-| `model3d` | `tripo/v2.5-20250123`                  | `multiview_to_model` with texture and PBR (`image_to_model` for a single view)     | $0.50    |
-| `rig3d`   | `tripo/animate-rig`                    | `animate_rig`; rigger `v1.0-20240301` for a biped, `v2.5-20260210` for a quadruped | $0.30    |
-| `clips3d` | `tripo/animate-retarget-v2.5-20260210` | `animate_retarget`, one call per library clip the spec needs                       | $0.20    |
+| Operation | Model                    | Calls                                            | Estimate       |
+| --------- | ------------------------ | ------------------------------------------------ | -------------- |
+| `model3d` | `tripo/v3.1-20260211`    | 500 to 20,000 triangles, low-poly, textured PBR  | $0.40          |
+| `model3d` | `tripo/v3.5-20261108`    | Larger budgets or no limit, textured PBR         | $0.40          |
+| `rig3d`   | `tripo/animate-rig`      | Biped `v3.0-20260909`, quadruped `v2.5-20260210` | $0.25          |
+| `clips3d` | `tripo/animate-retarget` | One call per library clip                        | $0.10 per clip |
+
+An explicit model in settings wins. `tripo/P2-20260801` takes 48 to 50,000 triangles and costs $1.10 a textured model. Tripo accepts up to 2,000,000 faces on v3.5 and 100,000 for rigging. Uploads use PNG or JPEG. Task files expire after seven days. Make the model again if they expire.
 
 One candidate makes one `model3d`, one `model3d-facing`, one `rig3d`, one `clips3d` per needed clip and one `identity` call. A family that is not exactly a library key counts as a needed clip, and its `clip-map` decision is reserved once per request.
 
@@ -148,7 +151,7 @@ The `clips3d` route's `library` maps gait → family → `{ clip, loop }`:
 - biped: `idle`, `walk`, `run`, `jump`, `turn`, `hurt`, `fall`, `climb`, `dive`, `slash`, `shoot` (`preset:<family>`);
 - quadruped: only `walk` (`preset:quadruped:walk`). Tripo refuses other quadruped preset names.
 
-Preset clips retarget only onto a biped rigged by `v1.0-20240301`; the v1 rigger refuses quadrupeds ([design decision](decisions/characters-3d.md#tripo-rig-and-retarget-versions)). A quadruped `idle` is reported missing, not faked.
+The [rig and preset versions](decisions/characters-3d.md#tripo-rig-and-retarget-versions) must match. A quadruped `idle` is reported missing, not faked.
 
 ## Documented model declarations
 

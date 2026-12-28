@@ -72,7 +72,7 @@ test("parses fenced JSON with prose around it", () => {
   const text =
     'Here you go:\n```json\n{"checks":[{"check":"identity","passed":true,"reason":"same fox"},' +
     '{"check":"perspective","passed":false,"reason":"top-down"},' +
-    '{"check":"transparency","passed":true,"reason":"clean"},' +
+    '{"check":"background","passed":true,"reason":"clean"},' +
     '{"check":"frame-count","passed":true,"reason":"six"}]}\n```';
   const rs = parseVisionVerdict(text);
   assert.deepEqual(
@@ -96,12 +96,12 @@ test("a missing check or non-boolean passed fails only that check", () => {
   const rs = parseVisionVerdict(
     '{"checks":[{"check":"identity","passed":"yes","reason":"x"},' +
       '{"check":"perspective","passed":true,"reason":"ok"},' +
-      '{"check":"transparency","passed":true,"reason":"ok"}]}',
+      '{"check":"background","passed":true,"reason":"ok"}]}',
   );
   assert.equal(byCheck(rs, "identity")?.passed, false);
   assert.equal(byCheck(rs, "frame-count")?.passed, false);
   assert.equal(byCheck(rs, "perspective")?.passed, true);
-  assert.equal(byCheck(rs, "transparency")?.passed, true);
+  assert.equal(byCheck(rs, "background")?.passed, true);
 });
 
 test("combineQa passes only when every reason passes", () => {

@@ -87,7 +87,7 @@ export default {
   },
   vision(request) {
     appendFileSync(${JSON.stringify(events)}, JSON.stringify({kind:'vision',request})+'\\n');
-    return {text:JSON.stringify({prompt:'A friendly round icon, flat cel shading, bold outlines.',negativePrompt:'No text or photographic textures.',violations:[],clamps:[],styleScore:1,passed:true,reason:'scripted match',checks:['transparency','frame-count','identity','perspective','style'].map(check=>({check,passed:true,reason:'scripted match'}))})};
+    return {text:JSON.stringify({prompt:'A friendly round icon, flat cel shading, bold outlines.',negativePrompt:'No text or photographic textures.',violations:[],clamps:[],styleScore:1,passed:true,reason:'scripted match',checks:['background','frame-count','identity','perspective','style'].map(check=>({check,passed:true,reason:'scripted match'}))})};
   }
 };`,
   );

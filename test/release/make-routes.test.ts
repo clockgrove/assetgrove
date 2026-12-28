@@ -192,16 +192,10 @@ test("OpenAI-reservations include the prompt and high quality before submission"
   const fetch = t.mock.fn(async () => new Response(null, { status: 502 }));
   for (const gateway of ["vercel", "openrouter", "cloudflare"] as const)
     for (const variant of ["2.5-flare", "2.5-sunburst", "2.6-flare", "2.6-sunburst"]) {
-      const route = {
-        gateway,
-        model: "openai/gpt-image-" + variant,
-        maxCostUsd: gateway === "vercel" ? 0.060024 : 0.240024,
-      };
-      assert.deepEqual(await make({ ...image, route }, { ...ctx, fetch }), {
-        ok: false,
-        error: "cap",
-        costUsd: 0,
-      });
+      const maxCostUsd = gateway === "vercel" ? 0.060024 : 0.240024;
+      const route = { gateway, model: "openai/gpt-image-" + variant, maxCostUsd };
+      const result = await make({ ...image, route }, { ...ctx, fetch });
+      assert.deepEqual(result, { ok: false, error: "cap", costUsd: 0 });
     }
   assert.equal(fetch.mock.callCount(), 0);
 });

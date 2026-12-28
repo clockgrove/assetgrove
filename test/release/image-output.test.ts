@@ -171,7 +171,7 @@ test("outside a candidate check, an image whose pixels differ from what was aske
 test("a gpt-image-2.6-sunburst route built from settings still asks high quality, its other output options and a size", () => {
   const model = "openai/gpt-image-2.6-sunburst";
   const changedPair = viaSettings("edit", { model, estimatedCostUsd: 0.25 });
-  const options = { openai: { user: "me", quality: "medium" } };
+  const options = { openai: { user: "me", quality: "medium", output_format: "webp" } };
   const replaced = viaSettings("still", {
     model,
     estimatedCostUsd: 0.25,
@@ -180,7 +180,11 @@ test("a gpt-image-2.6-sunburst route built from settings still asks high quality
   const asked = { size: "1024x1024", background: "opaque", outputFormat: "png" };
   assert.deepEqual(requestedOutput(changedPair), { ...asked, quality: "high" });
   // The settings' own options win; the ones they leave out are still asked.
-  assert.deepEqual(requestedOutput(replaced), { ...asked, quality: "medium" });
+  assert.deepEqual(requestedOutput(replaced), {
+    ...asked,
+    quality: "medium",
+    outputFormat: "webp",
+  });
   assert.equal(replaced.providerOptions?.["openai"]?.["user"], "me");
   // Forecast from token prices at the route's own worst case, never below it.
   assert.equal(changedPair.estimatedCostUsd, OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd);

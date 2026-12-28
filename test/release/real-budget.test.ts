@@ -29,7 +29,7 @@ import {
 import { MIN_REPEATS } from "../../src/qa/stability.ts";
 import { checkPromptText, readingTerms, type PromptPartLabel } from "../../src/policy/text.ts";
 import { geminiRows } from "../fixtures/gemini-rows.ts";
-import { fluxStill, imageOutputRows } from "../fixtures/image-routes.ts";
+import { fluxStill, imageOutputRows, outputForecast } from "../fixtures/image-routes.ts";
 import {
   qaBatch,
   ANIMATION_QA_CAP,
@@ -246,11 +246,12 @@ test("each live file's reservations fit its share of one funded run", () => {
   const files: Record<string, [share: number, forecast: number]> = {
     animation: [0.46, ANIMATION_QA_CAP + cost(d.edit, d["fix-scale"]!, d["motion-template"]!)],
     audit: [0.1, 3 * cost(d.vision, d.identity)],
-    "character-3d-tripo": [0, 0],
+    "character-3d-tripo": [1, cost(d.model3d, d.rig3d, d.clips3d, d.clips3d)],
     gateway: [0.06, cost(fluxStill, d.vision)],
     "gemini-image": [0.86, cost(...geminiRows.map((r) => r.route))],
     identity: [0.01, cost(d.identity)],
-    "image-output": [5.71, cost(...imageOutputRows.map((r) => r.route))],
+    "image-output": [5.4, imageOutputRows.reduce((sum, row) => sum + outputForecast(row), 0)],
+    likeness: [0.3, cost(d.still, d.still, d.vision)],
     "prompt-policy": [0.25, policy * cost(d["prompt-policy"]!)],
     "qa-stability": [0.64, stability],
     "request-change": [0.49, cost(o["edit"]!)],
@@ -266,10 +267,13 @@ test("each live file's reservations fit its share of one funded run", () => {
   );
   const expected = Object.keys(files).map((f) => f + ".real.ts");
   assert.deepEqual(live.sort(), expected.sort());
-  let total = 0;
+  let gateway = 0,
+    tripo = 0;
   for (const [file, [share, forecast]] of Object.entries(files)) {
     assert.ok(forecast <= share, `${file}: $${forecast} exceeds $${share}`);
-    total += share;
+    // The paid Tripo case runs only without a gateway key. These two checks require one.
+    if (file !== "character-3d-tripo") gateway += share;
+    if (file !== "gemini-image" && file !== "qa-stability") tripo += share;
   }
-  assert.ok(total <= RUN_USD && RUN_USD <= Math.min(SHARES.ci, SHARES.local));
+  assert.ok(Math.max(gateway, tripo) <= RUN_USD && RUN_USD <= Math.min(SHARES.ci, SHARES.local));
 });

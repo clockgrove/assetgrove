@@ -37,7 +37,7 @@ The checks with no qualifying entry on the core default vision model are listed 
 
 Each check in `src/qa/advisory.json`, by what it judges:
 
-- `transparency`, `frame-count`, `identity`, `perspective`: the vision verdict on a still or strip ([models.md](../models.md)).
+- `background`, `frame-count`, `identity`, `perspective`: the vision verdict on a still or strip ([models.md](../models.md)).
 - `identity-flicker`, `holes`: animation QA's decisions on each frame ([animation.md](../animation.md)).
 - `cutout`: `stage`'s background removal ([background removal](prompts.md#stages-background-removal-is-the-sheet-paths-matte-judged-by-a-model)).
 - `handedness`, `direction-flicker`, `direction-identity`: `fill-facings` and the directions of one action ([animation.md](../animation.md)).
@@ -79,3 +79,9 @@ Three measures need a number only real use can test. They are fixed before the r
 **Consistency of a set.** The set audit scores each asset for style and, under a lock, identity. A set of five or more is consistent when each score's standard deviation is at most 0.10. No asset may be more than 0.20 below the median. One off-model asset in nine (0.40 among 0.75s) gives 0.12 and fails both rules. The audit is advisory and names assets beyond the bar.
 
 **Change requests land.** A change request gets two attempts at a marked region, so it should do at least as well as one fresh request.
+
+## Picture checks
+
+Vision sees a review copy of the cut-out over neutral #808080 so light and dark edges remain visible. It judges residue, halos and fringe. Only the pixel check answers transparency. The stored picture and its pixel hashes come from the original.
+
+For rate limits, timeouts and server errors, core reserves and settles up to two more attempts per picture check, waiting for Retry-After or one then two seconds. Adapters recognize abort timeouts and Node transport timeout codes through nested causes so an SDK wrapper cannot hide a timeout. Generation stays outside this retry scope. If a retry cannot be reserved, keep the first provider error so the paid picture survives without exceeding the cap. A provider failure leaves the check `notMade` with its error. Even an advisory check needs an answer before pick. Filtered media stays visible and the run stays resumable so the journal supplies generation and answered checks.

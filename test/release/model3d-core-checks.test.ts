@@ -1,3 +1,5 @@
+import { character3dGenerator } from "../../src/model3d/generator.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -284,4 +286,11 @@ test("each declared clip must be present by name with a duration above zero", as
     off.filter((r) => r.check.startsWith("clip-")),
     [],
   );
+});
+
+test("character planning uses the generation budget across tiers", () => {
+  const profile = profileOf({ tiers: { desktop: { triangles: 60000 } } });
+  const spec = specOf({ tier: "desktop" });
+  const jobs = character3dGenerator.planCandidate(spec, profile, defaultRoutes);
+  assert.equal(jobs[0]?.model, "tripo/v3.1-20260211");
 });

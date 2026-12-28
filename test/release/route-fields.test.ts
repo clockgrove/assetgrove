@@ -37,7 +37,7 @@ function resolve(operation: string, entry?: RouteSettings[string]): Route {
   );
 }
 
-const MODEL3D = { provider: "tripo", model: "tripo/v2.5-20250123" };
+const MODEL3D = { provider: "tripo", model: "tripo/v3.5-20261108" };
 
 function settingsWith(routes: Record<string, unknown>): unknown {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "assetgrove-route-fields-")));
@@ -61,7 +61,7 @@ test("every settable field of a core route is accepted in a settings route and k
     model3d: { ...MODEL3D, forward: "+z" },
     still: {
       provider: "tripo",
-      model: "tripo/v2.5-20250123",
+      model: "tripo/v3.5-20261108",
       estimatedCostUsd: 1,
       size: "1536x1024",
       supportsSeed: true,
@@ -73,7 +73,7 @@ test("every settable field of a core route is accepted in a settings route and k
     },
     clips3d: {
       provider: "tripo",
-      model: "tripo/animate-retarget-v2.5-20260210",
+      model: "tripo/animate-retarget",
       library: { biped: { idle: { clip: "preset:idle", loop: true } } },
     },
   }) as { routes: RouteSettings };

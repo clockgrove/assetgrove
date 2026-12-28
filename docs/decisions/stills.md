@@ -1,5 +1,9 @@
 # Stills and editing
 
+## Subject references can guide a fresh drawing
+
+A still defaults to `exact` so existing designs and requests stay stable. With `concept`, generation and vision review preserve the subject and its named features while allowing a new drawing, composition and pose. Identity locks and animation frames require continuity, so planning refuses that freedom before spend.
+
 ## Style references: the game's own art steers new images
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes. OpenAI edits take none by default. An explicit count fills only the slots left by the required inputs and mask so the edit stays within 16 images.
@@ -63,7 +67,7 @@ The set is small and does not predict accuracy on other art. A human still check
 A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. A half-given frame size is refused. The profile's style (`apply-style`) applies, or the bible palette when it has none. Bounds are the whole frame.
 
 - **Composition default.** A still with a `composition` is full-frame unless its spec sets `fullFrame: false`: a layout covers the whole frame, and background removal cuts its ground into holes.
-- **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict's `transparency`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
+- **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict’s `background`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
 - **Run.** Palette, frame count, `output-settings`, `landmark`, vision identity and perspective, and the judge's style check.
 - **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
 - **Unchanged.** A still without one is pinned byte for byte (`test/release/full-frame.test.ts`).

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ProviderError } from "../../src/errors.ts";
 import type { ProviderSettings } from "../../src/settings.ts";
+import { defaultRoutes } from "../../src/routes.ts";
 import { TripoProvider } from "../../src/gateway/tripo.ts";
 import { createProvider } from "../../src/providers/adapter.ts";
 import { syntheticCharacter } from "../fixtures/glb.ts";
@@ -25,7 +26,7 @@ function provider(
 
 const png = (view: string) => ({ view, mediaType: "image/png", bytes: new Uint8Array([1, 2, 3]) });
 
-test("multiview orders front, left, back, right with {} for a missing view; the budget is the face limit; credits are priced at the settings' usdPerCredit", async () => {
+test("multiview orders front, left, back, right omitting missing views; the budget is the face limit; credits are priced at the settings' usdPerCredit", async () => {
   const f = fake({});
   const result = await provider(f, [], undefined, { usdPerCredit: 0.01 }).generateModel({
     model: "tripo",
@@ -36,24 +37,22 @@ test("multiview orders front, left, back, right with {} for a missing view; the 
       tripo: { modelVersion: "v3", texture: true, pbr: true },
     },
   });
-  const create = f.calls.find((c) => c.url.endsWith("/task") && c.method === "POST");
+  const create = f.calls.find(
+    (c) => c.url.endsWith("/generation/multiview-to-model") && c.method === "POST",
+  );
   assert.deepEqual(create?.body, {
-    type: "multiview_to_model",
-    files: [
-      { type: "png", file_token: "tok1" },
-      { type: "png", file_token: "tok2" },
-      { type: "png", file_token: "tok3" },
-      {},
-    ],
-    model_version: "v3",
+    inputs: [{ front: "tok1" }, { left: "tok2" }, { back: "tok3" }],
+    model: "v3",
     texture: true,
     pbr: true,
     model_seed: 7,
     face_limit: 40000,
   });
   assert.equal(f.calls[0]?.auth, `Bearer ${KEY}`);
-  assert.equal(f.calls.filter((c) => c.url.endsWith("/upload/sts")).length, 3);
-  const download = f.calls.find((c) => c.url.startsWith("https://cdn.example/"));
+  assert.equal(f.calls[0]?.url, "https://openapi.tripo3d.ai/v3/files");
+  assert.ok((f.calls[0].body as FormData).get("file") instanceof Blob);
+  assert.equal(f.calls.filter((c) => c.url.endsWith("/files")).length, 3);
+  const download = f.calls.find((c) => c.url.startsWith("https://openapi-dl.data.tripo3d.com/"));
   assert.equal(download?.auth, null);
   assert.equal(result.handle, "task-1");
   assert.equal(result.requestId, "task-1");
@@ -63,80 +62,83 @@ test("multiview orders front, left, back, right with {} for a missing view; the 
   assert.deepEqual(result.glb, GLB);
 });
 
-test("a single image falls back to image_to_model; no cost without a rate", async () => {
+test("a single image falls back to image-to-model; no cost without a rate", async () => {
   const f = fake({});
   const result = await provider(f).generateModel({
     model: "tripo",
     views: [{ ...png("three-quarter"), mediaType: "image/jpeg" }],
   });
-  const create = f.calls.find((c) => c.url.endsWith("/task") && c.method === "POST");
+  const create = f.calls.find(
+    (c) => c.url.endsWith("/generation/image-to-model") && c.method === "POST",
+  );
   assert.deepEqual(create?.body, {
-    type: "image_to_model",
-    file: { type: "jpg", file_token: "tok1" },
+    model: "v3.5-20261108",
+    input: "tok1",
   });
   assert.equal(result.costUsd, undefined);
   assert.equal(result.credits, 30);
 });
 
-test("front alone uses image_to_model", async () => {
+test("front alone uses image-to-model", async () => {
   const f = fake({});
   await provider(f).generateModel({ model: "tripo", views: [png("front")] });
-  const create = f.calls.find((c) => c.url.endsWith("/task") && c.method === "POST");
-  // biome-ignore lint/correctness/noUnsafeOptionalChaining: a missing value fails the test
-  assert.equal((create?.body as { type: string }).type, "image_to_model");
+  const create = f.calls.find(
+    (c) => c.url.endsWith("/generation/image-to-model") && c.method === "POST",
+  );
+  assert.deepEqual(create?.body, { model: "v3.5-20261108", input: "tok1" });
 });
 
 test("rig and retarget bodies", async () => {
-  const rig = fake({ output: { model: "https://cdn.example/r.glb" } });
+  const rig = fake({ output: { model_url: "https://openapi-dl.data.tripo3d.com/r.glb" } });
   await provider(rig).rigModel({
     model: "tripo",
     source: "task-0",
     rigType: "biped",
-    providerOptions: {
-      tripo: {
-        spec: "tripo",
-        modelVersion: "v2.5-20250123",
-        rigVersions: { biped: "v1.0-20240301" },
-      },
-    },
+    providerOptions: defaultRoutes.rig3d.providerOptions!,
   });
   assert.deepEqual(rig.calls[0]?.body, {
-    type: "animate_rig",
-    original_model_task_id: "task-0",
+    input: "task-0",
     out_format: "glb",
     rig_type: "biped",
     spec: "tripo",
-    model_version: "v1.0-20240301",
+    model: "v3.0-20260909",
   });
-  // A rig type absent from rigVersions falls back to modelVersion.
-  const fallback = fake({ output: { model: "https://cdn.example/r.glb" } });
+  const fallback = fake({});
   await provider(fallback).rigModel({
     model: "tripo",
     source: "task-0",
     rigType: "quadruped",
-    providerOptions: {
-      tripo: { modelVersion: "v2.5-20250123", rigVersions: { biped: "v1.0-20240301" } },
-    },
+    providerOptions: defaultRoutes.rig3d.providerOptions!,
   });
   assert.deepEqual(fallback.calls[0]?.body, {
-    type: "animate_rig",
-    original_model_task_id: "task-0",
+    input: "task-0",
     out_format: "glb",
     rig_type: "quadruped",
-    model_version: "v2.5-20250123",
+    spec: "tripo",
+    model: "v2.5-20260210",
   });
-  const anim = fake({ output: { base_model: "https://cdn.example/a.glb" } });
+  const custom = fake({});
+  await provider(custom).rigModel({
+    model: "tripo",
+    source: "t",
+    rigType: "quadruped",
+    providerOptions: { tripo: { modelVersion: "custom", rigVersions: { biped: "other" } } },
+  });
+  assert.equal((custom.calls[0]!.body as { model: string }).model, "custom");
+  const anim = fake({});
+  const library = defaultRoutes.clips3d.library!["biped"]!;
+  assert.equal(Object.keys(library).length, 11);
+  for (const key of "idle walk run dive climb jump slash shoot hurt fall turn".split(" "))
+    assert.equal(library[key]?.clip, "preset:" + key);
   await provider(anim).animateModel({
     model: "tripo",
     source: "task-0",
     clips: ["preset:walk", "preset:idle"],
   });
   assert.deepEqual(anim.calls[0]?.body, {
-    type: "animate_retarget",
-    original_model_task_id: "task-0",
+    input: "task-0",
     out_format: "glb",
     animations: ["preset:walk", "preset:idle"],
-    bake_animation: true,
     export_with_geometry: true,
   });
 });
@@ -182,7 +184,7 @@ test("polls queued, running, then success with the injected sleep", async () => 
   const sleeps: number[] = [];
   await provider(f, sleeps).rigModel({ model: "tripo", source: "t", rigType: "biped" });
   assert.deepEqual(sleeps, [10, 10]);
-  assert.equal(f.calls.filter((c) => c.url.includes("/task/task-1")).length, 3);
+  assert.equal(f.calls.filter((c) => c.url.includes("/tasks/task-1")).length, 3);
 });
 
 test("failures become ProviderError without the key", async () => {
@@ -246,7 +248,7 @@ test("the tripo adapter prices credits with the settings' usdPerCredit in its ba
   });
   assert.equal(tripo.billing.paid, true);
   // The API host, then the host its models download from.
-  assert.deepEqual(tripo.billing.hosts, ["api.tripo3d.ai", "tripo-data.rg1.data.tripo3d.com"]);
+  assert.deepEqual(tripo.billing.hosts, ["openapi.tripo3d.ai", "openapi-dl.data.tripo3d.com"]);
 });
 
 test("callCost prices a task by its consumed credits at usdPerCredit, and spends nothing", async () => {
@@ -255,7 +257,7 @@ test("callCost prices a task by its consumed credits at usdPerCredit, and spends
   assert.ok(Math.abs((cost ?? 0) - 0.3) < 1e-9);
   assert.deepEqual(
     f.calls.map((c) => [c.method, new URL(c.url).pathname]),
-    [["GET", "/v2/openapi/task/task-1"]],
+    [["GET", "/v3/tasks/task-1"]],
   );
   const billing = provider(f, [], undefined, { usdPerCredit: 0.01 }).billing;
   assert.equal(billing.reconcile, "lookup");
@@ -283,7 +285,7 @@ test("callCost is undefined while the task runs, and null without a rate", async
 test("callCost is null for a task ID Tripo rejects, and a transport failure still throws", async () => {
   const f = fake({});
   const tripo = provider(f, [], undefined, { usdPerCredit: 0.01 });
-  // The fake answers an unknown task with code 1, HTTP 404.
+  // The fake answers an unknown task with code 2001, HTTP 404.
   assert.equal(await tripo.callCost("task-gone"), null);
   const down = provider(
     {
@@ -325,8 +327,8 @@ const modelRequest = { model: "tripo", views: [png("front")] };
 
 test("jobs.model, jobs.rig and jobs.animate each submit one task and return its id as the handle", async () => {
   const requests = [
-    ["model", modelRequest, "image_to_model"],
-    ["rig", { model: "tripo", source: "task-0", rigType: "biped" }, "animate_rig"],
+    ["model", modelRequest, "/generation/image-to-model"],
+    ["rig", { model: "tripo", source: "task-0", rigType: "biped" }, "/animations/rig"],
     [
       "animate",
       {
@@ -335,7 +337,7 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
         clips: ["preset:walk"],
         providerOptions: { tripo: { modelVersion: "v2.5-20260210" } },
       },
-      "animate_retarget",
+      "/animations/retarget",
     ],
   ] as const;
   for (const [kind, request, type] of requests) {
@@ -344,13 +346,16 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
       submit(request: unknown, options: { key: string }): Promise<string>;
     };
     assert.equal(await job.submit(request, { key: "k" }), "task-1");
-    const posts = f.calls.filter((c) => c.url.endsWith("/task") && c.method === "POST");
+    const posts = f.calls.filter((c) => c.url.endsWith(type) && c.method === "POST");
     assert.equal(posts.length, 1);
-    const body = (posts[0]?.body ?? {}) as { type?: string; model_version?: string };
-    assert.equal(body.type, type);
-    assert.equal(body.model_version, kind === "animate" ? "v2.5-20260210" : undefined);
+    const body = posts[0]!.body as Record<string, unknown>;
+    for (const field of ["type", "model_version", "bake_animation"]) assert.ok(!(field in body));
     assert.equal(
-      f.calls.filter((c) => c.url.includes("/task/task-1")).length,
+      body["model"],
+      kind === "animate" ? undefined : kind === "rig" ? "v3.0-20260909" : "v3.5-20261108",
+    );
+    assert.equal(
+      f.calls.filter((c) => c.url.includes("/tasks/task-1")).length,
       0,
       "submit does not poll",
     );
@@ -451,7 +456,7 @@ test("a task finished at 47 s is collected within 3 s, the first check after 1 s
   let clock = 0;
   const waits: number[] = [];
   const f = fake({});
-  const running = (url: string) => clock < 47_000 && url.includes("/task/task-1");
+  const running = (url: string) => clock < 47_000 && url.includes("/tasks/task-1");
   await new TripoProvider({
     apiKey: KEY,
     fetch: ((url, init) =>
@@ -483,4 +488,35 @@ test("a 429 for the concurrency limit carries Tripo's Retry-After, so a job subm
     tripo.balance(),
     (error: ProviderError) => error.status === 429 && error.retryAfterMs === 7000,
   );
+});
+
+test("Tripo refuses undeclared download hosts before fetching", async () => {
+  const f = fake({ output: { model_url: "https://unlisted.example/file.glb" } });
+  await assert.rejects(provider(f).generateModel(modelRequest), /unlisted\.example/);
+  assert.ok(!f.calls.some((c) => c.url.includes("unlisted.example")));
+});
+
+test("files_expired and source or version refusals preserve the actionable code", async () => {
+  for (const code of [2006, 2015]) {
+    const f = fake({ createReply: { code } });
+    await assert.rejects(
+      provider(f).rigModel({ model: "tripo", source: "old", rigType: "biped" }),
+      { providerCode: String(code) },
+    );
+  }
+  await assert.rejects(provider(fake({ expired: true })).jobs.model!.status("task-1"), {
+    providerCode: "2006",
+  });
+});
+
+test("retarget accepts five clips and refuses six before submission", async () => {
+  const f = fake({});
+  const clips = ["idle", "walk", "run", "jump", "hurt"].map((c) => "preset:" + c);
+  const request = { model: "tripo", source: "rig", clips };
+  await provider(f).animateModel(request);
+  await assert.rejects(
+    provider(f).animateModel({ ...request, clips: [...clips, "preset:fall"] }),
+    ProviderError,
+  );
+  assert.equal(f.calls.filter((c) => c.method === "POST").length, 1);
 });

@@ -101,7 +101,7 @@ The key is read from `keyEnv`, else the adapter's default variable, and passed t
 | `cloudflare` | `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` | refused (api.cloudflare.com) | reported or [catalog prices](cloudflare.md#spend) |
 | `anthropic`         | `ANTHROPIC_API_KEY`  | refused (api.anthropic.com)                     | the route estimate                                                    |
 | `openai`            | `OPENAI_API_KEY`     | refused (api.openai.com)                        | the route estimate                                                    |
-| `tripo`             | `TRIPO_API_KEY`      | refused (api.tripo3d.ai)                        | credits × `usdPerCredit`; without it, the route estimate              |
+| `tripo`             | `TRIPO_API_KEY`      | refused (openapi.tripo3d.ai)                        | credits × `usdPerCredit`; without it, the route estimate              |
 | `stability`         | `STABILITY_API_KEY`  | refused (api.stability.ai)                      | 8 credits a generation × `usdPerCredit` (default $0.01)               |
 | `elevenlabs`        | `ELEVENLABS_API_KEY` | refused (api.elevenlabs.io)                     | $0.12 a minute of requested duration (30 s when none)                 |
 | `openai-compatible` | `keyEnv`, if the server takes a key | required                         | the route estimate; free with `free` on a loopback `baseURL`          |
@@ -264,7 +264,7 @@ Spend refusals exit 3:
 
 When a paid run ends, it compares the ledger with the provider's per-call costs. It writes one `reconcile` entry per paid provider to `run.json`, with `status` `unavailable`, `reconciled`, `held`, `pending` or `failed`.
 
-The gateway and OpenRouter look up each generation's cost, Tripo each task's `consumed_credit` × `usdPerCredit`. Without `usdPerCredit`, Tripo settles at the route's list estimate, marked `estimated` with its `credits`. `settings change` `rates` (`--rate provider=<id>,usdPerCredit=<usd>`) writes it.
+The gateway and OpenRouter look up each generation's cost, Tripo each task's `credits_consumed` × `usdPerCredit`. Without `usdPerCredit`, Tripo settles at the route's list estimate, marked `estimated` with its `credits`. `settings change` `rates` (`--rate provider=<id>,usdPerCredit=<usd>`) writes it.
 
 Reconcile compares only the calls the run journaled, each by its request ID, never an account balance. Another run on the same key cannot raise a hold. A call that can never be looked up is counted in `unmatched`, on neither side. A call settled at its estimate is settled to the looked-up cost and left out of the comparison.
 

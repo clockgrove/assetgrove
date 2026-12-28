@@ -32,7 +32,7 @@ import { assertGlbPath, parseGlb } from "../model3d/glb.ts";
 import { imageRaster, parallelCamera, renderViewWithDepth } from "../model3d/render.ts";
 import { boundsOf, clips, posedPrimitives, samplePose } from "../model3d/scene.ts";
 import type { Pose } from "../model3d/scene.ts";
-import { frameGrid, sha256 } from "../request.ts";
+import { checkLikeness, frameGrid, sha256 } from "../request.ts";
 import { canonicalJson } from "../runs/plan.ts";
 import { resolveStyle } from "../style.ts";
 import { pixelHash } from "../transform/run.ts";
@@ -179,6 +179,7 @@ export async function renderFrames(options: RenderFramesOptions): Promise<Render
     light: declaredCamera.light ?? DEFAULT_LIGHT,
   };
   const trait = framesOf(spec.value.kind, options.traits);
+  checkLikeness(spec.value, trait !== "strip");
   if (trait === undefined)
     throw new InputError(
       `render-sprite needs a spec of a still or strip kind; "${spec.value.kind}" declares neither`,

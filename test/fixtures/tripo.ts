@@ -23,6 +23,7 @@ export function fake(options: {
   credits?: Array<number | undefined>;
   createReply?: unknown;
   errorCode?: number;
+  expired?: boolean;
   glb?: Uint8Array;
 }) {
   const calls: Call[] = [];
@@ -39,10 +40,16 @@ export function fake(options: {
           ? JSON.parse(String(init.body))
           : undefined;
     calls.push({ url, method: init?.method ?? "GET", auth: headers.get("authorization"), body });
-    if (url.endsWith("/upload/sts"))
-      return reply({ code: 0, data: { image_token: `tok${++uploads}` } });
-    if (url.endsWith("/user/balance")) return reply({ code: 0, data: { balance: 12.5 } });
-    if (url.endsWith("/task")) {
+    if (url.endsWith("/files")) return reply({ code: 0, data: { file_token: `tok${++uploads}` } });
+    if (url.endsWith("/account/balance")) return reply({ code: 0, data: { balance: 12.5 } });
+    if (
+      [
+        "/generation/image-to-model",
+        "/generation/multiview-to-model",
+        "/animations/rig",
+        "/animations/retarget",
+      ].some((path) => url.endsWith(path))
+    ) {
       return reply(
         options.createReply ?? {
           code: 0,
@@ -50,7 +57,7 @@ export function fake(options: {
         },
       );
     }
-    const task = /\/task\/(task-(\d+))/.exec(url);
+    const task = /\/tasks\/(task-(\d+))/.exec(url);
     if (task) {
       const consumed = options.credits
         ? consumedOf(options.credits, Number(task[2]))
@@ -61,14 +68,21 @@ export function fake(options: {
         data: {
           task_id: task[1],
           status,
-          ...(consumed !== undefined && { consumed_credit: consumed }),
+          ...(consumed !== undefined && { credits_consumed: consumed }),
           ...(options.errorCode !== undefined && { error_code: options.errorCode }),
-          output: options.output ?? { pbr_model: "https://cdn.example/m.glb?sig=1" },
+          ...(options.expired
+            ? { files_expired: true }
+            : {
+                output: options.output ?? {
+                  model_url: "https://openapi-dl.data.tripo3d.com/m.glb?sig=1",
+                },
+              }),
         },
       });
     }
-    if (url.startsWith("https://cdn.example/")) return new Response(options.glb ?? GLB);
-    return reply({ code: 1, message: "unexpected" }, 404);
+    if (url.startsWith("https://openapi-dl.data.tripo3d.com/"))
+      return new Response(options.glb ?? GLB);
+    return reply({ code: 2001, message: "unexpected" }, 404);
   };
   return { calls, fetch: impl as typeof fetch };
 }

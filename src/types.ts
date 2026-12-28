@@ -24,6 +24,8 @@ export interface AssetSpec {
   assetId: string;
   /** The bible subject (character, prop) this asset depicts; defaults to `assetId`. */
   subject?: string;
+  /** How closely a still follows subject references. Defaults to exact. */
+  likeness?: "exact" | "concept";
   /**
    * The bible look this asset follows, for example `character` or `environment`, when the bible
    * declares looks per domain. Unset uses only the bible's shared style.
@@ -194,6 +196,8 @@ export interface StyleSubject {
  * is derived on every load and never written; BIBLE.md is the only style bible file.
  */
 export interface StyleBible {
+  /** Lock membership is independent of which reference images can be sent. */
+  lockedSubjects?: string[];
   /** The BIBLE.md's format line, `assetgrove-style-bible/<n>`. */
   format?: string;
   version: string;
@@ -401,6 +405,8 @@ export interface TargetProfile {
 }
 
 export interface Reason {
+  /** A provider failure left this check unanswered. */
+  notMade?: true;
   words?: { read: string[] } & (
     | { status: "unreadable" }
     | {

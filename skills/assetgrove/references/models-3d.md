@@ -10,7 +10,7 @@ Use [`stage-source`](own-files.md#stage-source) with `--source <file>.glb`, a `c
 
 1. **Profile.** 3D needs a `model3d` section: `init --profile-preset model-3d` writes it.
 2. **Reference views.** The subject needs a `front` view in the bible. Make its views from photos with `turnaround` ([images.md](images.md#reference-views-from-photos)), or add an approved picture of its front with `bible anchor add --role positive --subject <id> --view front`. Without one, `stage` exits 2 before any spend.
-3. **Provider.** The 3D calls go to Tripo and need `TRIPO_API_KEY` as well as the picture provider's key. Tripo receives the painted views, not the photos.
+3. **Provider.** The 3D calls go to Tripo and need `TRIPO_API_KEY` as well as the picture provider's key. Tripo receives the painted views. On v3, v3.1-20260211 makes low-poly meshes of 500 to 20,000 triangles and v3.5-20261108 is used above that or without a limit unless settings pin a model. Stay within 100,000 faces for rigs. Biped rigs use v3.0-20260909 and quadrupeds v2.5-20260210. Only walk has a quadruped preset. Budget $0.40 for generation, $0.25 for a rig and $0.10 per clip. Regenerate expired models after seven days. Check an open older-API job with Tripo before starting over.
 4. **Forecast** with `stage --dry-run`. For a character, read each `plan.clips[]` family's `delivery` and tell the person: `direct` will arrive, `map` may come back missing, `cannot` will.
 5. **Run `stage`** after their yes. Report `unusableSpend`, the cost of rejected candidates and missing clips.
 6. **Show the `previews`:** side-by-side views, each candidate, each clip's frames, and a `.usdz` that turns on an iPhone and stands in the room from Files.

@@ -105,13 +105,21 @@ test("stage names the exact check that crashed on every candidate", async (t) =>
   assert.ok(doc.error.message.includes("synthetic-check"));
 });
 
-test("a failed vision call after an image still exits 4", async (t) => {
+test("a failed vision check filters the saved picture without reporting a local crash", async (t) => {
   t.mock.method(ScriptedProvider.prototype, "analyzeImages", async () => {
     throw new Error("provider unavailable");
   });
   const result = await cli(await still());
+  const doc = JSON.parse(result.stdout);
   assert.equal(result.code, 4, result.stdout);
-  assert.equal(JSON.parse(result.stdout).error.code, "provider_error");
+  assert.equal(doc.error.code, "provider_error");
+  assert.ok(doc.previews.some((p: { candidate: string }) => p.candidate === "c1"));
+  assert.ok(
+    doc.filtered[0].reasons.some(
+      (r: { check: string; notMade?: boolean }) => r.check === "vision" && r.notMade,
+    ),
+  );
+  assert.equal(doc.crashes?.length ?? 0, 0);
 });
 
 test("vary reports a local crash after the edit", async (t) => {

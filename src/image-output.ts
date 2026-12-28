@@ -160,7 +160,8 @@ export function requestedOutput(
   };
   for (const options of Object.values(route.providerOptions ?? {}))
     for (const key of ["quality", "background", "outputFormat"] as const) {
-      const value = options?.[key];
+      const value =
+        options?.[key] ?? (key === "outputFormat" ? options?.["output_format"] : undefined);
       if (typeof value === "string" && asked[key] === undefined) asked[key] = value;
     }
   return asked;
