@@ -383,6 +383,7 @@ test("a failing decision keeps the candidate unscored in enforce mode and in sha
   const enforce = await run([-1], { profile: { identity: { mode: "enforce" } } });
   assert.equal(enforce.run.candidates.length, 0);
   assert.equal(enforce.run.filtered, 1);
+  assert.ok(enforce.run.contactSheet);
   const reason = enforce.run.rejections![0]!.reasons.at(-1)!;
   assert.equal(reason.passed, false);
   assert.equal(reason.notMade, true);

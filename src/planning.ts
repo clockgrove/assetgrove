@@ -75,7 +75,7 @@ import type {
 import { filteringState, mergeFiltering, STYLE_SCORE_CHECK } from "./qa/stability.ts";
 import type { StabilityEntry } from "./qa/stability.ts";
 import type { RunRecord } from "./loop.ts";
-import { writeContact } from "./contact.ts";
+import { type ContactCandidate, writeContact } from "./contact.ts";
 import { frameSize, framesOf, isStripKind } from "./frames.ts";
 import { fullFrameOf } from "./full-frame.ts";
 import { mediaOf } from "./media.ts";
@@ -1583,6 +1583,7 @@ export async function applyPlan(
   const cast = check?.question === "cast" && loadedIdentity ? await sendableCast(doc) : undefined;
   let recordCheck: IdentityRecordCheck | undefined;
   const pairs: Array<{ qa: boolean; identity: boolean }> = [];
+  const shown: ContactCandidate[] = [];
   let unscored = 0;
   const run: RunRecord = {
     runId,
@@ -1879,57 +1880,54 @@ export async function applyPlan(
         join(runDir, `${file}.provenance.json`),
         `${JSON.stringify(provenance, null, 2)}\n`,
       );
-      if (identity?.unscored) {
+      const missing = identity?.unscored
+        ? unanswered(identityReasons[0]!.check, identityReasons[0]!.source, identity.reason)
+        : undefined;
+      const candidate = {
+        id,
+        file,
+        mediaType: "image/png",
+        extension,
+        sha256: sha256(bytes),
+        reasons: [
+          styleReason,
+          ...haloReasons,
+          ...(missing ? [missing] : identityReasons),
+          ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
+        ],
+        fields: {
+          review: "pending",
+          ...(identity && { identity }),
+          frames: {
+            ...prepared.postprocess.frame,
+            count: prepared.postprocess.frameCount,
+            ...((prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs) !==
+              undefined && {
+              durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs,
+            }),
+          },
+          anchor: prepared.spec.anchor ?? {
+            x: Math.floor(prepared.postprocess.frame.width / 2),
+            y: prepared.postprocess.frame.height - 1,
+          },
+          palette: prepared.postprocess.palette,
+          bounds: styled.bounds,
+        },
+        provenance,
+      };
+      if (missing) {
         run.filtered++;
-        const missing = unanswered(
-          identityReasons[0]!.check,
-          identityReasons[0]!.source,
-          identity.reason,
-        );
+        const { fields: _fields, ...kept } = candidate;
         (run.rejections ??= []).push({
           candidate: index + 1,
-          id,
-          file,
-          mediaType: "image/png",
-          extension,
-          sha256: sha256(bytes),
-          reasons: [styleReason, ...haloReasons, missing],
-          provenance,
+          ...kept,
           costUsd: provenance.costUsd,
         });
-      } else
-        run.candidates.push({
-          id,
-          file,
-          mediaType: "image/png",
-          extension,
-          sha256: sha256(bytes),
-          reasons: [
-            styleReason,
-            ...haloReasons,
-            ...identityReasons,
-            ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
-          ],
-          fields: {
-            review: "pending",
-            ...(identity && { identity }),
-            frames: {
-              ...prepared.postprocess.frame,
-              count: prepared.postprocess.frameCount,
-              ...((prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs) !==
-                undefined && {
-                durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs,
-              }),
-            },
-            anchor: prepared.spec.anchor ?? {
-              x: Math.floor(prepared.postprocess.frame.width / 2),
-              y: prepared.postprocess.frame.height - 1,
-            },
-            palette: prepared.postprocess.palette,
-            bounds: styled.bounds,
-          },
-          provenance,
-        });
+        shown.push({ ...candidate, filteredBy: missing.check });
+      } else {
+        run.candidates.push(candidate);
+        shown.push(candidate);
+      }
       if (currentRunScope()?.checkpoint) {
         recordSpend(run, budget);
         await writeRun(runDir, run);
@@ -1953,7 +1951,7 @@ export async function applyPlan(
     const contact = await writeContact(
       runDir,
       prepared.spec,
-      run.candidates,
+      shown,
       contactSheetReferences(refs).map((r) => r.bytes),
       prepared.profile,
       options.kinds ?? CORE_REGISTRY,
