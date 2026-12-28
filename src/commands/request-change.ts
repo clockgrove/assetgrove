@@ -1,6 +1,7 @@
 import {
-  crashedAfterImage,
+  isCandidateCrash,
   crashMessage,
+  crashRefusal,
   recordCrash,
   type CandidateCrash,
 } from "../candidate-error.ts";
@@ -30,7 +31,7 @@ import { qaStyle } from "../animation/commands.ts";
 import { fixFrame } from "../animation/fix.ts";
 import { splitStrip } from "../animation/strip.ts";
 import { Budget, BudgetExceededError, runCapParts } from "../budget.ts";
-import { Caller, collectCalls, concurrentCalls, RefusingCaller } from "../calls.ts";
+import { Caller, concurrentCalls, RefusingCaller } from "../calls.ts";
 import {
   compareRasters,
   comparisonFields,
@@ -103,7 +104,6 @@ import type { TransformStep } from "../transform/types.ts";
 import type {
   AssetSpec,
   Box,
-  CallRecord,
   LoadedReference,
   Provenance,
   Reason,
@@ -1021,104 +1021,99 @@ version is appended with answers naming the requests. The run that made the asse
       const outcomes: Array<Done | undefined> = new Array(candidates);
       // The lowest-indexed candidate's own fatal error, the one a serial run would have met first.
       let fatal: { index: number; error: unknown } | undefined;
-      // concurrentCalls holds Caller.records until the batch settles. Each edit needs
-      // its own completed calls immediately to distinguish a crash from a refusal.
-      const editing = callers.map((): CallRecord[] => []);
       try {
         await concurrentCalls(
-          callers
-            .map((caller, index) => async (): Promise<void> => {
-              try {
-                if (job === "fix-frame") {
-                  const anchor = defaultAnchor(frame);
-                  let strip = original;
-                  let provenance: Provenance | undefined = sourceCandidate?.provenance;
-                  const choice = await choose();
-                  const pin = registrationPin(choice.template, source.profile, source.spec.gait);
-                  // Serial within the candidate: each frame is fixed from the strip the last one left.
-                  for (const f of frames) {
-                    const count = splitStrip(strip, frame).length;
-                    const fixed = await fixFrame({
-                      strip,
-                      frame,
-                      anchor,
-                      family,
-                      pin,
-                      loop: choiceLoops(choice),
-                      groundTolerance: thresholdsFor(source.profile).groundTolerance,
-                      subject,
-                      index: f,
-                      from: { neighbour: f > 1 ? f - 1 : Math.min(2, count) },
-                      style: qaStyle(source.profile),
-                      call: caller,
-                      // The decision chose the pin of every candidate's fix, so each candidate's
-                      // provenance records it once, with its first fixed frame.
-                      ...(choice.record !== undefined &&
-                        f === frames[0] && { decisions: [choice.record] }),
-                      note: regions
-                        .filter((r) => r.frame === f)
-                        .map((r) => `${whereOf(r)} of the frame: ${r.note}`)
-                        .join("\n"),
-                      // On a route that takes a mask, the frame's regions go as one.
-                      ...(frameMasks && {
-                        mask: await regionMask(
-                          regions.filter((r) => r.frame === f),
-                          frame.width,
-                          frame.height,
-                        ),
-                      }),
-                      ...(provenance !== undefined && { provenance }),
-                      stripPath: asset.resource,
-                      license: source.profile.license,
-                      bibleVersion: source.bibleVersion,
-                    });
-                    strip = fixed.strip;
-                    provenance = fixed.provenance;
-                  }
-                  let worst: Comparison | undefined;
-                  for (const f of frames) {
-                    const comparison = await compareRasters(
-                      splitStrip(original, frame)[f - 1]!,
-                      splitStrip(strip, frame)[f - 1]!,
-                      regions.filter((r) => r.frame === f),
-                    );
-                    if (worst === undefined || comparison.outsideChange > worst.outsideChange)
-                      worst = comparison;
-                  }
-                  outcomes[index] = {
-                    made: {
-                      bytes: encodePng(strip),
-                      mediaType: "image/png",
-                      provenance: provenance!,
-                      ...(worst !== undefined && { comparison: worst }),
-                      image: strip,
-                    },
-                  };
-                } else {
-                  const image = await caller.image(
-                    "edit",
-                    prompt,
-                    [current, ...refs],
-                    seedOf(`${runId}:${index}`),
-                    { ...(mask !== undefined && { mask }) },
+          callers.map((caller, index) => async (): Promise<void> => {
+            try {
+              if (job === "fix-frame") {
+                const anchor = defaultAnchor(frame);
+                let strip = original;
+                let provenance: Provenance | undefined = sourceCandidate?.provenance;
+                const choice = await choose();
+                const pin = registrationPin(choice.template, source.profile, source.spec.gait);
+                // Serial within the candidate: each frame is fixed from the strip the last one left.
+                for (const f of frames) {
+                  const count = splitStrip(strip, frame).length;
+                  const fixed = await fixFrame({
+                    strip,
+                    frame,
+                    anchor,
+                    family,
+                    pin,
+                    loop: choiceLoops(choice),
+                    groundTolerance: thresholdsFor(source.profile).groundTolerance,
+                    subject,
+                    index: f,
+                    from: { neighbour: f > 1 ? f - 1 : Math.min(2, count) },
+                    style: qaStyle(source.profile),
+                    call: caller,
+                    // The decision chose the pin of every candidate's fix, so each candidate's
+                    // provenance records it once, with its first fixed frame.
+                    ...(choice.record !== undefined &&
+                      f === frames[0] && { decisions: [choice.record] }),
+                    note: regions
+                      .filter((r) => r.frame === f)
+                      .map((r) => `${whereOf(r)} of the frame: ${r.note}`)
+                      .join("\n"),
+                    // On a route that takes a mask, the frame's regions go as one.
+                    ...(frameMasks && {
+                      mask: await regionMask(
+                        regions.filter((r) => r.frame === f),
+                        frame.width,
+                        frame.height,
+                      ),
+                    }),
+                    ...(provenance !== undefined && { provenance }),
+                    stripPath: asset.resource,
+                    license: source.profile.license,
+                    bibleVersion: source.bibleVersion,
+                  });
+                  strip = fixed.strip;
+                  provenance = fixed.provenance;
+                }
+                let worst: Comparison | undefined;
+                for (const f of frames) {
+                  const comparison = await compareRasters(
+                    splitStrip(original, frame)[f - 1]!,
+                    splitStrip(strip, frame)[f - 1]!,
+                    regions.filter((r) => r.frame === f),
                   );
-                  outcomes[index] = { image, decoded: decodeImage(image.bytes) };
+                  if (worst === undefined || comparison.outsideChange > worst.outsideChange)
+                    worst = comparison;
                 }
-              } catch (error) {
-                if (
-                  error instanceof ProviderError ||
-                  error instanceof BudgetExceededError ||
-                  crashedAfterImage(error, editing[index]!)
-                ) {
-                  outcomes[index] = { error };
-                  return;
-                }
-                if (!(error instanceof ConcurrentStopError) && !(fatal && fatal.index < index))
-                  fatal = { index, error };
-                throw error;
+                outcomes[index] = {
+                  made: {
+                    bytes: encodePng(strip),
+                    mediaType: "image/png",
+                    provenance: provenance!,
+                    ...(worst !== undefined && { comparison: worst }),
+                    image: strip,
+                  },
+                };
+              } else {
+                const image = await caller.image(
+                  "edit",
+                  prompt,
+                  [current, ...refs],
+                  seedOf(`${runId}:${index}`),
+                  { ...(mask !== undefined && { mask }) },
+                );
+                outcomes[index] = { image, decoded: decodeImage(image.bytes) };
               }
-            })
-            .map((edit, index) => () => collectCalls(editing[index]!, edit)),
+            } catch (error) {
+              if (
+                error instanceof ProviderError ||
+                error instanceof BudgetExceededError ||
+                isCandidateCrash(error)
+              ) {
+                outcomes[index] = { error };
+                return;
+              }
+              if (!(error instanceof ConcurrentStopError) && !(fatal && fatal.index < index))
+                fatal = { index, error };
+              throw error;
+            }
+          }),
         );
       } catch (error) {
         fatal ??= { index: 0, error };
@@ -1175,23 +1170,15 @@ version is appended with answers naming the requests. The run that made the asse
               (decoded.width !== fit.width || decoded.height !== fit.height)
             ) {
               const from = { width: decoded.width, height: decoded.height };
-              let result: ReturnType<typeof fitEditedStill>;
-              try {
-                if (prepared.bible === undefined && stillFitNeedsPalette(source.profile))
-                  throw new Error(
-                    "the fit maps it onto the style bible's palette; give the bible with --bible",
-                  );
-                result = fitEditedStill(decoded, {
-                  spec: source.spec,
-                  profile: source.profile,
-                  palette: prepared.bible?.value.palette ?? [],
-                });
-              } catch (error) {
-                if (error instanceof InputError) throw error;
-                throw new ProviderError(
-                  `the edit came back ${from.width}x${from.height} and could not be fitted to its ${fit.width}x${fit.height} frame: ${error instanceof Error ? error.message : String(error)}`,
+              if (prepared.bible === undefined && stillFitNeedsPalette(source.profile))
+                throw new InputError(
+                  "the fit maps it onto the style bible's palette; give the bible with --bible",
                 );
-              }
+              const result = fitEditedStill(decoded, {
+                spec: source.spec,
+                profile: source.profile,
+                palette: prepared.bible?.value.palette ?? [],
+              });
               const fittedBytes = encodePng(result.image);
               image = { ...image, bytes: fittedBytes, mediaType: "image/png" };
               decoded = result.image;
@@ -1374,8 +1361,8 @@ version is appended with answers naming the requests. The run that made the asse
           }
           if (made.image) shown.push({ number: index + 1, images: [made.image] });
         } catch (error) {
-          if (crashedAfterImage(error, caller.records)) {
-            const crash = await recordCrash(dir, index + 1, step, error);
+          if (isCandidateCrash(error)) {
+            const crash = await recordCrash(dir, index + 1, step, error, caller.records);
             crashes.push(crash);
             errors.push(crashMessage(crash));
             continue;
@@ -1441,7 +1428,7 @@ version is appended with answers naming the requests. The run that made the asse
     ].join("\n");
     if (run.candidates.length === 0) {
       if (run.crashes?.length === run.requested && run.crashes[0])
-        return refusal("candidate_error", crashMessage(run.crashes[0]), fields, human);
+        return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
       if (changeQa && run.rejections?.length)
         return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
       return refusal("provider_error", errors[0] ?? "no candidate was made", fields, human);

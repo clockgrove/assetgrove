@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { stillGenerator } from "../../src/generators/image.ts";
+import { AUDIO_CHECKS } from "../../src/audio/checks.ts";
+import { AUDIO_SCRIPT, audioProject, cleanAudioProjects } from "../fixtures/audio-project.ts";
 import { Caller } from "../../src/calls.ts";
 import { PNG } from "pngjs";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -142,4 +144,68 @@ test("request-change reports a local crash after the edit", async (t) => {
       "--json",
     ]),
   );
+});
+
+test("stage records an audio check crash without an image call", async (t) => {
+  const p = await audioProject();
+  t.after(cleanAudioProjects);
+  const spec = await p.spec({ kind: "sfx", assetId: "door", brief: "a creak", maxDurationS: 2 });
+  approve(AUDIO_SCRIPT);
+  AUDIO_CHECKS.push({
+    name: "tone",
+    mode: "exact",
+    run() {
+      throw new RangeError();
+    },
+  });
+  t.after(() => {
+    AUDIO_CHECKS.pop();
+  });
+  const result = await cli([
+    "stage",
+    "--spec",
+    spec,
+    "--bible",
+    p.bible,
+    "--profile",
+    p.profilePath,
+    "--runs",
+    p.runs,
+    "--candidates",
+    "1",
+    "--provider-script",
+    AUDIO_SCRIPT,
+    "--json",
+  ]);
+  const doc = JSON.parse(result.stdout);
+  assert.equal(doc.error?.code, "candidate_error", result.stdout);
+  assert.equal(doc.crashes[0].saved, "audio");
+  assert.equal(doc.crashes[0].step, "tone check");
+  assert.match(await readFile(join(doc.runDir, doc.crashes[0].file), "utf8"), /RangeError/);
+});
+
+test("partial success omits the failed run's retry instruction", async (t) => {
+  const args = await still();
+  const checks = stillGenerator.checks!;
+  let index = 0;
+  checks.push({
+    name: "first",
+    mode: "exact",
+    run() {
+      if (index++ === 0) throw new RangeError();
+      return [];
+    },
+  });
+  t.after(() => {
+    checks.pop();
+  });
+  const failed = JSON.parse((await cli(args)).stdout);
+  index = 0;
+  args[args.indexOf("--candidates") + 1] = "2";
+  const partial = JSON.parse((await cli(args)).stdout);
+  assert.equal(partial.exitCode, 0);
+  assert.equal(partial.errors[0], failed.errors[0]);
+  assert.notEqual(partial.errors[0], failed.error.message);
+  assert.equal(JSON.parse((await cli(args)).stdout).reused, true);
+  assert.equal(index, 2);
 });

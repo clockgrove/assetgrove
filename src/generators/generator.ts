@@ -1,4 +1,4 @@
-import { CandidateStepError, crashedAfterImage } from "../candidate-error.ts";
+import { CandidateStepError, isCandidateCrash } from "../candidate-error.ts";
 import type { ZodType } from "zod";
 import { type Caller, concurrentCalls } from "../calls.ts";
 import type { CallParameters } from "../call-parameters.ts";
@@ -295,7 +295,7 @@ export async function runKindChecks(
     try {
       return await check.run!(input, caller);
     } catch (error) {
-      if (!crashedAfterImage(error, call.records)) throw error;
+      if (!isCandidateCrash(error)) throw error;
       throw new CandidateStepError(`${check.name} check`, `Failed ${check.name} check`, error);
     }
   };

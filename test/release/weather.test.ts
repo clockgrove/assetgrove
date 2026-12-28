@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { PNG } from "pngjs";
+import { Caller } from "../../src/calls.ts";
 import { scriptIdentity } from "../../src/approvals.ts";
 import { BLOCK } from "../../src/gitlfs.ts";
 import {
@@ -201,4 +203,33 @@ test("vary screens a picked weather set, hands off protected lettering and retri
       ["rain", 100],
     ],
   );
+});
+
+test("weather resumes a crashed version without another edit", async (t) => {
+  const { project, vary, file, cli } = await setup(t, { paid: true });
+  const image = Caller.prototype.image;
+  const edit = t.mock.method(
+    Caller.prototype,
+    "image",
+    async function (this: Caller, ...args: Parameters<Caller["image"]>) {
+      const result = await image.apply(this, args);
+      t.mock.method(
+        PNG.sync,
+        "read",
+        function versionDecoder() {
+          throw new RangeError();
+        },
+        { times: 1 },
+      );
+      return result;
+    },
+  );
+  const args = [...vary, "--only", "dim"];
+  const result = await project.cli([...args, "--json"]);
+  edit.mock.restore();
+  const doc = JSON.parse(result.stdout);
+  assert.equal(doc.error?.code, "candidate_error", result.stdout);
+  assert.match(await readFile(join(doc.runDir, doc.crashes[0].file), "utf8"), /versionDecoder/);
+  await cli(...args);
+  assert.equal((await readFile(file("edits"), "utf8")).trim().split("\n").length, 1);
 });

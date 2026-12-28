@@ -1,4 +1,4 @@
-import { crashMessage } from "../candidate-error.ts";
+import { crashRefusal } from "../candidate-error.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
@@ -391,7 +391,7 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
   if (run.candidates.length > 0) return { exitCode: 0, fields, human };
   if (run.stopped) return refusal("cap_refused", run.stopped, fields, human);
   if (run.crashes?.length === run.requested && run.crashes[0])
-    return refusal("candidate_error", crashMessage(run.crashes[0]), fields, human);
+    return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
   if (run.errors.length > 0 && run.errors.length === run.filtered) {
     return refusal(
       "provider_error",

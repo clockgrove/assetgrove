@@ -1,5 +1,5 @@
 import {
-  crashedAfterImage,
+  isCandidateCrash,
   crashMessage,
   recordCrash,
   type CandidateCrash,
@@ -628,7 +628,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       );
       continue;
     }
-    let step = `${generator.kind} image processing and QA`;
+    let step = `${generator.kind} processing and QA`;
     try {
       if ("error" in outcome) throw outcome.error;
       let generated = outcome.generated;
@@ -827,8 +827,8 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
         log(`stopped: ${message}`);
         continue;
       }
-      if (crashedAfterImage(error, call.records)) {
-        const crash = await recordCrash(runDir, index + 1, step, error);
+      if (isCandidateCrash(error)) {
+        const crash = await recordCrash(runDir, index + 1, step, error, call.records);
         (run.crashes ??= []).push(crash);
         run.errors.push(crashMessage(crash));
         log(crashMessage(crash));

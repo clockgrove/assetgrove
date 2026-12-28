@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { PNG } from "pngjs";
 import { test } from "node:test";
 import { requestChangeCommand } from "../../src/commands/request-change.ts";
 import { runCommand } from "../../src/commands/runner.ts";
@@ -80,7 +81,7 @@ function profileOf(framed: boolean): TargetProfile {
   return profile;
 }
 
-async function change(framed: boolean, opaque: boolean, mask = false) {
+async function edit(framed: boolean, opaque: boolean, mask = false) {
   const p = await project({ kind: "still", assetId: "lamp" }, mushroom(), {
     profile: profileOf(framed),
     // A staged still records the frame `frame-count` checks its edits against.
@@ -102,13 +103,40 @@ async function change(framed: boolean, opaque: boolean, mask = false) {
       },
       context(),
     );
-    assert.equal(outcome.exitCode, 0, outcome.error?.message);
-    const dir = outcome.fields["runDir"] as string;
-    const bytes = new Uint8Array(await readFile(join(dir, "c1.png")));
-    const returned = new Uint8Array(await readFile(`${path}.out.png`));
-    return { run: await readRun(dir), bytes, returned };
+    return { outcome, path };
   });
 }
+
+async function change(framed: boolean, opaque: boolean, mask = false) {
+  const { outcome, path } = await edit(framed, opaque, mask);
+  assert.equal(outcome.exitCode, 0, outcome.error?.message);
+  const dir = outcome.fields["runDir"] as string;
+  const bytes = new Uint8Array(await readFile(join(dir, "c1.png")));
+  const returned = new Uint8Array(await readFile(`${path}.out.png`));
+  return { run: await readRun(dir), bytes, returned };
+}
+
+test("request-change keeps a crash inside edit fitting", async (t) => {
+  const read = PNG.sync.read;
+  t.mock.method(PNG.sync, "read", (bytes: Buffer) => {
+    const png = read(bytes);
+    // Fail when the fit starts arithmetic on the returned size, after decoding.
+    if (png.width === 1024)
+      Object.defineProperty(png, "width", {
+        value: {
+          valueOf() {
+            throw new RangeError();
+          },
+        },
+      });
+    return png;
+  });
+  const { outcome } = await edit(true, false);
+  assert.equal(outcome.error?.code, "candidate_error", outcome.error?.message);
+  const dir = outcome.fields["runDir"] as string;
+  assert.equal((await readRun(dir)).crashes?.[0]?.step, "edit fitting");
+  assert.match(await readFile(join(dir, "candidate-1.stack.txt"), "utf8"), /fitEditedStill/);
+});
 
 /** The default `edit` route (no route settings), and Flux Kontext Pro selected through `settings.routes`. */
 const ROUTES = [

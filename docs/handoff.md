@@ -1,6 +1,6 @@
 # Generic hand-off presets
 
-Before hand-off, `stage`, `vary` and `request-change` return `candidate_error` (exit 1) if Assetgrove crashes processing every generated picture. The run keeps the pictures and a redacted `candidate-N.stack.txt` for each crash. Repeat the same request to reuse those pictures without paying for them again. Provider failures return `provider_error` (exit 4).
+Before hand-off, `stage`, `vary` and `request-change` return `candidate_error` (exit 1) if Assetgrove crashes processing every candidate. The run keeps generated pictures and audio and a redacted `candidate-N.stack.txt` for each crash. Repeat the same request to reuse those outputs without paying for them again. Provider failures return `provider_error` (exit 4).
 
 Besides `manifest`, core has five presets, listed in the target profile's `handoff` ([target-profile.md](target-profile.md#hand-off-presets)):
 

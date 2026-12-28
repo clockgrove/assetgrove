@@ -1,6 +1,7 @@
 import {
-  crashedAfterImage,
+  isCandidateCrash,
   crashMessage,
+  crashRefusal,
   recordCrash,
   type CandidateCrash,
 } from "../candidate-error.ts";
@@ -297,8 +298,8 @@ with an optional --palette <image>. Each passing version has its own run for pic
           ...comparisonFields(comparison),
         });
       } catch (error) {
-        if ("image" in edit && crashedAfterImage(error, caller.records)) {
-          const crash = await recordCrash(dir, index + 1, step, error);
+        if ("image" in edit && isCandidateCrash(error)) {
+          const crash = await recordCrash(dir, index + 1, step, error, caller.records);
           crashes.push(crash);
           errors.push(crashMessage(crash));
           continue;
@@ -333,7 +334,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
     const refused = edits.find((e) => "error" in e && e.error instanceof BudgetExceededError);
     if (variations.length === 0 && refused !== undefined && "error" in refused) throw refused.error;
     if (crashes.length === count && crashes[0])
-      return refusal("candidate_error", crashMessage(crashes[0]), fields, human);
+      return refusal("candidate_error", crashRefusal(crashes[0]), fields, human);
     if (variations.length === 0)
       return refusal("provider_error", errors[0] ?? "no variation was made", fields, human);
     return { exitCode: 0, fields, human };
