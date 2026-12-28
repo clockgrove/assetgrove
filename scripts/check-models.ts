@@ -11,6 +11,8 @@ import { OPERATION_ROLES, PRICES_LISTED_ON } from "../src/routes.ts";
 import { loadSettings } from "../src/settings.ts";
 import { directedModel, stock } from "../src/speech.ts";
 
+import { boardRoutes } from "./boards.ts";
+
 const vercel = "vercel-ai-gateway";
 export function inventory(settings = loadSettings()) {
   const models = new Map<string, Set<string>>();
@@ -32,6 +34,7 @@ export function inventory(settings = loadSettings()) {
       add(route.model, adapter.id, OPERATION_ROLES[op]);
     for (const route of Object.values(adapter.modelRoutes ?? {})) add(route.model, adapter.id);
   }
+  for(const route of Object.values(boardRoutes)) add(route.model,vercel);
   // A qualified price with no adapter default is a gateway override (e.g. Make).
   for (const id of Object.keys(PRICES_LISTED_ON))
     if (!models.has(id)) add(id, id.includes("/") ? vercel : undefined);

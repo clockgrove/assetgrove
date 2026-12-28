@@ -32,14 +32,13 @@ test("model check covers routes, settings aliases, prices and gateway endpoint e
   settings.roles.vision = { provider: "studio", model: "vendor/vision" };
   settings.routes.video = { provider: "studio", model: "vendor/video" };
   const models = inventory(settings);
-  assert.ok(models.has("openai/gpt-6-luna"));
+  assert.ok(models.get("openai/gpt-6-luna")?.has("vercel-ai-gateway"));
   assert.ok(models.has("perplexity/pplx-decider-flash-v1.3"));
   assert.ok(models.has("perplexity/pplx-decider-v1.2"));
   assert.ok(!models.has("perplexity/pplx-decider-flash-v1.2"));
   assert.ok(!models.has("bfl/flux-kontext-pro"));
   assert.deepEqual([...models.get("deepgram/aura-2")!], ["vercel-ai-gateway"]);
   assert.deepEqual([...models.get("vendor/video")!], []);
-  assert.ok(models.has("bytedance-seed/seed-audio-1-0"));
   assert.deepEqual([...models.get("vendor/vision")!], ["openrouter"]);
   assert.deepEqual([...models.get("bytedance-seed/seed-audio-1-0")!], []);
   const selected = new Map(

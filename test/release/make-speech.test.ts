@@ -62,30 +62,20 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
   assert.equal(readDigitalSourceType(out.bytes, out.mediaType), DIGITAL_SOURCE_TYPES.generated);
 });
 
-test("Vercel lists Aura voices and refuses retired voices before dispatch", async () => {
-  let calls = 0;
+const aura=["luna", "thalia", "orion", "apollo"];
+test("Vercel lists Aura voices and refuses retired voices before dispatch", async (t) => {
+  const provider=t.mock.fn(async()=>({requestId:"unexpected"}));
   for (const id of ["custom-voice", "alloy", "echo", "fable", "onyx", "nova", "shimmer"]) {
     const result = await make(
       { ...line, voice: { ...line.voice, id } },
-      {
-        ...ctx,
-        provider: async () => {
-          calls++;
-          return { requestId: "unexpected" };
-        },
-      },
+      {...ctx,provider},
     );
     assert.ok(!result.ok);
     assert.equal(result.error, "invalid");
     assert.equal(result.costUsd, 0);
-    assert.deepEqual(result.message?.split(": ")[1]?.split(", "), [
-      "luna",
-      "thalia",
-      "orion",
-      "apollo",
-    ]);
+    assert.deepEqual(result.message?.split(": ")[1]?.split(", "),aura);
   }
-  assert.equal(calls, 0);
+  assert.equal(provider.mock.callCount(), 0);
 });
 
 test("Aura MP3 becomes a WAV for every Vercel stock voice", async () => {
@@ -93,7 +83,7 @@ test("Aura MP3 becomes a WAV for every Vercel stock voice", async () => {
     new URL("../fixtures/audio/tone-48k-stereo.mp3", import.meta.url),
     "base64",
   );
-  for (const id of ["luna", "thalia", "orion", "apollo"]) {
+  for (const id of aura) {
     const result = await make(
       { ...line, voice: { ...line.voice, id } },
       { ...ctx, fetch: async () => Response.json({ audio }) },
