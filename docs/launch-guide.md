@@ -191,15 +191,15 @@ It reports orphan and duplicate UIDs, a tracked `.godot/` cache and text resourc
 
 A route is the provider and model that serves one operation (`still`, `edit`, `vision`, `decisions` and the rest). Routes come only from your developer settings ([settings.md](settings.md#roles-and-routes)); no repository file, plan or option can choose one. `init`'s `providers` field lists, per operation: the provider, its host, the model vendor behind a gateway (`upstream`), the recorded terms and `retention`. `retention` is `local` for a loopback or scripted provider, otherwise unrecorded.
 
-| Route                                         | Where its data goes                                                                                  |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Vercel AI Gateway (`vercel-ai-gateway`)       | `ai-gateway.vercel.sh`, then the model's vendor (`openai` for `openai/gpt-image-2`; `init` names it) |
-| OpenAI or Anthropic direct                    | `api.openai.com` or `api.anthropic.com`                                                              |
-| Stability or ElevenLabs                       | `api.stability.ai` or `api.elevenlabs.io`                                                            |
-| Tripo (3D)                                    | `openapi.tripo3d.ai`                                                                                 |
-| `openai-compatible` at a loopback `baseURL`   | Your own machine. With `"free": true` it is never billed ([models.md](models.md#local-only-recipe))  |
-| `openai-compatible` at another `baseURL`      | The host you name                                                                                    |
-| A pack's adapter, such as `local-style:image` | The endpoint its settings name; `local-style` takes loopback only ([local-style.md](local-style.md)) |
+| Route                                         | Where its data goes                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Vercel AI Gateway (`vercel-ai-gateway`)       | `ai-gateway.vercel.sh`, then the model's vendor (`openai` for `openai/gpt-image-2.6-sunburst`; `init` names it) |
+| OpenAI or Anthropic direct                    | `api.openai.com` or `api.anthropic.com`                                                                         |
+| Stability or ElevenLabs                       | `api.stability.ai` or `api.elevenlabs.io`                                                                       |
+| Tripo (3D)                                    | `openapi.tripo3d.ai`                                                                                            |
+| `openai-compatible` at a loopback `baseURL`   | Your own machine. With `"free": true` it is never billed ([models.md](models.md#local-only-recipe))             |
+| `openai-compatible` at another `baseURL`      | The host you name                                                                                               |
+| A pack's adapter, such as `local-style:image` | The endpoint its settings name; `local-style` takes loopback only ([local-style.md](local-style.md))            |
 
 A route receives the prompt built from the spec and the style bible, and the bible's reference images. Every image is sent with its metadata removed: where and when it was taken and the device that took it (EXIF, XMP, IPTC) stay on your machine. A reference image (a photo, an anchor, a bible's or spec's reference) is sent as displayed. Vision and decision operations (QA verdicts, grouping, card descriptions) also receive the candidates or assets, their pixels as stored. Providers may retain what they receive.
 

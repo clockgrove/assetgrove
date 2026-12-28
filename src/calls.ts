@@ -1,3 +1,4 @@
+import { retryDelay } from "./picture-check.ts";
 import { speechPrice } from "./audio/speech-price.ts";
 import { voiceSchema, direction } from "./speech.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
@@ -328,6 +329,7 @@ export class Caller {
       }
       return Math.min(estimated, ceilingUsd);
     };
+    let firstFailure: ProviderError | undefined;
     const reserve = async (): Promise<Reservation> => {
       const amountUsd = await amount();
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
@@ -336,17 +338,23 @@ export class Caller {
       throwIfCancelled(scope?.signal, operation);
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
-      return this.budget.reserve(
-        amountUsd,
-        `the ${operation} call`,
-        billing.paid ? name : undefined,
-        {
-          provider: served.id,
-          ...(journal !== undefined && { runId: journal.runId }),
-          ...(callKey !== undefined && { callKey }),
-          ceilingUsd,
-        },
-      );
+      try {
+        return this.budget.reserve(
+          amountUsd,
+          `the ${operation} call`,
+          billing.paid ? name : undefined,
+          {
+            provider: served.id,
+            ...(journal !== undefined && { runId: journal.runId }),
+            ...(callKey !== undefined && { callKey }),
+            ceilingUsd,
+          },
+        );
+      } catch (error) {
+        // A billed failure can exhaust the cap. No retry was sent, so retain its cause.
+        if (firstFailure && error instanceof BudgetExceededError) throw firstFailure;
+        throw error;
+      }
     };
     const offered = served.provider.jobs?.[kind] as
       | JobProvider<CallTypes[K][0], Result>
@@ -372,27 +380,36 @@ export class Caller {
         ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
       }));
     } else {
-      reservation = await reserve();
-      try {
-        result = await direct(served.provider, sent);
-      } catch (error) {
-        // A failed call may still have been billed: it settles at the cost the provider reports for
-        // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
-        // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
-        // failed request goes with it, so reconcile can look its cost up; a cost above the route's
-        // estimate holds later paid runs as a successful call's does.
-        const failed = error instanceof ProviderError ? error : undefined;
-        const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
-        const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
-        const hold = this.budget.settle(reservation, spent, {
-          requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
-          ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
-        });
-        if (hold !== undefined)
-          this.log(
-            `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
-          );
-        throw providerError(operation, error);
+      for (let attempt = 0; ; attempt++) {
+        reservation = await reserve();
+        try {
+          result = await direct(served.provider, sent);
+          break;
+        } catch (error) {
+          // A failed call may still have been billed: it settles at the cost the provider reports for
+          // it where the adapter settles at reported cost, else at what was reserved, so the cap stays
+          // safe. A rate-limit refusal did no work, and is not counted. The provider's ID for the
+          // failed request goes with it, so reconcile can look its cost up; a cost above the route's
+          // estimate holds later paid runs as a successful call's does.
+          const failed = error instanceof ProviderError ? error : undefined;
+          const failedCost = billing.settle === "reported" ? failed?.costUsd : undefined;
+          const spent = rateLimited(error) ? 0 : (failedCost ?? reservation.amountUsd);
+          const hold = this.budget.settle(reservation, spent, {
+            requestId: error instanceof ProviderQuotaError ? error.requestId : failed?.requestId,
+            ceiling: billing.paid ? { ceilingUsd, provider: served.id, route: name } : undefined,
+          });
+          if (hold !== undefined)
+            this.log(
+              `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
+            );
+          const failure = providerError(operation, error);
+          if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
+            throw failure;
+          const delay = retryDelay(failure, attempt);
+          if (delay === undefined) throw failure;
+          firstFailure ??= failure;
+          await this.polling.sleep(delay);
+        }
       }
     }
     // `reported` settles at the cost in the result, `declared` (or none reported) at the reservation.
@@ -887,10 +904,19 @@ export class Caller {
         `the ${operation} call's layout labels ${layout.labels.length} references of ${references.length}`,
       );
     const used = new Set([...references, ...(mask ? [mask] : [])].map((r) => r.sha256));
+    // Leave room for the edit's inputs before appending optional style images.
+    const maskImages = mask === undefined ? 0 : 1;
+    const remaining =
+      (route.imagePricing?.maxReferences ?? Infinity) - references.length - maskImages;
+    if (remaining < 0)
+      throw new RouteUnavailableError(
+        operation,
+        `route unavailable: ${route.model} takes at most ${route.imagePricing?.maxReferences} reference images`,
+      );
     const styleSent: LoadedReference[] = [];
     if (this.styleReferences?.operations.includes(operation) && (route.styleReferences ?? 0) > 0) {
       for (const ref of this.styleReferences.references) {
-        if (styleSent.length >= (route.styleReferences ?? 0)) break;
+        if (styleSent.length >= Math.min(remaining, route.styleReferences ?? 0)) break;
         if (used.has(ref.sha256)) continue;
         used.add(ref.sha256);
         styleSent.push(ref);
@@ -953,7 +979,7 @@ export class Caller {
           `route unavailable: route ${name} ${sent.refused}`,
         );
       // A mask is one more input image.
-      const images = references.length + (mask !== undefined ? 1 : 0);
+      const images = references.length + maskImages;
       if (images > route.imageModel.maxReferences)
         throw new RouteUnavailableError(
           operation,
@@ -975,7 +1001,7 @@ export class Caller {
         route.estimatedCostUsd,
         imagePricingForecastUsd(route.imagePricing, {
           promptBytes: Buffer.byteLength(prompt),
-          references: references.length,
+          references: references.length + maskImages,
           ...(requested.size !== undefined && { size: requested.size }),
           ...(requested.quality !== undefined && { quality: requested.quality }),
         }),
@@ -1025,7 +1051,11 @@ export class Caller {
             : compareOutput(requested, r.reported, returned, route.imageModel)
         ).filter(
           // A transparent background asked natively and an opaque image returned: stage mattes it.
-          (m) => native === undefined || m.setting !== "background" || m.source !== "image",
+          (m) =>
+            native === undefined ||
+            m.setting !== "background" ||
+            returned?.transparent !== false ||
+            m.returned !== "opaque",
         );
         return {
           requested,

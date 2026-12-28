@@ -211,7 +211,7 @@ test("reader rejects painter aliases before spending", async (t) => {
   for (const [painter, model] of [
     ["google/nano-banana-3", "google/gemini-nano-banana-3"],
     ["google/gemini-3-flash", "google/gemini-3-flash-preview"],
-    ["gpt-image-2", "openai/gpt-image-2"],
+    ["gpt-image-2.6-sunburst", "openai/gpt-image-2.6-sunburst"],
   ] as const) {
     const result = await readPicture({ ...reader, painter, route: { ...route, model } }, context);
     assert.deepEqual(result, { ok: false, error: "invalid", costUsd: 0 });

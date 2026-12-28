@@ -114,7 +114,7 @@ export function deterministicChecks(strip: Raster, expected: SpecExpectation): R
  * The checks of the vision verdict. Each is model-backed (declared in src/qa/stability.ts), so it
  * filters only where it is measured stable on the run's vision model.
  */
-export const VISION_CHECKS = ["transparency", "frame-count", "identity", "perspective"] as const;
+export const VISION_CHECKS = ["background", "frame-count", "identity", "perspective"] as const;
 
 export const CONCEPT_IDENTITY =
   "Is the candidate recognisably the same subject with its named features? It may be a different drawing with a new composition and pose.";
@@ -132,13 +132,13 @@ export interface VisionPromptInput {
   referenceRoles: string[];
   /**
    * A full-frame still: the candidate is a whole opaque scene, so the verdict judges no
-   * transparency (`FULL_FRAME_VISION_CHECKS`).
+   * background residue (`FULL_FRAME_VISION_CHECKS`).
    */
   fullFrame?: boolean;
 }
 
-/** The vision verdict's checks on a full-frame still: all but transparency. */
-export const FULL_FRAME_VISION_CHECKS = VISION_CHECKS.filter((c) => c !== "transparency");
+/** The vision verdict's checks on a full-frame still: all but background residue. */
+export const FULL_FRAME_VISION_CHECKS = VISION_CHECKS.filter((c) => c !== "background");
 
 export function buildVisionPrompt(input: VisionPromptInput): string {
   const { frame, frameCount } = input;
@@ -152,13 +152,13 @@ export function buildVisionPrompt(input: VisionPromptInput): string {
     ...(input.animationFamily ? [`Animation: ${input.animationFamily}`] : []),
     full
       ? `Image 1 is the candidate: one whole opaque scene of ${frame.width} x ${frame.height} pixels, filling the frame edge to edge.`
-      : `Image 1 is the candidate: a strip of ${frameCount} frames side by side, each ${frame.width} x ${frame.height} pixels, on a transparent background.`,
+      : `Image 1 is the candidate: a strip of ${frameCount} frames side by side, each ${frame.width} x ${frame.height} pixels, after the program removed the background and laid the cut-out over plain neutral grey (#808080) for review.`,
     ...input.referenceRoles.map((role, i) => `Image ${i + 2} is a reference with role "${role}".`),
     "Judge each check:",
     ...(full
       ? []
       : [
-          "- transparency: the background is fully transparent, with no halo, fringe or solid backdrop.",
+          "- background: check only for leftover background, halo or fringe. Ignore the added grey and do not judge transparency.",
         ]),
     full
       ? "- frame-count: the image is one single scene, not split into panels, frames or a grid."

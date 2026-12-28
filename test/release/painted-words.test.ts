@@ -1,3 +1,5 @@
+import { ProviderError } from "../../src/errors.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import { approveProfile } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -66,14 +68,9 @@ test("stage reads each picture alone, keeps the misspelt one for review and plan
     frames: { width: 48, height: 48 },
   };
   const profile = { ...w.profile, frames: undefined };
+  const options = { profile, routes: defaultRoutes, generators: imageGenerators, candidates: 2 };
   const plan = (words: boolean) =>
-    planStage({
-      spec: { ...spec, ...(!words && { paintedWords: undefined }) },
-      profile,
-      routes: defaultRoutes,
-      generators: imageGenerators,
-      candidates: 2,
-    });
+    planStage({ ...options, spec: words ? spec : { ...spec, paintedWords: undefined } });
   assert.equal(plan(true).calls - plan(false).calls, 2);
   const extra = plan(true).estimateUsd - plan(false).estimateUsd;
   assert.ok(Math.abs(extra - 2 * defaultRoutes.vision.estimatedCostUsd) < 1e-9);
@@ -83,10 +80,8 @@ test("stage reads each picture alone, keeps the misspelt one for review and plan
     runId: "lettering",
     spec,
     specDir: w.dir,
-    bible: w.bible,
-    bibleDir: w.bibleDir,
-    profile,
-    routes: defaultRoutes,
+    ...w,
+    ...options,
     provider: scriptedProvider({
       lettering: (request) => {
         assert.equal(request.images.length, 1);
@@ -95,9 +90,6 @@ test("stage reads each picture alone, keeps the misspelt one for review and plan
       },
     }),
     providerName: "scripted",
-    generators: imageGenerators,
-    runsDir: w.runsDir,
-    candidates: 2,
   });
   assert.deepEqual(run.errors, []);
   assert.equal(run.candidates.length, 1);
@@ -130,17 +122,18 @@ test("a painter cannot read its own lettering", () => {
   );
 });
 
-test("an edit's lettering is read, and an unreadable picture is kept for review", async () => {
+async function letteredEdit() {
   const p = await project({ kind: "still", assetId: "lamp", paintedWords: ["OPEN"] });
-  const provider = await script(p.dir);
-  await inProject(p.dir, async () => {
-    const args = {
-      address: p.card,
-      region: ["0,0,10,10 : make the corner red"],
-      runs: p.runs,
-      providerScript: provider.path,
-      candidates: 2,
-    };
+  const { path: providerScript } = await script(p.dir);
+  const region = ["0,0,10,10 : make the corner red"];
+  return {
+    dir: p.dir,
+    args: { address: p.card, region, runs: p.runs, providerScript, candidates: 2 },
+  };
+}
+test("an edit's lettering is read, and an unreadable picture is kept for review", async () => {
+  const { dir, args } = await letteredEdit();
+  await inProject(dir, async () => {
     const plan = await runCommand(requestChangeCommand, { ...args, dryRun: true }, context());
     const jobs = plan.fields["jobs"] as { operation: string; count: number }[];
     assert.equal(jobs.find((j) => j.operation === "vision")?.count, 2);
@@ -153,6 +146,19 @@ test("an edit's lettering is read, and an unreadable picture is kept for review"
     assert.equal(reason?.words?.status, "unreadable");
     const previews = outcome.fields["previews"] as { candidate: string; caption: string }[];
     assert.ok(previews.some((p) => p.candidate === "c1" && p.caption.includes(reason!.reason)));
+  });
+});
+
+test("edit lettering retries and retains the picture", async (t) => {
+  const { dir, args } = await letteredEdit();
+  const vision = t.mock.method(ScriptedProvider.prototype, "analyzeImages", async () => {
+    throw new ProviderError("busy", { status: 503, retryAfterMs: 0 });
+  });
+  await inProject(dir, async () => {
+    const result = await runCommand(requestChangeCommand, args, context());
+    assert.equal(vision.mock.callCount(), 6);
+    assert.equal(result.exitCode, 4);
+    assert.ok((result.fields["previews"] as unknown[]).length);
   });
 });
 

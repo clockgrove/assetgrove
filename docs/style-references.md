@@ -29,13 +29,46 @@ styleReferences:
 - a library asset that is not `approved` or not an image;
 - a third-party asset whose supplier terms do not say `reference: yes` ([supplier terms](sheet-import.md#supplier-terms)).
 
+## Example: an icon set in one craft
+
+Name the craft, not a mood. "Hand-made" can mean anything; a woodblock print has a key block, a few flat inks and paper showing through. These lines go in the front matter of `BIBLE.md`. `{outline}` is the colour under `tokens.outline`:
+
+```yaml
+axes:
+  rendering: flat-cartoon
+  realism: a hand-pulled woodblock print by one craftsperson, not digital, not a 3D render
+  proportions: one simple object with slightly lopsided, handmade shapes
+  outline: { weight: bold, colour: "{outline}" }
+  shading: flat
+  detailDensity: low
+  texture: uneven key block with knife-cut edges, a few flat inks slightly out of register, wood grain through the ink, patchy coverage, no gradients, no gloss
+  lightingKey: none, flat ink
+anchors:
+  positive:
+    - { path: anchors/print-lantern.png, role: style }
+    - { path: anchors/print-boat.png, role: style }
+    - { path: anchors/print-owl.png, role: style }
+  negative: []
+styleReferences:
+  - { anchor: anchors/print-lantern.png, rights: own }
+  - { anchor: anchors/print-boat.png, rights: own }
+  - { anchor: anchors/print-owl.png, rights: own }
+```
+
+- **Three style pictures of different subjects.** What they share is the craft, so that is what carries over. One picture alone also lends its subject.
+- **`outline` and `shading` set the drawing.** A bold outline and flat shading keep an icon readable when it is small.
+- **`texture` says how the thing is made,** flaws included, and ends with what the craft never does.
+- **The subject's description names what to keep.** With `"likeness": "concept"` in the spec, a picture of the subject says what it is and the style pictures say how it is drawn ([target profile](target-profile.md)).
+
+Make one icon first. Once it is approved, add it to the style pictures or swap it for the weakest, then make the rest.
+
 ## What is sent and how many
 
 New-image generations take them: `stage` of a `still`, `generate-sheet`, each facing `fill-facings` generates, and `apply`. So does `stage` of a pack kind whose operation has the `image` role. They follow the request's own references. The prompt gets one line saying to match their style, not their subjects.
 
 On a Gemini image route (such as `google/gemini-nano-banana-3`), a still, sheet or sprite-strip frame goes in the labelled layout: look and style text first; each image after its label (subject references give shape and identity only, then the perspective sample, the palette swatch and, nearest the subject, the style references to copy the rendering of); the subject text last, restating where the rendering comes from (and a still's palette). A faced sheet states its facing, the side to draw and each frame's beat. No pixel art is asked; the image "will be scaled down". Other image calls send each image by role, then the style references, then their prompt. Other routes stay flat. Provenance records `promptLayout`.
 
-Edits of an existing image do not take them: sprite-strip frames from the key pose, `request-change`, `vary`, `fix-frame`, look-dev and turnarounds.
+On OpenAI Sunburst and Flare, a configured `edit` count applies to staged and planned strips, change requests, variations, weather versions and frame fixes. The original images and mask take priority within the 16 slots. For variations, `--bible` overrides the project bible found from the source spec. By default edits of an existing image take none, including sprite-strip frames from the key pose, `request-change`, `vary`, `fix-frame`, look-dev and turnarounds.
 
 An entry already among the request's own references is left out before the count is cut, so the next entry takes its place. On `plan` and `apply`, every positive anchor of the look is already a reference, so only library assets are added.
 

@@ -1,4 +1,5 @@
 import { StillInputs, checkStageInputs } from "../still-inputs.ts";
+import { missingAnswer } from "../picture-check.ts";
 import { crashRefusal } from "../candidate-error.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
@@ -29,6 +30,7 @@ import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
   resolveStyleReferences,
+  takesEditStyle,
   fileHashes,
   subjectReferencePaths,
   stillSends,
@@ -177,9 +179,6 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     await checkStageInputs(missing, spec.value, spec.dir, profile.value, bible.value, bible.dir);
   const bibleFiles = styleBibleReads("bible", bible);
   const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
-  const operations = Object.entries(generator?.operations ?? {})
-    .filter(([, role]) => role === "image")
-    .map(([operation]) => operation);
   const imageOperations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image" || role === "edit")
     .map(([op]) => op);
@@ -222,17 +221,23 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
       ...jobsOf(plan.perCandidate, routes, candidates),
       ...jobsOf(plan.perRequest, routes),
     ]);
+    const byOperation = routes as unknown as Record<string, Route>;
+    const operations = Object.entries(generator?.operations ?? {})
+      .filter(
+        ([op, role]) => role === "image" || (role === "edit" && takesEditStyle(byOperation[op])),
+      )
+      .map(([operation]) => operation);
     const choice = await chooseStyleReferences({
       ...(resolved && { resolved }),
       bible: bible.value,
       bibleDir: bible.dir,
       spec: spec.value,
       operations,
-      routes: routes as unknown as Record<string, Route>,
+      routes: byOperation,
       stateDir: ctx.settings.stateDir,
       own,
     });
-    variants.push({ model, providers, plan, jobs, choice });
+    variants.push({ model, providers, plan, jobs, choice, operations });
   }
   const jobs = variants.flatMap((v) => v.jobs);
   const styles = variants.flatMap((v) => v.choice.plan ?? []);
@@ -246,7 +251,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
         unsupported: styles.flatMap((s) => s.unsupported),
       },
     }),
-    sends: variants.flatMap(({ jobs, choice }) =>
+    sends: variants.flatMap(({ jobs, choice, operations }) =>
       stillSends({ spec, bible, jobs, operations, choice }),
     ),
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -289,7 +294,6 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     profile,
     variants,
     work,
-    operations,
   };
 }
 
@@ -388,18 +392,8 @@ export async function runStage(
   built?: BuiltSpec,
 ): Promise<Outcome> {
   const ledger = spendLedger(ctx, args.workItem);
-  const {
-    candidates,
-    stageGenerators,
-    generator,
-    capUsd,
-    spec,
-    bible,
-    profile,
-    variants,
-    work,
-    operations,
-  } = await prepare(args, ctx, built);
+  const { candidates, stageGenerators, generator, capUsd, spec, bible, profile, variants, work } =
+    await prepare(args, ctx, built);
 
   const multi = variants.length > 1;
   const root = ctx.run?.dir ?? work.runDir;
@@ -419,7 +413,7 @@ export async function runStage(
         ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }
         : (plan as unknown as Record<string, unknown>),
       generator?.deliveryColor?.(profile.value, bible.value.palette) ??
-        (operations.length
+        (Object.values(generator?.operations ?? {}).includes("image")
           ? resolveStyle(profile.value.style, bible.value.palette).color
           : undefined),
     );
@@ -432,7 +426,7 @@ export async function runStage(
     "all image models",
   );
   const outcomes = [];
-  for (const { dir, providers, choice, model } of runs) {
+  for (const { dir, providers, choice, model, operations } of runs) {
     const { run, runDir } = await stage({
       spec: spec.value,
       specDir: spec.dir,
@@ -523,6 +517,8 @@ export function stageOutcome(run: RunRecord, runDir: string, bible: StyleBible):
   if (run.stopped) return refusal("cap_refused", run.stopped, fields, human);
   if (run.crashes?.length === run.requested && run.crashes[0])
     return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
+  const missing = missingAnswer(run);
+  if (missing !== undefined) return refusal("provider_error", missing, fields, human);
   if (run.errors.length > 0 && run.errors.length === run.filtered) {
     return refusal(
       "provider_error",

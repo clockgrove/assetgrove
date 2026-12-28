@@ -4,6 +4,9 @@
  * match the request's look, groups them by kind, and
  * hands the loaded files to the `Caller` and the choice to the WorkPlan.
  */
+import { existsSync } from "node:fs";
+import { BIBLE_PATH } from "./init.ts";
+import { loadStyleBible } from "./inputs.ts";
 import { loadBible } from "./bible.ts";
 import { readFile } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
@@ -64,6 +67,37 @@ interface Resolved {
   entry: StyleReference;
   planned: PlannedStyleReference;
   loaded: LoadedReference;
+}
+
+export function takesEditStyle(route: Route | undefined): boolean {
+  return route?.imagePricing !== undefined && (route.styleReferences ?? 0) > 0;
+}
+
+/** Resolve only opted-in edits. A standalone edit may have no project bible. */
+export async function editStyleReferences(input: {
+  route: Route | undefined;
+  spec: AssetSpec;
+  stateDir: string;
+  biblePath: string | undefined;
+  projectFrom: string;
+  ownPaths: string[];
+}): Promise<StyleReferenceChoice> {
+  const none = { references: [], reads: {} };
+  if (!input.route || !takesEditStyle(input.route)) return none;
+  const path = input.biblePath ?? resolve(projectDir(undefined, input.projectFrom), BIBLE_PATH);
+  if (input.biblePath === undefined && !existsSync(path)) return none;
+  const bible = await loadStyleBible(path);
+  const choice = await chooseStyleReferences({
+    bible: bible.value,
+    bibleDir: bible.dir,
+    spec: input.spec,
+    stateDir: input.stateDir,
+    routes: { edit: input.route },
+    operations: ["edit"],
+    own: await fileHashes(input.ownPaths),
+  });
+  if (!input.biblePath) choice.reads["bible"] = path;
+  return choice;
 }
 
 /** Resolve all declared sources before ranking, so missing art can be reported with the other still inputs. */

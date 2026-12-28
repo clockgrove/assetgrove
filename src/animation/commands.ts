@@ -27,6 +27,7 @@ import {
 import type { DigitalSourceType } from "../metadata.ts";
 import { requireInsideProject } from "../bible.ts";
 import { loadSourceReference, splitImageArg } from "../image/region.ts";
+import type { LoadedReference } from "../types.ts";
 import { sniffMediaType } from "../request.ts";
 import { MOTION_TEMPLATE_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
@@ -581,6 +582,7 @@ async function exists(path: string): Promise<boolean> {
  * into the output directory. Never writes into a target and never sets a review value.
  */
 export async function runFixFrame(options: {
+  styleReferences?: LoadedReference[];
   target: StripTarget;
   index: number;
   from: { neighbour: number } | { keyPose: string };
@@ -678,6 +680,7 @@ export async function runFixFrame(options: {
     ledgerFor(options.ledger, options.provider.provider, target.profile),
   );
   const call = new Caller({
+    styleReferences: { operations: ["edit"], references: options.styleReferences ?? [] },
     provider: options.provider.provider,
     providerName: options.provider.name,
     budget,

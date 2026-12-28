@@ -107,7 +107,7 @@ The profile needs `{ "kinds": { "tiles:objects": { "tileSize": 16 } } }`. Anothe
 - Pixels within RGB distance 64 of the border's median colour become transparent. The image is fitted to `3 * tileSize` square, and the profile's alpha and colour rule are applied.
 - The sheet is 3 × 3 cells, layout `none`. `output.fields` are `{ layout, grid, objects }`.
 
-This shape is qualified to hold its grid on `openai/gpt-image-2` and `bfl/flux-2-pro` ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions/tiles.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not)). On another model it runs, and the exact checks filter sheets that miss the grid.
+This shape is qualified to hold its grid on `bfl/flux-2-pro` ([decisions](https://github.com/clockgrove/assetgrove/blob/main/docs/decisions/tiles.md#generated-tile-sheets-object-tiles-qualify-a-larger-autotile-layout-does-not)). On another model it runs, and the exact checks filter sheets that miss the grid.
 
 ## The `tiles:sheet` kind: a bought or hand-drawn sheet
 

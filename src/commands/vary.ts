@@ -1,3 +1,4 @@
+import { editStyleReferences } from "../style-references.ts";
 import {
   isCandidateCrash,
   crashMessage,
@@ -45,6 +46,7 @@ import { prepareWeather, makeWeather } from "./weather.ts";
 export const DEFAULT_VARIATIONS = 4;
 
 interface VaryArgs {
+  bible?: string;
   versions?: string;
   only?: string;
   palette?: string;
@@ -111,11 +113,20 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
   const { capUsd, capSource } = runCapParts(args.cap, ctx.settings);
   const jobs = [jobOf("edit", route, weather?.selected.length ?? count)];
   const file = join(resolve(args.run), candidate.file);
+  const choice = await editStyleReferences({
+    route,
+    spec: run.spec,
+    stateDir: ctx.settings.stateDir,
+    biblePath: args.bible,
+    projectFrom: run.specDir,
+    ownPaths: weather ? Object.values(weather.reads) : [file],
+  });
   const work = await buildWorkPlan(varyCommand, args, {
     spendProfile: () => spendProfile(run),
     promptAllow: ctx.settings.promptPolicy.allow,
-    inputs: weather ? ["versions"] : [],
-    reads: weather ? weather.reads : { candidate: file },
+    inputs: weather ? ["versions", "bible"] : ["bible"],
+    reads: { ...(weather ? weather.reads : { candidate: file }), ...choice.reads },
+    ...(choice.plan && { styleReferences: choice.plan }),
     ...(weather && { promptInputs: [], promptText: weather.selected.map((v) => v.description) }),
     jobs,
     capUsd,
@@ -124,7 +135,7 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
     providers,
     candidates: weather?.selected.length ?? count,
   });
-  return { weather, count, run, candidate, file, providers, capUsd, jobs, work };
+  return { choice, weather, count, run, candidate, file, providers, capUsd, jobs, work };
 }
 
 export const varyCommand = defineCommand<VaryArgs>({
@@ -144,6 +155,10 @@ with an optional --palette <image>. Each passing version has its own run for pic
   input: {
     type: "object",
     properties: {
+      bible: {
+        type: "string",
+        description: "style bible for configured edit references (defaults to the project bible)",
+      },
       run: { type: "string", description: "the staged run directory", placeholder: "<run>" },
       candidate: { type: "string", description: "the candidate id to vary", placeholder: "<id>" },
       versions: {
@@ -190,7 +205,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
   confirm: "spend",
   plan: async (args, ctx) => (await prepare(args, ctx)).work,
   async run(args, ctx) {
-    const { weather, count, run, candidate, file, providers, capUsd, work } = await prepare(
+    const { choice, weather, count, run, candidate, file, providers, capUsd, work } = await prepare(
       args,
       ctx,
     );
@@ -198,16 +213,22 @@ with an optional --palette <image>. Each passing version has its own run for pic
     const profile = await spendProfile(run);
     if (args.dryRun)
       return dryRunOutcome(work, formatWork("vary", work), ledger.forProfile(profile));
-    if (weather && ctx.run && ctx.run.plan.digest !== work.digest)
-      return refusal(
-        "plan_changed",
-        "the versions or their inputs changed after confirmation",
-        {},
-        "",
-      );
+    if ((weather || choice.plan) && ctx.run && ctx.run.plan.digest !== work.digest)
+      return refusal("plan_changed", "the variation inputs changed after confirmation", {}, "");
     const dir = ctx.run?.dir ?? work.runDir;
     const budget = new Budget(capUsd, ledgerFor(ledger, providers, profile));
-    if (weather) return makeWeather(weather, run, candidate, dir, providers, budget, work, ctx);
+    if (weather)
+      return makeWeather(
+        weather,
+        run,
+        candidate,
+        dir,
+        providers,
+        budget,
+        work,
+        ctx,
+        choice.references,
+      );
     const reference = await loadReference(file, `candidate ${candidate.id}`, ".");
     const before = decodeImage(reference.bytes);
     const prompt = [
@@ -227,6 +248,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
         provider: providers,
         budget,
         routes: providers.routes,
+        styleReferences: { operations: ["edit"], references: choice.references },
         index,
         log: ctx.log,
       });
@@ -275,7 +297,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
           },
           seed,
           requestIds: calls.map((c) => c.requestId),
-          referenceHashes: [reference.sha256],
+          referenceHashes: calls.flatMap((c) => c.referenceHashes),
           startedAt: calls[0]?.startedAt ?? "",
           finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
           costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),

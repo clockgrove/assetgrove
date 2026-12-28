@@ -13,6 +13,7 @@ import { cli } from "../../src/testing/cli.ts";
 import { GATEWAY_MODEL_ROUTES } from "../../src/routes.ts";
 import { requestedOutput } from "../../src/image-output.ts";
 import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
+import { ScriptedProvider } from "../../src/gateway/scripted.ts";
 import type { RunRecord } from "../../src/loop.ts";
 
 const script = fileURLToPath(new URL("../fixtures/script.ts", import.meta.url));
@@ -50,6 +51,36 @@ async function fixture() {
     ]);
   return { args, stage, target: realpathSync(world.targetDir) };
 }
+
+const pick = (dir: string, id: string, target: string) =>
+  cli(["pick", "--run", dir, "--candidate", id, "--target", target, "--json"]);
+
+for (const multi of [false, true])
+  test(`partial resume preserves a ${multi ? "child" : "single"} pick`, async (t) => {
+    const { stage, args, target } = await fixture();
+    args.candidates = 2;
+    gitTarget(target);
+    t.mock
+      .method(ScriptedProvider.prototype, "analyzeImages")
+      .mock.mockImplementationOnce(async () => {
+        throw new Error("offline");
+      }, 1);
+    const repeat = async () => {
+      const result = JSON.parse(
+        (await stage(...(multi ? ["--model", pro, "--model", gpt] : []))).stdout,
+      );
+      return multi ? result.runs[0] : result;
+    };
+    const { runDir, candidates } = await repeat();
+    assert.equal(candidates.length, 1);
+    const result = await pick(runDir, candidates[0].id, target);
+    assert.equal(result.code, 0, result.stdout);
+    const read = async () => JSON.parse(await readFile(join(runDir, "run.json"), "utf8")).picked;
+    const picked = await read();
+    assert.ok(picked);
+    assert.equal((await repeat()).candidates.length, 2);
+    assert.deepEqual(await read(), picked);
+  });
 
 test("repeated --model stages one pickable run each with one policy check", async () => {
   const { stage, args } = await fixture();
@@ -102,13 +133,11 @@ test("the requested model uses its own prices and options without changing setti
     JSON.parse(text).jobs.find((j: { operation: string }) => j.operation === "still");
   const job = image(override.stdout);
   assert.equal(job.model, gpt);
-  assert.deepEqual(job.providerOptions.openai, { quality: "high", output_format: "png" });
-  assert.deepEqual(requestedOutput(GATEWAY_MODEL_ROUTES[gpt]!), {
-    size: "1024x1024",
-    quality: "high",
-    outputFormat: "png",
-  });
-  assert.equal(job.estimatedCostUsd, (8192 * 5 + 16 * 1600 * 8 + 1756 * 30) / 1e6);
+  const output = { quality: "high", background: "opaque", outputFormat: "png" };
+  assert.deepEqual(job.providerOptions.openai, output);
+  const asked = requestedOutput(GATEWAY_MODEL_ROUTES[gpt]!);
+  assert.deepEqual(asked, { size: "1024x1024", ...output });
+  assert.equal(job.estimatedCostUsd, (8192 * 5 + 16 * 1600 * 8 + 2000 * 30) / 1e6);
   const normal = await stage("--dry-run");
   assert.equal(image(normal.stdout).model, pro);
   assert.equal(image(normal.stdout).estimatedCostUsd, 1);
@@ -165,16 +194,7 @@ test("trial winner from the gateway image model carries terms and can be picked"
   const call = candidates[0].provenance.calls.find((c: { model: string }) => c.model === gpt);
   assert.ok(call.providerTerms);
   assert.equal(call.outputGrant.license, "LicenseRef-openai-api");
-  const picked = await cli([
-    "pick",
-    "--run",
-    runDir,
-    "--candidate",
-    "c1",
-    "--target",
-    target,
-    "--json",
-  ]);
+  const picked = await pick(runDir, "c1", target);
   assert.equal(picked.code, 0, picked.stdout);
 });
 

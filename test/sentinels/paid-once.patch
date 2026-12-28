@@ -1,6 +1,6 @@
 Must fail: test/runs.test.ts
 --- a/src/runs/execute.ts
 +++ b/src/runs/execute.ts
-@@ -326 +326 @@
--      previous?.status === "finished" &&
-+      previous?.status === "replayed" &&
+@@ -491 +491 @@
+-    const saved = previous?.status === "finished" ? previous.outcome : undefined;
++    const saved = undefined;

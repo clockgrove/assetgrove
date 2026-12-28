@@ -23,9 +23,8 @@ import { stage } from "../../src/loop.ts";
 import { gatewayAdapter } from "../../src/providers/adapter.ts";
 import { loadReference, STYLE_REFERENCE_LABEL } from "../../src/request.ts";
 import {
-  GPT_IMAGE_2_OUTPUT,
-  GPT_IMAGE_2_PRICING,
   defaultRoutes,
+  OPENAI_DEFAULT_ROUTES,
   LANDMARK_OPERATION,
   resolveRoute,
 } from "../../src/routes.ts";
@@ -117,16 +116,13 @@ const nb3: Routes = {
   ),
 };
 
-/** gpt-image-2 has no image model: its calls send the flat layout. */
+/** gpt-image-2.6-sunburst has no image model: its calls send the flat layout. */
 const flatRoutes: Routes = {
   ...defaultRoutes,
   still: {
-    model: "openai/gpt-image-2",
-    estimatedCostUsd: 0.5,
-    size: "1024x1024",
-    providerOptions: structuredClone(GPT_IMAGE_2_OUTPUT),
-    imagePricing: GPT_IMAGE_2_PRICING,
-    styleReferences: 4,
+    ...OPENAI_DEFAULT_ROUTES["still"]!,
+    model: "openai/gpt-image-2.6-sunburst",
+    nativeAlpha: false,
   },
 };
 
@@ -216,7 +212,7 @@ test("without a composition reference the still request is byte-for-byte what it
   assert.deepEqual(
     [pin(await stillRequest(flatRoutes, plain)), pin(asked)],
     [
-      "42ac22adb76cc80526b79c4b9f7a103a9d0e8ec2ed1fc087f317268432433ffe",
+      "c5a92e803867d0242396e91e8deb32e47c17adda1b19fe38d25e4835748c7c20",
       "01dc240763abfaaafa50d83bd56783f2a6d052b0bddf6bd94e36089916c9c371",
     ],
   );

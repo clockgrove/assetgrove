@@ -170,7 +170,7 @@ function normalise(value: unknown): unknown {
 /** The scripted provider every tool and command call shares: images pass QA, plans compile. */
 async function writeScript(dir: string): Promise<string> {
   const path = join(dir, "provider.mjs");
-  const checks = ["transparency", "frame-count", "identity", "perspective", "style"];
+  const checks = ["background", "frame-count", "identity", "perspective", "style"];
   await writeFile(
     path,
     `import { pathToFileURL } from "node:url";

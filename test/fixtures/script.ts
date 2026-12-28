@@ -2,7 +2,7 @@
 import { decodeImage, encodePng, getPixel, setPixel } from "../../src/image/raster.ts";
 import { drawSubject } from "./synthetic.ts";
 
-const CHECKS = ["transparency", "frame-count", "identity", "perspective"];
+const CHECKS = ["background", "frame-count", "identity", "perspective"];
 
 export default {
   image: (request: { prompt: string; references?: Array<{ bytes: Uint8Array }> }) => {

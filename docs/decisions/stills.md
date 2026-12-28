@@ -10,7 +10,7 @@ Report independent missing inputs together in `error.missingInputs` so the autho
 
 ## Style references: the game's own art steers new images
 
-The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.
+The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes. OpenAI edits take none by default. An explicit count fills only the slots left by the required inputs and mask so the edit stays within 16 images.
 
 Measured on a synthetic linocut look with grey clay subject references ([results](../../bench/style-references/)): with three style references 14 of 16 candidates passed the set audit's style check, without them 2 of 16. Text alone does not hold the look.
 
@@ -40,11 +40,9 @@ Measured ([bench/pixel-size/](../../bench/pixel-size/table.md)): 20 subjects thr
 
 ## Image calls state every output option and check the report
 
-`gpt-image-2` made `low` quality ($0.006 at 1024²) when `quality` is unset; `high` costs $0.211. So each call states its options.
-
-- **Stated.** Each image route sends every output option its model takes: size (or ratio and tier; Gemini's ratio else 1:1), quality, background, format. `gpt-image-2` asks `high`, `opaque` (it refuses `transparent` with HTTP 400), `png`; Kontext asks `png`. `Route.unstatedOutput` names the rest and why.
+- **Stated.** Explicit settings keep quality and spend predictable. Sunburst and Flare ask for size, `high` quality, PNG and an opaque background except on cut-out stills. Kontext asks for PNG. `Route.unstatedOutput` names each unsupported option and why.
 - **Checked.** After each call, `CallRecord.output` holds `requested`, the provider's `reported` (OpenAI: `size`, `quality`, `background`, `outputFormat`) and the `returned` pixel size, transparency and format. A mismatch fails the deterministic `output-settings` check on a staged or turnaround candidate. Elsewhere the call exits with `OutputSettingsError`, after it settles. A Gemini size matches within 3% of ratio and 0.75 to 1.35 times the tier's area (1264x848 at 3:2 1K). The scripted stand-in's fixture images are compared only when its script sets `outputChecked`.
-- **Forecast.** `imagePricing`: prompt bytes at $5/M, 1,600 tokens per reference at $8/M, and 8,000 output tokens per 1024² at `high` (250 `low`, 2,000 `medium`) at $30/M. Measured: 1,024 tokens for a 1024² reference, 1,521 for a 2048² one, and 7,024 output tokens at `high`. Unset or `auto` quality forecasts as `high`. Plan estimates assume 16 references.
+- **Forecast.** [OpenAI image routes](../models.md#openai-image-models) reserve prompt bytes at $5/M, 1,600 tokens per reference at $8/M and output proportional to area at $30/M. At 1024², low and medium bounds are 250 and 500 on 2.5, 900 and 1,500 on 2.6. Both use 2,000 high, 3,500 xhigh and 8,000 max, above the measured 1,758 high and published 7,024 max. Unknown quality reserves at max. Plans allow 16 references.
 - **Proof.** `test/real/image-output.real.ts` makes one live call per image route. One deliberately mismatched row asks `quality: "auto"` on the `still` route and must fail `output-settings` on quality, the mismatch kept in the record's provenance.
 
 ## A still keeps a caller's layout and landmarks
@@ -73,7 +71,7 @@ The set is small and does not predict accuracy on other art. A human still check
 A `still` spec's `fullFrame: true` asks for a whole scene. Its request asks for every pixel opaque, edge to edge; each route option namespace that sets `background` sends `opaque` for the call. The image is made opaque (any pixel below alpha 255 composited over white), scaled to cover the spec's or profile's frame and centre-cropped, else kept at the model's size. A half-given frame size is refused. The profile's style (`apply-style`) applies, or the bible palette when it has none. Bounds are the whole frame.
 
 - **Composition default.** A still with a `composition` is full-frame unless its spec sets `fullFrame: false`: a layout covers the whole frame, and background removal cuts its ground into holes.
-- **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict's `transparency`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
+- **Not run.** Background removal, `transparency`, `edge-halo`, the `cutout` decision (not planned, so not forecast) and the vision verdict’s `background`. Pixel-art regrid, fit and refinement, which fit a cut-out subject, are skipped too. The exact `full-frame` reason says why and fails on any pixel not opaque; provenance holds `parameters.fullFrame` (`reason`, `skipped`, `flattened`).
 - **Run.** Palette, frame count, `output-settings`, `landmark`, vision identity and perspective, and the judge's style check.
 - **Stage only.** `plan` refuses one, asked or defaulted, with `invalid_input`: `plan` and `apply` cut every still out.
 - **Unchanged.** A still without one is pinned byte for byte (`test/release/full-frame.test.ts`).
@@ -90,7 +88,7 @@ The 20 test 1 subjects, twice per arm, went through stage's pixel matte, judged 
 | Native alpha | 0/40           | 2/40          | 38/40  | $0.044346     |
 | Matting      | 1/40           | 4/40          | 36/40  | $0.049082     |
 
-Native alpha fails less, so it is the default: `nativeAlpha` is `true` on Nano Banana 3 ([settings](../settings.md#route-options)). Stage's cut-out stills ask for transparency, keep the returned alpha and matte only an opaque answer. Each candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that cannot draw transparency (`openai/gpt-image-2`), or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded with matting. Full-frame stills stay opaque.
+All four Sunburst and Flare models returned RGBA PNGs with `openai.background` set to `transparent`. They share Nano Banana 3’s `nativeAlpha: true` default ([settings](../settings.md#route-options)). Stage's cut-out stills ask for transparency, keep the returned alpha and matte only an opaque answer. Each candidate records `alphaPath`, `nativeAlphaAsked` and an `alpha-path` reason, and `cutout` and `holes` (at the profile's `holeCutoff`) judge it on both paths. A model that cannot draw transparency, or a route with `nativeAlpha` off, is never asked: its stills are planned, made, judged and recorded with matting. Full-frame stills stay opaque.
 
 ## An edit changes only the pixels inside its region
 

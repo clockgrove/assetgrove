@@ -11,6 +11,7 @@ import { IDENTITY_CAST_OPERATION, PROMPT_POLICY_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
 import { StillInputs } from "../still-inputs.ts";
 import {
+  takesEditStyle,
   chooseStyleReferences,
   resolveStyleReferences,
   localStyleAssets,
@@ -25,7 +26,7 @@ import {
   withoutLocalStyle,
 } from "../planning.ts";
 import type { SavedPlan } from "../planning.ts";
-import { planningContext, providerSet, spendLedger } from "../providers/index.ts";
+import { ProviderSet, planningContext, providerSet, spendLedger } from "../providers/index.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -66,16 +67,18 @@ async function leftOutOf(
   args: PlanArgs,
   jobs: readonly PlanJob[],
   stateDir: string,
+  includeStripStyles: boolean,
 ): Promise<RefusedLocalImage[]> {
   // The planned call's route: the first job that is not the prompt-policy check.
   const job = jobs.find((j) => j.operation !== PROMPT_POLICY_OPERATION);
   const spec = await readJson<AssetSpec>(args.spec);
   const doc = await loadBible(args.bible);
   const route = routesOf(job ? [job] : jobs).join(", ");
-  // A strip's planned call takes no style references, so it leaves none out.
-  const assets = isStripKind(spec.value.kind, CORE_REGISTRY)
-    ? []
-    : await localStyleAssets(styleBibleOf(doc), doc.dir, stateDir);
+  // Include local library assets omitted from configured strip edits too.
+  const assets =
+    isStripKind(spec.value.kind, CORE_REGISTRY) && !includeStripStyles
+      ? []
+      : await localStyleAssets(styleBibleOf(doc), doc.dir, stateDir);
   return [
     ...leftOutImages(
       doc,
@@ -124,17 +127,18 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   // too, with its readings, and its second call when the compiler can write model-written text.
   const compiles = forecast.jobs.some((j) => j.operation === "compiler");
   const jobs = forecast.jobs;
-  // A strip's planned call edits the approved key pose, which takes no style references.
   const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
+  const includeStripStyles = takesEditStyle(providers.routes.edit);
   const choice = await chooseStyleReferences({
     bible,
     ...(resolved && { resolved }),
     bibleDir: doc.dir,
     spec: spec.value,
-    operations: strip ? [] : ["planned"],
-    routes: { planned: providers.routes.still as Route },
+    operations: strip && !includeStripStyles ? [] : ["planned"],
+    routes: { planned: (strip ? providers.routes.edit : providers.routes.still) as Route },
     stateDir: ctx.settings.stateDir,
-    own: strip ? [] : await plannedReferenceHashes(doc, spec.value, spec.dir),
+    own:
+      strip && !includeStripStyles ? [] : await plannedReferenceHashes(doc, spec.value, spec.dir),
   });
   // A local image is neither sent nor read into the request: it is listed in the result instead.
   const bibleFiles = Object.fromEntries(
@@ -162,7 +166,13 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     applyPolicy: { modelWritten: compiles },
   });
-  return { profile, work, color: forecast.color, ruleFindings: forecast.ruleFindings ?? [] };
+  return {
+    profile,
+    work,
+    includeStripStyles,
+    color: forecast.color,
+    ruleFindings: forecast.ruleFindings ?? [],
+  };
 }
 
 export const planCommand = defineCommand<PlanArgs>({
@@ -236,7 +246,7 @@ Review the saved plan before apply; this command never generates images.`,
   },
   async run(args, ctx) {
     if (args.dryRun) {
-      const { profile, work, color, ruleFindings } = await prepare(args, ctx);
+      const { profile, work, color, ruleFindings, includeStripStyles } = await prepare(args, ctx);
       const outcome = await dryRunOutcome(
         work,
         formatWork("plan", work),
@@ -249,7 +259,9 @@ Review the saved plan before apply; this command never generates images.`,
         fields: {
           ...outcome.fields,
           ruleFindings,
-          ...withLeftOut(await leftOutOf(args, work.jobs, ctx.settings.stateDir)),
+          ...withLeftOut(
+            await leftOutOf(args, work.jobs, ctx.settings.stateDir, includeStripStyles),
+          ),
         },
         human: [
           outcome.human,
@@ -262,6 +274,9 @@ Review the saved plan before apply; this command never generates images.`,
     }
     // The MCP server module is imported here, so start-up never loads the MCP SDK.
     const { generationTool } = await import("../mcp.ts");
+    const context = await planningContext(args.providerScript, args.workItem, ctx);
+    const includeStripStyles =
+      context.provider instanceof ProviderSet && takesEditStyle(context.provider.routes.edit);
     const result = await generationTool(
       "plan",
       {
@@ -275,7 +290,7 @@ Review the saved plan before apply; this command never generates images.`,
         identityMode: args.identityMode,
       },
       {
-        ...(await planningContext(args.providerScript, args.workItem, ctx)),
+        ...context,
         ...(ctx.run && { requestDigest: ctx.run.plan.digest }),
       },
     );
@@ -297,7 +312,9 @@ Review the saved plan before apply; this command never generates images.`,
     const out = {
       ...result,
       ...withLeftOut(
-        ctx.run ? await leftOutOf(args, ctx.run.plan.jobs, ctx.settings.stateDir) : [],
+        ctx.run
+          ? await leftOutOf(args, ctx.run.plan.jobs, ctx.settings.stateDir, includeStripStyles)
+          : [],
       ),
     };
     return { exitCode: 0, fields: out, human: JSON.stringify(out, null, 2) };

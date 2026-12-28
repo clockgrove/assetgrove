@@ -216,7 +216,11 @@ test("the openai and scripted adapters declare mask; the gateway adapter for Nan
   assert.ok(scriptedAdapter.capabilities.includes("mask"));
   assert.ok(gatewayAdapter.capabilities.includes("mask"));
   assert.equal(gatewayAdapter.masksModel?.("google/gemini-nano-banana-3"), true);
-  for (const model of ["bfl/flux-kontext-pro", "openai/gpt-image-2", "google/gemini-3-pro-image"])
+  for (const model of [
+    "bfl/flux-kontext-pro",
+    "openai/gpt-image-2.6-sunburst",
+    "google/gemini-3-pro-image",
+  ])
     assert.equal(gatewayAdapter.masksModel?.(model), false, model);
 });
 

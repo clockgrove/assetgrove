@@ -26,6 +26,7 @@ import { createHash } from "node:crypto";
 import { DIGITAL_SOURCE_TYPES, markMedia, readRasterSourceType } from "./metadata.ts";
 import { withoutMetadata } from "./image/file-metadata.ts";
 import { sniffMediaType } from "./request.ts";
+import { retiredOpenAIImage } from "./openai-image.ts";
 import { canonicalModel, CapRefused, gatewayCall } from "./make-gateway.ts";
 
 export interface Media {
@@ -157,7 +158,11 @@ async function run<T>(
     maximum > capUsd
   )
     return { ok: false, error: "cap", costUsd: 0 };
-  if (!call.route.model.trim() || (!provider && !ctx.apiKey?.trim()))
+  if (
+    retiredOpenAIImage(call.route.model) ||
+    !call.route.model.trim() ||
+    (!provider && !ctx.apiKey?.trim())
+  )
     return { ok: false, error: "invalid", costUsd: 0 };
   const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
   const inputs: Provenance["references"] = [];

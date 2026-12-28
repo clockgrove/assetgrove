@@ -1,3 +1,4 @@
+import { editStyleReferences } from "../style-references.ts";
 import {
   isCandidateCrash,
   crashMessage,
@@ -67,7 +68,8 @@ import { parseLfsPointer } from "../library/lfs.ts";
 import { appendAnnotation, nextStamp, versionStatus } from "../library/review.ts";
 import type { Annotation, AnnotationInput, Version, VersionStatus } from "../library/review.ts";
 import { AssetIdError, writeAtomic } from "../library/write.ts";
-import { checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
+import { missingAnswer, missingCheck, pictureCheck } from "../picture-check.ts";
+import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { planStage, readRun, spendProfile, stage, writeRun } from "../loop.ts";
 import type { RunRecord, StagedCandidate } from "../loop.ts";
 import { DIGITAL_SOURCE_TYPES, embedDigitalSourceType } from "../metadata.ts";
@@ -485,7 +487,17 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     ...(r.shape.kind === "mask" ? [r.shape.path] : []),
     ...r.refs,
   ]);
+  const choice = await editStyleReferences({
+    route: editRoutes.length ? providers.routes["edit"] : undefined,
+    spec: source.spec,
+    stateDir: ctx.settings.stateDir,
+    biblePath: args.bible,
+    projectFrom: asset.dir,
+    ownPaths: [asset.mediaPath, ...regionImages],
+  });
+  Object.assign(reads, choice.reads);
   const sends: ImageSend[] = [
+    ...(choice.sends ?? []),
     ...(kind !== "3d" && kind !== "audio"
       ? [
           { path: asset.mediaPath, ...(kind !== "frame" && { routes: editRoutes }) },
@@ -508,6 +520,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
   const work = await buildWorkPlan(requestChangeCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["bible"],
+    ...(choice.plan && { styleReferences: choice.plan }),
     sends,
     reads,
     hashes: {
@@ -557,6 +570,7 @@ async function prepare(args: RequestChangeArgs, ctx: RunContext) {
     capUsd,
     bible,
     biblePath,
+    choice,
     changeQa,
     fit,
     frameMasks,
@@ -997,6 +1011,7 @@ version is appended with answers naming the requests. The run that made the asse
             routes: providers.routes,
             index,
             log: ctx.log,
+            styleReferences: { operations: ["edit"], references: prepared.choice.references },
             ...(changeQa && { plannedCalls: changeQa.plannedCalls }),
           }),
       );
@@ -1232,8 +1247,13 @@ version is appended with answers naming the requests. The run that made the asse
                       },
                     )
               ).filter((reason) => free.has(reason.check));
-              if (source.spec.paintedWords)
-                reasons.push(await checkPaintedWords(caller, decoded, source.spec.paintedWords));
+              const words = source.spec.paintedWords;
+              if (words)
+                reasons.push(
+                  await pictureCheck(() => checkPaintedWords(caller, decoded, words)).catch(
+                    (error) => missingCheck(WORD_CHECK, "vision", error),
+                  ),
+                );
               if (changeQa.checks.length > 0)
                 reasons.push(
                   ...(await runKindChecks(
@@ -1293,6 +1313,7 @@ version is appended with answers naming the requests. The run that made the asse
               referenceHashes: [
                 current.sha256,
                 ...refs.map((r) => r.sha256),
+                ...(calls[0]?.styleReferences ?? []).map((r) => r.sha256),
                 ...calls.slice(1).flatMap((c) => c.referenceHashes),
               ],
               bibleVersion: editBibleVersion,
@@ -1429,6 +1450,8 @@ version is appended with answers naming the requests. The run that made the asse
     if (run.candidates.length === 0) {
       if (run.crashes?.length === run.requested && run.crashes[0])
         return refusal("candidate_error", crashRefusal(run.crashes[0]), fields, human);
+      const missing = missingAnswer(run);
+      if (missing !== undefined) return refusal("provider_error", missing, fields, human);
       if (changeQa && run.rejections?.length)
         return refusal("qa_found_nothing", "no candidate passed QA", fields, human);
       return refusal("provider_error", errors[0] ?? "no candidate was made", fields, human);
