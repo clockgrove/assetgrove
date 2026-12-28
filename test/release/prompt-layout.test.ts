@@ -160,7 +160,7 @@ test("opaque stills and sheets separate the ground from both palette and subject
     // The synthetic references contain pale and dark colours. White alone would pick #303030.
     for (const [colour, expected] of [
       ["#ffffff", "#b87c70"],
-      ["#b87c70", "#649482"],
+      ["#b87c70", "#649482"], // RGB distance would pick #6688aa.
     ] as const) {
       const { sent } = await requests(routes, (b) => ({ ...b, palette: [colour] }));
       for (const request of [sent[0]!, sent[2]!])
