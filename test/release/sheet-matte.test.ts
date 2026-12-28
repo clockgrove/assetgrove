@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRaster, getPixel, parseHex, setPixel } from "../../src/image/raster.ts";
 import { matteChecks, matteFigure, matteQuality } from "../../src/sheet/matte.ts";
-import { sliceSheet } from "../../src/sheet/slice.ts";
+import { sliceSheet, wholeImageFigure } from "../../src/sheet/slice.ts";
 import type { SlicedFigure } from "../../src/sheet/types.ts";
 import { resolveStyle } from "../../src/style.ts";
 import { LABEL_COLOUR, SHEET_BACKGROUND, syntheticSheet, truthAlpha } from "../fixtures/sheet.ts";
@@ -377,4 +377,24 @@ test("soft edge pixels carry the figure's colour, not a fringe amplified from th
   }
   assert.ok(faint > 20, `soft pixels ${faint}`);
   assert.equal(far, 0, `${far} of ${faint} soft pixels carry a colour the figure does not have`);
+});
+
+test("a model's nearly solid and nearly clear pixels become solid and clear", () => {
+  const image = createRaster(12, 12);
+  for (let y = 0; y < 12; y++)
+    for (let x = 0; x < 12; x++) {
+      const inside = x >= 3 && x < 9 && y >= 3 && y < 9;
+      setPixel(image, x, y, [120, 80, 40, inside ? 253 : 2]);
+    }
+  setPixel(image, 5, 5, [120, 80, 40, 128]);
+  const { image: out } = matteFigure(
+    wholeImageFigure(image, 12),
+    resolveStyle({ alpha: { mode: "soft" }, color: { rule: "full" } }),
+  );
+  const alphas = new Set<number>();
+  for (let i = 3; i < out.data.length; i += 4) alphas.add(out.data[i]!);
+  assert.deepEqual(
+    [...alphas].sort((a, b) => a - b),
+    [0, 128, 255],
+  );
 });

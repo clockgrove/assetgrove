@@ -335,6 +335,14 @@ function reclaimMarkings(
   return { mask: out, flat, reclaimed };
 }
 
+/**
+ * An image model's own transparency is not exact: a solid subject comes back at alpha 250 to 254
+ * and an empty background at 1 to 4 (measured on OpenAI's image models). Those are solid and clear.
+ */
+function settledAlpha(alpha: number): number {
+  return alpha >= 250 ? 255 : alpha <= 5 ? 0 : alpha;
+}
+
 export function matteFigure(
   figure: SlicedFigure,
   style: ResolvedStyle,
@@ -391,7 +399,7 @@ export function matteFigure(
       // A dropped label, speck or neighbour (or its fringe): never part of the frame.
     } else if (hasAlpha) {
       const inRegion = m || grown?.[p] === 1;
-      alpha = inRegion ? (crop.data[i + 3] ?? 0) : 0;
+      alpha = inRegion ? settledAlpha(crop.data[i + 3] ?? 0) : 0;
       colour = px;
     } else if (!near[p] && (m || !blend(p))) {
       if (m) {
