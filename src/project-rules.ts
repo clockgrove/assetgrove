@@ -100,16 +100,14 @@ export function evaluateProjectRules(input: {
     };
   });
 }
+export function ruleFailure(finding: RuleFinding): string {
+  return `project rule ${finding.rule}: ${finding.asset} (${finding.evidence})`;
+}
 export function enforceProjectRules(findings: RuleFinding[]): void {
   const errors = findings.filter(
     (finding) => finding.status === "failed" && finding.severity === "error",
   );
-  if (errors.length)
-    throw new InputError(
-      errors
-        .map((finding) => `project rule ${finding.rule}: ${finding.asset} (${finding.evidence})`)
-        .join("; "),
-    );
+  if (errors.length) throw new InputError(errors.map(ruleFailure).join("; "));
 }
 
 export function measuredRuleMedia(

@@ -1,3 +1,4 @@
+import { resolveStyle } from "../style.ts";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { Budget, runCapParts } from "../budget.ts";
@@ -197,7 +198,8 @@ async function prepare(args: Args, ctx: RunContext) {
 export const generatePiecesCommand = defineCommand<Args>({
   name: "generate-pieces",
   tool: "generate_pieces",
-  summary: "draw a subject and state inventory as transparent stills for one batch pick",
+  summary:
+    "draw transparent pieces for a batch pick or use --restyle to redraw icons or sprites in a new look, using the old pieces only to identify each one",
   details:
     "Draws a uniform grid per sheet, identifies its contents and retries missing states once. The forecast includes both passes. Review the pieces before pick --batch.",
   input: {
@@ -241,6 +243,7 @@ export const generatePiecesCommand = defineCommand<Args>({
         `${sheets} sheet(s) plus at most ${sheets} repair sheet(s), including recognition. Forecast ${usd(work.forecastUsd)} against ${usd(work.capUsd)}.`,
         ledger,
         { sheets, grid, repairSheets: sheets },
+        resolveStyle(profile.value.style, request.bible.value.palette).color,
       );
     const budget = new Budget(work.capUsd, ledgerFor(ledger, providers, profile.value));
     budget.check(estimate, "drawing and identifying pieces including one repair pass");

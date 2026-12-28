@@ -1,7 +1,7 @@
 import { unanswered } from "./picture-check.ts";
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
-import { evaluateProjectRules, enforceProjectRules } from "./project-rules.ts";
+import { evaluateProjectRules, enforceProjectRules, ruleFailure } from "./project-rules.ts";
 import type { RuleFinding } from "./project-rules.ts";
 import {
   DIGITAL_SOURCE_TYPES,
@@ -17,6 +17,8 @@ import { Budget, resolveRunCap, type CapSource } from "./budget.ts";
 import { ledgerFor, markTarget, targetOf } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, concurrentCalls } from "./calls.ts";
+import { StillInputs } from "./still-inputs.ts";
+import { styleBibleOf } from "./bible-view.ts";
 import { ConcurrentStopError, InputError, ProviderError } from "./errors.ts";
 import { checkLayout } from "./paths.ts";
 import { readFormat } from "./formats.ts";
@@ -54,7 +56,7 @@ import { fringeFrames, pixelFitReason, pixelGridReason, styleFrames } from "./po
 import { edgeHaloReasons } from "./animation/halo.ts";
 import { splitStrip } from "./animation/strip.ts";
 import { thresholdsFor } from "./animation/templates.ts";
-import { pixelRendering, resolveStyle } from "./style.ts";
+import { pixelRendering, resolveStyle, type ResolvedStyle } from "./style.ts";
 import { ProviderSet } from "./providers/set.ts";
 import {
   IDENTITY_CAST_OPERATION,
@@ -458,40 +460,87 @@ interface Prepared {
   applyJobs: PlanJob[];
 }
 
-async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promise<Prepared> {
+async function prepare(
+  options: CreatePlanOptions,
+  choices?: PlanChoices,
+  missing?: StillInputs,
+): Promise<Prepared> {
   const doc = await loadBible(options.biblePath);
   const specFile = await readJson<AssetSpec>(options.specPath);
   const spec = specFile.value;
+  const kinds = options.kinds ?? CORE_REGISTRY;
+  const single = framesOf(spec?.kind, kinds) === "single";
   if (
     !spec ||
     typeof spec !== "object" ||
-    typeof spec.assetId !== "string" ||
-    !spec.assetId.trim() ||
+    (!single && (typeof spec.assetId !== "string" || !spec.assetId.trim())) ||
     typeof spec.kind !== "string"
   )
     throw new InputError("plan needs an asset spec with kind and assetId");
   const specDir = specFile.dir;
-  const runOptions = runOptionsOf(
-    options.runOptionsPath === undefined
-      ? undefined
-      : (await readJson<unknown>(options.runOptionsPath)).value,
-  );
-  const originalBrief =
-    options.briefPath === undefined
-      ? {}
-      : (await readJson<GenerationBrief>(options.briefPath)).value;
+  const inputsMissing = single ? (missing ?? new StillInputs()) : undefined;
+  async function optionalFile<T>(path: string | undefined, flag: string): Promise<T | undefined> {
+    if (path === undefined) return undefined;
+    const load = async () => (await readJson<T>(path)).value;
+    return inputsMissing
+      ? inputsMissing.read(flag, `Give --${flag} a readable JSON file or omit it.`, load)
+      : load();
+  }
+  const runOptions = runOptionsOf(await optionalFile(options.runOptionsPath, "run-options"));
+  const suppliedBrief = await optionalFile<GenerationBrief>(options.briefPath, "brief");
+  const originalBrief = suppliedBrief === undefined ? {} : suppliedBrief;
   const loadedProfile =
     options.profilePath === undefined
       ? DEFAULT_PROFILE
       : (await loadProfile(options.profilePath)).value;
   // A clone drops the profile's target; the spend ledger needs it.
   const profile = markTarget(structuredClone(loadedProfile), targetOf(loadedProfile));
+  const templatePath = resolve(options.templatePath ?? join(doc.dir, "../prompts/default.md"));
+  let template: string;
+  try {
+    template = await readFile(templatePath, "utf8");
+  } catch (error) {
+    const message = `repository prompt template is missing: ${templatePath}`;
+    if (!inputsMissing) throw new InputError(message, { cause: error });
+    inputsMissing.add("template", `${message}. Give --template a readable prompt template.`);
+    template = "";
+  }
+  const palette = biblePalette(doc.data);
+  if (
+    profile.style?.color?.palette?.some(
+      (color) => !palette.some((bibleColor) => bibleColor.toLowerCase() === color.toLowerCase()),
+    )
+  ) {
+    const message =
+      "profile palette conflicts with the bible palette. Use only colours from tokens.palette in style.color.palette.";
+    if (!inputsMissing) throw new InputError(message);
+    inputsMissing.add("style.color.palette", message);
+  }
+  const stillRefs = inputsMissing
+    ? await referencesFor(doc, spec, specDir, inputsMissing)
+    : undefined;
   // Before any paid call: the paths the hand-off will write for this spec can be written.
   const ruleFindings = evaluateProjectRules({
     rules: profile.rules,
     asset: spec.assetId,
     spec: spec as unknown as Record<string, unknown>,
   });
+  if (inputsMissing) {
+    for (const [index, finding] of ruleFindings.entries()) {
+      const rule = profile.rules?.[index];
+      if (
+        finding.status !== "failed" ||
+        finding.severity !== "error" ||
+        rule?.kind !== "required" ||
+        rule.source !== "spec"
+      )
+        continue;
+      const field = `spec.${rule.field}`;
+      const allowed = rule.values ? ` to one of ${JSON.stringify(rule.values)}` : "";
+      inputsMissing.add(field, `${ruleFailure(finding)}. Set ${field}${allowed}.`);
+    }
+    inputsMissing.check(spec, profile, withoutLocalStyle(styleBibleOf(doc)), "plan");
+  }
   enforceProjectRules(ruleFindings);
   checkLayout(profile, spec);
   if (spec.paintedWords !== undefined)
@@ -503,7 +552,6 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
       "plan cuts every still out; a full-frame still (fullFrame, or a composition reference without fullFrame: false) is staged instead",
     );
   const routes = routesOf(options);
-  const kinds = options.kinds ?? CORE_REGISTRY;
   const strip = isStripKind(spec.kind, kinds);
   checkLikeness(spec, !strip, Object.hasOwn(doc.data.identities, subjectOf(spec)));
   const generationOperation = strip ? "edit" : "still";
@@ -525,15 +573,6 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
   const axes = { ...doc.data.axes, ...(spec.look && doc.data.looks?.[spec.look]) };
   const subject = subjectOf(spec);
-  const templatePath = resolve(options.templatePath ?? join(doc.dir, "../prompts/default.md"));
-  let template: string;
-  try {
-    template = await readFile(templatePath, "utf8");
-  } catch (error) {
-    throw new InputError(`repository prompt template is missing: ${templatePath}`, {
-      cause: error,
-    });
-  }
   const templateBody = template.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
   const { keyPose: _keyPose, assetId: _assetId, ...promptSpec } = spec;
   void _keyPose;
@@ -541,16 +580,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const templateHash = sha256(Buffer.from(template));
   const templateVersion =
     /^version:\s*["']?([^\n"']+)/m.exec(template)?.[1]?.trim() ?? templateHash;
-  const palette = biblePalette(doc.data);
   const profileStyle = resolveStyle(profile.style, palette);
-  if (
-    profile.style?.color?.palette?.some(
-      (color) => !palette.some((bibleColor) => bibleColor.toLowerCase() === color.toLowerCase()),
-    )
-  )
-    throw new InputError(
-      "profile palette conflicts with the bible palette; reconcile the profile and bible before planning",
-    );
   const colorRule =
     doc.data.colorRule === "palette" || profileStyle.color.rule === "palette" ? "palette" : "full";
   const effectivePalette = profileStyle.color.palette;
@@ -591,7 +621,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
       spec.anchor.y > frame.height)
   )
     throw new InputError("anchor must lie within the planned frame");
-  const loaded = await referencesFor(doc, spec, specDir);
+  const loaded = stillRefs ?? (await referencesFor(doc, spec, specDir));
   const designColors = await loadDesignColors(resolve(doc.dir, "../.."));
   if (designColors !== undefined && brief.ui === undefined && choices?.ui === undefined)
     questions.push({ kind: "ui" });
@@ -1297,6 +1327,7 @@ async function savedPlanPromptParts(
 
 /** What a plan or apply would call and spend, computed without a provider call. */
 export interface JobForecast {
+  color: ResolvedStyle["color"];
   ruleFindings?: RuleFinding[];
   jobs: PlanJob[];
   candidates: number;
@@ -1328,9 +1359,13 @@ function compilerCallable(options: CreatePlanOptions, compilerRoute: Route): boo
  * makes none), generation, QA and identity calls for each candidate. Checks the inputs as
  * `createPlan` does and calls no provider.
  */
-export async function planJobs(options: CreatePlanOptions): Promise<JobForecast> {
-  const p = await prepare(options);
+export async function planJobs(
+  options: CreatePlanOptions,
+  missing?: StillInputs,
+): Promise<JobForecast> {
+  const p = await prepare(options, undefined, missing);
   return {
+    color: { rule: p.postprocess.colorRule, palette: p.postprocess.palette },
     ruleFindings: p.ruleFindings,
     jobs: [
       ...(compilerCallable(options, p.routes.compiler)
@@ -1545,6 +1580,7 @@ export async function applyJobs(
 ): Promise<JobForecast> {
   const { plan, prepared } = await checkedPlan(input, options);
   return {
+    color: { rule: prepared.postprocess.colorRule, palette: prepared.postprocess.palette },
     jobs: prepared.applyJobs,
     promptParts: await savedPlanPromptParts(plan, prepared),
     candidates: prepared.runOptions.candidates,
@@ -2240,6 +2276,7 @@ async function referencesFor(
   doc: BibleDocument,
   spec: AssetSpec,
   specDir: string,
+  missing?: StillInputs,
 ): Promise<{ references: LoadedReference[]; identity?: PlanIdentity }> {
   const subject = subjectOf(spec);
   if (spec.keyPose) requireInsideProject([spec.keyPose], specDir, "the spec's keyPose");
@@ -2247,26 +2284,36 @@ async function referencesFor(
   // A lock with any local image is left out whole: the identity check would send all of them.
   const sent = lock && !lockIsLocal(doc, subject) ? lock : undefined;
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
-  const refs = await Promise.all([
-    ...doc.data.anchors.positive
-      .filter(forLook)
-      .filter((r) => !isLocal(doc, r.path))
-      .map((r) =>
-        loadReference(
-          r.path,
-          spec.likeness === "concept" && r.subject === subject
-            ? `positive:subject reference (${r.role})`
-            : `positive:${r.role}`,
-          doc.dir,
-        ),
-      ),
-    ...doc.data.anchors.negative
-      .filter(forLook)
-      .filter((r) => !isLocal(doc, r.path))
-      .map((r) => loadReference(r.path, `negative:${r.role}`, doc.dir)),
-    ...(sent ? [loadReference(sent.turnaround, "identity:approved-turnaround", doc.dir)] : []),
-    ...(spec.keyPose ? [loadReference(spec.keyPose, "key-pose:approved", specDir)] : []),
-  ]);
+  const image = (path: string, role: string, dir: string, field: string) => {
+    const load = () => loadReference(path, role, dir);
+    return missing ? missing.read(field, `Restore the file or correct ${field}.`, load) : load();
+  };
+  const anchors = (group: "positive" | "negative") =>
+    doc.data.anchors[group].flatMap((r, index) => {
+      if (!forLook(r) || isLocal(doc, r.path)) return [];
+      const role =
+        group === "positive" && spec.likeness === "concept" && r.subject === subject
+          ? `positive:subject reference (${r.role})`
+          : `${group}:${r.role}`;
+      return [image(r.path, role, doc.dir, `anchors.${group}.${index}.path`)];
+    });
+  const refs = (
+    await Promise.all([
+      ...anchors("positive"),
+      ...anchors("negative"),
+      ...(sent
+        ? [
+            image(
+              sent.turnaround,
+              "identity:approved-turnaround",
+              doc.dir,
+              `identities.${subject}.turnaround`,
+            ),
+          ]
+        : []),
+      ...(spec.keyPose ? [image(spec.keyPose, "key-pose:approved", specDir, "spec.keyPose")] : []),
+    ])
+  ).filter((ref) => ref !== undefined);
   refs.push(paletteSwatch(biblePalette(doc.data)));
   return {
     references: refs,

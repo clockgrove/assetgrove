@@ -7,7 +7,8 @@
 // test-budget.json: `{"exceptions": [{"decision": "...", "paths": ["test/dir/", "test/a.test.ts"]}]}`,
 // whose paths' test lines are not counted. Exit 0 within budget, 1 over it, 2 when git or test-budget.json fails.
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempDisposableSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 interface Exception {
@@ -61,7 +62,12 @@ const git = (...args: string[]) =>
   spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 const mergeBase = git("merge-base", base, "HEAD");
 if (mergeBase.status !== 0) fail(`git merge-base ${base} HEAD failed: ${mergeBase.stderr.trim()}`);
-const diff = git("diff", "--numstat", "-z", "--no-renames", mergeBase.stdout.trim());
+function workingTreeDiff(base: string) {
+  // Even a read-only diff can run the LFS clean filter on a materialized fixture.
+  using storage = mkdtempDisposableSync(join(tmpdir(), "assetgrove-budget-lfs-"));
+  return git("-c", `lfs.storage=${storage.path}`, "diff", "--numstat", "-z", "--no-renames", base);
+}
+const diff = workingTreeDiff(mergeBase.stdout.trim());
 if (diff.status !== 0) fail(`git diff against ${base} failed: ${diff.stderr.trim()}`);
 const untracked = git("ls-files", "--others", "--exclude-standard", "-z");
 if (untracked.status !== 0) fail(`git ls-files failed: ${untracked.stderr.trim()}`);

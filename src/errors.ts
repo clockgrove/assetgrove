@@ -81,6 +81,24 @@ export class InputError extends Error {
   }
 }
 
+export interface MissingInput {
+  field: string;
+  fix: string;
+  optional?: true;
+}
+
+export class MissingInputsError extends InputError {
+  readonly missingInputs: MissingInput[];
+  constructor(missingInputs: MissingInput[]) {
+    super(
+      missingInputs
+        .map(({ field, fix, optional }) => `${field}${optional ? " (optional)" : ""}: ${fix}`)
+        .join("\n"),
+    );
+    this.missingInputs = missingInputs;
+  }
+}
+
 /** A refusal of settings or the environment they allow, with the code `settings_invalid`. */
 export class SettingsError extends InputError {
   readonly code = "settings_invalid";

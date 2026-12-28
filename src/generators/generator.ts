@@ -7,6 +7,7 @@ import type { ClipMapCache } from "../model3d/clip-map.ts";
 import type { FramesTrait } from "../frames.ts";
 import type { AudioContext, MediaTrait } from "../media.ts";
 import type { StabilityEntry } from "../qa/stability.ts";
+import type { ResolvedStyle } from "../style.ts";
 import type { Routes } from "../routes.ts";
 import type { TransformStep } from "../transform/types.ts";
 import type { CardSummary } from "../library/summary.ts";
@@ -203,6 +204,10 @@ export interface Generator {
    * `image` kind declares one.
    */
   frames?: FramesTrait;
+  /** Stage checks core's still spec, frame size and bible references before generation. */
+  usesStillInputs?: boolean;
+  /** Colour rule for a kind whose delivery differs from the profile defaults. */
+  deliveryColor?(profile: TargetProfile, biblePalette: string[]): ResolvedStyle["color"];
   /**
    * The calls one candidate makes, from the routes; their estimates are reserved before the run
    * starts. Throws `InputError` for a spec that cannot be generated, before any spend.

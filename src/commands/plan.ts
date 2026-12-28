@@ -3,13 +3,19 @@ import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { loadProfile, readJson } from "../inputs.ts";
 import { readConfirmation, writeConfirmation } from "../confirm/records.ts";
-import { isStripKind } from "../frames.ts";
+import { framesOf, isStripKind } from "../frames.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
 import { loadBible } from "../bible.ts";
 import { styleBibleOf } from "../bible-view.ts";
 import { IDENTITY_CAST_OPERATION, PROMPT_POLICY_OPERATION } from "../routes.ts";
 import type { Route } from "../routes.ts";
-import { takesEditStyle, chooseStyleReferences, localStyleAssets } from "../style-references.ts";
+import { StillInputs } from "../still-inputs.ts";
+import {
+  takesEditStyle,
+  chooseStyleReferences,
+  resolveStyleReferences,
+  localStyleAssets,
+} from "../style-references.ts";
 import { localMarkOf } from "../local-use.ts";
 import type { RefusedLocalImage } from "../local-use.ts";
 import {
@@ -91,29 +97,41 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
   const spec = await readJson<AssetSpec>(args.spec);
   const profile = await loadProfile(args.profile);
   const providers = await providerSet(args.providerScript, ctx);
-  const forecast = await planJobs({
-    biblePath: args.bible,
-    specPath: args.spec,
-    profilePath: args.profile,
-    ...(args.brief && { briefPath: args.brief }),
-    ...(args.runOptions && { runOptionsPath: args.runOptions }),
-    ...(args.template && { templatePath: args.template }),
-    ...(args.identityMode && { identityMode: args.identityMode }),
-    provider: providers,
-    runCapUsd: ctx.settings.caps.runUsd,
-    promptAllow: ctx.settings.promptPolicy.allow,
-    ...(ctx.extensions && { kinds: ctx.extensions }),
-    ...(ctx.settings.audio?.loudness && { audioLoudness: ctx.settings.audio.loudness }),
-  });
+  const doc = await loadBible(args.bible);
+  const bible = withoutLocalStyle(styleBibleOf(doc));
+  const missing =
+    framesOf(spec.value?.kind, ctx.extensions ?? CORE_REGISTRY) === "single"
+      ? new StillInputs()
+      : undefined;
+  const resolved = missing
+    ? await resolveStyleReferences(bible, doc.dir, ctx.settings.stateDir, missing)
+    : undefined;
+  const forecast = await planJobs(
+    {
+      biblePath: args.bible,
+      specPath: args.spec,
+      profilePath: args.profile,
+      ...(args.brief && { briefPath: args.brief }),
+      ...(args.runOptions && { runOptionsPath: args.runOptions }),
+      ...(args.template && { templatePath: args.template }),
+      ...(args.identityMode && { identityMode: args.identityMode }),
+      provider: providers,
+      runCapUsd: ctx.settings.caps.runUsd,
+      promptAllow: ctx.settings.promptPolicy.allow,
+      ...(ctx.extensions && { kinds: ctx.extensions }),
+      ...(ctx.settings.audio?.loudness && { audioLoudness: ctx.settings.audio.loudness }),
+    },
+    missing,
+  );
   // The apply after this plan runs its own prompt-policy check first: buildWorkPlan forecasts it
   // too, with its readings, and its second call when the compiler can write model-written text.
   const compiles = forecast.jobs.some((j) => j.operation === "compiler");
   const jobs = forecast.jobs;
-  const doc = await loadBible(args.bible);
   const strip = isStripKind(spec.value.kind, ctx.extensions ?? CORE_REGISTRY);
   const includeStripStyles = takesEditStyle(providers.routes.edit);
   const choice = await chooseStyleReferences({
-    bible: withoutLocalStyle(styleBibleOf(doc)),
+    bible,
+    ...(resolved && { resolved }),
     bibleDir: doc.dir,
     spec: spec.value,
     operations: strip && !includeStripStyles ? [] : ["planned"],
@@ -148,7 +166,13 @@ async function prepare(args: PlanArgs, ctx: RunContext) {
     promptAllow: ctx.settings.promptPolicy.allow,
     applyPolicy: { modelWritten: compiles },
   });
-  return { profile, work, includeStripStyles, ruleFindings: forecast.ruleFindings ?? [] };
+  return {
+    profile,
+    work,
+    includeStripStyles,
+    color: forecast.color,
+    ruleFindings: forecast.ruleFindings ?? [],
+  };
 }
 
 export const planCommand = defineCommand<PlanArgs>({
@@ -222,11 +246,13 @@ Review the saved plan before apply; this command never generates images.`,
   },
   async run(args, ctx) {
     if (args.dryRun) {
-      const { profile, work, ruleFindings, includeStripStyles } = await prepare(args, ctx);
+      const { profile, work, color, ruleFindings, includeStripStyles } = await prepare(args, ctx);
       const outcome = await dryRunOutcome(
         work,
         formatWork("plan", work),
         spendLedger(ctx, args.workItem).forProfile(profile.value),
+        undefined,
+        color,
       );
       return {
         ...outcome,

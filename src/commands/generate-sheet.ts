@@ -1,3 +1,4 @@
+import { resolveStyle } from "../style.ts";
 import {
   chooseStyleReferences,
   fileHashes,
@@ -362,7 +363,13 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
           (plan.withinCap ? "" : " (over the cap)"),
         ...formatStyleReferences(work),
       ].join("\n");
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
+      return dryRunOutcome(
+        work,
+        human,
+        ledger.forProfile(profile.value),
+        plan,
+        resolveStyle(profile.value.style, bible.value.palette).color,
+      );
     }
     let generated: Awaited<ReturnType<typeof generateSheet>>;
     try {

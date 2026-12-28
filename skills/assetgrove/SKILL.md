@@ -36,7 +36,7 @@ On the command line, run `npx assetgrove <command> --json` (`pnpm exec assetgrov
 ## Make an asset
 
 1. **Look for something to reuse** with `ls asset://<name>/by-subject/` (`<name>` is the profile's `name`) and any asset search tool you have. Show near matches first.
-2. **Write the spec**, a small JSON file such as `{"kind": "still", "assetId": "fern", "animationFamily": "idle"}`. The [table below](#what-to-read) names the reference for each kind.
+2. **Write the spec**, a small JSON file such as `{"kind": "still", "assetId": "fern", "animationFamily": "idle"}`. Under the palette rule, the palette is a hard limit and wins over the description. Full colour allows other colours. Check the dry run’s list before spending. The [table below](#what-to-read) names the reference for each kind.
 3. **Dry-run it.** It is free, needs a declared provider but no key, and names most mistakes. `stage` makes most kinds; the reference says when another command does.
 
    ```sh

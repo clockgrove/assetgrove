@@ -1,0 +1,24 @@
+schema_version: "1.1"
+name: task-new-character
+execution:
+  prompt: I need art for a new character with no picture yet. Our Assetgrove project has a style bible. How do I get a first still from a written description? Give the commands in order.
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: design
+    type: regex
+    target: last_message
+    pattern: '\bplan\b[\s\S]*\bapply\b'
+    flags: i
+  - name: subject
+    type: regex
+    target: last_message
+    pattern: "description|describe"
+    flags: i

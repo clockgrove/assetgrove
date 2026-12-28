@@ -1,3 +1,4 @@
+import { resolveStyle } from "../style.ts";
 import { requireVideoDecodeApproval } from "../animation/video-decode.ts";
 import { loadBible } from "../bible.ts";
 import { Budget, runCapParts } from "../budget.ts";
@@ -371,7 +372,13 @@ the bible and sets the subject's identity lock (docs/turnaround.md).`,
             ]
           : []),
       ].join("\n");
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
+      return dryRunOutcome(
+        work,
+        human,
+        ledger.forProfile(profile.value),
+        plan,
+        args.checkPhotos ? undefined : resolveStyle(profile.value.style, bible.value.palette).color,
+      );
     }
     const runDir = ctx.run?.dir ?? work.runDir;
     // One budget for the whole run: the frames' decisions and the sheets count against one cap.

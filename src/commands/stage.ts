@@ -1,3 +1,4 @@
+import { StillInputs, checkStageInputs } from "../still-inputs.ts";
 import { missingAnswer } from "../picture-check.ts";
 import { crashRefusal } from "../candidate-error.ts";
 import { speechTexts } from "../audio/speech.ts";
@@ -12,6 +13,7 @@ import { Budget, runCapParts } from "../budget.ts";
 import { DEFAULT_CANDIDATES, planStage, stage } from "../loop.ts";
 import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
+import { resolveStyle } from "../style.ts";
 import { type ProviderSet, providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
 import { CHARACTER_3D_KIND, PROP_3D_KIND, characterSpec } from "../model3d/profile.ts";
@@ -27,6 +29,7 @@ import { CLIP_MAP_OPERATION, roleOf, routeOverride } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
+  resolveStyleReferences,
   takesEditStyle,
   fileHashes,
   subjectReferencePaths,
@@ -167,9 +170,15 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   )
     throw new InputError(`--note applies to image kinds; a ${spec.value.kind} spec takes no note`);
   const stageGenerators = [...registry.kinds];
+  const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
+  const missing = generator?.usesStillInputs ? new StillInputs() : undefined;
+  const resolved = missing
+    ? await resolveStyleReferences(bible.value, bible.dir, ctx.settings.stateDir, missing)
+    : undefined;
+  if (missing)
+    await checkStageInputs(missing, spec.value, spec.dir, profile.value, bible.value, bible.dir);
   const bibleFiles = styleBibleReads("bible", bible);
   const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
-  const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
   const imageOperations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image" || role === "edit")
     .map(([op]) => op);
@@ -219,6 +228,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
       )
       .map(([operation]) => operation);
     const choice = await chooseStyleReferences({
+      ...(resolved && { resolved }),
       bible: bible.value,
       bibleDir: bible.dir,
       spec: spec.value,
@@ -277,6 +287,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   return {
     candidates,
     stageGenerators,
+    generator,
     capUsd,
     spec,
     bible,
@@ -381,7 +392,7 @@ export async function runStage(
   built?: BuiltSpec,
 ): Promise<Outcome> {
   const ledger = spendLedger(ctx, args.workItem);
-  const { candidates, stageGenerators, capUsd, spec, bible, profile, variants, work } =
+  const { candidates, stageGenerators, generator, capUsd, spec, bible, profile, variants, work } =
     await prepare(args, ctx, built);
 
   const multi = variants.length > 1;
@@ -401,6 +412,10 @@ export async function runStage(
       multi
         ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }
         : (plan as unknown as Record<string, unknown>),
+      generator?.deliveryColor?.(profile.value, bible.value.palette) ??
+        (Object.values(generator?.operations ?? {}).includes("image")
+          ? resolveStyle(profile.value.style, bible.value.palette).color
+          : undefined),
     );
   }
   const budget = multi

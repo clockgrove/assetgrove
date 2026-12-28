@@ -214,25 +214,28 @@ export function checkLikeness(spec: AssetSpec, still: boolean, locked = false): 
 export const CONCEPT_DIRECTION =
   "Keep what the subject is and its named features. Compose the image, pose the subject and draw it anew without copying the subject references.";
 
-export function bibleInputPaths(spec: AssetSpec, bible: StyleBible) {
+export function subjectReferences(spec: AssetSpec, bible: StyleBible) {
   const subject = subjectOf(spec);
-  lookOf(spec, bible);
-  const refs = bible.references.filter(
+  return bible.references.filter(
     (r) =>
       r.subject === subject &&
       r.role !== "perspective" &&
       (r.look === undefined || r.look === spec.look),
   );
-  if (refs.length === 0) {
-    throw new InputError(
-      `the style bible has no reference images for subject "${subject}": use \`bible anchor add --bible <BIBLE.md> --role positive --subject <id> --image <file>\` (define a new subject with \`bible add-subject\` first)`,
-    );
-  }
-  if (bible.perspective === undefined) {
-    throw new InputError(
-      "the style bible names no perspective sample: set `perspective` with `bible perspective --bible <BIBLE.md> --path <positive-anchor-path>`",
-    );
-  }
+}
+
+export function missingSubject(subject: string): string {
+  return `the style bible has no reference images for subject "${subject}": use \`bible anchor add --bible <BIBLE.md> --role positive --subject <id> --image <file>\` (define a new subject with \`bible add-subject\` first). To design a new subject, use \`plan\` then \`apply\``;
+}
+
+export const MISSING_PERSPECTIVE =
+  "the style bible names no perspective sample: set `perspective` with `bible perspective --bible <BIBLE.md> --path <positive-anchor-path>`";
+
+export function bibleInputPaths(spec: AssetSpec, bible: StyleBible) {
+  lookOf(spec, bible);
+  const refs = subjectReferences(spec, bible);
+  if (refs.length === 0) throw new InputError(missingSubject(subjectOf(spec)));
+  if (bible.perspective === undefined) throw new InputError(MISSING_PERSPECTIVE);
   return { subject: refs, perspective: bible.perspective };
 }
 

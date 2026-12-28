@@ -294,6 +294,19 @@ interface Fitted {
   palette: string[];
 }
 
+function usesFrameStyle(s: TargetProfile["style"]): boolean {
+  return (
+    s?.alpha !== undefined || s?.color !== undefined || s?.edges !== undefined || pixelRendering(s)
+  );
+}
+
+/** Preview the same choice between styleFrames and bible-palette postprocessing as fitFrames. */
+function frameColor(profile: TargetProfile, biblePalette: string[]): ResolvedStyle["color"] {
+  return usesFrameStyle(profile.style)
+    ? resolveStyle(profile.style, biblePalette).color
+    : { rule: "palette", palette: biblePalette };
+}
+
 /**
  * A candidate's frames fitted to its grid, as `stage` delivers them: under a styled profile, the
  * matte, crop, common scale and `apply-style` of {@link styleFrames}; otherwise the matte, fit and
@@ -307,13 +320,8 @@ function fitFrames(
   biblePalette: string[],
 ): Fitted {
   const profileStyle = profile.style;
-  const pixel = pixelRendering(profileStyle);
-  const styles =
-    profileStyle?.alpha !== undefined ||
-    profileStyle?.color !== undefined ||
-    profileStyle?.edges !== undefined ||
-    pixel;
-  if (styles) {
+  if (usesFrameStyle(profileStyle)) {
+    const pixel = pixelRendering(profileStyle);
     const style = resolveStyle(profileStyle, biblePalette);
     const styled = styleFrames(frames, {
       frame: grid.frame,
@@ -349,9 +357,9 @@ function fitFrames(
 /** Whether fitting a still under `profile` maps it onto the bible's palette, so needs one. */
 export function stillFitNeedsPalette(profile: TargetProfile): boolean {
   const s = profile.style;
-  const styles =
-    s?.alpha !== undefined || s?.color !== undefined || s?.edges !== undefined || pixelRendering(s);
-  return !styles || (s?.color?.rule === "palette" && (s.color.palette ?? []).length === 0);
+  return (
+    !usesFrameStyle(s) || (s?.color?.rule === "palette" && (s.color.palette ?? []).length === 0)
+  );
 }
 
 /** An edited still fitted to its frame ({@link fitEditedStill}). */
@@ -378,12 +386,7 @@ export function fitEditedStill(
   const grid = stillGrid(spec, profile);
   if (fullFrameOf(spec) !== undefined) {
     const s = profile.style;
-    const styles =
-      s?.alpha !== undefined ||
-      s?.color !== undefined ||
-      s?.edges !== undefined ||
-      pixelRendering(s);
-    const style = styles ? resolveStyle(s, palette) : undefined;
+    const style = usesFrameStyle(s) ? resolveStyle(s, palette) : undefined;
     const { strip, step } = deliverFullFrame(image, {
       frame: grid.frame,
       ...(style !== undefined && { style }),
@@ -636,12 +639,9 @@ async function finishFullFrame(
   const { spec, bible } = ctx;
   const anchor = anchorOf(spec, grid);
   const profileStyle = ctx.profile.style;
-  const styles =
-    profileStyle?.alpha !== undefined ||
-    profileStyle?.color !== undefined ||
-    profileStyle?.edges !== undefined ||
-    pixelRendering(profileStyle);
-  const style = styles ? resolveStyle(profileStyle, bible.palette) : undefined;
+  const style = usesFrameStyle(profileStyle)
+    ? resolveStyle(profileStyle, bible.palette)
+    : undefined;
   const { strip, flattened, step } = deliverFullFrame(image, {
     frame: grid.frame,
     ...(style !== undefined && { style }),
@@ -793,7 +793,9 @@ export const stillGenerator: Generator = {
   checks: STILL_CHECKS,
   media: "image",
   planRequest: planImageRequest,
+  deliveryColor: frameColor,
   frames: "single",
+  usesStillInputs: true,
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,
   operations: {
@@ -937,6 +939,7 @@ export const spriteStripGenerator: Generator = {
   checks: IMAGE_KIND_CHECKS,
   media: "image",
   planRequest: planImageRequest,
+  deliveryColor: frameColor,
   frames: "strip",
   specSchema: CORE_SPEC_SCHEMA,
   profileSchema: CORE_PROFILE_SCHEMA,

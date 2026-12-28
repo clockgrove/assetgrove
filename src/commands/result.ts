@@ -1,6 +1,7 @@
+import type { ResolvedStyle } from "../style.ts";
 import { dirname, join } from "node:path";
 import { BudgetExceededError, capFromClause } from "../budget.ts";
-import { EXIT, InputError, ProviderError } from "../errors.ts";
+import { EXIT, InputError, MissingInputsError, ProviderError } from "../errors.ts";
 import type { ErrorCode } from "../errors.ts";
 import { LicenseError } from "../license.ts";
 import { LocalImageRefusedError } from "../local-use.ts";
@@ -82,6 +83,16 @@ export function classify(error: unknown): Failure {
     return { code: "invalid_input", message, localImages: error.localImages };
   if (error instanceof LookDevStopError)
     return { code: "invalid_input", message, lookdevStop: error.lookdevStop };
+  if (error instanceof MissingInputsError)
+    return {
+      code: "invalid_input",
+      message,
+      missingInputs: error.missingInputs.map(({ field, fix, ...rest }) => ({
+        field: redact(field),
+        fix: redact(fix),
+        ...rest,
+      })),
+    };
   if (error instanceof InputError) return { code: "invalid_input", message };
   if (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS")) {
     return { code: "invalid_input", message };
@@ -153,7 +164,10 @@ export function dryRunOutcome(
   human: string,
   ledger: SpendLedger,
   detail?: Record<string, unknown>,
+  color?: ResolvedStyle["color"],
 ): Outcome {
+  const palette = color?.palette;
+  const paletteOnly = color?.rule === "palette";
   const counted = work.paid;
   const spend = { ...ledger.status(), counted };
   const over = counted
@@ -161,6 +175,7 @@ export function dryRunOutcome(
     : undefined;
   const fields = {
     dryRun: true,
+    ...(palette?.length && { palette, paletteOnly }),
     ...(detail && { plan: detail }),
     ...work,
     spend,
@@ -169,6 +184,13 @@ export function dryRunOutcome(
   const hits = work.promptPolicy?.hits ?? [];
   const text = [
     human,
+    ...(palette?.length
+      ? [
+          paletteOnly
+            ? `The picture will use only these palette colours, even if the description names another: ${palette.join(", ")}.`
+            : `Full colour allows other colours. Palette guidance: ${palette.join(", ")}.`,
+        ]
+      : []),
     // The plan step calls no model: a hit it did not refuse is decided when the run starts.
     ...(hits.length > 0
       ? [

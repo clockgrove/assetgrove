@@ -1,0 +1,29 @@
+schema_version: "1.1"
+name: task-restyle
+execution:
+  prompt: Redraw this icon set in a new look. We picked the originals in Assetgrove and still have the inventory. Which command should I use and what should the originals guide?
+  allowed_tools:
+    - Skill
+    - Read
+  append_system_prompt: Advice only. Use only skills and their bundled references. Do not execute
+    commands, access services, generate assets or change files.
+graders:
+  - name: assetgrove
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:assetgrove:)?assetgrove"'
+  - name: command
+    type: regex
+    target: last_message
+    pattern: "generate[-_]pieces"
+    flags: i
+  - name: mode
+    type: regex
+    target: last_message
+    pattern: "--restyle"
+    flags: i
+  - name: identity
+    type: regex
+    target: last_message
+    pattern: "identity|what each|recognis|recogniz|which (?:icon|piece)"
+    flags: i

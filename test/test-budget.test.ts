@@ -96,3 +96,14 @@ test("uncommitted changes and untracked files count, ignored files do not", () =
   assert.equal(run.status, 1, run.output);
   assert.match(run.output, /over budget: net test lines 160, net production lines 4, limit 152/);
 });
+
+test("budget gives clean filters writable LFS storage when the repository store is unavailable", () => {
+  const { dir } = fixture({ "test/image": "original" });
+  git(dir, "config", "lfs.storage", "missing");
+  git(dir, "config", "filter.fixture.required", "true");
+  git(dir, "config", "filter.fixture.clean", 'test -d "$(git config lfs.storage)" && cat');
+  writeFileSync(join(dir, ".gitattributes"), "test/image filter=fixture\n");
+  writeFileSync(join(dir, "test/image"), lines(152));
+  const run = budget(dir);
+  assert.equal(run.status, 1, run.output);
+});
