@@ -282,20 +282,9 @@ test("OpenAI-vary sends the configured bible reference beside the candidate", as
       edit: { provider: "scripted", model: "openai/gpt-image-2.6-sunburst", styleReferences: 4 },
     },
   });
-  const result = await cli([
-    "vary",
-    "--run",
-    w.dir,
-    "--candidate",
-    "c1",
-    "--count",
-    "1",
-    "--provider-script",
-    passingScript,
-    "--runs",
-    w.runsDir,
-    "--json",
-  ]);
+  const args = ["vary", "--run", w.dir, "--candidate", "c1", "--count", "1"];
+  const flags = [...args, "--runs", w.runsDir];
+  const result = await cli([...flags, "--provider-script", passingScript, "--json"]);
   assert.equal(result.code, 0, result.stdout + result.stderr);
   const provenance = JSON.parse(
     readFileSync(join(JSON.parse(result.stdout).runDir, "v1.provenance.json"), "utf8"),

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeImage } from "../../src/image/raster.ts";
-import { OPENAI_IMAGE_PRICES } from "../../src/openai-image.ts";
 import { defaultRoutes } from "../../src/routes.ts";
-import { viaSettings } from "../fixtures/image-routes.ts";
+import { openaiStills } from "../fixtures/image-routes.ts";
 import { realBudget, skipWithout } from "./budget.ts";
 
-for (const name of OPENAI_IMAGE_PRICES.keys()) {
+for (const route of openaiStills) {
+  const name = route.model;
   test(`real OpenAI cut-out still: ${name}`, {
     skip: skipWithout("VERCEL_AI_GATEWAY_API_KEY"),
   }, async () => {
@@ -16,7 +16,7 @@ for (const name of OPENAI_IMAGE_PRICES.keys()) {
       baseURL ? { providers: { "vercel-ai-gateway": { limit, baseURL } } } : {},
     );
     const provider = rb.provider("vercel-ai-gateway");
-    const still = { ...viaSettings("still", { model: "openai/" + name }), provider: provider.id };
+    const still = { ...route, provider: provider.id };
     const what = "cut-out still " + name;
     const { caller } = rb.caller(provider, still.estimatedCostUsd, what, {
       ...defaultRoutes,

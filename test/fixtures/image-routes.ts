@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { OPENAI_IMAGE_PRICES } from "../../src/openai-image.ts";
 import { IMAGE_PLAN_PROMPT_BYTES } from "../../src/image-model.ts";
 import { createHash } from "node:crypto";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
@@ -21,6 +22,10 @@ export const viaSettings = (operation: string, route: object, field = "routes", 
     operation,
     gateway,
   );
+
+export const openaiStills = Array.from(OPENAI_IMAGE_PRICES.keys(), (name) =>
+  viaSettings("still", { model: "openai/" + name }),
+);
 
 export const fluxStill = viaSettings("still", {
   model: "bfl/flux-3-image-klein",
