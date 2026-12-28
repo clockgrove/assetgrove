@@ -1,3 +1,5 @@
+import { pictureCheck, missingCheck } from "../picture-check.ts";
+import { flattenFrame } from "../animation/preview.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
 import { InputError, ProviderError } from "../errors.ts";
@@ -477,7 +479,12 @@ async function finish(
       { fringeOnly: true },
     ).filter((r) => r.check === "edge-halo"),
   ];
-  const candidate = pngReference(strip, "candidate", "(candidate)", encodeReferencePng);
+  const candidate = pngReference(
+    flattenFrame(strip, 128),
+    "candidate",
+    "(candidate)",
+    encodeReferencePng,
+  );
   const subject = subjectOf(spec);
   const description = bible.subjects?.[subject]?.description;
   const visionPrompt = buildVisionPrompt({
@@ -493,7 +500,8 @@ async function finish(
   });
   let cutout!: Awaited<ReturnType<typeof judgeCutout>>;
   let holed: Reason[] = [];
-  let verdict!: string;
+  let verdict: string | undefined;
+  let vision: Reason[] = [];
   const lettering: Reason[] = [];
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
@@ -504,27 +512,36 @@ async function finish(
       if (delivered) checked = await delivered(strip);
     },
     async () => {
-      cutout = await judgeCutout(ctx.call, { subject, frames, cutout: strip });
+      cutout = await pictureCheck(() =>
+        judgeCutout(ctx.call, { subject, frames, cutout: strip }),
+      ).catch((error) => missingCheck("cutout", "decision", error));
     },
     async () => {
       if (nativeAlpha)
-        holed = await judgeHoles(
-          ctx.call,
-          subject,
-          fitted.unmatted,
-          fitted.matted,
-          thresholdsFor(ctx.profile),
-        );
+        holed = await pictureCheck(() =>
+          judgeHoles(ctx.call, subject, fitted.unmatted, fitted.matted, thresholdsFor(ctx.profile)),
+        ).catch((error) => [missingCheck("holes", "decision", error)]);
     },
     async () => {
-      verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
+      try {
+        verdict = await pictureCheck(() =>
+          ctx.call.vision("vision", visionPrompt, [candidate, ...refs]),
+        );
+        vision = parseVisionVerdict(verdict);
+      } catch (error) {
+        vision = [missingCheck("vision", "vision", error)];
+      }
     },
     async () => {
       if (spec.paintedWords)
-        lettering.push(await checkPaintedWords(ctx.call, strip, spec.paintedWords));
+        lettering.push(
+          await pictureCheck(() => checkPaintedWords(ctx.call, strip, spec.paintedWords!)).catch(
+            (error) => missingCheck(WORD_CHECK, "vision", error),
+          ),
+        );
     },
   ]);
-  const summary = parseSummary(verdict);
+  const summary = verdict === undefined ? undefined : parseSummary(verdict);
   return {
     output: {
       mediaType: "image/png",
@@ -541,12 +558,7 @@ async function finish(
         palette,
       },
     },
-    qa: combineQa(
-      [...deterministic, ...lettering],
-      parseVisionVerdict(verdict),
-      [cutout, ...holed],
-      checked.reasons,
-    ),
+    qa: combineQa([...deterministic, ...lettering], vision, [cutout, ...holed], checked.reasons),
     prompt,
     parameters: {
       ...recorded,
@@ -634,7 +646,8 @@ async function finishFullFrame(
     referenceRoles: refs.map((r) => r.role),
     fullFrame: true,
   });
-  let verdict!: string;
+  let verdict: string | undefined;
+  let vision: Reason[] = [];
   const lettering: Reason[] = [];
   let checked: { reasons: Reason[]; parameters: Record<string, unknown> } = {
     reasons: [],
@@ -645,14 +658,25 @@ async function finishFullFrame(
       if (delivered) checked = await delivered(strip);
     },
     async () => {
-      verdict = await ctx.call.vision("vision", visionPrompt, [candidate, ...refs]);
+      try {
+        verdict = await pictureCheck(() =>
+          ctx.call.vision("vision", visionPrompt, [candidate, ...refs]),
+        );
+        vision = parseVisionVerdict(verdict, FULL_FRAME_VISION_CHECKS);
+      } catch (error) {
+        vision = [missingCheck("vision", "vision", error)];
+      }
     },
     async () => {
       if (spec.paintedWords)
-        lettering.push(await checkPaintedWords(ctx.call, strip, spec.paintedWords));
+        lettering.push(
+          await pictureCheck(() => checkPaintedWords(ctx.call, strip, spec.paintedWords!)).catch(
+            (error) => missingCheck(WORD_CHECK, "vision", error),
+          ),
+        );
     },
   ]);
-  const summary = parseSummary(verdict);
+  const summary = verdict === undefined ? undefined : parseSummary(verdict);
   const bounds: Box = { x: 0, y: 0, width: strip.width, height: strip.height };
   return {
     output: {
@@ -666,11 +690,7 @@ async function finishFullFrame(
         palette: usedPalette(strip, rule),
       },
     },
-    qa: combineQa(
-      [...deterministic, ...lettering],
-      parseVisionVerdict(verdict, FULL_FRAME_VISION_CHECKS),
-      checked.reasons,
-    ),
+    qa: combineQa([...deterministic, ...lettering], vision, checked.reasons),
     prompt,
     parameters: {
       ...checked.parameters,

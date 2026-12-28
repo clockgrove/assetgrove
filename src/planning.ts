@@ -1,3 +1,4 @@
+import { missingCheck } from "./picture-check.ts";
 import { AUDIO_KINDS, audioSettings, withSettingsLoudness } from "./audio/profile.ts";
 import type { AudioLoudness } from "./audio/profile.ts";
 import { evaluateProjectRules, enforceProjectRules } from "./project-rules.ts";
@@ -1798,7 +1799,7 @@ export async function applyPlan(
         source: "decision",
         ...(styleState.state === "advisory" && { shadow: true as const }),
       };
-      if (!qaPassed && styleState.state === "filtering") {
+      if (!identity?.unscored && !qaPassed && styleState.state === "filtering") {
         run.filtered++;
         (run.rejections ??= []).push({
           candidate: index + 1,
@@ -1878,38 +1879,57 @@ export async function applyPlan(
         join(runDir, `${file}.provenance.json`),
         `${JSON.stringify(provenance, null, 2)}\n`,
       );
-      run.candidates.push({
-        id,
-        file,
-        mediaType: "image/png",
-        extension,
-        sha256: sha256(bytes),
-        reasons: [
-          styleReason,
-          ...haloReasons,
-          ...identityReasons,
-          ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
-        ],
-        fields: {
-          review: "pending",
-          ...(identity && { identity }),
-          frames: {
-            ...prepared.postprocess.frame,
-            count: prepared.postprocess.frameCount,
-            ...((prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs) !==
-              undefined && {
-              durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs,
-            }),
+      if (identity?.unscored) {
+        run.filtered++;
+        const missing = missingCheck(
+          identityReasons[0]!.check,
+          "decision",
+          new ProviderError(identity.reason),
+        );
+        (run.rejections ??= []).push({
+          candidate: index + 1,
+          id,
+          file,
+          mediaType: "image/png",
+          extension,
+          sha256: sha256(bytes),
+          reasons: [styleReason, ...haloReasons, missing],
+          provenance,
+          costUsd: provenance.costUsd,
+        });
+      } else
+        run.candidates.push({
+          id,
+          file,
+          mediaType: "image/png",
+          extension,
+          sha256: sha256(bytes),
+          reasons: [
+            styleReason,
+            ...haloReasons,
+            ...identityReasons,
+            ...(styled.grid ? [pixelGridReason(styled.grid), pixelFitReason(styled.grid)] : []),
+          ],
+          fields: {
+            review: "pending",
+            ...(identity && { identity }),
+            frames: {
+              ...prepared.postprocess.frame,
+              count: prepared.postprocess.frameCount,
+              ...((prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs) !==
+                undefined && {
+                durationMs: prepared.spec.frames?.durationMs ?? prepared.profile.frames?.durationMs,
+              }),
+            },
+            anchor: prepared.spec.anchor ?? {
+              x: Math.floor(prepared.postprocess.frame.width / 2),
+              y: prepared.postprocess.frame.height - 1,
+            },
+            palette: prepared.postprocess.palette,
+            bounds: styled.bounds,
           },
-          anchor: prepared.spec.anchor ?? {
-            x: Math.floor(prepared.postprocess.frame.width / 2),
-            y: prepared.postprocess.frame.height - 1,
-          },
-          palette: prepared.postprocess.palette,
-          bounds: styled.bounds,
-        },
-        provenance,
-      });
+          provenance,
+        });
       if (currentRunScope()?.checkpoint) {
         recordSpend(run, budget);
         await writeRun(runDir, run);

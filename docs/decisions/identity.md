@@ -20,7 +20,7 @@ In enforce mode, each identity record is first checked on the `identity-check` r
 
 - A record that disagrees is untrusted. Its candidates are scored in shadow until a person fixes the text or the references.
 - The check runs before the first paid generation. A check that cannot run stops the run before any generation spend.
-- A candidate whose scoring call failed is kept and recorded unscored, never counted off-model.
+- A candidate whose scoring call failed is kept unscored and excluded from agreement. Planned pictures await that answer before pick, even in shadow mode.
 
 ## Identity lock bar
 

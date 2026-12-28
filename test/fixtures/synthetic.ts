@@ -246,9 +246,9 @@ export function scriptedProvider(options: ScriptOptions = {}): ScriptedProvider 
           JSON.stringify({
             checks: [
               {
-                check: "transparency",
+                check: "background",
                 passed: true,
-                reason: "the background is fully transparent",
+                reason: "no background remains",
               },
               {
                 check: "frame-count",

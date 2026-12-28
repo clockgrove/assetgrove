@@ -9,7 +9,7 @@ import type { Raster } from "../../src/image/raster.ts";
 import { drawSubject } from "./synthetic.ts";
 
 const CELL = 128;
-const CHECKS = ["transparency", "frame-count", "identity", "perspective"];
+const CHECKS = ["background", "frame-count", "identity", "perspective"];
 
 function sheet(emptyCell?: number): Raster {
   const out = createRaster(CELL * 2, CELL * 2);

@@ -112,7 +112,7 @@ export const IMAGE_QA_CHECKS: readonly QaCheck[] = [
   image("pixel-fit"),
   // An image call returned other settings than it asked (src/image-output.ts).
   image("output-settings"),
-  vision("transparency", "vision"),
+  vision("background", "vision"),
   vision("frame-count", "vision"),
   vision("identity", "vision"),
   vision("perspective", "vision"),
@@ -434,6 +434,7 @@ export function applyStability<R extends Reason>(
 ): { reasons: R[]; passed: boolean; filtering: FilteringState[] } {
   const states = new Map<string, FilteringState>();
   const out = reasons.map((reason) => {
+    if (reason.notMade) return reason;
     const check = checkOf(reason, options.checks);
     if (check === undefined && options.undeclared === "advisory") {
       states.set(reason.check, { check: reason.check, state: "advisory", cause: "undeclared" });

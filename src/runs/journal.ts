@@ -349,6 +349,8 @@ export interface Clearance {
 
 /** The run a paid command is executing: its journal and where answered calls are reported. */
 export interface RunScope {
+  /** Reuse answered calls on resume, but never cache a partial verdict as finished. */
+  incompleteChecks?: boolean;
   /** The run's journal; absent for a confirmed spend outside a run directory. */
   journal?: Journal;
   checkpoint?: (record: string, runDir?: string) => Promise<void>;

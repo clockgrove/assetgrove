@@ -1,3 +1,4 @@
+import { pictureCheck } from "./picture-check.ts";
 /**
  * Identity lock v1 (docs/generation-knobs.md): every candidate of a character with an identity lock
  * is scored against that character's identity record by a typed decision model, and in enforce mode
@@ -598,7 +599,7 @@ export async function checkIdentityRecord(options: {
   const who = `record "${record.subject}" lock ${record.version}`;
   try {
     const text = await collectCalls(calls, () =>
-      caller.vision(IDENTITY_CHECK_OPERATION, prompt, images),
+      pictureCheck(() => caller.vision(IDENTITY_CHECK_OPERATION, prompt, images)),
     );
     const call = calls.at(-1);
     const { conflicts } = parseCheckAnswer(text);
@@ -684,7 +685,7 @@ export async function scoreIdentity(options: {
   if (check && !check.checked && options.settings.mode === "enforce")
     throw new ProviderError(`the identity record check could not run: ${check.reason}`);
   const settings = trusted ? options.settings : { ...options.settings, mode: "shadow" as const };
-  const score = await scoreOnce({ ...options, settings });
+  const score = await pictureCheck(() => scoreOnce({ ...options, settings }));
   if (trusted) return score;
   return {
     ...score,

@@ -297,7 +297,9 @@ export function formatRejections(run: RunRecord, runDir: string): string[] {
   const lines: string[] = [];
   for (const rejection of run.rejections ?? []) {
     for (const r of rejection.reasons.filter((reason) => !reason.passed && !reason.shadow))
-      lines.push(`candidate ${rejection.candidate} filtered: ${r.check}: ${r.reason}`);
+      lines.push(
+        `candidate ${rejection.candidate} filtered: ${r.check}${r.notMade ? " not made" : ""}: ${r.reason}`,
+      );
     for (const r of rejection.reasons.filter((reason) => !reason.passed && reason.shadow))
       lines.push(
         `candidate ${rejection.candidate} also failed, not filtered${undeclared.has(r.check) ? " (undeclared check)" : ""}: ${r.check}: ${r.reason}`,

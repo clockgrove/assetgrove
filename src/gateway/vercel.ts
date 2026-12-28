@@ -1,3 +1,4 @@
+import { inPictureCheck } from "../picture-check.ts";
 import { z } from "zod";
 import { directedModel } from "../speech.ts";
 import type * as Ai from "ai";
@@ -131,6 +132,7 @@ const RATE_LIMIT_BACKOFF_MS = [2000, 4000, 8000, 16000];
  * the run's resume is its retry, under a reservation of its own. A quota 429 is not resent.
  */
 async function retryRateLimited<T>(call: () => Promise<T>): Promise<T> {
+  if (inPictureCheck()) return call();
   for (let attempt = 0; ; attempt++) {
     try {
       return await call();

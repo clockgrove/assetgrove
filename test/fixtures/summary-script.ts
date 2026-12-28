@@ -1,7 +1,7 @@
 /** A provider script like script.ts whose vision answer also carries a model-written summary. */
 import base from "./script.ts";
 
-const CHECKS = ["transparency", "frame-count", "identity", "perspective"];
+const CHECKS = ["background", "frame-count", "identity", "perspective"];
 
 export const SUMMARY = {
   description:

@@ -401,6 +401,8 @@ export interface TargetProfile {
 }
 
 export interface Reason {
+  /** A provider failure left this check unanswered. */
+  notMade?: true;
   words?: { read: string[] } & (
     | { status: "unreadable" }
     | {

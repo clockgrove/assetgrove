@@ -164,9 +164,9 @@ export function onionSkinSheet(
  * One frame flattened over the neutral opaque backdrop the loop preview uses, at its own size:
  * the frame as a viewer sees it, whatever a model does with transparent pixels.
  */
-export function flattenFrame(frame: Raster): Raster {
+export function flattenFrame(frame: Raster, grey = BACKDROP): Raster {
   const out = createRaster(frame.width, frame.height);
-  for (let i = 0; i < out.data.length; i += 4) out.data.set([BACKDROP, BACKDROP, BACKDROP, 255], i);
+  for (let i = 0; i < out.data.length; i += 4) out.data.set([grey, grey, grey, 255], i);
   drawFrame(out, frame, 0, 0, 1, 1);
   return out;
 }

@@ -630,7 +630,7 @@ export async function executeRun(options: {
       await recordConfirmation(plan.runDir, confirmation);
       await checkpoint?.(RUN_RECORD_FILE);
     }
-    const ok = outcome.exitCode === 0;
+    const ok = outcome.exitCode === 0 && !scope.incompleteChecks;
     // A finished run consumes its confirmation: it pays for no further run.
     if (ok && confirmation)
       await bindConfirmation(
