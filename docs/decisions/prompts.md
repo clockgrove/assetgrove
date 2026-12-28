@@ -43,11 +43,11 @@ On routes without native alpha, stills and sheets ask for a flat hex ground outs
 
 On `google/gemini-3-pro-image` we made one 1024 × 1024 still per wording per subject, without image references or a seed. Both used flat illustrated game art, standing in three-quarter view with clean contours, and palette `#fffbee #e8d5b2 #8c7666`. We replaced “on a plain background” with “Use one flat, uniform #303030 background outside the subject only, exempt from the palette. No shadow, gradient or reflected background colour on the subject.”
 
-| Subject | Plain ground returned | Requested ground returned |
-| --- | --- | --- |
-| Cream baby elephant | `#fbf8df`, face and body lost | `#303030`, intact |
-| White rabbit | `#fbf7dd`, face and body lost, cream flecks in the ears | `#313131`, intact |
-| Ivory polar bear | `#fcf6dc`, back and legs lost | `#323232`, intact |
+| Subject             | Plain ground returned                                   | Requested ground returned |
+| ------------------- | ------------------------------------------------------- | ------------------------- |
+| Cream baby elephant | `#fbf8df`, face and body lost                           | `#303030`, intact         |
+| White rabbit        | `#fbf7dd`, face and body lost, cream flecks in the ears | `#313131`, intact         |
+| Ivory polar bear    | `#fcf6dc`, back and legs lost                           | `#323232`, intact         |
 
 We compared each original with the binary matte over a contrasting colour before resizing. A clean cut-out kept the whole subject without attached ground. Plain gave **0/3** clean, with no distinct fringe on the surviving elephant and bear outlines. The hex request gave **3/3** clean with no visible charcoal tint on any edge. Edges held up in this small comparison, so we use the hex wording.
 
