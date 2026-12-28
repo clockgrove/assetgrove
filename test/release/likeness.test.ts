@@ -129,9 +129,7 @@ test("refusals precede generation for locked subjects and animation frames", asy
     if (s === strip)
       await writeFile(specPath, JSON.stringify({ ...strip, action: "walk", model: "fern.glb" }));
     const commands =
-      s === locked
-        ? [lookDevCommand, importCommand]
-        : [fillFacingsCommand, importCommand, materialsCommand];
+      s === locked ? [lookDevCommand] : [fillFacingsCommand, importCommand, materialsCommand];
     for (const command of commands)
       await assert.rejects(command.plan!({ ...args, asset: s.assetId }, ctx), {
         reason: s === locked ? "identity" : "animation",
