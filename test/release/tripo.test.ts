@@ -118,7 +118,7 @@ test("rig and retarget bodies", async () => {
     model: "v2.5-20260210",
   });
   const anim = fake({});
-  const library = defaultRoutes.clips3d.library!.biped!;
+  const library = defaultRoutes.clips3d.library!["biped"]!;
   for (const key of "idle walk run dive climb jump slash shoot hurt fall turn".split(" "))
     assert.equal(library[key]?.clip, "preset:" + key);
   await provider(anim).animateModel({

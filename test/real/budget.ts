@@ -132,10 +132,15 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
   const runLeftUsd = () => Math.max(0, settings.caps.runUsd - (spentUsd() - runStart));
   const provider = (adapter: string, script?: Script) =>
     providerOfAdapter(settings, adapter, { env, ...(script !== undefined && { script }) });
-  const begin = (forecastUsd: number, what: string, configured?: ConfiguredProvider) => {
+  const begin = (
+    forecastUsd: number,
+    what: string,
+    configured?: ConfiguredProvider,
+    capUsd = RUN_USD,
+  ) => {
     const runLedger =
       configured === undefined ? ledger : ledgerFor(ledger, configured.provider, undefined);
-    const budget = new Budget(runLeftUsd(), runLedger);
+    const budget = new Budget(Math.min(runLeftUsd(), capUsd), runLedger);
     budget.check(forecastUsd, what);
     return budget;
   };
@@ -159,11 +164,7 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
       );
     },
     caller(configured, forecastUsd, what, routes = defaultRoutes, capUsd = RUN_USD) {
-      const budget = new Budget(
-        Math.min(runLeftUsd(), capUsd),
-        ledgerFor(ledger, configured.provider, undefined),
-      );
-      budget.check(forecastUsd, what);
+      const budget = begin(forecastUsd, what, configured, capUsd);
       const caller = new Caller({
         provider: configured.provider,
         providerName: configured.id,

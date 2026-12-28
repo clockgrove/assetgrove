@@ -122,12 +122,12 @@ A `sprite-strip` needs an `edit` route; without one it exits 2 `route_unavailabl
 
 3D characters ([characters-3d.md](characters-3d.md)) call Tripo's API directly, with the key in the tripo entry's `keyEnv` (`TRIPO_API_KEY` by default). Their identity call goes through the `decisions` route. On paid credits Tripo's output is owned: `LicenseRef-tripo-paid`, plan `paid`. A call costs the task's `credits_consumed` × the entry's `usdPerCredit`; without it, the route estimate, marked `estimated`.
 
-| Operation | Model                                  | Calls                                                                              | Estimate |
-| --------- | -------------------------------------- | ---------------------------------------------------------------------------------- | -------- |
-| `model3d` | `tripo/P2-20260801` | 48 to 50,000 triangles, textured PBR | $0.50 |
-| `model3d` | `tripo/v3.5-20261108` | Larger budgets or no limit, textured PBR | $0.50 |
-| `rig3d` | `tripo/animate-rig` | Biped `v3.0-20260909`, quadruped `v2.5-20260210` | $0.25 |
-| `clips3d` | `tripo/animate-retarget` | One call per library clip | $0.10 per clip |
+| Operation | Model                    | Calls                                            | Estimate       |
+| --------- | ------------------------ | ------------------------------------------------ | -------------- |
+| `model3d` | `tripo/P2-20260801`      | 48 to 50,000 triangles, textured PBR             | $0.50          |
+| `model3d` | `tripo/v3.5-20261108`    | Larger budgets or no limit, textured PBR         | $0.50          |
+| `rig3d`   | `tripo/animate-rig`      | Biped `v3.0-20260909`, quadruped `v2.5-20260210` | $0.25          |
+| `clips3d` | `tripo/animate-retarget` | One call per library clip                        | $0.10 per clip |
 
 An explicit model in settings wins. Standard texture on v3.5 costs 40 credits. P2 keeps its provisional ceiling until a live measurement. Tripo accepts up to 2,000,000 faces on v3.5 and 100,000 for rigging. Uploads use PNG or JPEG. Task files expire after seven days. Make the model again if they expire.
 

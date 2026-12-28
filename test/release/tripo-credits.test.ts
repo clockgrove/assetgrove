@@ -335,10 +335,12 @@ test("Tripo generation selects the planned model at the triangle boundary and re
       budget,
       routes: { ...defaultRoutes, model3d: route },
     });
-    await caller.model3d("model3d", "robot", [view], undefined, triangles);
+    await withRunScope({ clearance }, () =>
+      caller.model3d("model3d", "robot", [view], undefined, triangles),
+    );
     assert.equal(caller.records[0]?.model, "tripo/" + expected);
     assert.equal(
-      (fixture.calls.findLast((c) => c.url.includes("/generation/"))?.body as { model: string })
+      (fixture.calls.findLast((c) => c.url.includes("/generation/"))!.body as { model: string })
         .model,
       expected,
     );
@@ -358,7 +360,9 @@ test("retired Tripo settings fail while loading either override section", () => 
 test("Tripo reserves per clip and settles the batch at consumed credits", async (t) => {
   const { caller, budget } = setup({ usdPerCredit: 0.01, credits: [17] });
   const reserve = t.mock.method(budget, "reserve");
-  await caller.clips3d("clips3d", "rig", ["preset:idle", "preset:walk"]);
+  await withRunScope({ clearance }, () =>
+    caller.clips3d("clips3d", "rig", ["preset:idle", "preset:walk"]),
+  );
   assert.equal(reserve.mock.calls[0]?.arguments[0], 0.2);
   assert.equal(budget.spentUsd, 0.17);
   assert.equal(defaultRoutes.model3d.estimatedCostUsd, 0.5);
