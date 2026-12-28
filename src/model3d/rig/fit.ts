@@ -4,6 +4,7 @@
  * the mesh around it, and the mesh is skinned with smooth weights.
  */
 import { InputError } from "../../errors.ts";
+import { largest, smallest } from "../../extremes.ts";
 import type { Glb } from "../glb.ts";
 import { posedPrimitives } from "../scene.ts";
 import { interiorFit } from "./interior.ts";
@@ -460,8 +461,8 @@ export function soles(skeleton: Skeleton, mesh: BakedMesh, skin: SkinWeights): n
     dominant.sort((a, b) => mesh.facing[a * 3 + 1]! - mesh.facing[b * 3 + 1]! || a - b);
     const forward = footForward(skeleton, ankle, toe);
     const along = dominant.map((v) => dot(vertex(mesh, v), forward));
-    const lo = Math.min(...along);
-    const span = Math.max(...along) - lo;
+    const lo = smallest(along);
+    const span = largest(along) - lo;
     const bins: number[][] = Array.from({ length: SOLE_BINS }, () => []);
     dominant.forEach((v, i) => {
       const b =
@@ -490,12 +491,12 @@ export function soleEnds(
     if (!foot.plantigrade || sole.length === 0) return { heel: [], toe: [], restRise: 0 };
     const forward = footForward(skeleton, foot.chain[2], foot.chain[3]);
     const along = sole.map((v) => dot(vertex(mesh, v), forward));
-    const lo = Math.min(...along);
-    const hi = Math.max(...along);
+    const lo = smallest(along);
+    const hi = largest(along);
     const cut = (hi - lo) * SOLE_END_SHARE;
     const heel = sole.filter((_, i) => along[i]! <= lo + cut);
     const toe = sole.filter((_, i) => along[i]! >= hi - cut);
-    const lowest = (vs: number[]) => Math.min(...vs.map((v) => mesh.facing[v * 3 + 1]!));
+    const lowest = (vs: number[]) => smallest(vs.map((v) => mesh.facing[v * 3 + 1]!));
     return { heel, toe, restRise: heel.length && toe.length ? lowest(heel) - lowest(toe) : 0 };
   });
 }

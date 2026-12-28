@@ -11,6 +11,7 @@ import {
   toHex,
 } from "./image/raster.ts";
 import type { Raster } from "./image/raster.ts";
+import { smallest } from "./extremes.ts";
 import { matteFigure } from "./sheet/matte.ts";
 import { wholeImageFigure } from "./sheet/slice.ts";
 import type { ResolvedStyle } from "./style.ts";
@@ -169,7 +170,7 @@ export function overContrast(cutout: Raster): { image: Raster; colour: string } 
   let best = -1;
   for (const hex of CONTRAST_COLOURS) {
     const c = parseHex(hex);
-    const nearest = Math.min(Infinity, ...colours.map((o) => distance(o, c)));
+    const nearest = smallest(colours.map((o) => distance(o, c)));
     if (nearest > best) {
       best = nearest;
       colour = hex;

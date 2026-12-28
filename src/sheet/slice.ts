@@ -4,6 +4,7 @@
  * figure's mask.
  */
 import { InputError } from "../errors.ts";
+import { largest } from "../extremes.ts";
 import type { Raster } from "../image/raster.ts";
 import type { Box, Point, Rgb, Size, Transform } from "../types.ts";
 import type { BlobVerdict, SliceOptions, SliceResult, SlicedFigure } from "./types.ts";
@@ -282,8 +283,8 @@ function centre(b: Box): Point {
  */
 function figureCutoff(components: Component[], labelFraction: number): number {
   const areas = components.map((c) => c.pixels.length).sort((a, b) => b - a);
-  const largest = areas[0] ?? 0;
-  const candidates = areas.filter((a) => a >= labelFraction * largest);
+  const top = areas[0] ?? 0;
+  const candidates = areas.filter((a) => a >= labelFraction * top);
   let cutoff = candidates[candidates.length - 1] ?? 0;
   let bestRatio = SIZE_DROP;
   for (let i = 0; i + 1 < candidates.length; i++) {
@@ -655,8 +656,11 @@ function sliceGivenGrid(ctx: Context, grid: GridSpec): Sliced {
     const { figures: big, merged } = assign(parts, cellCutoff, ctx.verdicts, "cell");
     const main = big.sort((a, b) => b.pixels.length - a.pixels.length)[0];
     if (!main) {
-      const largest = Math.max(0, ...parts.map((p) => p.pixels.length));
-      empty.set(cellKey(row, column), emptyReason(largest, cellCutoff, tolerance));
+      const most = largest(
+        parts.map((p) => p.pixels.length),
+        0,
+      );
+      empty.set(cellKey(row, column), emptyReason(most, cellCutoff, tolerance));
       continue;
     }
     // Anything else in the cell that is figure-sized is dropped, as another figure is not ours.
@@ -726,8 +730,11 @@ function sliceDetectedGrid(ctx: Context, grid: GridSpec): Sliced {
         const at = cellOf(c.box);
         return at.row === row && at.column === column;
       });
-      const largest = Math.max(0, ...inCell.map((c) => c.pixels.length));
-      empty.set(cellKey(row, column), emptyReason(largest, cutoff, tolerance));
+      const most = largest(
+        inCell.map((c) => c.pixels.length),
+        0,
+      );
+      empty.set(cellKey(row, column), emptyReason(most, cutoff, tolerance));
     }
   }
   return { mode: "grid", grid, background: sheetBg.colour, figures, empty };
@@ -1038,13 +1045,21 @@ export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): Ambig
     // As sliceGivenGrid decides: one cutoff over every cell's parts, figure boxes per cell.
     const all = cells.flat();
     const cutoff = figureCutoff(all, ctx.labelFraction);
-    const least = ctx.labelFraction * Math.max(0, ...all.map((p) => p.pixels.length));
+    const least =
+      ctx.labelFraction *
+      largest(
+        all.map((p) => p.pixels.length),
+        0,
+      );
     figures = all.filter((c) => c.pixels.length >= cutoff);
     candidates = cells.flatMap((parts) => ambiguousIn(parts, cutoff, least));
   } else {
     figures = sheetFigures(ctx);
-    const largest = Math.max(0, ...ctx.sheetComponents.map((p) => p.pixels.length));
-    candidates = ambiguousIn(ctx.sheetComponents, ctx.cutoff, ctx.labelFraction * largest);
+    const most = largest(
+      ctx.sheetComponents.map((p) => p.pixels.length),
+      0,
+    );
+    candidates = ambiguousIn(ctx.sheetComponents, ctx.cutoff, ctx.labelFraction * most);
     if (!options.components) grid = detectGrid(sheet, figures);
   }
   if (candidates.length === 0) return [];
@@ -1095,7 +1110,10 @@ export function ambiguousBlobs(sheet: Raster, options: SliceOptions = {}): Ambig
       box,
       area: members.reduce((sum, m) => sum + m.pixels.length, 0),
       crop,
-      figureArea: Math.max(0, ...figures.map((f) => f.pixels.length)),
+      figureArea: largest(
+        figures.map((f) => f.pixels.length),
+        0,
+      ),
     };
   });
   return blobs.sort((a, b) => b.area - a.area || a.box.y - b.box.y || a.box.x - b.box.x);
