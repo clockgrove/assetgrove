@@ -179,8 +179,8 @@
 | `fix-scale`          | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `compiler`           | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `material-qa`        | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
-| `model3d`            | `tripo`             | `tripo/P2-20260801`                  | call            | 0.5      |         |           |            | 0.5         |               |          | 2026-12-27 |
-| `model3d`            | `tripo`             | `tripo/v3.5-20261108`                | call            | 0.5      |         |           |            | 0.5         |               |          | 2026-12-27 |
+| `model3d`            | `tripo`             | `tripo/v3.1-20260211`                | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
+| `model3d`            | `tripo`             | `tripo/v3.5-20261108`                | call            | 0.4      |         |           |            | 0.4         |               |          | 2026-12-27 |
 | `rig3d`              | `tripo`             | `tripo/animate-rig`                  | call            | 0.25     |         |           |            | 0.25        |               |          | 2026-12-27 |
 | `clips3d`            | `tripo`             | `tripo/animate-retarget`             | clip            | 0.1      |         |           |            | 0.1         |               |          | 2026-12-27 |
 | `audio`              | `stability`         | `stable-audio-2.5`                   | generation      | 0.08     |         |           |            | 0.08        |               |          | 2026-11-18 |

@@ -1,4 +1,10 @@
-import { TRIPO_GAME, TRIPO_STANDARD, TRIPO_GAME_LIMIT, TRIPO_RIG } from "./tripo-models.ts";
+import {
+  TRIPO_GAME,
+  TRIPO_P2,
+  TRIPO_STANDARD,
+  TRIPO_GAME_LIMIT,
+  TRIPO_RIG,
+} from "./tripo-models.ts";
 import { decodeAs } from "../image/decode.ts";
 import { encodePng } from "../image/raster.ts";
 import { LocalJobRefusal, ProviderError, retryAfterMs } from "../errors.ts";
@@ -28,7 +34,7 @@ export const TRIPO_BASE_URL = "https://openapi.tripo3d.ai/v3";
  * the signed links carry no key. Tripo documents no list; a download from a host not named here
  * fails naming its host, which then goes here.
  */
-export const TRIPO_DOWNLOAD_HOSTS: readonly string[] = ["tripo-data.rg1.data.tripo3d.com"];
+export const TRIPO_DOWNLOAD_HOSTS: readonly string[] = ["openapi-dl.data.tripo3d.com"];
 const FILE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -243,9 +249,12 @@ export class TripoProvider implements GenerationProvider {
           ? TRIPO_GAME
           : TRIPO_STANDARD
         : request.model.replace(/^tripo\//, ""));
+    const lowPoly = model === TRIPO_GAME && limit !== undefined && limit <= TRIPO_GAME_LIMIT;
     if (
       limit !== undefined &&
-      ((model === TRIPO_GAME && (limit < 48 || limit > TRIPO_GAME_LIMIT)) ||
+      ((lowPoly && limit < 500) ||
+        (model === TRIPO_P2 && (limit < 48 || limit > 50000)) ||
+        (model === TRIPO_GAME && limit > 1500000) ||
         (model === TRIPO_STANDARD && limit > 2000000))
     )
       throw new LocalJobRefusal(
@@ -258,6 +267,7 @@ export class TripoProvider implements GenerationProvider {
       ...(request.seed !== undefined && { model_seed: request.seed }),
       // Tripo's faces are triangles unless `quad` is set; without a limit it returns ~400K.
       ...(request.maxTriangles !== undefined && { face_limit: request.maxTriangles }),
+      ...(lowPoly && { smart_low_poly: true }),
     };
     if (multi) {
       const inputs: Json[] = [];
