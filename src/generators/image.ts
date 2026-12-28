@@ -47,6 +47,7 @@ import {
   frameGrid,
   bibleInputPaths,
   loadBibleInputs,
+  groundLine,
   withNote,
   loadReference,
   sha256,
@@ -73,6 +74,7 @@ import { requireInsideProject } from "../bible.ts";
 import { pixelRendering, resolveStyle } from "../style.ts";
 import type { ResolvedStyle } from "../style.ts";
 import type { TransformStep } from "../transform/types.ts";
+import { groundColour } from "../image/ground.ts";
 import { nativeAlphaRoute } from "../image-output.ts";
 import { CUTOUT_OPERATION, LANDMARK_OPERATION } from "../routes.ts";
 import type { Routes } from "../routes.ts";
@@ -736,11 +738,13 @@ function onCanvas(art: Raster): Raster {
 }
 
 /** The refinement prompt: the same sprite, redrawn with `times` as many pixels across and down. */
-function refinePrompt(subject: string, art: Raster, times: number): string {
+function refinePrompt(subject: string, art: Raster, times: number, ground?: string): string {
   return [
     `Redraw this pixel art sprite of ${subject} as a higher-resolution pixel art version.`,
     `It is ${art.height} pixels tall now; draw it about ${art.height * times} smaller pixels tall, ${times} times as many pixels across and down, with more detail in every part.`,
-    "Keep the same subject, design, colours, dark outline and pose, whole and centred on a plain white background.",
+    ground
+      ? `Keep the same subject, design, colours, dark outline and pose, whole and centred. ${groundLine(ground)}`
+      : "Keep the same subject, design, colours, dark outline and pose, whole and centred on a plain white background.",
     "Every pixel is one crisp square block, all the same size; no smoothing, blur or anti-aliasing.",
   ].join("\n");
 }
@@ -805,6 +809,8 @@ export const stillGenerator: Generator = {
       ...(composition !== undefined && { composition }),
       ...(whole !== undefined && { fullFrame: true }),
     };
+    if (whole === undefined && !nativeAlphaRoute(ctx.call.route("still")))
+      inputs.ground = await groundColour(ctx.bible.palette, inputs.subject);
     const refs = stillReferences(inputs);
     const flat = withNote(buildStillPrompt(ctx.spec, ctx.bible, grid, inputs), ctx.note);
     // A cut-out still asks a route that draws transparency for it; a full frame is opaque.
@@ -830,7 +836,7 @@ export const stillGenerator: Generator = {
         3,
         Math.max(2, Math.ceil(((grid.artHeight ?? 0) * 1.25) / art.height)),
       );
-      const again = refinePrompt(subjectOf(ctx.spec), art, times);
+      const again = refinePrompt(subjectOf(ctx.spec), art, times, inputs.ground);
       const coarse = pngReference(onCanvas(art), "pixel art sprite to redraw finer", "coarse.png");
       raster = asRaster(
         await collectCalls(stills, () =>

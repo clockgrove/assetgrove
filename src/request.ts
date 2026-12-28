@@ -169,6 +169,8 @@ export interface BibleInputs {
   composition?: LoadedComposition;
   /** A full-frame still: asked as a whole opaque scene, edge to edge. */
   fullFrame?: boolean;
+  /** Flat ground requested only when the cut-out route lacks native alpha. */
+  ground?: string;
 }
 
 /** The references a still sends, in order: subject, composition (when given), perspective, palette. */
@@ -330,6 +332,10 @@ function lettering(spec: AssetSpec): string[] {
     : [];
 }
 
+export function groundLine(hex: string): string {
+  return `Use one flat, uniform ${hex} background outside the subject only, exempt from the palette. No shadow, gradient or reflected background colour on the subject.`;
+}
+
 /** The key pose (or a still): a text-and-reference generation. */
 export function buildStillPrompt(
   spec: AssetSpec,
@@ -366,6 +372,7 @@ export function buildStillPrompt(
       ? [`Composition reference: ${compositionInstruction(refs.composition)}`]
       : []),
     ...styleLines(spec, bible),
+    ...(refs.ground ? [groundLine(refs.ground)] : []),
   ].join("\n");
 }
 
@@ -511,7 +518,11 @@ export function stillLayout(
           ? [COMPOSITION_FRAME_LINE]
           : refs.fullFrame === true
             ? []
-            : ["One whole subject, uncropped and centred, on a plain background."]),
+            : [
+                refs.ground
+                  ? "One whole subject, uncropped and centred."
+                  : "One whole subject, uncropped and centred, on a plain background.",
+              ]),
         ...(refs.fullFrame === true ? [FULL_FRAME_LINE] : []),
         ...(grid.unsized === true
           ? []
@@ -521,6 +532,7 @@ export function stillLayout(
         // The palette restated beside the subject: Nano Banana 3 drew the subject's own
         // colours when the palette was named only in the look text before the images.
         `Colour it only in the palette's colours (${bible.palette.join(", ")}), even where the subject's real colours differ.`,
+        ...(refs.ground ? [groundLine(refs.ground)] : []),
       ].join("\n"),
       note,
     ),

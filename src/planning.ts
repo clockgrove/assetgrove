@@ -34,11 +34,14 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { loadProfile, readJson } from "./inputs.ts";
 import { localMarkOf, localSends } from "./local-use.ts";
 import type { RefusedLocalImage } from "./local-use.ts";
+import { nativeAlphaRoute } from "./image-output.ts";
+import { groundColour } from "./image/ground.ts";
 import { CONCEPT_IDENTITY } from "./qa.ts";
 import {
   CONCEPT_DIRECTION,
   checkLikeness,
   frameGrid,
+  groundLine,
   loadReference,
   paletteSwatch,
   sha256,
@@ -430,6 +433,7 @@ interface Prepared {
   identity?: PlanIdentity;
   identityCheck?: PlanIdentityCheck;
   canonical: string;
+  generationDirectives: string;
   negative: string;
   rendered: string;
   compilerRequest: string;
@@ -651,7 +655,18 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     }),
     family: familyOf(generationRoute.model),
   };
-  const rendered = templateBody.replace(/\{\{\s*(\w+)\s*\}\}/g, (_all, key: string) => {
+  const ground =
+    strip || nativeAlphaRoute(generationRoute)
+      ? undefined
+      : await groundColour(
+          palette,
+          loaded.references.filter(
+            ({ role }) => role.startsWith("identity:") || role.startsWith("key-pose:"),
+          ),
+        );
+  // Remove the stock clause before interpolation so brief and constitution text stay intact.
+  const body = ground ? templateBody.replace(", on a plain background", "") : templateBody;
+  const rendered = body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_all, key: string) => {
     if (!(key in fields)) throw new InputError(`unknown prompt template field ${key}`);
     return fields[key] as string;
   });
@@ -763,6 +778,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
     ...(loaded.identity && { identity: loaded.identity }),
     ...(identityCheck && { identityCheck }),
     canonical,
+    generationDirectives: ground ? `${canonical}\n${groundLine(ground)}` : canonical,
     negative,
     rendered,
     compilerRequest,
@@ -1203,7 +1219,7 @@ export async function createPlan(options: CreatePlanOptions): Promise<CreatedPla
  */
 function planPrompts(p: Prepared, output: CompilerRecord["output"]): PlanPrompts {
   const frameCount = p.postprocess.frameCount;
-  const prompt = `${output.prompt}\n${p.canonical}`;
+  const prompt = `${output.prompt}\n${p.generationDirectives}`;
   const negativePrompt = `${output.negativePrompt}\n${p.negative}`;
   const generationPrompt = `${prompt}\nNegative prompt:\n${negativePrompt}`;
   const images = Array.from({ length: frameCount }, (_, i) =>
@@ -1238,7 +1254,7 @@ function before(text: string, suffix: string): string | undefined {
  */
 function compiledParts(prompts: PlanPrompts, p: Prepared): PromptPart[] {
   const split = (q: PlanPrompts) => {
-    const tail = `\n${p.canonical}\nNegative prompt:\n${q.negative}`;
+    const tail = `\n${p.generationDirectives}\nNegative prompt:\n${q.negative}`;
     return {
       negative: before(q.negative, `\n${p.negative}`),
       prompt: before(q.generation, tail),
