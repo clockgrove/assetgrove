@@ -35,6 +35,27 @@ export interface FailureFacts {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+// Fetch wraps transport failures in TypeError, and an SDK can wrap that error again.
+// Keep only the classification. Causes can contain private request details.
+const timeoutCodes = new Set([
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ETIMEDOUT",
+]);
+
+export function isTransportTimeout(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  while (isRecord(error) && !seen.has(error)) {
+    seen.add(error);
+    const code = error["code"];
+    if (error["name"] === "TimeoutError" || (typeof code === "string" && timeoutCodes.has(code)))
+      return true;
+    error = error["cause"];
+  }
+  return false;
+}
+
 /** The facts of a thrown SDK error: message, status (`statusCode`/`status`) and provider code. */
 export function failureFacts(error: unknown): FailureFacts {
   // The AI SDK's RetryError wraps the last attempt's error, which holds the status and code.
@@ -48,11 +69,11 @@ export function failureFacts(error: unknown): FailureFacts {
   const data = isRecord(e["data"]) ? e["data"] : undefined;
   const inner = data && isRecord(data["error"]) ? data["error"] : undefined;
   const code = [
+    isTransportTimeout(error) ? "timeout" : undefined,
     e["type"],
     inner?.["code"],
     inner?.["type"],
     e["code"],
-    e["name"] === "TimeoutError" ? "timeout" : undefined,
   ].find((c): c is string => typeof c === "string" && c !== "" && !c.startsWith("ERR_"));
   let message = error instanceof Error ? error.message : String(e["message"] ?? "request failed");
   // A message that repeats the raw response body would carry whatever the body holds.

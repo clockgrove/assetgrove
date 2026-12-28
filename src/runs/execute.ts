@@ -590,7 +590,7 @@ export async function executeRun(options: {
     const journal = new Journal(plan.runDir, runId);
     const scope: RunScope = {
       journal,
-      ...(picked && { picked }),
+      ...(previous && { previousPick }),
       ...(checkpoint && { checkpoint }),
       onCall: progress.onCall,
       ...(ctx.signal !== undefined && { signal: ctx.signal }),

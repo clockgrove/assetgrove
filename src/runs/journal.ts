@@ -376,8 +376,8 @@ export interface Clearance {
 export interface RunScope {
   /** Reuse answered calls on resume, but never cache a partial verdict as finished. */
   incompleteChecks?: boolean;
-  /** A human pick made on an earlier attempt of this same run. */
-  picked?: import("../loop.ts").RunRecord["picked"];
+  /** A resumed command can replace multiple run records under a single journal. */
+  previousPick?: (path: string, runId: string) => Promise<import("../loop.ts").RunRecord["picked"]>;
   /** The run's journal; absent for a confirmed spend outside a run directory. */
   journal?: Journal;
   checkpoint?: (record: string, runDir?: string) => Promise<void>;

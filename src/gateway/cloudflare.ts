@@ -12,7 +12,7 @@ import {
   generateImage,
   generateVideo,
 } from "./cloudflare-media.ts";
-import { failureFacts, providerFailure } from "./failure.ts";
+import { failureFacts, isTransportTimeout, providerFailure } from "./failure.ts";
 import type {
   AudioRequest,
   SpeechRequest,
@@ -91,8 +91,8 @@ export type CloudflareRun = (
 function catalogFailure(error: unknown, preflight = false): ProviderError {
   const response = error instanceof Response ? error : undefined;
   const timeout =
-    error instanceof Error &&
-    (error.name === "TimeoutError" || /timed? ?out|ETIMEDOUT/i.test(error.message));
+    isTransportTimeout(error) ||
+    (error instanceof Error && /timed? ?out|ETIMEDOUT/i.test(error.message));
   const delay = response && failureFacts(response).retryAfterMs;
   return new ProviderError("cloudflare: catalog request failed", {
     ...(timeout && { providerCode: "timeout" }),

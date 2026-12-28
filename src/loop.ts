@@ -913,13 +913,17 @@ export function candidateCredits(calls: Array<{ credits?: number | null; costSou
 }
 
 export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
+  const path = join(runDir, RUN_FILE);
   const scope = currentRunScope();
-  if (scope?.picked && scope.journal?.runId === run.runId && !run.picked) run.picked = scope.picked;
+  if (!run.picked && scope?.previousPick) {
+    const picked = await scope.previousPick(path, run.runId);
+    if (picked) run.picked = picked;
+  }
   // JSON drops the profile's target mark, so the record keeps it beside `profileDir`.
   const target = run.target ?? targetOf(run.profile);
   const record = target === undefined ? run : { ...run, target };
-  await writeFile(join(runDir, RUN_FILE), `${JSON.stringify(record, null, 2)}\n`);
-  await currentRunScope()?.checkpoint?.(RUN_FILE, runDir);
+  await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
+  await scope?.checkpoint?.(RUN_FILE, runDir);
 }
 
 export async function readRun(runDir: string): Promise<RunRecord> {
