@@ -6,6 +6,15 @@ import { LicenseError } from "./license.ts";
 import { redact } from "./redact.ts";
 import type { CallRecord } from "./types.ts";
 
+/** Carry the failing step across a generator boundary without putting the cause in the answer. */
+export class CandidateStepError extends Error {
+  readonly step: string;
+  constructor(step: string, message: string, cause: unknown) {
+    super(message, { cause });
+    this.step = step;
+  }
+}
+
 export interface CandidateCrash {
   candidate: number;
   step: string;
@@ -42,7 +51,7 @@ export async function recordCrash(
     cause = cause instanceof Error ? cause.cause : undefined;
   }
   await writeFile(join(dir, file), redact(frames.join("\nCaused by: ") + "\n"));
-  return { candidate, step: redact(step), file };
+  return { candidate, step: redact(error instanceof CandidateStepError ? error.step : step), file };
 }
 
 export function crashMessage(crash: CandidateCrash): string {

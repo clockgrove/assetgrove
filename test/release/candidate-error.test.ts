@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
+import { stillGenerator } from "../../src/generators/image.ts";
 import { Caller } from "../../src/calls.ts";
 import { PNG } from "pngjs";
 import { ScriptedProvider } from "../../src/gateway/scripted.ts";
@@ -66,12 +67,36 @@ async function crash(t: TestContext, args: string[]) {
 test("stage keeps a redacted crash stack and reuses the paid image on retry", async (t) => {
   const args = await still();
   const { images, doc } = await crash(t, args);
-  assert.equal(doc.crashes[0].step, "still image processing and QA");
+  assert.equal(doc.crashes[0].step, "still image decoding");
   assert.ok(doc.error.message.includes(doc.crashes[0].step));
   const retry = await cli(args);
   assert.equal(retry.code, 0, retry.stdout + retry.stderr);
   assert.equal(JSON.parse(retry.stdout).runDir, doc.runDir);
   assert.equal(images.mock.callCount(), 1);
+});
+
+test("stage names the exact check that crashed on every candidate", async (t) => {
+  const args = await still();
+  args[args.indexOf("--candidates") + 1] = "2";
+  const checks = stillGenerator.checks!;
+  checks.push({
+    name: "synthetic-check",
+    mode: "exact",
+    run() {
+      throw new RangeError("synthetic failure");
+    },
+  });
+  t.after(() => {
+    checks.pop();
+  });
+  const result = await cli(args);
+  const doc = JSON.parse(result.stdout);
+  assert.equal(doc.error?.code, "candidate_error", result.stdout);
+  assert.deepEqual(
+    doc.crashes.map((c: { step: string }) => c.step),
+    ["synthetic-check check", "synthetic-check check"],
+  );
+  assert.ok(doc.error.message.includes("synthetic-check"));
 });
 
 test("a failed vision call after an image still exits 4", async (t) => {
