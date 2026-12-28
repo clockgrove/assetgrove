@@ -203,8 +203,8 @@ importers:
         specifier: 1.3.1
         version: 1.3.1
       '@clockgrove/grovestore':
-        specifier: ^1.3.0
-        version: 1.3.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/credential-provider-ini@3.974.2)(@aws-sdk/credential-provider-node@3.973.2)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)(ai@7.1.16(zod@4.6.7))(zod@4.6.7)
+        specifier: ^1.3.11
+        version: 1.3.11(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/credential-provider-ini@3.974.2)(@aws-sdk/credential-provider-node@3.973.2)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)(ai@7.1.16(zod@4.6.7))(zod@4.6.7)
       '@contentauth/c2pa-wasm':
         specifier: 0.15.5
         version: 0.15.5
@@ -360,8 +360,8 @@ importers:
         specifier: 2.6.11
         version: 2.6.11
       '@clockgrove/groveconvert':
-        specifier: 1.10.6
-        version: 1.10.6(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(libheif-js@1.23.7)(sherpa-onnx-node@2.0.4)
+        specifier: 1.11.1
+        version: 1.11.1(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(libheif-js@1.23.7)(sherpa-onnx-node@2.0.4)
       '@elevenlabs/elevenlabs-js':
         specifier: 2.85.0
         version: 2.85.0
@@ -770,8 +770,8 @@ packages:
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
 
-  '@clockgrove/groveconvert@1.10.6':
-    resolution: {integrity: sha512-9Enbr0cudUJSM+kG/S7BkXG9Q1m6AfuJNkmvVGS8HIs3wRUa+TnG11/+LyTnCnQ1/RiuTePGMkJDKvxHkamkBg==}
+  '@clockgrove/groveconvert@1.11.1':
+    resolution: {integrity: sha512-eaXJQ5/hPuP7xKDluG4EwEOd22GADVis5xRB/xIx+1IjQgJ2hsTlV5dVs4Vq9ie31eQ4S8kPNwd2sf+7LiQ9TQ==}
     engines: {node: '>=26'}
     hasBin: true
     peerDependencies:
@@ -810,8 +810,8 @@ packages:
       sherpa-onnx-node:
         optional: true
 
-  '@clockgrove/grovestore@1.3.0':
-    resolution: {integrity: sha512-/6Hq8MZ9KcgawqjbS64bDxe6cTBlj5E/flk64DqnRPWR+xCokp5fCvgPuXrOnDbAl634cwbQAsU48918jAE+QA==}
+  '@clockgrove/grovestore@1.3.11':
+    resolution: {integrity: sha512-PmfANEpzuebFg33w4/uBBUf65YrNA1SPgZLPYUc6uYJ9KVWq80ISTjXrBJvYvgEwL7oD9rZG61g85gLfi9yhOw==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -1237,9 +1237,6 @@ packages:
   '@tokenizer/inflate@0.6.1':
     resolution: {integrity: sha512-EuqSyHdOXN61cc5/rsW6uUn1TJZJGZr56jlkUbsLwVJ6uHgvwQyFkYfOCf+zzPFAYjftPk1WeJnEhpLVvzbm1A==}
     engines: {node: '>=18'}
-
-  '@tokenizer/token@0.3.0':
-    resolution: {integrity: sha512-OvjF+z51L3ov0OyAU0duzsYuvO01PH7x4t6DJx+guahgTnBHkhJdG7soQeTSFLWN3efnHyibZ4Z8l2EuWwJN3A==}
 
   '@tokenizer/token@1.0.0':
     resolution: {integrity: sha512-Tjk9lFJpKHumVDx+AnOG4JZcdIiD2gbuJxDxaaS+5RJc3uM7vlxrH8UxTMehO1wg6JARkcohRqaECQ3vyw39gw==}
@@ -2023,8 +2020,8 @@ packages:
   qoa-format@1.0.1:
     resolution: {integrity: sha512-dMB0Z6XQjdpz/Cw4Rf6RiBpQvUSPCfYlQMWvmuWlWkAT7nDQD29cVZ1SwDUB6DYJSitHENwbt90lqfI+7bvMcw==}
 
-  read-excel-file@9.3.29:
-    resolution: {integrity: sha512-0O8CPvdx5UpuDTvIu8R377i0YKVlcY9t/WEifi5N4pD39GPm6JbIZ6Z0JhthUIrfiz4YbRxyIRA11ihIPw7mvQ==}
+  read-excel-file@9.3.30:
+    resolution: {integrity: sha512-F+4kZcf8AxMAPWRbs3KmoEXhch0ZcLZxhmqdxYdalZtGDW59Al5LA6CCHvds04HdNEf8mOsyeBBpPdIxN4UuDw==}
     engines: {node: '>=18'}
 
   readable-stream@3.6.2:
@@ -2162,10 +2159,6 @@ packages:
     resolution: {integrity: sha512-M9+KEyE6C2nXT1agktpH7wSzNVm1YpevmIJh7ZaKd6bSJ5x/uQ6sYMi1sv/cnv1yrIbKdu4SkGun5z1DN2HFnA==}
     engines: {node: '>=20.0.0'}
     hasBin: true
-
-  token-types@6.2.0:
-    resolution: {integrity: sha512-s9euYHM//T3loJtbNUYdbAzsMlvKBeRS+XCLFy+UGosMQH19Hwjap5k19i4PPAEJJBsVIpMpVTxl4fIqCuNfUg==}
-    engines: {node: '>=14.16'}
 
   token-types@6.2.1:
     resolution: {integrity: sha512-FxXI5//am2o0yQYSKpBU+suNWz6sQOL4Mtx8joVCQ506nnf8V/S/l+9iSH2FwDLK4EyHHf0eVv6U3P6okpKWdw==}
@@ -2716,7 +2709,7 @@ snapshots:
 
   '@borewit/text-codec@0.2.3': {}
 
-  '@clockgrove/groveconvert@1.10.6(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(libheif-js@1.23.7)(sherpa-onnx-node@2.0.4)':
+  '@clockgrove/groveconvert@1.11.1(@ai-sdk/openai-compatible@3.0.110(zod@4.6.7))(ai@7.1.16(zod@4.6.7))(libheif-js@1.23.7)(sherpa-onnx-node@2.0.4)':
     dependencies:
       '@firecrawl/anydoc-wasm': 0.2.5
       '@firecrawl/pdf-inspector-wasm': 1.27.2
@@ -2745,7 +2738,7 @@ snapshots:
       micromark-util-types: 2.0.3
       papaparse: 5.7.2
       postal-mime: 4.2.1
-      read-excel-file: 9.3.29
+      read-excel-file: 9.3.30
       rtf-stream-parser: 4.0.0
       saxen: 12.1.0
       semver: 7.8.6
@@ -2758,7 +2751,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@clockgrove/grovestore@1.3.0(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/credential-provider-ini@3.974.2)(@aws-sdk/credential-provider-node@3.973.2)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)(ai@7.1.16(zod@4.6.7))(zod@4.6.7)':
+  '@clockgrove/grovestore@1.3.11(@aws-sdk/client-s3@3.1194.0)(@aws-sdk/credential-provider-ini@3.974.2)(@aws-sdk/credential-provider-node@3.973.2)(@aws-sdk/lib-storage@3.1194.0)(@aws-sdk/s3-request-presigner@3.1194.0)(ai@7.1.16(zod@4.6.7))(zod@4.6.7)':
     optionalDependencies:
       '@aws-sdk/client-s3': 3.1194.0
       '@aws-sdk/credential-provider-ini': 3.974.2
@@ -3059,11 +3052,9 @@ snapshots:
     dependencies:
       debug: 4.4.3
       strtok3: 10.10.1
-      token-types: 6.2.0
+      token-types: 6.2.1
     transitivePeerDependencies:
       - supports-color
-
-  '@tokenizer/token@0.3.0': {}
 
   '@tokenizer/token@1.0.0': {}
 
@@ -3404,7 +3395,7 @@ snapshots:
     dependencies:
       '@tokenizer/inflate': 0.6.1
       strtok3: 10.10.1
-      token-types: 6.2.0
+      token-types: 6.2.1
       uint8array-extras: 1.6.0
     transitivePeerDependencies:
       - supports-color
@@ -4025,7 +4016,7 @@ snapshots:
     dependencies:
       '@thi.ng/bitstream': 2.4.55
 
-  read-excel-file@9.3.29:
+  read-excel-file@9.3.30:
     dependencies:
       fflate: 0.8.4
       saxen: 12.1.0
@@ -4144,12 +4135,6 @@ snapshots:
   tinyexec@1.5.1: {}
 
   to-words@7.7.5: {}
-
-  token-types@6.2.0:
-    dependencies:
-      '@borewit/text-codec': 0.2.3
-      '@tokenizer/token': 0.3.0
-      ieee754: 1.2.1
 
   token-types@6.2.1:
     dependencies:
