@@ -29,6 +29,39 @@ styleReferences:
 - a library asset that is not `approved` or not an image;
 - a third-party asset whose supplier terms do not say `reference: yes` ([supplier terms](sheet-import.md#supplier-terms)).
 
+## Example: an icon set in one craft
+
+Name the craft, not a mood. "Hand-made" can mean anything; a woodblock print has a key block, a few flat inks and paper showing through. These lines go in the front matter of `BIBLE.md`, with `ink` a colour in `tokens.palette`:
+
+```yaml
+axes:
+  rendering: flat-cartoon
+  realism: a hand-pulled woodblock print by one craftsperson, not digital, not a 3D render
+  proportions: one simple object with slightly lopsided, handmade shapes
+  outline: { weight: bold, colour: "{ink}" }
+  shading: flat
+  detailDensity: low
+  texture: uneven key block with knife-cut edges, a few flat inks slightly out of register, wood grain through the ink, patchy coverage, no gradients, no gloss
+  lightingKey: none, flat ink
+anchors:
+  positive:
+    - { path: anchors/print-lantern.png, role: style }
+    - { path: anchors/print-boat.png, role: style }
+    - { path: anchors/print-owl.png, role: style }
+  negative: []
+styleReferences:
+  - { anchor: anchors/print-lantern.png, rights: own }
+  - { anchor: anchors/print-boat.png, rights: own }
+  - { anchor: anchors/print-owl.png, rights: own }
+```
+
+- **Three style pictures of different subjects.** What they share is the craft, so that is what carries over. One picture alone also lends its subject.
+- **`outline` and `shading` set the drawing.** A bold outline and flat shading keep an icon readable when it is small.
+- **`texture` says how the thing is made,** flaws included, and ends with what the craft never does.
+- **The subject's description names what to keep.** With `"likeness": "concept"` in the spec, a picture of the subject says what it is and the style pictures say how it is drawn ([target profile](target-profile.md)).
+
+Make one icon first. Once it is approved, add it to the style pictures or swap it for the weakest, then make the rest.
+
 ## What is sent and how many
 
 New-image generations take them: `stage` of a `still`, `generate-sheet`, each facing `fill-facings` generates, and `apply`. So does `stage` of a pack kind whose operation has the `image` role. They follow the request's own references. The prompt gets one line saying to match their style, not their subjects.
