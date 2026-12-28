@@ -1,7 +1,10 @@
+import assert from "node:assert/strict";
+import { IMAGE_PLAN_PROMPT_BYTES } from "../../src/image-model.ts";
 import { createHash } from "node:crypto";
 import { createRaster, encodePng, setPixel } from "../../src/image/raster.ts";
 import {
   defaultRoutes,
+  imageCallEstimateUsd,
   GATEWAY_MODEL_ROUTES,
   OPENAI_DEFAULT_ROUTES,
   type Route,
@@ -61,6 +64,11 @@ export interface Row {
   direct?: true;
   /** The deliberately mismatched row: the mismatch it must fail with. */
   mismatch?: { setting: string; asked: string; returned: string };
+}
+
+export function outputForecast({ route, prompt, references }: Row): number {
+  assert.ok(Buffer.byteLength(prompt) <= IMAGE_PLAN_PROMPT_BYTES);
+  return imageCallEstimateUsd(route, references.length);
 }
 
 const red = () => disc("reference", [220, 30, 30]);

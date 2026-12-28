@@ -22,21 +22,14 @@ test("real likeness compares exact and concept on one subject", {
   const grid = { frame: { width: 128, height: 128 }, count: 1 };
   await rb.cleared(what, async () => {
     const images = [refs.subject[0]!];
+    const references = request.stillReferences(refs);
     for (const likeness of ["exact", "concept"] as const) {
       const args = [{ ...spec, likeness }, w.bible, grid, refs] as const;
-      const image = await caller.image(
-        "still",
-        request.buildStillPrompt(...args),
-        request.stillReferences(refs),
-        undefined,
-        { layout: request.stillLayout(...args) },
-      );
-      images.push({
-        ...image,
-        role: likeness,
-        path: likeness,
-        sha256: request.sha256(image.bytes),
-      });
+      const prompt = request.buildStillPrompt(...args);
+      const layout = request.stillLayout(...args);
+      const image = await caller.image("still", prompt, references, undefined, { layout });
+      const sha256 = request.sha256(image.bytes);
+      images.push({ ...image, role: likeness, path: likeness, sha256 });
     }
     const comparison = await caller.vision(
       "vision",

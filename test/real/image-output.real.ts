@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { imageOutputRows, type Row } from "../fixtures/image-routes.ts";
+import { imageOutputRows, outputForecast, type Row } from "../fixtures/image-routes.ts";
 import { defaultRoutes, type Routes } from "../../src/routes.ts";
 import { realBudget, skipWithout } from "./budget.ts";
 import {
@@ -39,7 +39,7 @@ for (const row of imageOutputRows) {
     const route = { ...row.route, provider: configured.id };
     const routes = { ...defaultRoutes, [row.operation]: route } as Routes;
     const what = `real image output ${row.label}`;
-    const { caller, budget } = rb.caller(configured, row.route.estimatedCostUsd, what, routes);
+    const { caller, budget } = rb.caller(configured, outputForecast(row), what, routes);
     const reserved: number[] = [];
     const reserve = budget.reserve.bind(budget);
     budget.reserve = (amount, ...rest) => (reserved.push(amount), reserve(amount, ...rest));
