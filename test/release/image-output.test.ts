@@ -22,7 +22,6 @@ import { stage } from "../../src/loop.ts";
 import {
   defaultRoutes,
   GATEWAY_MODEL_ROUTES,
-  GPT_IMAGE_2_PRICING,
   OPENAI_DEFAULT_ROUTES,
   type Routes,
   roleOf,
@@ -56,34 +55,34 @@ test("every image route states each output option its model takes, or names why 
       const why = route.unstatedOutput?.[option];
       assert.ok(Boolean(stated) !== Boolean(why), `${name} ${option}: stated or named, not both`);
     }
-    if (/gpt-image-2$/.test(route.model)) {
+    if (/gpt-image-2\.[56]-(flare|sunburst)$/.test(route.model)) {
       assert.equal(asked.quality, "high", name);
       assert.ok(route.imagePricing, `${name} forecasts from token prices`);
     }
   }
 });
 
-test("gpt-image-2 forecasts cover what high quality was billed, and an unstated quality is forecast as high", () => {
-  // Bills measured through the gateway: two 1024x1024 references and a 15-byte
-  // prompt at 1024x1024, and one 2048x2048 reference at 1536x1024, both at high.
-  const square = { promptBytes: 15, references: 2, size: "1024x1024", quality: "high" };
-  assert.ok(imagePricingForecastUsd(GPT_IMAGE_2_PRICING, square) >= 0.227179);
-  const wide = { promptBytes: 15, references: 1, size: "1536x1024", quality: "high" };
-  assert.ok(imagePricingForecastUsd(GPT_IMAGE_2_PRICING, wide) >= 0.176883);
+test("gpt-image-2.6-sunburst forecasts cover what max quality costs, and an unstated quality is forecast as max", () => {
+  // The maximum bound still covers the largest historical bills.
+  const pricing = OPENAI_DEFAULT_ROUTES["still"]!.imagePricing!;
+  const square = { promptBytes: 15, references: 2, size: "1024x1024", quality: "max" };
+  assert.ok(imagePricingForecastUsd(pricing, square) >= 0.227179);
+  const wide = { promptBytes: 15, references: 1, size: "1536x1024", quality: "max" };
+  assert.ok(imagePricingForecastUsd(pricing, wide) >= 0.176883);
   for (const quality of ["auto", undefined])
     assert.equal(
-      imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...square, ...(quality && { quality }) }),
-      imagePricingForecastUsd(GPT_IMAGE_2_PRICING, square),
+      imagePricingForecastUsd(pricing, { ...square, ...(quality && { quality }) }),
+      imagePricingForecastUsd(pricing, square),
     );
   // The plan estimate is the worst case: the plan prompt allowance and 16 references, at high.
   const worst = { promptBytes: 8192, references: 16, quality: "high" };
   assert.equal(
     OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd,
-    imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...worst, size: "1024x1024" }),
+    imagePricingForecastUsd(pricing, { ...worst, size: "1024x1024" }),
   );
   assert.equal(
     OPENAI_DEFAULT_ROUTES["sheet"]!.estimatedCostUsd,
-    imagePricingForecastUsd(GPT_IMAGE_2_PRICING, { ...worst, size: "1536x1024" }),
+    imagePricingForecastUsd(pricing, { ...worst, size: "1536x1024" }),
   );
 });
 
@@ -117,7 +116,7 @@ test("an image call whose provider reports other settings fails output-settings 
   assert.deepEqual(call.output?.requested, {
     size: "96x96",
     quality: "high",
-    background: "opaque",
+    background: "transparent",
     outputFormat: "png",
   });
   assert.deepEqual(call.output?.reported, { size: "96x96", quality: "high" });
@@ -169,10 +168,10 @@ test("outside a candidate check, an image whose pixels differ from what was aske
   ]);
 });
 
-test("a gpt-image-2 route built from settings still asks high quality, its other output options and a size", () => {
-  const model = "openai/gpt-image-2";
+test("a gpt-image-2.6-sunburst route built from settings still asks high quality, its other output options and a size", () => {
+  const model = "openai/gpt-image-2.6-sunburst";
   const changedPair = viaSettings("edit", { model, estimatedCostUsd: 0.25 });
-  const options = { openai: { user: "me", quality: "medium" } };
+  const options = { openai: { user: "me", quality: "medium", output_format: "webp" } };
   const replaced = viaSettings("still", {
     model,
     estimatedCostUsd: 0.25,
@@ -181,7 +180,11 @@ test("a gpt-image-2 route built from settings still asks high quality, its other
   const asked = { size: "1024x1024", background: "opaque", outputFormat: "png" };
   assert.deepEqual(requestedOutput(changedPair), { ...asked, quality: "high" });
   // The settings' own options win; the ones they leave out are still asked.
-  assert.deepEqual(requestedOutput(replaced), { ...asked, quality: "medium" });
+  assert.deepEqual(requestedOutput(replaced), {
+    ...asked,
+    quality: "medium",
+    outputFormat: "webp",
+  });
   assert.equal(replaced.providerOptions?.["openai"]?.["user"], "me");
   // Forecast from token prices at the route's own worst case, never below it.
   assert.equal(changedPair.estimatedCostUsd, OPENAI_DEFAULT_ROUTES["still"]!.estimatedCostUsd);
@@ -269,11 +272,13 @@ test("a low-thinking call sends and records its level beside the thinking tokens
 async function imageRequest(row: Omit<Row, "label">) {
   const { operation, route, prompt, references, mismatch } = row;
   const flux = route === fluxStill;
-  const model = flux ? "bfl/flux-3-image-klein" : "openai/gpt-image-2";
-  const size = flux ? "768x768" : "1024x1024";
+  const model = flux ? "bfl/flux-3-image-klein" : "openai/gpt-image-2.6-sunburst";
+  const size = flux ? "768x768" : operation === "sheet" ? "1536x1024" : "1024x1024";
   const quality = mismatch ? "auto" : "high";
   const options = { quality, background: "opaque", outputFormat: "png" };
-  const raster = flux ? createRaster(768, 768) : createRaster(1024, 1024);
+  const raster = flux
+    ? createRaster(768, 768)
+    : createRaster(operation === "sheet" ? 1536 : 1024, 1024);
   raster.data.fill(255);
   const reported = flux ? undefined : { size, ...options, quality: mismatch ? "low" : "high" };
   const requests: unknown[] = [];

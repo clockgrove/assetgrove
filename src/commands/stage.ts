@@ -27,6 +27,7 @@ import { CLIP_MAP_OPERATION, roleOf, routeOverride } from "../routes.ts";
 import type { Route, Routes } from "../routes.ts";
 import {
   chooseStyleReferences,
+  takesEditStyle,
   fileHashes,
   subjectReferencePaths,
   stillSends,
@@ -169,9 +170,6 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const bibleFiles = styleBibleReads("bible", bible);
   const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
   const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
-  const operations = Object.entries(generator?.operations ?? {})
-    .filter(([, role]) => role === "image")
-    .map(([operation]) => operation);
   const imageOperations = Object.entries(generator?.operations ?? {})
     .filter(([, role]) => role === "image" || role === "edit")
     .map(([op]) => op);
@@ -214,16 +212,22 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
       ...jobsOf(plan.perCandidate, routes, candidates),
       ...jobsOf(plan.perRequest, routes),
     ]);
+    const byOperation = routes as unknown as Record<string, Route>;
+    const operations = Object.entries(generator?.operations ?? {})
+      .filter(
+        ([op, role]) => role === "image" || (role === "edit" && takesEditStyle(byOperation[op])),
+      )
+      .map(([operation]) => operation);
     const choice = await chooseStyleReferences({
       bible: bible.value,
       bibleDir: bible.dir,
       spec: spec.value,
       operations,
-      routes: routes as unknown as Record<string, Route>,
+      routes: byOperation,
       stateDir: ctx.settings.stateDir,
       own,
     });
-    variants.push({ model, providers, plan, jobs, choice });
+    variants.push({ model, providers, plan, jobs, choice, operations });
   }
   const jobs = variants.flatMap((v) => v.jobs);
   const styles = variants.flatMap((v) => v.choice.plan ?? []);
@@ -237,7 +241,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
         unsupported: styles.flatMap((s) => s.unsupported),
       },
     }),
-    sends: variants.flatMap(({ jobs, choice }) =>
+    sends: variants.flatMap(({ jobs, choice, operations }) =>
       stillSends({ spec, bible, jobs, operations, choice }),
     ),
     promptAllow: ctx.settings.promptPolicy.allow,
@@ -279,7 +283,6 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     profile,
     variants,
     work,
-    operations,
   };
 }
 
@@ -378,7 +381,7 @@ export async function runStage(
   built?: BuiltSpec,
 ): Promise<Outcome> {
   const ledger = spendLedger(ctx, args.workItem);
-  const { candidates, stageGenerators, capUsd, spec, bible, profile, variants, work, operations } =
+  const { candidates, stageGenerators, capUsd, spec, bible, profile, variants, work } =
     await prepare(args, ctx, built);
 
   const multi = variants.length > 1;
@@ -408,7 +411,7 @@ export async function runStage(
     "all image models",
   );
   const outcomes = [];
-  for (const { dir, providers, choice, model } of runs) {
+  for (const { dir, providers, choice, model, operations } of runs) {
     const { run, runDir } = await stage({
       spec: spec.value,
       specDir: spec.dir,

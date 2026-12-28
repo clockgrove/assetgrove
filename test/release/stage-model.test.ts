@@ -133,13 +133,11 @@ test("the requested model uses its own prices and options without changing setti
     JSON.parse(text).jobs.find((j: { operation: string }) => j.operation === "still");
   const job = image(override.stdout);
   assert.equal(job.model, gpt);
-  assert.deepEqual(job.providerOptions.openai, { quality: "high", output_format: "png" });
-  assert.deepEqual(requestedOutput(GATEWAY_MODEL_ROUTES[gpt]!), {
-    size: "1024x1024",
-    quality: "high",
-    outputFormat: "png",
-  });
-  assert.equal(job.estimatedCostUsd, (8192 * 5 + 16 * 1600 * 8 + 1756 * 30) / 1e6);
+  const output = { quality: "high", background: "opaque", outputFormat: "png" };
+  assert.deepEqual(job.providerOptions.openai, output);
+  const asked = requestedOutput(GATEWAY_MODEL_ROUTES[gpt]!);
+  assert.deepEqual(asked, { size: "1024x1024", ...output });
+  assert.equal(job.estimatedCostUsd, (8192 * 5 + 16 * 1600 * 8 + 2000 * 30) / 1e6);
   const normal = await stage("--dry-run");
   assert.equal(image(normal.stdout).model, pro);
   assert.equal(image(normal.stdout).estimatedCostUsd, 1);

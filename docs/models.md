@@ -59,18 +59,31 @@ Nano Banana 3 is the default for `still`, `sheet`, `edit`, and at low thinking `
 
 None takes a seed: `supportsSeed`, a seeded `plan`, a ratio the model lacks or a size above 4K exits 2 before any reservation. `size` sets ratio and tier, else `providerOptions` do, checked alike (ratio else 1:1, tier else 1K). At most 14 references. A call reserves 1,120 tokens per reference, its tier's price and its 4,096-token `maxOutputTokens`; Nano Banana 3, thinking past it, 8,192 ([why](decisions/image-models.md#nano-banana-3-sends-4096-thinking-tokens-and-reserves-8192)).
 
+## OpenAI image models
+
+Use the name below on an `openai` role, or prefix it with `openai/` on Vercel. Both inherit OpenAI's grant and prices. Estimates are USD for 1024×1024 output alone, rounded up by token bound. Prompt bytes add $5 per million and each reference adds $0.0128.
+
+| Model                    |    Low | Medium | High | Xhigh |  Max | Sizes    | Clear background | References |
+| ------------------------ | -----: | -----: | ---: | ----: | ---: | -------- | ---------------- | ---------: |
+| `gpt-image-2.5-flare`    | 0.0075 |  0.015 | 0.06 | 0.105 | 0.24 | Flexible | Yes              |         16 |
+| `gpt-image-2.5-sunburst` | 0.0075 |  0.015 | 0.06 | 0.105 | 0.24 | Flexible | Yes              |         16 |
+| `gpt-image-2.6-flare`    |  0.027 |  0.045 | 0.06 | 0.105 | 0.24 | Flexible | Yes              |         16 |
+| `gpt-image-2.6-sunburst` |  0.027 |  0.045 | 0.06 | 0.105 | 0.24 | Flexible | Yes              |         16 |
+
+Flexible sizes have edges divisible by 16 up to 3,840 px, a ratio from 1:3 to 3:1 and 655,360 to 8,294,400 pixels. The default is 1024×1024 (1536×1024 for sheets), high quality and PNG. Cut-out stills request transparency. Set `providerOptions.openai.quality` to change quality. Unknown values and `auto` reserve at max.
+
 ## Direct routes (Anthropic and OpenAI)
 
 The `anthropic` and `openai` adapters call each provider's own API through `@ai-sdk/anthropic` and `@ai-sdk/openai`. Their endpoints are fixed. Both are paid and report no usage to an ordinary key, so each call settles at what it reserved. Typed decisions use structured output (`decision.decisionSource: "structured-output"`). Each default grants the customer ownership (`LicenseRef-anthropic-api` or `LicenseRef-openai-api`, plan `api`).
 
-| Adapter     | Roles                             | Model               | Estimate             |
-| ----------- | --------------------------------- | ------------------- | -------------------- |
-| `anthropic` | `vision`, `planning`              | `claude-sonnet-5-5` | $0.10                |
-| `anthropic` | `decisions`                       | `claude-haiku-5-5`  | $0.01                |
-| `openai`    | `image`, `edit`                   | `gpt-image-2`       | $0.49; `sheet` $0.61 |
-| `openai`    | `vision`, `planning`, `decisions` | `gpt-6.1-terra`     | $0.02                |
+| Adapter     | Roles                             | Model                    | Estimate             |
+| ----------- | --------------------------------- | ------------------------ | -------------------- |
+| `anthropic` | `vision`, `planning`              | `claude-sonnet-5-5`      | $0.10                |
+| `anthropic` | `decisions`                       | `claude-haiku-5-5`       | $0.01                |
+| `openai`    | `image`, `edit`                   | `gpt-image-2.6-sunburst` | $0.31, `sheet` $0.34 |
+| `openai`    | `vision`, `planning`, `decisions` | `gpt-6.1-terra`          | $0.02                |
 
-Sizes and output options are the gateway defaults' (`edit`: 1024x1024). Anthropic has no image models: with Anthropic alone, `image` and `edit` exit 2 `route_unavailable`.
+Anthropic has no image models: with Anthropic alone, `image` and `edit` exit 2 `route_unavailable`.
 
 Neither default decisions model has a cut in `policy/prompt-policy-cuts.json`, so a request with prompt text exits 2 `route_unavailable`. Record a measured cut in `promptPolicy.cuts`, or route `prompt-policy` alone to a measured route ([prompt-policy.md](prompt-policy.md#the-cut-per-route-and-the-middle-band)).
 

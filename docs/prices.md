@@ -7,6 +7,8 @@
 - `listedOn`: the date the prices were listed.
 - `callsPerRun`, `runUsd`: on `turnaround`, the calls and forecast total of one run at its default 3 candidates (3 sheets and 12 subject decisions).
 
+For [OpenAI images](models.md#openai-image-models), `usd` uses the output-token bound for the selected quality. The high-quality bound covers the $0.0528–0.0529 measured for a 1024×1024 cut-out.
+
 <!-- prices:start -->
 | Route                | Provider            | Model                                | Unit            | USD      | Quality | Size      | References | Reservation | Calls per run | Run USD  | Listed on  |
 | -------------------- | ------------------- | ------------------------------------ | --------------- | -------- | ------- | --------- | ---------- | ----------- | ------------- | -------- | ---------- |
@@ -145,9 +147,9 @@
 | `fix-scale`          | `anthropic`         | `claude-haiku-5-5`                   | call            | 0.01     |         |           |            | 0.01        |               |          | 2026-11-14 |
 | `compiler`           | `anthropic`         | `claude-sonnet-5-5`                  | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-11-14 |
 | `material-qa`        | `anthropic`         | `claude-sonnet-5-5`                  | call            | 0.1      |         |           |            | 0.1         |               |          | 2026-11-14 |
-| `still`              | `openai`            | `gpt-image-2`                        | 1024x1024 image | 0.24     | high    | 1024x1024 | 0          | 0.48576     |               |          | 2026-12-10 |
-| `edit`               | `openai`            | `gpt-image-2`                        | 1024x1024 image | 0.24     | high    | 1024x1024 | 0          | 0.48576     |               |          | 2026-12-10 |
-| `sheet`              | `openai`            | `gpt-image-2`                        | 1536x1024 image | 0.36     | high    | 1536x1024 | 0          | 0.60576     |               |          | 2026-12-10 |
+| `still`              | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.06     | high    | 1024x1024 | 0          | 0.30576     |               |          | 2026-12-27 |
+| `edit`               | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.06     | high    | 1024x1024 | 0          | 0.30576     |               |          | 2026-12-27 |
+| `sheet`              | `openai`            | `gpt-image-2.6-sunburst`             | 1536x1024 image | 0.09     | high    | 1536x1024 | 0          | 0.33576     |               |          | 2026-12-27 |
 | `vision`             | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `identity`           | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `prompt-policy`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
@@ -169,9 +171,9 @@
 | `identity-cast`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `identity-check`     | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `flicker`            | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
-| `turnaround`         | `openai`            | `gpt-image-2`                        | 1024x1024 image | 0.24     | high    | 1024x1024 | 0          | 0.48576     | 15            | 1.69728  | 2026-12-10 |
+| `turnaround`         | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.06     | high    | 1024x1024 | 0          | 0.30576     | 15            | 1.15728  | 2026-12-27 |
 | `turnaround-subject` | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
-| `lookdev`            | `openai`            | `gpt-image-2`                        | 1024x1024 image | 0.2912   | high    | 1024x1024 | 4          | 0.33216     |               |          | 2026-12-10 |
+| `lookdev`            | `openai`            | `gpt-image-2.6-sunburst`             | 1024x1024 image | 0.1112   | high    | 1024x1024 | 4          | 0.15216     |               |          | 2026-12-27 |
 | `lookdev-locate`     | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `lookdev-groom`      | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |
 | `lookdev-markings`   | `openai`            | `gpt-6.1-terra`                      | call            | 0.02     |         |           |            | 0.02        |               |          | 2026-11-14 |

@@ -1,3 +1,4 @@
+import type { LoadedReference } from "../types.ts";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
@@ -112,6 +113,7 @@ export async function makeWeather(
   budget: Budget,
   work: WorkPlan,
   ctx: RunContext,
+  styles: LoadedReference[],
 ) {
   const { source, versions, before, references, words } = set;
   const results: {
@@ -141,6 +143,7 @@ export async function makeWeather(
       provider: providers,
       budget,
       routes: providers.routes,
+      styleReferences: { operations: ["edit"], references: styles },
       index,
       log: ctx.log,
     });
@@ -186,7 +189,7 @@ export async function makeWeather(
           models: [...new Set(calls.map((c) => c.model))],
           route: calls.map((c) => c.route).join(" + "),
           requestIds: calls.map((c) => c.requestId),
-          referenceHashes: references.map((r) => r.sha256),
+          referenceHashes: calls.flatMap((c) => c.referenceHashes),
           bibleVersion: run.bibleVersion,
           ...licenseFields(run.profile, calls),
           providerTerms: [

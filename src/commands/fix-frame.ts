@@ -1,6 +1,8 @@
+import { editStyleReferences } from "../style-references.ts";
 import { loadSourceReference } from "../image/region.ts";
 import { runCapParts } from "../budget.ts";
-import { resolve } from "node:path";
+import type { AssetSpec } from "../types.ts";
+import { dirname, resolve } from "node:path";
 import {
   DEFAULT_FIX_CAP_USD,
   parseAnchor,
@@ -10,7 +12,7 @@ import {
 } from "../animation/commands.ts";
 import { formatReport } from "../animation/run.ts";
 import { InputError } from "../errors.ts";
-import { specForQa, loadProfile, loadStyleBible } from "../inputs.ts";
+import { readJson, specForQa, loadProfile, loadStyleBible } from "../inputs.ts";
 import { providerSet, spendLedger } from "../providers/index.ts";
 import { dryRunOutcome, usd } from "./result.ts";
 import { defineCommand } from "./types.ts";
@@ -78,11 +80,26 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
   });
   const plan = planFrameFix(routes, capUsd, target);
   const jobs = jobsOf(plan.perCall, routes);
+  const choice = await editStyleReferences({
+    route: routes["edit"],
+    spec: {
+      ...(args.spec
+        ? (await readJson<AssetSpec>(args.spec)).value
+        : { kind: "sprite-strip", assetId: target.subject }),
+      ...(subject && { subject }),
+    },
+    stateDir: ctx.settings.stateDir,
+    biblePath: args.bible,
+    projectFrom: dirname(resolve(args.strip)),
+    ownPaths: args.keyPose ? [args.keyPose] : [],
+  });
   const work = await buildWorkPlan(fixFrameCommand, args, {
     promptAllow: ctx.settings.promptPolicy.allow,
     inputs: ["strip", "profile", "spec", "keyPose", "provenance", "bible"],
     // The key pose goes to the edit call alone.
+    ...(choice.plan && { styleReferences: choice.plan }),
     sends: [
+      ...(choice.sends ?? []),
       { path: args.strip },
       ...(args.keyPose !== undefined
         ? [
@@ -96,7 +113,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     ],
     ...(keyPoseHash !== undefined && { hashes: { keyPose: keyPoseHash } }),
     // Without --provenance the fix reads the strip's sidecar when it exists.
-    reads: { provenance: `${args.strip}.provenance.json` },
+    reads: { ...choice.reads, provenance: `${args.strip}.provenance.json` },
     // The edit prompt names the family and the subject and carries the note.
     promptText: [args.family, args.subject, args.note].filter((t) => t !== undefined),
     jobs,
@@ -106,7 +123,7 @@ async function prepare(args: FixFrameArgs, ctx: RunContext) {
     providers,
     candidates: 1,
   });
-  return { capUsd, providers, routes, profile, target, plan, work };
+  return { capUsd, providers, routes, profile, target, plan, work, choice };
 }
 
 export const fixFrameCommand = defineCommand<FixFrameArgs>({
@@ -218,7 +235,10 @@ limits, and needs no key.`,
     const index = args.frame;
     const neighbour = args.from;
     const keyPose = args.keyPose;
-    const { capUsd, providers, routes, profile, target, plan, work } = await prepare(args, ctx);
+    const { capUsd, providers, routes, profile, target, plan, work, choice } = await prepare(
+      args,
+      ctx,
+    );
     if (args.dryRun) {
       const human = [
         `dry run: fix frame ${index}, ${plan.calls} planned call(s), nothing spent`,
@@ -235,6 +255,7 @@ limits, and needs no key.`,
     }
     const bible = args.bible !== undefined ? (await loadStyleBible(args.bible)).value : undefined;
     const result = await runFixFrame({
+      styleReferences: choice.references,
       target,
       index,
       from: keyPose !== undefined ? { keyPose } : { neighbour: neighbour as number },

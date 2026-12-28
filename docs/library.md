@@ -41,7 +41,7 @@ title: Porch lantern
 description: A brass lantern for the porch, lit.
 resource: lantern-porch.png
 tags: [prop, light]
-generated: { by: "assetgrove/0.2.0 via openai:gpt-image-2", at: "2026-11-20T21:04:00Z" }
+generated: { by: "assetgrove/0.2.0 via openai:gpt-image-2.6-sunburst", at: "2026-11-20T21:04:00Z" }
 verified:
   - { by: "process:assetgrove-qa", at: "2026-11-20T21:04:30Z" }
   - { by: "human:developer", at: "2026-11-20T21:10:00Z", method: elicitation }

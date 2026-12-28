@@ -54,7 +54,7 @@ Add `kinds["tiles:objects"]` with `tileSize` to the profile, and name exactly ni
 Then stage as above. One call draws all nine on a flat `#ff00ff` background, which is cut away (pixels within RGB distance 64 of the border's median colour), and the sheet is fitted to 3 × 3 cells with the profile's alpha and colour rule. For pixel art, put the look in the bible's style notes and use a palette profile.
 
 - Another count than nine exits 2 at plan. For more objects, make more sheets.
-- The shape is measured on `openai/gpt-image-2` (the `image` default) and `bfl/flux-2-pro`. On another model the checks still filter what misses the grid.
+- The gateway defaults to Nano Banana 3. Direct OpenAI defaults to `gpt-image-2.6-sunburst`. Sunburst and Flare use high quality and PNG. On any model the grid checks filter misses.
 
 ## Gotchas
 

@@ -904,10 +904,19 @@ export class Caller {
         `the ${operation} call's layout labels ${layout.labels.length} references of ${references.length}`,
       );
     const used = new Set([...references, ...(mask ? [mask] : [])].map((r) => r.sha256));
+    // Leave room for the edit's inputs before appending optional style images.
+    const maskImages = mask === undefined ? 0 : 1;
+    const remaining =
+      (route.imagePricing?.maxReferences ?? Infinity) - references.length - maskImages;
+    if (remaining < 0)
+      throw new RouteUnavailableError(
+        operation,
+        `route unavailable: ${route.model} takes at most ${route.imagePricing?.maxReferences} reference images`,
+      );
     const styleSent: LoadedReference[] = [];
     if (this.styleReferences?.operations.includes(operation) && (route.styleReferences ?? 0) > 0) {
       for (const ref of this.styleReferences.references) {
-        if (styleSent.length >= (route.styleReferences ?? 0)) break;
+        if (styleSent.length >= Math.min(remaining, route.styleReferences ?? 0)) break;
         if (used.has(ref.sha256)) continue;
         used.add(ref.sha256);
         styleSent.push(ref);
@@ -970,7 +979,7 @@ export class Caller {
           `route unavailable: route ${name} ${sent.refused}`,
         );
       // A mask is one more input image.
-      const images = references.length + (mask !== undefined ? 1 : 0);
+      const images = references.length + maskImages;
       if (images > route.imageModel.maxReferences)
         throw new RouteUnavailableError(
           operation,
@@ -992,7 +1001,7 @@ export class Caller {
         route.estimatedCostUsd,
         imagePricingForecastUsd(route.imagePricing, {
           promptBytes: Buffer.byteLength(prompt),
-          references: references.length,
+          references: references.length + maskImages,
           ...(requested.size !== undefined && { size: requested.size }),
           ...(requested.quality !== undefined && { quality: requested.quality }),
         }),
@@ -1042,7 +1051,11 @@ export class Caller {
             : compareOutput(requested, r.reported, returned, route.imageModel)
         ).filter(
           // A transparent background asked natively and an opaque image returned: stage mattes it.
-          (m) => native === undefined || m.setting !== "background" || m.source !== "image",
+          (m) =>
+            native === undefined ||
+            m.setting !== "background" ||
+            returned?.transparent !== false ||
+            m.returned !== "opaque",
         );
         return {
           requested,

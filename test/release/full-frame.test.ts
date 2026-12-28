@@ -38,8 +38,11 @@ import {
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** A still route on gpt-image-2, whose request takes the flat layout. */
-const gpt: Routes = { ...defaultRoutes, still: { ...OPENAI_DEFAULT_ROUTES["still"]! } };
+/** A still route on Sunburst with native alpha off, whose request takes the flat layout. */
+const gpt: Routes = {
+  ...defaultRoutes,
+  still: { ...OPENAI_DEFAULT_ROUTES["still"]!, nativeAlpha: false },
+};
 
 /** A still route on Nano Banana 3, whose request takes the labelled layout. */
 const nb3: Routes = {
@@ -97,7 +100,7 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     const c = run.candidates[0]!;
     // The records are Nano Banana 3's one addition, as it draws transparency and is asked for
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
-    // cut-out beside `cutout`. gpt-image-2 asks for a flat ground in the prompt.
+    // cut-out beside `cutout`. Sunburst with native alpha off asks for a flat ground in the prompt.
     const native = routes !== gpt;
     const { alphaPath, nativeAlphaAsked, likeness, ...parameters } = c.provenance.parameters;
     assert.equal(likeness, "exact");
@@ -122,18 +125,18 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     style: { alpha: { mode: "binary" }, color: { rule: "palette" } },
   });
   assert.deepEqual(
-    // The flat layout (gpt-image-2) on both profiles and the labelled layout (Nano Banana 3), as
+    // The flat layout (Sunburst with native alpha off) on both profiles and the labelled layout (Nano Banana 3), as
     // pinned.
     [await pins(undefined, gpt), await pins(styled, gpt), await pins(undefined, nb3)],
     [
       [
-        "706e88f6964a036359231011f04fc46907c57ca76fe771d89dbfceb3f40e6387",
+        "5dd754d7a86b6ef6b11cca03b80b2f8bfcda876ec04eb8aff09033634902dcf7",
         "4048eca3f6d783eb2bb60e84645e4d1fe9a20940027ff1be7961d7c125fdbab1",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
         "f1aae147e63f6b975af6b549cc5f900ecd2fd703188b091b9286800cac34ef4b",
       ],
       [
-        "ca5018864889f62df24ec733ee61ac72f8f31f74af53f48d592d57bb3af48b6d",
+        "f343b4eae2f23181f81aa40fc74531f0376f74e78ebc058a826f30c84b8957e6",
         "17846749560fe6f0690ac1f0f1b68972815699a042987951b2381425b47dc6d5",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
         "299255d255212f5775a789e81a2347cf5eb4d502853d3985f2dd12b651164370",

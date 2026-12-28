@@ -1,8 +1,9 @@
 import "../fixtures/env.ts";
-import { approve, approveProfile, stateDir } from "../fixtures/env.ts";
+import { approve, approveProfile, stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { renameSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { BIBLE_PATH } from "../../src/init.ts";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { validateBible, BIBLE_PRESETS } from "../../src/bible.ts";
@@ -251,4 +252,44 @@ test("cli: stage reads the bible's styleReferences, records the choice in its dr
     sent.styleReferences.map((r: { sha256: string }) => r.sha256),
     [hash],
   );
+});
+
+test("OpenAI-vary sends the configured bible reference beside the candidate", async () => {
+  const w = await syntheticWorld();
+  const [style] = writeRefs(join(w.bibleDir, "anchors"), 1);
+  const anchor = `anchors/${style}`;
+  await syntheticBibleMd(w, (b) => {
+    b.anchors.positive.push({ path: anchor, role: "style" });
+    b.styleReferences = [{ anchor, rights: "own" }];
+  });
+  const art = dirname(join(w.dir, BIBLE_PATH));
+  mkdirSync(dirname(art), { recursive: true });
+  renameSync(w.bibleDir, art);
+  const file = "source.png";
+  writeFileSync(join(w.dir, file), encodePng(drawSubject(48, 4)));
+  writeFileSync(
+    join(w.dir, "run.json"),
+    JSON.stringify({
+      spec,
+      specDir: w.dir,
+      profile: w.profile,
+      candidates: [{ id: "c1", file, mediaType: "image/png", provenance: {} }],
+    }),
+  );
+  approve(passingScript);
+  writeSettings({
+    roles: {
+      edit: { provider: "scripted", model: "openai/gpt-image-2.6-sunburst", styleReferences: 4 },
+    },
+  });
+  const args = ["vary", "--run", w.dir, "--candidate", "c1", "--count", "1"];
+  const flags = [...args, "--runs", w.runsDir];
+  const result = await cli([...flags, "--provider-script", passingScript, "--json"]);
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  const provenance = JSON.parse(
+    readFileSync(join(JSON.parse(result.stdout).runDir, "v1.provenance.json"), "utf8"),
+  );
+  const hashes = [join(w.dir, file), join(art, anchor)].map((path) => sha256(readFileSync(path)));
+  assert.deepEqual(provenance.calls[0].referenceHashes, hashes);
+  assert.deepEqual(provenance.referenceHashes, hashes);
 });

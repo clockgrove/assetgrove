@@ -754,7 +754,12 @@ function finishFix(
     ]),
     models: unique([...base.models, ...added.map((r) => r.model)]),
     requestIds: [...base.requestIds, ...added.map((r) => r.requestId)],
-    referenceHashes: unique([...base.referenceHashes, first.sha256, second.sha256]),
+    referenceHashes: unique([
+      ...base.referenceHashes,
+      first.sha256,
+      second.sha256,
+      ...(record.styleReferences ?? []).map((r) => r.sha256),
+    ]),
     providerTerms: unique([
       ...base.providerTerms,
       ...added.flatMap((r) => (r.providerTerms !== undefined ? [r.providerTerms] : [])),

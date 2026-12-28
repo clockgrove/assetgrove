@@ -29,7 +29,12 @@ import {
 import { MIN_REPEATS } from "../../src/qa/stability.ts";
 import { checkPromptText, readingTerms, type PromptPartLabel } from "../../src/policy/text.ts";
 import { geminiRows } from "../fixtures/gemini-rows.ts";
-import { fluxStill, imageOutputRows, outputForecast } from "../fixtures/image-routes.ts";
+import {
+  fluxStill,
+  imageOutputRows,
+  outputForecast,
+  openaiStills,
+} from "../fixtures/image-routes.ts";
 import {
   qaBatch,
   ANIMATION_QA_CAP,
@@ -250,8 +255,9 @@ test("each live file's reservations fit its share of one funded run", () => {
     gateway: [0.06, cost(fluxStill, d.vision)],
     "gemini-image": [0.86, cost(...geminiRows.map((r) => r.route))],
     identity: [0.01, cost(d.identity)],
-    "image-output": [5.4, imageOutputRows.reduce((sum, row) => sum + outputForecast(row), 0)],
+    "image-output": [2.03, imageOutputRows.reduce((sum, row) => sum + outputForecast(row), 0)],
     likeness: [0.3, cost(d.still, d.still, d.vision)],
+    "openai-image": [1.23, cost(...openaiStills)],
     "prompt-policy": [0.25, policy * cost(d["prompt-policy"]!)],
     "qa-stability": [0.64, stability],
     "request-change": [0.49, cost(o["edit"]!)],
