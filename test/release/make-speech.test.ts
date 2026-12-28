@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import wavefile from "wavefile";
 import { decodeAudio } from "../../src/audio/engine.ts";
@@ -88,7 +89,7 @@ test("Vercel lists Aura voices and refuses retired voices before dispatch", asyn
 });
 
 test("Aura MP3 becomes a WAV for every Vercel stock voice", async () => {
-  const audio = (await import("node:fs")).readFileSync(
+  const audio = readFileSync(
     new URL("../fixtures/audio/tone-48k-stereo.mp3", import.meta.url),
     "base64",
   );
@@ -112,7 +113,6 @@ test("speech refuses samples and cloning options before dispatch", async () => {
     { style: "impersonate" },
     { inputAudio: [bytes] },
     { route: { ...line.route, model: "custom" } },
-    { route: { ...line.route, gateway: "openrouter" } },
   ] as Partial<MakeRequest>[];
   for (const extra of invalid) {
     assert.deepEqual(
@@ -254,23 +254,38 @@ test("an unusable speech WAV keeps the charge and request ID without returning p
 });
 
 test("Aura refuses a voice from another gateway or a speed it cannot reproduce", async () => {
-  const route = { ...line.route, gateway: "cloudflare", model: "@cf/deepgram/aura-2-en" } as const;
-  for (const voice of [
-    { id: "aura-2-luna-en", settings: {} },
-    { id: "luna", settings: { speed: 1.25 } },
-  ]) {
-    assert.deepEqual(
-      await make(
-        { ...line, route, voice },
-        {
-          ...ctx,
-          fetch: async () => {
-            throw new Error();
-          },
+  let calls = 0;
+  const cloudflare = {
+    ...line.route,
+    gateway: "cloudflare",
+    model: "@cf/deepgram/aura-2-en",
+  } as const;
+  const openrouter = { ...line.route, gateway: "openrouter" } as const;
+  for (const [route, id, speed, message] of [
+    [cloudflare, "aura-2-luna-en", 1, "luna, thalia, orion, apollo"],
+    [cloudflare, "luna", 1.25, undefined],
+    [
+      openrouter,
+      line.voice.id,
+      1.25,
+      "aura-2-luna-en, aura-2-thalia-en, aura-2-orion-en, aura-2-apollo-en",
+    ],
+  ] as const) {
+    const result = await make(
+      { ...line, route, voice: { id, settings: { speed } } },
+      {
+        ...ctx,
+        fetch: async () => {
+          calls++;
+          throw new Error();
         },
-      ),
-      { ok: false, error: "invalid", costUsd: 0 },
+      },
     );
+    assert.equal(calls, 0);
+    assert.ok(!result.ok);
+    assert.equal(result.error, "invalid");
+    assert.equal(result.costUsd, 0);
+    assert.equal(result.message?.split(": ")[1], message);
   }
 });
 

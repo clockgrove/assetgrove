@@ -64,7 +64,7 @@ Make checks the UTF-8 byte count times the per-character price against the route
 
 For plain-language `delivery` such as "afraid", use Vercel [Gemini Flash TTS](https://vercel.com/ai-gateway/models/google/gemini-3.8-flash-tts) (`google/gemini-3.8-flash-tts`) with Kore, Puck, Zephyr or Charon, normal speed and up to 4096 transcript bytes. It reserves the declared maximum for token billing. Other routes return `unsupported: "delivery"` before submission.
 
-Set `language` to a language tag for the text you supply. Gemini receives the tag, TTS-1 detects language from text and the listed Aura voices take English. Save `result.value.cast` from an audition and spread it into the next speech request. Its `auditionedLanguages` stay fixed. A new language sets `value.warning` to `not-auditioned-in-language`.
+Set `language` to a language tag for the text you supply. Gemini receives the tag and the listed Aura voices take English. Save `result.value.cast` from an audition and spread it into the next speech request. Its `auditionedLanguages` stay fixed. A new language sets `value.warning` to `not-auditioned-in-language`.
 
 ### Check a spoken line
 

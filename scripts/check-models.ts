@@ -58,10 +58,10 @@ function shutdown(value: string) {
   if (
     !/^[A-Za-z]{3,9} \d{1,2}, \d{4}$/.test(value) ||
     !Number.isFinite(date.getTime()) ||
-    !["short", "long"].some(
+    !(["short", "long"] as const).some(
       (month) =>
         date.toLocaleDateString("en-US", {
-          month: month as "short" | "long",
+          month,
           day: "numeric",
           year: "numeric",
           timeZone: "UTC",
@@ -121,7 +121,7 @@ export function openAI(page: string) {
   return notices;
 }
 
-type Tree = { tagName?: string; value?: string; children?: Tree[] };
+type Tree = { type: string; tagName?: string; value?: string; children?: Tree[] };
 function nodes(tree: Tree, tag: string): Tree[] {
   return tree.tagName === tag
     ? [tree]

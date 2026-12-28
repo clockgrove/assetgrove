@@ -12,8 +12,6 @@ import { z } from "zod";
 import { alignSpeech } from "./audio/speech-timing.ts";
 import {
   voiceMessage,
-  stock,
-  directedModel,
   speechForecastUsd,
   speechRequest,
   consistentCast,
@@ -285,19 +283,12 @@ function prepareSpeech(request: Request) {
   const parsed = speechRequest.safeParse(request);
   if (!parsed.success) return invalid;
   const { auditionedLanguages, ...line } = parsed.data;
+  const message = voiceMessage(line.route.gateway, line.route.model, line.voice.id);
+  if (message) return { ...invalid, message };
   const feature = unsupported(line.route, line);
   if (feature) return { ...invalid, unsupported: feature } satisfies Failure;
   const forecast = speechForecastUsd(line.route, line.prompt, line.voice, line.route.maxCostUsd);
-  if (forecast === undefined) {
-    const { gateway, model } = line.route;
-    if (
-      gateway === "vercel" &&
-      model !== directedModel &&
-      !stock.vercel.voices.includes(line.voice.id)
-    )
-      return { ...invalid, message: voiceMessage(gateway, model) };
-    return invalid;
-  }
+  if (forecast === undefined) return invalid;
   if (line.route.maxCostUsd <= 0 || forecast > line.route.maxCostUsd) return overCap;
   const cast = {
     route: line.route,

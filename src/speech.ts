@@ -86,9 +86,10 @@ export function speechForecastUsd(
 export const directedModel = "google/gemini-3.8-flash-tts";
 const directedVoices = ["Kore", "Puck", "Zephyr", "Charon"];
 
-export function voiceMessage(gateway: Route["gateway"], model: string) {
+export function voiceMessage(gateway: Route["gateway"], model: string, id?: string) {
   const voices =
     gateway === "vercel" && model === directedModel ? directedVoices : stock[gateway].voices;
+  if (id !== undefined && voices.includes(id)) return;
   return `Available voices on ${gateway}: ${voices.join(", ")}`;
 }
 

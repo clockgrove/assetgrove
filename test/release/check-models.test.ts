@@ -40,53 +40,38 @@ test("model check covers routes, settings aliases, prices and gateway endpoint e
   assert.deepEqual([...models.get("deepgram/aura-2")!], ["vercel-ai-gateway"]);
   assert.deepEqual([...models.get("vendor/video")!], []);
   assert.ok(models.has("bytedance-seed/seed-audio-1-0"));
-  const errors = await checkModels(models, new Date("2026-12-27"), async (url) => {
-    switch (String(url)) {
-      case "https://developers.openai.com/api/docs/deprecations.md":
-        return new Response(openPage);
-      case "https://ai.google.dev/gemini-api/docs/deprecations.md.txt":
-        return new Response(googlePage);
-      case "https://ai-gateway.vercel.sh/v1/models":
-        return Response.json({
-          data: [...models.keys()].filter((id) => id !== "deepgram/aura-2").map((id) => ({ id })),
-        });
-      case "https://openrouter.ai/api/v1/models":
-        return Response.json({
-          data: [...models.keys()]
-            .filter(
-              (id) =>
-                !id.startsWith("vendor/") &&
-                id !== "deepgram/aura-2" &&
-                id !== "bytedance-seed/seed-audio-1-0",
-            )
-            .map((id) => ({ id })),
-        });
-      default:
-        throw new Error("unexpected URL");
-    }
-  });
-  assert.deepEqual(
-    errors
-      .map((error) => error.split(" ").at(-1))
-      .filter((id) => id?.includes("/"))
-      .sort(),
-    ["deepgram/aura-2", "vendor/vision"],
+  assert.deepEqual([...models.get("vendor/vision")!], ["openrouter"]);
+  assert.deepEqual([...models.get("bytedance-seed/seed-audio-1-0")!], []);
+  const selected = new Map(
+    [...models].filter(([id]) => id.startsWith("vendor/") || id === "deepgram/aura-2"),
   );
+  const errors = await checkModels(selected, new Date("2026-12-27"), readPages);
+  assert.equal(errors.length, 2);
+  assert.ok(errors.some((e) => e.includes("deepgram/aura-2") && e.includes("vercel-ai-gateway")));
+  assert.ok(errors.some((e) => e.includes("vendor/vision") && e.includes("openrouter")));
 });
+
+async function readPages(url: Parameters<typeof fetch>[0]) {
+  switch (String(url)) {
+    case "https://developers.openai.com/api/docs/deprecations.md":
+      return new Response(openPage);
+    case "https://ai.google.dev/gemini-api/docs/deprecations.md.txt":
+      return new Response(googlePage);
+    case "https://ai-gateway.vercel.sh/v1/models":
+    case "https://openrouter.ai/api/v1/models":
+      return Response.json({ data: [{ id: "other" }] });
+    default:
+      throw new Error("unexpected URL");
+  }
+}
 
 test("shutdown check includes day 180 and overdue direct IDs", async () => {
   const models = new Map([["tts-1", new Set<string>()]]);
-  const read = async (url: Parameters<typeof fetch>[0]) =>
-    String(url).includes("openai.com")
-      ? new Response(openPage)
-      : String(url).includes("google.dev")
-        ? new Response(googlePage)
-        : Response.json({ data: [{ id: "other" }] });
   for (const days of [-1, 179, 180, 181]) {
     const errors = await checkModels(
       models,
       new Date(Date.parse("2027-01-06") - days * 86400000),
-      read,
+      readPages,
     );
     assert.equal(errors.length, days <= 180 ? 1 : 0);
     if (days <= 180)
