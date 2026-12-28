@@ -7,7 +7,6 @@
 import { existsSync } from "node:fs";
 import { BIBLE_PATH } from "./init.ts";
 import { loadStyleBible } from "./inputs.ts";
-import { projectDir } from "./tree/project.ts";
 import { loadBible } from "./bible.ts";
 import { readFile } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";

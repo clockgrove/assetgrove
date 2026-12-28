@@ -20,7 +20,7 @@ import {
   withoutLocalStyle,
 } from "../planning.ts";
 import type { SavedPlan } from "../planning.ts";
-import { planningContext, providerSet, spendLedger } from "../providers/index.ts";
+import { ProviderSet, planningContext, providerSet, spendLedger } from "../providers/index.ts";
 import {
   DRY_RUN_PROPERTY,
   ROUND_PROPERTY,
@@ -249,7 +249,8 @@ Review the saved plan before apply; this command never generates images.`,
     // The MCP server module is imported here, so start-up never loads the MCP SDK.
     const { generationTool } = await import("../mcp.ts");
     const context = await planningContext(args.providerScript, args.workItem, ctx);
-    const includeStripStyles = takesEditStyle(context.provider?.routes?.edit);
+    const includeStripStyles =
+      context.provider instanceof ProviderSet && takesEditStyle(context.provider.routes.edit);
     const result = await generationTool(
       "plan",
       {
