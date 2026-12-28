@@ -283,6 +283,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   return {
     candidates,
     stageGenerators,
+    generator,
     capUsd,
     spec,
     bible,
@@ -388,8 +389,18 @@ export async function runStage(
   built?: BuiltSpec,
 ): Promise<Outcome> {
   const ledger = spendLedger(ctx, args.workItem);
-  const { candidates, stageGenerators, capUsd, spec, bible, profile, variants, work, operations } =
-    await prepare(args, ctx, built);
+  const {
+    candidates,
+    stageGenerators,
+    generator,
+    capUsd,
+    spec,
+    bible,
+    profile,
+    variants,
+    work,
+    operations,
+  } = await prepare(args, ctx, built);
 
   const multi = variants.length > 1;
   const root = ctx.run?.dir ?? work.runDir;
@@ -410,7 +421,7 @@ export async function runStage(
         : (plan as unknown as Record<string, unknown>),
       !operations.length
         ? undefined
-        : stillFitNeedsPalette(profile.value)
+        : generator?.usesStillInputs && stillFitNeedsPalette(profile.value)
           ? { rule: "palette", palette: bible.value.palette }
           : resolveStyle(profile.value.style, bible.value.palette).color,
     );
