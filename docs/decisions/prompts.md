@@ -37,6 +37,20 @@ A tile sheet can be the artist's own work. So `import --spec` requires a declare
 
 The target profile's optional `style` (alpha mode, colour rule, edges) decides post-processing, so Assetgrove is not tied to one visual style. Without a style, the sheet import uses soft alpha and full colour, and `stage` uses binary alpha and the bible palette.
 
+## A cut-out needs a ground distinct from the subject
+
+On routes without native alpha, stills and sheets ask for a flat hex ground outside the subject palette. Choose the muted candidate in `src/image/ground.ts` whose nearest colour in OKLab is farthest away, taking the first on a tie. Count the bible palette and every non-transparent subject reference pixel, including key poses and existing directions. The sent prompt records the choice. The matte still measures the returned ground because the model can ignore the request.
+
+On `google/gemini-3-pro-image` we made one 1024 × 1024 still per wording per subject, without image references or a seed. Both used flat illustrated game art, standing in three-quarter view with clean contours, and palette `#fffbee #e8d5b2 #8c7666`. We replaced “on a plain background” with “Use one flat, uniform #303030 background outside the subject only, exempt from the palette. No shadow, gradient or reflected background colour on the subject.”
+
+| Subject | Plain ground returned | Requested ground returned |
+| --- | --- | --- |
+| Cream baby elephant | `#fbf8df`, face and body lost | `#303030`, intact |
+| White rabbit | `#fbf7dd`, face and body lost, cream flecks in the ears | `#313131`, intact |
+| Ivory polar bear | `#fcf6dc`, back and legs lost | `#323232`, intact |
+
+We compared each original with the binary matte over a contrasting colour before resizing. A clean cut-out kept the whole subject without attached ground. Plain gave **0/3** clean, with no distinct fringe on the surviving elephant and bear outlines. The hex request gave **3/3** clean with no visible charcoal tint on any edge. Edges held up in this small comparison, so we use the hex wording.
+
 ## Stage's background removal is the sheet path's matte, judged by a model
 
 - A generated image counts as already cut out only when more than 2% of its border pixels, and at least two, are below alpha 128. It keeps its own alpha.
