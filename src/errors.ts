@@ -21,6 +21,7 @@ export const EXIT_MEANING = {
 /** Every error code and its exit. */
 export const EXIT = {
   internal_error: 1,
+  candidate_error: 1,
   invalid_input: 2,
   not_ready: 2,
   settings_invalid: 2,

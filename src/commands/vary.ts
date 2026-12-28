@@ -1,3 +1,10 @@
+import {
+  isCandidateCrash,
+  crashMessage,
+  crashRefusal,
+  recordCrash,
+  type CandidateCrash,
+} from "../candidate-error.ts";
 import { createHash } from "node:crypto";
 import { bindProvenance } from "../provenance-binding.ts";
 import { writeFile } from "node:fs/promises";
@@ -214,6 +221,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
     const variations: Array<Record<string, unknown>> = [];
     const shown: Array<{ number: number; image: Raster }> = [];
     const errors: string[] = [];
+    const crashes: CandidateCrash[] = [];
     const attempts = Array.from({ length: count }, (_, index) => {
       const caller = new Caller({
         provider: providers,
@@ -242,10 +250,12 @@ with an optional --palette <image>. Each passing version has its own run for pic
     );
     for (const { index, caller, seed } of attempts) {
       const edit = edits[index]!;
+      let step = "variation decoding";
       try {
         if ("error" in edit) throw edit.error;
         const image = edit.image;
         const decoded = decodeImage(image.bytes);
+        step = "variation output preparation";
         const extension = extensionOf(image.mediaType);
         const name = `v${index + 1}`;
         const bytes = embedDigitalSourceType(image.bytes, image.mediaType, sourceType);
@@ -277,6 +287,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
           join(dir, `${name}.provenance.json`),
           `${JSON.stringify(bindProvenance(provenance, bytes), null, 2)}\n`,
         );
+        step = "variation comparison";
         const comparison = await compareRasters(before, decoded);
         rows.push({ number: index + 1, comparison });
         shown.push({ number: index + 1, image: decoded });
@@ -287,6 +298,12 @@ with an optional --palette <image>. Each passing version has its own run for pic
           ...comparisonFields(comparison),
         });
       } catch (error) {
+        if ("image" in edit && isCandidateCrash(error)) {
+          const crash = await recordCrash(dir, index + 1, step, error, caller.records);
+          crashes.push(crash);
+          errors.push(crashMessage(crash));
+          continue;
+        }
         errors.push(
           `variation ${index + 1}: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -316,6 +333,8 @@ with an optional --palette <image>. Each passing version has its own run for pic
     // A spend limit that refused every variation is the command's refusal: exit 3 `cap_refused`.
     const refused = edits.find((e) => "error" in e && e.error instanceof BudgetExceededError);
     if (variations.length === 0 && refused !== undefined && "error" in refused) throw refused.error;
+    if (crashes.length === count && crashes[0])
+      return refusal("candidate_error", crashRefusal(crashes[0]), fields, human);
     if (variations.length === 0)
       return refusal("provider_error", errors[0] ?? "no variation was made", fields, human);
     return { exitCode: 0, fields, human };

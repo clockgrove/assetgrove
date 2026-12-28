@@ -3,6 +3,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { type Budget, BudgetExceededError } from "../budget.ts";
+import {
+  type CandidateCrash,
+  crashMessage,
+  crashRefusal,
+  isCandidateCrash,
+  recordCrash,
+} from "../candidate-error.ts";
 import { Caller } from "../calls.ts";
 import { InputError } from "../errors.ts";
 import { decodeImage, encodePng } from "../image/raster.ts";
@@ -117,6 +124,7 @@ export async function makeWeather(
     width?: number;
     height?: number;
   }[] = [];
+  const crashes: CandidateCrash[] = [];
   const batch = [];
   const errors: string[] = [];
   for (const [index, { name, asset, description }] of set.selected.entries()) {
@@ -136,104 +144,117 @@ export async function makeWeather(
       index,
       log: ctx.log,
     });
-    let edited;
+    let image;
     try {
-      const image = await caller.image("edit", prompt, references, seed);
-      edited = decodeImage(image.bytes);
+      image = await caller.image("edit", prompt, references, seed);
     } catch (error) {
       if (error instanceof BudgetExceededError) throw error;
       errors.push(name + ": " + classify(error).message);
       results.push({ name, failed: "edit" });
       continue;
     }
-    const { width, height } = edited;
-    if (width !== before.width || height !== before.height) {
-      errors.push(name + ": wrong size " + width + "x" + height);
-      results.push({ name, failed: "size", width, height });
-      continue;
-    }
-    const drift = layoutDrift(before, edited);
-    // Snow or hard shadows can score like a moved scene, so a person decides from the picture.
-    const moved = drift > MAX_LAYOUT_DRIFT;
-    restoreWords(before, edited, words);
-    const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
-    const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
-    const calls = caller.records;
-    const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
-    const provenance: Provenance = bindProvenance(
-      {
-        weatherSet: { source, name, versions },
-        ...(candidate.provenance.origin && { origin: candidate.provenance.origin }),
-        generator: run.spec.kind,
-        digitalSourceType,
-        ...(promptPolicy && { promptPolicy }),
-        prompt,
-        seed,
-        parameters: { words, drift, threshold: MAX_LAYOUT_DRIFT },
-        models: [...new Set(calls.map((c) => c.model))],
-        route: calls.map((c) => c.route).join(" + "),
-        requestIds: calls.map((c) => c.requestId),
-        referenceHashes: references.map((r) => r.sha256),
-        bibleVersion: run.bibleVersion,
-        ...licenseFields(run.profile, calls),
-        providerTerms: [
-          ...new Set(calls.flatMap((c) => (c.providerTerms ? [c.providerTerms] : []))),
-        ],
-        startedAt: calls[0]!.startedAt,
-        finishedAt: calls.at(-1)!.finishedAt,
-        costUsd: calls.reduce((total, c) => total + (c.costUsd ?? 0), 0),
-        calls,
-      },
-      bytes,
-    );
-    const runId = basename(dir) + "-" + name;
-    const runDir = join(dir, runId);
-    await mkdir(runDir, { recursive: true });
-    await writeFile(join(runDir, "c1.png"), bytes);
-    await writeRun(runDir, {
-      runId,
-      runDir,
-      createdAt: provenance.startedAt,
-      spec: {
-        ...run.spec,
-        assetId: run.spec.assetId + "-" + name,
-        subject: run.spec.subject ?? run.spec.assetId,
-      },
-      specDir: run.specDir,
-      profile: run.profile,
-      ...(run.profileDir && { profileDir: run.profileDir }),
-      bibleVersion: run.bibleVersion,
-      capUsd: work.capUsd,
-      estimateUsd: providers.routes["edit"]!.estimatedCostUsd,
-      spentUsd: provenance.costUsd ?? 0,
-      requested: 1,
-      filtered: 0,
-      errors: [],
-      candidates: [
+    let step = "version decoding";
+    try {
+      const edited = decodeImage(image.bytes);
+      const { width, height } = edited;
+      if (width !== before.width || height !== before.height) {
+        errors.push(name + ": wrong size " + width + "x" + height);
+        results.push({ name, failed: "size", width, height });
+        continue;
+      }
+      step = "version layout comparison";
+      const drift = layoutDrift(before, edited);
+      // Snow or hard shadows can score like a moved scene, so a person decides from the picture.
+      const moved = drift > MAX_LAYOUT_DRIFT;
+      step = "word restoration";
+      restoreWords(before, edited, words);
+      step = "version output preparation";
+      const digitalSourceType = DIGITAL_SOURCE_TYPES.composite;
+      const bytes = embedDigitalSourceType(encodePng(edited), "image/png", digitalSourceType);
+      const calls = caller.records;
+      const promptPolicy = ctx.run?.promptPolicy ?? work.promptPolicy;
+      const provenance: Provenance = bindProvenance(
         {
-          id: "c1",
-          file: "c1.png",
-          mediaType: "image/png",
-          extension: "png",
-          sha256: sha256(bytes),
-          fields: { ...candidate.fields, weatherSet: provenance.weatherSet },
-          provenance,
-          reasons: [
-            {
-              check: "layout",
-              source: "deterministic",
-              passed: !moved,
-              reason: "drift " + drift,
-              ...(moved && { shadow: true }),
-            },
+          weatherSet: { source, name, versions },
+          ...(candidate.provenance.origin && { origin: candidate.provenance.origin }),
+          generator: run.spec.kind,
+          digitalSourceType,
+          ...(promptPolicy && { promptPolicy }),
+          prompt,
+          seed,
+          parameters: { words, drift, threshold: MAX_LAYOUT_DRIFT },
+          models: [...new Set(calls.map((c) => c.model))],
+          route: calls.map((c) => c.route).join(" + "),
+          requestIds: calls.map((c) => c.requestId),
+          referenceHashes: references.map((r) => r.sha256),
+          bibleVersion: run.bibleVersion,
+          ...licenseFields(run.profile, calls),
+          providerTerms: [
+            ...new Set(calls.flatMap((c) => (c.providerTerms ? [c.providerTerms] : []))),
           ],
+          startedAt: calls[0]!.startedAt,
+          finishedAt: calls.at(-1)!.finishedAt,
+          costUsd: calls.reduce((total, c) => total + (c.costUsd ?? 0), 0),
+          calls,
         },
-      ],
-    });
-    if (!moved) batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
-    results.push({ name, asset, drift, runDir, ...(moved && { review: "layout" }) });
+        bytes,
+      );
+      const runId = basename(dir) + "-" + name;
+      const runDir = join(dir, runId);
+      await mkdir(runDir, { recursive: true });
+      await writeFile(join(runDir, "c1.png"), bytes);
+      await writeRun(runDir, {
+        runId,
+        runDir,
+        createdAt: provenance.startedAt,
+        spec: {
+          ...run.spec,
+          assetId: run.spec.assetId + "-" + name,
+          subject: run.spec.subject ?? run.spec.assetId,
+        },
+        specDir: run.specDir,
+        profile: run.profile,
+        ...(run.profileDir && { profileDir: run.profileDir }),
+        bibleVersion: run.bibleVersion,
+        capUsd: work.capUsd,
+        estimateUsd: providers.routes["edit"]!.estimatedCostUsd,
+        spentUsd: provenance.costUsd ?? 0,
+        requested: 1,
+        filtered: 0,
+        errors: [],
+        candidates: [
+          {
+            id: "c1",
+            file: "c1.png",
+            mediaType: "image/png",
+            extension: "png",
+            sha256: sha256(bytes),
+            fields: { ...candidate.fields, weatherSet: provenance.weatherSet },
+            provenance,
+            reasons: [
+              {
+                check: "layout",
+                source: "deterministic",
+                passed: !moved,
+                reason: "drift " + drift,
+                ...(moved && { shadow: true }),
+              },
+            ],
+          },
+        ],
+      });
+      if (!moved) batch.push({ run: runDir, candidate: "c1", target: run.picked!.target });
+      results.push({ name, asset, drift, runDir, ...(moved && { review: "layout" }) });
+    } catch (error) {
+      if (!isCandidateCrash(error)) throw error;
+      const crash = await recordCrash(dir, index + 1, step, error, caller.records);
+      crashes.push(crash);
+      errors.push(name + ": " + crashMessage(crash));
+      results.push({ name, failed: "candidate" });
+    }
   }
   const fields = {
+    ...(crashes.length && { crashes }),
     runDir: dir,
     source,
     versions,
@@ -256,6 +277,8 @@ export async function makeWeather(
     ...errors,
     ...(batch.length ? ["Pick batch: " + pickFile] : []),
   ].join("\n");
+  if (crashes.length === results.length && crashes[0])
+    return refusal("candidate_error", crashRefusal(crashes[0]), fields, human);
   if (!results.some((r) => r.runDir))
     return refusal(
       results.every((r) => r.failed === "edit") ? "provider_error" : "qa_found_nothing",
