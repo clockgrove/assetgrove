@@ -11,7 +11,7 @@ import { loadAsset, locateAsset, selectVersion } from "./library/actions.ts";
 import { creditsAsset } from "./library/credits.ts";
 import { readRun, RUN_FILE } from "./loop.ts";
 import { realPathOf, isInside } from "./real-path.ts";
-import { subjectOf, sniffMediaType } from "./request.ts";
+import { sha256, subjectOf, sniffMediaType } from "./request.ts";
 import { blit } from "./sheet/import.ts";
 
 interface Source {
@@ -20,6 +20,7 @@ interface Source {
   model: string;
   candidate: string;
   runDir?: string;
+  sha256?: string;
 }
 
 async function sources(input: string): Promise<Source[]> {
@@ -41,6 +42,7 @@ async function sources(input: string): Promise<Source[]> {
         return {
           file,
           runDir,
+          sha256: c.sha256,
           subject: subjectOf(run.spec),
           candidate: c.id,
           model: c.provenance.models.join(" + ") || "local",
@@ -117,6 +119,8 @@ export async function lineup(
   for (const [index, row] of rows.entries()) {
     const top = header + index * rowHeight;
     const bytes = await readFile(row.file);
+    if (row.sha256 && sha256(bytes) !== row.sha256)
+      throw new InputError(`Candidate changed since staging: ${row.file}`);
     const image = await decodeAs(bytes, sniffMediaType(bytes), row.file);
     const lines = labels[index]!;
     for (const [i, line] of lines.entries())
