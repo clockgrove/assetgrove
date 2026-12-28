@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { ExtensionContext } from "@clockgrove/assetgrove/extension";
+import type { EnginePreset, ExtensionContext } from "@clockgrove/assetgrove/extension";
 
 /** The build script the pack ships, beside this module in `src/` and, once built, in `dist/`. */
 export const BUILD_SCRIPT = fileURLToPath(new URL("./build.gd", import.meta.url));
@@ -71,7 +71,9 @@ export const GODOT_ARGS: readonly string[] = [
 export type ImportOption = string | number | boolean;
 
 /** The `import` option of the presets: Godot import options by their `.import` key. */
-export const importOptionsSchema = (z: ExtensionContext["z"]) =>
+export const importOptionsSchema = (
+  z: ExtensionContext["z"],
+): EnginePreset<Record<string, ImportOption>>["optionsSchema"] =>
   z.record(z.string().min(1), z.union([z.string(), z.number(), z.boolean()])).default({});
 
 /** What the build script reads to build a SpriteFrames (`godot:sprite-frames`). */
