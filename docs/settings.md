@@ -124,7 +124,7 @@ The `audio` role (capability `audio`) serves audio calls ([extensions.md](extens
   - a CC BY-NC model (an `NC` licence, MusicGen, AudioGen);
   - open-weight Stable Audio on any adapter but `stability`;
   - `elevenlabs/*` through the AI Gateway;
-  - Eleven Music (`music_v1`, `eleven_music…`);
+  - Eleven Music (`music_…`, `eleven_music…`);
   - Suno and Udio (no public API).
 
 ### Codex Sound
