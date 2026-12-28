@@ -58,11 +58,8 @@ test("prompts preserve both original forms and direct a fresh concept in stage a
     templatePath = join(w.dir, "template.md");
   await writeFile(specPath, JSON.stringify(concept));
   await writeFile(templatePath, "{{constitution}}");
-  const { plan } = await createPlan({
-    specPath,
-    templatePath,
-    biblePath: await syntheticBibleMd(w),
-  });
+  const biblePath = await syntheticBibleMd(w);
+  const { plan } = await createPlan({ specPath, templatePath, biblePath });
   for (const prompt of [plain, layout.subject, plan.prompts.images[0]!]) {
     assert.ok(prompt.includes(request.CONCEPT_DIRECTION));
     assert.ok(prompt.includes(w.bible.subjects!.fern!.description));
