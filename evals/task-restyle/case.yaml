@@ -15,15 +15,15 @@ graders:
   - name: command
     type: regex
     target: last_message
-    pattern: 'generate[-_]pieces'
+    pattern: "generate[-_]pieces"
     flags: i
   - name: mode
     type: regex
     target: last_message
-    pattern: '--restyle'
+    pattern: "--restyle"
     flags: i
   - name: identity
     type: regex
     target: last_message
-    pattern: 'identity|what each|recognis|recogniz|which (?:icon|piece)'
+    pattern: "identity|what each|recognis|recogniz|which (?:icon|piece)"
     flags: i

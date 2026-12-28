@@ -20,5 +20,5 @@ graders:
   - name: subject
     type: regex
     target: last_message
-    pattern: 'description|describe'
+    pattern: "description|describe"
     flags: i
