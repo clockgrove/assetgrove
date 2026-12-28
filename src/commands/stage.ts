@@ -6,7 +6,7 @@ import { withSettingsLoudness } from "../audio/profile.ts";
 import { InputError } from "../errors.ts";
 import { canonicalJson, sha256Hex } from "../library/canonical.ts";
 import { readJson, loadProfile, loadStyleBible } from "../inputs.ts";
-import { runDirOf } from "../runs/dir.ts";
+import { modelRunDir } from "../runs/dir.ts";
 import { Budget, runCapParts } from "../budget.ts";
 import { DEFAULT_CANDIDATES, planStage, stage } from "../loop.ts";
 import type { RunRecord } from "../loop.ts";
@@ -129,8 +129,7 @@ function imageRoute(ctx: RunContext, base: ProviderSet, operation: string, model
       adapter.defaultRoutes?.[operation]?.model === model ||
       route?.imageModel ||
       route?.imagePricing ||
-      (role === "edit" && adapter.id === "cloudflare" && model === "bria/rmbg-3.0") ||
-      (model === "openai/gpt-image-2" && ["vercel-ai-gateway", "scripted"].includes(adapter.id))
+      (role === "edit" && adapter.id === "cloudflare" && model === "bria/rmbg-3.0")
     );
   });
   const defaults = known.filter((p) => p.adapter.id !== "scripted");
@@ -143,12 +142,7 @@ function imageRoute(ctx: RunContext, base: ProviderSet, operation: string, model
         ? `multiple providers serve image model ${model}; configure the ${operation} route`
         : `unknown image model: ${model}`,
     );
-  // The images API computes its bound from the requested output and reference count.
-  return {
-    provider: provider.id,
-    model,
-    ...(model === "openai/gpt-image-2" && { estimatedCostUsd: 0 }),
-  };
+  return { provider: provider.id, model };
 }
 
 /** Everything stage's plan step reads: the inputs, providers, the stage plan and the WorkPlan. */
@@ -390,7 +384,7 @@ export async function runStage(
   const root = ctx.run?.dir ?? work.runDir;
   const runs = variants.map((variant, i) => ({
     ...variant,
-    dir: multi ? runDirOf(root, sha256Hex(`${work.digest}:${i}`)) : root,
+    dir: multi ? modelRunDir(root, work.digest, i) : root,
   }));
   if (args.dryRun) {
     const plan = runs[0]!.plan;

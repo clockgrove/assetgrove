@@ -50,6 +50,7 @@ import { DEFAULT_ROUND, inheritedProfileOf, policyPartsOf, promptPolicyCutOf } f
 import type { WorkPlan } from "./plan.ts";
 import {
   RUN_RECORD_FILE,
+  modelRuns,
   openRunDir,
   recordLocalImages,
   runIdOfDir,
@@ -170,6 +171,26 @@ function listPreviews(outcome: Outcome): boolean {
           c.reasons.some((r: { words?: unknown }) => r?.words),
       ))
   );
+}
+
+async function resultPreviews(command: string, plan: WorkPlan, outcome: Outcome) {
+  const children = modelRuns(command, outcome.fields, plan.runDir, plan.digest);
+  if (!children.length) return previewFields(await runPreviews(plan.runDir));
+  const previews = [];
+  const skipped = [];
+  const errors = [];
+  for (const { runDir } of children) {
+    const found = await runPreviews(runDir);
+    if ("previewsError" in found) errors.push(`${runDir}: ${found.previewsError}`);
+    else {
+      previews.push(...found.previews);
+      skipped.push(...found.skipped);
+    }
+  }
+  return {
+    ...previewFields({ previews, skipped }),
+    ...(errors.length && { previewsError: errors.join("\n") }),
+  };
 }
 
 /** The fields every executed run adds to its command's result. */
@@ -505,7 +526,7 @@ export async function executeRun(options: {
       const kept = Object.fromEntries(
         Object.entries(stored.fields).filter(([key]) => !listed || !PREVIEW_FIELDS.has(key)),
       );
-      const previews = listed ? previewFields(await runPreviews(plan.runDir)) : {};
+      const previews = listed ? await resultPreviews(command, plan, stored) : {};
       return {
         ...stored,
         fields: { ...kept, ...runFields(plan, true), ...previews },
@@ -587,7 +608,7 @@ export async function executeRun(options: {
     }
     progress.finish();
     // What the agent sends the person before the run's pick, as the pick's form lists it.
-    const previews = listPreviews(outcome) ? previewFields(await runPreviews(plan.runDir)) : {};
+    const previews = listPreviews(outcome) ? await resultPreviews(command, plan, outcome) : {};
     outcome = {
       ...outcome,
       fields: { ...outcome.fields, ...runFields(plan, false), ...previews },

@@ -1,10 +1,14 @@
 import { approve, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/client";
+import { connectMcp } from "../../src/testing/mcp.ts";
+import { gitTarget } from "../fixtures/git.ts";
+import { configureStill } from "../fixtures/library-stage.ts";
 import { cli } from "../../src/testing/cli.ts";
 import { syntheticWorld, writeStyleBible } from "../fixtures/synthetic.ts";
 import type { RunRecord } from "../../src/loop.ts";
@@ -30,6 +34,7 @@ async function fixture() {
     }),
   );
   await writeStyleBible(bible, world.bible);
+  configureStill(world.profile, "props");
   await writeFile(profile, JSON.stringify(world.profile));
   const args = { spec, bible, profile, runs, candidates: 1 };
   const stage = (...flags: string[]) =>
@@ -41,7 +46,7 @@ async function fixture() {
       "--json",
       ...flags,
     ]);
-  return { args, stage };
+  return { args, stage, target: realpathSync(world.targetDir) };
 }
 
 test("repeated --model stages one pickable run each with one policy check", async () => {
@@ -142,4 +147,55 @@ test("a matching role selects its configured provider even with a different stil
     ["studio", "scripted"],
   );
   assert.equal(images[0].estimatedCostUsd, 1);
+});
+
+test("trial winner from the gateway image model carries terms and can be picked", async () => {
+  const { stage, target } = await fixture();
+  gitTarget(target);
+  const result = await stage("--model", "google/gemini-nano-banana-3", "--model", gpt);
+  assert.equal(result.code, 0, result.stdout);
+  const { runDir, candidates } = JSON.parse(result.stdout).runs[1];
+  const call = candidates[0].provenance.calls.find((c: { model: string }) => c.model === gpt);
+  assert.ok(call.providerTerms);
+  assert.equal(call.outputGrant.license, "LicenseRef-openai-api");
+  const picked = await cli([
+    "pick",
+    "--run",
+    runDir,
+    "--candidate",
+    "c1",
+    "--target",
+    target,
+    "--json",
+  ]);
+  assert.equal(picked.code, 0, picked.stdout);
+});
+
+test("MCP stage discovers both child sheets, resources and previews on replay", async (t) => {
+  const { args } = await fixture();
+  const client = new Client({ name: "model-test", version: "1" });
+  await connectMcp(client, { providerScript: script });
+  t.after(() => client.close());
+  for (const reused of [false, true]) {
+    const result = await client.callTool({
+      name: "stage",
+      arguments: { ...args, model: [pro, gpt] },
+    });
+    const doc = result.structuredContent as {
+      reused: boolean;
+      previewsError?: string;
+      previews: { path: string }[];
+      runs: { runDir: string; contactSheet: string }[];
+    };
+    assert.equal(doc.reused, reused, JSON.stringify(result.structuredContent));
+    assert.equal(doc.previewsError, undefined);
+    const links = result.content.filter((c) => c.type === "resource_link");
+    assert.equal(new Set(links.map((c) => c.uri)).size, 2);
+    const images = result.content.filter((c) => c.type === "image");
+    assert.equal(images.length, 2);
+    for (const [i, run] of doc.runs.entries()) {
+      assert.equal(images[i]!.data, await readFile(join(run.runDir, run.contactSheet), "base64"));
+      assert.ok(doc.previews.some((p) => p.path.startsWith(run.runDir)));
+    }
+  }
 });

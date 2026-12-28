@@ -2,7 +2,7 @@
 
 ## Compare models in one stage request
 
-Repeat `stage --model <id>` to stage a run per image model in argument order. The request uses the matching configured route or the serving adapter’s own prices and options. It leaves settings unchanged. Planning every model together checks the full forecast before confirmation and charges the prompt check once. Each entry in `runs` names its model and its own `runDir` for comparison or picking.
+Repeat `stage --model <id>` to stage a run per image model in argument order. The request uses the matching configured route or the serving adapter’s own prices and options. It leaves settings unchanged. Planning every model together checks the full forecast before confirmation and charges the prompt check once. Each entry in `runs` names its model and its own `runDir` for comparison or picking. Model routes carry their own grant and terms so a trial winner can be picked. Previews and MCP resources follow the child runs on first use and replay because the parent holds only the request.
 
 ## Nano Banana 3 is the default for still, sheet and edit
 

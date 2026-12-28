@@ -4,6 +4,7 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { sha256Hex } from "../library/canonical.ts";
 import type { LocalImage } from "../local-use.ts";
 import type { PromptPolicyRecord } from "../policy/text.ts";
 import type { WorkPlan } from "./plan.ts";
@@ -19,6 +20,25 @@ export function runIdOf(digest: string): string {
 /** The run directory of a digest under a runs directory. */
 export function runDirOf(runsDir: string, digest: string): string {
   return join(runsDir, runIdOf(digest));
+}
+
+export function modelRunDir(root: string, digest: string, index: number): string {
+  return runDirOf(root, sha256Hex(`${digest}:${index}`));
+}
+
+/** Only follow stage children at the directories assigned by the request, including on replay. */
+export function modelRuns(
+  command: string,
+  fields: Record<string, unknown>,
+  root: string,
+  digest: string,
+) {
+  const runs = fields["runs"];
+  if (command !== "stage" || !Array.isArray(runs)) return [];
+  return runs.filter(
+    (run, i): run is Record<string, unknown> & { runDir: string } =>
+      run?.runDir === modelRunDir(root, digest, i),
+  );
 }
 
 /** Creates the run directory and writes the WorkPlan to its `request.json`. */
