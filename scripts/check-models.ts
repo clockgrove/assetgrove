@@ -142,6 +142,8 @@ export function google(page: string) {
   const tables = nodes(fromHtml(page, { fragment: true }), "table");
   if (!tables.length) throw new Error("missing Google tables");
   for (const table of tables) {
+    // Google lists retired features and fields in a table of their own. It names no model.
+    if (content(nodes(table, "th")[0] ?? table).trim() === "Feature or field") continue;
     let count = 0;
     for (const row of nodes(table, "tr")) {
       const cells =
