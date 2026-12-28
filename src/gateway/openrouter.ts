@@ -133,14 +133,12 @@ const CHAT_FIELDS = ["model", "messages", "response_format", "stream", "max_toke
 /** A failed request: OpenRouter's status, its error code and message, never the body. */
 class OpenRouterHttpError extends Error {
   readonly statusCode: number;
+  readonly headers: Headers;
   readonly data: { error: Record<string, unknown> };
-  constructor(
-    statusCode: number,
-    error: Record<string, unknown>,
-    readonly headers: Headers,
-  ) {
+  constructor(statusCode: number, error: Record<string, unknown>, headers: Headers) {
     super(typeof error["message"] === "string" ? error["message"] : `HTTP ${statusCode}`);
     this.statusCode = statusCode;
+    this.headers = headers;
     const code = error["code"];
     // failureFacts reads a string code; OpenRouter's is often the status itself.
     this.data = { error: { ...(typeof code === "string" && { code }) } };
