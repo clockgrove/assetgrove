@@ -1,3 +1,4 @@
+import { checkerPng } from "../fixtures/lod.ts";
 import { writeSettings } from "../fixtures/env.ts";
 import { bareGitTarget } from "../fixtures/git.ts";
 import assert from "node:assert/strict";
@@ -141,6 +142,16 @@ function fixture(t: TestContext) {
     scoped(() => c.vision("vision", prompt, [], { maxOutputTokens: 10 }));
   return { ledger, caller, run, scoped };
 }
+
+test("Cloudflare defaults accept 16 pictures through Caller", async (t) => {
+  const { caller, scoped } = fixture(t);
+  t.mock.method(globalThis, "fetch", async () => Response.json({ result: { response: "yes" } }));
+  const bytes = checkerPng(16);
+  const image = { bytes, mediaType: "image/png", path: "a.png", role: "ref", sha256: "a" };
+  const images = Array.from({ length: 16 }, () => image);
+  for (const op of ["vision", "identity-cast", "compiler"])
+    assert.equal(await scoped(() => caller(1).vision(op, "check", images)), "yes");
+});
 
 test("Cloudflare reserves before POST, refuses over cap and records usage price or reported cost", async (t) => {
   const { ledger, caller, run } = fixture(t);

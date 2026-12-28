@@ -41,7 +41,8 @@ const JEV = "typesafe/jev";
 const jevPrice = 0.042;
 const chat: Route = {
   model: CHAT,
-  estimatedCostUsd: 0.1,
+  // Sixteen identity-cast images at long rates cost $0.32 before prompt and output.
+  estimatedCostUsd: 0.4,
   // Luna, 2026-12-27. Allow 1.5 tokens per 32px patch at 8192² plus framing.
   // Without a published tier boundary use long rates beyond the largest measured short prompt.
   tokenPricing: {

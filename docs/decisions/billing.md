@@ -40,4 +40,4 @@ Seed Audio is asked for raw PCM, its only lossless format (`wav` is refused). Co
 
 ## Cloudflare Luna
 
-Use 100,000 input tokens per image for Luna. At 8192 × 8192 that covers 65,536 patches at 1.5 tokens each plus framing, above the measured 1.2. The catalog gives two prices without a crossover. Reserve and estimate at long rates above the largest measured prompt (4,929 tokens) to avoid assuming a larger short tier. Settle at the reported cost when available.
+Use 100,000 input tokens per image for Luna. The $0.40 call ceiling covers 16 identity-cast pictures at $0.02 each plus prompt and output. At 8192 × 8192 that covers 65,536 patches at 1.5 tokens each plus framing, above the measured 1.2. The catalog gives two prices without a crossover. Reserve and estimate at long rates above the largest measured prompt (4,929 tokens) to avoid assuming a larger short tier. Settle at the reported cost when available.

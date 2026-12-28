@@ -134,6 +134,15 @@ test("plan prices the full audition and refuses a short cap before spend", async
   assert.equal(await readFile(ledgerPath, "utf8").catch(() => ""), before);
 });
 
+test("retired casts list current voices during planning", async () => {
+  const { args } = await project();
+  const voice = { id: "nova", settings: {} };
+  const cast = { providerId: "scripted", gateway: "vercel", modelId: "openai/tts-1", voice };
+  const result = await cli([...(await args({ ...spec, voices: undefined, cast })), "--dry-run"]);
+  const offered = doc(result)["error"].message.split(": ").at(-1);
+  assert.deepEqual(offered.split(", "), ["luna", "thalia", "orion", "apollo"]);
+});
+
 test("speech rejects samples, unknown voices and a changed cast route at planning", async () => {
   const { args } = await project();
   for (const change of [

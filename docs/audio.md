@@ -23,11 +23,11 @@ Run `assetgrove stage --spec voices.json --bible BIBLE.md --profile profile.json
 
 In the speech profile’s manifest template, include `"cast": "{{output.cast}}"` and `"transcript": "{{output.transcript}}"`. The cast carries the settings provider ID, gateway, model ID and voice with its resolved speed. Keep it with the character.
 
-Stage a new asset ID and transcript with `"cast"` copied from the manifest in place of `"voices"`. A changed route is refused. For Make stock routes, pass `kind: "speech"`, the transcript as `prompt`, `voice: cast.voice` and `route: { gateway: cast.gateway, model: cast.modelId, maxCostUsd }`. Carry over `auditionedLanguages: cast.auditionedLanguages ?? []` too.
+Stage a new asset ID and transcript with `"cast"` copied from the manifest in place of `"voices"`. If the route changes, audition a new cast using the voices listed in the refusal. For Make stock routes, pass `kind: "speech"`, the transcript as `prompt`, `voice: cast.voice` and `route: { gateway: cast.gateway, model: cast.modelId, maxCostUsd }`. Carry over `auditionedLanguages: cast.auditionedLanguages ?? []` too.
 
 ### Direct a conversation
 
-Add `"language": "en"` to the audition to record the spoken language in `cast.auditionedLanguages`. A saved cast keeps its history. Using another language sets `warning` to `not-auditioned-in-language`. An older cast has no known languages.
+Add `"language": "en"` to the audition to record the spoken language in `cast.auditionedLanguages`. A saved cast keeps its history. Aura voices take English only. On Gemini, using another language sets `warning` to `not-auditioned-in-language`. An older cast has no known languages.
 
 For delivery, configure Vercel’s `google/gemini-3.8-flash-tts`, audition Kore and Puck at normal speed and add e.g. `"delivery": "whispered"`. Codex Sound also accepts delivery. Other routes refuse delivery before spending.
 

@@ -65,8 +65,12 @@ test("make speaks the exact transcript via the Gateway SDK and keeps provenance 
 const aura = ["luna", "thalia", "orion", "apollo"];
 test("Vercel lists Aura voices and refuses retired voices before dispatch", async (t) => {
   const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
-  for (const id of ["custom-voice", "alloy", "echo", "fable", "onyx", "nova", "shimmer"]) {
-    const result = await make({ ...line, voice: { ...line.voice, id } }, { ...ctx, provider });
+  const ids = ["custom-voice", "alloy", "echo", "fable", "onyx", "nova", "shimmer"];
+  for (const change of [
+    ...ids.map((id) => ({ voice: { ...line.voice, id } })),
+    ...["custom", "openai/tts-1"].map((model) => ({ route: { ...line.route, model } })),
+  ]) {
+    const result = await make({ ...line, ...change }, { ...ctx, provider });
     assert.ok(!result.ok);
     assert.equal(result.error, "invalid");
     assert.equal(result.costUsd, 0);
@@ -90,8 +94,15 @@ test("Aura MP3 becomes a WAV for every Vercel stock voice", async () => {
   }
 });
 
-test("speech refuses samples and cloning options before dispatch", async () => {
-  let calls = 0;
+test("Vercel Aura refuses non-English speech before dispatch", async (t) => {
+  const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
+  const result = await make({ ...line, language: "fr" }, { ...ctx, provider });
+  assert.ok(!result.ok && result.unsupported === "language" && result.costUsd === 0);
+  assert.equal(provider.mock.callCount(), 0);
+});
+
+test("speech refuses samples and cloning options before dispatch", async (t) => {
+  const provider = t.mock.fn(async () => ({ requestId: "unexpected" }));
   const invalid = [
     { voice: { ...line.voice, settings: { speed: 1, clone: true } } },
     { voice: { ...line.voice, settings: { speed: 4.1 } } },
@@ -99,24 +110,15 @@ test("speech refuses samples and cloning options before dispatch", async () => {
     { clone: true },
     { style: "impersonate" },
     { inputAudio: [bytes] },
-    { route: { ...line.route, model: "custom" } },
   ] as Partial<MakeRequest>[];
   for (const extra of invalid) {
-    assert.deepEqual(
-      await make(
-        { ...line, ...extra },
-        {
-          ...ctx,
-          provider: async () => {
-            calls++;
-            return { requestId: "unexpected" };
-          },
-        },
-      ),
-      { ok: false, error: "invalid", costUsd: 0 },
-    );
+    assert.deepEqual(await make({ ...line, ...extra }, { ...ctx, provider }), {
+      ok: false,
+      error: "invalid",
+      costUsd: 0,
+    });
   }
-  assert.equal(calls, 0);
+  assert.equal(provider.mock.callCount(), 0);
 });
 
 test("speech requires the byte forecast and the caller cap before charging", async () => {
@@ -240,8 +242,8 @@ test("an unusable speech WAV keeps the charge and request ID without returning p
   assert.deepEqual(result, { ok: false, error: "output", requestId: "bad", costUsd: 0.001 });
 });
 
-test("Aura refuses a voice from another gateway or a speed it cannot reproduce", async () => {
-  let calls = 0;
+test("Aura refuses a voice from another gateway or a speed it cannot reproduce", async (t) => {
+  const fetch = t.mock.fn(async () => Response.error());
   const cloudflare = {
     ...line.route,
     gateway: "cloudflare",
@@ -260,15 +262,9 @@ test("Aura refuses a voice from another gateway or a speed it cannot reproduce",
   ] as const) {
     const result = await make(
       { ...line, route, voice: { id, settings: { speed } } },
-      {
-        ...ctx,
-        fetch: async () => {
-          calls++;
-          throw new Error();
-        },
-      },
+      { ...ctx, fetch },
     );
-    assert.equal(calls, 0);
+    assert.equal(fetch.mock.callCount(), 0);
     assert.ok(!result.ok);
     assert.equal(result.error, "invalid");
     assert.equal(result.costUsd, 0);
