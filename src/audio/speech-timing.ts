@@ -1,3 +1,4 @@
+import { CandidateOutputError } from "../errors.ts";
 import type { SpeechMarks, SpeechTiming } from "../make.ts";
 import type { AudioItem } from "./engine.ts";
 /** The floor, dBFS, below which a sample is silence: the `trim-silence` default. */
@@ -29,14 +30,14 @@ export function alignSpeech(
   masterInterval?: { from: number; to: number; rate: number },
 ): SpeechTiming {
   const { lead, trail, frames } = silentEdges(audio);
-  if (lead === frames) throw new Error("silent speech");
+  if (lead === frames) throw new CandidateOutputError("silent speech");
   const rate = audio.sampleRate;
   if (marks) {
     const normalize = (text: string) => text.trim().replace(/\s+/gu, " ");
     const transcript = normalize(words);
     let cursor = 0;
     if (!["phrase", "word"].includes(marks.unit) || !marks.segments.length)
-      throw new Error("speech marks do not match the transcript");
+      throw new CandidateOutputError("speech marks do not match the transcript");
     // Provider marks refer to the original clip. Resampling rounds cumulative boundaries.
     const atMark = (seconds: number) => {
       if (!masterInterval) return offset + seconds;
@@ -48,18 +49,19 @@ export function alignSpeech(
       const text = normalize(words);
       if (transcript[cursor] === " ") cursor++;
       if (!text || !transcript.startsWith(text, cursor))
-        throw new Error("speech marks do not match the transcript");
+        throw new CandidateOutputError("speech marks do not match the transcript");
       cursor += text.length;
       if (
         !Number.isFinite(start) ||
         !Number.isFinite(end) ||
         !(prior <= start && start < end && end <= frames / rate)
       )
-        throw new Error("invalid speech marks");
+        throw new CandidateOutputError("invalid speech marks");
       prior = end;
       return { words, start: atMark(start), end: atMark(end) };
     });
-    if (cursor !== transcript.length) throw new Error("speech marks do not match the transcript");
+    if (cursor !== transcript.length)
+      throw new CandidateOutputError("speech marks do not match the transcript");
     return {
       source: "provider",
       unit: marks.unit,

@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { decodeImage } from "./image/raster.ts";
 import type { MediaTrait } from "./media.ts";
-import { InputError } from "./errors.ts";
+import { CandidateOutputError, InputError } from "./errors.ts";
 import type { AssetSpec, MediaOutput, TargetProfile } from "./types.ts";
 
 /** How a kind's output is cut into frames: one image, or a strip of frames in one row. */
@@ -92,7 +92,7 @@ export function frameLayoutOf(fields: unknown): FrameLayout | undefined {
 export function checkFrameLayout(kind: string, output: MediaOutput): FrameLayout {
   const parsed = FRAME_LAYOUT_SCHEMA.safeParse(output.fields["frames"]);
   if (!parsed.success)
-    throw new Error(
+    throw new CandidateOutputError(
       `kind ${kind} declares frames "strip" but its output carries no valid frame layout (output.fields.frames: positive integer count, width and height): ${parsed.error.issues.map((i) => `${i.path.join(".") || "frames"}: ${i.message}`).join("; ")}`,
     );
   const layout = parsed.data as FrameLayout;
@@ -107,7 +107,7 @@ export function checkFrameLayout(kind: string, output: MediaOutput): FrameLayout
       size !== undefined &&
       (size.width !== layout.width * layout.count || size.height !== layout.height)
     )
-      throw new Error(
+      throw new CandidateOutputError(
         `kind ${kind}'s output is ${size.width}×${size.height}, not the ${layout.count} frames of ${layout.width}×${layout.height} in one row its frame layout declares`,
       );
   }
@@ -137,7 +137,7 @@ export function withLayoutParameters(
     frame.height !== layout.height ||
     frameCount !== layout.count
   )
-    throw new Error(
+    throw new CandidateOutputError(
       `kind ${kind}'s parameters record frame and frameCount that disagree with its output's frame layout`,
     );
   return parameters;

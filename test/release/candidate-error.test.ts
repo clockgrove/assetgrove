@@ -178,3 +178,20 @@ test("partial success omits the failed run's retry instruction", async (t) => {
   assert.equal(JSON.parse((await cli(args)).stdout).reused, true);
   assert.equal(index, 2);
 });
+
+test("a picture with no subject is a failed candidate with its reason, not a crash", async (t) => {
+  const generate = ScriptedProvider.prototype.generateImage;
+  t.mock.method(
+    ScriptedProvider.prototype,
+    "generateImage",
+    async function (this: ScriptedProvider, ...args: Parameters<typeof generate>) {
+      const result = await generate.apply(this, args);
+      const blank = PNG.sync.write(new PNG({ width: 64, height: 64 }));
+      return { ...result, images: [{ mediaType: "image/png", bytes: new Uint8Array(blank) }] };
+    },
+  );
+  const result = await cli(await still());
+  const doc = JSON.parse(result.stdout);
+  assert.match(result.stdout, /no subject after background removal/);
+  assert.equal(doc.crashes?.length ?? 0, 0);
+});

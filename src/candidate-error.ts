@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { BudgetExceededError } from "./budget.ts";
-import { EXIT, InputError, ProviderError } from "./errors.ts";
+import { CandidateOutputError, EXIT, InputError, ProviderError } from "./errors.ts";
 import { LicenseError } from "./license.ts";
 import { redact } from "./redact.ts";
 import { AUDIO_OPERATION } from "./routes.ts";
@@ -30,6 +30,7 @@ export function isCandidateCrash(error: unknown): boolean {
     error instanceof ProviderError ||
     error instanceof BudgetExceededError ||
     error instanceof InputError ||
+    error instanceof CandidateOutputError ||
     error instanceof LicenseError ||
     (typeof code === "string" && Object.hasOwn(EXIT, code))
   );

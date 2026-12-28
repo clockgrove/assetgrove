@@ -1,3 +1,4 @@
+import { CandidateOutputError } from "./errors.ts";
 import type { Box, Point, Reason, Rgb, Size } from "./types.ts";
 import { artHeightBand, detectPixelGrid } from "./image/pixel-grid.ts";
 import type { PixelGrid } from "./image/pixel-grid.ts";
@@ -245,7 +246,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
   const keyed = matted.map((m) => m.image);
   const boxes = keyed.map((f, i) => {
     const box = opaqueBox(f);
-    if (!box) throw new Error(`frame ${i} has no subject after background removal`);
+    if (!box) throw new CandidateOutputError(`frame ${i} has no subject after background removal`);
     return box;
   });
 
@@ -276,7 +277,7 @@ export function postprocessFrames(frames: Raster[], options: PostprocessOptions)
       }
     }
     if (!opaqueBox(strip, { x: i * frame.width, y: 0, ...frame }))
-      throw new Error(`frame ${i} has no subject after scaling`);
+      throw new CandidateOutputError(`frame ${i} has no subject after scaling`);
   });
 
   return {

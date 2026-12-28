@@ -81,6 +81,9 @@ export class InputError extends Error {
   }
 }
 
+/** What a model or a pack returned cannot be used, and the message says why. It is not a crash. */
+export class CandidateOutputError extends Error {}
+
 export interface MissingInput {
   field: string;
   fix: string;

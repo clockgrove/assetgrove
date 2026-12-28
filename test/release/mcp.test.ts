@@ -607,6 +607,14 @@ const rows: Row[] = [
     },
   },
   { tool: "estimate", prepare: async () => ({ command: "stage", args: stageArgs() }) },
+  {
+    tool: "lineup",
+    prepare: async () => {
+      const input = join(work, "lineup-input.png");
+      await writeFile(input, encodePng(createRaster(8, 8)));
+      return { input: [input], out: join(work, "lineup") };
+    },
+  },
   // The CLI reads the list from a file. A run over its cap refuses the list on both sides, so
   // neither leaves a record the other would find.
   {

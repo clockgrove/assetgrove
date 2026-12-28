@@ -3,7 +3,7 @@ import { flattenFrame } from "../animation/preview.ts";
 import { CandidateStepError } from "../candidate-error.ts";
 import { WORD_CHECK, checkPaintedWords, requireSeparateReader } from "../painted-words.ts";
 import { CORE_PROFILE_SCHEMA, CORE_SPEC_SCHEMA } from "./spec-schema.ts";
-import { InputError, ProviderError } from "../errors.ts";
+import { CandidateOutputError, InputError, ProviderError } from "../errors.ts";
 import {
   createRaster,
   decodeImage,
@@ -330,7 +330,7 @@ function fitFrames(
       backgroundTolerance: STAGE_BACKGROUND_TOLERANCE,
       ...(pixel && { pixel: grid.artHeight === undefined ? {} : { artHeight: grid.artHeight } }),
     });
-    if (!styled) throw new Error("a frame has no subject after background removal");
+    if (!styled) throw new CandidateOutputError("a frame has no subject after background removal");
     return {
       strip: styled.strip,
       bounds: styled.bounds,
