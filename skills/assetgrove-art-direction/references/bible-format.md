@@ -50,7 +50,7 @@ For a first walk cycle, run `assetgrove bible add-subject --bible BIBLE.md --sub
   - a subject's references: positive anchors naming it (with a `look`, only for that look's specs), then its lock's turnaround and references; never negative anchors.
   - the palette, the perspective sample and its description;
   - style notes from every axis, the audience and each content limit.
-- **Style references** go with `stage` of a still, `generate-sheet`, `plan` and `apply`, after the request's own, up to the route's `styleReferences` count; never with edits or turnarounds.
+- **Style references** go with `stage` of a still, `generate-sheet`, `plan` and `apply`, after the request's own, up to the route's `styleReferences` count. OpenAI edits default to zero style references. A positive count fills only the slots left by the edit inputs and mask within the 16-image limit. Turnarounds take none.
 - **A brief** adjusts only what `adjustable` lists; anything else is refused, naming the field.
 
 ## Measured colours

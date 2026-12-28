@@ -150,14 +150,16 @@ MCP tool: `generate_pieces`, arguments `spec`, `restyle`, `palette`, `bible`, `p
 ### `vary`
 
 ```text
-vary --run <run> --candidate <id> [--count 4] [--versions <json>] [--only <name>] [--palette <image>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
+vary --run <run> --candidate <id> [--count 4] [--versions <json>] [--only <name>] [--palette <image>] [--bible <BIBLE.md>] [--cap <usd>] [--runs .assetgrove/runs] [--work-item <label>] [--provider-script <module>] [--round 1] [--dry-run] [--json]
 ```
 
 Makes variations of one still candidate: one reference-guided edit each, with fresh seeds. Writes `v<n>.<ext>`, `contact.png` and `compare.png` into its own run, reporting each `outsideChange`. Variations are not QA-filtered.
 
 For matching light and weather versions of a picked still, such as day and night, dry and in rain, give `--versions` a JSON file with `source` (its card), `words` (a rectangle in source pixels for every painted word, `[]` when it has none) and `versions` (`name` and `description` each). It replaces `--count` and costs one edit per version. A version that changes the size is named and dropped. One marked `review: "layout"` may have moved the scene: show it to the person and pick it on its own. The words are copied back from the source with its lighting, so look at them in dark versions. Pick the passing ones as a batch, with the printed pick file. `--only <name>` redoes one, and `--palette <image>` gives that one a finished picture for its colours.
 
-MCP tool: `vary`, arguments `run`, `candidate`, `count`, `versions`, `only`, `palette`, `cap`, `workItem`, `runs`, `round`.
+When the OpenAI edit route sets `styleReferences` above zero, `vary` looks for the project bible from the source spec. Use `--bible` to choose another file.
+
+MCP tool: `vary`, arguments `run`, `candidate`, `count`, `versions`, `only`, `palette`, `bible`, `cap`, `workItem`, `runs`, `round`.
 
 ### `request-change`
 
