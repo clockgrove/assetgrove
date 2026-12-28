@@ -1858,7 +1858,9 @@ export async function applyPlan(
         models: [...new Set(calls.map((c) => c.model))],
         prompt: prompts.generation,
         parameters: {
-          ...(prepared.spec.kind === "still" && { likeness: prepared.spec.likeness ?? "exact" }),
+          ...(framesOf(prepared.spec.kind, options.kinds ?? CORE_REGISTRY) === "single" && {
+            likeness: prepared.spec.likeness ?? "exact",
+          }),
           negativePrompt: prompts.negative,
           planDigest: plan.digest,
           requestDigest: plan.requestDigest,
