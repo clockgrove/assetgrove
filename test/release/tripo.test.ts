@@ -49,6 +49,8 @@ test("multiview orders front, left, back, right omitting missing views; the budg
     face_limit: 40000,
   });
   assert.equal(f.calls[0]?.auth, `Bearer ${KEY}`);
+  assert.equal(f.calls[0]?.url, "https://openapi.tripo3d.ai/v3/files");
+  assert.ok((f.calls[0].body as FormData).get("file") instanceof Blob);
   assert.equal(f.calls.filter((c) => c.url.endsWith("/files")).length, 3);
   const download = f.calls.find((c) =>
     c.url.startsWith("https://tripo-data.rg1.data.tripo3d.com/"),
@@ -62,7 +64,7 @@ test("multiview orders front, left, back, right omitting missing views; the budg
   assert.deepEqual(result.glb, GLB);
 });
 
-test("a single image falls back to image_to_model; no cost without a rate", async () => {
+test("a single image falls back to image-to-model; no cost without a rate", async () => {
   const f = fake({});
   const result = await provider(f).generateModel({
     model: "tripo",
@@ -72,20 +74,20 @@ test("a single image falls back to image_to_model; no cost without a rate", asyn
     (c) => c.url.endsWith("/generation/image-to-model") && c.method === "POST",
   );
   assert.deepEqual(create?.body, {
-    model: "tripo",
+    model: "v3.5-20261108",
     input: "tok1",
   });
   assert.equal(result.costUsd, undefined);
   assert.equal(result.credits, 30);
 });
 
-test("front alone uses image_to_model", async () => {
+test("front alone uses image-to-model", async () => {
   const f = fake({});
   await provider(f).generateModel({ model: "tripo", views: [png("front")] });
   const create = f.calls.find(
     (c) => c.url.endsWith("/generation/image-to-model") && c.method === "POST",
   );
-  assert.deepEqual(create?.body, { model: "tripo", input: "tok1" });
+  assert.deepEqual(create?.body, { model: "v3.5-20261108", input: "tok1" });
 });
 
 test("rig and retarget bodies", async () => {
@@ -117,8 +119,17 @@ test("rig and retarget bodies", async () => {
     spec: "tripo",
     model: "v2.5-20260210",
   });
+  const custom = fake({});
+  await provider(custom).rigModel({
+    model: "tripo",
+    source: "t",
+    rigType: "quadruped",
+    providerOptions: { tripo: { modelVersion: "custom", rigVersions: { biped: "other" } } },
+  });
+  assert.equal((custom.calls[0]!.body as { model: string }).model, "custom");
   const anim = fake({});
   const library = defaultRoutes.clips3d.library!["biped"]!;
+  assert.equal(Object.keys(library).length, 11);
   for (const key of "idle walk run dive climb jump slash shoot hurt fall turn".split(" "))
     assert.equal(library[key]?.clip, "preset:" + key);
   await provider(anim).animateModel({
@@ -343,7 +354,7 @@ test("jobs.model, jobs.rig and jobs.animate each submit one task and return its 
     for (const field of ["type", "model_version", "bake_animation"]) assert.ok(!(field in body));
     assert.equal(
       body["model"],
-      kind === "animate" ? undefined : kind === "rig" ? "v3.0-20260909" : "tripo",
+      kind === "animate" ? undefined : kind === "rig" ? "v3.0-20260909" : "v3.5-20261108",
     );
     assert.equal(
       f.calls.filter((c) => c.url.includes("/tasks/task-1")).length,

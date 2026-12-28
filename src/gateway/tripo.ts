@@ -1,3 +1,4 @@
+import { TRIPO_GAME, TRIPO_STANDARD, TRIPO_GAME_LIMIT, TRIPO_RIG } from "./tripo-models.ts";
 import { decodeAs } from "../image/decode.ts";
 import { encodePng } from "../image/raster.ts";
 import { ProviderError, retryAfterMs } from "../errors.ts";
@@ -233,12 +234,19 @@ export class TripoProvider implements GenerationProvider {
     for (const v of request.views) if (!byView.has(v.view)) byView.set(v.view, v);
     const front = byView.get("front");
     const multi = front !== undefined && ["left", "back", "right"].some((v) => byView.has(v));
-    const model = opts["modelVersion"] ?? request.model.replace(/^tripo\//, "");
     const limit = request.maxTriangles;
+    // Direct adapter calls may name just the provider. Resolved routes carry the selected model.
+    const model =
+      opts["modelVersion"] ??
+      (request.model === "tripo"
+        ? limit !== undefined && limit <= TRIPO_GAME_LIMIT
+          ? TRIPO_GAME
+          : TRIPO_STANDARD
+        : request.model.replace(/^tripo\//, ""));
     if (
       limit !== undefined &&
-      ((model === "P2-20260801" && (limit < 48 || limit > 50000)) ||
-        (model === "v3.5-20261108" && limit > 2000000))
+      ((model === TRIPO_GAME && (limit < 48 || limit > TRIPO_GAME_LIMIT)) ||
+        (model === TRIPO_STANDARD && limit > 2000000))
     )
       throw new ProviderError(
         `tripo: face limit ${limit} is outside the supported range for ${model}`,
@@ -268,7 +276,7 @@ export class TripoProvider implements GenerationProvider {
     });
   }
 
-  /** `rigVersions` (rig type → rigger version) chooses the version by rig type; else `modelVersion`. */
+  /** Explicit per-type pins take precedence over a shared rig model. */
   #rigBody(request: RigRequest): Json {
     const opts = tripoOptions(request.providerOptions);
     const byType = isRecord(opts["rigVersions"]) ? opts["rigVersions"][request.rigType] : undefined;
@@ -277,7 +285,7 @@ export class TripoProvider implements GenerationProvider {
       model:
         byType ??
         opts["modelVersion"] ??
-        (request.rigType === "quadruped" ? "v2.5-20260210" : "v3.0-20260909"),
+        (request.rigType === "quadruped" ? TRIPO_RIG.quadruped : TRIPO_RIG.biped),
       out_format: "glb",
       rig_type: request.rigType,
       spec: opts["spec"] ?? "tripo",

@@ -1,3 +1,4 @@
+import { TRIPO_GAME, TRIPO_STANDARD, retiredTripoModel } from "./gateway/tripo-models.ts";
 import { modelDeclarationsSchema } from "./model-declarations.ts";
 /**
  * Developer settings: the one per-user file outside every project, and the only input that steers
@@ -688,14 +689,17 @@ function checkProviders(file: SettingsFile, path: string): void {
         );
       }
       const tripo = value.providerOptions?.["tripo"];
+      const rigVersions = tripo?.["rigVersions"];
       if (
         (providers[value.provider]?.adapter ?? value.provider) === "tripo" &&
-        [value.model, tripo?.["modelVersion"]].some(
-          (model) => typeof model === "string" && model.replace(/^tripo\//, "") === "v2.5-20250123",
-        )
+        (retiredTripoModel(value.model) ||
+          retiredTripoModel(tripo?.["modelVersion"]) ||
+          (rigVersions &&
+            typeof rigVersions === "object" &&
+            Object.values(rigVersions).some(retiredTripoModel)))
       )
         throw new SettingsError(
-          `${path}: ${section}.${entry} names a retired Tripo model. Choose tripo/P2-20260801 or tripo/v3.5-20261108.`,
+          `${path}: ${section}.${entry} names a retired Tripo model. Choose tripo/${TRIPO_GAME} or tripo/${TRIPO_STANDARD}.`,
         );
       const problems = value.outputGrant !== undefined ? grantProblems(value.outputGrant) : [];
       if (problems.length > 0) {

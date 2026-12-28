@@ -1,3 +1,4 @@
+import { TRIPO_GAME, TRIPO_STANDARD, TRIPO_GAME_LIMIT, TRIPO_RIG } from "./gateway/tripo-models.ts";
 import type { ModelDeclarations } from "./model-declarations.ts";
 /**
  * Model routes (design section 12): which provider and model serve each operation. Routes come
@@ -1007,8 +1008,8 @@ export const defaultRoutes: Routes = {
   },
   // Keep a conservative ceiling on both models until the P2 check reports its credits.
   model3d: {
-    model: "tripo/v3.5-20261108",
-    smallMesh: { maxTriangles: 50000, model: "tripo/P2-20260801" },
+    model: `tripo/${TRIPO_STANDARD}`,
+    smallMesh: { maxTriangles: TRIPO_GAME_LIMIT, model: `tripo/${TRIPO_GAME}` },
     estimatedCostUsd: 0.5,
     forward: "+x",
     outputGrant: tripoGrant,
@@ -1028,7 +1029,7 @@ export const defaultRoutes: Routes = {
     providerOptions: {
       tripo: {
         spec: "tripo",
-        rigVersions: { biped: "v3.0-20260909", quadruped: "v2.5-20260210" },
+        rigVersions: TRIPO_RIG,
       },
     },
   },
