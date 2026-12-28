@@ -31,14 +31,14 @@ styleReferences:
 
 ## Example: an icon set in one craft
 
-Name the craft, not a mood. "Hand-made" can mean anything; a woodblock print has a key block, a few flat inks and paper showing through. These lines go in the front matter of `BIBLE.md`, with `ink` a colour in `tokens.palette`:
+Name the craft, not a mood. "Hand-made" can mean anything; a woodblock print has a key block, a few flat inks and paper showing through. These lines go in the front matter of `BIBLE.md`. `{outline}` is the colour under `tokens.outline`:
 
 ```yaml
 axes:
   rendering: flat-cartoon
   realism: a hand-pulled woodblock print by one craftsperson, not digital, not a 3D render
   proportions: one simple object with slightly lopsided, handmade shapes
-  outline: { weight: bold, colour: "{ink}" }
+  outline: { weight: bold, colour: "{outline}" }
   shading: flat
   detailDensity: low
   texture: uneven key block with knife-cut edges, a few flat inks slightly out of register, wood grain through the ink, patchy coverage, no gradients, no gloss
