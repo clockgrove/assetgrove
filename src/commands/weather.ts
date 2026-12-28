@@ -189,7 +189,7 @@ export async function makeWeather(
           models: [...new Set(calls.map((c) => c.model))],
           route: calls.map((c) => c.route).join(" + "),
           requestIds: calls.map((c) => c.requestId),
-          referenceHashes: references.map((r) => r.sha256),
+          referenceHashes: calls.flatMap((c) => c.referenceHashes),
           bibleVersion: run.bibleVersion,
           ...licenseFields(run.profile, calls),
           providerTerms: [

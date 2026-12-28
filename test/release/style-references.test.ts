@@ -1,8 +1,9 @@
 import "../fixtures/env.ts";
 import { approve, approveProfile, stateDir, writeSettings } from "../fixtures/env.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { renameSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { BIBLE_PATH } from "../../src/init.ts";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { validateBible, BIBLE_PRESETS } from "../../src/bible.ts";
@@ -257,10 +258,13 @@ test("OpenAI-vary sends the configured bible reference beside the candidate", as
   const w = await syntheticWorld();
   const [style] = writeRefs(join(w.bibleDir, "anchors"), 1);
   const anchor = `anchors/${style}`;
-  const bible = await syntheticBibleMd(w, (b) => {
+  await syntheticBibleMd(w, (b) => {
     b.anchors.positive.push({ path: anchor, role: "style" });
     b.styleReferences = [{ anchor, rights: "own" }];
   });
+  const art = dirname(join(w.dir, BIBLE_PATH));
+  mkdirSync(dirname(art), { recursive: true });
+  renameSync(w.bibleDir, art);
   const file = "source.png";
   writeFileSync(join(w.dir, file), encodePng(drawSubject(48, 4)));
   writeFileSync(
@@ -286,8 +290,6 @@ test("OpenAI-vary sends the configured bible reference beside the candidate", as
     "c1",
     "--count",
     "1",
-    "--bible",
-    bible,
     "--provider-script",
     passingScript,
     "--runs",
@@ -295,11 +297,10 @@ test("OpenAI-vary sends the configured bible reference beside the candidate", as
     "--json",
   ]);
   assert.equal(result.code, 0, result.stdout + result.stderr);
-  const [call] = JSON.parse(
+  const provenance = JSON.parse(
     readFileSync(join(JSON.parse(result.stdout).runDir, "v1.provenance.json"), "utf8"),
-  ).calls;
-  assert.deepEqual(
-    call.referenceHashes,
-    [file, join("bible", anchor)].map((path) => sha256(readFileSync(join(w.dir, path)))),
   );
+  const hashes = [join(w.dir, file), join(art, anchor)].map((path) => sha256(readFileSync(path)));
+  assert.deepEqual(provenance.calls[0].referenceHashes, hashes);
+  assert.deepEqual(provenance.referenceHashes, hashes);
 });

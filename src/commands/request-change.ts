@@ -1307,6 +1307,7 @@ version is appended with answers naming the requests. The run that made the asse
               referenceHashes: [
                 current.sha256,
                 ...refs.map((r) => r.sha256),
+                ...(calls[0]?.styleReferences ?? []).map((r) => r.sha256),
                 ...calls.slice(1).flatMap((c) => c.referenceHashes),
               ],
               bibleVersion: editBibleVersion,

@@ -119,7 +119,7 @@ async function prepare(args: VaryArgs, ctx: RunContext) {
     stateDir: ctx.settings.stateDir,
     biblePath: args.bible,
     projectFrom: run.specDir,
-    ownPaths: [file, ...(args.palette ? [args.palette] : [])],
+    ownPaths: weather ? Object.values(weather.reads) : [file],
   });
   const work = await buildWorkPlan(varyCommand, args, {
     spendProfile: () => spendProfile(run),
@@ -297,7 +297,7 @@ with an optional --palette <image>. Each passing version has its own run for pic
           },
           seed,
           requestIds: calls.map((c) => c.requestId),
-          referenceHashes: [reference.sha256],
+          referenceHashes: calls.flatMap((c) => c.referenceHashes),
           startedAt: calls[0]?.startedAt ?? "",
           finishedAt: calls[calls.length - 1]?.finishedAt ?? "",
           costUsd: calls.reduce((sum, c) => sum + (c.costUsd ?? 0), 0),
