@@ -17,7 +17,13 @@ import type { Reservation, SettleCeiling } from "./budget.ts";
 import { ConfirmationError } from "./approvals.ts";
 import { runConcurrently, throwIfStopped } from "./concurrent.ts";
 import type { ConcurrentOptions } from "./concurrent.ts";
-import { ConcurrentStopError, InputError, JobStoppedError, ProviderError } from "./errors.ts";
+import {
+  ConcurrentStopError,
+  InputError,
+  JobStoppedError,
+  LocalJobRefusal,
+  ProviderError,
+} from "./errors.ts";
 import { leaving } from "./image/sent.ts";
 import { extensionModelReference } from "./extension/reference.ts";
 import { currentCommand, refuseLocal } from "./local-use.ts";
@@ -56,7 +62,7 @@ import type { LanguageImageSettings } from "./image-model.ts";
 import { ProviderSet } from "./providers/set.ts";
 import { currentRunScope, jobKey } from "./runs/journal.ts";
 import type { JobEntry, Journal } from "./runs/journal.ts";
-import { OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
+import { meshRoute, OPERATION_SENDS, RouteUnavailableError, visionForecastUsd } from "./routes.ts";
 import type { Route, Routes } from "./routes.ts";
 import type { CallRecord, DecisionLog, LoadedReference } from "./types.ts";
 import { opaqueRoute } from "./full-frame.ts";
@@ -209,7 +215,11 @@ export class Caller {
         );
       this.plannedCalls.set(operation, remaining - 1);
     }
-    const route = this.route(operation);
+    const base = this.route(operation);
+    const route =
+      kind === "model" ? meshRoute(base, parameters["maxTriangles"] as number | undefined) : base;
+    if (kind === "animate" && route.perClip && Array.isArray(parameters["clips"]))
+      forecastUsd = route.estimatedCostUsd * parameters["clips"].length;
     if (
       (kind === "image" || kind === "model" || kind === "audio" || kind === "video") &&
       this.provider instanceof ProviderSet
@@ -543,6 +553,7 @@ export class Caller {
   ): Promise<{ result: Result; reservation: Reservation }> {
     const { operation, journal, callKey } = call;
     const journaling = journal !== undefined && callKey !== undefined;
+    if (jobs.journalVersion) journal?.checkJobVersion(call.provider, jobs.journalVersion);
     const runId = journal?.runId ?? `unjournaled-${randomUUID()}`;
     const save = async (entry: JobEntry): Promise<JobEntry> => {
       if (journaling) {
@@ -561,6 +572,7 @@ export class Caller {
         callKey: callKey ?? "",
         operation,
         provider: call.provider,
+        ...(jobs.journalVersion && { journalVersion: jobs.journalVersion }),
         attempt,
         key,
         ...(reserved.ledgerId !== undefined && { reservationId: reserved.ledgerId }),
@@ -570,11 +582,10 @@ export class Caller {
       try {
         handle = await this.submitPaced(jobs, request, key, call.signal);
       } catch (error) {
-        if (refusedSubmit(error)) {
-          // The provider answered and refused it: no job was made. It may still bill a refusal,
-          // so it keeps what was reserved, unless the refusal was a rate limit (Tripo's concurrency
-          // limit), which did no work; the next attempt has a new key.
-          this.budget.settle(reserved, rateLimited(error) ? 0 : reserved.amountUsd);
+        if (error instanceof LocalJobRefusal || refusedSubmit(error)) {
+          // A provider can bill a refusal. Local checks and rate limits did no paid work.
+          const free = error instanceof LocalJobRefusal || rateLimited(error);
+          this.budget.settle(reserved, free ? 0 : reserved.amountUsd);
           await save({ ...intent, failed: true });
           throw providerError(operation, error);
         }

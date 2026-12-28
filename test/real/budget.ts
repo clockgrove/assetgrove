@@ -93,6 +93,7 @@ export interface RealBudget {
     forecastUsd: number,
     what: string,
     routes?: Routes,
+    capUsd?: number,
   ): { caller: Caller; budget: Budget };
   /** Runs `body` with the clearance of a headless spend confirmation: a paid call needs one. */
   cleared<T>(what: string, body: () => Promise<T>): Promise<T>;
@@ -113,7 +114,7 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
     headless: { operator: `real-checks:${leg}` },
     providers: {
       "vercel-ai-gateway": { limit },
-      tripo: { limit },
+      tripo: { limit, usdPerCredit: 0.01 },
       ...options.providers,
     },
   };
@@ -131,10 +132,15 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
   const runLeftUsd = () => Math.max(0, settings.caps.runUsd - (spentUsd() - runStart));
   const provider = (adapter: string, script?: Script) =>
     providerOfAdapter(settings, adapter, { env, ...(script !== undefined && { script }) });
-  const begin = (forecastUsd: number, what: string, configured?: ConfiguredProvider) => {
+  const begin = (
+    forecastUsd: number,
+    what: string,
+    configured?: ConfiguredProvider,
+    capUsd = RUN_USD,
+  ) => {
     const runLedger =
       configured === undefined ? ledger : ledgerFor(ledger, configured.provider, undefined);
-    const budget = new Budget(runLeftUsd(), runLedger);
+    const budget = new Budget(Math.min(runLeftUsd(), capUsd), runLedger);
     budget.check(forecastUsd, what);
     return budget;
   };
@@ -157,8 +163,8 @@ export function realBudget(options: RealBudgetOptions = {}): RealBudget {
         body,
       );
     },
-    caller(configured, forecastUsd, what, routes = defaultRoutes) {
-      const budget = begin(forecastUsd, what, configured);
+    caller(configured, forecastUsd, what, routes = defaultRoutes, capUsd = RUN_USD) {
+      const budget = begin(forecastUsd, what, configured, capUsd);
       const caller = new Caller({
         provider: configured.provider,
         providerName: configured.id,

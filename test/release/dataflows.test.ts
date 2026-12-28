@@ -52,7 +52,7 @@ test("every configured operation appears once with its host, and gateway routes 
   // Tripo is a direct route.
   const model3d = byOperation.get("model3d")!;
   assert.equal(model3d.providerId, "tripo");
-  assert.equal(model3d.host, "api.tripo3d.ai");
+  assert.equal(model3d.host, "openapi.tripo3d.ai");
   assert.equal(model3d.upstream, null);
   for (const flow of flows) assert.ok(flow.host, `${flow.operation} names its host`);
 });

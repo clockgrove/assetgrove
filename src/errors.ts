@@ -158,6 +158,9 @@ export class ProviderError extends Error {
   }
 }
 
+/** The adapter rejected the input locally before submitting a billable job. */
+export class LocalJobRefusal extends ProviderError {}
+
 /** A `Retry-After` header in ms (delay seconds or an HTTP date); undefined when absent or unreadable. */
 export function retryAfterMs(header: string | null, now = Date.now()): number | undefined {
   if (header === null || header.trim() === "") return undefined;

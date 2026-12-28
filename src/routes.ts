@@ -1,3 +1,4 @@
+import { TRIPO_GAME, TRIPO_STANDARD, TRIPO_GAME_LIMIT, TRIPO_RIG } from "./gateway/tripo-models.ts";
 import type { ModelDeclarations } from "./model-declarations.ts";
 /**
  * Model routes (design section 12): which provider and model serve each operation. Routes come
@@ -119,6 +120,10 @@ export const VIDEO_OPERATION = "video";
 
 /** A model route: which provider and model serve an operation, its per-call estimate and its terms. */
 export interface Route {
+  /** A stock generation route can choose another model for smaller meshes. */
+  smallMesh?: { maxTriangles: number; model: string };
+  /** The estimate buys one clip, even if a request batches several. */
+  perClip?: boolean;
   /** Resolved from the adapter and stock model, never supplied by a spec. */
   speechGateway?: import("./make.ts").Route["gateway"] | "codex-sound";
   /** The settings id of the provider that serves it; set on every resolved route. */
@@ -1006,28 +1011,22 @@ export const defaultRoutes: Routes = {
     providerTerms: "Perplexity API Terms of Service, via Vercel AI Gateway (as of 2026-11-15)",
     providerTermsAsOf: "2026-11-15",
   },
-  // Image-to-3D on Tripo: multiview (or single-image) to a textured PBR model, 30 credits with
-  // texture and PBR (from a probe); the estimate is an upper bound. Its models face +x: measured
-  // on a real run, head at +x in the raw multiview output and after the rig.
+  // Keep a conservative ceiling on both models until the P2 check reports its credits.
   model3d: {
-    model: "tripo/v2.5-20250123",
+    model: `tripo/${TRIPO_STANDARD}`,
+    smallMesh: { maxTriangles: TRIPO_GAME_LIMIT, model: `tripo/${TRIPO_GAME}` },
     estimatedCostUsd: 0.5,
     forward: "+x",
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
     providerOptions: {
-      tripo: { modelVersion: "v2.5-20250123", texture: true, pbr: true },
+      tripo: { texture: true, pbr: true },
     },
   },
-  // Tripo's auto-rig, 25 credits (from a probe). The rigger's version is chosen by rig type (measured,
-  // and the compatibility table in Tripo's SDK docs/API.md): humanoid preset
-  // clips retarget onto a `v1.0-20240301` biped rig and fail (error_code 1004, no credits) on a
-  // `v2.5-20260210` one, quadruped presets need the v2.5 rigger (v1 refuses quadrupeds), and
-  // `v2.0-20250506` now runs as `v2.5-20260210`.
   rig3d: {
     model: "tripo/animate-rig",
-    estimatedCostUsd: 0.3,
+    estimatedCostUsd: 0.25,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
@@ -1035,18 +1034,18 @@ export const defaultRoutes: Routes = {
     providerOptions: {
       tripo: {
         spec: "tripo",
-        rigVersions: { biped: "v1.0-20240301", quadruped: "v2.5-20260210" },
+        rigVersions: TRIPO_RIG,
       },
     },
   },
   // Tripo's animation library retargeted onto the rig.
   clips3d: {
-    model: "tripo/animate-retarget-v2.5-20260210",
-    estimatedCostUsd: 0.2,
+    model: "tripo/animate-retarget",
+    estimatedCostUsd: 0.1,
+    perClip: true,
     outputGrant: tripoGrant,
     providerTerms: tripoTerms,
     providerTermsAsOf: tripoTermsAsOf,
-    providerOptions: { tripo: { modelVersion: "v2.5-20260210" } },
     library: {
       biped: {
         idle: { clip: "preset:idle", loop: true },
@@ -1217,9 +1216,10 @@ export const PRICES_LISTED_ON: Readonly<Record<string, string>> = {
   "openai/gpt-6.1-terra": "2026-11-11",
   "gpt-6.1-terra": "2026-11-14",
   "klingai/kling-v2.6-i2v": "2026-12-04",
-  "tripo/v2.5-20250123": "2026-11-10",
-  "tripo/animate-rig": "2026-11-10",
-  "tripo/animate-retarget-v2.5-20260210": "2026-11-10",
+  "tripo/P2-20260801": "2026-12-27",
+  "tripo/v3.5-20261108": "2026-12-27",
+  "tripo/animate-rig": "2026-12-27",
+  "tripo/animate-retarget": "2026-12-27",
   "stable-audio-2.5": "2026-11-18",
   eleven_text_to_sound_v3: "2026-11-18",
   "bytedance-seed/seed-audio-1-0": "2026-12-16",
@@ -1666,6 +1666,7 @@ export function resolveRoute(
       `route unavailable: no configured provider serves ${what}; set ${fields} in the developer settings to a configured provider${capability !== undefined ? ` whose adapter has the ${capability} capability` : ""}`,
     );
   }
+  if (override) delete route.smallMesh;
   withModelOutput(route, role);
   if (route.providerOptions !== undefined) {
     const base = defaultOf(route.provider)?.providerOptions;
@@ -2097,3 +2098,11 @@ export const OPENROUTER_MODEL_ROUTES: Readonly<Record<string, Route>> = {
     providerTermsAsOf: "2026-12-17",
   },
 };
+
+/** Planning and paid calls must select the same model, including in the journal key. */
+export function meshRoute(route: Route, triangles?: number): Route {
+  const small = route.smallMesh;
+  return small && triangles !== undefined && triangles <= small.maxTriangles
+    ? { ...route, model: small.model }
+    : route;
+}

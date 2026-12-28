@@ -500,7 +500,7 @@ test("with no settings file, init --providers lists each provider's account, key
   );
   assert.deepEqual(
     [tripo.providerId, tripo.declared, tripo.host, tripo.keyEnv, tripo.keySeen, tripo.upstreams],
-    ["tripo", false, "api.tripo3d.ai", TRIPO, true, []],
+    ["tripo", false, "openapi.tripo3d.ai", TRIPO, true, []],
   );
   assert.ok(gateway.upstreams.includes("google"));
   for (const provider of [gateway, tripo]) {
