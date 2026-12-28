@@ -109,7 +109,8 @@ export async function gatewayCall(
             promptBytes: Buffer.byteLength(prompt),
             references: references.length,
             size: outputSize,
-            quality: OPENAI_IMAGE_OUTPUT.openai.quality,
+            // Only Vercel forwards the OpenAI quality option.
+            ...(route.gateway === "vercel" && { quality: OPENAI_IMAGE_OUTPUT.openai.quality }),
           }),
         );
       }
