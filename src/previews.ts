@@ -298,9 +298,9 @@ export async function runPreviews(
     const verified = await verifiedCandidates(runDir, run.candidates);
     const rejected: PickPreview[] = [];
     for (const c of run.rejections ?? []) {
-      const words = c.reasons.find((r) => r.words);
+      const reason = c.reasons.find((r) => r.notMade) ?? c.reasons.find((r) => r.words);
       const { id, file, sha256, mediaType } = c;
-      if (!words || !id || !file || !sha256 || !mediaType) continue;
+      if (!reason || !id || !file || !sha256 || !mediaType) continue;
       if ((await verifiedCandidates(runDir, [{ id, file, sha256 }])).has(id))
         rejected.push(
           preview(
@@ -308,7 +308,7 @@ export async function runPreviews(
             "image",
             join(runDir, file),
             mediaType,
-            `${run.spec.assetId} ${id} (filtered): ${words.reason}`,
+            `${run.spec.assetId} ${id} (filtered): ${reason.notMade ? `${reason.check} not made: ` : ""}${reason.reason}`,
           ),
         );
     }
