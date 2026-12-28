@@ -97,7 +97,7 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     const c = run.candidates[0]!;
     // The records are Nano Banana 3's one addition, as it draws transparency and is asked for
     // it: each still was matted (the scripted image is opaque), and the `holes` decision judged the
-    // cut-out beside `cutout`. gpt-image-2, which cannot, records, asks and calls exactly as before.
+    // cut-out beside `cutout`. gpt-image-2 asks for a flat ground in the prompt.
     const native = routes !== gpt;
     const { alphaPath, nativeAlphaAsked, ...parameters } = c.provenance.parameters;
     assert.equal(alphaPath, native ? "matting" : undefined);
@@ -129,13 +129,13 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
         "706e88f6964a036359231011f04fc46907c57ca76fe771d89dbfceb3f40e6387",
         "c13a7cae6e81af6692618bfeccc812d45ff00dc684c403277b948629f3b917a9",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
-        "b658af3abb24d5e08707c27c274bcd310c79355b7b93ffaef7e96ce6c9369e66",
+        "2db45a70093544544194afa0ec1bc0c7cca8a699085b0ef7be976e0906159df4",
       ],
       [
         "ca5018864889f62df24ec733ee61ac72f8f31f74af53f48d592d57bb3af48b6d",
         "e850e9a8126a5bff037e963ab2d57c518b8a18f52f0a1ea99c6349ee2d817bd5",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
-        "96ee5ab4078fc7b7d4ae1fd29a1fbd8c9c2c00950df8339679b5e9bd9a3a1671",
+        "9f9ef8f9510b304cf9999020ee3d133d7e047b318ff4cc260f4bf26936ec960c",
       ],
       [
         "df5f908af8562deac906af6b3e09e1122f47bdd2415dc1b3ce0474f7f8867726",
@@ -186,6 +186,13 @@ test("stage --dry-run shows a full-frame still in the plan with no cut-out call,
   const strip = await dry({ ...scene, kind: "sprite-strip", keyPose: "key-pose.png" });
   assert.equal(strip.code, 2, strip.stdout);
   assert.equal(JSON.parse(strip.stdout).error.code, "invalid_input");
+});
+
+test("an opaque full-frame request adds no ground to its palette", async () => {
+  const { provider } = await stageOne(scene, undefined, { routes: gpt, image: sceneWithHoles });
+  const sent = provider.calls.find((c) => c.kind === "image")!.request as ImageRequest;
+  assert.ok(sent.prompt.includes(FULL_FRAME_LINE));
+  assert.ok(!sent.prompt.includes("#b87c70"));
 });
 
 test("a full-frame still is asked opaque and delivered whole: alpha 255 at the frame size, bounds the whole frame, QA and provenance say why and what did not run", async () => {
