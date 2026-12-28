@@ -4,7 +4,7 @@ import type { GenerationProvider } from "./gateway/provider.ts";
 import { checkLineViaVercel, VercelGateway } from "./gateway/vercel.ts";
 import { audioRequest, callMedia, imageRequest, visionRequest } from "./make-call.ts";
 import { imageForecastUsd, languageImageSettings } from "./image-model.ts";
-import { OPENAI_IMAGE_PRICES } from "./openai-image.ts";
+import { OPENAI_IMAGE_OUTPUT, OPENAI_IMAGE_PRICES } from "./openai-image.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
 import {
   GATEWAY_DEFAULT_ROUTES,
@@ -98,7 +98,8 @@ export async function gatewayCall(
                 (r) => r.model === model && r.imageModel,
               )?.imageModel)
             : undefined;
-      const image = GATEWAY_MODEL_ROUTES[canonicalModel(model)];
+      const canonical = canonicalModel(model);
+      const image = GATEWAY_MODEL_ROUTES[canonical];
       const pricing = image?.imagePricing;
       const outputSize = size ?? (pricing && image?.size);
       if (pricing) {
@@ -108,7 +109,7 @@ export async function gatewayCall(
             promptBytes: Buffer.byteLength(prompt),
             references: references.length,
             size: outputSize,
-            quality: "high",
+            quality: OPENAI_IMAGE_OUTPUT.openai.quality,
           }),
         );
       }
@@ -133,7 +134,7 @@ export async function gatewayCall(
         size: outputSize,
         languageImage,
         ...(pricing && {
-          model: canonicalModel(model),
+          model: canonical,
           providerOptions: { ...common.providerOptions, ...image?.providerOptions },
         }),
       });

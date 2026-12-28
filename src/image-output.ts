@@ -11,6 +11,7 @@ import type { ImageInput, ReportedImageSettings } from "./gateway/provider.ts";
 import { decodeImage } from "./image/raster.ts";
 import type { ImageModel, LanguageImageSettings } from "./image-model.ts";
 import { INTERACTIONS_IMAGE_MODELS } from "./image-model.ts";
+import { isOpenAIImage } from "./openai-image.ts";
 import type { Route } from "./routes.ts";
 
 /** The check a mismatch fails, on the candidate the call made. */
@@ -85,7 +86,7 @@ function responseFormatBackground(route: Pick<Route, "providerOptions">): string
  */
 export function nativeAlphaRoute(route: Route): Route | undefined {
   if (route.nativeAlpha !== true) return undefined;
-  if (route.imagePricing !== undefined) {
+  if (isOpenAIImage(route.model) && route.imagePricing !== undefined) {
     const own = route.providerOptions;
     return {
       ...route,

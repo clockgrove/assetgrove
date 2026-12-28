@@ -11,7 +11,7 @@ for (const name of OPENAI_IMAGE_PRICES.keys()) {
     skip: skipWithout("VERCEL_AI_GATEWAY_API_KEY"),
   }, async () => {
     const baseURL = process.env["AI_GATEWAY_BASE_URL"];
-    const limit = { kind: "key-budget", usd: realBudget().shareUsd };
+    const limit = { kind: "key-budget" as const, usd: realBudget().shareUsd };
     const rb = realBudget(
       baseURL ? { providers: { "vercel-ai-gateway": { limit, baseURL } } } : {},
     );

@@ -129,13 +129,13 @@ test("a still that does not ask for a full frame is byte-for-byte the pinned one
     [await pins(undefined, gpt), await pins(styled, gpt), await pins(undefined, nb3)],
     [
       [
-        "706e88f6964a036359231011f04fc46907c57ca76fe771d89dbfceb3f40e6387",
+        "5dd754d7a86b6ef6b11cca03b80b2f8bfcda876ec04eb8aff09033634902dcf7",
         "c13a7cae6e81af6692618bfeccc812d45ff00dc684c403277b948629f3b917a9",
         "3a1c9bdad20e58cfa43274db2a496e522b92dfd77acd3212c30abbfc7841b3f0",
         "2db45a70093544544194afa0ec1bc0c7cca8a699085b0ef7be976e0906159df4",
       ],
       [
-        "ca5018864889f62df24ec733ee61ac72f8f31f74af53f48d592d57bb3af48b6d",
+        "f343b4eae2f23181f81aa40fc74531f0376f74e78ebc058a826f30c84b8957e6",
         "e850e9a8126a5bff037e963ab2d57c518b8a18f52f0a1ea99c6349ee2d817bd5",
         "75112a65a1a942bf06079f055f8ed4fb62b532c63b0a63ceb7c6b7302f31bd76",
         "9f9ef8f9510b304cf9999020ee3d133d7e047b318ff4cc260f4bf26936ec960c",

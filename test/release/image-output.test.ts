@@ -269,10 +269,12 @@ async function imageRequest(row: Omit<Row, "label">) {
   const { operation, route, prompt, references, mismatch } = row;
   const flux = route === fluxStill;
   const model = flux ? "bfl/flux-3-image-klein" : "openai/gpt-image-2.6-sunburst";
-  const size = flux ? "768x768" : "1024x1024";
+  const size = flux ? "768x768" : operation === "sheet" ? "1536x1024" : "1024x1024";
   const quality = mismatch ? "auto" : "high";
   const options = { quality, background: "opaque", outputFormat: "png" };
-  const raster = flux ? createRaster(768, 768) : createRaster(1024, 1024);
+  const raster = flux
+    ? createRaster(768, 768)
+    : createRaster(operation === "sheet" ? 1536 : 1024, 1024);
   raster.data.fill(255);
   const reported = flux ? undefined : { size, ...options, quality: mismatch ? "low" : "high" };
   const requests: unknown[] = [];

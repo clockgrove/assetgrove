@@ -23,6 +23,7 @@ test("OpenAI-defaults give each model its own grant, size, options and estimate"
     for (const direct of [false, true])
       for (const op of ["still", "sheet", "edit"]) {
         const r = route(name, op, direct);
+        assert.equal(r.nativeAlpha, true);
         assert.equal(r.outputGrant?.license, "LicenseRef-openai-api");
         assert.deepEqual(requestedOutput(r), {
           size: op === "sheet" ? "1536x1024" : "1024x1024",

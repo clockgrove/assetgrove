@@ -150,12 +150,14 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
   const bibleFiles = styleBibleReads("bible", bible);
   const subjectPaths = await subjectReferencePaths(spec, undefined, bible);
   const generator = stageGenerators.find((g) => g.kind === spec.value.kind);
+  const byOperation = routes as unknown as Record<string, Route>;
   const operations = Object.entries(generator?.operations ?? {})
     .filter(
       ([op, role]) =>
         role === "image" ||
         (role === "edit" &&
-          (routes as unknown as Record<string, Route>)[op]?.imagePricing !== undefined),
+          byOperation[op]?.imagePricing !== undefined &&
+          (byOperation[op]?.styleReferences ?? 0) > 0),
     )
     .map(([operation]) => operation);
   const choice = await chooseStyleReferences({
@@ -163,7 +165,7 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     bibleDir: bible.dir,
     spec: spec.value,
     operations,
-    routes: routes as unknown as Record<string, Route>,
+    routes: byOperation,
     stateDir: ctx.settings.stateDir,
     own: await fileHashes(subjectPaths),
   });

@@ -38,7 +38,16 @@ test("one sunburst SDK request carries the layout and settles from the gateway r
   assert.equal(warnings.mock.callCount(), 0);
   assert.equal(seen.length, 1);
   assert.equal(seen[0]?.headers.get("ai-model-id"), model);
-  assert.equal(((await seen[0]!.json()) as { files: unknown[] }).files.length, 1);
+  const body = (await seen[0]!.json()) as {
+    files: unknown[];
+    size: string;
+    providerOptions: unknown;
+  };
+  assert.equal(body.files.length, 1);
+  assert.equal(body.size, "1024x1024");
+  assert.deepEqual(body.providerOptions, {
+    openai: { quality: "high", background: "opaque", outputFormat: "png" },
+  });
   assert.ok(result.ok);
   assert.equal(result.costUsd, 0.12);
 });

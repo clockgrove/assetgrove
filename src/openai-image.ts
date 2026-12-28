@@ -19,12 +19,17 @@ function prices(low: number, medium: number): ImagePricing {
   };
 }
 
-export const OPENAI_IMAGE_PRICES = new Map([
+export const OPENAI_IMAGE_PRICES: ReadonlyMap<string, ImagePricing> = new Map([
   ["gpt-image-2.5-flare", prices(250, 500)],
   ["gpt-image-2.5-sunburst", prices(250, 500)],
   ["gpt-image-2.6-flare", prices(900, 1500)],
   [DEFAULT_OPENAI_IMAGE, prices(900, 1500)],
 ]);
+
+/** Both adapter spellings identify the same OpenAI images API. */
+export function isOpenAIImage(model: string): boolean {
+  return OPENAI_IMAGE_PRICES.has(model.replace(/^openai\//, ""));
+}
 
 export function retiredOpenAIImage(model: string): boolean {
   return /(^|\/)gpt-image-2(?:-2026-04-21)?$/.test(model.trim());

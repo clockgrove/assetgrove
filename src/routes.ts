@@ -15,7 +15,12 @@ import {
 import { directedModel, stock } from "./speech.ts";
 import type { AudioKind } from "./audio/profile.ts";
 import type { ImageModel } from "./image-model.ts";
-import { DEFAULT_OPENAI_IMAGE, OPENAI_IMAGE_OUTPUT, OPENAI_IMAGE_PRICES } from "./openai-image.ts";
+import {
+  DEFAULT_OPENAI_IMAGE,
+  isOpenAIImage,
+  OPENAI_IMAGE_OUTPUT,
+  OPENAI_IMAGE_PRICES,
+} from "./openai-image.ts";
 import { imagePricingForecastUsd } from "./image-output.ts";
 import type { ImagePricing, OutputOption } from "./image-output.ts";
 import type { Settings } from "./settings.ts";
@@ -229,7 +234,7 @@ export interface Route {
   inputShaped?: boolean;
   /**
    * Whether stage's cut-out stills ask the route's model for a transparent background and keep
-   * the alpha it returns. Only a model that draws one (`ImageModel.transparentBackground`)
+   * the alpha it returns. Only a model that draws one (OpenAI or `ImageModel.transparentBackground`)
    * is asked (`nativeAlphaRoute`); any other route asks as it did, and stage removes the
    * background itself.
    */
@@ -616,12 +621,13 @@ export const REFUSED_AUDIO_ROUTES: readonly {
 /** Fill just the options a settings override leaves out. */
 function withModelOutput(route: Route, role: string | undefined): void {
   if (route.imageModel !== undefined && role === "edit") route.inputShaped = true;
-  if (route.imagePricing === undefined) return;
+  if (!isOpenAIImage(route.model) || route.imagePricing === undefined) return;
   const own = route.providerOptions;
   route.providerOptions = {
+    ...OPENAI_IMAGE_OUTPUT,
     ...own,
-    openai: { ...OPENAI_IMAGE_OUTPUT.openai, ...own?.["openai"] },
   };
+  route.providerOptions["openai"] = { ...OPENAI_IMAGE_OUTPUT.openai, ...own?.["openai"] };
 }
 
 /**
@@ -1531,7 +1537,9 @@ export function resolveRoute(
       fallback?.model === override.model ? undefined : p?.adapter.modelRoutes?.[override.model];
     if (p !== undefined && known !== undefined) {
       fallback = {
-        ...(known.imagePricing ? forImageOperation(known, operation) : structuredClone(known)),
+        ...(known.imagePricing && isOpenAIImage(known.model)
+          ? forImageOperation(known, operation)
+          : structuredClone(known)),
         provider: p.id,
       };
       keyBase = fallback;
@@ -1626,6 +1634,10 @@ export function resolveRoute(
     );
   }
   withModelOutput(route, role);
+  // A background named in settings takes precedence over the cut-out default.
+  const background = override?.providerOptions?.["openai"]?.["background"];
+  if (isOpenAIImage(route.model) && background !== undefined && override?.nativeAlpha === undefined)
+    route.nativeAlpha = background === "transparent";
   if (route.providerOptions !== undefined) {
     const base = defaultOf(route.provider)?.providerOptions;
     if (base === undefined || sortedJson(route.providerOptions) !== sortedJson(base)) {
@@ -1740,7 +1752,7 @@ export function resolveRoute(
   if (route.imagePricing !== undefined)
     // The plan's estimate is the worst case at the route's own size and quality.
     route.estimatedCostUsd = Math.max(
-      override?.estimatedCostUsd ?? 0,
+      isOpenAIImage(route.model) ? (override?.estimatedCostUsd ?? 0) : route.estimatedCostUsd,
       imageCallEstimateUsd(route, route.imagePricing.maxReferences),
     );
   if (
@@ -1819,9 +1831,11 @@ const openaiGrant: OutputGrant = {
 const openaiTerms = "OpenAI Services Agreement and Usage Policies (as of 2026-11-14)";
 const openaiTermsAsOf = "2026-11-14";
 
-function forImageOperation(base: Route, operation: string): Route {
+/** A model route has no operation until selected. Match the gateway's size and style
+ * count for that operation, then let the settings override either independently. */
+function forImageOperation(base: Route, operation?: string): Route {
   const route = structuredClone(base);
-  const defaults = defaultRoutes[operation];
+  const defaults = operation === undefined ? undefined : defaultRoutes[operation];
   route.size = defaults?.size ?? "1024x1024";
   if (defaults?.styleReferences !== undefined) route.styleReferences = defaults.styleReferences;
   route.estimatedCostUsd = imageCallEstimateUsd(route, route.imagePricing!.maxReferences);
@@ -1834,19 +1848,16 @@ function openaiModels(prefix: string): Readonly<Record<string, Route>> {
       const model = prefix + name;
       return [
         model,
-        forImageOperation(
-          {
-            model,
-            imagePricing,
-            estimatedCostUsd: 0,
-            nativeAlpha: true,
-            providerOptions: OPENAI_IMAGE_OUTPUT,
-            outputGrant: openaiGrant,
-            providerTerms: openaiTerms,
-            providerTermsAsOf: openaiTermsAsOf,
-          },
-          "edit",
-        ),
+        forImageOperation({
+          model,
+          imagePricing,
+          estimatedCostUsd: 0,
+          nativeAlpha: true,
+          providerOptions: OPENAI_IMAGE_OUTPUT,
+          outputGrant: openaiGrant,
+          providerTerms: prefix ? `${openaiTerms} via Vercel AI Gateway` : openaiTerms,
+          providerTermsAsOf: openaiTermsAsOf,
+        }),
       ];
     }),
   );
