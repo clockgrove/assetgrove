@@ -1,3 +1,4 @@
+import { Journal, withRunScope } from "../../src/runs/journal.ts";
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -244,6 +245,25 @@ test("the mode option overrides the profile, and off plans no scoring", async ()
   const off = await run([3.6], { identityMode: "off" });
   assert.equal(off.mode, undefined);
   assert.equal(off.run.identity, undefined);
+});
+
+test("malformed cast answers are replaced on resume", async () => {
+  const provider = scripted([3]);
+  const vision = provider.analyzeImages.bind(provider);
+  let casts = 0;
+  provider.analyzeImages = async (r) =>
+    r.prompt.includes('"onModel": p') && !casts++ ? { text: "bad", requestId: "bad" } : vision(r);
+  const dir = (await fixture(true, true)).root;
+  const scope = () => ({ journal: new Journal(dir, "cast") });
+  const profile = { identity: { question: "cast" as const } };
+  const first = await withRunScope(scope(), () => run([3], { provider, profile }));
+  assert.equal(first.run.identity?.unscored, 1);
+  const retry = await withRunScope(scope(), () =>
+    applyPlan(first.plan.plan, { provider, outDir: dir }),
+  );
+  assert.equal(retry.run.candidates.length, 1);
+  assert.equal(casts, 2);
+  assert.equal(provider.calls.filter((c) => c.kind === "image").length, 1);
 });
 
 test("the cast question with no threshold set plans, scores and records at 0.5", async () => {

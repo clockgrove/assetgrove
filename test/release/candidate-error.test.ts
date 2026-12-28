@@ -111,14 +111,32 @@ test("a failed vision check filters the saved picture without reporting a local 
   });
   const result = await cli(await still());
   const doc = JSON.parse(result.stdout);
-  assert.equal(result.code, 5, result.stdout);
-  assert.equal(doc.error.code, "qa_found_nothing");
+  assert.equal(result.code, 4, result.stdout);
+  assert.equal(doc.error.code, "provider_error");
+  assert.ok(doc.previews.some((p: { candidate: string }) => p.candidate === "c1"));
   assert.ok(
     doc.filtered[0].reasons.some(
       (r: { check: string; notMade?: boolean }) => r.check === "vision" && r.notMade,
     ),
   );
   assert.equal(doc.crashes?.length ?? 0, 0);
+});
+
+test("a partial resume preserves the pick", async (t) => {
+  const args = await still();
+  args[args.indexOf("--candidates") + 1] = "2";
+  const vision = t.mock.method(ScriptedProvider.prototype, "analyzeImages");
+  vision.mock.mockImplementationOnce(async () => {
+    throw new Error("offline");
+  }, 1);
+  const first = JSON.parse((await cli(args)).stdout);
+  assert.equal(first.candidates.length, 1);
+  const path = join(first.runDir, "run.json");
+  const candidateId = first.candidates[0].id;
+  const picked = { candidateId, at: "2026-12-27T00:00:00Z", target: first.runDir, files: [] };
+  await writeFile(path, JSON.stringify({ ...JSON.parse(await readFile(path, "utf8")), picked }));
+  assert.equal(JSON.parse((await cli(args)).stdout).candidates.length, 2);
+  assert.deepEqual(JSON.parse(await readFile(path, "utf8")).picked, picked);
 });
 
 test("vary reports a local crash after the edit", async (t) => {

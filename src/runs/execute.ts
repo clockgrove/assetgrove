@@ -158,9 +158,10 @@ function refused(
   return { exitCode, fields, human: "", error: { code, message } } satisfies Outcome;
 }
 
-// A lettering failure still has a retained picture and a reading to review.
+// Failed lettering and unanswered checks still have a retained picture to review.
 function listPreviews(outcome: Outcome): boolean {
-  const rejected = outcome.fields["rejections"];
+  const run = outcome.fields["run"] as { rejections?: unknown } | undefined;
+  const rejected = outcome.fields["rejections"] ?? run?.rejections;
   return (
     outcome.exitCode === 0 ||
     (Array.isArray(rejected) &&
@@ -168,7 +169,7 @@ function listPreviews(outcome: Outcome): boolean {
         (c) =>
           c?.file &&
           Array.isArray(c.reasons) &&
-          c.reasons.some((r: { words?: unknown }) => r?.words),
+          c.reasons.some((r: { words?: unknown; notMade?: true }) => r?.words || r?.notMade),
       ))
   );
 }
@@ -416,6 +417,18 @@ async function clearBorderline(
   return { ...record, clearedBy: { id: cleared.digest, method: cleared.method } };
 }
 
+async function previousPick(path: string, runId: string) {
+  try {
+    const record = JSON.parse(await readFile(path, "utf8")) as import("../loop.ts").RunRecord;
+    return record.runId === runId ? record.picked : undefined;
+  } catch (error) {
+    // A failed attempt can leave no record or a truncated one.
+    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === "ENOENT")
+      return undefined;
+    throw error;
+  }
+}
+
 /** Adds the confirmation to the run's `run.json`, whoever wrote it. */
 async function recordConfirmation(runDir: string, record: ConfirmationRecord): Promise<void> {
   const path = join(runDir, RUN_RECORD_FILE);
@@ -556,8 +569,11 @@ export async function executeRun(options: {
     };
     await writeState(plan.runDir, state);
     ctx.runStarted?.({ runId, runDir: plan.runDir });
-    // A record left by an earlier attempt of the same request is replaced by this one's.
-    await rm(join(plan.runDir, RUN_RECORD_FILE), { force: true });
+    // A partial success can have been picked before a missing check is retried.
+    // Keep that record until the first replacement checkpoint, even if resume stops early.
+    const path = join(plan.runDir, RUN_RECORD_FILE);
+    const picked = previous ? await previousPick(path, runId) : undefined;
+    if (!picked) await rm(path, { force: true });
     await rm(join(plan.runDir, CONTACT_SHEET_FILE), { force: true });
 
     const { failures, checkpoint } = runArchive(ctx, plan.runDir, runId, previous !== undefined);
@@ -566,6 +582,7 @@ export async function executeRun(options: {
     const journal = new Journal(plan.runDir, runId);
     const scope: RunScope = {
       journal,
+      ...(picked && { picked }),
       ...(checkpoint && { checkpoint }),
       onCall: progress.onCall,
       ...(ctx.signal !== undefined && { signal: ctx.signal }),

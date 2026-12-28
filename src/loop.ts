@@ -908,6 +908,8 @@ export function candidateCredits(calls: Array<{ credits?: number | null; costSou
 }
 
 export async function writeRun(runDir: string, run: RunRecord): Promise<void> {
+  const scope = currentRunScope();
+  if (scope?.picked && scope.journal?.runId === run.runId && !run.picked) run.picked = scope.picked;
   // JSON drops the profile's target mark, so the record keeps it beside `profileDir`.
   const target = run.target ?? targetOf(run.profile);
   const record = target === undefined ? run : { ...run, target };

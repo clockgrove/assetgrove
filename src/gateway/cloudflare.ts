@@ -12,7 +12,7 @@ import {
   generateImage,
   generateVideo,
 } from "./cloudflare-media.ts";
-import { providerFailure } from "./failure.ts";
+import { failureFacts, providerFailure } from "./failure.ts";
 import type {
   AudioRequest,
   SpeechRequest,
@@ -78,6 +78,21 @@ export type CloudflareRun = (
   model: string,
   input: Record<string, unknown>,
 ) => Promise<{ result: unknown; metadata: ProviderResult }>;
+
+// Keep transport failures classifiable without exposing fetch messages or the response body.
+function catalogFailure(error: unknown, preflight = false): ProviderError {
+  const response = error instanceof Response ? error : undefined;
+  const timeout =
+    error instanceof Error &&
+    (error.name === "TimeoutError" || /timed? ?out|ETIMEDOUT/i.test(error.message));
+  const delay = response && failureFacts(response).retryAfterMs;
+  return new ProviderError("cloudflare: catalog request failed", {
+    ...(timeout && { providerCode: "timeout" }),
+    ...(response && { status: response.status }),
+    ...(delay !== undefined && { retryAfterMs: delay }),
+    ...(preflight && { costUsd: 0 }),
+  });
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -192,8 +207,17 @@ export class CloudflareProvider implements GenerationProvider {
         redirect: "error",
         signal: AbortSignal.timeout(30_000),
       })
-        .then(async (response) => (response.ok ? record(await response.json()) : undefined))
-        .catch(() => undefined);
+        .then(async (response) => {
+          if (response.status === 408 || response.status === 429 || response.status >= 500)
+            throw catalogFailure(response, true);
+          return response.ok ? record(await response.json()) : undefined;
+        })
+        .catch((error) => {
+          if (error instanceof ProviderError) throw error;
+          const failure = catalogFailure(error, true);
+          if (failure.providerCode) throw failure;
+          return undefined;
+        });
       if (!gateway || gateway.success === false || record(gateway.result).zdr !== true)
         throw new ProviderError(
           `cloudflare ${model}: enable Zero Data Retention on the default gateway and grant the token AI Gateway Read access`,
@@ -210,8 +234,8 @@ export class CloudflareProvider implements GenerationProvider {
         "cf-aig-collect-log": "false",
       },
       body: JSON.stringify({ model, input }),
-    }).catch(() => {
-      throw new ProviderError("cloudflare: catalog request failed");
+    }).catch((error) => {
+      throw catalogFailure(error);
     });
     if (
       model === "@cf/deepgram/aura-2-en" &&
@@ -223,7 +247,10 @@ export class CloudflareProvider implements GenerationProvider {
         metadata: requestIdOf(response.headers.get("cf-aig-log-id")),
       };
     }
-    const json: unknown = await response.json().catch(() => undefined);
+    const json: unknown = await response.json().catch((error) => {
+      if (response.ok && !(error instanceof SyntaxError)) throw catalogFailure(error);
+      return undefined;
+    });
     const body = record(json);
     const result = Object.hasOwn(body, "result") ? body.result : json;
     const raw = record(result);
@@ -235,6 +262,7 @@ export class CloudflareProvider implements GenerationProvider {
         model,
         {
           status: response.status,
+          headers: response.headers,
           code: error.code === undefined ? undefined : String(error.code),
           message: "catalog request refused",
         },

@@ -319,6 +319,7 @@ export class Caller {
       }
       return Math.min(estimated, ceilingUsd);
     };
+    let firstFailure: ProviderError | undefined;
     const reserve = async (): Promise<Reservation> => {
       const amountUsd = await amount();
       // No call starts after a fatal error in the `runConcurrently` it runs in: checked after the
@@ -327,17 +328,23 @@ export class Caller {
       throwIfCancelled(scope?.signal, operation);
       // A run let in past a spend hold only collects the jobs it had submitted.
       if (billing.paid && scope?.spendHold !== undefined) throw scope.spendHold;
-      return this.budget.reserve(
-        amountUsd,
-        `the ${operation} call`,
-        billing.paid ? name : undefined,
-        {
-          provider: served.id,
-          ...(journal !== undefined && { runId: journal.runId }),
-          ...(callKey !== undefined && { callKey }),
-          ceilingUsd,
-        },
-      );
+      try {
+        return this.budget.reserve(
+          amountUsd,
+          `the ${operation} call`,
+          billing.paid ? name : undefined,
+          {
+            provider: served.id,
+            ...(journal !== undefined && { runId: journal.runId }),
+            ...(callKey !== undefined && { callKey }),
+            ceilingUsd,
+          },
+        );
+      } catch (error) {
+        // A billed failure can exhaust the cap. No retry was sent, so retain its cause.
+        if (firstFailure && error instanceof BudgetExceededError) throw firstFailure;
+        throw error;
+      }
     };
     const offered = served.provider.jobs?.[kind] as
       | JobProvider<CallTypes[K][0], Result>
@@ -386,11 +393,11 @@ export class Caller {
               `spend hold ${hold.id}: ${hold.why}; paid runs are refused until it is acknowledged`,
             );
           const failure = providerError(operation, error);
-          const delay =
-            failure instanceof ProviderError && (kind === "vision" || kind === "decide")
-              ? retryDelay(failure, attempt)
-              : undefined;
+          if (!(failure instanceof ProviderError) || (kind !== "vision" && kind !== "decide"))
+            throw failure;
+          const delay = retryDelay(failure, attempt);
           if (delay === undefined) throw failure;
+          firstFailure ??= failure;
           await this.polling.sleep(delay);
         }
       }

@@ -255,6 +255,22 @@ test("Cloudflare refuses Jev and Lyria without confirmed default gateway ZDR at 
   }
 });
 
+test("Cloudflare decision failures preserve retry timing and timeouts", async (t) => {
+  const { caller, scoped } = fixture(t);
+  let posts = 0;
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    if (new Request(url, init).method === "GET") return Response.json({ result: { zdr: true } });
+    if (posts++) throw new DOMException("expired", "TimeoutError");
+    return new Response(null, { status: 503, headers: { "Retry-After": "7" } });
+  });
+  const ask = () =>
+    scoped(() =>
+      caller(1).decide("identity", "fox", [], { type: "boolean", instructions: "Fox?" }),
+    );
+  await assert.rejects(ask(), { retryAfterMs: 7000 });
+  await assert.rejects(ask(), { providerCode: "timeout" });
+});
+
 test("Cloudflare disables collection on catalog calls and keeps credentials off media downloads", async () => {
   const calls: Request[] = [];
   const result = {

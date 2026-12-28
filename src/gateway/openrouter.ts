@@ -134,7 +134,11 @@ const CHAT_FIELDS = ["model", "messages", "response_format", "stream", "max_toke
 class OpenRouterHttpError extends Error {
   readonly statusCode: number;
   readonly data: { error: Record<string, unknown> };
-  constructor(statusCode: number, error: Record<string, unknown>) {
+  constructor(
+    statusCode: number,
+    error: Record<string, unknown>,
+    readonly headers: Headers,
+  ) {
     super(typeof error["message"] === "string" ? error["message"] : `HTTP ${statusCode}`);
     this.statusCode = statusCode;
     const code = error["code"];
@@ -228,7 +232,7 @@ export class OpenRouterProvider implements GenerationProvider {
     if (!response.ok) {
       const parsed: unknown = await response.json().catch(() => undefined);
       const error = isRecord(parsed) && isRecord(parsed["error"]) ? parsed["error"] : {};
-      throw new OpenRouterHttpError(response.status, error);
+      throw new OpenRouterHttpError(response.status, error, response.headers);
     }
     return response;
   }

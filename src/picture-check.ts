@@ -25,6 +25,15 @@ export function unanswered(check: string, source: Reason["source"], reason: stri
   return { check, source, notMade: true, passed: false, reason };
 }
 
+/** With no pickable candidate, a missing answer means resume can still help. */
+export function missingAnswer(run: { rejections?: { reasons: Reason[] }[] }): string | undefined {
+  for (const candidate of run.rejections ?? []) {
+    const missing = candidate.reasons.find((reason) => reason.notMade);
+    if (missing) return missing.reason;
+  }
+  return undefined;
+}
+
 export function retryDelay(error: ProviderError, attempt: number): number | undefined {
   if (attempt >= 2 || !inPictureCheck()) return undefined;
   const status = error.status;

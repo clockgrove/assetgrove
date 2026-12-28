@@ -786,16 +786,24 @@ async function scoreOnce(options: Parameters<typeof scoreIdentity>[0]): Promise<
     let costUsd: number;
     let looksLike = "";
     if (cast) {
+      const names = cast.map((m) => m.record.subject);
       const started = performance.now();
       const text = await collectCalls(calls, () =>
-        caller.vision(IDENTITY_CAST_OPERATION, prompt, images),
+        caller.vision(IDENTITY_CAST_OPERATION, prompt, images, {
+          accept(text) {
+            try {
+              parseCastAnswer(text, names);
+              return true;
+            } catch (error) {
+              if (error instanceof ProviderError) return false;
+              throw error;
+            }
+          },
+        }),
       );
       latencyMs = Math.round(performance.now() - started);
       const call = calls.at(-1) as CallRecord;
-      const answer = parseCastAnswer(
-        text,
-        cast.map((m) => m.record.subject),
-      );
+      const answer = parseCastAnswer(text, names);
       const own = answer.probabilities[record.subject];
       const who =
         Object.keys(answer.probabilities).length > 0

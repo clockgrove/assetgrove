@@ -8,7 +8,7 @@ import { providerFailure } from "../../src/gateway/failure.ts";
 import { imageGenerators } from "../../src/generators/image.ts";
 import { decodeImage } from "../../src/image/raster.ts";
 import { embedDigitalSourceType, DIGITAL_SOURCE_TYPES } from "../../src/metadata.ts";
-import { stage } from "../../src/loop.ts";
+import { planStage, stage } from "../../src/loop.ts";
 import { sha256 } from "../../src/request.ts";
 import { defaultRoutes } from "../../src/routes.ts";
 import { Journal, withRunScope } from "../../src/runs/journal.ts";
@@ -24,27 +24,25 @@ async function setup(spec: AssetSpec = still, colour?: string) {
   if (colour) w.bible.palette = [colour];
   const provider = scriptedProvider();
   const runId = "r-0123456789abcdef";
-  const make = () =>
+  const options = {
+    ...w,
+    spec,
+    specDir: w.dir,
+    provider,
+    providerName: "scripted",
+    routes: defaultRoutes,
+    generators: imageGenerators,
+    candidates: 1,
+    runId,
+  };
+  const make = (capUsd = 5) =>
     withRunScope({ journal: new Journal(join(w.runsDir, runId), runId) }, () =>
-      stage({
-        spec,
-        specDir: w.dir,
-        bible: w.bible,
-        bibleDir: w.bibleDir,
-        profile: w.profile,
-        routes: defaultRoutes,
-        provider,
-        providerName: "scripted",
-        generators: imageGenerators,
-        runsDir: w.runsDir,
-        candidates: 1,
-        runId,
-      }),
+      stage({ ...options, capUsd }),
     );
-  return { provider, make };
+  return { provider, make, estimate: planStage(options).estimateUsd };
 }
-async function picture(spec: AssetSpec = still) {
-  const { make, provider } = await setup(spec);
+async function picture(spec: AssetSpec = still, colour?: string) {
+  const { make, provider } = await setup(spec, colour);
   const { run, runDir } = await make();
   const candidate = run.candidates[0]!;
   const bytes = await readFile(join(runDir, candidate.file));
@@ -56,8 +54,9 @@ test("composite still and strip ask about residue and leave transparency to pixe
     const { candidate, request, shown } = await picture(spec);
     assert.deepEqual([...shown.data.slice(0, 4)], [128, 128, 128, 255]);
     assert.ok(request.prompt.includes("#808080"));
+    const alpha = candidate.reasons.filter((r) => r.check === "transparency");
     assert.deepEqual(
-      candidate.reasons.filter((r) => r.check === "transparency").map((r) => r.source),
+      alpha.map((r) => r.source),
       ["deterministic"],
     );
     assert.ok(candidate.reasons.some((r) => r.check === "background" && r.passed));
@@ -65,12 +64,8 @@ test("composite still and strip ask about residue and leave transparency to pixe
 });
 test("contrast preserves cream and near-black subjects", async () => {
   for (const colour of ["#fffbea", "#080808"]) {
-    const w = await setup(still, colour);
-    const { run } = await w.make();
-    const shown = decodeImage(
-      w.provider.calls.find((c) => c.kind === "vision")!.request.images[0]!.bytes,
-    );
-    const original = decodeImage(await readFile(join(run.runDir!, run.candidates[0]!.file)));
+    const { shown, bytes } = await picture(still, colour);
+    const original = decodeImage(bytes);
     const i = original.data.findIndex((a, j) => j % 4 === 3 && a === 255) - 3;
     assert.ok(i >= 0);
     assert.equal(Buffer.from(shown.data.slice(i, i + 3)).toString("hex"), colour.slice(1));
@@ -90,44 +85,35 @@ test("scene vision receives the opaque original", async () => {
   assert.deepEqual(shown, decodeImage(bytes));
   assert.ok(!request.prompt.includes("#808080"));
 });
-test("transient check failures settle each attempt and generation stays single", async () => {
+const busy = (status = 503) =>
+  Promise.reject(new ProviderError("busy", { status, retryAfterMs: 0 }));
+test("transient check failures settle each attempt and generation stays single", async (t) => {
   const { make, provider } = await setup();
-  const vision = provider.analyzeImages.bind(provider);
-  let n = 0;
-  provider.analyzeImages = async (req) => {
-    if (n++ === 0)
-      throw providerFailure("gateway", "vision", {
-        statusCode: 429,
-        cause: { responseHeaders: { "retry-after": "0" } },
-      });
-    if (n === 2) throw new ProviderError("timeout", { status: 408, retryAfterMs: 0 });
-    return vision(req);
-  };
+  const vision = t.mock.method(provider, "analyzeImages");
+  vision.mock.mockImplementationOnce(() => busy(429));
+  vision.mock.mockImplementationOnce(() => busy(408), 1);
   const { run } = await make();
-  assert.equal(n, 3);
-  assert.equal(
-    run.spentUsd,
-    run.candidates[0]!.provenance.costUsd! + defaultRoutes.vision.estimatedCostUsd,
-  );
+  assert.equal(vision.mock.callCount(), 3);
+  const cost = run.candidates[0]!.provenance.costUsd!;
+  assert.equal(run.spentUsd, cost + defaultRoutes.vision.estimatedCostUsd);
   const failure = await setup();
-  let attempts = 0;
-  failure.provider.generateImage = async () => {
-    attempts++;
-    throw new ProviderError("busy", { status: 500, retryAfterMs: 0 });
-  };
+  const image = t.mock.method(failure.provider, "generateImage", () => busy(500));
   await failure.make();
-  assert.equal(attempts, 1);
+  assert.equal(image.mock.callCount(), 1);
 });
-test("resume asks only the missing check after two retries", async () => {
+test("retry cap keeps the original failure", async (t) => {
+  const { make, provider, estimate } = await setup();
+  const vision = t.mock.method(provider, "analyzeImages", () => busy(500));
+  const { run } = await make(estimate);
+  assert.equal(vision.mock.callCount(), 1);
+  assert.equal(run.rejections?.[0]?.reasons.find((r) => r.notMade)?.reason, "busy");
+});
+
+test("resume asks only the missing check after two retries", async (t) => {
   const { make, provider } = await setup();
-  const vision = provider.analyzeImages.bind(provider);
-  let n = 0;
-  provider.analyzeImages = async (req) => {
-    if (n++ < 3) throw new ProviderError("busy", { status: 503, retryAfterMs: 0 });
-    return vision(req);
-  };
+  const vision = t.mock.method(provider, "analyzeImages", () => busy(), { times: 3 });
   const { run, runDir } = await make();
-  assert.equal(n, 3);
+  assert.equal(vision.mock.callCount(), 3);
   assert.equal(run.candidates.length, 0);
   const kept = run.rejections![0]!;
   const original = await readFile(join(runDir, kept.file!));
@@ -147,10 +133,8 @@ test("resume asks only the missing check after two retries", async () => {
   assert.equal(sha256(bytes), sha256(expected));
   assert.equal(candidate.sha256, sha256(bytes));
   assert.deepEqual(decodeImage(bytes), decodeImage(original));
-  assert.deepEqual(
-    provider.calls.slice(before).map((c) => c.kind),
-    ["vision"],
-  );
+  const calls = provider.calls.slice(before).map((c) => c.kind);
+  assert.deepEqual(calls, ["vision"]);
 });
 
 test("transient decision delays use the gateway Retry-After", async () => {
