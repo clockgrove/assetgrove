@@ -87,6 +87,7 @@ export interface StageOptions {
   providerName?: string;
   /** The cross-run spend ledger every paid call also reserves against (src/spend.ts). */
   ledger?: SpendLedger;
+  sharedBudget?: Budget;
   /** The asset kinds of the registry (src/extensions/registry.ts): core's and the extensions'. */
   generators: Generator[];
   /**
@@ -467,7 +468,10 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   const artifactDir = safeSegment(generator.kind);
   checkWrites([`c${requested}-${artifactDir}`]);
 
-  const budget = new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const budget =
+    options.sharedBudget ??
+    new Budget(capUsd, ledgerFor(options.ledger, options.provider, profile));
+  const prior = options.sharedBudget && { spentUsd: budget.spentUsd, credits: budget.credits() };
   // The run-level check: refuse the whole run, before any call, if it would exceed the cap or
   // cross a spend ledger limit.
   budget.check(estimateUsd, `a run of ${requested} candidates`);
@@ -480,7 +484,9 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   // The run's model-checked record (model and probability) over the plan step's blocklist record.
   const promptPolicy = currentRunScope()?.promptPolicy ?? options.promptPolicy;
 
+  const confirmation = options.sharedBudget && currentRunScope()?.clearance?.record;
   const run: RunRecord = {
+    ...(confirmation && { confirmation }),
     runId,
     runDir,
     ...(promptPolicy && { promptPolicy }),
@@ -535,7 +541,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
     run.filtered++;
     run.errors.push(`candidate ${index + 1}: ${message}`);
     run.stopped = /^(refused|stopped):/.test(message) ? message : `refused: ${message}`;
-    recordSpend(run, budget);
+    recordSpend(run, budget, prior);
     await writeRun(runDir, run);
     throw error;
   };
@@ -838,7 +844,7 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
       run.errors.push(`candidate ${index + 1}: ${message}`);
       log(`candidate ${index + 1}/${requested}: failed: ${message}`);
     } finally {
-      recordSpend(run, budget);
+      recordSpend(run, budget, prior);
       if (currentRunScope()?.checkpoint && !refused) await writeRun(runDir, run);
     }
   }
@@ -863,9 +869,22 @@ export async function stage(options: StageOptions): Promise<{ run: RunRecord; ru
   return { run, runDir };
 }
 
-export function recordSpend(run: RunRecord, budget: Budget): void {
-  run.spentUsd = budget.spentUsd;
-  const credits = budget.credits();
+export function recordSpend(
+  run: RunRecord,
+  budget: Budget,
+  prior?: { spentUsd: number; credits: CreditSpend[] },
+): void {
+  run.spentUsd = budget.spentUsd - (prior?.spentUsd ?? 0);
+  const credits = budget.credits().filter((c) => {
+    const before = prior?.credits.find(
+      (p) => p.provider === c.provider && p.estimated === c.estimated,
+    );
+    if (!before) return true;
+    c.usd -= before.usd;
+    c.credits -= before.credits;
+    if (c.uncounted) c.uncounted -= before.uncounted ?? 0;
+    return c.usd !== 0 || c.credits !== 0 || !!c.uncounted;
+  });
   if (credits.length > 0) run.credits = credits;
 }
 

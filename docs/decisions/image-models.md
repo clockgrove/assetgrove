@@ -1,5 +1,9 @@
 # Image models
 
+## Compare models in one stage request
+
+Repeat `stage --model <id>` to stage a run per image model in argument order. The request uses the matching configured route or the serving adapter’s own prices and options. It leaves settings unchanged. Planning every model together checks the full forecast before confirmation and charges the prompt check once. Each entry in `runs` names its model and its own `runDir` for comparison or picking.
+
 ## Nano Banana 3 is the default for still, sheet and edit
 
 `still`, `sheet` and `edit` run on `google/gemini-nano-banana-3`. The rule: switch to a model where it passes at least as often; cost breaks a tie. Each model ran on its best settings; the repository's checks score every candidate, and a two-order head-to-head on `perplexity/pplx-decider-v1.2` judges each subject. No person judges a candidate during a run. Passes and cost per pass ([bench README](../../bench/best-vs-best/README.md#results)):
