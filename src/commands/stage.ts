@@ -1,3 +1,4 @@
+import { checkStageInputs } from "../still-inputs.ts";
 import { speechTexts } from "../audio/speech.ts";
 import { basename, dirname } from "node:path";
 import { paletteReads } from "../call-parameters.ts";
@@ -120,6 +121,8 @@ async function prepare(args: StageOptions, ctx: RunContext, built?: BuiltSpec) {
     [CHARACTER_3D_KIND, PROP_3D_KIND, "speech"].includes(spec.value.kind)
   )
     throw new InputError(`--note applies to image kinds; a ${spec.value.kind} spec takes no note`);
+  if (spec.value.kind === "still")
+    await checkStageInputs(spec.value, spec.dir, profile.value, bible.value, bible.dir);
   const stageGenerators = [...registry.kinds];
   const providers = await providerSet(args.providerScript, ctx);
   const routes = providers.routes;
@@ -316,6 +319,7 @@ export async function runStage(
       [formatPlan(plan, work), ...formatStyleReferences(work)].join("\n"),
       ledger.forProfile(profile.value),
       plan as unknown as Record<string, unknown>,
+      operations.length ? bible.value.palette : undefined,
     );
   }
 

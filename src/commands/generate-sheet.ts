@@ -362,7 +362,13 @@ is chosen and imported as a generated sheet is. The plan prices the video call.
           (plan.withinCap ? "" : " (over the cap)"),
         ...formatStyleReferences(work),
       ].join("\n");
-      return dryRunOutcome(work, human, ledger.forProfile(profile.value), plan);
+      return dryRunOutcome(
+        work,
+        human,
+        ledger.forProfile(profile.value),
+        plan,
+        bible.value.palette,
+      );
     }
     let generated: Awaited<ReturnType<typeof generateSheet>>;
     try {

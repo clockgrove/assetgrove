@@ -209,7 +209,13 @@ const WHOLE_OPTIONAL = /^\{\{\s*[\w.-]+\?\s*\}\}$/;
  * that renders it. A whole-string `"{{spec.x?}}"` in the manifest is optional and passes. The hand-off renders the same values, so
  * this refusal comes before any paid call instead of as a render error at pick.
  */
-export function checkSpecValues(profile: TargetProfile, spec: AssetSpec): void {
+export function checkSpecValues(
+  profile: TargetProfile,
+  spec: AssetSpec,
+  missing: (path: string, message: string) => void = (_path, message) => {
+    throw new InputError(message);
+  },
+): void {
   const values = { ...spec.fields, ...spec };
   const check = (field: string, template: unknown): void => {
     if (typeof template === "string") {
@@ -217,7 +223,7 @@ export function checkSpecValues(profile: TargetProfile, spec: AssetSpec): void {
       // Inline, `{{spec.x?}}` is not a template value and renders as written.
       for (const [, path, optional] of template.matchAll(SPEC_VALUE)) {
         if (path !== undefined && !optional && lookup(values, path) === undefined) {
-          throw new InputError(`${field} needs spec.${path}, which the spec does not set`);
+          missing(path, `${field} needs spec.${path}, which the spec does not set`);
         }
       }
     } else if (Array.isArray(template)) {

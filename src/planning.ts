@@ -16,6 +16,8 @@ import { Budget, resolveRunCap, type CapSource } from "./budget.ts";
 import { ledgerFor, markTarget, targetOf } from "./spend.ts";
 import type { SpendLedger } from "./spend.ts";
 import { Caller, concurrentCalls } from "./calls.ts";
+import { StillInputs } from "./still-inputs.ts";
+import { styleBibleOf } from "./bible-view.ts";
 import { ConcurrentStopError, InputError, ProviderError } from "./errors.ts";
 import { checkLayout } from "./paths.ts";
 import { readFormat } from "./formats.ts";
@@ -450,8 +452,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   if (
     !spec ||
     typeof spec !== "object" ||
-    typeof spec.assetId !== "string" ||
-    !spec.assetId.trim() ||
+    (spec.kind !== "still" && (typeof spec.assetId !== "string" || !spec.assetId.trim())) ||
     typeof spec.kind !== "string"
   )
     throw new InputError("plan needs an asset spec with kind and assetId");
@@ -471,6 +472,21 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
       : (await loadProfile(options.profilePath)).value;
   // A clone drops the profile's target; the spend ledger needs it.
   const profile = markTarget(structuredClone(loadedProfile), targetOf(loadedProfile));
+  const inputsMissing = spec.kind === "still" ? new StillInputs() : undefined;
+  const templatePath = resolve(options.templatePath ?? join(doc.dir, "../prompts/default.md"));
+  let template: string;
+  try {
+    template = await readFile(templatePath, "utf8");
+  } catch (error) {
+    const message = `repository prompt template is missing: ${templatePath}`;
+    if (!inputsMissing) throw new InputError(message, { cause: error });
+    inputsMissing.add("template", `${message}. Give --template a readable prompt template.`);
+    template = "";
+  }
+  const stillRefs = inputsMissing
+    ? await referencesFor(doc, spec, specDir, inputsMissing)
+    : undefined;
+  inputsMissing?.check(spec, profile, styleBibleOf(doc), "plan");
   // Before any paid call: the paths the hand-off will write for this spec can be written.
   const ruleFindings = evaluateProjectRules({
     rules: profile.rules,
@@ -509,15 +525,6 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
   const axes = { ...doc.data.axes, ...(spec.look && doc.data.looks?.[spec.look]) };
   const subject = subjectOf(spec);
-  const templatePath = resolve(options.templatePath ?? join(doc.dir, "../prompts/default.md"));
-  let template: string;
-  try {
-    template = await readFile(templatePath, "utf8");
-  } catch (error) {
-    throw new InputError(`repository prompt template is missing: ${templatePath}`, {
-      cause: error,
-    });
-  }
   const templateBody = template.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
   const { keyPose: _keyPose, assetId: _assetId, ...promptSpec } = spec;
   void _keyPose;
@@ -575,7 +582,7 @@ async function prepare(options: CreatePlanOptions, choices?: PlanChoices): Promi
       spec.anchor.y > frame.height)
   )
     throw new InputError("anchor must lie within the planned frame");
-  const loaded = await referencesFor(doc, spec, specDir);
+  const loaded = stillRefs ?? (await referencesFor(doc, spec, specDir));
   const designColors = await loadDesignColors(resolve(doc.dir, "../.."));
   if (designColors !== undefined && brief.ui === undefined && choices?.ui === undefined)
     questions.push({ kind: "ui" });
@@ -1264,6 +1271,7 @@ async function savedPlanPromptParts(
 
 /** What a plan or apply would call and spend, computed without a provider call. */
 export interface JobForecast {
+  palette: string[];
   ruleFindings?: RuleFinding[];
   jobs: PlanJob[];
   candidates: number;
@@ -1298,6 +1306,7 @@ function compilerCallable(options: CreatePlanOptions, compilerRoute: Route): boo
 export async function planJobs(options: CreatePlanOptions): Promise<JobForecast> {
   const p = await prepare(options);
   return {
+    palette: p.postprocess.palette,
     ruleFindings: p.ruleFindings,
     jobs: [
       ...(compilerCallable(options, p.routes.compiler)
@@ -1512,6 +1521,7 @@ export async function applyJobs(
 ): Promise<JobForecast> {
   const { plan, prepared } = await checkedPlan(input, options);
   return {
+    palette: prepared.postprocess.palette,
     jobs: prepared.applyJobs,
     promptParts: await savedPlanPromptParts(plan, prepared),
     candidates: prepared.runOptions.candidates,
@@ -2187,6 +2197,7 @@ async function referencesFor(
   doc: BibleDocument,
   spec: AssetSpec,
   specDir: string,
+  missing?: StillInputs,
 ): Promise<{ references: LoadedReference[]; identity?: PlanIdentity }> {
   const subject = subjectOf(spec);
   if (spec.keyPose) requireInsideProject([spec.keyPose], specDir, "the spec's keyPose");
@@ -2194,18 +2205,33 @@ async function referencesFor(
   // A lock with any local image is left out whole: the identity check would send all of them.
   const sent = lock && !lockIsLocal(doc, subject) ? lock : undefined;
   const forLook = (r: { look?: string }) => r.look === undefined || r.look === spec.look;
-  const refs = await Promise.all([
-    ...doc.data.anchors.positive
-      .filter(forLook)
-      .filter((r) => !isLocal(doc, r.path))
-      .map((r) => loadReference(r.path, `positive:${r.role}`, doc.dir)),
-    ...doc.data.anchors.negative
-      .filter(forLook)
-      .filter((r) => !isLocal(doc, r.path))
-      .map((r) => loadReference(r.path, `negative:${r.role}`, doc.dir)),
-    ...(sent ? [loadReference(sent.turnaround, "identity:approved-turnaround", doc.dir)] : []),
-    ...(spec.keyPose ? [loadReference(spec.keyPose, "key-pose:approved", specDir)] : []),
-  ]);
+  const image = (path: string, role: string, dir: string, field: string) => {
+    const load = () => loadReference(path, role, dir);
+    return missing ? missing.read(field, `Restore the file or correct ${field}.`, load) : load();
+  };
+  const refs = (
+    await Promise.all([
+      ...doc.data.anchors.positive
+        .filter(forLook)
+        .filter((r) => !isLocal(doc, r.path))
+        .map((r) => image(r.path, `positive:${r.role}`, doc.dir, `anchors.positive.${r.path}`)),
+      ...doc.data.anchors.negative
+        .filter(forLook)
+        .filter((r) => !isLocal(doc, r.path))
+        .map((r) => image(r.path, `negative:${r.role}`, doc.dir, `anchors.negative.${r.path}`)),
+      ...(sent
+        ? [
+            image(
+              sent.turnaround,
+              "identity:approved-turnaround",
+              doc.dir,
+              `identities.${subject}.turnaround`,
+            ),
+          ]
+        : []),
+      ...(spec.keyPose ? [image(spec.keyPose, "key-pose:approved", specDir, "spec.keyPose")] : []),
+    ])
+  ).filter((ref) => ref !== undefined);
   refs.push(paletteSwatch(biblePalette(doc.data)));
   return {
     references: refs,

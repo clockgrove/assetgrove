@@ -14,6 +14,8 @@ In examples, replace `BIBLE.md` with `.assetgrove/art-direction/BIBLE.md` from t
 
 Read the bible, look at its anchor images and follow its Do's and Don'ts. A brief can change only what `adjustable` allows; anything else belongs in the bible. `bible describe --bible BIBLE.md` checks the file and prints what the commands read.
 
+The palette is a hard limit. The picture uses only its colours, even when the subject description names another. Compare the dry run’s list with the description and agree on any palette change before generating.
+
 ## Set the look
 
 **From a picture** they have (a painting, sketch or screenshot):

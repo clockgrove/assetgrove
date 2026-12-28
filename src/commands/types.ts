@@ -115,6 +115,7 @@ export interface RunContext {
 
 /** A refusal's code and message; a spend-limit refusal also names the limit and its numbers. */
 export interface Failure {
+  missingInputs?: import("../errors.ts").MissingInput[];
   code: ErrorCode;
   message: string;
   /** For `invalid_input` from a request that would send an image marked `use: local`: each such image, with its sha256, source, command and route. */

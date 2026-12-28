@@ -18,6 +18,7 @@ Read this to make a still, icon or scene, to turn photos into a character's refe
 | --- | --- |
 | A still, and the bible has no reference pictures of its subject (as just after `init`) | `plan`, then `apply` |
 | A still in the look of approved references | `stage` |
+| Redraw an existing set of icons or sprites in a new look | `generate-pieces --restyle`. The old pieces guide only what each one is. |
 | Reference views of a subject, from photos or a video | `turnaround` |
 | More like one candidate | `vary` |
 | A marked part of a picked asset changed | `request-change` |
@@ -32,7 +33,7 @@ Add an approved picture as a reference with `bible anchor add --role positive --
    - Sprite presets: `{"kind": "still", "assetId": "fern", "animationFamily": "idle", "description": "a fern in a mossy clay pot"}`. `animationFamily` names the file.
    - The `painted` preset has no frame size, so give one: `{"kind": "still", "assetId": "fern", "description": "…", "frames": {"width": 512, "height": 512}}`. For a whole opaque scene, add `"fullFrame": true`.
 2. Check the bible with `bible describe`, and write a brief if the person has a mood or setting in mind.
-3. `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
+3. The palette is a hard limit and wins over the description. Check the colours in `plan … --dry-run`, tell them the forecast, then `plan`. Their confirmation covers the later `apply` too.
 4. Show them the plan's prompts and anything it clamped, then `apply <plan.json>`.
 5. Look at each picture, show the run's `contact.png` and any `previews`, then `pick`.
 

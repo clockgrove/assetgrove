@@ -1,5 +1,9 @@
 # Stills and editing
 
+## First still
+
+Report independent missing inputs together in `error.missingInputs` so the author can fix the spec and bible in one pass. Mark optional guidance separately. Only staging needs subject references and a perspective sample. Planning can design a new subject, and a camera description supplements the sample. Show the requested palette in dry runs because it takes precedence over colour words in the description.
+
 ## Style references: the game's own art steers new images
 
 The bible's `styleReferences` (positive anchors, or library assets marked `own` or `licensed`, [style-references.md](../style-references.md)) go with each new-image call, beside the subject's own references, capped by the route's `styleReferences` count: 4 on the default `still` and `sheet` routes.
