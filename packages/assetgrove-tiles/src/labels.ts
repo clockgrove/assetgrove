@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type {
   AssetKind,
   Caller,
+  EnginePreset,
   ExtensionContext,
   LoadedReference,
 } from "@clockgrove/assetgrove/extension";
@@ -99,7 +100,9 @@ export function parseLabels(
 }
 
 /** The shape of `CellLabels`, for a spec's `fields.cellLabels` and a labels file. */
-export function cellLabelsSchema(z: ExtensionContext["z"]) {
+export function cellLabelsSchema(
+  z: ExtensionContext["z"],
+): EnginePreset<CellLabels>["optionsSchema"] {
   return z.strictObject({
     grid: z.strictObject({
       cellWidth: z.number().int().min(1),
