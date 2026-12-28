@@ -12,7 +12,6 @@ import { Budget, runCapParts } from "../budget.ts";
 import { DEFAULT_CANDIDATES, planStage, stage } from "../loop.ts";
 import type { RunRecord } from "../loop.ts";
 import { CORE_REGISTRY } from "../extensions/registry.ts";
-import { stillFitNeedsPalette } from "../generators/image.ts";
 import { resolveStyle } from "../style.ts";
 import { type ProviderSet, providerSet, spendLedger } from "../providers/index.ts";
 import { rigReads } from "../model3d/rig/template.ts";
@@ -419,11 +418,10 @@ export async function runStage(
       multi
         ? { runs: runs.map(({ model, dir, plan }) => ({ model, runDir: dir, ...plan })) }
         : (plan as unknown as Record<string, unknown>),
-      !operations.length
-        ? undefined
-        : generator?.usesStillInputs && stillFitNeedsPalette(profile.value)
-          ? { rule: "palette", palette: bible.value.palette }
-          : resolveStyle(profile.value.style, bible.value.palette).color,
+      generator?.deliveryColor?.(profile.value, bible.value.palette) ??
+        (operations.length
+          ? resolveStyle(profile.value.style, bible.value.palette).color
+          : undefined),
     );
   }
   const budget = multi
